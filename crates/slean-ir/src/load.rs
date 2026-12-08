@@ -1,0 +1,166 @@
+//! Loading IR from Lean's module files with `slean-olean`.
+//!
+//! A module-system module keeps its full IR in `X.ir`, the second part of the compacted-region
+//! chain (`X.ir.sig`, `X.ir`) written by `Lean.writeModule`; the `.olean` only keeps the IR of
+//! `meta` declarations and opaque externs for public ones. A non-module file keeps all of its IR
+//! in its `.olean`. Either way the IR is the entries of the `Lean.IR.declMapExt` extension, sorted
+//! by `Name.quickLt`, next to the `[init]` pairs of `Lean.regularInitAttr` and the package of
+//! `Lean.modPkgExt` (see `exportIREntries` in `src/Lean/Compiler/IR/CompilerM.lean`).
+
+use std::path::{Path, PathBuf};
+
+use slean_olean::image::check_child;
+use slean_olean::{Image, ModuleData, Ptr};
+
+use crate::decode::{DecodeError, Decoder, Result, View};
+use crate::name::Name;
+use crate::types::Decl;
+
+/// An object inside a mapped chain of module files.
+#[derive(Clone, Copy)]
+pub struct FileObj<'a> {
+    pub img: &'a Image,
+    pub ptr: Ptr,
+}
+
+fn olean_err(e: slean_olean::Error) -> DecodeError {
+    DecodeError(e.to_string())
+}
+
+impl<'a> FileObj<'a> {
+    fn obj(self) -> Result<slean_olean::Obj<'a>> {
+        self.img.obj(self.ptr).map_err(olean_err)
+    }
+}
+
+impl View for FileObj<'_> {
+    fn is_scalar(self) -> bool {
+        self.ptr.is_scalar()
+    }
+    fn unbox(self) -> usize {
+        self.ptr.unbox().unwrap_or(0) as usize
+    }
+    fn addr(self) -> usize {
+        self.ptr.0 as usize
+    }
+    fn tag(self) -> Result<u8> {
+        Ok(self.obj()?.tag())
+    }
+    fn num_objs(self) -> Result<usize> {
+        let o = self.obj()?;
+        if !o.is_ctor() {
+            return Err(DecodeError(format!(
+                "expected a constructor object at {:?}, found tag {}",
+                self.ptr,
+                o.tag()
+            )));
+        }
+        Ok(o.num_objs())
+    }
+    fn field(self, i: usize) -> Result<Self> {
+        let child = self.obj()?.field(i).map_err(olean_err)?;
+        check_child(self.ptr, child).map_err(olean_err)?;
+        Ok(FileObj {
+            img: self.img,
+            ptr: child,
+        })
+    }
+    fn ctor_u8(self, offset: usize) -> Result<u8> {
+        let o = self.obj()?;
+        let objs = 8 * o.num_objs();
+        if offset < objs {
+            return Err(DecodeError("scalar offset inside the object fields".into()));
+        }
+        o.scalar_u8(offset - objs).map_err(olean_err)
+    }
+    fn string(self) -> Result<String> {
+        Ok(self.img.str(self.ptr).map_err(olean_err)?.to_string())
+    }
+    fn mpz_limbs(self) -> Result<Vec<u64>> {
+        match self.img.nat(self.ptr).map_err(olean_err)? {
+            slean_olean::Nat::Small(n) => Ok(vec![n]),
+            slean_olean::Nat::Big(limbs) => Ok(limbs.to_vec()),
+        }
+    }
+    fn array(self) -> Result<Vec<Self>> {
+        let it = self.img.array(self.ptr).map_err(olean_err)?;
+        let mut out = Vec::with_capacity(it.len());
+        for p in it {
+            check_child(self.ptr, p).map_err(olean_err)?;
+            out.push(FileObj {
+                img: self.img,
+                ptr: p,
+            });
+        }
+        Ok(out)
+    }
+}
+
+/// The IR-related contents of one module file.
+#[derive(Clone, Debug, Default)]
+pub struct ModuleIr {
+    pub is_module: bool,
+    /// The IR declarations, sorted by name as Lean stores them.
+    pub decls: Vec<Decl>,
+    /// `[init]` declarations and their initializers (`Lean.regularInitAttr`), in order; an
+    /// anonymous initializer means the declaration itself is an `IO Unit` action.
+    pub init_decls: Vec<(Name, Name)>,
+    /// The package of the module (`Lean.modPkgExt`), which prefixes its C symbols.
+    pub package: Option<String>,
+}
+
+/// Decodes the IR of the module whose `ModuleData` is the root of `img`.
+pub fn decode_module(img: &Image) -> Result<ModuleIr> {
+    let md = ModuleData::read(img, img.root()).map_err(olean_err)?;
+    let mut d = Decoder::new();
+    let mut out = ModuleIr {
+        is_module: md.is_module,
+        ..ModuleIr::default()
+    };
+    let entries = |ext: &str| -> Result<Vec<FileObj<'_>>> {
+        match md.entries_of(img, ext).map_err(olean_err)? {
+            Some(arr) => FileObj { img, ptr: arr }.array(),
+            None => Ok(Vec::new()),
+        }
+    };
+    for e in entries("Lean.IR.declMapExt")? {
+        out.decls.push(d.decl(e)?);
+    }
+    for e in entries("Lean.regularInitAttr")? {
+        out.init_decls
+            .push((d.name(e.field(0)?)?, d.name(e.field(1)?)?));
+    }
+    if let Some(e) = entries("Lean.modPkgExt")?.first() {
+        // `Option PkgId`: `none` is `box(0)`, `some s` is tag 1 with field `[s]`.
+        if !e.is_scalar() {
+            out.package = Some(e.field(0)?.string()?);
+        }
+    }
+    Ok(out)
+}
+
+/// Reads the IR of a module from its `.ir` file (and the `.ir.sig` part before it).
+pub fn read_ir_file(ir: &Path) -> Result<ModuleIr> {
+    let sig = ir.with_extension("ir.sig");
+    let img = Image::open_chain(&[sig, ir.to_path_buf()]).map_err(olean_err)?;
+    decode_module(&img)
+}
+
+/// Reads the IR stored in an `.olean` (all IR for a non-module file).
+pub fn read_olean(olean: &Path) -> Result<ModuleIr> {
+    let img = Image::open_chain(&[olean]).map_err(olean_err)?;
+    decode_module(&img)
+}
+
+/// The file of `module` with extension `ext` under the search path `dirs`, if any.
+pub fn find_module_file(dirs: &[PathBuf], module: &Name, ext: &str) -> Option<PathBuf> {
+    let mut rel = PathBuf::new();
+    for c in module.comps() {
+        match c {
+            crate::name::Comp::Str(s) => rel.push(&**s),
+            crate::name::Comp::Num(n) => rel.push(n.to_string()),
+        }
+    }
+    rel.set_extension(ext);
+    dirs.iter().map(|d| d.join(&rel)).find(|p| p.is_file())
+}

@@ -1,0 +1,391 @@
+//! Hierarchical Lean names as IR declarations use them: printing and C symbol mangling.
+//!
+//! Printing is a port of `src/Init/Data/ToString/Name.lean` and the character classes of
+//! `src/Init/Meta/Defs.lean`; mangling is a port of `src/Lean/Compiler/NameMangling.lean`
+//! (Lean v4.36.0).
+
+use std::fmt::{self, Write};
+use std::sync::Arc;
+
+/// One component of a hierarchical name.
+#[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
+pub enum Comp {
+    Str(Box<str>),
+    Num(u64),
+}
+
+/// A hierarchical name, root component first. Cloning is cheap.
+#[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
+pub struct Name(Arc<[Comp]>);
+
+impl Default for Name {
+    fn default() -> Name {
+        Name::anonymous()
+    }
+}
+
+impl Name {
+    pub fn anonymous() -> Name {
+        Name(Arc::from(Vec::new()))
+    }
+
+    pub fn from_comps(comps: Vec<Comp>) -> Name {
+        Name(Arc::from(comps))
+    }
+
+    /// Splits on `.` into string components, like Lean's `String.toName` (no escapes).
+    pub fn from_dotted(s: &str) -> Name {
+        if s.is_empty() {
+            return Name::anonymous();
+        }
+        Name::from_comps(s.split('.').map(|c| Comp::Str(c.into())).collect())
+    }
+
+    pub fn comps(&self) -> &[Comp] {
+        &self.0
+    }
+
+    pub fn is_anonymous(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// `n ++ s`, appending a string component.
+    pub fn str(&self, s: &str) -> Name {
+        let mut v = self.0.to_vec();
+        v.push(Comp::Str(s.into()));
+        Name::from_comps(v)
+    }
+
+    /// `n ++ i`, appending a numeric component.
+    pub fn num(&self, i: u64) -> Name {
+        let mut v = self.0.to_vec();
+        v.push(Comp::Num(i));
+        Name::from_comps(v)
+    }
+
+    /// The name without its last component.
+    pub fn prefix(&self) -> Name {
+        match self.0.split_last() {
+            Some((_, init)) => Name::from_comps(init.to_vec()),
+            None => Name::anonymous(),
+        }
+    }
+
+    pub fn last(&self) -> Option<&Comp> {
+        self.0.last()
+    }
+
+    /// The last component if it is a string.
+    pub fn last_str(&self) -> Option<&str> {
+        match self.0.last() {
+            Some(Comp::Str(s)) => Some(s),
+            _ => None,
+        }
+    }
+
+    /// `Name.isInaccessibleUserName`.
+    fn is_inaccessible_user_name(&self) -> bool {
+        for c in self.0.iter().rev() {
+            match c {
+                Comp::Str(s) => return s.contains('✝') || &**s == "_inaccessible",
+                Comp::Num(_) => continue,
+            }
+        }
+        false
+    }
+
+    /// `Name.hasMacroScopes`.
+    pub fn has_macro_scopes(&self) -> bool {
+        for c in self.0.iter().rev() {
+            match c {
+                Comp::Str(s) => return &**s == "_hyg",
+                Comp::Num(_) => continue,
+            }
+        }
+        false
+    }
+
+    /// `Name.toStringWithToken.maybePseudoSyntax`.
+    fn maybe_pseudo_syntax(&self) -> bool {
+        if self.0.len() == 1 && matches!(&self.0[0], Comp::Str(s) if &**s == "_") {
+            return true;
+        }
+        match self.0.first() {
+            Some(Comp::Str(s)) => s.starts_with('#') || s.starts_with('?'),
+            _ => false,
+        }
+    }
+
+    /// `Name.toString (escape := escape)`.
+    pub fn to_string_escaped(&self, escape: bool) -> String {
+        if self.0.is_empty() {
+            return "[anonymous]".to_string();
+        }
+        let escape = escape
+            && !self.is_inaccessible_user_name()
+            && !self.has_macro_scopes()
+            && !self.maybe_pseudo_syntax();
+        let mut r = String::new();
+        for (i, c) in self.0.iter().enumerate() {
+            if i > 0 {
+                r.push('.');
+            }
+            match c {
+                Comp::Str(s) => {
+                    if escape {
+                        match escape_part(s) {
+                            Some(e) => r.push_str(&e),
+                            None => r.push_str(s),
+                        }
+                    } else {
+                        r.push_str(s)
+                    }
+                }
+                Comp::Num(n) => {
+                    let _ = write!(r, "{n}");
+                }
+            }
+        }
+        r
+    }
+
+    /// `Name.mangle pre`: the C symbol of this name with the given prefix (usually `l_`).
+    pub fn mangle(&self, pre: &str) -> String {
+        let mut r = String::from(pre);
+        mangle_aux(&self.0, &mut r);
+        r
+    }
+}
+
+impl fmt::Display for Name {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.to_string_escaped(true))
+    }
+}
+
+fn is_letter_like(c: u32) -> bool {
+    (0x3b1..=0x3c9).contains(&c) && c != 0x3bb
+        || (0x391..=0x3A9).contains(&c) && c != 0x3A0 && c != 0x3A3
+        || (0x3ca..=0x3fb).contains(&c)
+        || (0x1f00..=0x1ffe).contains(&c)
+        || (0x2100..=0x214f).contains(&c)
+        || (0x1d49c..=0x1d59f).contains(&c)
+        || (0x00c0..=0x00ff).contains(&c) && c != 0x00d7 && c != 0x00f7
+        || (0x0100..=0x017f).contains(&c)
+}
+
+fn is_sub_script_alnum(c: u32) -> bool {
+    (0x2080..=0x2089).contains(&c)
+        || (0x2090..=0x209c).contains(&c)
+        || (0x1d62..=0x1d6a).contains(&c)
+        || c == 0x2c7c
+}
+
+fn is_id_first(c: char) -> bool {
+    c.is_ascii_alphabetic() || c == '_' || is_letter_like(c as u32)
+}
+
+fn is_id_rest(c: char) -> bool {
+    c.is_ascii_alphanumeric()
+        || c == '_'
+        || c == '\''
+        || c == '!'
+        || c == '?'
+        || is_letter_like(c as u32)
+        || is_sub_script_alnum(c as u32)
+}
+
+fn is_id_first_ascii(c: u8) -> bool {
+    c.is_ascii_alphabetic() || c == b'_'
+}
+
+fn is_id_rest_ascii(c: u8) -> bool {
+    c.is_ascii_alphanumeric() || c == b'_' || c == b'\'' || c == b'!' || c == b'?'
+}
+
+fn needs_no_escape(s: &str) -> bool {
+    let b = s.as_bytes();
+    if is_id_first_ascii(b[0]) && b[1..].iter().all(|&c| is_id_rest_ascii(c)) {
+        return true;
+    }
+    let mut cs = s.chars();
+    let first = cs.next().unwrap();
+    is_id_first(first) && cs.all(is_id_rest)
+}
+
+/// `Name.escapePart s (force := false)`.
+fn escape_part(s: &str) -> Option<String> {
+    if !s.is_empty() && needs_no_escape(s) {
+        Some(s.to_string())
+    } else if s.contains('»') {
+        None
+    } else {
+        Some(format!("«{s}»"))
+    }
+}
+
+/// `String.Internal.mangle`.
+pub fn mangle_str(s: &str) -> String {
+    let mut r = String::with_capacity(s.len());
+    for c in s.chars() {
+        let v = c as u32;
+        if c.is_ascii_alphanumeric() {
+            r.push(c);
+        } else if c == '_' {
+            r.push_str("__");
+        } else if v < 0x100 {
+            let _ = write!(r, "_x{v:02x}");
+        } else if v < 0x10000 {
+            let _ = write!(r, "_u{v:04x}");
+        } else {
+            let _ = write!(r, "_U{v:08x}");
+        }
+    }
+    r
+}
+
+fn check_lower_hex(k: usize, s: &[u8]) -> bool {
+    s.len() >= k
+        && s[..k]
+            .iter()
+            .all(|&c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+}
+
+/// `checkDisambiguation`: whether a mangled component could be confused with an escape.
+fn check_disambiguation(s: &[u8]) -> bool {
+    let mut i = 0;
+    loop {
+        match s.get(i) {
+            None => return true,
+            Some(b'_') => i += 1,
+            Some(b'x') => return check_lower_hex(2, &s[i + 1..]),
+            Some(b'u') => return check_lower_hex(4, &s[i + 1..]),
+            Some(b'U') => return check_lower_hex(8, &s[i + 1..]),
+            Some(c) if c.is_ascii_digit() => return true,
+            Some(_) => return false,
+        }
+    }
+}
+
+fn need_disambiguation(prev: &[Comp], next: &str) -> bool {
+    matches!(prev.last(), Some(Comp::Str(s)) if s.ends_with('_'))
+        || check_disambiguation(next.as_bytes())
+}
+
+/// `Name.mangleAux`.
+fn mangle_aux(n: &[Comp], r: &mut String) {
+    let Some((last, init)) = n.split_last() else {
+        return;
+    };
+    match last {
+        Comp::Str(s) => {
+            let m = mangle_str(s);
+            if init.is_empty() {
+                if check_disambiguation(m.as_bytes()) {
+                    r.push_str("00");
+                }
+                r.push_str(&m);
+            } else {
+                mangle_aux(init, r);
+                r.push_str(if need_disambiguation(init, &m) {
+                    "_00"
+                } else {
+                    "_"
+                });
+                r.push_str(&m);
+            }
+        }
+        Comp::Num(i) => {
+            if !init.is_empty() {
+                mangle_aux(init, r);
+                r.push('_');
+            }
+            let _ = write!(r, "{i}_");
+        }
+    }
+}
+
+/// `mkMangledBoxedName`: from the symbol of `n`, the symbol of `n._boxed`.
+pub fn mangled_boxed_name(s: &str) -> String {
+    if s.ends_with("__") {
+        format!("{s}_00__boxed")
+    } else {
+        format!("{s}___boxed")
+    }
+}
+
+/// `mkPackageSymbolPrefix`.
+pub fn package_symbol_prefix(pkg: Option<&str>) -> String {
+    match pkg {
+        None => "l_".to_string(),
+        Some(p) => format!("lp_{}_", mangle_str(p)),
+    }
+}
+
+/// Which code of a module an initializer covers (`Lean.IRPhases`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum IrPhases {
+    Runtime,
+    Comptime,
+    All,
+}
+
+/// `mkModuleInitializationFunctionName`.
+pub fn module_init_fn_name(module: &Name, pkg: Option<&str>, phases: IrPhases) -> String {
+    let phase = match phases {
+        IrPhases::Comptime => "meta_",
+        IrPhases::Runtime => "runtime_",
+        IrPhases::All => "",
+    };
+    let pre = match pkg {
+        None => String::new(),
+        Some(p) => format!("{}_", mangle_str(p)),
+    };
+    format!("{phase}initialize_{}", module.mangle(&pre))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn n(s: &str) -> Name {
+        Name::from_dotted(s)
+    }
+
+    #[test]
+    fn print() {
+        assert_eq!(n("Lean.IR.declMapExt").to_string(), "Lean.IR.declMapExt");
+        assert_eq!(Name::anonymous().to_string(), "[anonymous]");
+        assert_eq!(n("a.b c").to_string(), "a.«b c»");
+        assert_eq!(n("Nat.add").num(3).to_string(), "Nat.add.3");
+        assert_eq!(n("x").str("").to_string(), "x.«»");
+        assert_eq!(n("α.β₁").to_string(), "α.β₁");
+        assert_eq!(n("_x.a✝").to_string(), "_x.a✝");
+    }
+
+    #[test]
+    fn mangle() {
+        assert_eq!(n("Lean.IR.declMapExt").mangle("l_"), "l_Lean_IR_declMapExt");
+        assert_eq!(n("List.map").mangle("l_"), "l_List_map");
+        assert_eq!(n("foo_bar").mangle("l_"), "l_foo__bar");
+        assert_eq!(n("a").str("_private").mangle("l_"), "l_a___private");
+        assert_eq!(
+            n("_private.Init.Data").num(0).str("x").mangle("l_"),
+            "l___private_Init_Data_0__x"
+        );
+        assert_eq!(n("x").str("1").mangle("l_"), "l_x_001");
+        assert_eq!(n("1x").mangle("l_"), "l_001x");
+        assert_eq!(n("a.b'").mangle("l_"), "l_a_b_x27");
+        assert_eq!(n("α").mangle("l_"), "l_00_u03b1");
+        assert_eq!(mangled_boxed_name("l_foo"), "l_foo___boxed");
+        assert_eq!(mangled_boxed_name("l_foo__"), "l_foo___00__boxed");
+        assert_eq!(
+            module_init_fn_name(&n("Init.Data"), None, IrPhases::All),
+            "initialize_Init_Data"
+        );
+        assert_eq!(
+            module_init_fn_name(&n("Mathlib.Tactic"), Some("mathlib"), IrPhases::Comptime),
+            "meta_initialize_mathlib_Mathlib_Tactic"
+        );
+    }
+}

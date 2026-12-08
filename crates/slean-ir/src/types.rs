@@ -1,0 +1,325 @@
+//! Lean's λRC intermediate representation, mirroring `src/Lean/Compiler/IR/Basic.lean` (Lean
+//! v4.36.0).
+//!
+//! Function bodies are stored flattened (`FnBody::flatten` in Lean): a run of non-terminal
+//! instructions followed by one terminal, so long bodies need no deep recursion.
+
+use crate::name::Name;
+
+/// Variable index (`VarId.idx`). Lean numbers variables from 1.
+pub type VarId = u32;
+/// Join point index (`JoinPointId.idx`). Lean numbers join points from 1.
+pub type JoinPointId = u32;
+
+/// `IRType`.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum IrType {
+    Float,
+    UInt8,
+    UInt16,
+    UInt32,
+    UInt64,
+    USize,
+    Erased,
+    Object,
+    TObject,
+    Float32,
+    Struct(Option<Name>, Vec<IrType>),
+    Union(Name, Vec<IrType>),
+    Tagged,
+    Void,
+}
+
+impl IrType {
+    /// `IRType.isScalar`: an unboxed number.
+    pub fn is_scalar(&self) -> bool {
+        matches!(
+            self,
+            IrType::Float
+                | IrType::Float32
+                | IrType::UInt8
+                | IrType::UInt16
+                | IrType::UInt32
+                | IrType::UInt64
+                | IrType::USize
+        )
+    }
+
+    /// `IRType.isObj`.
+    pub fn is_obj(&self) -> bool {
+        matches!(
+            self,
+            IrType::Object | IrType::Tagged | IrType::TObject | IrType::Void
+        )
+    }
+}
+
+/// `Arg`.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Arg {
+    Var(VarId),
+    Erased,
+}
+
+/// An arbitrary-precision natural number (`Nat` literals and indices).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum Nat {
+    Small(u64),
+    /// Little-endian 64-bit limbs, no trailing zero limb, value at least 2^64.
+    Big(Vec<u64>),
+}
+
+impl Nat {
+    pub fn from_limbs(mut limbs: Vec<u64>) -> Nat {
+        while limbs.last() == Some(&0) {
+            limbs.pop();
+        }
+        match limbs.len() {
+            0 => Nat::Small(0),
+            1 => Nat::Small(limbs[0]),
+            _ => Nat::Big(limbs),
+        }
+    }
+
+    pub fn to_u64(&self) -> Option<u64> {
+        match self {
+            Nat::Small(n) => Some(*n),
+            Nat::Big(_) => None,
+        }
+    }
+
+    /// Decimal digits.
+    pub fn to_decimal(&self) -> String {
+        match self {
+            Nat::Small(n) => n.to_string(),
+            Nat::Big(limbs) => {
+                // Repeated division by 10^19, the largest power of ten below 2^64.
+                const CHUNK: u64 = 10_000_000_000_000_000_000;
+                let mut limbs = limbs.clone();
+                let mut chunks = Vec::new();
+                while !limbs.is_empty() {
+                    let mut rem: u128 = 0;
+                    for l in limbs.iter_mut().rev() {
+                        let cur = (rem << 64) | *l as u128;
+                        *l = (cur / CHUNK as u128) as u64;
+                        rem = cur % CHUNK as u128;
+                    }
+                    chunks.push(rem as u64);
+                    while limbs.last() == Some(&0) {
+                        limbs.pop();
+                    }
+                }
+                let mut s = chunks.pop().unwrap().to_string();
+                for c in chunks.iter().rev() {
+                    s.push_str(&format!("{c:019}"));
+                }
+                s
+            }
+        }
+    }
+}
+
+impl std::fmt::Display for Nat {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.to_decimal())
+    }
+}
+
+/// `LitVal`.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum LitVal {
+    Num(Nat),
+    Str(String),
+}
+
+/// `CtorInfo`: constructor name, tag, number of object fields, of `usize` fields, and the byte
+/// size of the other scalar fields.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CtorInfo {
+    pub name: Name,
+    pub cidx: u32,
+    pub size: u32,
+    pub usize: u32,
+    pub ssize: u32,
+}
+
+impl CtorInfo {
+    /// `CtorInfo.isRef`: allocated on the heap rather than represented by a tagged scalar.
+    pub fn is_ref(&self) -> bool {
+        self.size > 0 || self.usize > 0 || self.ssize > 0
+    }
+}
+
+/// `Expr`.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum Expr {
+    Ctor(CtorInfo, Vec<Arg>),
+    Reset(u32, VarId),
+    Reuse(VarId, CtorInfo, bool, Vec<Arg>),
+    Proj(u32, VarId),
+    UProj(u32, VarId),
+    SProj(u32, u32, VarId),
+    Fap(Name, Vec<Arg>),
+    Pap(Name, Vec<Arg>),
+    Ap(VarId, Vec<Arg>),
+    Box(IrType, VarId),
+    Unbox(VarId),
+    Lit(LitVal),
+    IsShared(VarId),
+}
+
+/// `Param`.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Param {
+    pub x: VarId,
+    pub borrow: bool,
+    pub ty: IrType,
+}
+
+/// `Alt`.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum Alt {
+    Ctor(CtorInfo, FnBody),
+    Default(FnBody),
+}
+
+impl Alt {
+    pub fn body(&self) -> &FnBody {
+        match self {
+            Alt::Ctor(_, b) | Alt::Default(b) => b,
+        }
+    }
+}
+
+/// The non-terminal `FnBody` constructors, without their continuation.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum Instr {
+    /// `let x : ty := e`
+    Vdecl(VarId, IrType, Expr),
+    /// `block_j (xs) := v`
+    Jdecl(JoinPointId, Vec<Param>, FnBody),
+    /// `set x[i] := y`
+    Set(VarId, u32, Arg),
+    /// `setTag x := cidx`
+    SetTag(VarId, u32),
+    /// `uset x[i] := y`
+    USet(VarId, u32, VarId),
+    /// `sset x[i, offset] : ty := y`
+    SSet(VarId, u32, u32, VarId, IrType),
+    /// `inc[n] x`; `check`: `x` may be a tagged scalar; `persistent`: statically persistent.
+    Inc {
+        x: VarId,
+        n: u32,
+        check: bool,
+        persistent: bool,
+    },
+    /// `dec[n] x`
+    Dec {
+        x: VarId,
+        n: u32,
+        check: bool,
+        persistent: bool,
+    },
+    /// `del x`
+    Del(VarId),
+}
+
+/// The terminal `FnBody` constructors.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum Terminal {
+    Case {
+        tid: Name,
+        x: VarId,
+        x_ty: IrType,
+        alts: Vec<Alt>,
+    },
+    Ret(Arg),
+    Jmp(JoinPointId, Vec<Arg>),
+    Unreachable,
+}
+
+/// `FnBody`, flattened.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct FnBody {
+    pub instrs: Vec<Instr>,
+    pub term: Terminal,
+}
+
+/// `DeclInfo`.
+#[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]
+pub struct DeclInfo {
+    pub sorry_dep: Option<Name>,
+    pub max_jp: u32,
+    pub max_var: u32,
+}
+
+/// `ExternEntry`.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum ExternEntry {
+    Adhoc(Name),
+    Inline(Name, String),
+    Standard(Name, String),
+    Opaque,
+}
+
+/// `Decl`.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum Decl {
+    Fdecl {
+        name: Name,
+        params: Vec<Param>,
+        ty: IrType,
+        body: FnBody,
+        info: DeclInfo,
+    },
+    Extern {
+        name: Name,
+        params: Vec<Param>,
+        ty: IrType,
+        /// `ExternAttrData.entries`.
+        ext: Vec<ExternEntry>,
+    },
+}
+
+impl Decl {
+    pub fn name(&self) -> &Name {
+        match self {
+            Decl::Fdecl { name, .. } | Decl::Extern { name, .. } => name,
+        }
+    }
+
+    pub fn params(&self) -> &[Param] {
+        match self {
+            Decl::Fdecl { params, .. } | Decl::Extern { params, .. } => params,
+        }
+    }
+
+    pub fn result_type(&self) -> &IrType {
+        match self {
+            Decl::Fdecl { ty, .. } | Decl::Extern { ty, .. } => ty,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Nat;
+
+    #[test]
+    fn nat_decimal() {
+        assert_eq!(Nat::Small(42).to_decimal(), "42");
+        assert_eq!(
+            Nat::from_limbs(vec![0, 1]).to_decimal(),
+            "18446744073709551616"
+        );
+        assert_eq!(
+            Nat::from_limbs(vec![u64::MAX, u64::MAX]).to_decimal(),
+            "340282366920938463463374607431768211455"
+        );
+        assert_eq!(
+            Nat::from_limbs(vec![0, 0, 1]).to_decimal(),
+            "340282366920938463463374607431768211456"
+        );
+        assert_eq!(Nat::from_limbs(vec![7, 0, 0]), Nat::Small(7));
+    }
+}
