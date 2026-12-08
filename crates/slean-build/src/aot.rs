@@ -201,7 +201,10 @@ pub fn build(plan: &Plan, jobs: usize) -> Result<AotReport, String> {
     slean_ir::abi::load_process()?;
     // SAFETY: once per process: `slean build` starts no other Lean code. slean-ir builds Lean
     // objects for literals while compiling.
-    unsafe { slean_ir::abi::lean_initialize_runtime_module() };
+    #[allow(unsafe_code)]
+    unsafe {
+        slean_ir::abi::lean_initialize_runtime_module()
+    };
     let ws = &plan.ws;
     let compiler = aot::compiler_key();
     let core_lib = plan.toolchain.sysroot.join("lib").join("lean");

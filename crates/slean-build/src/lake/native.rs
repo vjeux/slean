@@ -92,15 +92,15 @@ fn try_native(args: &[String]) -> Result<i32, String> {
     if !manifest_missing && !all_packages_toml(&dir) {
         return Err("dependency lakefile.lean".into());
     }
-    // Lake's Lean is the one installed next to it.
-    if std::env::var_os("LEAN_SYSROOT").is_none()
-        && let Ok(exe) = std::env::current_exe()
-        && let Some(sysroot) = exe.parent().and_then(|b| b.parent())
-    {
-        // SAFETY: at startup, before any other thread exists.
-        unsafe { std::env::set_var("LEAN_SYSROOT", sysroot) };
+    // Lake's Lean is the one installed next to it (unless `LEAN_SYSROOT` names one).
+    let next_to_lake = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().and_then(|b| b.parent()).map(PathBuf::from));
+    let toolchain = match (std::env::var_os("LEAN_SYSROOT"), next_to_lake) {
+        (None, Some(sysroot)) => Toolchain::at_sysroot(sysroot),
+        _ => Toolchain::detect(&dir),
     }
-    let toolchain = Toolchain::detect(&dir).map_err(|e| format!("toolchain: {e}"))?;
+    .map_err(|e| format!("toolchain: {e}"))?;
     let ws = Workspace::load(&dir, &toolchain.lake).map_err(|e| format!("workspace: {e}"))?;
     if ws
         .packages

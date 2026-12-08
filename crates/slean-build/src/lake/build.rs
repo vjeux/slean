@@ -50,6 +50,11 @@ impl Toolchain {
                 PathBuf::from(String::from_utf8_lossy(&out.stdout).trim())
             }
         };
+        Toolchain::at_sysroot(sysroot)
+    }
+
+    /// The toolchain installed at `sysroot` (its `bin/lean` asked for its version).
+    pub fn at_sysroot(sysroot: PathBuf) -> Result<Toolchain, String> {
         let lean = sysroot.join("bin").join("lean");
         let lake = sysroot.join("bin").join("lake");
         let out = std::process::Command::new(&lean)
