@@ -54,13 +54,25 @@ const HOT_BATCH_MAX: usize = 4096;
 /// functions it calls that would run in the interpreter (no native code, not compiled yet), with
 /// the boxed versions the interpreter calls, into one module; sets their
 /// [`Code::jit`](crate::code::Code::jit). The code is never compiled twice, even on failure.
-/// `SLEAN_JIT_VERBOSE=1` reports each batch.
+/// `SLEAN_JIT_VERBOSE=1` reports each batch on stderr, `SLEAN_JIT_LOG=<file>` appends it to a file.
 pub fn compile_hot(env: Arc<dyn JitEnv>, code: &crate::code::Code) {
     let r = hot_batch(&env, code);
+    let line = match &r {
+        Ok(n) => format!("slean-ir jit: {} ({n} functions)", code.name),
+        Err(e) => format!("slean-ir jit: {}: {e}", code.name),
+    };
     if std::env::var_os("SLEAN_JIT_VERBOSE").is_some_and(|v| v == "1") {
-        match &r {
-            Ok(n) => eprintln!("slean-ir jit: {} ({n} functions)", code.name),
-            Err(e) => eprintln!("slean-ir jit: {}: {e}", code.name),
+        eprintln!("{line}");
+    }
+    // A log outside the program's output, to check that compilation happened.
+    if let Some(path) = std::env::var_os("SLEAN_JIT_LOG") {
+        use std::io::Write;
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+        {
+            let _ = writeln!(f, "{line}");
         }
     }
     let _ = code.jit.set(None);

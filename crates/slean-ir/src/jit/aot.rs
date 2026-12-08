@@ -1635,7 +1635,8 @@ pub fn note_import(olean: &Path) {
 
 /// At the first use of native code (a module initializer, or the interpreter looking up a native
 /// symbol) after members were imported: loads each such library if every imported member is
-/// current and this slean built it. `SLEAN_AOT_VERBOSE=1` says what was decided.
+/// current and this slean built it. `SLEAN_AOT_VERBOSE=1` says what was decided on stderr,
+/// `SLEAN_AOT_LOG=<file>` appends it to a file.
 pub fn ensure_loaded() -> Vec<Result<PathBuf, String>> {
     if !PENDING.load(std::sync::atomic::Ordering::Acquire) {
         return Vec::new();
@@ -1661,10 +1662,22 @@ pub fn ensure_loaded() -> Vec<Result<PathBuf, String>> {
             .map_err(|why| format!("{}: not loaded: {why}", l.lib.display()))
             .and_then(|()| crate::abi::load_library(&l.lib));
         l.loaded = Some(r.is_ok());
+        let line = match &r {
+            Ok(()) => format!("slean: loaded {}", l.lib.display()),
+            Err(e) => format!("slean: {e}"),
+        };
         if verbose() {
-            match &r {
-                Ok(()) => eprintln!("slean: loaded {}", l.lib.display()),
-                Err(e) => eprintln!("slean: {e}"),
+            eprintln!("{line}");
+        }
+        // A log outside the program's output, to check that the library was used.
+        if let Some(path) = std::env::var_os("SLEAN_AOT_LOG") {
+            use std::io::Write;
+            if let Ok(mut f) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(path)
+            {
+                let _ = writeln!(f, "{line}");
             }
         }
         out.push(r.map(|()| l.lib.clone()));
