@@ -6,10 +6,10 @@ Work is split into tracks. Each track owns its crates and has milestones. The re
 
 ## Wave 1 (from week 1)
 
-### Kernel: `slean-term`, `slean-export`, `slean-kernel`, `slean check`
+### Kernel: `slean-term`, `slean-export`, `slean-kernel`, `slean-kernel-lean`, `slean check`
 - **K1.** Correct verdicts on every Lean Kernel Arena test. Accepts all 20 lean-bench exports and the arena's Mathlib export.
 - **K2.** Faster than every arena checker on the Mathlib export and the lean-bench exports, in both instructions and wall time. A 19-minute `decide`-heavy proof checks in under 20 s.
-- **K3.** A kernel API for the frontend, sharing the term store with `slean-db`.
+- **K3.** The kernel the elaborator calls: a faithful port of Lean's C++ kernel over Lean objects (crate `slean-kernel-lean`), with identical allocations, deterministic timeouts and exceptions, cross-checked call by call. The slean-term kernel stays slean's fast checker for exports, .olean files and builds.
 
 ### Runtime: `slean-rt`
 - **R1.** Object model, allocator, reference counting, closures, thunks, arrays, strings, Nat/Int bignums and basic IO, binary-compatible with Lean v4.36.0's `lean.h`. Small programs compiled by Lean link against slean-rt and run correctly.
@@ -51,21 +51,27 @@ A real incremental compiler. The unit of work is a declaration, not a file. Work
 - **B3.** A persistent, shared cache: proofs and check results keyed by content hash, shared across machines. Statements-first scheduling across cores and machines.
 - **B4.** A resident server: the command line, the editor (through Lean's language server protocol, for the VS Code extension) and CI share one engine and its warm caches.
 
-## Wave 2 (from week 2)
-
-### Elaborator core
-Rust implementations of the elaborator's hot paths behind the same Lean API, using interned terms:
+### Elaborator core: `slean-meta` (started in week 1)
+Rust implementations of the elaborator's hot paths behind Lean's own API:
 - whnf and definitional equality
-- instantiating metavariables
 - type class resolution
 - discrimination trees
 - simp rewriting
+
+Two modes:
+- **Default mode is exact.** Same results as Lean v4.36.0, including heartbeats, which count Lean allocations and change search results through sub-budgets. A replacement keeps Lean's algorithm and control flow. It may change the data representation, and it charges heartbeats exactly where Lean's version allocates, cross-checked call by call.
+- **Fast mode is opt-in.** Algorithmic improvements: sharing-aware traversals, stuck problems that wake only when a variable they wait on is assigned, caches that skip work. The oracle measures it on Lean's tests, lean-bench, grh-compact and Mathlib. A change becomes a candidate for the default once its results are identical on all of them.
+
+Milestones:
+- **E0.** Profile and design (ELABORATOR.md).
+- **E1.** First replacements in default mode, with measured speedups.
+- **E2.** The main hot paths replaced, and the first fast-mode wins.
 
 ## Rough timeline
 
 | Weeks | Milestones |
 |---|---|
-| 1 | K1, R1, F1, I1 started, O1, Q1, B0 |
-| 2 | K2, R2, O2, Q2, B1; elaborator core starts |
-| 3–4 | F2, O3, R3, I2, B2 |
-| 4–6 | F3, B3, B4; elaborator core; published speed comparison with Lean |
+| 1 | K1, R1, F1, I1 started, O1, O2, Q1, B0, B1 started, E0 |
+| 2 | K2, K3, R2, O3, Q2, B1, E1 |
+| 3–4 | F2, R3, I2, B2, E2 |
+| 4–6 | F3, B3, B4; elaborator fast mode; published speed comparison with Lean |
