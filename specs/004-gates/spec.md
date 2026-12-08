@@ -20,7 +20,7 @@ Ten agents push to one branch. These gates keep `main` building and compatible, 
 - **FR8 — Claims need evidence.** *(review)* A compatibility claim MUST cite an oracle run. A performance claim MUST cite same-machine before/after numbers in its commit message.
 - **FR9 — Regressions get tests.** *(review)* A bug fix MUST land with a test cited from a spec's Verification plan.
 - **FR10 — Specs are checked.** CI MUST run `cargo xtask spec-check`.
-- **FR11 — Heartbeat parity is enforced.** On a command whose heartbeats are the same in every reference run, slean MUST NOT charge more in any run, or the item fails. Charging less is allowed (spec 001 FR5) and MUST be reported, how many commands and by how much, per file and in aggregate, as MUST the share of exact commands. Commands that vary in the reference are compared with its observed range and reported.
+- **FR11 — Heartbeat differences are reported (enforcement deferred).** The oracle MUST report, per file and in aggregate, the commands where slean charges more or less than the reference on reference-stable commands, and the share of exact commands. Until spec 001 FR5's heartbeat phase, these reports MUST NOT fail an item (spec 001 DEC-6). Commands that vary in the reference are compared with its observed range and reported.
 - **FR12 — Pushes are of committed work.** `cargo xtask pre-push` MUST refuse while any tracked file has uncommitted changes, staged or not, and MUST then build the rebased tree, so that a commit that took a pre-staged index along with it (Dec 8: a staged `git mv` rode along with an unrelated fix and broke main) is refused before it reaches main.
 
 ## Verification plan
