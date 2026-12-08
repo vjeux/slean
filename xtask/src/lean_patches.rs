@@ -25,6 +25,11 @@ pub const USAGE: &str =
       --base (parameter types, borrow annotations, result type, extern or not). With --callers
       (directories of .ir files, such as Mathlib's .lake/build/lib/lean and its packages'), every
       Lean function those files call is checked too. Lists declarations the patches add.
+      --allocs instead lists the functions whose allocation sites differ (hook calls aside).
+  lean-patches-check --heartbeats <base bin/lean> <patched bin/lean> --sample <file>...
+      [--lean-path P]
+      Elaborate each sample command by command under both (Elab.async off) and fail unless
+      every command takes the same heartbeats.
 ";
 
 /// A declaration's ABI as a printable string: kind, parameters with borrow marks, result type.
@@ -50,6 +55,68 @@ fn module_internal(name: &str) -> bool {
         || name.contains("._closed_")
         || name.contains("._lam_")
         || name.contains("._at_.")
+}
+
+/// What a function body can allocate, site by site: heap constructors, constructors that reuse
+/// a cell, closures, boxed 64-bit scalars and floats, and the functions it calls (by name; the
+/// compiler's module-internal helpers counted together, the slean hooks left out). Heartbeats
+/// count small allocations, so a patch is heartbeat-neutral on a function only if this is
+/// unchanged, callees included.
+#[derive(Default, PartialEq, Eq, Debug, Clone)]
+struct Allocs {
+    ctor: u32,
+    reuse: u32,
+    closure: u32,
+    boxed: u32,
+    calls: BTreeMap<String, u32>,
+}
+
+fn is_hook(f: &str) -> bool {
+    f.contains(".sleanHook") || f.ends_with(".sleanHooksWantOutputs")
+}
+
+fn allocs(body: &FnBody, a: &mut Allocs) {
+    use slean_ir::types::IrType;
+    for i in &body.instrs {
+        match i {
+            Instr::Vdecl(_, _, e) => match e {
+                Expr::Ctor(c, _) if c.is_ref() => a.ctor += 1,
+                Expr::Reuse(..) => a.reuse += 1,
+                Expr::Pap(f, _) => {
+                    a.closure += 1;
+                    let f = f.to_string();
+                    let k = if module_internal(&f) {
+                        "<internal>".into()
+                    } else {
+                        f
+                    };
+                    *a.calls.entry(k).or_default() += 1;
+                }
+                Expr::Box(IrType::UInt64 | IrType::USize | IrType::Float | IrType::Float32, _) => {
+                    a.boxed += 1
+                }
+                Expr::Fap(f, _) => {
+                    let f = f.to_string();
+                    if !is_hook(&f) {
+                        let k = if module_internal(&f) {
+                            "<internal>".into()
+                        } else {
+                            f
+                        };
+                        *a.calls.entry(k).or_default() += 1;
+                    }
+                }
+                _ => {}
+            },
+            Instr::Jdecl(_, _, b) => allocs(b, a),
+            _ => {}
+        }
+    }
+    if let Terminal::Case { alts, .. } = &body.term {
+        for alt in alts {
+            allocs(alt.body(), a);
+        }
+    }
 }
 
 fn callees(body: &FnBody, out: &mut BTreeSet<String>) {
@@ -120,6 +187,24 @@ fn signatures(dir: &Path, jobs: usize) -> Result<BTreeMap<String, String>, Strin
     Ok(out)
 }
 
+/// Every function's allocation sites (see [`Allocs`]).
+fn alloc_sites(dir: &Path, jobs: usize) -> Result<BTreeMap<String, Allocs>, String> {
+    let per_file = for_each_ir(dir, jobs, |decls| {
+        decls
+            .iter()
+            .filter_map(|d| match d {
+                Decl::Fdecl { body, .. } => {
+                    let mut a = Allocs::default();
+                    allocs(body, &mut a);
+                    Some((d.name().to_string(), a))
+                }
+                Decl::Extern { .. } => None,
+            })
+            .collect::<Vec<_>>()
+    })?;
+    Ok(per_file.into_iter().flatten().collect())
+}
+
 pub const PORT_SIGS_USAGE: &str = "  port-sigs --lib <lib/lean> <Module>...
       For porting a module: its declarations that other modules can call (not private, not the
       compiler's closed terms, lambdas or specializations), with their compiled signatures
@@ -155,10 +240,133 @@ pub fn port_sigs(args: impl Iterator<Item = String>) -> Result<(), String> {
     Ok(())
 }
 
+/// A Lean program that elaborates a file command by command, as Lean's frontend does
+/// (`Frontend.processCommand`, with `Elab.async` off so everything runs on this thread), and
+/// prints each command's line and heartbeats. Run by each `lean` under test with `--run`.
+const HEARTBEATS_DRIVER: &str = r#"import Lean
+open Lean Elab Frontend
+
+def loop (fileMap : FileMap) : FrontendM Unit := do
+  repeat
+    let pos := (← get).parserState.pos
+    let h0 ← IO.getNumHeartbeats
+    let done ← processCommand
+    let h1 ← IO.getNumHeartbeats
+    IO.println s!"{(fileMap.toPosition pos).line} {h1 - h0}"
+    if done then break
+
+def main (args : List String) : IO UInt32 := do
+  let [file] := args | IO.eprintln "usage: lean --run heartbeats.lean FILE"; return 2
+  let input ← IO.FS.readFile file
+  initSearchPath (← findSysroot)
+  let inputCtx := Parser.mkInputContext input file
+  let (header, parserState, messages) ← Parser.parseHeader inputCtx
+  let opts := Elab.async.set {} false
+  let (env, messages) ← processHeader header opts messages inputCtx (trustLevel := 1024)
+  let commandState := Command.mkState env messages opts
+  let _ ← ((loop inputCtx.fileMap).run { inputCtx }).run
+    { commandState, parserState, cmdPos := parserState.pos }
+  return 0
+"#;
+
+/// Per-command heartbeats of `file` under `lean` (lines "LINE HEARTBEATS").
+fn command_heartbeats(
+    lean: &Path,
+    driver: &Path,
+    file: &Path,
+    lean_path: Option<&str>,
+) -> Result<Vec<(u64, u64)>, String> {
+    let mut cmd = std::process::Command::new(lean);
+    cmd.arg("--run").arg(driver).arg(file);
+    if let Some(p) = lean_path {
+        cmd.env("LEAN_PATH", p);
+    }
+    let out = cmd
+        .output()
+        .map_err(|e| format!("{}: {e}", lean.display()))?;
+    if !out.status.success() {
+        return Err(format!(
+            "{} --run on {}: {}\n{}",
+            lean.display(),
+            file.display(),
+            out.status,
+            String::from_utf8_lossy(&out.stderr)
+        ));
+    }
+    let mut rows = Vec::new();
+    for line in String::from_utf8_lossy(&out.stdout).lines() {
+        let mut it = line.split(' ');
+        if let (Some(l), Some(h), None) = (it.next(), it.next(), it.next())
+            && let (Ok(l), Ok(h)) = (l.parse(), h.parse())
+        {
+            rows.push((l, h));
+        }
+    }
+    Ok(rows)
+}
+
+/// `--heartbeats`: every command of every sample file must take as many heartbeats under the
+/// patched `lean` as under the base one.
+fn check_heartbeats(
+    base: &Path,
+    patched: &Path,
+    samples: &[PathBuf],
+    lean_path: Option<&str>,
+) -> Result<(), String> {
+    let dir = std::env::temp_dir().join(format!("slean-heartbeats-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let driver = dir.join("heartbeats.lean");
+    std::fs::write(&driver, HEARTBEATS_DRIVER).map_err(|e| e.to_string())?;
+    let mut differ = 0;
+    let mut commands = 0;
+    for f in samples {
+        let b = command_heartbeats(base, &driver, f, lean_path)?;
+        let p = command_heartbeats(patched, &driver, f, lean_path)?;
+        commands += b.len();
+        if b.len() != p.len() {
+            differ += 1;
+            println!(
+                "{}: {} commands under base, {} patched",
+                f.display(),
+                b.len(),
+                p.len()
+            );
+            continue;
+        }
+        let diffs: Vec<String> = b
+            .iter()
+            .zip(&p)
+            .filter(|(x, y)| x != y)
+            .map(|((l, hb), (_, hp))| format!("line {l}: {hb} base, {hp} patched"))
+            .collect();
+        if !diffs.is_empty() {
+            differ += 1;
+            println!("{}: {} commands differ", f.display(), diffs.len());
+            for d in diffs.iter().take(5) {
+                println!("  {d}");
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    println!(
+        "{} sample files, {commands} commands: {differ} files with heartbeat differences",
+        samples.len()
+    );
+    if differ == 0 {
+        Ok(())
+    } else {
+        Err(format!("{differ} files differ in heartbeats"))
+    }
+}
+
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut base = None;
     let mut patched = None;
     let mut callers = Vec::new();
+    let mut show_allocs = false;
+    let mut heartbeats: Option<(PathBuf, PathBuf)> = None;
+    let mut samples: Vec<PathBuf> = Vec::new();
+    let mut lean_path: Option<String> = None;
     let mut jobs = std::thread::available_parallelism().map_or(8, |n| n.get());
     let mut args = args;
     while let Some(a) = args.next() {
@@ -167,12 +375,44 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             "--base" => base = Some(PathBuf::from(val()?)),
             "--patched" => patched = Some(PathBuf::from(val()?)),
             "--callers" => callers.push(PathBuf::from(val()?)),
+            "--allocs" => show_allocs = true,
+            "--heartbeats" => {
+                let b = PathBuf::from(val()?);
+                let p = PathBuf::from(args.next().ok_or("--heartbeats needs two lean binaries")?);
+                heartbeats = Some((b, p));
+            }
+            "--sample" => samples.push(PathBuf::from(val()?)),
+            "--lean-path" => lean_path = Some(val()?),
             "--jobs" => jobs = val()?.parse().map_err(|e| format!("--jobs: {e}"))?,
             _ => return Err(format!("unknown argument {a}\n{USAGE}")),
         }
     }
+    if let Some((b, p)) = &heartbeats {
+        if samples.is_empty() {
+            return Err(format!("--heartbeats needs --sample files\n{USAGE}"));
+        }
+        return check_heartbeats(b, p, &samples, lean_path.as_deref());
+    }
     let base = base.ok_or_else(|| format!("--base is required\n{USAGE}"))?;
     let patched = patched.ok_or_else(|| format!("--patched is required\n{USAGE}"))?;
+    if show_allocs {
+        // Functions whose allocation sites differ (hooks aside): where heartbeats can move.
+        let b = alloc_sites(&base, jobs)?;
+        let p = alloc_sites(&patched, jobs)?;
+        let mut n = 0;
+        for (name, a) in &b {
+            if let Some(pa) = p.get(name)
+                && pa != a
+            {
+                n += 1;
+                println!("{name}");
+                println!("  base:    {a:?}");
+                println!("  patched: {pa:?}");
+            }
+        }
+        println!("{n} functions whose allocation sites differ");
+        return Ok(());
+    }
     let b = signatures(&base, jobs)?;
     let p = signatures(&patched, jobs)?;
     let mut called: BTreeSet<String> = BTreeSet::new();

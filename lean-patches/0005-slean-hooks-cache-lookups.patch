@@ -66,7 +66,7 @@ index 8089a83..3c121f8 100644
  public def setDeclPublic (env : Environment) (declName : Name) : Environment :=
    if isDeclPublic env declName then
 diff --git a/src/Lean/Environment.lean b/src/Lean/Environment.lean
-index 28b79e7..d7d45f2 100644
+index 9ef6f26..531db69 100644
 --- a/src/Lean/Environment.lean
 +++ b/src/Lean/Environment.lean
 @@ -982,6 +982,13 @@ query); free variables and metavariables in `key` are identified by their order
@@ -100,7 +100,7 @@ index 28b79e7..d7d45f2 100644
  slean hook: the next extension write activates namespace `ns`'s scoped entries, so it is a
  function of `ns` and of the extension's entries. The identity on `env`.
  -/
-@@ -2065,18 +2082,25 @@ language server. Higher levels will return the data of the maximum imported leve
+@@ -2062,18 +2079,25 @@ language server. Higher levels will return the data of the maximum imported leve
  -/
  def getModuleEntries {α β σ : Type} [Inhabited σ] (ext : PersistentEnvExtension α β σ)
      (env : Environment) (m : ModuleIdx) (level := OLeanLevel.exported) : Array α :=
@@ -154,7 +154,7 @@ index 7e9aeaa..3764be0 100644
  /--
  Stores in the `eqnsExt` environment extension that `eqThms` are the equational theorems for `declName`
 diff --git a/src/Lean/Meta/Match/Match.lean b/src/Lean/Meta/Match/Match.lean
-index 49ff857..39b41ac 100644
+index 49ff857..87c8d2b 100644
 --- a/src/Lean/Meta/Match/Match.lean
 +++ b/src/Lean/Meta/Match/Match.lean
 @@ -1101,10 +1101,14 @@ def mkMatcherAuxDefinition (name : Name) (type : Expr) (value : Expr) (isSplitte
@@ -162,52 +162,52 @@ index 49ff857..39b41ac 100644
    let mut nameNew? := none
    unless isSplitter do
 -    nameNew? := (matcherExt.getState env).find? key
-+    -- slean's lean-patches: keyed reads.
-+    let find (key : MatcherKey) : Option Name :=
-+      Environment.sleanHookKeyedEndValue matcherExt.name key 1 <|
-+        (matcherExt.getState (Environment.sleanHookKeyedBegin matcherExt.name env)).find? key
-+    nameNew? := find key
++    -- slean's lean-patches: each lookup is a keyed read (the hooks pass existing values through).
++    nameNew? := Environment.sleanHookKeyedEndValue matcherExt.name key 1
++      ((matcherExt.getState (Environment.sleanHookKeyedBegin matcherExt.name env)).find? key)
      if nameNew?.isNone && key.isPrivate then
        -- private contexts may reuse public matchers
 -      nameNew? := (matcherExt.getState env).find? { key with isPrivate := false }
-+      nameNew? := find { key with isPrivate := false }
++      let key := { key with isPrivate := false }
++      nameNew? := Environment.sleanHookKeyedEndValue matcherExt.name key 1
++        ((matcherExt.getState (Environment.sleanHookKeyedBegin matcherExt.name env)).find? key)
    match nameNew? with
    | some nameNew => return (mkMatcherConst nameNew, none)
    | none =>
 diff --git a/src/Lean/Meta/Tactic/AuxLemma.lean b/src/Lean/Meta/Tactic/AuxLemma.lean
-index fc8a5bf..f21b3b2 100644
+index fc8a5bf..a512d31 100644
 --- a/src/Lean/Meta/Tactic/AuxLemma.lean
 +++ b/src/Lean/Meta/Tactic/AuxLemma.lean
-@@ -43,8 +43,11 @@ builtin_initialize auxLemmasExt : EnvExtension AuxLemmas ←
+@@ -43,7 +43,6 @@ builtin_initialize auxLemmasExt : EnvExtension AuxLemmas ←
  def mkAuxLemma (levelParams : List Name) (type : Expr) (value : Expr) (kind? : Option Name := none)
      (cache := true) (inferRfl := false) (forceExpose := false) (defeq := false) : MetaM Name := do
    let env ← getEnv
 -  let s := auxLemmasExt.getState env
    let key := { type, isPrivate := !env.isExporting, defeq }
-+  -- slean's lean-patches: keyed reads.
-+  let find (key : AuxLemmaKey) : Option (Name × List Name) :=
-+    Environment.sleanHookKeyedEndValue auxLemmasExt.name key 1 <|
-+      (auxLemmasExt.getState (Environment.sleanHookKeyedBegin auxLemmasExt.name env)).lemmas.find? key
    let mkNewAuxLemma := do
      let auxName ← mkAuxDeclName (kind := kind?.getD `_proof)
-     let decl :=
-@@ -68,12 +71,12 @@ def mkAuxLemma (levelParams : List Name) (type : Expr) (value : Expr) (kind? : O
+@@ -67,13 +66,17 @@ def mkAuxLemma (levelParams : List Name) (type : Expr) (value : Expr) (kind? : O
+       inferDefEqAttr auxName
      modifyEnv fun env => auxLemmasExt.modifyState env fun ⟨lemmas⟩ => ⟨lemmas.insert key (auxName, levelParams)⟩
      return auxName
++  -- slean's lean-patches: each lookup is a keyed read (the hooks pass existing values through).
    if cache then
 -    if let some (name, levelParams') := s.lemmas.find? key then
-+    if let some (name, levelParams') := find key then
++    if let some (name, levelParams') := Environment.sleanHookKeyedEndValue auxLemmasExt.name key 1
++        ((auxLemmasExt.getState (Environment.sleanHookKeyedBegin auxLemmasExt.name env)).lemmas.find? key) then
        if levelParams == levelParams' then
          return name
      -- private contexts may reuse public matchers
      if key.isPrivate then
 -      if let some (name, levelParams') := s.lemmas.find? { key with isPrivate := false } then
-+      if let some (name, levelParams') := find { key with isPrivate := false } then
++      let key := { key with isPrivate := false }
++      if let some (name, levelParams') := Environment.sleanHookKeyedEndValue auxLemmasExt.name key 1
++          ((auxLemmasExt.getState (Environment.sleanHookKeyedBegin auxLemmasExt.name env)).lemmas.find? key) then
          if levelParams == levelParams' then
            return name
    mkNewAuxLemma
 diff --git a/src/runtime/object.cpp b/src/runtime/object.cpp
-index 03ce9a2..ad22488 100644
+index 62b36a6..0ca6f19 100644
 --- a/src/runtime/object.cpp
 +++ b/src/runtime/object.cpp
 @@ -3025,6 +3025,7 @@ struct slean_hooks {
@@ -229,7 +229,7 @@ index 03ce9a2..ad22488 100644
  extern "C" LEAN_EXPORT obj_res slean_hook_structural_end(obj_arg env) {
      return g_slean_hooks.structural_end ? g_slean_hooks.structural_end(env) : env;
  }
-@@ -3089,6 +3094,9 @@ extern "C" LEAN_EXPORT obj_res slean_hook_ext_entries(b_obj_arg entries, obj_arg
+@@ -3090,6 +3095,9 @@ extern "C" LEAN_EXPORT obj_res slean_hook_ext_entries(b_obj_arg entries, obj_arg
  extern "C" LEAN_EXPORT obj_res slean_hook_scoped_activate(b_obj_arg ns, obj_arg env) {
      return g_slean_hooks.scoped_activate ? g_slean_hooks.scoped_activate(ns, env) : env;
  }

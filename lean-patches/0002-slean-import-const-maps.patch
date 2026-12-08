@@ -1,8 +1,8 @@
 diff --git a/src/Lean/Environment.lean b/src/Lean/Environment.lean
-index 1128c6b..cdccdbd 100644
+index 9ec24aa..e25fd7b 100644
 --- a/src/Lean/Environment.lean
 +++ b/src/Lean/Environment.lean
-@@ -2734,6 +2734,39 @@ where
+@@ -2731,6 +2731,39 @@ where
        p := body
      p.isProp
  
@@ -42,7 +42,7 @@ index 1128c6b..cdccdbd 100644
  /--
  Constructs environment from `importModulesCore` results.
  
-@@ -2761,37 +2794,50 @@ def finalizeImport (s : ImportState) (imports : Array Import) (opts : Options) (
+@@ -2758,37 +2791,50 @@ def finalizeImport (s : ImportState) (imports : Array Import) (opts : Options) (
      if !mod.isExported then numPublicConsts else
        let some data := mod.publicModule? | numPublicConsts
        numPublicConsts + data.constants.size
@@ -122,10 +122,10 @@ index 1128c6b..cdccdbd 100644
    let exts ← mkInitialExtensionStates
    let privateConstants : ConstMap := SMap.fromHashMap privateConstantMap false
 diff --git a/src/runtime/object.cpp b/src/runtime/object.cpp
-index 9bff77d..5db20ad 100644
+index b6ff6ed..a48ee61 100644
 --- a/src/runtime/object.cpp
 +++ b/src/runtime/object.cpp
-@@ -3082,4 +3082,10 @@ extern "C" LEAN_EXPORT obj_res slean_hook_command_output(b_obj_arg consts, b_obj
+@@ -3083,4 +3083,10 @@ extern "C" LEAN_EXPORT obj_res slean_hook_command_output(b_obj_arg consts, b_obj
      return g_slean_hooks.command_output ? g_slean_hooks.command_output(consts, msgs, s) : s;
  }
  

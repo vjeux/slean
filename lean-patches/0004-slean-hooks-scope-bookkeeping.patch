@@ -1,5 +1,5 @@
 diff --git a/src/Lean/Environment.lean b/src/Lean/Environment.lean
-index cdccdbd..28b79e7 100644
+index e25fd7b..9ef6f26 100644
 --- a/src/Lean/Environment.lean
 +++ b/src/Lean/Environment.lean
 @@ -991,6 +991,12 @@ opaque sleanHookStructuralBegin (env : Environment) : Environment
@@ -43,7 +43,7 @@ index 7c2c06b..f01bc77 100644
      write env
  
 diff --git a/src/runtime/object.cpp b/src/runtime/object.cpp
-index 257212a..03ce9a2 100644
+index d3033d2..62b36a6 100644
 --- a/src/runtime/object.cpp
 +++ b/src/runtime/object.cpp
 @@ -3024,6 +3024,7 @@ struct slean_hooks {
@@ -54,7 +54,7 @@ index 257212a..03ce9a2 100644
  };
  static slean_hooks g_slean_hooks;
  extern "C" LEAN_EXPORT bool slean_hooks_register(slean_hooks const * h) {
-@@ -3085,6 +3086,9 @@ extern "C" LEAN_EXPORT obj_res slean_hook_command_output(b_obj_arg consts, b_obj
+@@ -3086,6 +3087,9 @@ extern "C" LEAN_EXPORT obj_res slean_hook_command_output(b_obj_arg consts, b_obj
  extern "C" LEAN_EXPORT obj_res slean_hook_ext_entries(b_obj_arg entries, obj_arg s) {
      return g_slean_hooks.ext_entries ? g_slean_hooks.ext_entries(entries, s) : s;
  }

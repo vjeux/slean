@@ -238,8 +238,9 @@ type Patch = (String, Vec<u8>);
 /// applied, so a patch amended in place, or one dropped or inserted in the middle, is picked up;
 /// changes to the tree outside the patches are kept. Without a trusted record, every patch (of
 /// `dir` or of the record) that reverts is reverted, last first, until the patched files are back
-/// to `HEAD`, and `dir` is applied from scratch; if they cannot be brought back, nothing more is
-/// changed and the error names the files to restore.
+/// to `HEAD`; when no known version explains what is left (a renumbered or regenerated set), the
+/// files the patches touch are restored to `HEAD` (and the ones they create removed), with a
+/// message naming them. Then `dir` is applied from scratch.
 fn apply_patches(src: &Path, dir: &Path) -> Result<(), String> {
     let mut files = Vec::new();
     util::walk(dir, &mut files);
@@ -355,13 +356,35 @@ fn apply_patches(src: &Path, dir: &Path) -> Result<(), String> {
                     .is_ok_and(|o| !o.status.success())
         });
         if !clean || leftovers {
-            return Err(format!(
-                "lean-build: could not tell which patches {} holds; restore the files the \
-                 patches touch (git checkout -- <file>; delete the ones they create), then rerun: \
-                 {}",
+            // Changes no known version of the patches explains (a renumbered or regenerated
+            // set): the files the patches touch go back to HEAD, created ones are removed.
+            let tracked: Vec<&String> = paths
+                .iter()
+                .filter(|p| {
+                    Command::new("git")
+                        .current_dir(src)
+                        .args(["ls-files", "--error-unmatch", "--"])
+                        .arg(p)
+                        .output()
+                        .is_ok_and(|o| o.status.success())
+                })
+                .collect();
+            run_cmd(
+                Command::new("git")
+                    .current_dir(src)
+                    .args(["checkout", "HEAD", "--"])
+                    .args(&tracked),
+            )?;
+            for p in paths.iter().filter(|p| !tracked.contains(p)) {
+                let _ = std::fs::remove_file(src.join(p));
+            }
+            eprintln!(
+                "lean-build: no known version of the patches explains the changes in {}; \
+                 restored the {} files the patches touch to HEAD: {}",
                 src.display(),
+                paths.len(),
                 paths.join(" ")
-            ));
+            );
         }
         write_record(&record, &[])?;
         Vec::new()
@@ -568,7 +591,8 @@ mod tests {
         apply_patches(&src, &dir).unwrap();
         assert_eq!(std::fs::read_to_string(src.join("a.txt")).unwrap(), v2x);
 
-        // The tree edited where 0002 applies: amending 0002 again is refused, nothing reset.
+        // The tree edited where 0002 applies, so that no known version reverts: the patched
+        // files go back to HEAD and the set is applied from scratch.
         let edited = "1\n2a\n3z\n4\n5\n6\n7\n8\n";
         std::fs::write(src.join("a.txt"), edited).unwrap();
         std::fs::write(
@@ -576,8 +600,12 @@ mod tests {
             make_patch(&scratch, "a.txt", v1, v2),
         )
         .unwrap();
-        assert!(apply_patches(&src, &dir).is_err());
-        assert_eq!(std::fs::read_to_string(src.join("a.txt")).unwrap(), edited);
+        apply_patches(&src, &dir).unwrap();
+        assert_eq!(std::fs::read_to_string(src.join("a.txt")).unwrap(), v2);
+        assert_eq!(
+            std::fs::read_to_string(src.join("other.txt")).unwrap(),
+            "mine\n"
+        );
         let _ = std::fs::remove_dir_all(&base);
     }
 }

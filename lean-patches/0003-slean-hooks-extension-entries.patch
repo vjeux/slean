@@ -30,7 +30,7 @@ index 7e0fea7..ce71ca6 100644
      let mut messages := cmdState.messages
      if !output.isEmpty then
 diff --git a/src/runtime/object.cpp b/src/runtime/object.cpp
-index 5db20ad..257212a 100644
+index a48ee61..d3033d2 100644
 --- a/src/runtime/object.cpp
 +++ b/src/runtime/object.cpp
 @@ -3023,6 +3023,7 @@ struct slean_hooks {
@@ -41,7 +41,7 @@ index 5db20ad..257212a 100644
  };
  static slean_hooks g_slean_hooks;
  extern "C" LEAN_EXPORT bool slean_hooks_register(slean_hooks const * h) {
-@@ -3081,6 +3082,9 @@ extern "C" LEAN_EXPORT uint8 slean_hooks_want_outputs(obj_arg) {
+@@ -3082,6 +3083,9 @@ extern "C" LEAN_EXPORT uint8 slean_hooks_want_outputs(obj_arg) {
  extern "C" LEAN_EXPORT obj_res slean_hook_command_output(b_obj_arg consts, b_obj_arg msgs, obj_arg s) {
      return g_slean_hooks.command_output ? g_slean_hooks.command_output(consts, msgs, s) : s;
  }

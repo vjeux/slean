@@ -107,16 +107,19 @@ index 228b06a..d476b37 100644
    | some _ => false  -- Compile errors in imports would have stopped the build before this point
    -- TODO: do we need to store failures as a separate state? Not if we make sure to only ever
 diff --git a/src/Lean/Elab/Command.lean b/src/Lean/Elab/Command.lean
-index b9e0e17..bffb5bc 100644
+index b9e0e17..23d5441 100644
 --- a/src/Lean/Elab/Command.lean
 +++ b/src/Lean/Elab/Command.lean
-@@ -542,12 +542,21 @@ def wrapAsyncAsSnapshot {α : Type} (act : α → CommandElabM Unit) (cancelTk?
+@@ -542,14 +542,26 @@ def wrapAsyncAsSnapshot {α : Type} (act : α → CommandElabM Unit) (cancelTk?
  def logSnapshotTask (task : Language.SnapshotTask Language.SnapshotTree) : CommandElabM Unit :=
    modify fun s => { s with snapshotTasks := s.snapshotTasks.push task }
  
-+/-- slean hook: the linters of a command start (slean's `lean-patches/`). The identity on `s`. -/
-+@[extern "slean_hook_lint_begin"]
-+opaque sleanHookLintBegin (s : State) : State
++/--
++slean hook: the linters of command `stx` start (slean's `lean-patches/`). The identity on `stx`,
++which is borrowed so that the caller's ownership of it does not change.
++-/
++@[extern "slean_hook_lint_begin_on"]
++opaque sleanHookLintBegin (stx : @& Syntax) : Syntax
 +/-- slean hook: the linters of a command ended. The identity on `s`. -/
 +@[extern "slean_hook_lint_end"]
 +opaque sleanHookLintEnd (s : State) : State
@@ -126,12 +129,17 @@ index b9e0e17..bffb5bc 100644
    let lintersCodeQualityEntriesPromise ← IO.Promise.new (α := Array Linter.CodeQualityLogEntry)
    if !Elab.async.get (← getOptions) then
      withoutModifyingEnv do
-+      modify sleanHookLintBegin
-       runLinters stx (codeQualityEntriesPromise? := lintersCodeQualityEntriesPromise)
-+      modify sleanHookLintEnd
-       modify fun s => { s with codeQualityEntryTasks :=
-         s.codeQualityEntryTasks.push (lintersCodeQualityEntriesPromise.resultD #[]) }
+-      runLinters stx (codeQualityEntriesPromise? := lintersCodeQualityEntriesPromise)
+-      modify fun s => { s with codeQualityEntryTasks :=
+-        s.codeQualityEntryTasks.push (lintersCodeQualityEntriesPromise.resultD #[]) }
++      runLinters (sleanHookLintBegin stx) (codeQualityEntriesPromise? := lintersCodeQualityEntriesPromise)
++      modify fun s =>
++        let s := sleanHookLintEnd s
++        { s with codeQualityEntryTasks :=
++          s.codeQualityEntryTasks.push (lintersCodeQualityEntriesPromise.resultD #[]) }
      return
+ 
+   -- We create a promise for the info trees produced by the linters
 diff --git a/src/Lean/EnvExtension.lean b/src/Lean/EnvExtension.lean
 index c20ac0c..3dfd3f2 100644
 --- a/src/Lean/EnvExtension.lean
@@ -185,7 +193,7 @@ index c20ac0c..3dfd3f2 100644
    | some modIdx => (ext.getModuleEntries env modIdx).binSearchContains (declName, default) (fun a b => Name.quickLt a.1 b.1)
    | none        => (ext.getState (asyncMode := asyncMode) (asyncDecl := declName) env).contains declName
 diff --git a/src/Lean/Environment.lean b/src/Lean/Environment.lean
-index 1dc15fc..1128c6b 100644
+index 1dc15fc..9ec24aa 100644
 --- a/src/Lean/Environment.lean
 +++ b/src/Lean/Environment.lean
 @@ -942,6 +942,56 @@ private def findTaskCore (env : Environment) (n : Name) (skipRealize := false) :
@@ -282,19 +290,7 @@ index 1dc15fc..1128c6b 100644
    env.findAsyncCore? n (skipRealize := skipRealize) |>.map (·.toConstantInfo)
  
  /-- Checks if, in the public scope (`Environment.isExporting`), the given name refers to a
-@@ -1304,7 +1357,10 @@ blocking on realizations, which should always be brought into scope by running `
- does its own, optimized existence check.
- -/
- def contains (env : Environment) (n : Name) (skipRealize := true) : Bool :=
--  env.findAsync? (skipRealize := skipRealize) n |>.isSome
-+  -- `findAsync?` without its read hook, which would record more than existence
-+  sleanHookConstExists n <|
-+    (env.base.get env |>.constants.map₁[n]?).isSome ||
-+    (findAsyncCore? (skipRealize := skipRealize) env n).isSome
- 
- /--
- Checks whether the given declaration is known on the current branch, in which case `findAsync?` will
-@@ -1585,9 +1641,23 @@ where
+@@ -1585,9 +1638,23 @@ where
  
  private def invalidExtMsg := "invalid environment extension has been accessed"
  
@@ -319,7 +315,7 @@ index 1dc15fc..1128c6b 100644
    else
      -- do not return an empty array on panic, avoiding follow-up out-of-bounds accesses
      have : Inhabited (Array EnvExtensionState) := ⟨exts⟩
-@@ -1595,7 +1665,7 @@ private unsafe def setStateImpl {σ} (ext : EnvExtension σ) (exts : Array EnvEx
+@@ -1595,7 +1662,7 @@ private unsafe def setStateImpl {σ} (ext : EnvExtension σ) (exts : Array EnvEx
  
  private unsafe def modifyStateImpl {σ : Type} (ext : EnvExtension σ) (exts : Array EnvExtensionState) (f : σ → σ) : Array EnvExtensionState :=
    if ext.idx < exts.size then
@@ -328,7 +324,7 @@ index 1dc15fc..1128c6b 100644
        let s : σ := unsafeCast s
        let s : σ := f s
        unsafeCast s
-@@ -1606,7 +1676,7 @@ private unsafe def modifyStateImpl {σ : Type} (ext : EnvExtension σ) (exts : A
+@@ -1606,7 +1673,7 @@ private unsafe def modifyStateImpl {σ : Type} (ext : EnvExtension σ) (exts : A
  
  private unsafe def getStateImpl {σ} [Inhabited σ] (ext : EnvExtension σ) (exts : Array EnvExtensionState) : σ :=
    if h : ext.idx < exts.size then
@@ -420,53 +416,6 @@ index 85743c0..7e0fea7 100644
      let mut messages := cmdState.messages
      if !output.isEmpty then
        messages := messages.add {
-diff --git a/src/Lean/Meta/SynthInstance.lean b/src/Lean/Meta/SynthInstance.lean
-index 43581c3..e9bf081 100644
---- a/src/Lean/Meta/SynthInstance.lean
-+++ b/src/Lean/Meta/SynthInstance.lean
-@@ -212,12 +212,20 @@ def getInstances (type : Expr) : MetaM (Array Instance) := do
-     match className? with
-     | none   => throwError "type class instance expected{indentExpr type}"
-     | some className =>
--      let globalInstances ← getGlobalInstancesIndex
--      let result ← globalInstances.getUnify type
-+      -- slean's lean-patches: the instances found are a keyed read of `instanceExtension` by the
-+      -- query `type`, covering the table's reads below.
-+      let instExt := Meta.instanceExtension.ext.toEnvExtension.name
-+      let instEnv := Environment.sleanHookKeyedBegin instExt (← getEnv)
-+      let instState := Meta.instanceExtension.getState (genRecorded := true) instEnv
-+      let result ← instState.discrTree.getUnify type
-       -- Using insertion sort because it is stable and the array `result` should be mostly sorted.
-       -- Most instances have default priority.
-       let result := result.insertionSort fun e₁ e₂ => e₁.priority < e₂.priority
--      let erasedInstances ← getErasedInstances
-+      let erasedInstances := instState.erased
-+      let result := Environment.sleanHookKeyedEndExpr instExt type 1 <|
-+        result.filter fun e => match e.val with
-+          | .const constName _ => !erasedInstances.contains constName
-+          | _ => true
-       let env ← getEnv
-       let mut result ← result.filterMapM fun e => match e.val with
-         | .const constName us =>
-diff --git a/src/Lean/Meta/UnificationHint.lean b/src/Lean/Meta/UnificationHint.lean
-index 918279c..d422eb8 100644
---- a/src/Lean/Meta/UnificationHint.lean
-+++ b/src/Lean/Meta/UnificationHint.lean
-@@ -111,8 +111,13 @@ def tryUnificationHints (t s : Expr) : MetaM Bool := do
-     return false
-   if t.isMVar then
-     return false
--  let hints ← getRecordedHints
-+  -- slean's lean-patches: the candidates are a keyed read of `unificationHintExtension` by `t`.
-+  let hintExt := unificationHintExtension.ext.toEnvExtension.name
-+  recordExtGenAccess unificationHintExtension.ext.toEnvExtension
-+  let hints := unificationHintExtension.getState (genRecorded := true)
-+    (Environment.sleanHookKeyedBegin hintExt (← getEnv))
-   let candidates ← withConfigWithKey config <| hints.discrTree.getMatch t
-+  let candidates := Environment.sleanHookKeyedEndExpr hintExt t 1 candidates
-   for candidate in candidates do
-     if (← tryCandidate candidate) then
-       return true
 diff --git a/src/Lean/Namespace.lean b/src/Lean/Namespace.lean
 index 92b01e2..2c634cf 100644
 --- a/src/Lean/Namespace.lean
@@ -604,10 +553,10 @@ index 5824d0e..8b11a1c 100644
  
  /-- Caches a structure's resolution order. -/
 diff --git a/src/runtime/object.cpp b/src/runtime/object.cpp
-index fb7a5cc..9bff77d 100644
+index fb7a5cc..b6ff6ed 100644
 --- a/src/runtime/object.cpp
 +++ b/src/runtime/object.cpp
-@@ -3001,5 +3001,85 @@ extern "C" LEAN_EXPORT double lean_float_once_cold(double* loc, lean_once_cell_t
+@@ -3001,5 +3001,86 @@ extern "C" LEAN_EXPORT double lean_float_once_cold(double* loc, lean_once_cell_t
      return *loc;
  }
  
@@ -676,8 +625,9 @@ index fb7a5cc..9bff77d 100644
 +extern "C" LEAN_EXPORT obj_res slean_hook_structural_end(obj_arg env) {
 +    return g_slean_hooks.structural_end ? g_slean_hooks.structural_end(env) : env;
 +}
-+extern "C" LEAN_EXPORT obj_res slean_hook_lint_begin(obj_arg s) {
-+    return g_slean_hooks.lint_begin ? g_slean_hooks.lint_begin(s) : s;
++extern "C" LEAN_EXPORT obj_res slean_hook_lint_begin_on(b_obj_arg stx) {
++    lean_inc(stx);
++    return g_slean_hooks.lint_begin ? g_slean_hooks.lint_begin(stx) : stx;
 +}
 +extern "C" LEAN_EXPORT obj_res slean_hook_lint_end(obj_arg s) {
 +    return g_slean_hooks.lint_end ? g_slean_hooks.lint_end(s) : s;
