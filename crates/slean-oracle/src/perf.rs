@@ -130,13 +130,24 @@ pub struct Best {
     pub major_faults: u64,
 }
 
+/// A run with more major page faults than this read the program from disk: it is not a
+/// program's time (spec 005 FR2). A few faults (a freshly written build output, a page of a
+/// temporary file) cost microseconds; the warm-up runs this guards against had thousands.
+pub const MAJOR_FAULTS_LIMIT: u64 = 100;
+
 impl Best {
-    fn of(runs: &[Usage]) -> Option<Best> {
+    /// The best of the runs that read nothing significant from disk (`None` if every run did,
+    /// or there is none).
+    pub fn of(runs: &[Usage]) -> Option<Best> {
+        let runs: Vec<&Usage> = runs
+            .iter()
+            .filter(|u| u.major_faults <= MAJOR_FAULTS_LIMIT)
+            .collect();
         if runs.is_empty() {
             return None;
         }
-        let minf = |f: fn(&Usage) -> f64| runs.iter().map(f).fold(f64::INFINITY, f64::min);
-        let minu = |f: fn(&Usage) -> u64| runs.iter().map(f).min().unwrap_or(0);
+        let minf = |f: fn(&Usage) -> f64| runs.iter().map(|u| f(u)).fold(f64::INFINITY, f64::min);
+        let minu = |f: fn(&Usage) -> u64| runs.iter().map(|u| f(u)).min().unwrap_or(0);
         Some(Best {
             instructions: minu(|u| u.instructions.unwrap_or(0)),
             wall_s: minf(|u| u.wall_s),
@@ -146,6 +157,23 @@ impl Best {
             major_faults: minu(|u| u.major_faults),
         })
     }
+}
+
+/// The order of the measured runs: round after round, every item, its sides alternating
+/// (spec 005 FR1), as (round, item, side 0 = reference / 1 = slean); `measured[k][s]` says
+/// whether side `s` of item `k` is measured at all.
+pub fn schedule(measured: &[[bool; 2]], runs: u32) -> Vec<(u32, usize, usize)> {
+    let mut out = vec![];
+    for round in 0..runs {
+        for (k, m) in measured.iter().enumerate() {
+            for (s, on) in m.iter().enumerate() {
+                if *on {
+                    out.push((round, k, s));
+                }
+            }
+        }
+    }
+    out
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -320,64 +348,68 @@ pub fn measure(
         .sum::<usize>()
         * runs as usize;
     let mut done = 0;
-    for round in 0..runs {
-        for (k, (_, item)) in items.iter().enumerate() {
-            for s in 0..2 {
-                if !measured[k][s] {
-                    continue;
-                }
-                done += 1;
-                let side = if s == 0 { "reference" } else { "slean" };
-                eprintln!(
-                    "  perf [{done}/{total}] round {} {side} {} {}",
-                    round + 1,
-                    out[k].corpus,
-                    out[k].id
-                );
-                let (setup, mut spec, expected) = run_specs(ctx, item, s == 1)?;
-                let log = ctx.log(
-                    "perf",
-                    &format!("{}-{}-{side}-{}", out[k].corpus, out[k].id, round + 1),
-                );
-                std::fs::create_dir_all(log.parent().unwrap()).map_err(|e| e.to_string())?;
-                let mut failed = None;
-                for (i, st) in setup.iter().enumerate() {
-                    let o = process::run(st, &log.with_extension(format!("setup{i}.log")))?;
-                    if o.exit != Exit::Code(0) {
-                        failed = Some(format!("setup step failed ({})", o.exit));
-                        break;
-                    }
-                }
-                if failed.is_none() {
-                    warm(&lib);
-                    if let Some(sl) = &ctx.slean {
-                        warm_file(&sl.bin);
-                    }
-                    spec.perf = true;
-                    let o = process::run(&spec, &log)?;
-                    if o.exit != Exit::Code(expected) {
-                        failed = Some(format!(
-                            "{} where the oracle saw exit code {expected}; log {}",
-                            o.exit,
-                            log.display()
-                        ));
-                    } else {
-                        usages[k][s].push(o.usage);
-                    }
-                }
-                if let Some(why) = failed {
-                    out[k]
-                        .notes
-                        .push(format!("{side} run {} dropped: {why}", round + 1));
-                    measured[k][s] = false;
-                    usages[k][s].clear();
-                }
+    for (round, k, s) in schedule(&measured, runs) {
+        let item = &items[k].1;
+        if !measured[k][s] {
+            continue;
+        }
+        done += 1;
+        let side = if s == 0 { "reference" } else { "slean" };
+        eprintln!(
+            "  perf [{done}/{total}] round {} {side} {} {}",
+            round + 1,
+            out[k].corpus,
+            out[k].id
+        );
+        let (setup, mut spec, expected) = run_specs(ctx, item, s == 1)?;
+        let log = ctx.log(
+            "perf",
+            &format!("{}-{}-{side}-{}", out[k].corpus, out[k].id, round + 1),
+        );
+        std::fs::create_dir_all(log.parent().unwrap()).map_err(|e| e.to_string())?;
+        let mut failed = None;
+        for (i, st) in setup.iter().enumerate() {
+            let o = process::run(st, &log.with_extension(format!("setup{i}.log")))?;
+            if o.exit != Exit::Code(0) {
+                failed = Some(format!("setup step failed ({})", o.exit));
+                break;
             }
+        }
+        if failed.is_none() {
+            warm(&lib);
+            if let Some(sl) = &ctx.slean {
+                warm_file(&sl.bin);
+            }
+            spec.perf = true;
+            let o = process::run(&spec, &log)?;
+            if o.exit != Exit::Code(expected) {
+                failed = Some(format!(
+                    "{} where the oracle saw exit code {expected}; log {}",
+                    o.exit,
+                    log.display()
+                ));
+            } else {
+                usages[k][s].push(o.usage);
+            }
+        }
+        if let Some(why) = failed {
+            out[k]
+                .notes
+                .push(format!("{side} run {} dropped: {why}", round + 1));
+            measured[k][s] = false;
+            usages[k][s].clear();
         }
     }
     for (k, item) in out.iter_mut().enumerate() {
         item.reference = Best::of(&usages[k][0]);
         item.slean = Best::of(&usages[k][1]);
+        for (s, side) in ["reference", "slean"].iter().enumerate() {
+            if !usages[k][s].is_empty() && Best::of(&usages[k][s]).is_none() {
+                item.notes.push(format!(
+                    "{side}: every run read from disk (more than {MAJOR_FAULTS_LIMIT} major page faults), so no time is reported"
+                ));
+            }
+        }
     }
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -633,5 +665,52 @@ mod tests {
     fn geometric_means() {
         assert!((geomean(&[0.5, 2.0]).unwrap() - 1.0).abs() < 1e-12);
         assert_eq!(geomean(&[]), None);
+    }
+
+    fn run(wall: f64, faults: u64) -> Usage {
+        Usage {
+            wall_s: wall,
+            user_s: wall,
+            sys_s: 0.0,
+            max_rss_kb: 1,
+            major_faults: faults,
+            instructions: Some((wall * 1e9) as u64),
+            cycles: None,
+            load1: None,
+        }
+    }
+
+    /// spec 005 FR1: rounds run every item with its two sides alternating, and the best of the
+    /// rounds is reported.
+    #[test]
+    fn rounds_interleave_the_sides_and_keep_the_best() {
+        let order = schedule(&[[true, true], [true, false], [false, true]], 2);
+        assert_eq!(
+            order,
+            vec![
+                (0, 0, 0),
+                (0, 0, 1),
+                (0, 1, 0),
+                (0, 2, 1),
+                (1, 0, 0),
+                (1, 0, 1),
+                (1, 1, 0),
+                (1, 2, 1)
+            ]
+        );
+        let b = Best::of(&[run(3.0, 0), run(2.5, 0), run(2.7, 1)]).unwrap();
+        assert_eq!((b.wall_s, b.instructions), (2.5, 2_500_000_000));
+    }
+
+    /// spec 005 FR2: a run that read the program from disk is never a program's time; when
+    /// every run did, none is reported.
+    #[test]
+    fn runs_with_major_faults_are_not_selected() {
+        let b = Best::of(&[run(57.1, 16_365), run(3.66, 0), run(3.70, 0)]).unwrap();
+        assert_eq!(b.wall_s, 3.66);
+        let b = Best::of(&[run(1.0, MAJOR_FAULTS_LIMIT + 1), run(2.0, 3)]).unwrap();
+        assert_eq!(b.wall_s, 2.0);
+        assert!(Best::of(&[run(1.0, 5000), run(1.1, 4000)]).is_none());
+        assert!(Best::of(&[]).is_none());
     }
 }

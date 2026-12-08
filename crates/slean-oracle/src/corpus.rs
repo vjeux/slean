@@ -996,17 +996,30 @@ pub fn slean_toolchain(ctx: &Ctx, sl: &Slean) -> Result<PathBuf, String> {
     test_toolchain(ctx, Some(sl), None)
 }
 
+/// The version of how script items run and what a run records: bump it whenever that changes,
+/// so cached results of the old way are never reused (spec 004 FR4). 9: the trees moved to
+/// side-ref/side-sln (build outputs embed their path).
+pub const SCRIPT_KEY_VERSION: u64 = 9;
+
+/// The same for command items. 4: build outputs of commands run in a copy are recorded, and
+/// the key starts with the harness key.
+pub const CMD_KEY_VERSION: u64 = 4;
+
+/// The start of a result's key: its kind, the harness version, and the side's identity (the
+/// toolchain, and for slean every variable of its environment: `Slean::with_env`).
+pub fn harness_key(kind: &str, version: u64, side: H) -> KeyBuilder {
+    let mut k = KeyBuilder::new(kind);
+    k.u64(version).hash(side);
+    k
+}
+
 fn script_key(
     ctx: &Ctx,
     side: &ScriptSide,
     t: &ScriptTask,
     src_tree: &Path,
 ) -> Result<String, String> {
-    let mut k = KeyBuilder::new("script");
-    // Bump when the way scripts run changes (tree layout, variables, what a run records).
-    // 9: the trees moved to side-ref/side-sln (build outputs embed their path).
-    k.u64(9);
-    k.hash(side.id);
+    let mut k = harness_key("script", SCRIPT_KEY_VERSION, side.id);
     if !side.is_slean {
         // The reference side's padding variables (see `reference_padding`).
         k.u64(reference_padding_count(ctx));
@@ -1669,24 +1682,21 @@ pub fn cmd_step_spec(t: &CmdTask, s: &Step, bin: &Path, dir: &Path) -> Result<Sp
 
 fn run_cmd_side(ctx: &Ctx, item: &Item, t: &CmdTask, slean_side: bool) -> Result<CmdRun, String> {
     let (bin, side_id) = cmd_side(ctx, slean_side)?;
-    let mut k = KeyBuilder::new("cmd");
-    // 3: build outputs of commands run in a copy are recorded.
-    k.u64(3)
-        .u64(if slean_side {
-            0
-        } else {
-            reference_padding_count(ctx)
-        })
-        .hash(side_id)
-        .str(&item.id)
-        .str(&t.dir.to_string_lossy())
-        .u64(t.copy as u64)
-        .u64(if t.output == OutputMode::Lake {
-            LAKE_NORMALIZATION
-        } else {
-            0
-        })
-        .u64(t.timeout.as_secs());
+    let mut k = harness_key("cmd", CMD_KEY_VERSION, side_id);
+    k.u64(if slean_side {
+        0
+    } else {
+        reference_padding_count(ctx)
+    })
+    .str(&item.id)
+    .str(&t.dir.to_string_lossy())
+    .u64(t.copy as u64)
+    .u64(if t.output == OutputMode::Lake {
+        LAKE_NORMALIZATION
+    } else {
+        0
+    })
+    .u64(t.timeout.as_secs());
     for p in &t.lean_path {
         k.str(&p.to_string_lossy());
     }
@@ -1938,6 +1948,7 @@ fn check_oleans(ctx: &Ctx, item: &Item, t: &OleansTask) -> Result<ItemResult, St
         major_faults: 0,
         instructions: None,
         cycles: None,
+        load1: None,
     };
     let run = match built {
         Err(e) => match decline_marker(&e) {
@@ -2040,6 +2051,75 @@ pub fn check(ctx: &Ctx, item: &Item, sides: Option<&ScriptSides>) -> ItemResult 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 004 FR4: a result's key covers slean's environment and the harness version:
+    /// changing either changes the key, so a result computed another way is never reused. (No
+    /// inherited SLEAN_*, LEAN_* or LAKE_* variable reaches a tool: `toolchain::clean_env`.)
+    #[test]
+    fn cache_keys_cover_the_environment_and_the_harness_version() {
+        let dir = std::env::temp_dir().join(format!("slean-oracle-keys-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let bin = dir.join("lean");
+        std::fs::copy("/bin/true", &bin).unwrap();
+        let with = |env: &[(&str, &str)]| {
+            crate::slean::Slean::with_env(
+                &bin,
+                env.iter()
+                    .map(|(k, v)| (k.to_string(), v.to_string()))
+                    .collect(),
+            )
+            .unwrap()
+            .id
+        };
+        let a = with(&[("SLEAN_IMAGES", "0")]);
+        assert_ne!(a, with(&[("SLEAN_IMAGES", "1")]));
+        assert_ne!(a, with(&[]));
+        assert_eq!(a, with(&[("SLEAN_IMAGES", "0")]));
+        for (kind, v) in [("script", SCRIPT_KEY_VERSION), ("cmd", CMD_KEY_VERSION)] {
+            assert_ne!(
+                harness_key(kind, v, a).finish(),
+                harness_key(kind, v + 1, a).finish()
+            );
+            assert_ne!(
+                harness_key(kind, v, a).finish(),
+                harness_key(kind, v, H(a.0 ^ 1)).finish()
+            );
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 004 FR5: build outputs are compared with the slean tree's path replaced by the
+    /// reference tree's (equal lengths), so a path a file embeds makes no difference.
+    #[test]
+    fn byte_comparison_is_path_independent() {
+        assert_eq!(REFERENCE_TREE.len(), SLEAN_TREE.len());
+        let dir = std::env::temp_dir().join(format!("slean-oracle-paths-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (r, s) = (dir.join(REFERENCE_TREE), dir.join(SLEAN_TREE));
+        std::fs::create_dir_all(&r).unwrap();
+        std::fs::create_dir_all(&s).unwrap();
+        let since = std::time::SystemTime::now() - std::time::Duration::from_secs(1);
+        let embed = |tree: &Path| format!("lint {}/tests/x/Main.lean 1:2", tree.display());
+        std::fs::write(r.join("Main.olean"), embed(&r)).unwrap();
+        std::fs::write(s.join("Main.olean"), embed(&s)).unwrap();
+        let (rp, sp) = (r.display().to_string(), s.display().to_string());
+        let ra = collect_artifacts(&r, since, "", None);
+        let sa = collect_artifacts(&s, since, "", Some((sp.as_bytes(), rp.as_bytes())));
+        assert!(artifact_differences(&ra, &sa).is_empty());
+        // Without the substitution the same files differ, and a real difference still shows.
+        let raw = collect_artifacts(&s, since, "", None);
+        assert_eq!(
+            artifact_differences(&ra, &raw),
+            vec!["Main.olean: bytes differ"]
+        );
+        std::fs::write(s.join("Main.olean"), embed(&s) + "!").unwrap();
+        let sa = collect_artifacts(&s, since, "", Some((sp.as_bytes(), rp.as_bytes())));
+        assert_eq!(
+            artifact_differences(&ra, &sa),
+            vec!["Main.olean: bytes differ"]
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn build_outputs_are_collected_and_compared() {

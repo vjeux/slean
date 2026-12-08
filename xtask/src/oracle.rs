@@ -48,6 +48,11 @@ struct OracleArgs {
     /// Run timing-sensitive corpora (`heartbeats`) even when the machine is busy at the start.
     #[arg(long)]
     busy_ok: bool,
+    /// The landing gate (spec 004 FR2): run the corpus with the ports switched on (plain mode)
+    /// and in check mode (SLEAN_RUST_CHECK=all), report both, and fail unless both pass and
+    /// check mode finds no mismatch.
+    #[arg(long)]
+    landing_gate: bool,
     /// Only the tests that reach these Lean modules (comma-separated; a trailing `*` matches a
     /// prefix), from the coverage index that `cargo xtask oracle coverage` builds.
     #[arg(long)]
@@ -549,6 +554,41 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         Ok((total, reports))
     };
     let var = |k: &str, v: &str| (k.to_string(), v.to_string());
+    if a.landing_gate {
+        // spec 004 FR2: plain mode and check mode, both reported, both must pass.
+        if bin.is_none() {
+            return Err("--landing-gate needs slean (not --reference-only)".into());
+        }
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let log = work
+            .join("checks")
+            .join(format!("{}-gate-{nonce}.jsonl", corpus.name()));
+        std::fs::create_dir_all(log.parent().unwrap()).map_err(|e| e.to_string())?;
+        let passes = slean_oracle::gate::landing_gate_passes(&log)
+            .into_iter()
+            .map(|(label, extra)| (label, extra, None))
+            .collect();
+        let (_, reports) = run_passes("Landing gate: plain and check mode", "gate", passes)?;
+        let runs: Vec<(String, Vec<Status>)> = reports
+            .iter()
+            .map(|(l, r)| (l.clone(), r.results.iter().map(|x| x.status).collect()))
+            .collect();
+        let check = slean_oracle::porting::read_check_log(&log)?;
+        let mismatches: usize = check.mismatches.iter().map(|m| m.2).sum();
+        println!(
+            "check mode: {} checked process(es), {mismatches} mismatching call(s) (log {})",
+            check.processes,
+            log.display()
+        );
+        for m in check.mismatches.iter().take(a.details) {
+            println!("check mode: {}.{} ({} calls): {}", m.0, m.1, m.2, m.3);
+        }
+        return slean_oracle::gate::landing_gate_verdict(&runs, mismatches)
+            .map_err(|e| format!("landing gate: {e}"));
+    }
     if a.corpus == "coverage" {
         // Lean's tests with the coverage build: which tests reach which modules.
         let Some(b) = &bin else {

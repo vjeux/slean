@@ -1,4 +1,4 @@
-**ID**: `004-gates` · **Created**: 2026-12-08 · **Status**: Draft · **Decider**: vjeux · **Owner**: oracle · **Builds on**: spec 001, spec 003
+**ID**: `004-gates` · **Created**: 2026-12-08 · **Status**: Active · **Decider**: vjeux · **Owner**: oracle · **Builds on**: spec 001, spec 003
 
 # Landing gates and CI
 
@@ -26,18 +26,22 @@ Ten agents push to one branch. These gates keep `main` building and compatible, 
 | Req | Verification | Level |
 |---|---|---|
 | FR1 | `xtask pre-push`; `ci cargo build --workspace --all-targets`; `ci cargo fmt --all --check`; `ci cargo test --workspace` | CI |
-| FR2 | TODO: the oracle's landing gate runs plain and check mode and reports both | integration |
+| FR2 | `landing_gate_runs_plain_and_check_mode`; `oracle lean-tests` (with --landing-gate) | unit, integration |
 | FR3 | `oracle lean-tests-smoke`; `oracle coverage` | integration |
-| FR4 | `key_parts_are_length_prefixed`; TODO: a test that changing an environment variable or the harness version changes the key | unit |
-| FR5 | TODO: a test that byte comparison is path-independent | unit |
+| FR4 | `key_parts_are_length_prefixed`; `cache_keys_cover_the_environment_and_the_harness_version` | unit |
+| FR5 | `byte_comparison_is_path_independent` | unit |
 | FR6 | `oracle mathlib-modules` | corpus |
-| FR7 | TODO: a test of the busy check | unit |
+| FR7 | `busy_check_refuses_a_loaded_machine`; `xtask perf` | unit |
 | FR8 | `review: commit messages of performance changes carry same-machine numbers` | review |
 | FR9 | `review: each fix's commit names the spec requirement its test protects` | review |
-| FR10 | TODO: `ci cargo xtask spec-check` | CI |
+| FR10 | `ci cargo xtask spec-check`; `spec_check_parses_a_spec`; `spec_check_rejects_what_the_rules_forbid` | CI, unit |
 
 ## Decision log
 
 ### DEC-1 — Gates from today's failures
 
 Main broke for four minutes on a commit made over a staged index; a module swap segfaulted on `#eval 1 + 1` because only check mode had run; reference results cached before a harness change made eight tests fail falsely; .olean comparisons failed on embedded paths. Each became a requirement here. Dec 8, 2026.
+
+### DEC-2 — Active, every requirement tested
+
+The TODO verifications became tests: the landing gate (`oracle <corpus> --landing-gate` runs plain and check mode and fails unless both pass with no check-mode mismatch), cache keys over the environment and a harness version per item kind, path-substituted byte comparison, and the busy check, which `xtask perf` now applies too. Asked by the coordinator on vjeux's spec rule. Dec 8, 2026.

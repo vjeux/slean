@@ -80,6 +80,10 @@ pub struct Usage {
     /// User-space cycles, measured with the instructions.
     #[serde(default)]
     pub cycles: Option<u64>,
+    /// The 1-minute load average when the run started (spec 004 FR7: timing records the load of
+    /// every run).
+    #[serde(default)]
+    pub load1: Option<f64>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -284,6 +288,7 @@ fn run_with(spec: &Spec, out: File, err: File, perf_file: &Path) -> Result<Outco
             });
         }
     }
+    let load1 = crate::machine::load_average();
     let start = Instant::now();
     let child = cmd
         .spawn()
@@ -363,6 +368,7 @@ fn run_with(spec: &Spec, out: File, err: File, perf_file: &Path) -> Result<Outco
             major_faults: ru.ru_majflt as u64,
             instructions,
             cycles,
+            load1,
         },
     })
 }

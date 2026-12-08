@@ -51,6 +51,9 @@ struct PerfArgs {
     /// A name for the machine in the results.
     #[arg(long)]
     machine_id: Option<String>,
+    /// Measure even when the machine is busy at the start (spec 004 FR7 refuses by default).
+    #[arg(long)]
+    busy_ok: bool,
     /// Print the table without writing perf/.
     #[arg(long)]
     no_write: bool,
@@ -80,6 +83,16 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         Err(e) => e.exit(),
     };
     process::install_signal_handlers();
+    // spec 004 FR7: timing refuses a loaded machine (other jobs would be measured too); each
+    // measured run records the load next to its major page faults.
+    let load = slean_oracle::machine::refuse_if_busy(
+        "timing measurements",
+        "would include other jobs' noise",
+        a.busy_ok,
+    )?;
+    if let Some(l) = load {
+        eprintln!("perf: 1-minute load at the start: {l:.2}");
+    }
     let work = work_dir(a.work_dir);
     std::fs::create_dir_all(&work).map_err(|e| format!("{}: {e}", work.display()))?;
     let work = work.canonicalize().map_err(|e| e.to_string())?;

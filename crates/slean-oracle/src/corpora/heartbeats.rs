@@ -554,14 +554,6 @@ pub fn aggregate(results: &[ItemResult]) -> String {
 }
 
 /// The 1-minute load average (`/proc/loadavg`).
-fn load_average() -> Option<f64> {
-    std::fs::read_to_string("/proc/loadavg")
-        .ok()?
-        .split_whitespace()
-        .next()?
-        .parse()
-        .ok()
-}
 
 fn item(id: String, dir: &Path, args: Vec<String>, inputs: Vec<PathBuf>) -> Item {
     Item {
@@ -589,19 +581,13 @@ impl Corpus for Heartbeats {
     fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
         // Main-thread heartbeats depend on task timing: refuse a busy machine (other jobs
         // shift which tasks the main thread picks up while it waits).
-        let ncpu = std::thread::available_parallelism()
-            .map(|n| n.get())
-            .unwrap_or(1);
-        let load = load_average();
-        let limit = (ncpu as f64 / 8.0).max(2.0);
-        if let Some(l) = load
-            && l > limit
-            && !opts.busy_ok
-        {
-            return Err(format!(
-                "the machine is busy (1-minute load {l:.1} on {ncpu} CPUs, above {limit:.1}): per-command heartbeats depend on task timing, so this run would not be valid; wait for a quiet machine or pass --busy-ok"
-            ));
-        }
+        let ncpu = crate::machine::cpus();
+        let load = crate::machine::refuse_if_busy(
+            "per-command heartbeats depend on task timing,",
+            "so this run would not be valid",
+            opts.busy_ok,
+        )?;
+        let limit = crate::machine::busy_limit(ncpu);
         let lean4 = ctx.work.join("src").join("lean4");
         fetch::git_checkout(
             super::lean_tests::URL,
@@ -744,6 +730,7 @@ mod tests {
                 major_faults: 0,
                 instructions: None,
                 cycles: None,
+                load1: None,
             },
             declined: None,
         }
