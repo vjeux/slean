@@ -20,7 +20,7 @@ Ten agents push to one branch. These gates keep `main` building and compatible, 
 - **FR8 — Claims need evidence.** *(review)* A compatibility claim MUST cite an oracle run. A performance claim MUST cite same-machine before/after numbers in its commit message.
 - **FR9 — Regressions get tests.** *(review)* A bug fix MUST land with a test cited from a spec's Verification plan.
 - **FR10 — Specs are checked.** CI MUST run `cargo xtask spec-check`.
-- **FR11 — Heartbeat parity is enforced.** A command whose heartbeats are the same in every reference run MUST have exactly those heartbeats in every slean run, or the item fails. Commands that vary in the reference are compared with its observed range and reported. The share of exact commands MUST be reported per file and in aggregate.
+- **FR11 — Heartbeat parity is enforced.** On a command whose heartbeats are the same in every reference run, slean MUST NOT charge more in any run, or the item fails. Charging less is allowed (spec 001 FR5) and MUST be reported, how many commands and by how much, per file and in aggregate, as MUST the share of exact commands. Commands that vary in the reference are compared with its observed range and reported.
 
 ## Verification plan
 
@@ -51,3 +51,7 @@ The TODO verifications became tests: the landing gate (`oracle <corpus> --landin
 ### DEC-3 — Heartbeats decide pass or fail again
 
 The heartbeats corpus had been made informational when the port moved to outcome parity; olean/db then found it passing 189 of 189 files while all ports together drifted +16 to +24 heartbeats per declaration and Lean.Environment alone -19 to -25, all stable over runs. A stable command now must match exactly, with a negative-control test (one heartbeat more fails). Asked by the coordinator. Dec 8, 2026.
+
+### DEC-4 — Never more, not exactly
+
+DEC-3 first required exact equality on stable commands; that is stricter than the agreed design (PORT-DESIGN.md section 5, spec 001 FR5 and its DEC-3): slean must not charge more than Lean, and may charge less. An outcome that depends on a limit (a test asserting a timeout) is caught by the outcome comparison. The gate now fails on any overcharge of a stable command and reports undercharges; the negative control keeps "+1 fails" and adds "-1 passes and is reported". Corrected by the coordinator the same day. Dec 8, 2026.

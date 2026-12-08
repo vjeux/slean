@@ -10,11 +10,12 @@
 //!
 //! Some commands' heartbeats vary from run to run in the release itself (Lean charges some
 //! task work to the main thread depending on timing, even with `Elab.async` off), so each side
-//! runs every file [`RUNS`] times. A command whose heartbeats never vary on either side must
-//! have the same on both; otherwise the ranges the two sides were seen in must overlap or lie
-//! within the larger spread of each other (a command stable over five runs can still vary in
-//! the next five: the release against itself passes this rule, 187/187, and fails stricter
-//! ones). Messages are compared when the reference's runs agree on them. Both sides run
+//! runs every file [`RUNS`] times. On a command whose heartbeats are the same in every
+//! reference run, slean MUST NOT charge more in any run, or the file fails; charging less is
+//! allowed and reported, per file and in the aggregate (spec 004 FR11, spec 001 FR5). A command
+//! that varies in the reference is reported, not failed, when the ranges the two sides were
+//! seen in neither overlap nor lie within the larger spread of each other.
+//! Messages are compared when the reference's runs agree on them. Both sides run
 //! with `LEAN_BACKTRACE=0`, since a panic's backtrace (the native stack) differs between
 //! implementations by construction, and with the same environment variables (slean's extra
 //! ones too), since code that reads the whole environment charges heartbeats per variable.
@@ -201,11 +202,16 @@ fn tally(values: &[i64]) -> String {
 /// The comparison of slean's runs with the reference's.
 #[derive(Debug, Default)]
 struct Comparison {
-    /// What fails the item: a stable command's heartbeats differing, commands or messages that
-    /// differ (spec 004 FR11).
+    /// What fails the item: slean charging more than the reference on a command stable over
+    /// the reference's runs, commands or messages that differ (spec 004 FR11).
     problems: Vec<String>,
     /// Commands that vary in the reference and whose slean range lies apart from it: reported.
     notes: Vec<String>,
+    /// Commands stable in the reference that slean charged less (allowed, reported): how many,
+    /// the largest and the summed shortfall.
+    under: usize,
+    under_max: i64,
+    under_total: i64,
     /// Commands whose heartbeats vary from run to run on either side, and the largest spread.
     varying: usize,
     spread: i64,
@@ -216,6 +222,7 @@ fn compare(reference: &[Run], slean: &[Run]) -> Comparison {
     let sls: Vec<(String, Vec<Command>)> = slean.iter().map(|r| parse(&r.output)).collect();
     let mut problems = vec![];
     let mut notes = vec![];
+    let (mut under, mut under_max, mut under_total) = (0usize, 0i64, 0i64);
     let base = &refs[0].1;
     let mut varying = 0;
     let mut spread = 0;
@@ -241,6 +248,7 @@ fn compare(reference: &[Run], slean: &[Run]) -> Comparison {
                     notes,
                     varying,
                     spread,
+                    ..Default::default()
                 };
             };
             if (&sc.line, &sc.kind) != (&c.line, &c.kind) {
@@ -257,6 +265,7 @@ fn compare(reference: &[Run], slean: &[Run]) -> Comparison {
                     notes,
                     varying,
                     spread,
+                    ..Default::default()
                 };
             }
             if !column.iter().any(|x| x.messages == sc.messages) {
@@ -267,22 +276,29 @@ fn compare(reference: &[Run], slean: &[Run]) -> Comparison {
             }
             values.push(sc.heartbeats);
         }
-        // The rule (spec 004 FR11): a command whose heartbeats are the same in every reference
-        // run must have exactly those heartbeats in every slean run, or the item fails. A
-        // command that varies in the reference (task work charged to the main thread depending
-        // on timing) is only reported when slean's range neither overlaps the reference's nor
-        // lies within the larger of the two spreads.
+        // The rule (spec 004 FR11, spec 001 FR5): on a command whose heartbeats are the same in
+        // every reference run, slean must not charge more in any run, or the item fails;
+        // charging less is allowed and reported. A command that varies in the reference (task
+        // work charged to the main thread depending on timing) is only reported when slean's
+        // range neither overlaps the reference's nor lies within the larger of the two spreads.
         let (slo, shi) = values
             .iter()
             .fold((i64::MAX, i64::MIN), |(a, b), x| (a.min(*x), b.max(*x)));
         let ref_values: Vec<i64> = column.iter().map(|x| x.heartbeats).collect();
         let stable = hi == lo;
         let gap = (lo - shi).max(slo - hi).max(0);
-        let agree = if stable {
-            slo == lo && shi == lo
+        // Stable in the reference: slean may charge less, never more (spec 004 FR11, spec 001
+        // FR5); varying: compared with the observed range and reported.
+        let (agree, over) = if stable {
+            (shi <= lo, shi > lo)
         } else {
-            gap <= (hi - lo).max(shi - slo)
+            (gap <= (hi - lo).max(shi - slo), false)
         };
+        if stable && slo < lo {
+            under += 1;
+            under_max = under_max.max(lo - slo);
+            under_total += lo - slo;
+        }
         if !agree {
             let reference = if stable {
                 format!("reference {lo} in all {} runs", column.len())
@@ -293,8 +309,8 @@ fn compare(reference: &[Run], slean: &[Run]) -> Comparison {
                     tally(&ref_values)
                 )
             };
-            let delta = if stable && slo == shi {
-                format!(" ({:+})", values[0] - lo)
+            let delta = if stable {
+                format!(" (+{} at most)", shi - lo)
             } else {
                 String::new()
             };
@@ -304,7 +320,7 @@ fn compare(reference: &[Run], slean: &[Run]) -> Comparison {
                 c.kind,
                 tally(&values)
             );
-            if stable {
+            if over {
                 problems.push(line);
             } else {
                 notes.push(line);
@@ -344,6 +360,9 @@ fn compare(reference: &[Run], slean: &[Run]) -> Comparison {
         notes,
         varying,
         spread,
+        under,
+        under_max,
+        under_total,
     }
 }
 
@@ -401,6 +420,9 @@ pub fn check(ctx: &Ctx, item: &Item, t: &HeartbeatsTask) -> Result<ItemResult, S
         notes,
         varying,
         spread,
+        under,
+        under_max,
+        under_total,
     } = compare(&reference, &slean);
     if slean.iter().any(|s| s.exit != exits[0]) {
         problems.insert(
@@ -438,6 +460,11 @@ pub fn check(ctx: &Ctx, item: &Item, t: &HeartbeatsTask) -> Result<ItemResult, S
     if n > 4 {
         lines.push(format!("… {} more failing command(s)", n - 4));
     }
+    // Charging less than Lean on a stable command is allowed, and reported (the aggregate sums
+    // this line).
+    lines.push(format!(
+        "{UNDER_PREFIX}{under} (by up to {under_max}, {under_total} in total)"
+    ));
     if !notes.is_empty() {
         lines.push(format!(
             "{} command(s) varying in the reference with slean's range apart from it (reported, not failing): {}",
@@ -559,9 +586,22 @@ impl Ratios {
 }
 
 /// The ratios over every item of a heartbeats report, one line.
+/// The start of an item detail's line about undercharged stable commands.
+const UNDER_PREFIX: &str = "stable commands slean charges less (allowed): ";
+
+/// `(count, largest, total)` from an item detail's undercharge line.
+fn parse_under(detail: &str) -> Option<(usize, i64, i64)> {
+    let rest = detail.lines().find_map(|l| l.strip_prefix(UNDER_PREFIX))?;
+    let (n, rest) = rest.split_once(" (by up to ")?;
+    let (max, rest) = rest.split_once(", ")?;
+    let total = rest.strip_suffix(" in total)")?;
+    Some((n.parse().ok()?, max.parse().ok()?, total.parse().ok()?))
+}
+
 pub fn aggregate(results: &[ItemResult]) -> String {
     let mut t = Ratios::default();
     let mut items = 0;
+    let (mut under, mut under_files, mut under_max, mut under_total) = (0usize, 0usize, 0i64, 0i64);
     for r in results {
         if let Some(x) = r.detail.lines().next().and_then(Ratios::parse_line) {
             items += 1;
@@ -572,6 +612,12 @@ pub fn aggregate(results: &[ItemResult]) -> String {
             t.lean_total += x.lean_total;
             t.slean_total += x.slean_total;
         }
+        if let Some((n, m, s)) = parse_under(&r.detail) {
+            under += n;
+            under_files += (n > 0) as usize;
+            under_max = under_max.max(m);
+            under_total += s;
+        }
     }
     let pct = |k: usize| {
         if t.commands == 0 {
@@ -581,7 +627,7 @@ pub fn aggregate(results: &[ItemResult]) -> String {
         }
     };
     format!(
-        "heartbeats against Lean over {items} files: {} commands; exact {} ({:.1}%), within ±1% {} ({:.1}%), within ±5% {} ({:.1}%); total slean/Lean ×{:.4}",
+        "heartbeats against Lean over {items} files: {} commands; exact {} ({:.1}%), within ±1% {} ({:.1}%), within ±5% {} ({:.1}%); total slean/Lean ×{:.4}; stable commands charged less (allowed): {under} in {under_files} files, by up to {under_max}, {under_total} in total",
         t.commands,
         t.exact,
         pct(t.exact),
@@ -730,7 +776,7 @@ impl Corpus for Heartbeats {
         items.retain(|i| opts.selects(&i.id));
         let mut notes = vec![
             format!(
-                "every file runs {RUNS} times on each side: a command constant on both sides must have the same heartbeats; a varying one passes when the ranges seen on the two sides overlap or lie within the larger spread"
+                "every file runs {RUNS} times on each side: on a command whose heartbeats are the same in every reference run, slean must not charge more in any run, or the file fails (spec 004 FR11); charging less is allowed and reported; a command that varies in the reference is reported when slean's range lies apart from it"
             ),
             match load {
                 Some(l) => format!(
@@ -800,7 +846,7 @@ mod tests {
         );
         assert_eq!(
             c.problems,
-            vec!["line 1 `decl`: reference 100 in all 2 runs; slean 104 (+4)".to_string()]
+            vec!["line 1 `decl`: reference 100 in all 2 runs; slean 104 (+4 at most)".to_string()]
         );
         // Run-to-run noise: within the spread of a varying command (no common value) is parity;
         // far outside is reported, not failed; a message must match some reference run's.
@@ -855,8 +901,8 @@ mod tests {
     }
 
     /// spec 004 FR11, the negative control: one heartbeat more on a command that is stable over
-    /// the reference's runs fails the item, in every slean run or in one of them; the exact value
-    /// passes.
+    /// the reference's runs fails the item, in every slean run or in one of them; one heartbeat
+    /// less passes and is reported; the exact value passes.
     #[test]
     fn a_one_heartbeat_drift_on_a_stable_command_fails() {
         let reference: Vec<Run> = (0..5)
@@ -872,15 +918,29 @@ mod tests {
         let c = compare(&reference, &plus_one);
         assert_eq!(
             c.problems,
-            vec!["line 2 `decl`: reference 5987 in all 5 runs; slean 5988 ×5 (+1)".to_string()]
+            vec![
+                "line 2 `decl`: reference 5987 in all 5 runs; slean 5988 ×5 (+1 at most)"
+                    .to_string()
+            ]
         );
         let mut once = same.clone();
         once[3] = run_of("1 decl 6217\n2 decl 5987\n");
+        // One heartbeat less, in one run: allowed (spec 001 FR5), reported.
         let c = compare(&reference, &once);
+        assert!(c.problems.is_empty(), "{c:?}");
+        assert_eq!((c.under, c.under_max, c.under_total), (1, 1, 1));
+        // One more in one run fails.
+        let mut once_more = same.clone();
+        once_more[2] = run_of("1 decl 6219\n2 decl 5987\n");
+        let c = compare(&reference, &once_more);
         assert_eq!(c.problems.len(), 1, "{c:?}");
         assert!(
             c.problems[0].starts_with("line 1 `decl`: reference 6218 in all 5 runs"),
             "{c:?}"
+        );
+        assert_eq!(
+            parse_under(&format!("x\n{UNDER_PREFIX}3 (by up to 25, 61 in total)\n")),
+            Some((3, 25, 61))
         );
     }
 }
