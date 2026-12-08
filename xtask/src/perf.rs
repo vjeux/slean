@@ -27,10 +27,10 @@ struct PerfArgs {
     /// Corpora whose kernel and program items are measured (default: lean-bench).
     #[arg(long)]
     corpus: Vec<String>,
-    /// Only items whose id contains one of these substrings.
+    /// Only items whose id contains one of these substrings (`corpus:S`: in that corpus only).
     #[arg(long)]
     filter: Vec<String>,
-    /// Skip items whose id contains one of these substrings.
+    /// Skip items whose id contains one of these substrings (`corpus:S`: in that corpus only).
     #[arg(long)]
     exclude: Vec<String>,
     /// Only these modes: kernel, elab (both by default).
@@ -103,25 +103,36 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .iter()
         .map(|m| Mode::parse(m))
         .collect::<Result<Vec<_>, _>>()?;
-    let opts = Options {
-        full: a.full,
-        filter: a.filter,
-        exclude: a.exclude,
-    };
     let names = if a.corpus.is_empty() {
         vec!["lean-bench".to_string()]
     } else {
         a.corpus
     };
+    // `--filter corpus:S` and `--exclude corpus:S` apply to that corpus only.
+    let scoped = |list: &[String], name: &str| -> Vec<String> {
+        list.iter()
+            .filter_map(|f| match f.split_once(':') {
+                Some((c, s)) if names.iter().any(|n| n == c) => (c == name).then(|| s.to_string()),
+                _ => Some(f.clone()),
+            })
+            .collect()
+    };
     let mut items: Vec<(String, Item)> = vec![];
     for name in &names {
         let c = corpora::by_name(name).ok_or_else(|| format!("unknown corpus {name:?}"))?;
         eprintln!("perf: preparing {name}");
+        let opts = Options {
+            full: a.full,
+            filter: scoped(&a.filter, name),
+            exclude: scoped(&a.exclude, name),
+        };
         for i in c.prepare(&ctx, &opts)?.items {
             let mode = i.mode();
             let kind_ok = matches!(
                 i.task,
-                slean_oracle::corpus::Task::Kernel(_) | slean_oracle::corpus::Task::Cmd(_)
+                slean_oracle::corpus::Task::Kernel(_)
+                    | slean_oracle::corpus::Task::Cmd(_)
+                    | slean_oracle::corpus::Task::OleanCheck(_)
             );
             if kind_ok && (modes.is_empty() || modes.contains(&mode)) {
                 items.push((name.clone(), i));
