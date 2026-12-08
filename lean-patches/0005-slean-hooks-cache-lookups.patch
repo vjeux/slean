@@ -1,0 +1,255 @@
+diff --git a/src/Lean/Attributes.lean b/src/Lean/Attributes.lean
+index 2696fdd..6128831 100644
+--- a/src/Lean/Attributes.lean
++++ b/src/Lean/Attributes.lean
+@@ -231,7 +231,11 @@ def setTag  [Monad m] [MonadError m] [MonadEnv m] (attr : TagAttribute) (decl :
+ def hasTag (attr : TagAttribute) (env : Environment) (decl : Name) : Bool :=
+   match env.getModuleIdxFor? decl with
+   | some modIdx => (attr.ext.getModuleEntries env modIdx).binSearchContains decl Name.quickLt
+-  | none        => (attr.ext.getState (asyncDecl := decl) env).contains decl
++  | none        =>
++    -- slean's lean-patches: a keyed read.
++    Environment.sleanHookKeyedEnd attr.ext.toEnvExtension.name decl 2 <|
++      (attr.ext.getState (asyncDecl := decl)
++        (Environment.sleanHookKeyedBegin attr.ext.toEnvExtension.name env)).contains decl
+ 
+ end TagAttribute
+ 
+diff --git a/src/Lean/Compiler/LCNF/CompilerM.lean b/src/Lean/Compiler/LCNF/CompilerM.lean
+index cc667d5..2b80bb0 100644
+--- a/src/Lean/Compiler/LCNF/CompilerM.lean
++++ b/src/Lean/Compiler/LCNF/CompilerM.lean
+@@ -566,7 +566,10 @@ def insert [BEq α] [Hashable α] [Inhabited β] (ext : CacheExtension α β) (a
+   modifyEnv (ext.modifyState · fun ⟨as, m⟩ => (a :: as, m.insert a b))
+ 
+ def find? [BEq α] [Hashable α] [Inhabited β] (ext : CacheExtension α β) (a : α) : CoreM (Option β) := do
+-  return ext.toEnvExtension.getState (← getEnv) |>.2.find? a
++  -- slean's lean-patches: a keyed read.
++  let name := ext.toEnvExtension.name
++  return Environment.sleanHookKeyedEndValue name a 1 <|
++    ext.toEnvExtension.getState (Environment.sleanHookKeyedBegin name (← getEnv)) |>.2.find? a
+ 
+ end CacheExtension
+ 
+diff --git a/src/Lean/Compiler/LCNF/PhaseExt.lean b/src/Lean/Compiler/LCNF/PhaseExt.lean
+index 748231c..b447f97 100644
+--- a/src/Lean/Compiler/LCNF/PhaseExt.lean
++++ b/src/Lean/Compiler/LCNF/PhaseExt.lean
+@@ -42,8 +42,10 @@ private def getTransparencyExt : Phase → EnvExtension (List Name × NameSet)
+ def isDeclTransparent (env : Environment) (phase : Phase) (declName : Name) : Bool := Id.run do
+   if !env.header.isModule then
+     return true
+-  let (_, map) := getTransparencyExt phase |>.getState env
+-  map.contains declName
++  -- slean's lean-patches: a keyed read.
++  let ext := getTransparencyExt phase
++  let (_, map) := ext.getState (Environment.sleanHookKeyedBegin ext.name env)
++  Environment.sleanHookKeyedEnd ext.name declName 2 (map.contains declName)
+ 
+ def setDeclTransparent (env : Environment) (phase : Phase) (declName : Name) : Environment :=
+   if isDeclTransparent env phase declName then
+diff --git a/src/Lean/Compiler/LCNF/PublicDeclsExt.lean b/src/Lean/Compiler/LCNF/PublicDeclsExt.lean
+index 8089a83..3c121f8 100644
+--- a/src/Lean/Compiler/LCNF/PublicDeclsExt.lean
++++ b/src/Lean/Compiler/LCNF/PublicDeclsExt.lean
+@@ -39,8 +39,10 @@ public def isDeclPublic (env : Environment) (declName : Name) : Bool := Id.run d
+   let inferFor := match declName with
+     | .str n "_boxed" => n
+     | n               => n
+-  let (_, map) := publicDeclsExt.getState env
+-  map.contains inferFor
++  -- slean's lean-patches: a keyed read.
++  let (_, map) := publicDeclsExt.getState
++    (Environment.sleanHookKeyedBegin publicDeclsExt.name env)
++  Environment.sleanHookKeyedEnd publicDeclsExt.name inferFor 2 (map.contains inferFor)
+ 
+ public def setDeclPublic (env : Environment) (declName : Name) : Environment :=
+   if isDeclPublic env declName then
+diff --git a/src/Lean/Environment.lean b/src/Lean/Environment.lean
+index 28b79e7..d7d45f2 100644
+--- a/src/Lean/Environment.lean
++++ b/src/Lean/Environment.lean
+@@ -982,6 +982,13 @@ query); free variables and metavariables in `key` are identified by their order
+ opaque sleanHookKeyedEndExpr {α : Type} [Nonempty α] (ext : @& Name) (key : @& Expr) (kind : UInt8)
+     (r : α) : α
+ /--
++slean hook: like `sleanHookKeyedEnd`, for a read keyed by plain data (a cache's key: expressions,
++names, flags), fingerprinted by its structure. The identity on `r`.
++-/
++@[extern "slean_hook_keyed_end_value"]
++opaque sleanHookKeyedEndValue {κ α : Type} [Nonempty α] (ext : @& Name) (key : @& κ) (kind : UInt8)
++    (r : α) : α
++/--
+ slean hook: bookkeeping that leaves what extensions contain unchanged (a scope's push and pop)
+ starts; until `sleanHookStructuralEnd`, extension reads and writes are not recorded. The identity
+ on `env`.
+@@ -992,6 +999,16 @@ opaque sleanHookStructuralBegin (env : Environment) : Environment
+ @[extern "slean_hook_structural_end"]
+ opaque sleanHookStructuralEnd (env : Environment) : Environment
+ /--
++slean hook: like `sleanHookStructuralBegin`, before bookkeeping that reads `x`. The identity; `x`
++is borrowed so that a projection of a borrowed argument can be passed without making that
++argument owned.
++-/
++@[extern "slean_hook_structural_begin_on"]
++opaque sleanHookStructuralBeginOn {α : Type} [Nonempty α] (x : @& α) : α
++/-- slean hook: like `sleanHookStructuralEnd`, after bookkeeping that returns `r`. The identity. -/
++@[extern "slean_hook_structural_end"]
++opaque sleanHookStructuralEndOn {α : Type} [Nonempty α] (r : α) : α
++/--
+ slean hook: the next extension write activates namespace `ns`'s scoped entries, so it is a
+ function of `ns` and of the extension's entries. The identity on `env`.
+ -/
+@@ -2065,18 +2082,25 @@ language server. Higher levels will return the data of the maximum imported leve
+ -/
+ def getModuleEntries {α β σ : Type} [Inhabited σ] (ext : PersistentEnvExtension α β σ)
+     (env : Environment) (m : ModuleIdx) (level := OLeanLevel.exported) : Array α :=
+-  let exts := match level with
++  -- slean's lean-patches: imported entries are the same on every elaboration of a module, so
++  -- reading them is not recorded. (The hooks take the extension array, not `env`, which stays
++  -- borrowed.)
++  let exts := Environment.sleanHookStructuralBeginOn <| match level with
+     | .exported => env.base.private.extensions
+     | _         => env.serverBaseExts
+   -- safety: as in `getStateUnsafe`
+-  unsafe (ext.toEnvExtension.getStateImpl exts).importedEntries[m]!
++  Environment.sleanHookStructuralEndOn <|
++    unsafe (ext.toEnvExtension.getStateImpl exts).importedEntries[m]!
+ 
+ /-- Retrieves additional IR extension state for the interpreter. -/
+ def getModuleIREntries {α β σ : Type} [Inhabited σ] (ext : PersistentEnvExtension α β σ)
+     (env : Environment) (m : ModuleIdx) : Array α :=
++  -- slean's lean-patches: imported entries, not recorded (see `getModuleEntries`).
++  let exts := Environment.sleanHookStructuralBeginOn env.base.private.irBaseExts
+   -- safety: as in `getStateUnsafe`
+   -- `importedEntries` is empty for extensions without any IR entries
+-  unsafe (ext.toEnvExtension.getStateImpl env.base.private.irBaseExts).importedEntries[m]?.getD #[]
++  Environment.sleanHookStructuralEndOn <|
++    unsafe (ext.toEnvExtension.getStateImpl exts).importedEntries[m]?.getD #[]
+ 
+ @[inline] def addEntry {α β σ : Type} (ext : PersistentEnvExtension α β σ) (env : Environment)
+     (b : β) (asyncMode := ext.toEnvExtension.asyncMode) (asyncDecl : Name := .anonymous)
+diff --git a/src/Lean/Meta/Eqns.lean b/src/Lean/Meta/Eqns.lean
+index 7e9aeaa..3764be0 100644
+--- a/src/Lean/Meta/Eqns.lean
++++ b/src/Lean/Meta/Eqns.lean
+@@ -203,13 +203,17 @@ where doRealize name info := do
+ Returns `some declName` if `thmName` is an equational theorem for `declName`.
+ -/
+ def isEqnThm? (thmName : Name) : CoreM (Option Name) := do
+-  return eqnsExt.getState (← getEnv) |>.mapInv.find? thmName
++  -- slean's lean-patches: a keyed read.
++  return Environment.sleanHookKeyedEnd eqnsExt.name thmName 1 <|
++    eqnsExt.getState (Environment.sleanHookKeyedBegin eqnsExt.name (← getEnv)) |>.mapInv.find? thmName
+ 
+ /--
+ Returns `true` if `thmName` is an equational theorem.
+ -/
+ def isEqnThm (thmName : Name) : CoreM Bool := do
+-  return eqnsExt.getState (← getEnv) |>.mapInv.contains thmName
++  -- slean's lean-patches: a keyed read.
++  return Environment.sleanHookKeyedEnd eqnsExt.name thmName 2 <|
++    eqnsExt.getState (Environment.sleanHookKeyedBegin eqnsExt.name (← getEnv)) |>.mapInv.contains thmName
+ 
+ /--
+ Stores in the `eqnsExt` environment extension that `eqThms` are the equational theorems for `declName`
+diff --git a/src/Lean/Meta/Match/Match.lean b/src/Lean/Meta/Match/Match.lean
+index 49ff857..39b41ac 100644
+--- a/src/Lean/Meta/Match/Match.lean
++++ b/src/Lean/Meta/Match/Match.lean
+@@ -1101,10 +1101,14 @@ def mkMatcherAuxDefinition (name : Name) (type : Expr) (value : Expr) (isSplitte
+   let key := { value := result.value, compile, isPrivate := env.header.isModule && isPrivateName name }
+   let mut nameNew? := none
+   unless isSplitter do
+-    nameNew? := (matcherExt.getState env).find? key
++    -- slean's lean-patches: keyed reads.
++    let find (key : MatcherKey) : Option Name :=
++      Environment.sleanHookKeyedEndValue matcherExt.name key 1 <|
++        (matcherExt.getState (Environment.sleanHookKeyedBegin matcherExt.name env)).find? key
++    nameNew? := find key
+     if nameNew?.isNone && key.isPrivate then
+       -- private contexts may reuse public matchers
+-      nameNew? := (matcherExt.getState env).find? { key with isPrivate := false }
++      nameNew? := find { key with isPrivate := false }
+   match nameNew? with
+   | some nameNew => return (mkMatcherConst nameNew, none)
+   | none =>
+diff --git a/src/Lean/Meta/Tactic/AuxLemma.lean b/src/Lean/Meta/Tactic/AuxLemma.lean
+index fc8a5bf..f21b3b2 100644
+--- a/src/Lean/Meta/Tactic/AuxLemma.lean
++++ b/src/Lean/Meta/Tactic/AuxLemma.lean
+@@ -43,8 +43,11 @@ builtin_initialize auxLemmasExt : EnvExtension AuxLemmas ←
+ def mkAuxLemma (levelParams : List Name) (type : Expr) (value : Expr) (kind? : Option Name := none)
+     (cache := true) (inferRfl := false) (forceExpose := false) (defeq := false) : MetaM Name := do
+   let env ← getEnv
+-  let s := auxLemmasExt.getState env
+   let key := { type, isPrivate := !env.isExporting, defeq }
++  -- slean's lean-patches: keyed reads.
++  let find (key : AuxLemmaKey) : Option (Name × List Name) :=
++    Environment.sleanHookKeyedEndValue auxLemmasExt.name key 1 <|
++      (auxLemmasExt.getState (Environment.sleanHookKeyedBegin auxLemmasExt.name env)).lemmas.find? key
+   let mkNewAuxLemma := do
+     let auxName ← mkAuxDeclName (kind := kind?.getD `_proof)
+     let decl :=
+@@ -68,12 +71,12 @@ def mkAuxLemma (levelParams : List Name) (type : Expr) (value : Expr) (kind? : O
+     modifyEnv fun env => auxLemmasExt.modifyState env fun ⟨lemmas⟩ => ⟨lemmas.insert key (auxName, levelParams)⟩
+     return auxName
+   if cache then
+-    if let some (name, levelParams') := s.lemmas.find? key then
++    if let some (name, levelParams') := find key then
+       if levelParams == levelParams' then
+         return name
+     -- private contexts may reuse public matchers
+     if key.isPrivate then
+-      if let some (name, levelParams') := s.lemmas.find? { key with isPrivate := false } then
++      if let some (name, levelParams') := find { key with isPrivate := false } then
+         if levelParams == levelParams' then
+           return name
+   mkNewAuxLemma
+diff --git a/src/runtime/object.cpp b/src/runtime/object.cpp
+index 03ce9a2..ad22488 100644
+--- a/src/runtime/object.cpp
++++ b/src/runtime/object.cpp
+@@ -3025,6 +3025,7 @@ struct slean_hooks {
+     obj_res (*command_output)(b_obj_arg, b_obj_arg, obj_arg);
+     obj_res (*ext_entries)(b_obj_arg, obj_arg);
+     obj_res (*scoped_activate)(b_obj_arg, obj_arg);
++    obj_res (*keyed_end_value)(b_obj_arg, b_obj_arg, uint8, obj_arg);
+ };
+ static slean_hooks g_slean_hooks;
+ extern "C" LEAN_EXPORT bool slean_hooks_register(slean_hooks const * h) {
+@@ -3065,6 +3066,10 @@ extern "C" LEAN_EXPORT obj_res slean_hook_keyed_end(b_obj_arg ext, b_obj_arg key
+ extern "C" LEAN_EXPORT obj_res slean_hook_structural_begin(obj_arg env) {
+     return g_slean_hooks.structural_begin ? g_slean_hooks.structural_begin(env) : env;
+ }
++extern "C" LEAN_EXPORT obj_res slean_hook_structural_begin_on(b_obj_arg x) {
++    lean_inc(x);
++    return g_slean_hooks.structural_begin ? g_slean_hooks.structural_begin(x) : x;
++}
+ extern "C" LEAN_EXPORT obj_res slean_hook_structural_end(obj_arg env) {
+     return g_slean_hooks.structural_end ? g_slean_hooks.structural_end(env) : env;
+ }
+@@ -3089,6 +3094,9 @@ extern "C" LEAN_EXPORT obj_res slean_hook_ext_entries(b_obj_arg entries, obj_arg
+ extern "C" LEAN_EXPORT obj_res slean_hook_scoped_activate(b_obj_arg ns, obj_arg env) {
+     return g_slean_hooks.scoped_activate ? g_slean_hooks.scoped_activate(ns, env) : env;
+ }
++extern "C" LEAN_EXPORT obj_res slean_hook_keyed_end_value(b_obj_arg ext, b_obj_arg key, uint8 kind, obj_arg r) {
++    return g_slean_hooks.keyed_end_value ? g_slean_hooks.keyed_end_value(ext, key, kind, r) : r;
++}
+ 
+ // slean's lean-patches/0002 (`Lean.importConstMaps` in `Lean/Environment.lean`): `none`, so that
+ // `finalizeImport` builds the constant maps itself. slean's own link replaces this definition.
+diff --git a/stage0/src/runtime/object.cpp b/stage0/src/runtime/object.cpp
+index 86d7ad1..6876ba3 100644
+--- a/stage0/src/runtime/object.cpp
++++ b/stage0/src/runtime/object.cpp
+@@ -3027,6 +3027,9 @@ extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanHooksWantOutputs___boxe
+ extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanHookCommandOutput___boxed(obj_arg consts, obj_arg msgs, obj_arg s) { lean_dec(consts); lean_dec(msgs); return s; }
+ extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanHookExtEntries___boxed(obj_arg entries, obj_arg s) { lean_dec(entries); return s; }
+ extern "C" LEAN_EXPORT obj_res l_Lean_Environment_sleanHookScopedActivate___boxed(obj_arg ns, obj_arg env) { lean_dec(ns); return env; }
++extern "C" LEAN_EXPORT obj_res l_Lean_Environment_sleanHookKeyedEndValue___boxed(obj_arg, obj_arg, obj_arg, obj_arg ext, obj_arg key, obj_arg, obj_arg r) { lean_dec(ext); lean_dec(key); return r; }
++extern "C" LEAN_EXPORT obj_res l_Lean_Environment_sleanHookStructuralEndOn___boxed(obj_arg, obj_arg, obj_arg r) { return r; }
++extern "C" LEAN_EXPORT obj_res l_Lean_Environment_sleanHookStructuralBeginOn___boxed(obj_arg, obj_arg, obj_arg x) { return x; }
+ // lean-patches/0002: `Lean.importConstMaps`, `none` (Lean builds the maps itself).
+ extern "C" LEAN_EXPORT obj_res l_Lean_importConstMaps___boxed(obj_arg md, obj_arg extra, obj_arg pub, obj_arg) { lean_dec(md); lean_dec(extra); lean_dec(pub); return lean_box(0); }
+ 

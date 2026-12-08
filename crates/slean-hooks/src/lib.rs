@@ -474,8 +474,10 @@ pub unsafe extern "C" fn rec_ext_read(idx: Obj, name: Obj, s: Obj) -> Obj {
         let mut k = k.borrow_mut();
         for entry in k.iter_mut().rev() {
             // SAFETY: both are borrowed `Name`s, alive during the keyed read.
-            if entry.ext == name as usize
-                || unsafe { name_string(name) == name_string(entry.ext as Obj) }
+            if (entry.ext == name as usize
+                || unsafe { name_string(name) == name_string(entry.ext as Obj) })
+                // Another extension with the same name is not covered.
+                && entry.idx.is_none_or(|j| j == i)
             {
                 entry.idx = Some(i);
                 return true;
@@ -736,6 +738,38 @@ pub unsafe extern "C" fn rec_keyed_end_expr(ext: Obj, key: Obj, kind: u8, r: Obj
     r
 }
 
+/// `sleanHookKeyedEndValue`: like [`rec_keyed_end`], for a read keyed by plain data (a cache's
+/// key), fingerprinted by its structure.
+///
+/// # Safety
+/// Called by Lean with a borrowed `Name`, a borrowed key, a `UInt8` and an owned result, which it
+/// returns.
+pub unsafe extern "C" fn rec_keyed_end_value(ext: Obj, key: Obj, kind: u8, r: Obj) -> Obj {
+    let Some(entry) = KEYED.with(|k| k.borrow_mut().pop()) else {
+        return r;
+    };
+    if !in_frame() {
+        return r;
+    }
+    // SAFETY: a borrowed `Name`.
+    let ext_name = unsafe { name_string(ext) };
+    let mut h = blake3::Hasher::new();
+    let mut budget = 1 << 20;
+    // SAFETY: a borrowed Lean object.
+    let key_fp = match unsafe { hash_value(&mut h, key, &mut budget) } {
+        Some(()) => u128::from_le_bytes(h.finalize().as_bytes()[..16].try_into().unwrap()),
+        None => {
+            // An unhashable key: fall back to the whole extension.
+            if let Some(i) = entry.idx {
+                record_whole_ext(i, &ext_name);
+            }
+            return r;
+        }
+    };
+    unsafe { finish_keyed(&entry, ext_name, key_fp, hex(key_fp), kind, r) };
+    r
+}
+
 fn record_whole_ext(i: usize, ext_name: &str) {
     let read = Read::Ext { ext: i as Fp };
     note(read, || KeyInfo {
@@ -760,7 +794,15 @@ unsafe fn finish_keyed(
     r: Obj,
 ) {
     let keyed = Read::ExtKey {
-        ext: record::fp_bytes(ext_name.as_bytes()),
+        // Extensions can share a name (all of `mkOrderedDeclSetExt`'s are named after it): the
+        // index, when a read inside showed it, tells them apart.
+        ext: record::fp_bytes(
+            match entry.idx {
+                Some(i) => format!("{ext_name}#{i}"),
+                None => ext_name.clone(),
+            }
+            .as_bytes(),
+        ),
         key: key_fp,
     };
     if record::is_recorded(&keyed) {
@@ -1279,6 +1321,7 @@ pub struct Hooks {
     command_output: unsafe extern "C" fn(Obj, Obj, Obj) -> Obj,
     ext_entries: ObjHook,
     scoped_activate: ObjHook,
+    keyed_end_value: unsafe extern "C" fn(Obj, Obj, u8, Obj) -> Obj,
 }
 
 /// The recorders of this crate, in the layout `slean_hooks_register` expects.
@@ -1302,6 +1345,7 @@ pub static HOOKS: Hooks = Hooks {
     command_output: rec_command_output,
     ext_entries: rec_ext_entries,
     scoped_activate: rec_scoped_activate,
+    keyed_end_value: rec_keyed_end_value,
 };
 
 unsafe extern "C" {

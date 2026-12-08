@@ -180,44 +180,7 @@ pub fn build(args: impl Iterator<Item = String>) -> Result<(), String> {
         )?;
     }
     if let Some(dir) = args.value("patches") {
-        let mut patches = Vec::new();
-        util::walk(Path::new(dir), &mut patches);
-        patches.retain(|p| p.extension().is_some_and(|e| e == "patch"));
-        patches.sort();
-        let patches = patches
-            .iter()
-            .map(|p| std::fs::canonicalize(p).map_err(|e| format!("{}: {e}", p.display())))
-            .collect::<Result<Vec<_>, _>>()?;
-        let reverts = |p: &Path| -> Result<bool, String> {
-            Ok(Command::new("git")
-                .current_dir(&src)
-                .args(["apply", "--reverse", "--check"])
-                .arg(p)
-                .output()
-                .map_err(|e| e.to_string())?
-                .status
-                .success())
-        };
-        // The patches form a stack, each made on top of the previous ones, so a patch that
-        // touches the same lines as a later one only reverts once the later one is gone: the
-        // applied prefix ends at the last patch that reverts.
-        let mut applied = 0;
-        for (i, p) in patches.iter().enumerate().rev() {
-            if reverts(p)? {
-                applied = i + 1;
-                break;
-            }
-        }
-        for (i, p) in patches.iter().enumerate() {
-            if i < applied {
-                eprintln!("lean-build: {} already applied", p.display());
-            } else {
-                // Applied to the working tree only: Lean embeds `git rev-parse HEAD` as its
-                // githash, and keeping the tag's hash lets the build load Mathlib's prebuilt
-                // .olean files.
-                run_cmd(Command::new("git").current_dir(&src).arg("apply").arg(p))?;
-            }
-        }
+        apply_patches(&src, Path::new(dir))?;
     }
     let mut env: Vec<(&str, String)> = Vec::new();
     if let Some(d) = &deps {
@@ -252,4 +215,233 @@ pub fn build(args: impl Iterator<Item = String>) -> Result<(), String> {
     run_cmd(&mut make)?;
     eprintln!("lean-build: {}", src.join("build/release/stage1").display());
     Ok(())
+}
+
+/// A patch: its file name and contents.
+type Patch = (String, Vec<u8>);
+
+/// Brings the working tree of the Lean sources `src` to exactly the patches in `dir`, applied in
+/// name order (each is made on top of the ones before it), without committing: Lean embeds `git
+/// rev-parse HEAD` as its githash, and keeping the tag's hash lets the build load Mathlib's
+/// prebuilt .olean files.
+///
+/// The set applied last is recorded in the tree's git directory (`slean-lean-patches/`: copies
+/// of the patches and their order), updated after each step. The recorded patches after the
+/// longest prefix shared with `dir` are reverted, last first, and the rest of `dir` applied, so
+/// a patch amended in place, or one dropped or inserted in the middle, is picked up; changes to
+/// the tree outside the patches are kept. A recorded patch that no longer reverts (the tree was
+/// edited where it applies) is an error, and nothing is reset. A tree without a record is taken
+/// to hold a prefix of `dir`: up to the last patch that reverts cleanly.
+fn apply_patches(src: &Path, dir: &Path) -> Result<(), String> {
+    let mut files = Vec::new();
+    util::walk(dir, &mut files);
+    files.retain(|p| p.extension().is_some_and(|e| e == "patch"));
+    files.sort();
+    let mut new: Vec<Patch> = Vec::new();
+    for f in &files {
+        let name = f.file_name().unwrap().to_string_lossy().into_owned();
+        let bytes = std::fs::read(f).map_err(|e| format!("{}: {e}", f.display()))?;
+        new.push((name, bytes));
+    }
+    let out = Command::new("git")
+        .current_dir(src)
+        .args(["rev-parse", "--absolute-git-dir"])
+        .output()
+        .map_err(|e| e.to_string())?;
+    if !out.status.success() {
+        return Err(format!("{}: not a git tree", src.display()));
+    }
+    let record =
+        PathBuf::from(String::from_utf8_lossy(&out.stdout).trim()).join("slean-lean-patches");
+    let git_apply = |args: &[&str], patch: &Path| -> Result<bool, String> {
+        Ok(Command::new("git")
+            .current_dir(src)
+            .arg("apply")
+            .args(args)
+            .arg(patch)
+            .output()
+            .map_err(|e| e.to_string())?
+            .status
+            .success())
+    };
+    let mut applied: Vec<Patch> = match read_record(&record)? {
+        Some(old) => {
+            let common = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
+            let mut applied = old;
+            while applied.len() > common {
+                let (name, _) = applied.last().unwrap();
+                let copy = record.join(name);
+                if !git_apply(&["--reverse"], &copy)? {
+                    return Err(format!(
+                        "lean-build: {name} is recorded as applied in {} but no longer reverts \
+                         (edited where it applies?); nothing was changed beyond this point",
+                        src.display()
+                    ));
+                }
+                eprintln!("lean-build: reverted {name} (changed or removed)");
+                applied.pop();
+                write_record(&record, &applied)?;
+            }
+            applied
+        }
+        None => {
+            // The patches form a stack, so a patch that touches the same lines as a later one
+            // only reverts once the later one is gone: the applied prefix ends at the last
+            // patch that reverts.
+            let mut prefix = 0;
+            for (i, f) in files.iter().enumerate().rev() {
+                if git_apply(
+                    &["--reverse", "--check"],
+                    &std::fs::canonicalize(f).unwrap(),
+                )? {
+                    prefix = i + 1;
+                    break;
+                }
+            }
+            new[..prefix].to_vec()
+        }
+    };
+    for (name, _) in &applied {
+        eprintln!("lean-build: {name} already applied");
+    }
+    for (i, f) in files.iter().enumerate().skip(applied.len()) {
+        run_cmd(
+            Command::new("git")
+                .current_dir(src)
+                .arg("apply")
+                .arg(std::fs::canonicalize(f).map_err(|e| format!("{}: {e}", f.display()))?),
+        )?;
+        applied.push(new[i].clone());
+        write_record(&record, &applied)?;
+    }
+    write_record(&record, &applied)
+}
+
+/// The patch set recorded by [`apply_patches`], if any.
+fn read_record(record: &Path) -> Result<Option<Vec<Patch>>, String> {
+    let Ok(order) = std::fs::read_to_string(record.join("order")) else {
+        return Ok(None);
+    };
+    let mut patches = Vec::new();
+    for name in order.lines().filter(|l| !l.is_empty()) {
+        let bytes = std::fs::read(record.join(name))
+            .map_err(|e| format!("{}: {e}", record.join(name).display()))?;
+        patches.push((name.to_string(), bytes));
+    }
+    Ok(Some(patches))
+}
+
+fn write_record(record: &Path, applied: &[Patch]) -> Result<(), String> {
+    std::fs::create_dir_all(record).map_err(|e| format!("{}: {e}", record.display()))?;
+    let mut order = String::new();
+    for (name, bytes) in applied {
+        std::fs::write(record.join(name), bytes).map_err(|e| e.to_string())?;
+        order.push_str(name);
+        order.push('\n');
+    }
+    std::fs::write(record.join("order"), order).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn git(dir: &Path, args: &[&str]) -> String {
+        let out = Command::new("git")
+            .current_dir(dir)
+            .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8_lossy(&out.stdout).into_owned()
+    }
+
+    /// A patch of `file` from `from` to `to` (the whole file's lines).
+    fn make_patch(repo: &Path, file: &str, from: &str, to: &str) -> String {
+        std::fs::write(repo.join(file), from).unwrap();
+        git(repo, &["add", "-A"]);
+        git(repo, &["commit", "-q", "--allow-empty", "-m", "from"]);
+        std::fs::write(repo.join(file), to).unwrap();
+        let p = git(repo, &["diff", "--text"]);
+        git(repo, &["checkout", "-q", "--", file]);
+        p
+    }
+
+    #[test]
+    fn patch_sets_follow_amended_and_reordered_patches() {
+        let base =
+            std::env::temp_dir().join(format!("slean-lean-build-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let (src, scratch, dir) = (base.join("src"), base.join("scratch"), base.join("patches"));
+        for d in [&src, &scratch, &dir] {
+            std::fs::create_dir_all(d).unwrap();
+            git(d, &["init", "-q"]);
+        }
+        let v0 = "1\n2\n3\n4\n5\n6\n7\n8\n";
+        let v1 = "1\n2a\n3\n4\n5\n6\n7\n8\n";
+        let v2 = "1\n2a\n3b\n4\n5\n6\n7\n8\n";
+        let v2x = "1\n2a\n3c\n4\n5\n6\n7\n8\n";
+        std::fs::write(src.join("a.txt"), v0).unwrap();
+        git(&src, &["add", "-A"]);
+        git(&src, &["commit", "-q", "-m", "base"]);
+        // 0002 touches the line next to 0001's: it only reverts on top of 0001.
+        std::fs::write(
+            dir.join("0001-a.patch"),
+            make_patch(&scratch, "a.txt", v0, v1),
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("0002-b.patch"),
+            make_patch(&scratch, "a.txt", v1, v2),
+        )
+        .unwrap();
+        // Unrelated edits to the tree survive.
+        std::fs::write(src.join("other.txt"), "mine\n").unwrap();
+
+        apply_patches(&src, &dir).unwrap();
+        assert_eq!(std::fs::read_to_string(src.join("a.txt")).unwrap(), v2);
+        apply_patches(&src, &dir).unwrap();
+        assert_eq!(std::fs::read_to_string(src.join("a.txt")).unwrap(), v2);
+
+        // 0002 amended in place, and a new 0003.
+        std::fs::write(
+            dir.join("0002-b.patch"),
+            make_patch(&scratch, "a.txt", v1, v2x),
+        )
+        .unwrap();
+        let v3 = "1\n2a\n3c\n4\n5\n6\n7\n8d\n";
+        std::fs::write(
+            dir.join("0003-c.patch"),
+            make_patch(&scratch, "a.txt", v2x, v3),
+        )
+        .unwrap();
+        apply_patches(&src, &dir).unwrap();
+        assert_eq!(std::fs::read_to_string(src.join("a.txt")).unwrap(), v3);
+        assert_eq!(
+            std::fs::read_to_string(src.join("other.txt")).unwrap(),
+            "mine\n"
+        );
+
+        // 0003 dropped.
+        std::fs::remove_file(dir.join("0003-c.patch")).unwrap();
+        apply_patches(&src, &dir).unwrap();
+        assert_eq!(std::fs::read_to_string(src.join("a.txt")).unwrap(), v2x);
+
+        // The tree edited where 0002 applies: amending 0002 again is refused, nothing reset.
+        let edited = "1\n2a\n3z\n4\n5\n6\n7\n8\n";
+        std::fs::write(src.join("a.txt"), edited).unwrap();
+        std::fs::write(
+            dir.join("0002-b.patch"),
+            make_patch(&scratch, "a.txt", v1, v2),
+        )
+        .unwrap();
+        assert!(apply_patches(&src, &dir).is_err());
+        assert_eq!(std::fs::read_to_string(src.join("a.txt")).unwrap(), edited);
+        let _ = std::fs::remove_dir_all(&base);
+    }
 }

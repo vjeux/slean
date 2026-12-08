@@ -80,18 +80,33 @@ Rust (`crates/slean-meta/src/level_params.rs`), with the same results, sharing a
 (it calls stage0's own `instantiateLevelParams`). Later slean-meta hooks go into the same two
 files and number from 0050 on.
 
+## 0005-slean-hooks-cache-lookups.patch
+
+More keyed reads, of caches whose content is an input by design: auxiliary lemmas (by type),
+matchers (by value), equation theorems, the code generator's caches (`CacheExtension.find?`) and
+visibility sets (`isDeclPublic`, `isDeclTransparent`), and `TagAttribute.hasTag` for local
+declarations; `sleanHookKeyedEndValue` takes any plain-data key. A module's imported entries
+(`getModuleEntries`, `getModuleIREntries`) are the same on every elaboration of the module, so
+reading them is not recorded (`sleanHookStructuralEndOn`).
+
 ## Stacking
 
-Each patch is made on top of the ones before it (`lean-build` applies them in name order and
-detects the applied prefix by reverting from the last one). `--text` is needed when making them
-because `.gitattributes` marks `stage0/**` binary.
+Each patch is made on top of the ones before it, and `lean-build` keeps the working tree at
+exactly the set in `lean-patches/`: it records what it applied (copies of the patches and their
+order) in the tree's git directory, `<git-dir>/slean-lean-patches/`, reverts the recorded patches
+after the longest prefix shared with `lean-patches/` (last first) and applies the rest. So an
+amended, inserted or dropped patch is picked up, and edits outside the patches survive; a recorded
+patch that no longer reverts (the tree was edited where it applies) is an error, and nothing is
+reset. `--text` is needed when making patches because `.gitattributes` marks `stage0/**` binary.
 
-- A new patch N+1, in a tree with patches 1..N applied: snapshot the tree with `git stash create`
-  (a commit that leaves `HEAD` and the working tree alone, so the githash stays the tag's), edit,
-  and `git diff --text <snapshot>`.
-- Changing patch K < N: in a scratch worktree of the tag (`git worktree add --detach`), apply
-  and commit the patches one by one on a branch, commit the change with `--fixup` of patch K's
-  commit and `git rebase -i --autosquash` (each later patch touching `stage0/` conflicts as a
-  binary file: take that patch's own version of the file and redo the change in it), then
-  regenerate every patch with `git diff --text` between consecutive commits. The build tree gets
-  the change with `git apply` of the old tip to new tip diff.
+Make and change patches in a scratch worktree of the tag (`git worktree add --detach`), never by
+diffing the build tree, which also holds the later patches (other tracks' `0050`+ included): on a
+branch there, commit each patch of `lean-patches/` in order, then
+
+- for a new patch after patch N, edit on top of patch N's commit and `git diff --text` against it;
+- for a change to patch K, commit it with `--fixup` of patch K's commit and run
+  `git rebase -i --autosquash` (each later patch touching `stage0/` conflicts as a binary file:
+  take that patch's own version of the file and redo the change in it);
+
+and regenerate the patches with `git diff --text` between consecutive commits. `lean-build` then
+brings the build tree along.
