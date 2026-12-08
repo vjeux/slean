@@ -848,6 +848,18 @@ impl<'a, S: TermSink> Decoder<'a, S> {
 
     /// A `ConstantInfo`.
     pub fn constant(&mut self, p: Ptr) -> Result<ConstantInfo<S::Name, S::Expr>> {
+        Ok(self.constant_opts(p, true)?.0)
+    }
+
+    /// A `ConstantInfo`, optionally without decoding a theorem's value: then the returned
+    /// `value` is the theorem's type as a placeholder, and the value's pointer is returned beside
+    /// it (for decoding proofs separately, on demand).
+    pub fn constant_opts(
+        &mut self,
+        p: Ptr,
+        thm_value: bool,
+    ) -> Result<(ConstantInfo<S::Name, S::Expr>, Option<Ptr>)> {
+        let mut proof = None;
         let ci = self.img.ctor(p, "a ConstantInfo")?;
         if ci.num_objs() != 1 {
             return Err(corrupt(format!("expected a ConstantInfo at {p:?}")));
@@ -864,7 +876,7 @@ impl<'a, S: TermSink> Decoder<'a, S> {
             }
             Ok(())
         };
-        Ok(match ci.tag() {
+        let c = match ci.tag() {
             tag::AXIOM => {
                 expect(1)?;
                 ConstantInfo::Axiom {
@@ -903,9 +915,16 @@ impl<'a, S: TermSink> Decoder<'a, S> {
             }
             tag::THM => {
                 expect(3)?;
+                let cv = self.constant_val(v.field(0)?)?;
+                let value = if thm_value {
+                    self.expr(v.field(1)?)?
+                } else {
+                    proof = Some(v.field(1)?);
+                    cv.ty
+                };
                 ConstantInfo::Thm {
-                    cv: self.constant_val(v.field(0)?)?,
-                    value: self.expr(v.field(1)?)?,
+                    cv,
+                    value,
                     all: self.names_list(v.field(2)?)?,
                 }
             }
@@ -984,7 +1003,8 @@ impl<'a, S: TermSink> Decoder<'a, S> {
                 }
             }
             t => return Err(corrupt(format!("ConstantInfo tag {t} at {p:?}"))),
-        })
+        };
+        Ok((c, proof))
     }
 
     /// Whether `p` is a `String` object (for heuristics in generic dumps).

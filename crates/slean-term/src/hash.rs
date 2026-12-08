@@ -6,6 +6,12 @@
 //! content (child hashes, strings, numbers, binder names), never from ids: the same term
 //! has the same hash in every store and every process.
 
+/// Version of the level and expression hash functions. Bump it whenever one changes: stores
+/// written by `Frozen::write_to` record it, and `Frozen::open_mapped` refuses other versions
+/// (their cached hashes would no longer match the lookups). 2: binder names and binder infos
+/// are not hashed.
+pub const HASH_VERSION: u32 = 2;
+
 /// The multiplier of MurmurHash64A.
 const MURMUR_M: u64 = 0xc6a4a7935bd1e995;
 

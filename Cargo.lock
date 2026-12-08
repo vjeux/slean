@@ -463,6 +463,13 @@ dependencies = [
 [[package]]
 name = "slean-db"
 version = "0.0.0"
+dependencies = [
+ "memmap2",
+ "rayon",
+ "rustc-hash",
+ "slean-olean",
+ "slean-term",
+]
 
 [[package]]
 name = "slean-export"

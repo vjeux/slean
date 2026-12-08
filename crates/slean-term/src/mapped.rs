@@ -4,7 +4,8 @@
 //! Layout (little-endian, every section 4096-byte aligned):
 //!
 //! ```text
-//! header: magic "SLTERMv1", u32 0x01020304, u32 layout sizes (name, level, expr nodes),
+//! header: magic "SLTERMv2", u32 0x01020304, u32 `HASH_VERSION`, u32 layout sizes (name,
+//!         level, expr nodes),
 //!         u32 counts per kind (8), u32 section count, then (offset u64, len u64) per section
 //! names, levels, exprs   node arrays, raw `#[repr(C)]` records, padded to whole chunks
 //! str entries, arena     (offset u64, len u32, hole u32, hash u64) per id, then the bytes
@@ -30,7 +31,7 @@ use std::io::{self, Write};
 use std::sync::Arc;
 use std::sync::atomic::AtomicU32;
 
-const MAGIC: &[u8; 8] = b"SLTERMv1";
+const MAGIC: &[u8; 8] = b"SLTERMv2";
 const ENDIAN: u32 = 0x0102_0304;
 const ALIGN: usize = 4096;
 
@@ -423,7 +424,10 @@ impl Frozen {
                     }
                 }),
             }
-            let cap = (hashes.len() * 2).max(16).next_power_of_two();
+            // Load factor at most 0.8, at least 0.4 (linear probing on 8-byte slots).
+            let cap = (hashes.len() + hashes.len() / 4)
+                .max(16)
+                .next_power_of_two();
             let mask = cap - 1;
             let mut slots = vec![[0u32; 2]; cap];
             for (id, h) in hashes {
@@ -444,6 +448,7 @@ impl Frozen {
         let mut out = Vec::new();
         out.extend_from_slice(MAGIC);
         put_u32(&mut out, ENDIAN);
+        put_u32(&mut out, crate::hash::HASH_VERSION);
         put_u32(&mut out, std::mem::size_of::<NameNode>() as u32);
         put_u32(&mut out, std::mem::size_of::<LevelNode>() as u32);
         put_u32(&mut out, std::mem::size_of::<ExprNode>() as u32);
@@ -480,21 +485,28 @@ impl Frozen {
         if u32_at(8) != ENDIAN {
             return Err(err("byte order"));
         }
-        if u32_at(12) as usize != std::mem::size_of::<NameNode>()
-            || u32_at(16) as usize != std::mem::size_of::<LevelNode>()
-            || u32_at(20) as usize != std::mem::size_of::<ExprNode>()
+        if u32_at(12) != crate::hash::HASH_VERSION {
+            return Err(err(&format!(
+                "written with hash version {}, this build uses {}: rebuild the file",
+                u32_at(12),
+                crate::hash::HASH_VERSION
+            )));
+        }
+        if u32_at(16) as usize != std::mem::size_of::<NameNode>()
+            || u32_at(20) as usize != std::mem::size_of::<LevelNode>()
+            || u32_at(24) as usize != std::mem::size_of::<ExprNode>()
         {
             return Err(err("node layout differs from this build"));
         }
-        let n: [u32; KINDS] = std::array::from_fn(|k| u32_at(24 + 4 * k));
+        let n: [u32; KINDS] = std::array::from_fn(|k| u32_at(28 + 4 * k));
         if n.iter().any(|&c| c >= LOCAL_BIT) {
             return Err(err("count out of range"));
         }
-        let nsec = u32_at(24 + 4 * KINDS) as usize;
+        let nsec = u32_at(28 + 4 * KINDS) as usize;
         if nsec != SECTIONS {
             return Err(err("section count"));
         }
-        let table = 28 + 4 * KINDS;
+        let table = 32 + 4 * KINDS;
         if b.len() < table + SECTIONS * 16 {
             return Err(err("truncated section table"));
         }

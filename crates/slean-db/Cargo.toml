@@ -7,3 +7,8 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+slean-term = { path = "../slean-term" }
+slean-olean = { path = "../slean-olean" }
+memmap2 = "0.9"
+rayon = "1.10"
+rustc-hash = "2"

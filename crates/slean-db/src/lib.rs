@@ -1,3 +1,588 @@
-//! The knowledge database: one memory-mapped, content-addressed store per
-//! dependency closure, with interfaces, proofs (loaded on demand), compiled code
-//! and prebuilt indexes (names, instances, simp lemmas, notations).
+//! The knowledge database: one memory-mapped, content-addressed store per dependency
+//! closure, with interfaces, proofs (loaded on demand), and per-module data, resolving
+//! environments exactly as Lean's `importModules` does. See DATABASE.md.
+
+pub mod build;
+pub mod error;
+pub mod format;
+pub mod proof;
+
+pub use build::{BuildStats, build};
+pub use error::{Error, Result};
+
+use format::{ConstRec, ModuleRec, NONE, flag, kind, sec, vis};
+use memmap2::Mmap;
+use rustc_hash::{FxHashMap, FxHashSet};
+use slean_olean::decode::{
+    ConstantInfo, ConstantVal, DefinitionSafety, QuotKind, RecursorRule, ReducibilityHints,
+};
+use slean_term::{Backing, ExprId, ExprView, Frozen, LevelView, NameId, Terms, TermsMut};
+use std::ops::Range;
+use std::path::Path;
+use std::sync::Arc;
+
+/// The bytes of a database: a file mapping, or an owned buffer (tests).
+enum Bytes {
+    Mapped(Mmap),
+    /// 8-byte aligned owned bytes.
+    Owned(Vec<u64>, usize),
+}
+
+impl AsRef<[u8]> for Bytes {
+    fn as_ref(&self) -> &[u8] {
+        match self {
+            Bytes::Mapped(m) => m,
+            // SAFETY: viewing initialized `u64`s as bytes.
+            Bytes::Owned(v, n) => unsafe {
+                std::slice::from_raw_parts(v.as_ptr() as *const u8, *n)
+            },
+        }
+    }
+}
+
+/// A sub-range of the database bytes, keeping them alive (the backing of the term store).
+struct Sub(Arc<Bytes>, Range<usize>);
+
+impl AsRef<[u8]> for Sub {
+    fn as_ref(&self) -> &[u8] {
+        &(*self.0).as_ref()[self.1.clone()]
+    }
+}
+
+pub type CI = ConstantInfo<NameId, ExprId>;
+
+/// An open database.
+pub struct Db {
+    bytes: Arc<Bytes>,
+    terms: Frozen,
+    pub lean_version: String,
+    pub githash: String,
+    modules: Range<usize>,
+    imports: Range<usize>,
+    consts: Range<usize>,
+    extra: Range<usize>,
+    name_first: Range<usize>,
+    proof_offsets: Range<usize>,
+    proofs: Range<usize>,
+    roots: Range<usize>,
+}
+
+impl Db {
+    /// Map a database file.
+    pub fn open(path: &Path) -> Result<Db> {
+        let f = std::fs::File::open(path).map_err(|e| Error::Io(path.to_path_buf(), e))?;
+        // SAFETY: read-only map; the file must not change while it is open (as with .olean).
+        #[allow(unsafe_code)]
+        let m = unsafe { Mmap::map(&f) }.map_err(|e| Error::Io(path.to_path_buf(), e))?;
+        Db::from_backing(Arc::new(Bytes::Mapped(m)))
+    }
+
+    /// A database held in memory (as written by [`build`]).
+    pub fn from_vec(b: Vec<u8>) -> Result<Db> {
+        let n = b.len();
+        let mut v = vec![0u64; n.div_ceil(8)];
+        // SAFETY: `v` has at least `n` bytes.
+        unsafe { std::ptr::copy_nonoverlapping(b.as_ptr(), v.as_mut_ptr() as *mut u8, n) };
+        Db::from_backing(Arc::new(Bytes::Owned(v, n)))
+    }
+
+    fn from_backing(bytes: Arc<Bytes>) -> Result<Db> {
+        let h = format::parse_header((*bytes).as_ref())?;
+        let find = |id: u32| -> Result<Range<usize>> {
+            h.sections
+                .iter()
+                .find(|s| s.0 == id)
+                .map(|s| s.1.clone())
+                .ok_or_else(|| Error::Corrupt(format!("missing section {id}")))
+        };
+        let terms_range = find(sec::TERMS)?;
+        let backing: Backing = Arc::new(Sub(bytes.clone(), terms_range));
+        let terms = Frozen::open_mapped(backing).map_err(Error::Corrupt)?;
+        let db = Db {
+            terms,
+            lean_version: h.lean_version.clone(),
+            githash: h.githash.clone(),
+            modules: find(sec::MODULES)?,
+            imports: find(sec::IMPORTS)?,
+            consts: find(sec::CONSTS)?,
+            extra: find(sec::EXTRA)?,
+            name_first: find(sec::NAME_FIRST)?,
+            proof_offsets: find(sec::PROOF_OFFSETS)?,
+            proofs: find(sec::PROOFS)?,
+            roots: find(sec::ROOTS)?,
+            bytes,
+        };
+        // Cheap structural checks; `validate` checks every reference.
+        format::records::<ModuleRec>(db.sec(&db.modules))?;
+        format::records::<ConstRec>(db.sec(&db.consts))?;
+        if db.name_first().len() != db.terms.counts().names as usize {
+            return Err(Error::Corrupt("name index size".into()));
+        }
+        Ok(db)
+    }
+
+    fn sec(&self, r: &Range<usize>) -> &[u8] {
+        &(*self.bytes).as_ref()[r.clone()]
+    }
+
+    fn u32s(&self, r: &Range<usize>) -> &[u32] {
+        format::records::<u32>(self.sec(r)).unwrap_or(&[])
+    }
+
+    /// The term store: names, and the terms of every type and non-theorem value.
+    pub fn terms(&self) -> &Frozen {
+        &self.terms
+    }
+
+    pub fn modules(&self) -> &[ModuleRec] {
+        format::records(self.sec(&self.modules)).unwrap_or(&[])
+    }
+
+    pub fn module_name(&self, m: u32) -> String {
+        self.terms
+            .name_to_string(NameId(self.modules()[m as usize].name))
+    }
+
+    /// The module index of `dotted`, if it is in the database.
+    pub fn module_index(&self, dotted: &str) -> Option<u32> {
+        let n = self.name_id(dotted)?;
+        self.modules()
+            .iter()
+            .position(|m| m.name == n.0)
+            .map(|i| i as u32)
+    }
+
+    /// The imports of module `m`: (module index, flags: 1 importAll, 2 isExported, 4 isMeta).
+    pub fn imports(&self, m: u32) -> Vec<(u32, u8)> {
+        let r = &self.modules()[m as usize];
+        let all = self.u32s(&self.imports);
+        let s = 2 * r.imports_off as usize;
+        all[s..s + 2 * r.imports_len as usize]
+            .chunks_exact(2)
+            .map(|c| (c[0], c[1] as u8))
+            .collect()
+    }
+
+    /// The roots the database was built for.
+    pub fn roots(&self) -> Vec<u32> {
+        self.u32s(&self.roots).to_vec()
+    }
+
+    pub fn consts(&self) -> &[ConstRec] {
+        format::records(self.sec(&self.consts)).unwrap_or(&[])
+    }
+
+    fn name_first(&self) -> &[u32] {
+        self.u32s(&self.name_first)
+    }
+
+    pub fn num_proofs(&self) -> usize {
+        format::records::<u64>(self.sec(&self.proof_offsets))
+            .map_or(0, |o| o.len().saturating_sub(1))
+    }
+
+    /// The blob of proof `i`.
+    pub fn proof_blob(&self, i: u32) -> Result<&[u8]> {
+        let o = format::records::<u64>(self.sec(&self.proof_offsets))?;
+        let (a, b) = (o[i as usize] as usize, o[i as usize + 1] as usize);
+        self.sec(&self.proofs)
+            .get(a..b)
+            .ok_or_else(|| Error::Corrupt("proof offsets".into()))
+    }
+
+    /// Decode the value of theorem record `c` into `t` (an overlay on [`Db::terms`]).
+    pub fn load_proof<T: TermsMut>(&self, c: u32, t: &mut T) -> Result<ExprId> {
+        let r = &self.consts()[c as usize];
+        if r.kind != kind::THM {
+            return Err(Error::Unsupported("not a theorem".into()));
+        }
+        proof::decode(self.proof_blob(r.value)?, t)
+    }
+
+    /// The `NameId` of a dotted name, if the database holds that name.
+    pub fn name_id(&self, dotted: &str) -> Option<NameId> {
+        let mut local = self.terms.local();
+        let n = local.mk_name_from_dotted(dotted);
+        (!n.is_local()).then_some(n)
+    }
+
+    /// The records of every constant named `n`, in module order.
+    pub fn records_named(&self, n: NameId) -> Vec<u32> {
+        let mut out = Vec::new();
+        let Some(&first) = self.name_first().get(n.index()) else {
+            return out;
+        };
+        let consts = self.consts();
+        let mut i = first.wrapping_sub(1);
+        while i != NONE && (i as usize) < consts.len() {
+            out.push(i);
+            i = consts[i as usize].next;
+        }
+        out
+    }
+
+    fn extra(&self, r: &ConstRec) -> &[u32] {
+        let e = self.u32s(&self.extra);
+        e.get(r.extra as usize..).unwrap_or(&[])
+    }
+
+    /// Constant record `c` as a `ConstantInfo`. A theorem's value is `ExprId::NONE`: load it
+    /// with [`Db::load_proof`].
+    pub fn constant(&self, c: u32) -> Result<CI> {
+        let r = self.consts()[c as usize];
+        let x = self.extra(&r);
+        let mut pos = 0usize;
+        let bad = || Error::Corrupt(format!("constant record {c}"));
+        let mut next = || -> Result<u32> {
+            let v = *x.get(pos).ok_or_else(bad)?;
+            pos += 1;
+            Ok(v)
+        };
+        let names = |next: &mut dyn FnMut() -> Result<u32>| -> Result<Vec<NameId>> {
+            let n = next()?;
+            (0..n).map(|_| Ok(NameId(next()?))).collect()
+        };
+        let level_params = names(&mut next)?;
+        let cv = ConstantVal {
+            name: NameId(r.name),
+            level_params,
+            ty: ExprId(r.ty),
+        };
+        let unsafe_ = r.flags & flag::UNSAFE != 0;
+        Ok(match r.kind {
+            kind::AXIOM => ConstantInfo::Axiom {
+                cv,
+                is_unsafe: unsafe_,
+            },
+            kind::DEFN => ConstantInfo::Defn {
+                cv,
+                value: ExprId(r.value),
+                hints: match r.misc >> 2 {
+                    0 => ReducibilityHints::Opaque,
+                    1 => ReducibilityHints::Abbrev,
+                    _ => ReducibilityHints::Regular(r.hints),
+                },
+                safety: match r.misc & 3 {
+                    0 => DefinitionSafety::Unsafe,
+                    1 => DefinitionSafety::Safe,
+                    _ => DefinitionSafety::Partial,
+                },
+                all: names(&mut next)?,
+            },
+            kind::THM => ConstantInfo::Thm {
+                cv,
+                value: ExprId::NONE,
+                all: names(&mut next)?,
+            },
+            kind::OPAQUE => ConstantInfo::Opaque {
+                cv,
+                value: ExprId(r.value),
+                is_unsafe: unsafe_,
+                all: names(&mut next)?,
+            },
+            kind::QUOT => ConstantInfo::Quot {
+                cv,
+                kind: match r.misc {
+                    0 => QuotKind::Type,
+                    1 => QuotKind::Ctor,
+                    2 => QuotKind::Lift,
+                    _ => QuotKind::Ind,
+                },
+            },
+            kind::INDUCT => {
+                let num_params = u64::from(next()?);
+                let num_indices = u64::from(next()?);
+                let all = names(&mut next)?;
+                let ctors = names(&mut next)?;
+                ConstantInfo::Induct {
+                    cv,
+                    num_params,
+                    num_indices,
+                    all,
+                    ctors,
+                    num_nested: u64::from(next()?),
+                    is_rec: r.flags & flag::IS_REC != 0,
+                    is_unsafe: unsafe_,
+                    is_reflexive: r.flags & flag::IS_REFLEXIVE != 0,
+                }
+            }
+            kind::CTOR => ConstantInfo::Ctor {
+                cv,
+                induct: NameId(next()?),
+                cidx: u64::from(next()?),
+                num_params: u64::from(next()?),
+                num_fields: u64::from(next()?),
+                is_unsafe: unsafe_,
+            },
+            kind::REC => {
+                let all = names(&mut next)?;
+                let num_params = u64::from(next()?);
+                let num_indices = u64::from(next()?);
+                let num_motives = u64::from(next()?);
+                let num_minors = u64::from(next()?);
+                let n = next()?;
+                let mut rules = Vec::with_capacity(n as usize);
+                for _ in 0..n {
+                    rules.push(RecursorRule {
+                        ctor: NameId(next()?),
+                        nfields: u64::from(next()?),
+                        rhs: ExprId(next()?),
+                    });
+                }
+                ConstantInfo::Rec {
+                    cv,
+                    all,
+                    num_params,
+                    num_indices,
+                    num_motives,
+                    num_minors,
+                    rules,
+                    k: r.flags & flag::K != 0,
+                    is_unsafe: unsafe_,
+                }
+            }
+            k => return Err(Error::Corrupt(format!("constant kind {k}"))),
+        })
+    }
+
+    /// The environment of a file whose imports are `roots` (module indices), as a
+    /// non-`module` file imports them: every module of the closure with its private data.
+    /// Modules are ordered as Lean's `importModulesCore` orders them.
+    pub fn env(&self, roots: &[u32]) -> Env {
+        let n = self.modules().len();
+        let mut pos = vec![NONE; n];
+        let mut seen = vec![false; n];
+        let mut order = Vec::new();
+        let mut stack: Vec<(u32, Vec<(u32, u8)>, usize)> = Vec::new();
+        let mut pending = roots.iter();
+        loop {
+            let next = if let Some((_, imports, i)) = stack.last_mut() {
+                if *i < imports.len() {
+                    *i += 1;
+                    Some(imports[*i - 1].0)
+                } else {
+                    let (m, _, _) = stack.pop().unwrap();
+                    pos[m as usize] = order.len() as u32;
+                    order.push(m);
+                    continue;
+                }
+            } else {
+                match pending.next() {
+                    Some(&r) => Some(r),
+                    None => break,
+                }
+            };
+            let Some(m) = next else { continue };
+            if seen[m as usize] {
+                continue;
+            }
+            seen[m as usize] = true;
+            stack.push((m, self.imports(m), 0));
+        }
+        Env { order, pos }
+    }
+
+    /// Check every reference of the database: term store ids, record ids, proof offsets.
+    pub fn validate(&self) -> Result<()> {
+        self.terms.validate().map_err(Error::Corrupt)?;
+        let c = self.terms.counts();
+        let nmods = self.modules().len() as u32;
+        for (i, r) in self.consts().iter().enumerate() {
+            let ok = r.name < c.names
+                && r.module < nmods
+                && r.ty < c.exprs
+                && (r.next == NONE || (r.next as usize) < self.consts().len());
+            let value_ok = match r.kind {
+                kind::DEFN | kind::OPAQUE => r.value < c.exprs,
+                kind::THM => (r.value as usize) < self.num_proofs(),
+                _ => true,
+            };
+            if !ok || !value_ok {
+                return Err(Error::Corrupt(format!("constant record {i}")));
+            }
+            self.constant(i as u32)?;
+        }
+        for m in 0..nmods {
+            for (i, _) in self.imports(m) {
+                if i >= nmods {
+                    return Err(Error::Corrupt(format!("module {m} imports {i}")));
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+/// An environment: the modules a file imports, in Lean's order.
+pub struct Env {
+    pub order: Vec<u32>,
+    pos: Vec<u32>,
+}
+
+impl Env {
+    pub fn contains(&self, m: u32) -> bool {
+        self.pos.get(m as usize).is_some_and(|&p| p != NONE)
+    }
+
+    /// The position of module `m` in the environment's order.
+    pub fn position(&self, m: u32) -> Option<u32> {
+        self.pos.get(m as usize).copied().filter(|&p| p != NONE)
+    }
+
+    /// The constant record `name` resolves to (the private data of every module), resolving
+    /// duplicates as Lean's `finalizeImport` does. `Err` if Lean would reject the import.
+    pub fn find(&self, db: &Db, name: NameId) -> Result<Option<u32>> {
+        let consts = db.consts();
+        let mut cands: Vec<u32> = db
+            .records_named(name)
+            .into_iter()
+            .filter(|&c| {
+                let r = &consts[c as usize];
+                r.vis & vis::PRIVATE != 0 && self.contains(r.module)
+            })
+            .collect();
+        cands.sort_by_key(|&c| self.pos[consts[c as usize].module as usize]);
+        let mut cur: Option<u32> = None;
+        for c in cands {
+            cur = match cur {
+                None => Some(c),
+                Some(p) => {
+                    if subsumes(db, c, p)? {
+                        Some(c)
+                    } else if subsumes(db, p, c)? {
+                        Some(p)
+                    } else {
+                        return Err(Error::Unsupported(format!(
+                            "environment already contains '{}' from {}",
+                            db.terms.name_to_string(name),
+                            db.module_name(consts[p as usize].module)
+                        )));
+                    }
+                }
+            }
+        }
+        Ok(cur)
+    }
+}
+
+/// Port of `subsumesInfo` (lean4 `src/Lean/Environment.lean`) on database records.
+fn subsumes(db: &Db, c1: u32, c2: u32) -> Result<bool> {
+    let (r1, r2) = (db.consts()[c1 as usize], db.consts()[c2 as usize]);
+    let (i1, i2) = (db.constant(c1)?, db.constant(c2)?);
+    let t = db.terms();
+    if r1.name != r2.name
+        || !alpha_eq(t, ExprId(r1.ty), ExprId(r2.ty))
+        || i1.cv().level_params != i2.cv().level_params
+    {
+        return Ok(false);
+    }
+    Ok(match (&i1, &i2) {
+        (ConstantInfo::Thm { all: a1, .. }, ConstantInfo::Thm { all: a2, .. }) => a1 == a2,
+        (ConstantInfo::Thm { all, .. }, ConstantInfo::Axiom { cv, is_unsafe }) => {
+            all.as_slice() == [cv.name] && !is_unsafe
+        }
+        (ConstantInfo::Axiom { is_unsafe: u1, .. }, ConstantInfo::Axiom { is_unsafe: u2, .. }) => {
+            u1 == u2 && is_prop_cheap(db, ExprId(r1.ty))?
+        }
+        _ => false,
+    })
+}
+
+/// `subsumesInfo.isPropCheap`, looking the head constant up among all records (Lean uses the
+/// constants imported so far; the head of a realizable theorem's type always comes earlier).
+fn is_prop_cheap(db: &Db, ty: ExprId) -> Result<bool> {
+    let t = db.terms();
+    let mut ty = ty;
+    while let ExprView::Pi(_, _, body, _) = t.expr_view(ty) {
+        ty = body;
+    }
+    let f = t.app_head(ty);
+    let nargs = t.app_num_args(ty);
+    let ExprView::Const(n, _) = t.expr_view(f) else {
+        return Ok(false);
+    };
+    let Some(&c) = db.records_named(n).first() else {
+        return Ok(false);
+    };
+    let mut p = ExprId(db.consts()[c as usize].ty);
+    for _ in 0..nargs {
+        match t.expr_view(p) {
+            ExprView::Pi(_, _, body, _) => p = body,
+            _ => return Ok(false),
+        }
+    }
+    Ok(matches!(t.expr_view(p), ExprView::Sort(l) if t.level_view(l) == LevelView::Zero))
+}
+
+/// Lean's `Expr.eqv`: structural equality ignoring binder names and binder infos.
+pub fn alpha_eq<T: Terms>(t: &T, a: ExprId, b: ExprId) -> bool {
+    let mut seen: FxHashSet<(u32, u32)> = FxHashSet::default();
+    let mut stack = vec![(a, b)];
+    while let Some((x, y)) = stack.pop() {
+        if x == y || !seen.insert((x.0, y.0)) {
+            continue;
+        }
+        let same = match (t.expr_view(x), t.expr_view(y)) {
+            (ExprView::App(f1, a1), ExprView::App(f2, a2)) => {
+                stack.push((f1, f2));
+                stack.push((a1, a2));
+                true
+            }
+            (ExprView::Lam(_, t1, b1, _), ExprView::Lam(_, t2, b2, _))
+            | (ExprView::Pi(_, t1, b1, _), ExprView::Pi(_, t2, b2, _)) => {
+                stack.push((t1, t2));
+                stack.push((b1, b2));
+                true
+            }
+            (ExprView::Let(_, t1, v1, b1, d1), ExprView::Let(_, t2, v2, b2, d2)) => {
+                stack.push((t1, t2));
+                stack.push((v1, v2));
+                stack.push((b1, b2));
+                d1 == d2
+            }
+            (ExprView::MData(m1, e1), ExprView::MData(m2, e2)) => {
+                stack.push((e1, e2));
+                t.mdata(m1) == t.mdata(m2)
+            }
+            (ExprView::Proj(s1, i1, e1), ExprView::Proj(s2, i2, e2)) => {
+                stack.push((e1, e2));
+                s1 == s2 && i1 == i2
+            }
+            (ExprView::NatBig(n1), ExprView::NatBig(n2)) => t.nat(n1) == t.nat(n2),
+            (ExprView::Str(s1), ExprView::Str(s2)) => t.str(s1) == t.str(s2),
+            (v1, v2) => v1 == v2,
+        };
+        if !same {
+            return false;
+        }
+    }
+    true
+}
+
+/// Statistics of an open database.
+pub fn summary(db: &Db) -> String {
+    let c = db.terms().counts();
+    let mut kinds = FxHashMap::default();
+    for r in db.consts() {
+        *kinds.entry(r.kind).or_insert(0usize) += 1;
+    }
+    let mut ks: Vec<_> = kinds.into_iter().collect();
+    ks.sort();
+    format!(
+        "Lean {} ({}): {} modules, {} constant records {:?}, {} proofs; terms: {} names, {} strings, {} levels, {} level lists, {} exprs, {} big nats, {} mdata, {} syntax",
+        db.lean_version,
+        db.githash,
+        db.modules().len(),
+        db.consts().len(),
+        ks,
+        db.num_proofs(),
+        c.names,
+        c.strs,
+        c.levels,
+        c.level_lists,
+        c.exprs,
+        c.nats,
+        c.mdatas,
+        c.syntaxes
+    )
+}
