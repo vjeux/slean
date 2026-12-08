@@ -1093,6 +1093,13 @@ impl Translator<'_, '_> {
                 decl,
                 extern_c,
             } => {
+                // In object code, what the reference interpreter would allocate calling a
+                // function it runs natively (`--aot`'s heartbeat charging).
+                let (before, after) = if self.jit.is_aot() && self.jit.reference_native(&decl) {
+                    aot::boxing_heartbeats(&decl)
+                } else {
+                    (0, 0)
+                };
                 let fr = self.jit.m().declare_func_in_func(func, self.b.func);
                 let mut args = Vec::new();
                 for (p, a) in decl.params().iter().zip(ys) {
@@ -1107,10 +1114,18 @@ impl Translator<'_, '_> {
                 } else {
                     args
                 };
+                self.charge_heartbeats(before)?;
                 let c = self.b.ins().call(fr, &args);
-                Ok(self.b.inst_results(c)[0])
+                let r = self.b.inst_results(c)[0];
+                self.charge_heartbeats(after)?;
+                Ok(r)
             }
             Callee::Inline { cname, decl } => {
+                let (before, after) = if self.jit.is_aot() {
+                    aot::boxing_heartbeats(&decl)
+                } else {
+                    (0, 0)
+                };
                 let mut args = Vec::new();
                 for (p, a) in decl.params().iter().zip(ys) {
                     if matches!(p.ty, IrType::Void | IrType::Erased) {
@@ -1118,8 +1133,12 @@ impl Translator<'_, '_> {
                     }
                     args.push(self.arg(a));
                 }
-                self.inline_extern(&cname, &args)
-                    .ok_or_else(|| format!("no inline code for `{cname}`"))
+                self.charge_heartbeats(before)?;
+                let r = self
+                    .inline_extern(&cname, &args)
+                    .ok_or_else(|| format!("no inline code for `{cname}`"))?;
+                self.charge_heartbeats(after)?;
+                Ok(r)
             }
             Callee::Boxed { func, decl } => {
                 let fr = self.jit.m().declare_func_in_func(func, self.b.func);

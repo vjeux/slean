@@ -40,6 +40,16 @@ pub struct Unit {
     cstrings: HashMap<String, DataId>,
     /// Unwind information of the functions defined.
     pub(super) unwind: Vec<(FuncId, cranelift_codegen::isa::unwind::systemv::UnwindInfo)>,
+    /// Variables holding this module's string and big-number literals, by contents: built once,
+    /// persistent, when the module is initialized ([`define_literal_init`]), as the interpreter
+    /// uses the IR's own literal objects and allocates nothing for them.
+    lits: HashMap<String, DataId>,
+    lit_values: Vec<(DataId, LitVal)>,
+    /// The function building them, once defined.
+    lits_init: Option<FuncId>,
+    /// Whether the reference `lean` runs a function natively, by symbol (see
+    /// [`Jit::reference_native`]).
+    reference_native: HashMap<String, bool>,
 }
 
 /// A constant (nullary declaration) defined by this module.
@@ -200,9 +210,106 @@ impl Jit {
         u.cstrings.insert(s.to_string(), id);
         Ok(id)
     }
+
+    /// The variable holding the literal `v` (a string, or a number that is an object beyond a
+    /// boxed scalar), built at module initialization.
+    fn literal_slot(&mut self, v: &LitVal) -> Result<DataId, String> {
+        let key = match v {
+            LitVal::Str(s) => format!("s{s}"),
+            LitVal::Num(n) => format!("n{}", n.to_decimal()),
+        };
+        if let Some(&id) = self.unit().lits.get(&key) {
+            return Ok(id);
+        }
+        let n = self.unit().lit_values.len();
+        let id = self.declare_data(&format!("_slean_lit_{n}"), Linkage::Local, 8, true)?;
+        let u = self.unit();
+        u.lits.insert(key, id);
+        u.lit_values.push((id, v.clone()));
+        Ok(id)
+    }
+
+    /// The library's heartbeat-charging switch (`slean_aot_charge_heartbeats`, one byte,
+    /// initially 1): a weak definition in every object, so the library has one, which slean may
+    /// clear after loading it to run native code without charging.
+    fn charge_flag(&mut self) -> Result<DataId, String> {
+        const SYM: &str = "slean_aot_charge_heartbeats";
+        if let Some(&id) = self.unit().data.get(SYM) {
+            return Ok(id);
+        }
+        let u = self.unit();
+        let id = u
+            .module
+            .declare_data(SYM, Linkage::Preemptible, true, false)
+            .map_err(|e| format!("{SYM}: {e}"))?;
+        let mut d = DataDescription::new();
+        d.define(Box::new([1u8]));
+        u.module
+            .define_data(id, &d)
+            .map_err(|e| format!("{SYM}: {e}"))?;
+        u.data.insert(SYM.to_string(), id);
+        Ok(id)
+    }
+
+    /// Whether the reference `lean` runs `decl` natively (an `extern`, or a function of Lean's
+    /// own libraries, which the compiling process has loaded), so that its interpreter calls it
+    /// through the boxed wrapper; the declarations of the packages being compiled (and Lake's,
+    /// which `lean` does not link) it interprets.
+    pub(super) fn reference_native(&mut self, decl: &Decl) -> bool {
+        if matches!(decl, Decl::Extern { .. }) {
+            return true;
+        }
+        let stem = self.env.symbol_stem(decl.name());
+        if let Some(&r) = self.unit().reference_native.get(&stem) {
+            return r;
+        }
+        let boxed = crate::name::mangled_boxed_name(&stem);
+        let r = !crate::abi::lookup_symbol(&boxed).is_null()
+            || !crate::abi::lookup_symbol(&self.c_name(decl)).is_null();
+        self.unit().reference_native.insert(stem, r);
+        r
+    }
+}
+
+/// Whether the interpreter boxes values of type `t` on the heap (`lean_box_uint64` and the
+/// like), allocating, where compiled code passes them unboxed.
+fn heap_boxed(t: &IrType) -> bool {
+    matches!(
+        t,
+        IrType::UInt64 | IrType::USize | IrType::Float | IrType::Float32
+    )
+}
+
+/// The allocations the interpreter makes calling native `decl` through its boxed wrapper: one
+/// per argument boxed on the heap, and one for such a result (boxed by the wrapper).
+pub(super) fn boxing_heartbeats(decl: &Decl) -> (usize, usize) {
+    (
+        decl.params().iter().filter(|p| heap_boxed(&p.ty)).count(),
+        heap_boxed(decl.result_type()) as usize,
+    )
 }
 
 impl Translator<'_, '_> {
+    /// Charges `n` heartbeats (`lean_inc_heartbeat`, as many allocations) when the library's
+    /// charging switch is on.
+    pub(super) fn charge_heartbeats(&mut self, n: usize) -> Result<(), String> {
+        if n == 0 {
+            return Ok(());
+        }
+        let flag = self.jit.charge_flag()?;
+        let addr = self.data_addr(flag);
+        let on = self.b.ins().uload8(types::I32, NOTRAP, addr, 0);
+        let charge = self.b.create_block();
+        let done = self.b.create_block();
+        self.b.ins().brif(on, charge, &[], done, &[]);
+        self.b.switch_to_block(charge);
+        for _ in 0..n {
+            self.c_call("lean_inc_heartbeat", &[], types::INVALID, &[]);
+        }
+        self.b.ins().jump(done, &[]);
+        self.b.switch_to_block(done);
+        Ok(())
+    }
     /// The address of data object `id`.
     pub(super) fn data_addr(&mut self, id: DataId) -> ir::Value {
         let gv = self.jit.m().declare_data_in_func(id, self.b.func);
@@ -274,30 +381,20 @@ impl Translator<'_, '_> {
     pub(super) fn aot_lit(&mut self, v: &LitVal, t: &IrType) -> Result<ir::Value, String> {
         let ty = cl_ty(t);
         match v {
-            LitVal::Str(s) => {
-                let data = self.jit.cstring(s)?;
-                let p = self.data_addr(data);
-                let sz = self.b.ins().iconst(types::I64, s.len() as i64);
-                let len = self.b.ins().iconst(types::I64, s.chars().count() as i64);
-                Ok(self
-                    .c_call(
-                        "lean_mk_string_unchecked",
-                        &[types::I64, types::I64, types::I64],
-                        types::I64,
-                        &[p, sz, len],
-                    )
-                    .unwrap())
+            // Built once at module initialization, persistent (so `inc`/`dec` skip it).
+            LitVal::Str(_) => {
+                let slot = self.jit.literal_slot(v)?;
+                let addr = self.data_addr(slot);
+                Ok(self.b.ins().load(types::I64, NOTRAP, addr, 0))
             }
             LitVal::Num(n) if !t.is_scalar() => match n {
                 Nat::Small(v) if *v < 1 << 32 => {
                     Ok(self.b.ins().iconst(types::I64, ((*v as i64) << 1) | 1))
                 }
                 _ => {
-                    let data = self.jit.cstring(&n.to_decimal())?;
-                    let p = self.data_addr(data);
-                    Ok(self
-                        .c_call("lean_cstr_to_nat", &[types::I64], types::I64, &[p])
-                        .unwrap())
+                    let slot = self.jit.literal_slot(v)?;
+                    let addr = self.data_addr(slot);
+                    Ok(self.b.ins().load(types::I64, NOTRAP, addr, 0))
                 }
             },
             LitVal::Num(_) => {
@@ -442,6 +539,10 @@ fn compile_module_with(
             consts: HashMap::new(),
             data: HashMap::new(),
             cstrings: HashMap::new(),
+            lits: HashMap::new(),
+            lit_values: Vec::new(),
+            lits_init: None,
+            reference_native: HashMap::new(),
             unwind: Vec::new(),
         })),
         fctx: FunctionBuilderContext::new(),
@@ -516,6 +617,7 @@ fn compile_module_with(
     for (d, init, sig) in &consts {
         jit.define_as(d, *init, sig.clone())?;
     }
+    define_literal_init(&mut jit, &info)?;
     if info.is_module {
         init_fn(&mut jit, &env, &info, IrPhases::Runtime)?;
         init_fn(&mut jit, &env, &info, IrPhases::Comptime)?;
@@ -782,6 +884,11 @@ fn init_fn(
             if let Some(init) = lean_init {
                 f.t.c_call(init, &[], types::INVALID, &[]);
             }
+            // This module's literals, before any of its code runs.
+            if let Some(lits) = f.t.jit.unit().lits_init {
+                let fr = f.t.jit.m().declare_func_in_func(lits, f.t.b.func);
+                f.t.b.ins().call(fr, &[]);
+            }
             for i in &imports {
                 f.call_init(i);
             }
@@ -962,6 +1069,95 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
     jit.m().clear_context(&mut ctx);
     jit.ctx = ctx;
     jit.fctx = fctx;
+    Ok(())
+}
+
+/// Defines the function building this module's string and big-number literals (once, guarded,
+/// persistent), which each of its initializers calls first, if any literal was used.
+fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
+    let lits = jit.unit().lit_values.clone();
+    if lits.is_empty() {
+        return Ok(());
+    }
+    let sym = format!(
+        "_slean_init_literals_{}",
+        module_init_fn_name(&info.name, info.package.as_deref(), IrPhases::All)
+    );
+    let flag = jit.declare_data(&format!("{sym}_done"), Linkage::Local, 1, true)?;
+    let sig = jit.m().make_signature();
+    let func = jit
+        .m()
+        .declare_function(&sym, Linkage::Local, &sig)
+        .map_err(|e| format!("{sym}: {e}"))?;
+    let target = jit.m_ref().target_config();
+    let mut fctx = std::mem::take(&mut jit.fctx);
+    let fresh = jit.m_ref().make_context();
+    let mut ctx = std::mem::replace(&mut jit.ctx, fresh);
+    ctx.func.signature = sig;
+    ctx.func.name = ir::UserFuncName::user(0, func.as_u32());
+    {
+        let mut b = FunctionBuilder::new(&mut ctx.func, &mut fctx);
+        let entry = b.create_block();
+        b.switch_to_block(entry);
+        let mut t = Translator {
+            jit: &mut *jit,
+            b,
+            vars: HashMap::new(),
+            self_id: intern(&info.name),
+            params: Vec::new(),
+            header: None,
+            callees: HashMap::new(),
+        };
+        let flag_addr = t.data_addr(flag);
+        let done = t.b.ins().uload8(types::I32, NOTRAP, flag_addr, 0);
+        let again = t.b.create_block();
+        let first = t.b.create_block();
+        t.b.ins().brif(done, again, &[], first, &[]);
+        t.b.switch_to_block(again);
+        t.b.ins().return_(&[]);
+        t.b.switch_to_block(first);
+        let one = t.b.ins().iconst(types::I8, 1);
+        t.b.ins().store(NOTRAP, one, flag_addr, 0);
+        for (slot, v) in &lits {
+            // As `emitLit` builds them.
+            let o = match v {
+                LitVal::Str(s) => {
+                    let data = t.jit.cstring(s)?;
+                    let p = t.data_addr(data);
+                    let sz = t.b.ins().iconst(types::I64, s.len() as i64);
+                    let len = t.b.ins().iconst(types::I64, s.chars().count() as i64);
+                    t.c_call(
+                        "lean_mk_string_unchecked",
+                        &[types::I64, types::I64, types::I64],
+                        types::I64,
+                        &[p, sz, len],
+                    )
+                    .unwrap()
+                }
+                LitVal::Num(n) => {
+                    let data = t.jit.cstring(&n.to_decimal())?;
+                    let p = t.data_addr(data);
+                    t.c_call("lean_cstr_to_nat", &[types::I64], types::I64, &[p])
+                        .unwrap()
+                }
+            };
+            t.c_call("lean_mark_persistent", &[types::I64], types::INVALID, &[o]);
+            let addr = t.data_addr(*slot);
+            t.b.ins().store(NOTRAP, o, addr, 0);
+        }
+        t.b.ins().return_(&[]);
+        let Translator { mut b, .. } = t;
+        b.seal_all_blocks();
+        b.finalize(target);
+    }
+    jit.m()
+        .define_function(func, &mut ctx)
+        .map_err(|e| format!("{sym}: {e:?}"))?;
+    jit.record_unwind(func, &ctx)?;
+    jit.m().clear_context(&mut ctx);
+    jit.ctx = ctx;
+    jit.fctx = fctx;
+    jit.unit().lits_init = Some(func);
     Ok(())
 }
 
