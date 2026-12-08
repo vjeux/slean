@@ -19,7 +19,7 @@ Lean's elaborator (`src/Lean/Elab`, minus tactics and deriving), its info trees 
 - **FR2 — Same info trees.** Info trees MUST equal the reference's (`#info_trees`, the server's hovers and go-to-definition), and the snapshot tree MUST report messages in the reference's order.
 - **FR3 — Lean's algorithms, safe Rust.** *(review)* Each Lean file of the area MUST become one Rust file of the same name with one function per definition, in tier-3 Rust (spec 003 FR1) over lean-types and the monad handles; generic monad code becomes Rust generic over a trait per Lean monad class, implemented by the handles.
 - **FR4 — Command frames in Rust.** *(review)* When the command driver is ported, the B2 command frames MUST move from lean-patches/0070 into its Rust, with the same recording.
-- **FR5 — Heartbeats.** Elaboration MUST NOT charge more heartbeats than Lean on any command whose reference count is stable (spec 004 FR11).
+- **FR5 — Heartbeats.** Heartbeats follow spec 001 FR5 (parity deferred): a Rust loop that allocates no Lean objects MUST charge per step; no allocation mirroring.
 
 ## Verification plan
 
@@ -29,7 +29,7 @@ Lean's elaborator (`src/Lean/Elab`, minus tactics and deriving), its info trees 
 | FR2 | `oracle lean-tests --landing-gate` (tests using `#info_trees`); `review: snapshot order` | integration, review |
 | FR3 | `review: slean-elab file and function mapping; unsafe-report --check` | review |
 | FR4 | `review: lean-patches/0070 removed when Language.Lean is ported` | review |
-| FR5 | `oracle heartbeats` | integration |
+| FR5 | `oracle heartbeats` (report-only until the heartbeat phase) | integration |
 
 ## Decision log
 
