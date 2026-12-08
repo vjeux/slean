@@ -41,6 +41,15 @@ fn infer_slot(e: ExprId, env: EnvId, sub: Sub) -> usize {
     (h as usize) & (INFER_CACHE - 1)
 }
 
+/// Entries of the projected inference table ([`Vk::infer_slow`]): open applications by
+/// term and substitution, with the environment of their last inference.
+pub(super) const INFER_PROJ: usize = 1 << 16;
+
+#[inline(always)]
+fn proj_slot(e: ExprId, sub: Sub) -> usize {
+    (mix2(u64::from(e.0), u64::from(sub.0)) as usize) & (INFER_PROJ - 1)
+}
+
 impl Vk<'_> {
     /// The type of term `e` in `env` with substitution `sub`. In check mode
     /// (`infer_only == false`) the term is also checked. The cache lookup is inlined; a
@@ -104,6 +113,26 @@ impl Vk<'_> {
         if infer_only && let Some(&(t, _)) = self.infer_memo[1].get(&key) {
             return Ok(t);
         }
+        // An open application inferred before in an environment that agrees with this one
+        // on every variable it reads has the same type (nano-lean's projected inference).
+        let proj = env != EnvId::EMPTY && n.kind() != ExprKind::BVar;
+        let pslot = proj_slot(e, sub);
+        if proj {
+            let c = self.infer_proj[pslot];
+            if c.e == e.0
+                && c.sub == sub.0
+                && (c.checked || infer_only)
+                && (c.tag == LevelsId::EMPTY || c.tag == self.uparams)
+                && self.agree(EnvId(c.env), env, e)
+            {
+                stat!(self.infer_proj_hits);
+                if c.tag != LevelsId::EMPTY {
+                    self.scoped += 1;
+                }
+                self.infer_cache[slot] = InferEntry { env: env.0, ..c };
+                return Ok(c.t);
+            }
+        }
         stat!(self.infer_misses);
         self.guard()?;
         let mark = self.scoped;
@@ -114,7 +143,7 @@ impl Vk<'_> {
             self.uparams
         };
         self.infer_memo[infer_only as usize].insert(key, (t, tag));
-        self.infer_cache[slot] = InferEntry {
+        let entry = InferEntry {
             e: e.0,
             env: env.0,
             sub: sub.0,
@@ -122,7 +151,32 @@ impl Vk<'_> {
             tag,
             checked: !infer_only,
         };
+        self.infer_cache[slot] = entry;
+        if proj {
+            self.infer_proj[pslot] = entry;
+        }
         Ok(t)
+    }
+
+    /// Whether environments `a` and `b` hold the same values in every slot term `e`
+    /// reads.
+    fn agree(&mut self, a: EnvId, b: EnvId, e: ExprId) -> bool {
+        if a == b {
+            return true;
+        }
+        let mut m = self.support(e);
+        if m == u64::MAX {
+            return false;
+        }
+        while m != 0 {
+            let i = m.trailing_zeros();
+            m &= m - 1;
+            match (self.env_get(a, i), self.env_get(b, i)) {
+                (Ok(x), Ok(y)) if x == y => {}
+                _ => return false,
+            }
+        }
+        true
     }
 
     fn infer_miss(

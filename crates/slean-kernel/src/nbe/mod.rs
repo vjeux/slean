@@ -88,6 +88,8 @@ pub(crate) struct Stats {
     pub new_envs: u64,
     pub infers: u64,
     pub infer_misses: u64,
+    /// Inferences answered by the projected table.
+    pub infer_proj_hits: u64,
     pub whnfs: u64,
     pub whnf_misses: u64,
     pub def_eqs: u64,
@@ -119,6 +121,7 @@ impl Stats {
         self.new_envs += o.new_envs;
         self.infers += o.infers;
         self.infer_misses += o.infer_misses;
+        self.infer_proj_hits += o.infer_proj_hits;
         self.whnfs += o.whnfs;
         self.whnf_misses += o.whnf_misses;
         self.def_eqs += o.def_eqs;
@@ -287,6 +290,9 @@ pub(crate) struct Vk<'a> {
     /// Inferences, direct-mapped by (term, environment, substitution), in front of
     /// `infer_memo`.
     infer_cache: Box<[infer::InferEntry; infer::INFER_CACHE]>,
+    /// Open applications' inferences by (term, substitution), with the environment of
+    /// the last one, for environments that agree on what the term reads.
+    infer_proj: Box<[infer::InferEntry; infer::INFER_PROJ]>,
     /// Inference results: [check mode, infer only] by (term, environment, substitution),
     /// with the universe parameters a check-mode result depends on.
     infer_memo: [FxHashMap<MemoKey, (V, LevelsId)>; 2],
@@ -396,6 +402,7 @@ impl<'a> Vk<'a> {
             eval_closed: table((u32::MAX, 0, 0)),
             inst_cache: table((u32::MAX, 0, 0)),
             infer_cache: table(infer::InferEntry::EMPTY),
+            infer_proj: table(infer::InferEntry::EMPTY),
             infer_memo: [FxHashMap::default(), FxHashMap::default()],
             deq_memo: FxHashMap::default(),
             supports,
@@ -480,6 +487,9 @@ impl<'a> Vk<'a> {
             e.0 = u32::MAX;
         }
         for e in self.infer_cache.iter_mut() {
+            e.e = u32::MAX;
+        }
+        for e in self.infer_proj.iter_mut() {
             e.e = u32::MAX;
         }
         self.infer_memo[0].clear();
