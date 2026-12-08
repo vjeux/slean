@@ -41,32 +41,46 @@ pub fn try_lake(args: &[String]) -> Option<i32> {
     if std::env::var_os("SLEAN_LAKE_NATIVE").is_some_and(|v| v == "0") {
         return None;
     }
-    let inv = Invocation::parse(args).ok()?;
+    let r = try_native(args);
+    if let Err(why) = &r {
+        log_line(&format!("delegated ({why}): lake {}", args.join(" ")));
+    }
+    r.ok()
+}
+
+/// The native run's exit code, or why the invocation goes to Lean's Lake.
+fn try_native(args: &[String]) -> Result<i32, String> {
+    let inv = Invocation::parse(args).map_err(|_| "arguments".to_string())?;
     if inv.command.as_deref() == Some("env")
         && inv.opts.other.is_empty()
         && !inv.opts.wants_help
         && inv.opts.config_file.is_none()
     {
-        return lake_env(&inv);
+        return lake_env(&inv).ok_or_else(|| "env: not covered".to_string());
     }
-    if inv.command.as_deref() != Some("build")
-        || !inv.opts.other.is_empty()
-        || inv.opts.wants_help
-        || inv.opts.json
-        || inv.opts.quiet
-        || inv.opts.config_file.is_some()
-    {
-        return None;
+    if inv.command.as_deref() != Some("build") {
+        return Err(format!(
+            "command {}",
+            inv.command.as_deref().unwrap_or("none")
+        ));
+    }
+    if !inv.opts.other.is_empty() {
+        return Err(format!("option {}", inv.opts.other[0]));
+    }
+    if inv.opts.wants_help || inv.opts.json || inv.opts.quiet || inv.opts.config_file.is_some() {
+        return Err("option -h/-J/-q/-f".into());
     }
     let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
-    if !dir.join("lakefile.toml").is_file()
-        || dir.join("lakefile.lean").exists()
-        || !dir.join("lake-manifest.json").is_file()
-        // Every package must be configured by `lakefile.toml`: checked from the manifest before
-        // loading, since loading a `lakefile.lean` would elaborate it (and write its `.olean`).
-        || !all_packages_toml(&dir)
-    {
-        return None;
+    if dir.join("lakefile.lean").exists() || !dir.join("lakefile.toml").is_file() {
+        return Err("lakefile.lean".into());
+    }
+    if !dir.join("lake-manifest.json").is_file() {
+        return Err("no manifest".into());
+    }
+    // Every package must be configured by `lakefile.toml`: checked from the manifest before
+    // loading, since loading a `lakefile.lean` would elaborate it (and write its `.olean`).
+    if !all_packages_toml(&dir) {
+        return Err("dependency lakefile.lean".into());
     }
     // Lake's Lean is the one installed next to it.
     if std::env::var_os("LEAN_SYSROOT").is_none()
@@ -76,16 +90,16 @@ pub fn try_lake(args: &[String]) -> Option<i32> {
         // SAFETY: at startup, before any other thread exists.
         unsafe { std::env::set_var("LEAN_SYSROOT", sysroot) };
     }
-    let toolchain = Toolchain::detect(&dir).ok()?;
-    let ws = Workspace::load(&dir, &toolchain.lake).ok()?;
+    let toolchain = Toolchain::detect(&dir).map_err(|e| format!("toolchain: {e}"))?;
+    let ws = Workspace::load(&dir, &toolchain.lake).map_err(|e| format!("workspace: {e}"))?;
     if ws
         .packages
         .iter()
         .any(|p| p.config_file.extension().and_then(|e| e.to_str()) != Some("toml"))
     {
-        return None;
+        return Err("dependency lakefile.lean".into());
     }
-    let plan = Plan::new(ws, toolchain, &inv.args).ok()?;
+    let plan = Plan::new(ws, toolchain, &inv.args).map_err(|e| format!("plan: {e}"))?;
     log_native(args);
     let opts = BuildOptions {
         jobs: std::thread::available_parallelism().map_or(4, |n| n.get()),
@@ -96,11 +110,17 @@ pub fn try_lake(args: &[String]) -> Option<i32> {
         lake_output: true,
     };
     let report = plan.build(&opts);
-    Some(crate::cli::lake_summary(&plan, &opts, &report))
+    Ok(crate::cli::lake_summary(&plan, &opts, &report))
 }
 
 /// Appends the invocation to `SLEAN_LAKE_NATIVE_LOG`, when set (a record of what ran natively).
 fn log_native(args: &[String]) {
+    log_line(&format!("native: lake {}", args.join(" ")));
+}
+
+/// Appends a line to `SLEAN_LAKE_NATIVE_LOG`, when set: `native: …` for the invocations the Rust
+/// path ran, `delegated: …` for those it handed to Lean's Lake.
+fn log_line(line: &str) {
     if let Some(log) = std::env::var_os("SLEAN_LAKE_NATIVE_LOG")
         && let Ok(mut f) = std::fs::OpenOptions::new()
             .create(true)
@@ -108,7 +128,7 @@ fn log_native(args: &[String]) {
             .open(log)
     {
         use std::io::Write;
-        let _ = writeln!(f, "native: lake {}", args.join(" "));
+        let _ = writeln!(f, "{line}");
     }
 }
 

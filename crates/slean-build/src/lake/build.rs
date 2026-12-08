@@ -628,6 +628,18 @@ fn resolve_target(
     for &pi in &pkgs {
         let p = &ws.packages[pi];
         if let Some(li) = p.config.lean_libs.iter().position(|l| l.name == name) {
+            // A library target builds its `defaultFacets`; slean-build builds `leanArts`.
+            if let Some(f) = &p.config.lean_libs[li].default_facets
+                && !(f.len() == 1 && f[0].to_string() == "leanArts")
+            {
+                return Err(format!(
+                    "target '{t}': default facets {} are not supported by slean build yet",
+                    f.iter()
+                        .map(|n| n.to_string())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ));
+            }
             lib_modules(pi, li, roots);
             return Ok(());
         }
@@ -726,9 +738,18 @@ impl Plan {
                 let mut input = r?;
                 for (imp, resolved) in input.imports.iter_mut() {
                     // `findModule?`: the first package in workspace order that builds it.
-                    let Some(&(pi, li)) = ws.find_modules(&imp.module).first() else {
+                    let found = ws.find_modules(&imp.module);
+                    let Some(&(pi, li)) = found.first() else {
                         continue;
                     };
+                    // Lake builds every provider and compares their disambiguation hashes
+                    // (`fetchImportInfo`); slean-build builds one.
+                    if found.len() > 1 {
+                        return Err(format!(
+                            "module '{}' is provided by several packages: not supported by slean build yet",
+                            imp.module
+                        ));
+                    }
                     let id = match by_name.get(&imp.module) {
                         Some(&id) => id,
                         None => {

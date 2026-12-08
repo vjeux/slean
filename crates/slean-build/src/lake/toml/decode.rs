@@ -707,6 +707,7 @@ impl D {
             needs: Vec::new(),
             precompile_modules: false,
             allow_import_all: false,
+            default_facets: None,
         };
         for (k, v) in &t.0 {
             if self.lean_config_field(k, v, &mut l.lean) {
@@ -754,7 +755,9 @@ impl D {
                     }
                 }
                 "defaultFacets" => {
-                    let _ = self.names(v);
+                    if let Ok(n) = self.names(v) {
+                        l.default_facets = Some(n);
+                    }
                 }
                 "allowImportAll" => {
                     if let Ok(b) = self.bool(v) {

@@ -215,6 +215,8 @@ pub struct LeanLibConfig {
     pub needs: Vec<String>,
     pub precompile_modules: bool,
     pub allow_import_all: bool,
+    /// `defaultFacets`, when the configuration sets it (Lake's default is `#[leanArts]`).
+    pub default_facets: Option<Vec<Name>>,
 }
 
 impl LeanLibConfig {
