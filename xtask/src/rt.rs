@@ -480,3 +480,201 @@ fn run_hook(ctx: &Ctx, test: &Path, suffix: &str) -> Result<(), String> {
     );
     run_tool(&mut cmd, &format!("{}", hook.display()))
 }
+
+pub const BENCH_USAGE: &str =
+    "  rt-bench --lean-src <lean4 checkout> [--pile compile_bench] [--filter TEXT] [--runs N]
+      Benchmark sizes of a Lean test pile, each program built twice from the same C (same
+      clang and flags): linked with Lean v4.36.0's runtime and with slean-rt. Runs both
+      interleaved N times (default 5) and reports median wall times and the ratio.
+";
+
+/// The C compiler flags `leanc` uses, plus `-O3 -DNDEBUG` as Lean's test suite does.
+const LEANC_CFLAGS: &[&str] = &[
+    "-O3",
+    "-DNDEBUG",
+    "-fstack-clash-protection",
+    "-ffp-contract=off",
+    "-fdata-sections",
+    "-ffunction-sections",
+    "-fPIC",
+    "-fvisibility=hidden",
+];
+
+/// Compiles `c_file` against `include` and links it with Lean's runtime (`slean == false`) or
+/// slean-rt, with the system clang in both cases.
+fn build_variant(ctx: &Ctx, c_file: &Path, work: &Path, slean: bool) -> Result<PathBuf, String> {
+    let name = if slean { "slean" } else { "lean" };
+    let obj = work.join(format!("{name}.o"));
+    let exe = work.join(format!("{name}.out"));
+    let include = if slean {
+        ctx.include.clone()
+    } else {
+        ctx.toolchain.join("include")
+    };
+    let mut cc = Command::new("clang");
+    cc.arg("-c")
+        .args(LEANC_CFLAGS)
+        .arg("-I")
+        .arg(&include)
+        .arg(c_file)
+        .arg("-o")
+        .arg(&obj);
+    run_tool(&mut cc, "clang -c")?;
+    let t = &ctx.toolchain;
+    let lib = t.join("lib").join("lean");
+    let mut ld = Command::new("clang");
+    ld.arg("-o")
+        .arg(&exe)
+        .arg(&obj)
+        .arg(format!("-L{}", lib.display()))
+        .arg("-lStd")
+        .arg("-Wl,--start-group")
+        .arg("-lInit");
+    if slean {
+        ld.arg(&ctx.rt_lib).arg("-Wl,--end-group");
+    } else {
+        ld.arg("-lleanrt").arg("-Wl,--end-group");
+        for a in [
+            "lean/libcadical.a",
+            "libgmp.a",
+            "libuv.a",
+            "libssl.a",
+            "libcrypto.a",
+            "libc++.a",
+            "libc++abi.a",
+            "libunwind.a",
+        ] {
+            ld.arg(t.join("lib").join(a));
+        }
+    }
+    ld.args(["-lm", "-lpthread", "-ldl", "-lrt"]);
+    run_tool(&mut ld, "link")?;
+    Ok(exe)
+}
+
+fn time_run(ctx: &Ctx, exe: &Path, init: &Init, out: &Path) -> Result<(Duration, String), String> {
+    let mut run = Command::new(exe);
+    run.args(&init.args).current_dir(&ctx.pile);
+    for (k, v) in &init.env {
+        match v {
+            Some(v) => run.env(k, v),
+            None => run.env_remove(k),
+        };
+    }
+    let start = std::time::Instant::now();
+    let (code, text) = run_capture(run, out, ctx.timeout, init.max_stack)?;
+    let t = start.elapsed();
+    if code != 0 && init.exit.is_none() {
+        return Err(format!("exit code {code}: {text}"));
+    }
+    Ok((t, text))
+}
+
+pub fn bench(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let args = Args::parse(args, &["lean-src", "pile", "filter", "runs"])?;
+    args.check(&["lean-src", "pile", "filter", "runs"])?;
+    let lean_src = PathBuf::from(
+        args.value("lean-src")
+            .ok_or_else(|| format!("--lean-src is required\n{BENCH_USAGE}"))?,
+    );
+    let pile = args.value("pile").unwrap_or("compile_bench");
+    let runs: usize = args
+        .value("runs")
+        .map(|r| r.parse().map_err(|e| format!("--runs: {e}")))
+        .transpose()?
+        .unwrap_or(5);
+    let root = repo_root();
+    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
+    let st = Command::new(cargo)
+        .args(["build", "--release", "-p", "slean-rt", "--features", "abi"])
+        .current_dir(&root)
+        .status()
+        .map_err(|e| e.to_string())?;
+    if !st.success() {
+        return Err("building slean-rt failed".to_string());
+    }
+    let tmp = std::env::temp_dir().join(format!("slean-rt-bench-{}", std::process::id()));
+    let ctx = Ctx {
+        pile: lean_src.join("tests").join(pile),
+        toolchain: toolchain_dir()?,
+        runtime_slean: true,
+        rt_lib: root.join("target/release/libslean_rt.a"),
+        include: root.join("crates/slean-rt/include"),
+        tmp: tmp.clone(),
+        bench: true,
+        timeout: Duration::from_secs(1800),
+    };
+    let mut files: Vec<String> = std::fs::read_dir(&ctx.pile)
+        .map_err(|e| e.to_string())?
+        .flatten()
+        .filter_map(|e| e.file_name().into_string().ok())
+        .filter(|n| n.ends_with(".lean") && !n.starts_with("_tmp"))
+        .filter(|n| args.value("filter").is_none_or(|f| n.contains(f)))
+        .collect();
+    files.sort();
+    let mut ratios = Vec::new();
+    println!(
+        "{:<28} {:>12} {:>12} {:>8}",
+        "benchmark", "lean (s)", "slean (s)", "ratio"
+    );
+    for file in &files {
+        let test = ctx.pile.join(file);
+        if with_suffix(&test, ".no_bench").exists() || with_suffix(&test, ".no_compile").exists() {
+            continue;
+        }
+        let src = std::fs::read_to_string(&test).map_err(|e| e.to_string())?;
+        if imports_lean(&src) || with_suffix(&test, ".before.sh").exists() {
+            continue;
+        }
+        let res = (|| -> Result<(f64, f64), String> {
+            let init = parse_init(&with_suffix(&test, ".init.sh"), true)?;
+            let work = ctx.tmp.join(file);
+            std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+            let c_file = work.join("test.c");
+            let mut cmd = Command::new(ctx.toolchain.join("bin").join("lean"));
+            cmd.arg(format!("--c={}", c_file.display()))
+                .arg("-Dcompiler.postponeCompile=false")
+                .args(&init.lean_args)
+                .arg(file)
+                .current_dir(&ctx.pile);
+            run_tool(&mut cmd, "lean -c")?;
+            let lean_exe = build_variant(&ctx, &c_file, &work, false)?;
+            let slean_exe = build_variant(&ctx, &c_file, &work, true)?;
+            let (mut tl, mut ts) = (Vec::new(), Vec::new());
+            for _ in 0..runs {
+                let (a, out_a) = time_run(&ctx, &lean_exe, &init, &work.join("lean.txt"))?;
+                let (b, out_b) = time_run(&ctx, &slean_exe, &init, &work.join("slean.txt"))?;
+                if normalize(&out_a) != normalize(&out_b) {
+                    return Err(format!(
+                        "outputs differ:\n--- lean\n{out_a}--- slean\n{out_b}"
+                    ));
+                }
+                tl.push(a.as_secs_f64());
+                ts.push(b.as_secs_f64());
+            }
+            tl.sort_by(f64::total_cmp);
+            ts.sort_by(f64::total_cmp);
+            Ok((tl[runs / 2], ts[runs / 2]))
+        })();
+        match res {
+            Ok((l, s)) => {
+                println!("{:<28} {:>12.3} {:>12.3} {:>8.3}", file, l, s, s / l);
+                ratios.push(s / l);
+            }
+            Err(e) => println!(
+                "{file}: error: {}",
+                e.lines().take(10).collect::<Vec<_>>().join("\n")
+            ),
+        }
+    }
+    let _ = std::fs::remove_dir_all(&tmp);
+    if !ratios.is_empty() {
+        let geo = (ratios.iter().map(|r| r.ln()).sum::<f64>() / ratios.len() as f64).exp();
+        println!(
+            "geomean slean/lean over {} programs: {:.3}",
+            ratios.len(),
+            geo
+        );
+    }
+    Ok(())
+}

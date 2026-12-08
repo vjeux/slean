@@ -27,7 +27,8 @@ tasks:
         oracle::USAGE,
         perf::USAGE,
         ir::USAGE,
-        rt::USAGE
+        rt::USAGE,
+        rt::BENCH_USAGE
     )
 }
 
@@ -48,6 +49,7 @@ fn main() {
         Some("perf") => perf::run(args),
         Some("ir-tests") => ir::run(args),
         Some("rt-tests") => rt::run(args),
+        Some("rt-bench") => rt::bench(args),
         Some(task) => Err(format!("unknown task: {task}\n\n{}", usage())),
     };
     if let Err(e) = result {

@@ -1,56 +1,662 @@
-//! Small-object allocation entry points and heartbeats.
+//! The small-object allocator and heartbeats.
 //!
-//! First version: every object comes from the system allocator; a size-class allocator with
-//! thread-local pages replaces it behind the same functions. Ported from `src/runtime/alloc.cpp`
-//! and `src/runtime/mimalloc.cpp` (Lean 4, Apache 2.0).
+//! Design (after mimalloc and Lean's earlier small-object allocator): every thread owns a heap of
+//! 4 MiB-aligned segments split into 64 KiB pages; a page serves one size class, keeps a free list
+//! for its owner thread and an atomic list for frees from other threads. The page of a block is
+//! found from its address (segment alignment), so `free` needs no size. Allocations above
+//! `MEDIUM_MAX` go to the system allocator; they are only big objects (arrays, strings, ...)
+//! whose size is known when they are freed.
+//!
+//! Heartbeats (`lean_inc_heartbeat`, one per small-object allocation) live next to the heap pointer
+//! so the allocation fast path reaches both with one thread-local access. Ported from
+//! `src/runtime/alloc.cpp` and `src/runtime/mimalloc.cpp` (Lean 4, Apache 2.0).
 
 use crate::abi;
 use crate::lean::*;
 use core::cell::Cell;
+use core::ptr::null_mut;
+use core::sync::atomic::{AtomicBool, AtomicPtr, AtomicUsize, Ordering};
 
-thread_local! {
-    /// Heartbeats of the current thread: incremented on every small-object allocation.
-    static HEARTBEAT: Cell<u64> = const { Cell::new(0) };
-}
+const SEG_SHIFT: usize = 22;
+const SEG_SIZE: usize = 1 << SEG_SHIFT;
+const PAGE_SHIFT: usize = 16;
+const PAGE_SIZE: usize = 1 << PAGE_SHIFT;
+const PAGES_PER_SEG: usize = SEG_SIZE / PAGE_SIZE;
+/// Largest size served from pages; larger allocations use the system allocator.
+pub const MEDIUM_MAX: usize = 32 * 1024;
+/// Size classes: multiples of 8 up to 1024, then 8 classes per power of two up to `MEDIUM_MAX`.
+const NBINS: usize = 128 + 8 * 5;
 
 #[inline(always)]
-fn inc_heartbeat() {
-    HEARTBEAT.with(|h| h.set(h.get().wrapping_add(1)));
+fn bin_of(sz: usize) -> usize {
+    if sz <= 1024 {
+        (sz.max(1) - 1) >> 3
+    } else {
+        // sz in (2^k, 2^(k+1)] with k >= 10: 8 classes of 2^(k-3) bytes
+        let k = (usize::BITS - 1 - (sz - 1).leading_zeros()) as usize;
+        128 + (k - 10) * 8 + (((sz - 1) >> (k - 3)) & 7)
+    }
 }
 
+const fn bin_size(bin: usize) -> usize {
+    if bin < 128 {
+        (bin + 1) * 8
+    } else {
+        let k = (bin - 128) / 8 + 10;
+        let j = (bin - 128) % 8;
+        (1 << k) + (j + 1) * (1 << (k - 3))
+    }
+}
+
+#[repr(C)]
+struct Block {
+    next: *mut Block,
+}
+
+#[repr(C)]
+struct Page {
+    /// Free blocks for the owner thread.
+    free: *mut Block,
+    /// Blocks handed out and not yet returned to `free`.
+    used: u32,
+    block_size: u32,
+    /// Blocks in `[bump, end)` were never used.
+    bump: *mut u8,
+    end: *mut u8,
+    /// Blocks freed by other threads.
+    thread_free: AtomicPtr<Block>,
+    /// Bin queue links (owner thread only).
+    next: *mut Page,
+    prev: *mut Page,
+    bin: u16,
+    /// The page had no free blocks and left its bin queue.
+    in_full: AtomicBool,
+    /// The page is on its heap's `remote_pages` list.
+    in_remote: AtomicBool,
+    assigned: bool,
+    remote_next: *mut Page,
+    start: *mut u8,
+}
+
+#[repr(C)]
+struct Segment {
+    /// Thread id of the owner heap's thread; 0 while the heap is abandoned.
+    owner: AtomicUsize,
+    heap: *mut Heap,
+    next_free_seg: *mut Segment,
+    free_pages: *mut Page,
+    pages: [Page; PAGES_PER_SEG],
+}
+
+const SEG_HEADER: usize = (core::mem::size_of::<Segment>() + 255) & !255;
+
+#[repr(C)]
+struct Heap {
+    /// Head of each bin queue: the page allocations come from (`EMPTY_PAGE` when none).
+    direct: [*mut Page; NBINS],
+    /// Segments with free pages.
+    segs_with_free: *mut Segment,
+    /// Full pages that received frees from other threads (atomic stack).
+    remote_pages: AtomicPtr<Page>,
+    tid: usize,
+    abandoned_next: *mut Heap,
+}
+
+struct SyncCell<T>(T);
+unsafe impl<T> Sync for SyncCell<T> {}
+
+static EMPTY_PAGE: SyncCell<Page> = SyncCell(Page {
+    free: null_mut(),
+    used: 0,
+    block_size: 0,
+    bump: null_mut(),
+    end: null_mut(),
+    thread_free: AtomicPtr::new(null_mut()),
+    next: null_mut(),
+    prev: null_mut(),
+    bin: 0,
+    in_full: AtomicBool::new(false),
+    in_remote: AtomicBool::new(false),
+    assigned: false,
+    remote_next: null_mut(),
+    start: null_mut(),
+});
+
+const fn empty_page() -> *mut Page {
+    &EMPTY_PAGE.0 as *const Page as *mut Page
+}
+
+static EMPTY_HEAP: SyncCell<Heap> = SyncCell(Heap {
+    direct: [empty_page(); NBINS],
+    segs_with_free: null_mut(),
+    remote_pages: AtomicPtr::new(null_mut()),
+    tid: 0,
+    abandoned_next: null_mut(),
+});
+
+const fn empty_heap() -> *mut Heap {
+    &EMPTY_HEAP.0 as *const Heap as *mut Heap
+}
+
+/// The allocator's hot thread-local state.
+struct Tls {
+    heartbeat: Cell<u64>,
+    heap: Cell<*mut Heap>,
+}
+
+thread_local! {
+    static TLS: Tls = const { Tls { heartbeat: Cell::new(0), heap: Cell::new(empty_heap()) } };
+    /// Abandons the thread's heap when the thread exits.
+    static HEAP_OWNER: HeapOwner = const { HeapOwner };
+}
+
+struct HeapOwner;
+
+impl Drop for HeapOwner {
+    fn drop(&mut self) {
+        let _ = TLS.try_with(|t| {
+            let h = t.heap.replace(empty_heap());
+            if h != empty_heap() {
+                unsafe { abandon_heap(h) };
+            }
+        });
+    }
+}
+
+/// A unique id of the current thread (the address of its thread-local block, never 0).
+#[inline(always)]
+fn thread_id() -> usize {
+    TLS.with(|t| t as *const Tls as usize)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Heartbeats
+
 pub fn get_num_heartbeats() -> u64 {
-    HEARTBEAT.with(|h| h.get())
+    TLS.with(|t| t.heartbeat.get())
 }
 
 pub fn set_heartbeats(count: u64) {
-    HEARTBEAT.with(|h| h.set(count));
+    TLS.with(|t| t.heartbeat.set(count));
 }
 
 pub fn add_heartbeats(count: u64) {
-    HEARTBEAT.with(|h| h.set(h.get().wrapping_add(count)));
+    TLS.with(|t| t.heartbeat.set(t.heartbeat.get().wrapping_add(count)));
 }
 
 #[abi]
 pub extern "C-unwind" fn lean_inc_heartbeat() {
-    inc_heartbeat();
+    add_heartbeats(1);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Segments and pages
+
+#[inline(always)]
+unsafe fn segment_of(p: *mut u8) -> *mut Segment {
+    (p as usize & !(SEG_SIZE - 1)) as *mut Segment
 }
 
 #[inline(always)]
-unsafe fn raw_alloc(sz: usize) -> *mut lean_object {
-    let p = unsafe { libc::malloc(sz) } as *mut lean_object;
-    if p.is_null() {
-        lean_internal_panic_out_of_memory();
+unsafe fn page_of(seg: *mut Segment, p: *mut u8) -> *mut Page {
+    unsafe { (&raw mut (*seg).pages[(p as usize - seg as usize) >> PAGE_SHIFT]) as *mut Page }
+}
+
+unsafe fn os_alloc_segment() -> *mut Segment {
+    unsafe {
+        let size = 2 * SEG_SIZE;
+        let p = libc::mmap(
+            null_mut(),
+            size,
+            libc::PROT_READ | libc::PROT_WRITE,
+            libc::MAP_PRIVATE | libc::MAP_ANONYMOUS,
+            -1,
+            0,
+        );
+        if p == libc::MAP_FAILED {
+            lean_internal_panic_out_of_memory();
+        }
+        let start = p as usize;
+        let aligned = (start + SEG_SIZE - 1) & !(SEG_SIZE - 1);
+        if aligned > start {
+            libc::munmap(p, aligned - start);
+        }
+        let tail = start + size - (aligned + SEG_SIZE);
+        if tail > 0 {
+            libc::munmap((aligned + SEG_SIZE) as *mut libc::c_void, tail);
+        }
+        aligned as *mut Segment
     }
-    p
+}
+
+unsafe fn new_segment(heap: *mut Heap) -> *mut Segment {
+    unsafe {
+        let seg = os_alloc_segment();
+        register_segment(seg as usize);
+        // mmap'd memory is zeroed: all page fields start null/0/false.
+        (*seg).owner = AtomicUsize::new((*heap).tid);
+        (*seg).heap = heap;
+        let mut free = null_mut();
+        for i in (0..PAGES_PER_SEG).rev() {
+            let pg = (&raw mut (*seg).pages[i]) as *mut Page;
+            (*pg).start = if i == 0 {
+                (seg as *mut u8).add(SEG_HEADER)
+            } else {
+                (seg as *mut u8).add(i * PAGE_SIZE)
+            };
+            (*pg).next = free;
+            free = pg;
+        }
+        (*seg).free_pages = free;
+        (*seg).next_free_seg = (*heap).segs_with_free;
+        (*heap).segs_with_free = seg;
+        seg
+    }
+}
+
+/// Takes an unassigned page from the heap and prepares it for `bin`.
+unsafe fn alloc_page(heap: *mut Heap, bin: usize) -> *mut Page {
+    unsafe {
+        let mut seg = (*heap).segs_with_free;
+        while !seg.is_null() && (*seg).free_pages.is_null() {
+            seg = (*seg).next_free_seg;
+            (*heap).segs_with_free = seg;
+        }
+        if seg.is_null() {
+            seg = new_segment(heap);
+        }
+        let pg = (*seg).free_pages;
+        (*seg).free_pages = (*pg).next;
+        let bsize = bin_size(bin);
+        let page_end = (seg as *mut u8)
+            .add(((((*pg).start as usize - seg as usize) >> PAGE_SHIFT) + 1) * PAGE_SIZE);
+        let n = (page_end as usize - (*pg).start as usize) / bsize;
+        (*pg).free = null_mut();
+        (*pg).used = 0;
+        (*pg).block_size = bsize as u32;
+        (*pg).bump = (*pg).start;
+        (*pg).end = (*pg).start.add(n * bsize);
+        (*pg).bin = bin as u16;
+        (*pg).in_full.store(false, Ordering::Relaxed);
+        (*pg).assigned = true;
+        (*pg).next = null_mut();
+        (*pg).prev = null_mut();
+        pg
+    }
+}
+
+/// Returns an empty page to its segment.
+unsafe fn free_page(heap: *mut Heap, pg: *mut Page) {
+    unsafe {
+        let seg = segment_of(pg as *mut u8);
+        (*pg).assigned = false;
+        (*pg).free = null_mut();
+        (*pg).bump = null_mut();
+        (*pg).end = null_mut();
+        let was_empty = (*seg).free_pages.is_null();
+        (*pg).next = (*seg).free_pages;
+        (*seg).free_pages = pg;
+        if was_empty {
+            (*seg).next_free_seg = (*heap).segs_with_free;
+            (*heap).segs_with_free = seg;
+        }
+    }
+}
+
+unsafe fn queue_push_front(heap: *mut Heap, pg: *mut Page) {
+    unsafe {
+        let bin = (*pg).bin as usize;
+        let head = (*heap).direct[bin];
+        (*pg).prev = null_mut();
+        if head == empty_page() {
+            (*pg).next = null_mut();
+        } else {
+            (*pg).next = head;
+            (*head).prev = pg;
+        }
+        (*heap).direct[bin] = pg;
+    }
+}
+
+unsafe fn queue_push_back(heap: *mut Heap, pg: *mut Page) {
+    unsafe {
+        let bin = (*pg).bin as usize;
+        let head = (*heap).direct[bin];
+        (*pg).next = null_mut();
+        if head == empty_page() {
+            (*pg).prev = null_mut();
+            (*heap).direct[bin] = pg;
+        } else {
+            let mut last = head;
+            while !(*last).next.is_null() {
+                last = (*last).next;
+            }
+            (*last).next = pg;
+            (*pg).prev = last;
+        }
+    }
+}
+
+unsafe fn queue_remove(heap: *mut Heap, pg: *mut Page) {
+    unsafe {
+        let bin = (*pg).bin as usize;
+        if (*pg).prev.is_null() {
+            (*heap).direct[bin] = if (*pg).next.is_null() {
+                empty_page()
+            } else {
+                (*pg).next
+            };
+        } else {
+            (*(*pg).prev).next = (*pg).next;
+        }
+        if !(*pg).next.is_null() {
+            (*(*pg).next).prev = (*pg).prev;
+        }
+        (*pg).next = null_mut();
+        (*pg).prev = null_mut();
+    }
+}
+
+/// Moves the blocks freed by other threads to the page's local free list.
+unsafe fn collect_thread_free(pg: *mut Page) {
+    unsafe {
+        let mut b = (*pg).thread_free.swap(null_mut(), Ordering::Acquire);
+        while !b.is_null() {
+            let next = (*b).next;
+            (*b).next = (*pg).free;
+            (*pg).free = b;
+            (*pg).used -= 1;
+            b = next;
+        }
+    }
+}
+
+/// Carves up to a batch of never-used blocks into the free list.
+#[inline(always)]
+unsafe fn extend_free(pg: *mut Page) -> bool {
+    unsafe {
+        if (*pg).bump >= (*pg).end {
+            return false;
+        }
+        let bsize = (*pg).block_size as usize;
+        let n = ((*pg).end as usize - (*pg).bump as usize) / bsize;
+        let n = n.min((4096 / bsize).max(1));
+        let mut list = null_mut::<Block>();
+        let base = (*pg).bump;
+        for i in (0..n).rev() {
+            let b = base.add(i * bsize) as *mut Block;
+            (*b).next = list;
+            list = b;
+        }
+        (*pg).bump = base.add(n * bsize);
+        (*pg).free = list;
+        true
+    }
+}
+
+/// Puts the pages that other threads freed into while full back into their bin queues.
+unsafe fn drain_remote_pages(heap: *mut Heap) {
+    unsafe {
+        let mut pg = (*heap).remote_pages.swap(null_mut(), Ordering::AcqRel);
+        while !pg.is_null() {
+            let next = (*pg).remote_next;
+            (*pg).in_remote.store(false, Ordering::SeqCst);
+            collect_thread_free(pg);
+            if (*pg).in_full.load(Ordering::Relaxed) && !(*pg).free.is_null() {
+                (*pg).in_full.store(false, Ordering::Relaxed);
+                queue_push_back(heap, pg);
+            }
+            pg = next;
+        }
+    }
+}
+
+#[inline(never)]
+unsafe fn alloc_slow(bin: usize) -> *mut u8 {
+    unsafe {
+        let mut heap = TLS.with(|t| t.heap.get());
+        if heap == empty_heap() {
+            heap = init_heap();
+        }
+        if !(*heap).remote_pages.load(Ordering::Relaxed).is_null() {
+            drain_remote_pages(heap);
+        }
+        loop {
+            let pg = (*heap).direct[bin];
+            if pg == empty_page() {
+                break;
+            }
+            if !(*pg).free.is_null() {
+                return pop(pg);
+            }
+            collect_thread_free(pg);
+            if (*pg).free.is_null() {
+                extend_free(pg);
+            }
+            if !(*pg).free.is_null() {
+                return pop(pg);
+            }
+            // The page is full: it leaves the queue until a block is freed into it.
+            queue_remove(heap, pg);
+            (*pg).in_full.store(true, Ordering::SeqCst);
+            if !(*pg).thread_free.load(Ordering::SeqCst).is_null() {
+                // A remote free raced with marking the page full.
+                (*pg).in_full.store(false, Ordering::Relaxed);
+                queue_push_front(heap, pg);
+            }
+        }
+        let pg = alloc_page(heap, bin);
+        extend_free(pg);
+        queue_push_front(heap, pg);
+        pop(pg)
+    }
+}
+
+#[inline(always)]
+unsafe fn pop(pg: *mut Page) -> *mut u8 {
+    unsafe {
+        let b = (*pg).free;
+        (*pg).free = (*b).next;
+        (*pg).used += 1;
+        b as *mut u8
+    }
+}
+
+#[inline(always)]
+unsafe fn alloc_block(sz: usize) -> *mut u8 {
+    let bin = bin_of(sz);
+    unsafe {
+        let heap = TLS.with(|t| t.heap.get());
+        let pg = (*heap).direct[bin];
+        let b = (*pg).free;
+        if !b.is_null() {
+            (*pg).free = (*b).next;
+            (*pg).used += 1;
+            return b as *mut u8;
+        }
+        alloc_slow(bin)
+    }
+}
+
+#[inline(always)]
+unsafe fn free_block(p: *mut u8) {
+    unsafe {
+        let seg = segment_of(p);
+        let pg = page_of(seg, p);
+        let b = p as *mut Block;
+        if (*seg).owner.load(Ordering::Relaxed) == thread_id() {
+            (*b).next = (*pg).free;
+            (*pg).free = b;
+            (*pg).used -= 1;
+            if (*pg).used == 0 || (*pg).in_full.load(Ordering::Relaxed) {
+                free_local_slow(seg, pg);
+            }
+        } else {
+            free_remote(seg, pg, b);
+        }
+    }
+}
+
+#[inline(never)]
+unsafe fn free_local_slow(seg: *mut Segment, pg: *mut Page) {
+    unsafe {
+        let heap = (*seg).heap;
+        if (*pg).in_full.load(Ordering::Relaxed) {
+            (*pg).in_full.store(false, Ordering::Relaxed);
+            queue_push_back(heap, pg);
+        }
+        if (*pg).used == 0
+            && (*heap).direct[(*pg).bin as usize] != pg
+            && !(*pg).in_remote.load(Ordering::SeqCst)
+        {
+            collect_thread_free(pg);
+            if (*pg).used == 0 {
+                queue_remove(heap, pg);
+                free_page(heap, pg);
+            }
+        }
+    }
+}
+
+#[inline(never)]
+unsafe fn free_remote(seg: *mut Segment, pg: *mut Page, b: *mut Block) {
+    unsafe {
+        let mut head = (*pg).thread_free.load(Ordering::Relaxed);
+        loop {
+            (*b).next = head;
+            match (*pg).thread_free.compare_exchange_weak(
+                head,
+                b,
+                Ordering::SeqCst,
+                Ordering::Relaxed,
+            ) {
+                Ok(_) => break,
+                Err(h) => head = h,
+            }
+        }
+        if (*pg).in_full.load(Ordering::SeqCst) && !(*pg).in_remote.swap(true, Ordering::SeqCst) {
+            let heap = (*seg).heap;
+            let mut h = (*heap).remote_pages.load(Ordering::Relaxed);
+            loop {
+                (*pg).remote_next = h;
+                match (*heap).remote_pages.compare_exchange_weak(
+                    h,
+                    pg,
+                    Ordering::AcqRel,
+                    Ordering::Relaxed,
+                ) {
+                    Ok(_) => break,
+                    Err(x) => h = x,
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Heaps
+
+static ABANDONED: SyncCell<std::sync::Mutex<usize>> = SyncCell(std::sync::Mutex::new(0));
+
+#[cold]
+unsafe fn init_heap() -> *mut Heap {
+    unsafe {
+        let tid = thread_id();
+        // Adopt an abandoned heap if there is one.
+        let adopted = {
+            let mut head = ABANDONED.0.lock().unwrap();
+            let h = *head as *mut Heap;
+            if !h.is_null() {
+                *head = (*h).abandoned_next as usize;
+            }
+            h
+        };
+        let heap = if adopted.is_null() {
+            let layout = std::alloc::Layout::new::<Heap>();
+            let h = std::alloc::alloc(layout) as *mut Heap;
+            if h.is_null() {
+                lean_internal_panic_out_of_memory();
+            }
+            h.write(Heap {
+                direct: [empty_page(); NBINS],
+                segs_with_free: null_mut(),
+                remote_pages: AtomicPtr::new(null_mut()),
+                tid,
+                abandoned_next: null_mut(),
+            });
+            h
+        } else {
+            (*adopted).tid = tid;
+            for_each_segment(adopted, |seg| (*seg).owner.store(tid, Ordering::SeqCst));
+            adopted
+        };
+        TLS.with(|t| t.heap.set(heap));
+        HEAP_OWNER.with(|_| {});
+        heap
+    }
+}
+
+/// Segments of a heap: we track them through their pages' queues is not enough, so we keep a
+/// global registry of all segments with their heap.
+static SEGMENTS: SyncCell<std::sync::Mutex<Vec<usize>>> =
+    SyncCell(std::sync::Mutex::new(Vec::new()));
+
+unsafe fn for_each_segment(heap: *mut Heap, mut f: impl FnMut(*mut Segment)) {
+    let segs = SEGMENTS.0.lock().unwrap();
+    for &s in segs.iter() {
+        let seg = s as *mut Segment;
+        if unsafe { (*seg).heap } == heap {
+            f(seg);
+        }
+    }
+}
+
+unsafe fn abandon_heap(heap: *mut Heap) {
+    unsafe {
+        for_each_segment(heap, |seg| (*seg).owner.store(0, Ordering::SeqCst));
+        (*heap).tid = 0;
+        let mut head = ABANDONED.0.lock().unwrap();
+        (*heap).abandoned_next = *head as *mut Heap;
+        *head = heap as usize;
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Entry points
+
+#[inline(always)]
+unsafe fn raw_alloc(sz: usize) -> *mut lean_object {
+    unsafe {
+        if sz <= MEDIUM_MAX {
+            alloc_block(sz) as *mut lean_object
+        } else {
+            let p = libc::malloc(sz) as *mut lean_object;
+            if p.is_null() {
+                lean_internal_panic_out_of_memory();
+            }
+            p
+        }
+    }
 }
 
 /// Allocates a small object of `sz` bytes (a multiple of 8, at most 4096), counts a heartbeat
 /// and stores `sz` in `m_cs_sz`.
 #[inline(always)]
 pub unsafe fn alloc_small(sz: usize) -> *mut lean_object {
-    inc_heartbeat();
     unsafe {
-        let o = raw_alloc(sz);
+        let o = TLS.with(|t| {
+            t.heartbeat.set(t.heartbeat.get().wrapping_add(1));
+            let bin = bin_of(sz);
+            let pg = (*t.heap.get()).direct[bin];
+            let b = (*pg).free;
+            if !b.is_null() {
+                (*pg).free = (*b).next;
+                (*pg).used += 1;
+                b as *mut lean_object
+            } else {
+                alloc_slow(bin) as *mut lean_object
+            }
+        });
         (*o).m_cs_sz = sz as u16;
         o
     }
@@ -59,13 +665,19 @@ pub unsafe fn alloc_small(sz: usize) -> *mut lean_object {
 /// Frees an object allocated by `alloc_small`. Does not read `m_cs_sz`.
 #[inline(always)]
 pub unsafe fn free_small(o: *mut lean_object) {
-    unsafe { libc::free(o as *mut libc::c_void) }
+    unsafe { free_block(o as *mut u8) }
 }
 
 /// Frees an object of `sz` bytes allocated by `lean_alloc_object`.
 #[inline(always)]
-pub unsafe fn dealloc(o: *mut lean_object, _sz: usize) {
-    unsafe { libc::free(o as *mut libc::c_void) }
+pub unsafe fn dealloc(o: *mut lean_object, sz: usize) {
+    unsafe {
+        if sz <= MEDIUM_MAX {
+            free_block(o as *mut u8)
+        } else {
+            libc::free(o as *mut libc::c_void)
+        }
+    }
 }
 
 #[abi]
@@ -89,7 +701,8 @@ pub unsafe extern "C-unwind" fn lean_alloc_object(sz: usize) -> *mut lean_object
 }
 
 /// The allocation entry points that Lean v4.36.0's own `lean.h` (built with mimalloc) inlines into
-/// compiled code, so objects compiled against it also link with slean-rt.
+/// compiled code, so objects compiled against it also link with slean-rt. Lean's header only uses
+/// them for small objects.
 #[abi]
 pub unsafe extern "C-unwind" fn mi_malloc(sz: usize) -> *mut libc::c_void {
     unsafe { raw_alloc(sz) as *mut libc::c_void }
@@ -97,5 +710,27 @@ pub unsafe extern "C-unwind" fn mi_malloc(sz: usize) -> *mut libc::c_void {
 
 #[abi]
 pub unsafe extern "C-unwind" fn mi_free(p: *mut libc::c_void) {
-    unsafe { libc::free(p) }
+    unsafe { free_block(p as *mut u8) }
+}
+
+pub(crate) fn register_segment(seg: usize) {
+    SEGMENTS.0.lock().unwrap().push(seg);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bins_cover_sizes() {
+        for sz in 1..=MEDIUM_MAX {
+            let b = bin_of(sz);
+            assert!(b < NBINS, "size {sz}");
+            assert!(bin_size(b) >= sz, "size {sz} bin {b} holds {}", bin_size(b));
+            if b > 0 {
+                assert!(bin_size(b - 1) < sz, "size {sz} bin {b}: smaller bin fits");
+            }
+        }
+        assert_eq!(bin_size(NBINS - 1), MEDIUM_MAX);
+    }
 }
