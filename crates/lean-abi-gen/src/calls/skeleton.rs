@@ -422,15 +422,17 @@ fn module_render(
 }
 
 /// The monads whose trailing arguments a call into compiled Lean passes as one handle
-/// (lean-types' `monad` layers) and their numbers of trailing arguments.
-pub(crate) const IMPORT_HANDLES: &[(&str, &str, usize)] = &[
-    ("Lean.Core.CoreM", "CoreM", 2),
-    ("Lean.Meta.MetaM", "MetaM", 4),
-    ("Lean.Elab.Term.TermElabM", "TermM", 6),
-    ("Lean.Elab.Tactic.TacticM", "TacticM", 8),
-    ("Lean.Meta.Sym.SymM", "SymM", 6),
-    ("Lean.Meta.Grind.GrindM", "GrindM", 9),
-    ("Lean.Meta.Grind.GoalM", "GoalM", 10),
+/// (lean-types' `monad` layers), their numbers of trailing arguments, and what the check does
+/// with each slot, in compiled order (`-` a context, `c` a state cell it compares, `r` a state
+/// cell it only restores between its two runs: grind's goal, grind and sym states, spec 025 FR5).
+pub(crate) const IMPORT_HANDLES: &[(&str, &str, usize, &str)] = &[
+    ("Lean.Core.CoreM", "CoreM", 2, "-c"),
+    ("Lean.Meta.MetaM", "MetaM", 4, "-c-c"),
+    ("Lean.Elab.Term.TermElabM", "TermM", 6, "-c-c-c"),
+    ("Lean.Elab.Tactic.TacticM", "TacticM", 8, "-c-c-c-c"),
+    ("Lean.Meta.Sym.SymM", "SymM", 6, "-r-c-c"),
+    ("Lean.Meta.Grind.GrindM", "GrindM", 9, "--r-r-c-c"),
+    ("Lean.Meta.Grind.GoalM", "GoalM", 10, "r--r-r-c-c"),
 ];
 
 /// A type for lean-calls: lean-types' spelling (`safe_views`), from outside lean-types.
@@ -547,13 +549,13 @@ fn import_item(
         .count();
     let handle = IMPORT_HANDLES
         .iter()
-        .find(|(m, _, n)| monad.as_deref() == Some(*m) && *n == monad_args);
+        .find(|(m, _, n, _)| monad.as_deref() == Some(*m) && *n == monad_args);
     let mut generics: std::collections::BTreeSet<u32> = std::collections::BTreeSet::new();
     let mut rust_params: Vec<String> = Vec::new();
     let mut call: Vec<String> = Vec::new();
     let mut slots = 0;
     let mut owned_slots: Vec<usize> = Vec::new();
-    if let Some((_, h, _)) = handle {
+    if let Some((_, h, _, _)) = handle {
         rust_params.push(format!("m: &mut lean_types::monad::{h}<'_>"));
     }
     for (i, (p, q)) in sig.params.iter().zip(d.params()).enumerate() {

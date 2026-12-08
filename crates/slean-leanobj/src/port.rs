@@ -157,11 +157,15 @@ macro_rules! forward {
 /// As [`original`].
 pub unsafe fn original_cached<F: Copy>(cell: &std::sync::atomic::AtomicUsize, symbol: &str) -> F {
     let mut p = cell.load(Ordering::Relaxed);
-    if p == 0 {
-        p = unsafe { original::<usize>(symbol) };
-        cell.store(p, Ordering::Relaxed);
+    // SAFETY: the caller's contract (`F` is the original's function type); the cell caches the
+    // resolved address.
+    unsafe {
+        if p == 0 {
+            p = original::<usize>(symbol);
+            cell.store(p, Ordering::Relaxed);
+        }
+        std::mem::transmute_copy::<usize, F>(&p)
     }
-    unsafe { std::mem::transmute_copy::<usize, F>(&p) }
 }
 
 /// Defines a ported entry point: the C function `$sym`, which runs `$body` (the port), forwards
@@ -540,14 +544,16 @@ fn release_refs(owned: &[*mut lean_object]) {
 /// original's globals rather than the port's. Aborts when the binary lacks it.
 pub fn original_global(symbol: &str) -> *mut lean_object {
     let name = CString::new(format!("slean_lean_{symbol}")).unwrap();
-    // SAFETY: RTLD_DEFAULT searches the executable, which is linked with -rdynamic.
-    let p = unsafe { dlsym(std::ptr::null_mut(), name.as_ptr()) };
-    if p.is_null() {
-        eprintln!("slean: the original of {symbol} (slean_lean_{symbol}) is not linked");
-        std::process::abort();
+    // SAFETY: RTLD_DEFAULT searches the executable, which is linked with -rdynamic; the symbol,
+    // once found, is a `lean_object*` variable.
+    unsafe {
+        let p = dlsym(std::ptr::null_mut(), name.as_ptr());
+        if p.is_null() {
+            eprintln!("slean: the original of {symbol} (slean_lean_{symbol}) is not linked");
+            std::process::abort();
+        }
+        *(p as *const *mut lean_object)
     }
-    // SAFETY: the symbol is a `lean_object*` variable.
-    unsafe { *(p as *const *mut lean_object) }
 }
 
 /// The three initializers of a ported module, as Lean's compiler emits them:

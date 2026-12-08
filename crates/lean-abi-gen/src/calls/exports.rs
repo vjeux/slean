@@ -121,27 +121,26 @@ pub fn port_items(
             .count();
         let handle = IMPORT_HANDLES
             .iter()
-            .find(|(m, _, n)| monad.as_deref() == Some(*m) && *n == slots);
-        if let Some((m, _, _)) = handle
-            && matches!(*m, "Lean.Meta.Grind.GrindM" | "Lean.Meta.Grind.GoalM")
-        {
-            return Err(format!(
-                "{}: a {m} entry (its state cells are not the odd slots; not mapped yet)",
-                p.lean
-            ));
-        }
-        // Each IR parameter, in compiled order.
+            .find(|(m, _, n, _)| monad.as_deref() == Some(*m) && *n == slots);
+        // Each IR parameter, in compiled order; `k` counts the handle's slots.
         let mut params = Vec::new();
+        let mut k = 0;
         for (i, (sp, q)) in sig.params.iter().zip(d.params()).enumerate() {
             let kind = match &q.ty {
                 IrType::Void => "void".to_string(),
                 IrType::Erased => "_ O".to_string(),
                 _ if sp.from_monad && handle.is_some() => {
-                    if q.borrow {
-                        "slot".into()
-                    } else {
-                        "slot owned".into()
-                    }
+                    let role = handle.map_or(b'-', |(_, _, _, roles)| roles.as_bytes()[k]);
+                    k += 1;
+                    format!(
+                        "slot{}{}",
+                        if q.borrow { "" } else { " owned" },
+                        match role {
+                            b'c' => " cell",
+                            b'r' => " restored",
+                            _ => "",
+                        }
+                    )
                 }
                 t => {
                     let rt = super::skeleton::fit(tdb.rust_type_in(st, sp.ty, sp.depth, arity), t);
@@ -181,7 +180,7 @@ pub fn port_items(
             Ret::Eio { value: v, .. } => format!("eio {}", value(&v)?),
         };
         let via = match handle {
-            Some((_, h, _)) => format!(" via lean_types::monad::{h}<'_>"),
+            Some((_, h, _, _)) => format!(" via lean_types::monad::{h}<'_>"),
             None => String::new(),
         };
         let sym = c_name(d.name());

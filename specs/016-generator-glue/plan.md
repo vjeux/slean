@@ -52,7 +52,7 @@ lean_obj::export! {
 - Results: a type, a scalar, `()`, or `eio T` (encoded with `est_out`, which reuses the decoded cell when exclusive).
 - `boxed`: every argument boxed and owned, the world included; scalars unboxed, the full form called, borrowed objects released, a scalar result boxed.
 - `red_arg sym(x1 borrowed, x3, void) boxed sym___boxed`: the reduced form's parameters by their full-form names, with the reduced form's own borrow flags; dropped ones are poisoned (`box(0)`, 0) (spec 016 FR5). Where the reduced form owns what the full form borrows (or the reverse), the entry releases (or retains) it.
-- Check mode: with state cells (the odd slots of a context/state layout, `cell` arguments) through `crosscheck_m::monadic`; otherwise `port::object`/`port::scalar`. `SLEAN_RUST` off forwards to the original. `unchecked` after the path (ports.txt `(unchecked)`, tactics' dictionary forms) runs the port alone.
+- Check mode: slots are annotated by role from the handle table, `slot cell` (compared) or `slot restored` (put back between the runs, not compared: grind's goal, grind and sym states); `cell` arguments are compared. Compared cells only: `crosscheck_m::monadic`; any restored cell: `crosscheck_m::monadic_cells` (which skips interrupted runs); none: `port::object`/`port::scalar`. `SLEAN_RUST` off forwards to the original. `unchecked` after the path (ports.txt `(unchecked)`, tactics' dictionary forms) runs the port alone.
 - Type parameters are instantiated with `Obj`.
 - To come: `native fn sym(..) -> T = path;` (runtime entries without an original: conversions only) and `global sym = path;` (a Rust value stored into a C-visible global after the original's initializer).
 

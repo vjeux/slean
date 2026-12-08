@@ -241,6 +241,85 @@ pub unsafe fn monadic_unless(
     c.result
 }
 
+/// [`monadic`] for handles with state cells that are restored but not compared (`restored`):
+/// grind's goal, grind and sym states, whose address-keyed maps are laid out by the addresses
+/// each run allocates (spec 025 FR5). They are put back between the two runs and end as Lean's
+/// run left them. A call whose Lean run ends in the interrupt exception is not compared (spec 025
+/// FR6). The generated `export!` entries of such handles call this (spec 016 FR5).
+///
+/// # Safety
+/// As for [`compare`]; `restored` are live `ST.Ref`s.
+pub unsafe fn monadic_cells(
+    module: &str,
+    function: &str,
+    compared: &[*mut lean_object],
+    restored: &[*mut lean_object],
+    owned: &[*mut lean_object],
+    port: impl Fn() -> *mut lean_object,
+    lean: impl FnOnce() -> *mut lean_object,
+) -> *mut lean_object {
+    if !port::checked(module) {
+        return port();
+    }
+    // SAFETY: `restored` are live references (the caller's contract). Each snapshot is an owned
+    // reference to a state, put back before Lean's run and released at the end; Lean's final
+    // states are owned references stored back after the comparison.
+    unsafe {
+        let snapshot: Vec<*mut lean_object> =
+            restored.iter().map(|&r| lean_st_ref_get(r)).collect();
+        let lean_final = std::cell::RefCell::new(Vec::new());
+        let lean = || {
+            for (&r, &s) in restored.iter().zip(&snapshot) {
+                lean_inc(s);
+                lean_dec(lean_st_ref_put(r, s));
+            }
+            let res = lean();
+            *lean_final.borrow_mut() = restored.iter().map(|&r| lean_st_ref_get(r)).collect();
+            res
+        };
+        let res = monadic_unless(
+            module,
+            function,
+            compared,
+            owned,
+            port,
+            lean,
+            is_interrupted,
+        );
+        for (&r, s) in restored.iter().zip(lean_final.into_inner()) {
+            lean_dec(lean_st_ref_put(r, s));
+        }
+        for s in snapshot {
+            lean_dec(s);
+        }
+        res
+    }
+}
+
+unsafe extern "C" {
+    static l_Lean_interruptExceptionId: *mut lean_object;
+}
+
+/// Whether `r`, a monadic result (borrowed), is the error `Exception.internal
+/// interruptExceptionId`: another thread cancelled the computation, and each run stopped wherever
+/// the cancellation found it, so the two runs need not agree.
+pub fn is_interrupted(r: *mut lean_object) -> bool {
+    // SAFETY: `r` is a live monadic result (`EST.Out`, borrowed); constructor fields are read only
+    // after their tags and counts are checked, and the global is set by Lean's initializer.
+    unsafe {
+        if lean_is_scalar(r) || lean_obj_tag(r) != 1 {
+            return false;
+        }
+        let e = lean_ctor_get(r, 0);
+        // `Exception.internal` is constructor 1, its `InternalExceptionId` a `Nat`.
+        if lean_is_scalar(e) || lean_obj_tag(e) != 1 || lean_ctor_num_objs(e) == 0 {
+            return false;
+        }
+        let i = lean_ctor_get(e, 0);
+        lean_is_scalar(i) && std::ptr::eq(i, l_Lean_interruptExceptionId)
+    }
+}
+
 unsafe fn serialize_states(
     refs: &[*mut lean_object],
     snapshot: &[*mut lean_object],

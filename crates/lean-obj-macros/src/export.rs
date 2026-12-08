@@ -84,6 +84,17 @@ fn parse_cty(input: ParseStream) -> syn::Result<CTy> {
     })
 }
 
+/// What the check does with a handle slot.
+#[derive(Clone, Copy, PartialEq)]
+enum Cell {
+    /// A context: nothing.
+    None,
+    /// A state cell whose changes the two runs must agree on.
+    Compared,
+    /// A state cell put back between the runs and not compared.
+    Restored,
+}
+
 /// How one argument of the full form crosses into the Rust function.
 #[derive(Clone)]
 enum Kind {
@@ -91,9 +102,12 @@ enum Kind {
     Void,
     /// An erased argument of C type `CTy`, not passed on.
     Erased(CTy),
-    /// The next trailing argument of the monad handle; `owned` when the callee consumes it.
+    /// The next trailing argument of the monad handle; `owned` when the callee consumes it. A
+    /// state cell is compared by the check, or only restored between its two runs (grind's goal,
+    /// grind and sym states, spec 025 FR5).
     Slot {
         owned: bool,
+        cell: Cell,
     },
     /// A scalar passed as itself.
     Scalar(CTy),
@@ -154,11 +168,20 @@ impl Parse for Param {
             Kind::Void
         } else if input.peek(Ident) && input.fork().parse::<Ident>()? == "slot" {
             input.parse::<Ident>()?;
-            let owned = input.peek(Ident) && input.fork().parse::<Ident>()? == "owned";
+            let owned = peek_kw(input, "owned");
             if owned {
                 input.parse::<Ident>()?;
             }
-            Kind::Slot { owned }
+            let cell = if peek_kw(input, "cell") {
+                input.parse::<Ident>()?;
+                Cell::Compared
+            } else if peek_kw(input, "restored") {
+                input.parse::<Ident>()?;
+                Cell::Restored
+            } else {
+                Cell::None
+            };
+            Kind::Slot { owned, cell }
         } else {
             let cell = input.peek(Ident) && input.fork().parse::<Ident>()? == "cell";
             if cell {
@@ -670,6 +693,7 @@ fn entry(
     body: Tokens,
     owned: &[Ident],
     cells: &[Ident],
+    restored: &[Ident],
 ) -> syn::Result<Tokens> {
     let lean = &port.lean;
     let c_ret = port.ret.cty();
@@ -686,14 +710,18 @@ fn entry(
     let sym = symbol.to_string();
     let check = if port.unchecked {
         quote!(rust())
-    } else if !cells.is_empty() {
+    } else if !cells.is_empty() || !restored.is_empty() {
         if c_ret != CTy::O {
             return Err(syn::Error::new_spanned(
                 lean,
                 "a scalar result with state cells, which crosscheck_m cannot check",
             ));
         }
-        quote!(unsafe { ::slean_leanobj::crosscheck_m::monadic(MODULE, #lean, &[#(#cells),*], &[#(#owned),*], rust, lean) })
+        if restored.is_empty() {
+            quote!(unsafe { ::slean_leanobj::crosscheck_m::monadic(MODULE, #lean, &[#(#cells),*], &[#(#owned),*], rust, lean) })
+        } else {
+            quote!(unsafe { ::slean_leanobj::crosscheck_m::monadic_cells(MODULE, #lean, &[#(#cells),*], &[#(#restored),*], &[#(#owned),*], rust, lean) })
+        }
     } else if c_ret == CTy::O {
         quote!(::slean_leanobj::port::object(MODULE, #lean, ::slean_leanobj::crosscheck::Shape::Full, &[#(#owned),*], rust, lean))
     } else {
@@ -771,28 +799,26 @@ fn boxed(
     })
 }
 
+/// What the check does with an argument of kind `k` (its role as a state cell, if any).
+fn cell_of(k: &Kind) -> Cell {
+    match k {
+        Kind::Slot { cell, .. } => *cell,
+        Kind::Object { cell: true, .. } => Cell::Compared,
+        _ => Cell::None,
+    }
+}
+
 fn expand_port(port: &Port) -> syn::Result<(Tokens, Vec<Ident>)> {
     let mut out = Tokens::new();
     let mut symbols = Vec::new();
-    // Slot ordinals, for the state cells (the odd slots of a context/state pair layout).
-    let mut slot_k = Vec::new();
-    let mut k = 0;
-    for p in &port.params {
-        if matches!(p.kind, Kind::Slot { .. }) {
-            slot_k.push(Some(k));
-            k += 1;
-        } else {
-            slot_k.push(None);
-        }
-    }
     // The full form.
     let mut cps = Vec::new();
     let mut args = Vec::new();
     let mut borrows = Vec::new();
-    let (mut owned, mut cells) = (Vec::new(), Vec::new());
-    for (i, p) in port.params.iter().enumerate() {
+    let (mut owned, mut cells, mut restored) = (Vec::new(), Vec::new(), Vec::new());
+    for p in &port.params {
         let borrowed = match &p.kind {
-            Kind::Slot { owned } => !owned,
+            Kind::Slot { owned, .. } => !owned,
             Kind::Object { borrowed, .. } => *borrowed,
             _ => true,
         };
@@ -804,28 +830,25 @@ fn expand_port(port: &Port) -> syn::Result<(Tokens, Vec<Ident>)> {
         let n = &p.name;
         cps.push((n.clone(), p.kind.cty()));
         args.push(Some(quote!(#n)));
-        match &p.kind {
-            Kind::Slot { owned: o } => {
-                if *o {
-                    owned.push(n.clone());
-                }
-                if slot_k[i].is_some_and(|k| k % 2 == 1) {
-                    cells.push(n.clone());
-                }
-            }
-            Kind::Object { borrowed, cell, .. } => {
-                if !borrowed {
-                    owned.push(n.clone());
-                }
-                if *cell {
-                    cells.push(n.clone());
-                }
-            }
-            _ => {}
+        if matches!(p.kind, Kind::Slot { .. } | Kind::Object { .. }) && !borrowed {
+            owned.push(n.clone());
+        }
+        match cell_of(&p.kind) {
+            Cell::Compared => cells.push(n.clone()),
+            Cell::Restored => restored.push(n.clone()),
+            Cell::None => {}
         }
     }
     let body = call_body(port, &args, &borrows)?;
-    out.extend(entry(port, &port.symbol, &cps, body, &owned, &cells)?);
+    out.extend(entry(
+        port,
+        &port.symbol,
+        &cps,
+        body,
+        &owned,
+        &cells,
+        &restored,
+    )?);
     symbols.push(port.symbol.clone());
     if let Some(b) = &port.boxed {
         let ps: Vec<(Ident, CTy, bool, bool)> = port
@@ -833,7 +856,7 @@ fn expand_port(port: &Port) -> syn::Result<(Tokens, Vec<Ident>)> {
             .iter()
             .map(|p| {
                 let borrowed_obj = match &p.kind {
-                    Kind::Slot { owned } => !owned,
+                    Kind::Slot { owned, .. } => !owned,
                     Kind::Object { borrowed, .. } => *borrowed,
                     _ => false,
                 };
@@ -862,7 +885,7 @@ fn expand_port(port: &Port) -> syn::Result<(Tokens, Vec<Ident>)> {
         let mut borrows: Vec<bool> = vec![true; port.params.len()];
         let mut cps = Vec::new();
         let mut bps = Vec::new();
-        let (mut owned, mut cells) = (Vec::new(), Vec::new());
+        let (mut owned, mut cells, mut restored) = (Vec::new(), Vec::new(), Vec::new());
         for (j, rp) in red.params.iter().enumerate() {
             match rp {
                 RedParam::Void => bps.push((format_ident!("w{}", j), CTy::O, true, false)),
@@ -883,19 +906,24 @@ fn expand_port(port: &Port) -> syn::Result<(Tokens, Vec<Ident>)> {
                     if object && !borrowed {
                         owned.push(name.clone());
                     }
-                    let cell = match &p.kind {
-                        Kind::Slot { .. } => slot_k[i].is_some_and(|k| k % 2 == 1),
-                        Kind::Object { cell, .. } => *cell,
-                        _ => false,
-                    };
-                    if cell {
-                        cells.push(name.clone());
+                    match cell_of(&p.kind) {
+                        Cell::Compared => cells.push(name.clone()),
+                        Cell::Restored => restored.push(name.clone()),
+                        Cell::None => {}
                     }
                 }
             }
         }
         let body = call_body(port, &args, &borrows)?;
-        out.extend(entry(port, &red.symbol, &cps, body, &owned, &cells)?);
+        out.extend(entry(
+            port,
+            &red.symbol,
+            &cps,
+            body,
+            &owned,
+            &cells,
+            &restored,
+        )?);
         symbols.push(red.symbol.clone());
         if let Some(b) = &red.boxed {
             out.extend(boxed(b, &red.symbol, &bps, port.ret.cty())?);
@@ -1044,5 +1072,64 @@ pub(crate) fn expand(e: &Export) -> syn::Result<Tokens> {
                 v
             }
         }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn expanded(port: &str) -> String {
+        let p: Port = syn::parse_str(port).expect("a port item");
+        let (t, _) = expand_port(&p).expect("expands");
+        t.to_string()
+    }
+
+    /// spec 016 FR5: a handle's compared state cells go to `monadic`, its contexts to neither.
+    #[test]
+    fn compared_cells_are_checked_by_monadic() {
+        let s = expanded(
+            r#"port "Lean.Meta.f" = crate::f {
+                fn l_f(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+            }"#,
+        );
+        assert!(
+            s.contains("crosscheck_m :: monadic (MODULE , \"Lean.Meta.f\" , & [x2 , x4] , & []"),
+            "{s}"
+        );
+        assert!(!s.contains("monadic_cells"), "{s}");
+    }
+
+    /// spec 016 FR5: restored cells (grind's goal, grind and sym states) go to `monadic_cells`,
+    /// apart from the compared ones; an owned slot is in the owned list.
+    #[test]
+    fn restored_cells_are_restored_not_compared() {
+        let s = expanded(
+            r#"port "Lean.Meta.Grind.g" = crate::g {
+                fn l_g(x0: slot restored, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot owned cell) -> eio lean_obj::Obj via lean_types::monad::GoalM<'_>;
+            }"#,
+        );
+        assert!(
+            s.contains("monadic_cells (MODULE , \"Lean.Meta.Grind.g\" , & [x7 , x9] , & [x0 , x3 , x5] , & [x9]"),
+            "{s}"
+        );
+    }
+
+    /// spec 016 FR5: a `_redArg` form keeps only the cells of the slots it keeps and poisons the
+    /// others with `box(0)`.
+    #[test]
+    fn red_arg_keeps_only_its_cells() {
+        let s = expanded(
+            r#"port "Lean.Meta.h" = crate::h {
+                fn l_h(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+                red_arg l_h___redArg(x0, x4 borrowed);
+            }"#,
+        );
+        let red = s
+            .split("fn l_h___redArg")
+            .nth(1)
+            .expect("the _redArg entry");
+        assert!(red.contains("& [x4] , & [x0]"), "{red}");
+        assert!(red.contains("erased ()"), "{red}");
     }
 }
