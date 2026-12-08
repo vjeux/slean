@@ -316,10 +316,206 @@ pub type BVExpr = lean_obj::Lean<kinds::BVExpr>;
 
 /// Constructors of [`BVExpr`].
 pub trait BVExprApi: Sized {
+    /// `Std.Tactic.BVDecide.BVExpr.var`
+    fn var(w: lean_obj::Nat, idx: lean_obj::Nat) -> Self;
+    /// `Std.Tactic.BVDecide.BVExpr.const`
+    fn r#const(w: lean_obj::Nat, val: crate::init::prelude::BitVec) -> Self;
+    /// `Std.Tactic.BVDecide.BVExpr.extract`
+    fn extract(
+        w: lean_obj::Nat,
+        start: lean_obj::Nat,
+        len: lean_obj::Nat,
+        expr: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr,
+    ) -> Self;
+    /// `Std.Tactic.BVDecide.BVExpr.bin`
+    fn bin(
+        w: lean_obj::Nat,
+        lhs: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr,
+        op: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBinOp,
+        rhs: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr,
+    ) -> Self;
+    /// `Std.Tactic.BVDecide.BVExpr.un`
+    fn un(
+        w: lean_obj::Nat,
+        op: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVUnOp,
+        operand: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr,
+    ) -> Self;
+    /// `Std.Tactic.BVDecide.BVExpr.append`
+    fn append(
+        l: lean_obj::Nat,
+        r: lean_obj::Nat,
+        w: lean_obj::Nat,
+        lhs: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr,
+        rhs: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr,
+    ) -> Self;
+    /// `Std.Tactic.BVDecide.BVExpr.replicate`
+    fn replicate(
+        w: lean_obj::Nat,
+        w_prime: lean_obj::Nat,
+        n: lean_obj::Nat,
+        expr: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr,
+    ) -> Self;
+    /// `Std.Tactic.BVDecide.BVExpr.shiftLeft`
+    fn shift_left(
+        m: lean_obj::Nat,
+        n: lean_obj::Nat,
+        lhs: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr,
+        rhs: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr,
+    ) -> Self;
+    /// `Std.Tactic.BVDecide.BVExpr.shiftRight`
+    fn shift_right(
+        m: lean_obj::Nat,
+        n: lean_obj::Nat,
+        lhs: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr,
+        rhs: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr,
+    ) -> Self;
+    /// `Std.Tactic.BVDecide.BVExpr.arithShiftRight`
+    fn arith_shift_right(
+        m: lean_obj::Nat,
+        n: lean_obj::Nat,
+        lhs: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr,
+        rhs: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr,
+    ) -> Self;
     fn hash_code(&self) -> u64;
 }
 
 impl BVExprApi for BVExpr {
+    fn var(w: lean_obj::Nat, idx: lean_obj::Nat) -> Self {
+        lean_obj::Lean::from_obj(
+            lean_glue::overrides::l_Std_Tactic_BVDecide_BVExpr_var___override(
+                lean_obj::Value::into_obj(w),
+                lean_obj::Value::into_obj(idx),
+            ),
+        )
+    }
+    fn r#const(w: lean_obj::Nat, val: crate::init::prelude::BitVec) -> Self {
+        lean_obj::Lean::from_obj(
+            lean_glue::overrides::l_Std_Tactic_BVDecide_BVExpr_const___override(
+                lean_obj::Value::into_obj(w),
+                lean_obj::Value::into_obj(val),
+            ),
+        )
+    }
+    fn extract(
+        w: lean_obj::Nat,
+        start: lean_obj::Nat,
+        len: lean_obj::Nat,
+        expr: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr,
+    ) -> Self {
+        lean_obj::Lean::from_obj(
+            lean_glue::overrides::l_Std_Tactic_BVDecide_BVExpr_extract___override(
+                lean_obj::Value::into_obj(w),
+                lean_obj::Value::into_obj(start),
+                lean_obj::Value::into_obj(len),
+                lean_obj::Value::into_obj(expr),
+            ),
+        )
+    }
+    fn bin(
+        w: lean_obj::Nat,
+        lhs: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr,
+        op: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBinOp,
+        rhs: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr,
+    ) -> Self {
+        lean_obj::Lean::from_obj(
+            lean_glue::overrides::l_Std_Tactic_BVDecide_BVExpr_bin___override(
+                lean_obj::Value::into_obj(w),
+                lean_obj::Value::into_obj(lhs),
+                op as u8,
+                lean_obj::Value::into_obj(rhs),
+            ),
+        )
+    }
+    fn un(
+        w: lean_obj::Nat,
+        op: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVUnOp,
+        operand: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr,
+    ) -> Self {
+        lean_obj::Lean::from_obj(
+            lean_glue::overrides::l_Std_Tactic_BVDecide_BVExpr_un___override(
+                lean_obj::Value::into_obj(w),
+                lean_obj::Value::into_obj(op),
+                lean_obj::Value::into_obj(operand),
+            ),
+        )
+    }
+    fn append(
+        l: lean_obj::Nat,
+        r: lean_obj::Nat,
+        w: lean_obj::Nat,
+        lhs: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr,
+        rhs: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr,
+    ) -> Self {
+        lean_obj::Lean::from_obj(
+            lean_glue::overrides::l_Std_Tactic_BVDecide_BVExpr_append___override(
+                lean_obj::Value::into_obj(l),
+                lean_obj::Value::into_obj(r),
+                lean_obj::Value::into_obj(w),
+                lean_obj::Value::into_obj(lhs),
+                lean_obj::Value::into_obj(rhs),
+            ),
+        )
+    }
+    fn replicate(
+        w: lean_obj::Nat,
+        w_prime: lean_obj::Nat,
+        n: lean_obj::Nat,
+        expr: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr,
+    ) -> Self {
+        lean_obj::Lean::from_obj(
+            lean_glue::overrides::l_Std_Tactic_BVDecide_BVExpr_replicate___override(
+                lean_obj::Value::into_obj(w),
+                lean_obj::Value::into_obj(w_prime),
+                lean_obj::Value::into_obj(n),
+                lean_obj::Value::into_obj(expr),
+            ),
+        )
+    }
+    fn shift_left(
+        m: lean_obj::Nat,
+        n: lean_obj::Nat,
+        lhs: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr,
+        rhs: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr,
+    ) -> Self {
+        lean_obj::Lean::from_obj(
+            lean_glue::overrides::l_Std_Tactic_BVDecide_BVExpr_shiftLeft___override(
+                lean_obj::Value::into_obj(m),
+                lean_obj::Value::into_obj(n),
+                lean_obj::Value::into_obj(lhs),
+                lean_obj::Value::into_obj(rhs),
+            ),
+        )
+    }
+    fn shift_right(
+        m: lean_obj::Nat,
+        n: lean_obj::Nat,
+        lhs: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr,
+        rhs: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr,
+    ) -> Self {
+        lean_obj::Lean::from_obj(
+            lean_glue::overrides::l_Std_Tactic_BVDecide_BVExpr_shiftRight___override(
+                lean_obj::Value::into_obj(m),
+                lean_obj::Value::into_obj(n),
+                lean_obj::Value::into_obj(lhs),
+                lean_obj::Value::into_obj(rhs),
+            ),
+        )
+    }
+    fn arith_shift_right(
+        m: lean_obj::Nat,
+        n: lean_obj::Nat,
+        lhs: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr,
+        rhs: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr,
+    ) -> Self {
+        lean_obj::Lean::from_obj(
+            lean_glue::overrides::l_Std_Tactic_BVDecide_BVExpr_arithShiftRight___override(
+                lean_obj::Value::into_obj(m),
+                lean_obj::Value::into_obj(n),
+                lean_obj::Value::into_obj(lhs),
+                lean_obj::Value::into_obj(rhs),
+            ),
+        )
+    }
     fn hash_code(&self) -> u64 {
         let c = self.obj().ctor().expect("BVExpr: a constructor");
         c.u64(0)

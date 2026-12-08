@@ -81,10 +81,52 @@ pub type Level = lean_obj::Lean<kinds::Level>;
 
 /// Constructors of [`Level`].
 pub trait LevelApi: Sized {
+    /// `Lean.Level.zero`
+    fn zero() -> Self;
+    /// `Lean.Level.succ`
+    fn succ(a0: crate::lean::level::Level) -> Self;
+    /// `Lean.Level.max`
+    fn max(a0: crate::lean::level::Level, a1: crate::lean::level::Level) -> Self;
+    /// `Lean.Level.imax`
+    fn imax(a0: crate::lean::level::Level, a1: crate::lean::level::Level) -> Self;
+    /// `Lean.Level.param`
+    fn param(a0: crate::init::prelude::Name) -> Self;
+    /// `Lean.Level.mvar`
+    fn mvar(a0: crate::lean::level::LevelMVarId) -> Self;
     fn data(&self) -> u64;
 }
 
 impl LevelApi for Level {
+    fn zero() -> Self {
+        lean_obj::Lean::from_obj(lean_glue::overrides::l_Lean_Level_zero___override())
+    }
+    fn succ(a0: crate::lean::level::Level) -> Self {
+        lean_obj::Lean::from_obj(lean_glue::overrides::l_Lean_Level_succ___override(
+            lean_obj::Value::into_obj(a0),
+        ))
+    }
+    fn max(a0: crate::lean::level::Level, a1: crate::lean::level::Level) -> Self {
+        lean_obj::Lean::from_obj(lean_glue::overrides::l_Lean_Level_max___override(
+            lean_obj::Value::into_obj(a0),
+            lean_obj::Value::into_obj(a1),
+        ))
+    }
+    fn imax(a0: crate::lean::level::Level, a1: crate::lean::level::Level) -> Self {
+        lean_obj::Lean::from_obj(lean_glue::overrides::l_Lean_Level_imax___override(
+            lean_obj::Value::into_obj(a0),
+            lean_obj::Value::into_obj(a1),
+        ))
+    }
+    fn param(a0: crate::init::prelude::Name) -> Self {
+        lean_obj::Lean::from_obj(lean_glue::overrides::l_Lean_Level_param___override(
+            lean_obj::Value::into_obj(a0),
+        ))
+    }
+    fn mvar(a0: crate::lean::level::LevelMVarId) -> Self {
+        lean_obj::Lean::from_obj(lean_glue::overrides::l_Lean_Level_mvar___override(
+            lean_obj::Value::into_obj(a0),
+        ))
+    }
     fn data(&self) -> u64 {
         let c = self.obj().ctor().expect("Level: a constructor");
         c.u64(0)

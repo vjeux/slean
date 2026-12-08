@@ -2558,10 +2558,31 @@ pub type Name = lean_obj::Lean<kinds::Name>;
 
 /// Constructors of [`Name`].
 pub trait NameApi: Sized {
+    /// `Lean.Name.anonymous`
+    fn anonymous() -> Self;
+    /// `Lean.Name.str`
+    fn str(pre: crate::init::prelude::Name, str: lean_obj::LString) -> Self;
+    /// `Lean.Name.num`
+    fn num(pre: crate::init::prelude::Name, i: lean_obj::Nat) -> Self;
     fn hash(&self) -> u64;
 }
 
 impl NameApi for Name {
+    fn anonymous() -> Self {
+        lean_obj::Lean::from_obj(lean_glue::overrides::l_Lean_Name_anonymous___override())
+    }
+    fn str(pre: crate::init::prelude::Name, str: lean_obj::LString) -> Self {
+        lean_obj::Lean::from_obj(lean_glue::overrides::l_Lean_Name_str___override(
+            lean_obj::Value::into_obj(pre),
+            lean_obj::Value::into_obj(str),
+        ))
+    }
+    fn num(pre: crate::init::prelude::Name, i: lean_obj::Nat) -> Self {
+        lean_obj::Lean::from_obj(lean_glue::overrides::l_Lean_Name_num___override(
+            lean_obj::Value::into_obj(pre),
+            lean_obj::Value::into_obj(i),
+        ))
+    }
     fn hash(&self) -> u64 {
         let c = self.obj().ctor().expect("Name: a constructor");
         c.u64(0)

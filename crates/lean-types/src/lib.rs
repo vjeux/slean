@@ -14,6 +14,7 @@ pub mod exception;
 #[allow(clippy::all, non_camel_case_types, non_snake_case, unused_imports)]
 #[path = "gen/mod.rs"]
 pub mod generated;
+pub mod globals;
 pub mod monad;
 pub mod prelude;
 

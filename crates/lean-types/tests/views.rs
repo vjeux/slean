@@ -1,4 +1,4 @@
-//! Tests of the generated safe views (spec 026 once written): constructors take owned values and
+//! Tests of the generated safe views: constructors take owned values and
 //! read back through checked views; a wrong shape panics instead of reading out of bounds.
 
 use lean_obj::{LArray, LString, Lean, Nat, Obj, Value};

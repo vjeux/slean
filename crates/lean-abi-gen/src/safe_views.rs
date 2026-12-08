@@ -489,11 +489,9 @@ impl TypeDb {
         // The API: constructor, getters, updates.
         let mut decls = String::new();
         let mut impls = String::new();
-        if c.override_sym.is_none() {
-            let (d, i) = ctor_fn("mk", c, g);
-            decls.push_str(&d);
-            impls.push_str(&i);
-        }
+        let (d, i) = ctor_fn("mk", c, g);
+        decls.push_str(&d);
+        impls.push_str(&i);
         for f in &c.fields {
             let Some(r) = read(&f.ty, &f.place, c.num_objs, g) else {
                 continue;
@@ -645,9 +643,6 @@ impl TypeDb {
         let mut decls = String::new();
         let mut impls = String::new();
         for c in ctors {
-            if c.override_sym.is_some() {
-                continue;
-            }
             let (d, i) = ctor_fn(&c.ident, c, g);
             decls.push_str(&d);
             impls.push_str(&i);
@@ -691,7 +686,23 @@ fn ctor_fn(name: &str, c: &CtorView, g: &[u32]) -> (String, String) {
         c.lean_name,
         params.join(", ")
     );
-    let body = if c.num_objs == 0 && c.scalar_sz == 0 {
+    let body = if let Some(sym) = &c.override_sym {
+        // A computed-field type: Lean's `<ctor>._override` computes the cached data (glue).
+        let args: Vec<String> = c
+            .fields
+            .iter()
+            .filter(|f| !matches!(f.place, Field::Erased | Field::Void))
+            .map(|f| match &f.ty {
+                RustTy::Enum { repr, .. } => format!("{} as {}", f.ident, repr.rust()),
+                t if is_scalar(t) => f.ident.clone(),
+                _ => format!("lean_obj::Value::into_obj({})", f.ident),
+            })
+            .collect();
+        format!(
+            "lean_obj::Lean::from_obj(lean_glue::overrides::{sym}({}))",
+            args.join(", ")
+        )
+    } else if c.num_objs == 0 && c.scalar_sz == 0 {
         format!("lean_obj::Lean::from_obj(lean_obj::Obj::boxed({}))", c.cidx)
     } else {
         let mut objs: Vec<(u32, String)> = c
@@ -798,5 +809,57 @@ fn computed_fty(place: &Field) -> Option<String> {
         Field::Scalar { .. } | Field::USize { .. } => Some(fty(&computed_ty(place), &[])),
         Field::Object { .. } => Some("&lean_obj::Obj".into()),
         _ => None,
+    }
+}
+
+/// The glue line of a computed-field constructor's `_override` (Obj-typed, for lean-glue).
+pub(crate) fn override_glue(c: &CtorView) -> Option<String> {
+    let sym = c.override_sym.as_ref()?;
+    let params: Vec<String> = c
+        .fields
+        .iter()
+        .filter(|f| !matches!(f.place, Field::Erased | Field::Void))
+        .map(|f| {
+            let t = match &f.ty {
+                RustTy::Bool => "bool".to_string(),
+                RustTy::Scalar(s) => s.rust().to_string(),
+                RustTy::Char => "u32".to_string(),
+                RustTy::Enum { repr, .. } => repr.rust().to_string(),
+                _ => "lean_obj::Obj".to_string(),
+            };
+            format!("{}: {t}", f.ident)
+        })
+        .collect();
+    Some(format!(
+        "    /// `{}._override`\n    pub fn {sym}({}) -> lean_obj::Obj = \"{sym}\";\n",
+        c.lean_name,
+        params.join(", ")
+    ))
+}
+
+impl TypeDb {
+    /// The glue lines of every computed-field constructor among the types `select` accepts.
+    pub fn override_glue_lines(&self, select: &dyn Fn(&str) -> bool) -> Vec<String> {
+        let mut out = Vec::new();
+        let mut names: Vec<String> = self.impure.keys().cloned().collect();
+        names.sort();
+        for name in names {
+            let Some(ind) = self.inductive(&format!("{name}._impl")) else {
+                continue;
+            };
+            let Some(logical) = self.inductive(&name) else {
+                continue;
+            };
+            if !select(&logical.module) {
+                continue;
+            }
+            let g = self.type_params(&logical);
+            for c in &ind.ctors {
+                if let Some(l) = override_glue(&self.ctor_view(&logical, c, &g)) {
+                    out.push(l);
+                }
+            }
+        }
+        out
     }
 }

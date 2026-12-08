@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 lean-obj = { path = "../lean-obj" }
+lean-glue = { path = "../lean-glue" }
 
 [dev-dependencies]
 slean-rt = { path = "../slean-rt", features = ["abi"] }
