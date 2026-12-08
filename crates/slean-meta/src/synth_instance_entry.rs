@@ -209,7 +209,6 @@ pub fn entry_points() -> Vec<*const ()> {
 // ---------------------------------------------------------------------------------------------
 // Ported entry points.
 
-use crate::basic::MetaM;
 use crate::synth_instance as si;
 use slean_core::core_m::into_result;
 use slean_core::views::{Expr, Obj, own};
@@ -238,7 +237,7 @@ macro_rules! meta_fn {
                 return lean();
             }
             let rust = move || {
-                let $m = unsafe { MetaM::new(ctx, st, cctx, cst) };
+                let $m = unsafe { crate::basic::meta_m(&ctx, &st, &cctx, &cst) };
                 into_result($body)
             };
             unsafe { slean_leanobj::crosscheck_m::monadic(MODULE, $name, &[st, cst], &[$($o),*], rust, lean) }

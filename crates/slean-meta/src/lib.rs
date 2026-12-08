@@ -27,6 +27,7 @@ pub mod mode;
 pub mod ptrmap;
 pub mod synth_instance;
 pub mod synth_instance_entry;
+pub mod term;
 
 /// Every C symbol slean-meta exports, for binaries to reference so the linker keeps them (Lean's
 /// compiled code, which calls them, comes later on the link line).
@@ -44,4 +45,12 @@ pub fn entry_points() -> &'static [*const ()] {
             Syms(v)
         })
         .0
+}
+
+/// The monad handles and their runtime operations, for `use slean_meta::prelude::*`.
+pub mod prelude {
+    pub use crate::basic::{MetaM, MetaOps, MetaResult, meta_m};
+    pub use crate::term::{TermM, TermOps, TermResult};
+    pub use slean_core::core_m::{CoreM, CoreOps, CoreResult};
+    pub use slean_core::trace::TraceM;
 }

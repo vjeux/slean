@@ -2,7 +2,7 @@
 //! and `withTraceNode`, with Lean's nesting: a node collects the traces its body adds, and the
 //! trace tree is restored whatever the body throws.
 
-use crate::core_m::{CoreM, CoreResult};
+use crate::core_m::{CoreM, CoreOps, CoreResult};
 use crate::exception::{Exception, ExceptionExt};
 use crate::message::{self, MessageData};
 use crate::views::{
@@ -50,7 +50,7 @@ pub fn get_nat(opts: &Options, name: O, default: usize) -> usize {
 
 /// What a traced monad adds to `CoreM`: its `addMessageContext`.
 pub trait TraceM: Copy {
-    fn core(&self) -> CoreM;
+    fn core(&self) -> CoreM<'_>;
     fn add_message_context(&self, msg: MessageData) -> CoreResult<MessageData>;
 }
 
@@ -65,8 +65,8 @@ pub fn with_context(
     MessageData::with_context(MessageDataContext::mk(env, mctx, lctx, opts), msg)
 }
 
-impl TraceM for CoreM {
-    fn core(&self) -> CoreM {
+impl TraceM for CoreM<'_> {
+    fn core(&self) -> CoreM<'_> {
         *self
     }
     /// `addMessageContextPartial`: the environment and options, empty contexts.
@@ -90,7 +90,7 @@ impl TraceM for CoreM {
 }
 
 /// `isTracingEnabledFor cls`.
-pub fn is_tracing_enabled_for(c: CoreM, cls: &Name) -> bool {
+pub fn is_tracing_enabled_for(c: CoreM<'_>, cls: &Name) -> bool {
     let opts = c.options();
     if !opts.has_trace() {
         return false;
@@ -98,12 +98,12 @@ pub fn is_tracing_enabled_for(c: CoreM, cls: &Name) -> bool {
     unsafe { lean_is_trace_class_enabled(opts.clone().into_raw(), cls.clone().into_raw()) != 0 }
 }
 
-fn traces(c: CoreM) -> PersistentArray<TraceElem> {
+fn traces(c: CoreM<'_>) -> PersistentArray<TraceElem> {
     c.state().trace_state().traces().clone()
 }
 
 fn modify_traces(
-    c: CoreM,
+    c: CoreM<'_>,
     f: impl FnOnce(PersistentArray<TraceElem>) -> PersistentArray<TraceElem>,
 ) {
     c.modify(|s| {
@@ -290,4 +290,23 @@ pub fn with_trace_node_prime<T, M: TraceM>(
         tag,
     )
     .map(|(v, _)| v)
+}
+
+impl TraceM for lean_abi::monad::MetaM<'_> {
+    fn core(&self) -> CoreM<'_> {
+        self.core
+    }
+
+    /// `addMessageContextFull`: environment, metavariable context, local context, options.
+    fn add_message_context(&self, msg: MessageData) -> CoreResult<MessageData> {
+        let st: lean_abi::lean::meta::basic::State =
+            unsafe { own(lean_st_ref_get(self.st.as_raw())) };
+        Ok(with_context(
+            self.core.env(),
+            st.mctx().clone(),
+            self.ctx.lctx().clone(),
+            self.core.options().clone(),
+            msg,
+        ))
+    }
 }

@@ -4,7 +4,7 @@
 //! order, its messages and its traces are Lean's.
 
 use crate::basic::*;
-use slean_core::core_m::CoreResult;
+use slean_core::core_m::{CoreOps, CoreResult};
 use slean_core::exception::{Exception, ExceptionExt};
 use slean_core::m;
 use slean_core::message::{self, MessageData, indent_expr};
@@ -767,8 +767,8 @@ fn try_resolve(
 // ---------------------------------------------------------------------------------------------
 // The resolution loop.
 
-struct Synth {
-    m: MetaM,
+struct Synth<'a> {
+    m: MetaM<'a>,
     max_result_size: usize,
     max_heartbeats: Nat,
     result: Option<Obj>,
@@ -777,7 +777,7 @@ struct Synth {
     table: HashMap<Key, TableEntry>,
 }
 
-impl Synth {
+impl Synth<'_> {
     /// `SynthInstance.checkSystem`.
     fn check_system(&self) -> MetaResult<()> {
         self.m.core.check_interrupted()?;
@@ -1447,22 +1447,6 @@ unsafe extern "C" {
 }
 
 slean_leanobj::static_name!(C_CACHE = "Meta.synthInstance.cache");
-
-impl MetaM {
-    /// The four context objects, each with a new reference (for a `___boxed` call).
-    fn owned_ctx(&self) -> [O; 4] {
-        let c = [self.ctx, self.st, self.core.ctx, self.core.st];
-        for o in c {
-            unsafe { lean_inc(o) };
-        }
-        c
-    }
-
-    /// Calls a compiled `MetaM` function's `___boxed` form (everything owned, then the world).
-    fn run_boxed(&self, f: impl FnOnce([O; 4]) -> O) -> MetaResult {
-        slean_core::core_m::result_of(unsafe { own(f(self.owned_ctx())) })
-    }
-}
 
 fn opt<T: Handle>(x: Option<T>) -> lean_abi::Option<T> {
     match x {
