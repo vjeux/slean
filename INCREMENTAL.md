@@ -1,6 +1,6 @@
 # Incremental compilation
 
-Status: **B0 draft for agreement** with the frontend, olean/db, kernel, runtime, IR and oracle tracks. Section 11 lists what each track is asked to provide; section 13 lists the open decisions.
+Status: **B0 draft for agreement** with the frontend, olean/db, kernel, runtime, IR and oracle tracks. Section 11 lists what each track is asked to provide; section 13 records the decisions taken.
 
 slean's build is an incremental compiler whose unit of work is a declaration, not a file:
 - Work is redone only when something it actually read changed.
@@ -73,6 +73,7 @@ Every read of shared state goes through a small set of **choke points**, each re
 | `IndexAll` | index, node path | Merkle hash of the node | a wildcard step that visits all children |
 | `Option` | option name | the value, or absent | `getRecordedOption` (exists since v4.36.0 for type classes), `Option.get` |
 | `Realized` | for-constant, name | the realized constants' hash | `realizeConst`, `realizeValue` |
+| `TcCache` | the query's cache key | hit or miss | lookups in the type class cache that persists across commands (`Environment.synthCache`), and in any other cache that outlives a command |
 | `Source` | file | the file's hash | `getFileMap`/input-string access outside the command's own text (module linters such as Mathlib's `longFile`) |
 | `Position` | file | the command's absolute start (line, column) | absolute positions that flow anywhere other than the relocated outputs of section 4 |
 | `FreshIdBase` | file | the name generator's counter at the command start | an `_uniq` number that reaches an output (an anonymous `?m.123` printed in a message) |
@@ -83,7 +84,7 @@ Every read of shared state goes through a small set of **choke points**, each re
 
 Precision comes from keyed reads; **completeness comes from the choke points**. `Environment` has a private constructor and every extension read goes through `EnvExtension.getState`, so a read that has no keyed accessor still records `Ext` (the whole extension) and is correct, only coarser. Following Lean's own `isRecordingDeps`, a read inside a frame that bypasses recording is a bug that panics in debug builds, and the oracle's edit replay (section 10) is the backstop.
 
-**Order is part of what is read.** The values stored at a trie node are kept in insertion order and the Merkle hash covers that order, so an `Index` read captures the order of the candidates the lookup saw. Reversing the tie order among equal-priority instances or simp lemmas breaks 86% of the files of a 794-file project; with order in the fingerprint, a cache entry is never reused where the order differs. Combined with the canonical tie-break rule of ARCHITECTURE.md (imported entries in a canonical module order independent of import statement order and of how the environment was assembled), the same lookup has the same fingerprint in every file and on every machine, which is what makes per-declaration results shareable.
+**Order is part of what is read.** The values stored at a trie node are kept in the order the environment presents them, which in Lean is the depth-first post-order of the importing file's own import list (`importModulesCore`), then local insertion order; slean-db reproduces that order per environment. The Merkle hash covers the order, so an `Index` read captures the order of the candidates the lookup saw: reversing the tie order among equal-priority instances or simp lemmas breaks 86% of the files of a 794-file project, and with order in the fingerprint a cache entry is never reused where the order differs. Correctness does not depend on which order rule Lean or slean uses; sharing does: two files reuse each other's results for a lookup when the candidates it saw come out in the same order, which holds whenever their modules keep the same relative order. A canonical order rule (a language-contract question for the coordinator, since it changes results compared with Lean) would make that hold everywhere.
 
 **Keys never contain process-local ids.** Names, not `ModuleIdx`; node paths as key sequences, not pointers; positions relative to the command.
 
@@ -99,7 +100,7 @@ Moving a declaration (editing the proof above it) must not invalidate it. Elabor
 - `declRangeExt` entries
 - labeled `sorry` tags (`Meta/Sorry.lean` `mkLabeledSorry` embeds line and column in a `Name` inside the term), rewritten in the output terms
 
-These sinks call position conversion through an unrecorded entry point. Every other use of `FileMap.toPosition`, `utf8PosToLspPos` or the input string records `Position` (or `Source`), so a query that really depends on its absolute position is keyed by it. A raw byte offset copied into a term without going through `FileMap` cannot be seen by the recorder; the oracle's shift test (section 10) looks for it.
+These sinks call position conversion through an unrecorded entry point. Relocation happens on the structured data, before rendering: rendered message text embeds `file:line:col`. Every other use of `FileMap.toPosition`, `utf8PosToLspPos` or the input string records `Position` (or `Source`), so a query that really depends on its absolute position is keyed by it. A raw byte offset copied into a term without going through `FileMap` cannot be seen by the recorder; the oracle's shift test (section 10) looks for it.
 
 Trailing whitespace and comments belong to the syntax of the preceding command. The `command` key hashes the syntax without trailing trivia (`unsetTrailing`, as Lean already does for the header); a query that inspects trivia (whitespace and command-start linters) records `Source`.
 
@@ -112,7 +113,7 @@ The output of a `command`, `statement` or `body` query is a **delta**:
 - extension entries added, per extension, in order, as olean entries (`α`): the same data `exportEntriesFn` and `toOLeanEntry` produce, so a delta is a fragment of an `.olean`
 - scope changes (namespace, `open`s, options, `variable`s, section stack, scoped-extension activations)
 - messages, info trees (optional), declaration ranges, all relocatable
-- the type class cache entries the query added, so that replay restores the warmth a clean build would have
+- the entries the query added to caches that outlive a command (the type class cache), so that replay restores exactly the cache state a clean build would have
 
 Replaying a cached command applies its delta to the environment: constants are added without re-checking, entries through `ofOLeanEntry` + `addEntry` (scoped extensions), `addEntryFn` (simple persistent extensions, where `α = β`), or an adapter. An extension that is modified but has no replay path makes its writers **non-replayable**: they are always re-elaborated (still correct). In a resident process, Lean's own `EnvExtension.replay?` (`ReplayFn`, used by `realizeConst`) replays in-memory changes for extensions that define it. The frontend publishes the list of extensions written by Lean and Mathlib with their replay status, and that list is where precision work goes.
 
@@ -120,9 +121,9 @@ A module's `.olean` parts are concatenations of its commands' public, server and
 
 ## 6. Fingerprints
 
-- 128-bit (BLAKE3 truncated, or XXH3-128; to be measured), over a canonical serialization: names as strings, levels and expressions structurally, no ids or pointers. Lake's 64-bit hashes are kept only where Lake compatibility needs them (section 9).
-- Constants: an `interface` hash (name, kind, universe parameters, type, and for exposed definitions the value and reducibility hints) and a `body` hash (the value). A theorem's body is only read by queries that look at proofs; proof irrelevance means dependents normally record only `interface`.
-- Terms: slean-term hash-conses every expression with a cached structural hash, so a fingerprint is a table lookup. Imported constants carry precomputed fingerprints in slean-db.
+- BLAKE3, truncated to 128 bits, for everything persisted or shared across machines, over a canonical serialization: names as strings, levels and expressions structurally, no ids or pointers. In-memory tables use fast non-cryptographic hashes. Lake's 64-bit hashes are kept only where Lake compatibility needs them (section 9).
+- Constants: an `interface` hash and a `body` hash. A body belongs to the interface exactly when the module system exports it (exposed definitions, abbreviations and reducible definitions, instances, and whatever else v4.36.0 exports); otherwise statement and body are split, as for theorems. Dependents normally record only `interface`. The kernel can unfold a theorem's value during definitional-equality checks (theorems have a value and opaque hints, so they unfold last but do unfold), so a check that unfolds a theorem records `body` for it; only such dependents see a proof edit.
+- Terms: slean-term hash-conses every expression with a cached 64-bit structural hash for its own tables. slean-db computes a 128-bit content hash for every imported term node at database build time (memoized per node, covering binder names, binder infos and metadata, which all change elaboration), and a generic structural hash of every olean object (tag, scalar bytes, child hashes), which gives every extension entry a canonical fingerprint without typed decoders. slean-build uses the same functions for local terms, memoized per term id.
 - Extensions: an order-sensitive rolling hash of the entries added, updated on write; imported entries contribute per-module hashes in canonical module order. Entries are hashed by their data and declaration names; closures inside entries (the values of `KeyedDeclsAttribute`) are identified by the declaration that defines them.
 - Discrimination trees: every node stores a Merkle hash of its ordered values and children, updated along the path on insert.
 - Outputs: the hash of the delta (positions relative).
@@ -130,8 +131,8 @@ A module's `.olean` parts are concatenations of its commands' public, server and
 ## 7. Determinism contract
 
 What a query does must be a function of its key and its recorded reads. Concretely:
-- **Tie order** is the canonical rule of ARCHITECTURE.md and is captured by `Index` fingerprints.
-- **Heartbeats.** `maxHeartbeats` counts allocations. A cache hit skips work, so without care a query near its limit could succeed or fail depending on what was cached before it (this already happens in Lean v4.36.0 with the persistent type class cache). slean charges a cache hit the heartbeats the cached computation recorded, so consumption is the same with a warm or a cold cache; clean and incremental builds then agree exactly. Longer term, limits move to logical steps (ARCHITECTURE.md). The oracle measures whether the hit charge changes any verdict compared with Lean.
+- **Tie order** is whatever the environment presents (Lean's import order today), and is captured by `Index` fingerprints.
+- **Heartbeats.** `maxHeartbeats` counts allocations, and in Lean v4.36.0 a hit in the type class cache that persists across commands is free, so how many heartbeats a command uses depends on what earlier commands put in that cache. Two invariants are fixed: slean's clean build gives the same verdicts as Lean v4.36.0, and an incremental build equals a clean build. So slean keeps Lean's semantics: a command's delta includes the cache entries it added, replay restores them, and every lookup in a cache that outlives a command is a recorded read (`TcCache`, hit or miss). A replayed command therefore saw exactly the cache state a clean build would give it. Heartbeat sub-budgets (Aesop's per-rule limits, for example) make this matter beyond the final verdict, which is why lookups are recorded rather than estimated. Charging hits their original cost would make cache state irrelevant, but it changes Lean's semantics; it is allowed only if the oracle shows zero verdict changes on Lean's tests, lean-bench, grh-compact and Mathlib. Longer term, limits move to logical steps (ARCHITECTURE.md).
 - **Positions and fresh ids:** section 4.
 - **I/O** is recorded (`IoFile`, `IoEnv`) or makes the query `Volatile`. `initialize` runs at import time, so its effects belong to the importing environment; `#eval` output is a message.
 - **Global mutable state:** writes to `IO.Ref`s that outlive the frame are recorded (`Global`) by the runtime; refs created inside the frame (`StateRefT` state) are free.
@@ -196,27 +197,27 @@ pub trait ReadSource { fn fingerprint(&self, read: &Read) -> Option<Fp>; }
 
 Lean code compiled by the frontend calls the same API through `@[extern "slean_rec_*"]` functions with C ABI, written as identity functions on a value the caller uses, so that the compiler cannot drop them.
 
-- **Frontend:**
+- **Build track (owner of this document):** the `slean_build::record` API and its `slean_rec_*` C functions; `lean-patches/` (a small patch set on Lean's `Environment.lean`, `EnvExtension.lean`, `ScopedEnvExtension.lean`, `KeyedDeclsAttribute.lean`, `Meta/DiscrTree.lean`, `ResolveName.lean`, options and `FileMap`); the inlining check; the extension replay inventory; the engine, the store and the scheduler.
+- **Frontend** (agreed):
   - frames around `command`, `statement`, `body`, `realize` and `lint`
-  - recording at the choke points of section 3 (a small patch set on Lean's `Environment.lean`, `EnvExtension.lean`, `ScopedEnvExtension.lean`, `KeyedDeclsAttribute.lean`, `Meta/DiscrTree.lean`, `ResolveName.lean`, `Options`, `FileMap`), then natively as those parts move to Rust
+  - linking the build track's patch set (section 13) at the choke points of section 3, then recording natively as those parts move to Rust
   - relocatable sinks (section 4)
-  - delta capture and replay (section 5), with the list of extensions and their replay status
-  - per-command entry points: elaborate command `i` given a scope and an environment, and the delta it produced
-- **Olean/db:**
-  - fingerprints for every imported constant (interface and body) and extension entry
-  - Merkle-hashed index nodes
-  - canonical module order for imported entries
-  - storage primitives for the store of section 8
+  - after F2, a per-command entry point over Lean's own `Elab.Command` functions: elaborate a command given a scope, an environment and its syntax, returning the delta (by diffing the environment: local constants, and per-extension entries via `exportEntriesFn`) and the messages
+  - delta replay (section 5); the build track writes the inventory of extensions and their replay status, from the frontend's runtime list of registered extensions
+- **Olean/db** (agreed):
+  - 128-bit fingerprints for every imported term node, constant (interface and body) and extension entry, computed at database build time
+  - Merkle-hashed index nodes, with values in the environment's own module order
+  - storage for section 8: a memory-mapped append-only blob file and an action-cache file (open addressing on 128-bit keys, values are short entry lists), one writer and many readers under a file lock, crash-safe appends; the build track owns the schema
   - `.olean` parts assembled from per-command deltas
-- **Kernel:**
-  - `Const` reads during checking (`Interface` for types, `Body` for every unfolding)
-  - check results as certificates keyed by the declaration's fingerprint
+- **Kernel** (agreed):
+  - `check` returns its read set: `Interface` for types, `Body` for every unfolding, including recursor, quotient and literal rules
+  - check results as certificates keyed by the declaration's fingerprint and its read set
   - deterministic resource accounting
 - **Runtime:**
   - the current frame propagated to spawned tasks
   - I/O primitives recording `IoFile`, `IoEnv` and `Volatile`
   - `IO.Ref` writes across frames recorded as `Global`
-  - heartbeats charged on cache hits (section 7)
+  - heartbeat counts identical to Lean's runtime, since verdicts at the limit depend on them
 - **IR:** `codegen` reads (`.ir.sig` and inlined bodies) and deterministic output.
 - **Oracle:** the harness of section 10.
 
@@ -224,13 +225,16 @@ Lean code compiled by the frontend calls the same API through `@[extern "slean_r
 
 `slean serve` (B4) is one process per workspace holding the engine, the imported images and all caches. The command line and CI talk to it over a local socket; editors talk to it through Lean's language server protocol (including Lean's extensions: `$/lean/fileProgress`, `$/lean/plainGoal`, `$/lean/rpc/*`, so the VS Code extension works unchanged). An edit invalidates the edited file's parse and the queries whose reads changed; queries are prioritized by the cursor's position and by the files open in editors, Salsa-style cancellation stops work whose inputs changed again. Info trees and interactive data are kept for open files and recomputed on demand otherwise.
 
-## 13. Open decisions
+## 13. Decisions
 
-1. **Where the hooks go during the faithful port:** a patch set on Lean's sources compiled by the frontend (proposed), or interception at the C level. Most choke points are Lean functions, not externs, so C-level interception cannot see them.
-2. **Heartbeat charging on cache hits** (section 7): it makes clean and incremental builds agree, but it differs from Lean v4.36.0 when a declaration is near its limit only thanks to the type class cache. Proposed: adopt it, and have the oracle report any verdict change on Mathlib.
-3. **Fingerprint function:** BLAKE3-128 or XXH3-128.
-4. **Statement/body split for definitions**, beyond the theorem split Lean already has.
-5. **Scope granularity:** v1 keys commands on the whole scope (an added `open` invalidates the commands after it in the section); v2 records name resolution results instead.
+Decided on Dec 7 2026:
+1. **Hooks** are a small, listed patch set on Lean's sources, compiled by the frontend's build as a variant: `cargo xtask lean-build --patches lean-patches/` applies them to a v4.36.0 checkout without committing (so the githash stays `611c117b` and Mathlib's cache still loads). The unpatched build stays the oracle baseline, and the patched one must give identical outputs. The build track writes and owns `lean-patches/` and the Rust `slean_rec_*` functions; the frontend owns the pipeline and links them in. (Most choke points are Lean functions, not externs, so C-level interception could not see them.)
+   - **Inlining caveat:** a choke point that the compiler inlines into its callers bypasses the hook, and Mathlib's `.ir` and C were compiled against unpatched Lean. Every choke point must therefore be a function v4.36.0 never inlines (no `@[inline]`, `@[always_inline]`, `@[macro_inline]` or `@[specialize]`, not an instance, larger than the small-function inlining threshold) and that every `.ir`, Mathlib's included, calls by name. This is checked mechanically with slean-ir over all `.ir` files before a hook is relied on; where it fails, the hook moves to a callee that is never inlined. The interpreter calls compiled Lean functions by symbol, so interpreted Mathlib code sees the patched versions.
+2. **Heartbeats** keep Lean's semantics (section 7): replayed deltas carry the cache entries their commands added, and cache lookups are recorded reads. Charging hits their original cost needs the oracle to show zero verdict changes first.
+3. **Fingerprints:** BLAKE3-128 for anything persisted or shared; fast non-cryptographic hashes for in-memory tables only.
+4. **Definitions** follow the module system's export rules exactly: a body is part of the interface if and only if the module system exports it; otherwise statement and body are split like theorems.
+5. **Scope:** v1 keys commands on the whole scope (an added `open` invalidates the commands after it in the section); v2 records name-resolution results instead, after B2 works.
+6. **Kernel:** `check` returns its read set (`Interface`, or `Body` on every delta unfolding, including theorems) instead of calling the recorder, so the kernel has no dependency on the build. Its resource budgets count deterministic steps and can only decline, never accept or reject. 128-bit fingerprints are computed by slean-build, memoized per term id; slean-term keeps its 64-bit node hashes.
 
 ## 14. Milestones
 
