@@ -29,3 +29,7 @@ lean-lib = ["abi"]
 # count operations on freed objects, double frees and writes after free (src/memcheck.rs; `cargo
 # xtask slean --memcheck`, which also compiles Lean's C with -DSLEAN_MEMCHECK).
 memcheck = ["abi"]
+# memcheck for an AddressSanitizer build (`cargo xtask slean --asan`): quarantined blocks are also
+# poisoned in ASan's shadow memory, so instrumented code reading or writing them is reported where it
+# happens.
+asan = ["memcheck"]

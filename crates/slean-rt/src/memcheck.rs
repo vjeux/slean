@@ -192,6 +192,8 @@ pub unsafe fn on_free(
         };
         let freed_at = config().sites.then(backtrace);
         poison(p, size);
+        #[cfg(feature = "asan")]
+        __asan_poison_memory_region(p, size);
         let mut q = QUARANTINE[shard(p as usize)].lock().unwrap();
         q.fifo.push_back(Entry {
             p: p as usize,
@@ -206,6 +208,8 @@ pub unsafe fn on_free(
                 break;
             };
             q.bytes -= e.size;
+            #[cfg(feature = "asan")]
+            __asan_unpoison_memory_region(e.p as *const u8, e.size);
             verify(&e);
             // the C library recycles memory without clearing it: a stale poison header in a block
             // it hands out again would read as a double free when that block is freed
@@ -224,6 +228,23 @@ unsafe fn poison(p: *mut u8, size: usize) {
         (*o).m_rc = POISON_RC;
         (*o).m_tag = POISON_TAG;
     }
+}
+
+/// With `asan`, AddressSanitizer's defaults: no leak report at exit, since Lean never frees its
+/// persistent objects (environment extension states, interned names) and leaves the rest to the
+/// process's exit.
+#[cfg(feature = "asan")]
+#[unsafe(no_mangle)]
+pub extern "C" fn __asan_default_options() -> *const c_char {
+    c"detect_leaks=0".as_ptr()
+}
+
+// With `asan`, quarantined blocks are also unaddressable in AddressSanitizer's shadow memory: poisoned
+// after [`poison`], made addressable again before they are checked and freed.
+#[cfg(feature = "asan")]
+unsafe extern "C" {
+    fn __asan_poison_memory_region(addr: *const u8, size: usize);
+    fn __asan_unpoison_memory_region(addr: *const u8, size: usize);
 }
 
 /// The poison of a block of `size` bytes, as [`poison`] writes it.
@@ -437,6 +458,7 @@ mod tests {
         }
     }
 
+    /// spec 010 FR6: reference counting a freed object aborts with a report naming it and its sites.
     #[test]
     fn inc_of_a_freed_object_aborts_with_a_report() {
         if in_child() {
@@ -462,6 +484,7 @@ mod tests {
         );
     }
 
+    /// spec 010 FR7: a double free aborts with a report.
     #[test]
     fn double_free_aborts_with_a_report() {
         if in_child() {
@@ -476,6 +499,7 @@ mod tests {
         assert!(err.contains("slean memcheck: double free"), "{err}");
     }
 
+    /// spec 010 FR8: a write after free is reported when the block leaves the quarantine.
     #[test]
     fn write_after_free_is_reported_when_the_block_leaves_the_quarantine() {
         if in_child() {
@@ -499,6 +523,7 @@ mod tests {
         assert!(err.contains("byte 8 changed"), "{err}");
     }
 
+    /// spec 010 FR9: live objects never trip the checks, and quarantined blocks come back.
     #[test]
     fn live_objects_pass_and_freed_blocks_are_reused_after_the_quarantine() {
         // a small quarantine: blocks come back to the allocator, and reference counting on live

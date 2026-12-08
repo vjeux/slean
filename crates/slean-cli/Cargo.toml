@@ -38,6 +38,9 @@ slean-runtime = ["dep:slean-rt", "slean-rt/lean-lib"]
 coverage = ["dep:slean-coverage"]
 # slean-rt's memory checking debug mode (`cargo xtask slean --memcheck`, slean-rt's src/memcheck.rs).
 memcheck = ["slean-runtime", "slean-rt/memcheck", "dep:slean-ir", "slean-ir/memcheck"]
+# memcheck with AddressSanitizer (`cargo xtask slean --asan`): quarantined blocks are poisoned in ASan's
+# shadow memory too.
+asan = ["memcheck", "slean-rt/asan"]
 
 [dev-dependencies]
 serde_json = "1"

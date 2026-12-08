@@ -50,10 +50,21 @@ const CFLAGS: &[&str] = &[
 const COVERAGE_CFLAG: &str = "-fsanitize-coverage=func,trace-pc-guard,pc-table";
 /// `--memcheck`: `lean.h`'s reference count operations check for freed objects (slean-rt's memcheck).
 const MEMCHECK_CFLAG: &str = "-DSLEAN_MEMCHECK";
+/// `--asan`: AddressSanitizer instrumentation, with memcheck (`lean.h`'s checks too).
+const ASAN_CFLAGS: &[&str] = &[
+    "-DSLEAN_MEMCHECK",
+    "-fsanitize=address",
+    "-fno-omit-frame-pointer",
+    // ODR indicators keep their global's original name, so the renamed originals of ported
+    // definitions would clash with the ports' own
+    "-fno-sanitize-address-use-odr-indicator",
+];
+/// The target an `--asan` build names explicitly.
+const ASAN_TARGET: &str = "x86_64-unknown-linux-gnu";
 
 pub const USAGE: &str =
     "  stdlib [--lean-build DIR] [--include DIR] [--out DIR] [--cc CC] [--ar AR] [--jobs N]
-         [--runtime lean|slean] [--coverage | --memcheck]
+         [--runtime lean|slean] [--coverage | --memcheck | --asan]
       Compile Lean's generated C for Init/Std/Lean/LeanExport/Lake, found in the lib/temp of
       a Lean stage-1 build directory (--lean-build, default target/lean4/build/release/stage1),
       against lean/lean.h in --include (default crates/slean-rt/include). Writes
@@ -70,6 +81,10 @@ pub const USAGE: &str =
       features: freed blocks poisoned and quarantined, reference count operations on freed objects,
       double frees and writes after free abort with a report) into target/memcheck and the
       toolchain target/slean-memcheck-toolchain.
+      --asan is --memcheck with AddressSanitizer: the C compiled with -fsanitize=address into
+      target/slean-asan, slean and lake with -Zsanitizer=address (stable rustc, RUSTC_BOOTSTRAP)
+      and slean-rt's `asan` feature (quarantined blocks poisoned in ASan's shadow memory) into
+      target/asan, and the toolchain target/slean-asan-toolchain.
   slean [stdlib flags] [--toolchain-base DIR]
       `stdlib`, then `cargo build --release -p slean-cli -p slean-lake` linked with its
       output, then a toolchain directory target/slean-toolchain (bin/lean = slean, bin/lake =
@@ -108,7 +123,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         "runtime",
     ];
     let args = Args::parse(args, &flags)?;
-    args.check(&[&flags[..], &["coverage", "memcheck"]].concat())?;
+    args.check(&[&flags[..], &["coverage", "memcheck", "asan"]].concat())?;
     compile(&args, &BTreeSet::new()).map(|_| ())
 }
 
@@ -125,12 +140,13 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         "runtime",
     ];
     let args = Args::parse(args, &flags)?;
-    args.check(&[&flags[..], &["coverage", "memcheck"]].concat())?;
+    args.check(&[&flags[..], &["coverage", "memcheck", "asan"]].concat())?;
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
     let coverage = args.has("coverage");
     let memcheck = args.has("memcheck");
-    if coverage && memcheck {
-        return Err("--coverage and --memcheck are separate builds".into());
+    let asan = args.has("asan");
+    if [coverage, memcheck, asan].iter().filter(|b| **b).count() > 1 {
+        return Err("--coverage, --memcheck and --asan are separate builds".into());
     }
     // The C symbols slean's Rust crates define replace Lean's C++ definitions.
     let features: &[&str] = if slean_runtime(&args)? {
@@ -138,8 +154,10 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     } else {
         &[]
     };
-    if (coverage || memcheck) && features.is_empty() {
-        return Err("--coverage and --memcheck need --runtime slean (their hooks are Rust)".into());
+    if (coverage || memcheck || asan) && features.is_empty() {
+        return Err(
+            "--coverage, --memcheck and --asan need --runtime slean (their hooks are Rust)".into(),
+        );
     }
     let rust_symbols = rust_defined_symbols(&cargo, !features.is_empty())?;
     let link_file = compile(&args, &rust_symbols)?;
@@ -150,6 +168,8 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         "target/coverage"
     } else if memcheck {
         "target/memcheck"
+    } else if asan {
+        "target/asan"
     } else {
         "target"
     });
@@ -157,21 +177,45 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         vec!["--features", "slean-runtime,coverage"]
     } else if memcheck {
         vec!["--features", "slean-runtime,memcheck"]
+    } else if asan {
+        // an explicit target keeps the sanitizer off build scripts and procedural macros
+        vec!["--features", "slean-runtime,asan", "--target", ASAN_TARGET]
     } else {
         features.to_vec()
+    };
+    // AddressSanitizer on stable rustc: an unstable flag, so RUSTC_BOOTSTRAP (only for --asan:
+    // setting RUSTFLAGS at all would replace the configuration's)
+    let sanitizer_env: Vec<(&str, String)> = if asan {
+        let flags = std::env::var("RUSTFLAGS").unwrap_or_default();
+        vec![
+            (
+                "RUSTFLAGS",
+                format!("{flags} -Zsanitizer=address").trim().to_string(),
+            ),
+            ("RUSTC_BOOTSTRAP", "1".to_string()),
+        ]
+    } else {
+        Vec::new()
+    };
+    // where cargo puts the binaries
+    let bin_dir = if asan {
+        target.join(ASAN_TARGET).join("release")
+    } else {
+        target.join("release")
     };
     let status = Command::new(&cargo)
         .current_dir(&root)
         .args(["build", "--release", "-p", "slean-cli"])
         .args(&features)
         .env("CARGO_TARGET_DIR", &target)
+        .envs(sanitizer_env.iter().map(|(k, v)| (*k, v.as_str())))
         .env("SLEAN_LINK_ARGS", &link_file)
         .status()
         .map_err(|e| e.to_string())?;
     if !status.success() {
         return Err("cargo build -p slean-cli failed".into());
     }
-    let slean = target.join("release/slean");
+    let slean = bin_dir.join("slean");
     eprintln!("slean: {}", slean.display());
     // slean's `lake`: Lake's code linked like `slean`'s (crates/slean-lake).
     let lake_link = link_file.with_file_name("lake-link-args.txt");
@@ -180,13 +224,14 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         .args(["build", "--release", "-p", "slean-lake"])
         .args(&features)
         .env("CARGO_TARGET_DIR", &target)
+        .envs(sanitizer_env.iter().map(|(k, v)| (*k, v.as_str())))
         .env("SLEAN_LAKE_LINK_ARGS", &lake_link)
         .status()
         .map_err(|e| e.to_string())?;
     if !status.success() {
         return Err("cargo build -p slean-lake failed".into());
     }
-    let lake = target.join("release/lake");
+    let lake = bin_dir.join("lake");
     eprintln!("lake: {}", lake.display());
     let base = match args.value("toolchain-base") {
         Some(d) => PathBuf::from(d),
@@ -196,6 +241,8 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         "target/slean-coverage-toolchain"
     } else if memcheck {
         "target/slean-memcheck-toolchain"
+    } else if asan {
+        "target/slean-asan-toolchain"
     } else {
         "target/slean-toolchain"
     });
@@ -300,6 +347,8 @@ fn out_dir(args: &Args) -> PathBuf {
             "target/slean-coverage"
         } else if args.has("memcheck") {
             "target/slean-memcheck"
+        } else if args.has("asan") {
+            "target/slean-asan"
         } else {
             "target/slean"
         })
@@ -473,6 +522,9 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     }
     if args.has("memcheck") {
         flags.push(MEMCHECK_CFLAG.to_string());
+    }
+    if args.has("asan") {
+        flags.extend(ASAN_CFLAGS.iter().map(|f| f.to_string()));
     }
     let stamp_path = out.join("obj/flags.txt");
     let stamp = format!("{cc}\n{}\n", flags.join("\n"));
