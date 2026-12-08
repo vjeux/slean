@@ -8,6 +8,9 @@
 #![forbid(unsafe_code)]
 
 pub mod error_utils;
+pub mod info_tree {
+    pub mod main;
+}
 pub mod rec_app_syntax;
 
 #[path = "gen/exports.rs"]

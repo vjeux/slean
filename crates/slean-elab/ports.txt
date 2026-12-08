@@ -7,3 +7,6 @@ Lean.mkRecAppWithSyntax = rec_app_syntax::mk_rec_app_with_syntax
 Lean.getRecAppSyntax? = rec_app_syntax::get_rec_app_syntax_entry
 Lean.MData.isRecApp = rec_app_syntax::mdata_is_rec_app
 Lean.hasRecAppSyntax = rec_app_syntax::has_rec_app_syntax
+Lean.Elab.realizeGlobalConstNoOverloadWithInfo = info_tree::main::realize_global_const_no_overload_with_info_entry
+Lean.Elab.realizeGlobalConstWithInfos = info_tree::main::realize_global_const_with_infos_entry
+Lean.Elab.realizeGlobalNameWithInfos = info_tree::main::realize_global_name_with_infos_entry

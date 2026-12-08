@@ -13,7 +13,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [];
+    globals [l___private_Lean_Elab_ErrorUtils_0__Lean_instHasOxfordStringsMessageData, l___private_Lean_Elab_ErrorUtils_0__Lean_instHasPluralDefaultsMessageData];
     scalar_globals [];
     port "_private.Lean.Elab.ErrorUtils.0.Nat.toOrdinal" = crate::error_utils::to_ordinal {
         fn l___private_Lean_Elab_ErrorUtils_0__Nat_toOrdinal(x0: lean_obj::Nat) -> lean_obj::LString;
@@ -26,6 +26,132 @@ lean_obj::export! {
         fn l___private_Lean_Elab_ErrorUtils_0__Nat_plural(x0: _ O, x1: &lean_types::lean::elab::error_utils::HasPluralDefaults<lean_obj::Obj>, x2: &lean_obj::Nat, x3: &lean_obj::Obj, x4: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l___private_Lean_Elab_ErrorUtils_0__Nat_plural___boxed;
         red_arg l___private_Lean_Elab_ErrorUtils_0__Nat_plural___redArg(x2 borrowed, x3 borrowed, x4 borrowed) boxed l___private_Lean_Elab_ErrorUtils_0__Nat_plural___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_elab_infotree_main = "Lean.Elab.InfoTree.Main";
+    initializers runtime_initialize_Lean_Elab_InfoTree_Main, meta_initialize_Lean_Elab_InfoTree_Main, initialize_Lean_Elab_InfoTree_Main;
+    imports [
+        Lean_Elab_InfoTree_Basic: runtime_initialize_Lean_Elab_InfoTree_Basic, initialize_Lean_Elab_InfoTree_Basic;
+        Lean_Meta_PPGoal: runtime_initialize_Lean_Meta_PPGoal, initialize_Lean_Meta_PPGoal;
+        Lean_ReservedNameAction: runtime_initialize_Lean_ReservedNameAction, initialize_Lean_ReservedNameAction;
+        Init_Data_Format_Macro: runtime_initialize_Init_Data_Format_Macro, initialize_Init_Data_Format_Macro;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_InfoTree_Basic, runtime_initialize_Lean_Meta_PPGoal, runtime_initialize_Lean_ReservedNameAction, runtime_initialize_Init_Data_Format_Macro] meta [];
+    forward [
+        l_Lean_Elab_ChoiceInfo_format(O, O) -> O; // Lean.Elab.ChoiceInfo.format def (Object, Object) : TObject
+        l_Lean_Elab_ChoiceResolutionInfo_format(O, O) -> O; // Lean.Elab.ChoiceResolutionInfo.format def (Object, Object) : TObject
+        l_Lean_Elab_CommandContextInfo_save(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.CommandContextInfo.save def (Erased, Object, Object, Object, Object, Object, Object, TObject) : TObject
+        l_Lean_Elab_CommandContextInfo_saveNoFileMap(O, O, O, O, O, O, O) -> O; // Lean.Elab.CommandContextInfo.saveNoFileMap def (Erased, Object, Object, Object, Object, Object, Object) : TObject
+        l_Lean_Elab_CommandContextInfo_saveNoFileMap___redArg(O, O, O, O, O, O) -> O; // Lean.Elab.CommandContextInfo.saveNoFileMap._redArg def (Object, Object, Object, Object, Object, Object) : TObject
+        l_Lean_Elab_CommandContextInfo_save___redArg(O, O, O, O, O, O, O) -> O; // Lean.Elab.CommandContextInfo.save._redArg def (Object, Object, Object, Object, Object, Object, TObject) : TObject
+        l_Lean_Elab_CommandInfo_format(O, O) -> O; // Lean.Elab.CommandInfo.format def (Object, Object, Void) : Object
+        l_Lean_Elab_CommandInfo_format___boxed(O, O, O) -> O; // Lean.Elab.CommandInfo.format (boxed)
+        l_Lean_Elab_CompletionInfo_format(O, O) -> O; // Lean.Elab.CompletionInfo.format def (Object, Object, Void) : Object
+        l_Lean_Elab_CompletionInfo_format___boxed(O, O, O) -> O; // Lean.Elab.CompletionInfo.format (boxed)
+        l_Lean_Elab_ContextInfo_ppGoals(O, O) -> O; // Lean.Elab.ContextInfo.ppGoals def (Object, TObject, Void) : Object
+        l_Lean_Elab_ContextInfo_ppGoals___boxed(O, O, O) -> O; // Lean.Elab.ContextInfo.ppGoals (boxed)
+        l_Lean_Elab_ContextInfo_ppSyntax(O, O, O) -> O; // Lean.Elab.ContextInfo.ppSyntax def (@& Object, Object, TObject, Void) : Object
+        l_Lean_Elab_ContextInfo_ppSyntax___boxed(O, O, O, O) -> O; // Lean.Elab.ContextInfo.ppSyntax (boxed)
+        l_Lean_Elab_ContextInfo_runCoreM(O, O, O) -> O; // Lean.Elab.ContextInfo.runCoreM def (Erased, Object, Object, Void) : Object
+        l_Lean_Elab_ContextInfo_runCoreM___boxed(O, O, O, O) -> O; // Lean.Elab.ContextInfo.runCoreM (boxed)
+        l_Lean_Elab_ContextInfo_runCoreM___redArg(O, O) -> O; // Lean.Elab.ContextInfo.runCoreM._redArg def (Object, Object, Void) : Object
+        l_Lean_Elab_ContextInfo_runCoreM___redArg___boxed(O, O, O) -> O; // Lean.Elab.ContextInfo.runCoreM._redArg (boxed)
+        l_Lean_Elab_ContextInfo_runMetaM(O, O, O, O) -> O; // Lean.Elab.ContextInfo.runMetaM def (Erased, Object, Object, Object, Void) : Object
+        l_Lean_Elab_ContextInfo_runMetaM___boxed(O, O, O, O, O) -> O; // Lean.Elab.ContextInfo.runMetaM (boxed)
+        l_Lean_Elab_ContextInfo_runMetaM___redArg(O, O, O) -> O; // Lean.Elab.ContextInfo.runMetaM._redArg def (Object, Object, Object, Void) : Object
+        l_Lean_Elab_ContextInfo_runMetaM___redArg___boxed(O, O, O, O) -> O; // Lean.Elab.ContextInfo.runMetaM._redArg (boxed)
+        l_Lean_Elab_ContextInfo_toPPContext(O, O) -> O; // Lean.Elab.ContextInfo.toPPContext def (@& Object, Object) : Object
+        l_Lean_Elab_ContextInfo_toPPContext___boxed(O, O) -> O; // Lean.Elab.ContextInfo.toPPContext (boxed)
+        l_Lean_Elab_CustomInfo_format(O) -> O; // Lean.Elab.CustomInfo.format def (Object) : TObject
+        l_Lean_Elab_DelabTermInfo_docString_x3f(O, O) -> O; // Lean.Elab.DelabTermInfo.docString? def (Object, Object, Void) : Object
+        l_Lean_Elab_DelabTermInfo_docString_x3f___boxed(O, O, O) -> O; // Lean.Elab.DelabTermInfo.docString? (boxed)
+        l_Lean_Elab_DelabTermInfo_format(O, O) -> O; // Lean.Elab.DelabTermInfo.format def (Object, Object, Void) : Object
+        l_Lean_Elab_DelabTermInfo_format___boxed(O, O, O) -> O; // Lean.Elab.DelabTermInfo.format (boxed)
+        l_Lean_Elab_DocElabInfo_format(O, O) -> O; // Lean.Elab.DocElabInfo.format def (Object, Object) : TObject
+        l_Lean_Elab_DocInfo_format(O, O) -> O; // Lean.Elab.DocInfo.format def (Object, Object) : TObject
+        l_Lean_Elab_ErrorNameInfo_format(O, O) -> O; // Lean.Elab.ErrorNameInfo.format def (Object, Object, Void) : Object
+        l_Lean_Elab_ErrorNameInfo_format___boxed(O, O, O) -> O; // Lean.Elab.ErrorNameInfo.format (boxed)
+        l_Lean_Elab_FVarAliasInfo_format(O) -> O; // Lean.Elab.FVarAliasInfo.format def (Object) : TObject
+        l_Lean_Elab_FieldInfo_format(O, O) -> O; // Lean.Elab.FieldInfo.format def (Object, Object, Void) : Object
+        l_Lean_Elab_FieldInfo_format___boxed(O, O, O) -> O; // Lean.Elab.FieldInfo.format (boxed)
+        l_Lean_Elab_FieldRedeclInfo_format(O, O) -> O; // Lean.Elab.FieldRedeclInfo.format def (Object, @& TObject) : TObject
+        l_Lean_Elab_FieldRedeclInfo_format___boxed(O, O) -> O; // Lean.Elab.FieldRedeclInfo.format (boxed)
+        l_Lean_Elab_InfoTree_format(O, O) -> O; // Lean.Elab.InfoTree.format def (Object, TObject, Void) : Object
+        l_Lean_Elab_InfoTree_format___boxed(O, O, O) -> O; // Lean.Elab.InfoTree.format (boxed)
+        l_Lean_Elab_Info_format(O, O) -> O; // Lean.Elab.Info.format def (Object, Object, Void) : Object
+        l_Lean_Elab_Info_format___boxed(O, O, O) -> O; // Lean.Elab.Info.format (boxed)
+        l_Lean_Elab_MacroExpansionInfo_format(O, O) -> O; // Lean.Elab.MacroExpansionInfo.format def (@& Object, Object, Void) : Object
+        l_Lean_Elab_MacroExpansionInfo_format___boxed(O, O, O) -> O; // Lean.Elab.MacroExpansionInfo.format (boxed)
+        l_Lean_Elab_OptionInfo_format(O, O) -> O; // Lean.Elab.OptionInfo.format def (Object, Object, Void) : Object
+        l_Lean_Elab_OptionInfo_format___boxed(O, O, O) -> O; // Lean.Elab.OptionInfo.format (boxed)
+        l_Lean_Elab_PartialContextInfo_format(O) -> O; // Lean.Elab.PartialContextInfo.format def (Object) : TObject
+        l_Lean_Elab_PartialTermInfo_format(O, O) -> O; // Lean.Elab.PartialTermInfo.format def (Object, Object) : TObject
+        l_Lean_Elab_TacticInfo_format(O, O) -> O; // Lean.Elab.TacticInfo.format def (Object, Object, Void) : Object
+        l_Lean_Elab_TacticInfo_format___boxed(O, O, O) -> O; // Lean.Elab.TacticInfo.format (boxed)
+        l_Lean_Elab_TermInfo_format(O, O) -> O; // Lean.Elab.TermInfo.format def (Object, Object, Void) : Object
+        l_Lean_Elab_TermInfo_format___boxed(O, O, O) -> O; // Lean.Elab.TermInfo.format (boxed)
+        l_Lean_Elab_TermInfo_runMetaM(O, O, O, O) -> O; // Lean.Elab.TermInfo.runMetaM def (Erased, Object, Object, Object, Void) : Object
+        l_Lean_Elab_TermInfo_runMetaM___boxed(O, O, O, O, O) -> O; // Lean.Elab.TermInfo.runMetaM (boxed)
+        l_Lean_Elab_TermInfo_runMetaM___redArg(O, O, O) -> O; // Lean.Elab.TermInfo.runMetaM._redArg def (Object, Object, Object, Void) : Object
+        l_Lean_Elab_TermInfo_runMetaM___redArg___boxed(O, O, O, O) -> O; // Lean.Elab.TermInfo.runMetaM._redArg (boxed)
+        l_Lean_Elab_UserWidgetInfo_format(O) -> O; // Lean.Elab.UserWidgetInfo.format def (Object) : TObject
+        l_Lean_Elab_addCompletionInfo(O, O, O, O) -> O; // Lean.Elab.addCompletionInfo def (Erased, Object, Object, Object) : TObject
+        l_Lean_Elab_addCompletionInfo___redArg(O, O, O) -> O; // Lean.Elab.addCompletionInfo._redArg def (Object, Object, Object) : TObject
+        l_Lean_Elab_addConstInfo(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.addConstInfo def (Erased, Object, Object, Object, Object, TObject, TObject, TObject) : TObject
+        l_Lean_Elab_addConstInfo___redArg(O, O, O, O, O, O, O) -> O; // Lean.Elab.addConstInfo._redArg def (Object, Object, Object, Object, TObject, TObject, TObject) : TObject
+        l_Lean_Elab_assignInfoHoleId(O, O, O, O, O) -> O; // Lean.Elab.assignInfoHoleId def (Erased, Object, Object, TObject, Object) : TObject
+        l_Lean_Elab_assignInfoHoleId___redArg(O, O, O, O) -> O; // Lean.Elab.assignInfoHoleId._redArg def (Object, Object, TObject, Object) : TObject
+        l_Lean_Elab_enableInfoTree(O, O, u8) -> O; // Lean.Elab.enableInfoTree def (Erased, Object, UInt8) : TObject
+        l_Lean_Elab_enableInfoTree___boxed(O, O, O) -> O; // Lean.Elab.enableInfoTree (boxed)
+        l_Lean_Elab_enableInfoTree___redArg(O, u8) -> O; // Lean.Elab.enableInfoTree._redArg def (Object, UInt8) : TObject
+        l_Lean_Elab_enableInfoTree___redArg___boxed(O, O) -> O; // Lean.Elab.enableInfoTree._redArg (boxed)
+        l_Lean_Elab_getInfoHoleIdAssignment_x3f(O, O, O, O) -> O; // Lean.Elab.getInfoHoleIdAssignment? def (Erased, Object, Object, TObject) : TObject
+        l_Lean_Elab_getInfoHoleIdAssignment_x3f___redArg(O, O, O) -> O; // Lean.Elab.getInfoHoleIdAssignment?._redArg def (Object, Object, TObject) : TObject
+        l_Lean_Elab_getInfoTrees(O, O, O) -> O; // Lean.Elab.getInfoTrees def (Erased, Object, Object) : TObject
+        l_Lean_Elab_getInfoTrees___redArg(O, O) -> O; // Lean.Elab.getInfoTrees._redArg def (Object, Object) : TObject
+        l_Lean_Elab_getResetInfoTrees(O, O, O) -> O; // Lean.Elab.getResetInfoTrees def (Erased, Object, Object) : TObject
+        l_Lean_Elab_getResetInfoTrees___redArg(O, O) -> O; // Lean.Elab.getResetInfoTrees._redArg def (Object, Object) : TObject
+        l_Lean_Elab_pushInfoLeaf(O, O, O, O) -> O; // Lean.Elab.pushInfoLeaf def (Erased, Object, Object, Object) : TObject
+        l_Lean_Elab_pushInfoLeaf___redArg(O, O, O) -> O; // Lean.Elab.pushInfoLeaf._redArg def (Object, Object, Object) : TObject
+        l_Lean_Elab_pushInfoTree(O, O, O, O) -> O; // Lean.Elab.pushInfoTree def (Erased, Object, Object, Object) : TObject
+        l_Lean_Elab_pushInfoTree___redArg(O, O, O) -> O; // Lean.Elab.pushInfoTree._redArg def (Object, Object, Object) : TObject
+        l_Lean_Elab_withEnableInfoTree(O, O, O, O, O, u8, O) -> O; // Lean.Elab.withEnableInfoTree def (Erased, Erased, Object, Object, TObject, UInt8, TObject) : TObject
+        l_Lean_Elab_withEnableInfoTree___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.withEnableInfoTree (boxed)
+        l_Lean_Elab_withEnableInfoTree___redArg(O, O, O, u8, O) -> O; // Lean.Elab.withEnableInfoTree._redArg def (Object, Object, TObject, UInt8, TObject) : TObject
+        l_Lean_Elab_withEnableInfoTree___redArg___boxed(O, O, O, O, O) -> O; // Lean.Elab.withEnableInfoTree._redArg (boxed)
+        l_Lean_Elab_withInfoContext(O, O, O, O, O, O, O) -> O; // Lean.Elab.withInfoContext def (Erased, Object, Object, Erased, TObject, TObject, TObject) : TObject
+        l_Lean_Elab_withInfoContext___redArg(O, O, O, O, O) -> O; // Lean.Elab.withInfoContext._redArg def (Object, Object, TObject, TObject, TObject) : TObject
+        l_Lean_Elab_withInfoContext_x27(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.withInfoContext' def (Erased, Object, Object, Erased, TObject, TObject, TObject, TObject) : TObject
+        l_Lean_Elab_withInfoContext_x27___redArg(O, O, O, O, O, O) -> O; // Lean.Elab.withInfoContext'._redArg def (Object, Object, TObject, TObject, TObject, TObject) : TObject
+        l_Lean_Elab_withInfoHole(O, O, O, O, O, O, O) -> O; // Lean.Elab.withInfoHole def (Erased, Erased, TObject, Object, Object, TObject, TObject) : TObject
+        l_Lean_Elab_withInfoHole___redArg(O, O, O, O, O) -> O; // Lean.Elab.withInfoHole._redArg def (TObject, Object, Object, TObject, TObject) : TObject
+        l_Lean_Elab_withInfoTreeContext(O, O, O, O, O, O, O) -> O; // Lean.Elab.withInfoTreeContext def (Erased, Object, Object, Erased, TObject, TObject, TObject) : TObject
+        l_Lean_Elab_withInfoTreeContext___redArg(O, O, O, O, O) -> O; // Lean.Elab.withInfoTreeContext._redArg def (Object, Object, TObject, TObject, TObject) : TObject
+        l_Lean_Elab_withMacroExpansionInfo(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.withMacroExpansionInfo def (Erased, Erased, TObject, Object, Object, TObject, TObject, TObject, TObject) : TObject
+        l_Lean_Elab_withMacroExpansionInfo___redArg(O, O, O, O, O, O, O) -> O; // Lean.Elab.withMacroExpansionInfo._redArg def (TObject, Object, Object, TObject, TObject, TObject, TObject) : TObject
+        l_Lean_Elab_withSaveAutoImplicitInfoContext(O, O, O, O, O, O, O) -> O; // Lean.Elab.withSaveAutoImplicitInfoContext def (Erased, Object, Object, Erased, TObject, TObject, TObject) : TObject
+        l_Lean_Elab_withSaveAutoImplicitInfoContext___redArg(O, O, O, O, O) -> O; // Lean.Elab.withSaveAutoImplicitInfoContext._redArg def (Object, Object, TObject, TObject, TObject) : TObject
+        l_Lean_Elab_withSaveInfoContext(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.withSaveInfoContext def (Erased, Object, Object, Erased, Object, TObject, Object, Object, Object, Object, TObject, TObject) : TObject
+        l_Lean_Elab_withSaveInfoContext___redArg(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.withSaveInfoContext._redArg def (Object, Object, Object, TObject, Object, Object, Object, Object, TObject, TObject) : TObject
+        l_Lean_Elab_withSaveParentDeclInfoContext(O, O, O, O, O, O, O) -> O; // Lean.Elab.withSaveParentDeclInfoContext def (Erased, Object, Object, Erased, TObject, TObject, TObject) : TObject
+        l_Lean_Elab_withSaveParentDeclInfoContext___redArg(O, O, O, O, O) -> O; // Lean.Elab.withSaveParentDeclInfoContext._redArg def (Object, Object, TObject, TObject, TObject) : TObject
+    ];
+    aliases [l_Lean_Elab_instToFormatCustomInfo];
+    globals [];
+    scalar_globals [];
+    port "Lean.Elab.realizeGlobalConstNoOverloadWithInfo" = crate::info_tree::main::realize_global_const_no_overload_with_info_entry {
+        fn l_Lean_Elab_realizeGlobalConstNoOverloadWithInfo(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: void) -> eio lean_types::init::prelude::Name via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Elab_realizeGlobalConstNoOverloadWithInfo___boxed;
+    }
+    port "Lean.Elab.realizeGlobalConstWithInfos" = crate::info_tree::main::realize_global_const_with_infos_entry {
+        fn l_Lean_Elab_realizeGlobalConstWithInfos(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: void) -> eio lean_types::List<lean_types::init::prelude::Name> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Elab_realizeGlobalConstWithInfos___boxed;
+    }
+    port "Lean.Elab.realizeGlobalNameWithInfos" = crate::info_tree::main::realize_global_name_with_infos_entry {
+        fn l_Lean_Elab_realizeGlobalNameWithInfos(x0: lean_types::init::prelude::Syntax, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: void) -> eio lean_types::List<lean_types::Prod<lean_types::init::prelude::Name, lean_types::List<lean_obj::LString>>> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Elab_realizeGlobalNameWithInfos___boxed;
     }
 }
 
@@ -60,5 +186,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_elab_errorutils, lean_elab_recappsyntax];
+    entry_points [lean_elab_errorutils, lean_elab_infotree_main, lean_elab_recappsyntax];
 }
