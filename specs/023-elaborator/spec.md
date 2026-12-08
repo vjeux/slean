@@ -35,7 +35,7 @@ Lean's elaborator (`src/Lean/Elab`, minus tactics and deriving), its info trees 
 
 ### DEC-1 — Pilot: Lean.Elab.InfoTree.Main
 
-The monad-generic pilot (InfoTree.Main) showed the shape: one Rust trait per Lean monad class (`InfoTreeM` for `MonadInfoTree`) implemented by the handles, `MonadFinally` as the action then the finalizer on its outcome, monadic exports checked with their state cells. It moves onto lean-types before landing (branch infotree-pilot: plain and check outcomes equal on Lean's tests, 10 state mismatches under the check still to fix). Dec 8, 2026.
+Monad-generic Lean code becomes one Rust trait per Lean monad class (`InfoTreeM` for `MonadInfoTree`), implemented by the monad handles; combinators take the `&mut` handle and closures over it, `MonadFinally` is the action then the finalizer on its outcome, and monadic exports are checked with their state cells. InfoTree.Main is the pilot. Dec 8, 2026.
 
 ## Open questions
 

@@ -21,7 +21,7 @@ Ten agents push to one branch. These gates keep `main` building and compatible, 
 - **FR9 — Regressions get tests.** *(review)* A bug fix MUST land with a test cited from a spec's Verification plan.
 - **FR10 — Specs are checked.** CI MUST run `cargo xtask spec-check`.
 - **FR11 — Heartbeat differences are reported (enforcement deferred).** The oracle MUST report, per file and in aggregate, the commands where slean charges more or less than the reference on reference-stable commands, and the share of exact commands. Until spec 001 FR5's heartbeat phase, these reports MUST NOT fail an item (spec 001 DEC-4). Commands that vary in the reference are compared with its observed range and reported. A test whose only difference from the reference is a heartbeat count MUST be listed in `crates/slean-oracle/data/deferred-heartbeat.txt` and reported as deferred, not failed; a listed test failing for another reason still fails.
-- **FR12 — Pushes are of committed work.** `cargo xtask pre-push` MUST refuse while any tracked file has uncommitted changes, staged or not, and MUST then build the rebased tree, so that a commit that took a pre-staged index along with it (Dec 8: a staged `git mv` rode along with an unrelated fix and broke main) is refused before it reaches main.
+- **FR12 — Pushes are of committed work.** `cargo xtask pre-push` MUST refuse while any tracked file has uncommitted changes, staged or not, and MUST then build the rebased tree, so that a commit that took a pre-staged index along with it is refused before it reaches main.
 
 ## Verification plan
 

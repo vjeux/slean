@@ -44,7 +44,7 @@ with the type's name.
 | FR5 | `structure_constructor_getters_and_updates`; `make_mut_copies_shared_objects` | unit |
 | FR6 | `review: lean-types builds with #![forbid(unsafe_code)]; the glue lint over lean-glue` | review |
 | FR7 | `review: generated computed-field constructors call lean_glue::overrides` | review |
-| FR8 | `review: abi-gen --safe emits a HashEq impl per type with derived instances (45 at a057d62); lean-types' hash_eq.rs follows Init/Prelude.lean, Lean/Level.lean and Lean/Expr.lean` | review |
+| FR8 | `review: abi-gen --safe emits a HashEq impl per type with derived instances; lean-types' hash_eq.rs follows Init/Prelude.lean, Lean/Level.lean and Lean/Expr.lean` | review |
 | FR9 | `review: cargo xtask abi-gen --safe then git status shows no change` | review |
 
 ## Decision log

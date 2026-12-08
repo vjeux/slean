@@ -35,4 +35,4 @@ A Rust panic inside slean is never silent. Unwinding cannot cross Lean's C frame
 
 ### DEC-1 — Abort with a report rather than unwind
 
-On Dec 8 a panic on Mathlib/Order/Basic.lean lost its message (`failed to initiate panic, error 5`). Unwinding through Lean's C frames is impossible, so the hook reports at the panic site and aborts; the few places that recover on purpose say so with `catching`. Dec 8, 2026.
+Unwinding through Lean's C frames is impossible (the runtime dies with `failed to initiate panic, error 5` and the message is lost), so the hook reports at the panic site and aborts; the few places that recover on purpose say so with `catching`. Dec 8, 2026.
