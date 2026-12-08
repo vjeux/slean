@@ -817,11 +817,14 @@ pub fn emit(
             };
             format!("{c}({})", xs.join(", "))
         }
-        Term::Ref(c) => match (local.get(c), calls.get(c)) {
-            (Some(l), _) => format!("{l}()"),
-            (None, Some(g)) if g.is_static => format!("{}.get().clone()", g.path),
-            (None, Some(f)) if f.borrowed.is_empty() => format!("{}()", f.path),
-            (None, Some(_)) => {
+        // A constant is read from its global, never recomputed: Lean computes each grammar once
+        // and shares it, and the export stores the generated value there (in initialization
+        // order), so a definition of this module is read back the same way.
+        Term::Ref(c) => match (calls.get(c), local.get(c)) {
+            (Some(g), _) if g.is_static => format!("{}.get().clone()", g.path),
+            (_, Some(l)) => format!("{l}()"),
+            (Some(f), None) if f.borrowed.is_empty() => format!("{}()", f.path),
+            (Some(_), None) => {
                 // a function as a value: a closure, which needs import!'s partial applications
                 missing.insert(format!("{c} (a function as a value)"));
                 format!("missing_{}()", c.replace('.', "_"))
@@ -1089,6 +1092,24 @@ mod tests {
             missing.into_iter().collect::<Vec<_>>(),
             ["Lean.Parser.Term.isIdent (a function as a value)"]
         );
+        // a definition of the module that has a global is read from it, not recomputed
+        calls.insert(
+            "Lean.Parser.Level.hole".to_string(),
+            Callee {
+                path: "lean_calls::lean::parser::level::HOLE".into(),
+                is_static: true,
+                borrowed: Vec::new(),
+            },
+        );
+        let mut missing = BTreeSet::new();
+        let e = emit(
+            &Term::Ref("Lean.Parser.Level.hole".into()),
+            &[],
+            &calls,
+            &local,
+            &mut missing,
+        );
+        assert_eq!(e, "lean_calls::lean::parser::level::HOLE.get().clone()");
     }
 
     /// spec 024 FR4: the generator reads lean-calls' signatures for borrowed parameters, and
