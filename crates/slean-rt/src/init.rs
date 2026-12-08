@@ -196,7 +196,33 @@ thread_local! {
 
 pub fn reset_heartbeat() {
     INTERRUPT_HEARTBEAT.with(|h| h.set(0));
+    if let Some(f) = kernel_reset_hook() {
+        // SAFETY: slean-kernel-lean's `void slean_kernel_reset_heartbeat(void)`.
+        unsafe { f() }
+    }
 }
+
+/// slean-kernel-lean's deterministic-timeout counter is reset wherever the task manager resets
+/// the heartbeat (lean-patches/0060's contract with Lean's runtime): its
+/// `slean_kernel_reset_heartbeat`, found once with `dlsym`, absent outside slean's binary.
+fn kernel_reset_hook() -> Option<unsafe extern "C" fn()> {
+    static HOOK: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    let f = *HOOK.get_or_init(|| {
+        // SAFETY: a lookup of a NUL-terminated name in the global scope.
+        unsafe {
+            libc::dlsym(libc::RTLD_DEFAULT, c"slean_kernel_reset_heartbeat".as_ptr()) as usize
+        }
+    });
+    // SAFETY: a non-null address of that function.
+    (f != 0).then(|| unsafe { std::mem::transmute::<usize, unsafe extern "C" fn()>(f) })
+}
+
+/// Tells slean-kernel-lean that this runtime calls `slean_kernel_reset_heartbeat` (it looks the
+/// marker up with `dlsym`; without it the kernel resets its counter on cancel-token changes).
+#[cfg(feature = "abi")]
+#[unsafe(no_mangle)]
+#[allow(non_upper_case_globals)]
+pub static slean_kernel_reset_heartbeat_hook: i32 = 1;
 
 pub fn inc_heartbeat() {
     INTERRUPT_HEARTBEAT.with(|h| h.set(h.get() + 1));
