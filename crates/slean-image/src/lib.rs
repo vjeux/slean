@@ -77,7 +77,14 @@ impl Digest {
 
     /// The structure of a Lean value: constructor tags, fields, scalar bytes, strings, arrays
     /// and numbers. Key material is plain data; any other object kind is an error.
+    ///
+    /// # Safety
+    /// `o` is a scalar or a valid Lean object (borrowed), and its graph is not mutated during the
+    /// call.
     pub unsafe fn object(&mut self, o: b_lean_obj_arg) -> Result<(), String> {
+        // SAFETY: `o` is valid (the caller's contract); fields are read below their object's
+        // `lean_ctor_num_objs`, and scalar, string and array bytes within the object's
+        // `lean_object_byte_size`, the layout the runtime allocated it with.
         unsafe {
             if lean_is_scalar(o) {
                 self.u64(1);
@@ -230,6 +237,10 @@ pub fn sorted_lib_ids(ids: impl Iterator<Item = String>) -> Vec<String> {
 
 /// The fingerprint of an import: everything `finalizeImport`'s result depends on (see the crate
 /// documentation). `regions` is the `Array CompactedRegion` of the imported modules' parts.
+///
+/// # Safety
+/// The objects are valid and borrowed, of the types `slean_import_image_load` declares
+/// (`Array Import`, `Options`, `Array Name`, `Array CompactedRegion`).
 pub unsafe fn import_fingerprint(
     imports: b_lean_obj_arg,
     opts: b_lean_obj_arg,
@@ -239,6 +250,8 @@ pub unsafe fn import_fingerprint(
     regions: b_lean_obj_arg,
     stage: Stage,
 ) -> Result<String, String> {
+    // SAFETY: the objects have the declared types (the caller's contract): a `CompactedRegion`'s
+    // field 0 is its file name, a `String` whose `lean_string_size` counts the trailing NUL.
     unsafe {
         let mut d = Digest::new();
         d.bytes(b"slean import image v2");
@@ -282,6 +295,9 @@ pub unsafe fn import_fingerprint(
 
 /// Appends the parts of an import key to `log` (`SLEAN_IMAGE_KEY_LOG`), one line each, to find
 /// what differs between two keys.
+///
+/// # Safety
+/// As [`import_fingerprint`].
 unsafe fn log_key_parts(
     log: &std::ffi::OsStr,
     key: &str,
@@ -291,6 +307,7 @@ unsafe fn log_key_parts(
     module_names: b_lean_obj_arg,
     regions: b_lean_obj_arg,
 ) {
+    // SAFETY: the objects have the declared types (the caller's contract).
     unsafe {
         let mut out = String::new();
         let pid = std::process::id();
@@ -352,6 +369,9 @@ pub struct Census {
 
 /// The symbol name of a code address (`dladdr`), or the address.
 fn code_name(f: *mut core::ffi::c_void) -> String {
+    // SAFETY: `dladdr` only reads the address and writes `info`; when it succeeds, its non-null
+    // `dli_sname` and `dli_fname` are NUL-terminated strings owned by the loader, alive while the
+    // object stays loaded (libraries are never unloaded here).
     unsafe {
         let mut info: libc::Dl_info = std::mem::zeroed();
         if libc::dladdr(f, &mut info) != 0 {
@@ -393,7 +413,15 @@ fn code_name(f: *mut core::ffi::c_void) -> String {
 }
 
 /// Counts the objects a snapshot of `root` would copy, without forcing or waiting for anything.
+///
+/// # Safety
+/// `root` is a valid Lean object (borrowed) whose graph is not mutated during the call, and
+/// `deps` describe regions mapped for the whole call.
 pub unsafe fn census(root: b_lean_obj_arg, deps: &[RegionView]) -> Census {
+    // SAFETY: every pointer pushed on `todo` is read from a valid object below its kind's count
+    // (constructor fields, array elements, closure arguments, a ref's value, a thunk's value or
+    // closure, a task's value), atomically where the runtime writes concurrently, so it is null
+    // (skipped), a scalar, or a valid object.
     unsafe {
         let mut c = Census::default();
         let mut deps = deps.to_vec();
@@ -584,7 +612,13 @@ fn append_dep_refs(bytes: &mut Vec<u8>) -> Result<(), String> {
 /// Points the image's references into the regions `moved` at where those regions are (their
 /// `begin`), through the relocation table at the end of the image bytes at `buffer`. `false` if
 /// the image has no valid table.
+///
+/// # Safety
+/// `buffer` points to `size` bytes that are writable and not otherwise referenced during the
+/// call (the image being loaded, before any object in it is handed out).
 unsafe fn fix_dep_refs(buffer: *mut u8, size: usize, moved: &[RegionView]) -> bool {
+    // SAFETY: `buffer[..size]` is ours (the caller's contract); the table's word indices are
+    // checked against `data_words`, so every write stays inside the data area before the table.
     unsafe {
         let bytes = std::slice::from_raw_parts(buffer, size);
         if size < DATA_OFFSET + 16 || &bytes[size - 8..] != RELOC_MAGIC {
@@ -619,12 +653,19 @@ unsafe fn fix_dep_refs(buffer: *mut u8, size: usize, moved: &[RegionView]) -> bo
 /// Snapshot `root` into the image file `path` (written to a temporary name and renamed into
 /// place), with `fingerprint` checked again on load. Objects of `deps` are referenced, not
 /// copied. Fails on objects that cannot be compacted (external objects).
+///
+/// # Safety
+/// `root` is a valid Lean object (borrowed) whose graph is not mutated during the call, and
+/// `deps` describe regions mapped for the whole call.
 pub unsafe fn save_image(
     path: &Path,
     fingerprint: &str,
     root: b_lean_obj_arg,
     deps: Vec<RegionView>,
 ) -> Result<(), String> {
+    // SAFETY: `pair` is a fresh two-field constructor that owns its fields (`root` retained for
+    // it) and is released once compacted; the compactor reads `root`'s graph, valid by the
+    // caller's contract.
     unsafe {
         let mut deps = deps;
         deps.sort_by_key(|d| d.begin);
@@ -671,20 +712,33 @@ pub unsafe fn save_image(
 /// Map the image file `path` back and return its root (owned; persistent objects), or `None`
 /// when the file does not exist, is not a valid image, or was saved under another fingerprint.
 /// The regions `deps` must stay loaded as long as the result is used.
+///
+/// # Safety
+/// As [`load_image_why`].
 pub unsafe fn load_image(
     path: &Path,
     fingerprint: &str,
     deps: Vec<RegionView>,
 ) -> Option<*mut lean_object> {
+    // SAFETY: the same contract.
     unsafe { load_image_why(path, fingerprint, deps).ok() }
 }
 
 /// [`load_image`], with why an image is not loaded.
+///
+/// # Safety
+/// `deps` describe the regions mapped now, and stay mapped as long as the result is used: the
+/// image's references into them are relocated to their `begin`.
 pub unsafe fn load_image_why(
     path: &Path,
     fingerprint: &str,
     deps: Vec<RegionView>,
 ) -> Result<*mut lean_object, String> {
+    // SAFETY: `read_file` maps or reads the image into a buffer that every failure path below
+    // releases; references into moved dependency regions are rewritten only through a validated
+    // relocation table (`fix_dep_refs`), before any object is read; the root's shape (constructor
+    // 0 with two fields, a `String` key) is checked before its fields are read; the image then
+    // stays mapped for the rest of the process, so the returned objects outlive the call.
     unsafe {
         let p = path.to_str().ok_or("image path is not UTF-8")?;
         if !path.exists() {
@@ -778,9 +832,13 @@ fn load_aot_libraries() {
 
 /// `importImageNativeInits : IO Bool` (lean-patches/0040): whether an image hit runs every
 /// module's native initializer.
+///
+/// # Safety
+/// Called by compiled Lean (no arguments).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn slean_import_image_native_inits() -> lean_obj_res {
     let b = NATIVE_LIBRARIES.load(std::sync::atomic::Ordering::Acquire);
+    // SAFETY: allocates a fresh `EST.Out` result through the runtime.
     unsafe { lean_io_result_mk_ok(lean_box(usize::from(b))) }
 }
 
@@ -858,6 +916,9 @@ fn max_bytes() -> u64 {
 /// (flags : UInt32) (moduleNames : @& Array Name) (regions : @& Array CompactedRegion) :
 /// IO (Option Environment)`: the environment of a previous identical import, mapped back from
 /// the cache, or `none`.
+///
+/// # Safety
+/// Called by compiled Lean with the declared argument types, the objects borrowed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn slean_import_image_load(
     imports: b_lean_obj_arg,
@@ -867,6 +928,8 @@ pub unsafe extern "C" fn slean_import_image_load(
     module_names: b_lean_obj_arg,
     regions: b_lean_obj_arg,
 ) -> lean_obj_res {
+    // SAFETY: compiled Lean calls this with the extern's declared types, the objects borrowed
+    // for the call; the dependency regions are the imported parts, mapped for the process.
     unsafe {
         let found = (|| {
             let dir = image_dir()?;
@@ -913,6 +976,9 @@ pub unsafe extern "C" fn slean_import_image_load(
 /// (flags : UInt32) (moduleNames : @& Array Name) (regions : @& Array CompactedRegion)
 /// (env : @& Environment) : IO Bool`: snapshot `env` for later identical imports; `false` when
 /// images are disabled or `env` cannot be snapshotted.
+///
+/// # Safety
+/// Called by compiled Lean with the declared argument types, the objects borrowed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn slean_import_image_save(
     imports: b_lean_obj_arg,
@@ -923,6 +989,8 @@ pub unsafe extern "C" fn slean_import_image_save(
     regions: b_lean_obj_arg,
     env: b_lean_obj_arg,
 ) -> lean_obj_res {
+    // SAFETY: compiled Lean calls this with the extern's declared types, the objects borrowed
+    // for the call (`env` is not mutated while it is snapshotted: the caller holds it).
     unsafe {
         let saved = (|| {
             let dir = image_dir()?;

@@ -578,6 +578,7 @@ pub fn shares_blocks(dir: &Path) -> bool {
         std::fs::write(&src, [0u8; 4096])?;
         let s = std::fs::File::open(&src)?;
         let d = std::fs::File::create(&dst)?;
+        // SAFETY: FICLONE takes two open file descriptors, both owned by this closure.
         Ok(unsafe { libc::ioctl(d.as_raw_fd(), FICLONE, s.as_raw_fd()) } == 0)
     })()
     .unwrap_or(false);
