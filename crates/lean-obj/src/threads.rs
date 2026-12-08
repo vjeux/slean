@@ -1,0 +1,204 @@
+//! [`Shared`] and [`Persistent`]: the only ways a Lean value crosses threads (SAFETY.md §3,
+//! spec 003 FR8). An [`Obj`] is not `Send`: its reference count may be a plain integer that
+//! only its own thread may touch.
+
+use crate::obj::{Obj, Value};
+use slean_rt::lean::{lean_is_persistent, lean_mark_mt, lean_object};
+use std::marker::PhantomData;
+
+/// A Lean value marked multi-threaded, so it can be sent to other threads and shared between
+/// them. [`Shared::new`] marks every object it reaches multi-threaded, as Lean does for a task's
+/// closure: from then on their reference counts are atomic. [`Shared::get`] borrows the value,
+/// and [`Shared::into_inner`] gives the thread holding it an ordinary owned value.
+///
+/// Lean values are immutable except through `make_mut`, which updates an object in place only
+/// when it is exclusive. A multi-threaded object is never exclusive, so `make_mut` copies it,
+/// and no thread can see another one's update.
+///
+/// An [`Obj`] or a typed handle can't be sent to another thread without it:
+///
+/// ```compile_fail
+/// let o = lean_obj::Obj::boxed(1);
+/// std::thread::spawn(move || drop(o));
+/// ```
+///
+/// ```ignore
+/// let s = lean_obj::Shared::new(lean_obj::LString::new("shared"));
+/// let t = s.clone();
+/// let n = std::thread::spawn(move || t.get().as_str().len()).join().unwrap();
+/// assert_eq!(n, 6);
+/// ```
+#[repr(transparent)]
+pub struct Shared<T: Value> {
+    v: T,
+}
+
+// SAFETY: after `Shared::new`, every object reachable from `v` is multi-threaded (atomic counts)
+// or persistent (counts never touched), so `Clone`, `Drop` and `into_inner` are sound on any
+// thread; borrowed reads only see immutable data, since in-place updates need an exclusive
+// object and a multi-threaded object is never exclusive.
+unsafe impl<T: Value> Send for Shared<T> {}
+// SAFETY: as for `Send`: `&Shared<T>` only allows reads and atomic retains.
+unsafe impl<T: Value> Sync for Shared<T> {}
+
+impl<T: Value> Shared<T> {
+    /// Marks the value's object graph multi-threaded (`lean_mark_mt`; nothing for a scalar, and
+    /// objects already multi-threaded or persistent are left as they are).
+    pub fn new(v: T) -> Shared<T> {
+        let o = v.as_obj();
+        if !o.is_scalar() {
+            // SAFETY: `o` is a valid object that `v` owns a reference to; marking its graph
+            // multi-threaded only changes how the counts are represented and updated, and every
+            // other handle on this thread keeps working through the atomic path.
+            unsafe { lean_mark_mt(o.as_raw()) }
+        }
+        Shared { v }
+    }
+
+    /// The value, borrowed.
+    pub fn get(&self) -> &T {
+        &self.v
+    }
+
+    /// The value, owned by the thread that holds this handle.
+    pub fn into_inner(self) -> T {
+        self.v
+    }
+}
+
+impl<T: Value> Clone for Shared<T> {
+    /// An atomic retain.
+    fn clone(&self) -> Self {
+        Shared { v: self.v.clone() }
+    }
+}
+
+/// A Lean value with reference count 0: an object from an .olean region or an image, a value
+/// marked persistent (such as a [`crate::LeanStatic`]), or a scalar. Such an object is never
+/// counted and never freed, so a `Persistent` is `Copy`, `Send` and `Sync` and costs nothing to
+/// share, for read-only parallel work such as kernel checking.
+///
+/// ```ignore
+/// let fresh = lean_obj::LString::new("fresh");
+/// assert!(lean_obj::Persistent::of(&fresh).is_none());
+/// let scalar = lean_obj::Obj::boxed(7);
+/// let p = lean_obj::Persistent::of(&scalar).unwrap();
+/// assert_eq!(std::thread::spawn(move || p.get().unbox()).join().unwrap(), Some(7));
+/// ```
+#[repr(transparent)]
+pub struct Persistent<T: Value> {
+    ptr: *mut lean_object,
+    _t: PhantomData<fn() -> T>,
+}
+
+// SAFETY: the object (or scalar) is immutable and lives until the process exits: its count is 0,
+// so neither retains nor releases touch it, and `make_mut` on it copies.
+unsafe impl<T: Value> Send for Persistent<T> {}
+// SAFETY: as for `Send`: only reads.
+unsafe impl<T: Value> Sync for Persistent<T> {}
+
+impl<T: Value> Clone for Persistent<T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T: Value> Copy for Persistent<T> {}
+
+impl<T: Value> Persistent<T> {
+    /// `Some` when `v` is a scalar or a persistent object (count 0).
+    pub fn of(v: &T) -> Option<Persistent<T>> {
+        let o = v.as_obj();
+        // SAFETY: `o` is a valid object (checked not scalar), whose header is readable.
+        let persistent = o.is_scalar() || unsafe { lean_is_persistent(o.as_raw()) };
+        persistent.then(|| Persistent {
+            ptr: o.as_raw(),
+            _t: PhantomData,
+        })
+    }
+
+    /// The value, borrowed.
+    pub fn get(&self) -> &T {
+        // SAFETY: `T` is `repr(transparent)` over `Obj`, which is `repr(transparent)` over the
+        // pointer; borrowing it as an `Obj` takes no reference, and the object is never freed.
+        T::cast_ref(unsafe { &*(&self.ptr as *const *mut lean_object as *const Obj) })
+    }
+
+    /// An owned copy of the value: retaining a persistent object is free.
+    pub fn to_owned(&self) -> T {
+        self.get().clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::LString;
+
+    // Lean's `Init` is not linked into unit tests, and the runtime's panic path needs this symbol.
+    #[unsafe(no_mangle)]
+    extern "C" fn lean_io_eprintln(_s: *mut lean_object) -> *mut lean_object {
+        slean_rt::lean::lean_box(0)
+    }
+
+    /// spec 003 FR8: a shared value crosses threads with balanced counts: a thousand clones
+    /// dropped on eight threads leave one owner, which can still read and update it.
+    #[test]
+    fn shared_values_cross_threads_with_balanced_counts() {
+        let s = Shared::new(LString::new("crossing"));
+        let threads: Vec<_> = (0..8)
+            .map(|_| {
+                let clones: Vec<Shared<LString>> = (0..125).map(|_| s.clone()).collect();
+                std::thread::spawn(move || {
+                    for c in clones {
+                        assert_eq!(c.get().as_str(), "crossing");
+                    }
+                })
+            })
+            .collect();
+        for t in threads {
+            t.join().unwrap();
+        }
+        let o = s.into_inner().into_obj();
+        // the only reference left is ours: a multi-threaded object is never exclusive, but it
+        // is not shared either
+        assert!(!o.is_exclusive());
+        // SAFETY: reading the count of a valid object.
+        assert_eq!(
+            unsafe { slean_rt::lean::lean_internal_get_rc(o.as_raw()) },
+            -1
+        );
+    }
+
+    /// spec 003 FR8: updating a shared value copies it, so other threads never see the update.
+    #[test]
+    fn make_mut_on_a_shared_value_copies() {
+        let pair = Obj::new_ctor(0, [Obj::boxed(1), Obj::boxed(2)], 0).finish();
+        let s = Shared::new(pair);
+        let mut mine = s.clone().into_inner();
+        let before = mine.addr();
+        mine.make_mut().unwrap().set(0, Obj::boxed(3));
+        assert_ne!(
+            mine.addr(),
+            before,
+            "a multi-threaded object is copied, never updated"
+        );
+        assert_eq!(s.get().ctor().unwrap().field(0).unbox(), Some(1));
+    }
+
+    /// spec 003 FR8: only persistent objects and scalars are `Persistent`.
+    #[test]
+    fn persistent_holds_only_count_zero_objects() {
+        let fresh = LString::new("fresh");
+        assert!(Persistent::of(&fresh).is_none());
+        let o = fresh.clone().into_obj();
+        // SAFETY: marking a valid object persistent (it is then never freed).
+        unsafe { slean_rt::lean::lean_mark_persistent(o.as_raw()) };
+        let p = Persistent::of(&fresh).expect("a persistent object");
+        let read = std::thread::spawn(move || p.to_owned().as_str().to_string())
+            .join()
+            .unwrap();
+        assert_eq!(read, "fresh");
+        assert!(Persistent::of(&Obj::boxed(3)).is_some());
+    }
+}

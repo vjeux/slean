@@ -39,9 +39,9 @@ slean works directly on Lean's reference-counted objects. Rust keeps that memory
 | FR5 | `a_wrong_shape_panics`; `out_of_range_fields_panic`; `out_of_range_scalars_panic`; `ctor_fields_and_scalars_are_checked` | unit |
 | FR6 | TODO: `compile_fail` doctest calling into Lean while a state guard is held | unit |
 | FR7 | TODO: `compile_fail` doctest capturing a handle in `Closure::from_fn` | unit |
-| FR8 | TODO: `compile_fail` doctest sending an `Obj` to a thread | unit |
+| FR8 | `Shared` (its `compile_fail` doctest sends an `Obj` to a thread); `shared_values_cross_threads_with_balanced_counts`; `make_mut_on_a_shared_value_copies`; `persistent_holds_only_count_zero_objects` | unit |
 | FR9 | `catching_lets_the_panic_unwind`; TODO: a test that a panic in an export aborts with its message | unit |
-| FR10 | TODO: `oracle lean-tests-smoke` on the debug-mode build | integration |
+| FR10 | `oracle lean-tests-smoke` (run with the toolchain of cargo xtask slean --memcheck, spec 010); `inc_of_a_freed_object_aborts_with_a_report`; `double_free_aborts_with_a_report` | integration, unit |
 | FR11 | TODO: lint against matching `Err(_)` on `Exception` | CI |
 
 ## Decision log
