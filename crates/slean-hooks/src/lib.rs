@@ -9,6 +9,10 @@
 //! be preloaded (`LD_PRELOAD`) to record what every command of a file reads: `SLEAN_HOOKS_LOG`
 //! names a file that receives one JSON line per command.
 //!
+//! SAFETY.md tier 1 by nature: this is an LD_PRELOAD recorder injected into the patched
+//! reference Lean, reading its objects through raw pointers; every `unsafe` block carries a
+//! `SAFETY:` comment, and no crate of slean's own binaries depends on it.
+//!
 //! Object layouts follow Lean v4.36.0's `src/include/lean/lean.h`; the constructor layouts of
 //! `Name`, `Option`, `ConstantInfo` and `Expr` follow `src/Init/Prelude.lean`,
 //! `src/Lean/Declaration.lean` and `src/Lean/Expr.lean`.
@@ -46,6 +50,7 @@ fn unbox(o: Obj) -> usize {
 /// # Safety
 /// `o` is a heap object.
 unsafe fn tag(o: Obj) -> u8 {
+    // SAFETY: `o` is a heap object (the caller's contract), whose header holds the tag.
     unsafe { (*o).tag }
 }
 
@@ -54,6 +59,7 @@ unsafe fn tag(o: Obj) -> u8 {
 /// # Safety
 /// `o` is a constructor object with more than `i` object fields.
 unsafe fn field(o: Obj, i: usize) -> Obj {
+    // SAFETY: the fields follow the 8-byte header, and `o` has more than `i` (the contract).
     unsafe { *(o as *const Obj).add(1 + i) }
 }
 
@@ -62,6 +68,8 @@ unsafe fn field(o: Obj, i: usize) -> Obj {
 /// # Safety
 /// `o` is a constructor object with such a scalar.
 unsafe fn scalar_u64(o: Obj, off: usize) -> u64 {
+    // SAFETY: the scalar area follows the object fields (`other` of them), and `o` has an
+    // 8-byte scalar at `off` there (the contract); it may be unaligned.
     unsafe {
         let num_objs = (*o).other as usize;
         std::ptr::read_unaligned((o as *const u8).add(8 + 8 * num_objs + off) as *const u64)
@@ -73,6 +81,8 @@ unsafe fn scalar_u64(o: Obj, off: usize) -> u64 {
 /// # Safety
 /// `o` is a string object.
 unsafe fn string<'a>(o: Obj) -> &'a str {
+    // SAFETY: `o` is a string object (the contract): its size (with the NUL) at offset 8, its
+    // UTF-8 bytes at 32, as lean.h lays them out; Lean strings are valid UTF-8.
     unsafe {
         let size = *((o as *const u8).add(8) as *const usize);
         let data = (o as *const u8).add(32);
@@ -86,6 +96,8 @@ unsafe fn string<'a>(o: Obj) -> &'a str {
 /// `o` is a `Name`.
 unsafe fn name_string(mut o: Obj) -> String {
     let mut parts = Vec::new();
+    // SAFETY: `o` is a `Name` (the contract): `str` (tag 1) and `num` (tag 2) constructors with
+    // the prefix as field 0 and a string or a number as field 1, down to `anonymous` (a scalar).
     unsafe {
         while !is_scalar(o) {
             match tag(o) {
@@ -113,6 +125,8 @@ unsafe fn name_string(mut o: Obj) -> String {
 /// # Safety
 /// `e` is an `Expr`.
 unsafe fn expr_hash(e: Obj) -> u64 {
+    // SAFETY: `e` is an `Expr` (the contract), whose constructors all start their scalars with
+    // the 8-byte `Expr.data`.
     unsafe { scalar_u64(e, 0) & 0xffff_ffff }
 }
 
@@ -126,6 +140,8 @@ const KINDS: [&str; 8] = [
 /// # Safety
 /// `ci` is a `ConstantInfo`.
 unsafe fn const_info_fps(ci: Obj) -> (u8, Fp, Fp) {
+    // SAFETY: `ci` is a `ConstantInfo` (the contract): each constructor's field 0 is its `*Val`,
+    // whose field 0 is the `ConstantVal` (name, level parameters, type).
     unsafe {
         let kind = tag(ci);
         let val = field(ci, 0);
@@ -207,6 +223,7 @@ unsafe fn record_const(what: &'static str, n: Obj, r: Obj, full: bool) {
     let x = unsafe { field(r, 0) };
     if !full {
         // `ConstantVal`: name, level parameters, type.
+        // SAFETY: `x` is the `ConstantVal` `findConstVal?` returned; field 2 is its type.
         let ty = unsafe { expr_hash(field(x, 2)) } as u128;
         let read = Read::Const {
             name: key,
@@ -220,6 +237,7 @@ unsafe fn record_const(what: &'static str, n: Obj, r: Obj, full: bool) {
         record::record(read, ty);
         return;
     }
+    // SAFETY: with `full`, `x` is the `ConstantInfo` `find?` returned.
     let (kind, iface, body) = unsafe { const_info_fps(x) };
     // Definitions' values are read by unfolding; theorems' proofs are irrelevant (section 3).
     let (part, fp) = match kind {
@@ -240,6 +258,7 @@ unsafe fn record_const(what: &'static str, n: Obj, r: Obj, full: bool) {
 /// # Safety
 /// Called by Lean with a borrowed `Name` and an owned `Option ConstantInfo`, which it returns.
 pub unsafe extern "C" fn rec_const_info(n: Obj, r: Obj) -> Obj {
+    // SAFETY: Lean passes a valid `Name` and `Option ConstantInfo` (the contract).
     unsafe { record_const("info", n, r, true) };
     r
 }
@@ -249,6 +268,7 @@ pub unsafe extern "C" fn rec_const_info(n: Obj, r: Obj) -> Obj {
 /// # Safety
 /// Called by Lean with a borrowed `Name` and an owned `Option ConstantVal`, which it returns.
 pub unsafe extern "C" fn rec_const_val(n: Obj, r: Obj) -> Obj {
+    // SAFETY: Lean passes a valid `Name` and `Option ConstantVal` (the contract).
     unsafe { record_const("val", n, r, false) };
     r
 }
@@ -489,6 +509,7 @@ pub unsafe extern "C" fn rec_ext_read(idx: Obj, name: Obj, s: Obj) -> Obj {
         return s;
     }
     if let Some(trace) = std::env::var_os("SLEAN_HOOKS_TRACE_EXT")
+        // SAFETY: Lean passes the extension's `Name` (the contract).
         && unsafe { name_string(name) } == trace.to_string_lossy()
     {
         // Who reads this extension whole: the native stack names the Lean functions.
@@ -609,6 +630,8 @@ unsafe fn hash_value(h: &mut blake3::Hasher, o: Obj, budget: &mut usize) -> Opti
         return None;
     }
     *budget -= 1;
+    // SAFETY: `o` is a heap Lean object (the contract; scalars returned above): its tag says
+    // its kind, and each arm reads only what lean.h lays out for that kind.
     unsafe {
         let t = tag(o);
         match t {
@@ -659,6 +682,7 @@ unsafe fn hash_value(h: &mut blake3::Hasher, o: Obj, budget: &mut usize) -> Opti
 /// `r` has the shape `kind` says.
 unsafe fn keyed_fp(kind: u8, r: Obj) -> Option<Fp> {
     let mut h = blake3::Hasher::new();
+    // SAFETY: `r` has the shape `kind` says (the contract), which each arm reads.
     unsafe {
         match kind {
             0 => {
@@ -724,6 +748,7 @@ pub unsafe extern "C" fn rec_keyed_end_expr(ext: Obj, key: Obj, kind: u8, r: Obj
         ids: HashMap::new(),
         budget: 1 << 20,
     };
+    // SAFETY: `key` is the borrowed `Expr` Lean passed (the contract).
     let key_fp = match unsafe { eh.expr(key) } {
         Some(()) => u128::from_le_bytes(eh.h.finalize().as_bytes()[..16].try_into().unwrap()),
         None => {
@@ -734,6 +759,7 @@ pub unsafe extern "C" fn rec_keyed_end_expr(ext: Obj, key: Obj, kind: u8, r: Obj
             return r;
         }
     };
+    // SAFETY: `r` is the result Lean passed, of the shape `kind` names (the contract).
     unsafe { finish_keyed(&entry, ext_name, key_fp, hex(key_fp), kind, r) };
     r
 }
@@ -766,6 +792,7 @@ pub unsafe extern "C" fn rec_keyed_end_value(ext: Obj, key: Obj, kind: u8, r: Ob
             return r;
         }
     };
+    // SAFETY: `r` is the result Lean passed, of the shape `kind` names (the contract).
     unsafe { finish_keyed(&entry, ext_name, key_fp, hex(key_fp), kind, r) };
     r
 }
@@ -808,6 +835,7 @@ unsafe fn finish_keyed(
     if record::is_recorded(&keyed) {
         return;
     }
+    // SAFETY: `r` has the shape `kind` says (the contract).
     match unsafe { keyed_fp(kind, r) } {
         Some(fp) => {
             note(keyed, || KeyInfo {
@@ -864,6 +892,8 @@ impl ExprHasher {
             self.h.update(b"z");
             return Some(());
         }
+        // SAFETY: `l` is a heap `Level` (the contract): `succ` has one field, `max`/`imax` two,
+        // `param`/`mvar` a name, as each arm reads.
         unsafe {
             match tag(l) {
                 0 => {
@@ -899,6 +929,8 @@ impl ExprHasher {
             return None;
         }
         self.budget -= 1;
+        // SAFETY: `e` is a heap `Expr` (the contract), whose constructor tag says which fields
+        // each arm reads.
         unsafe {
             match tag(e) {
                 0 => {
@@ -977,6 +1009,7 @@ pub unsafe extern "C" fn rec_ext_write(idx: Obj, name: Obj, exts: Obj) -> Obj {
         let i = ext_index(idx);
         learn_ext_name(i, name);
         if let Some(trace) = std::env::var_os("SLEAN_HOOKS_TRACE_WRITE")
+            // SAFETY: Lean passes the extension's `Name` (the contract).
             && unsafe { name_string(name) } == trace.to_string_lossy()
         {
             // Who writes this extension: the native stack names the Lean functions.
@@ -1013,6 +1046,8 @@ pub unsafe extern "C" fn rec_ext_write(idx: Obj, name: Obj, exts: Obj) -> Obj {
 /// # Safety
 /// `stx` is a `Syntax`.
 unsafe fn hash_syntax(h: &mut blake3::Hasher, stx: Obj) {
+    // SAFETY: `stx` is a `Syntax` (the contract): `missing` is a scalar, `node`, `atom` and
+    // `ident` carry the fields each arm reads.
     unsafe {
         if is_scalar(stx) {
             h.update(b"m");
@@ -1066,6 +1101,7 @@ pub unsafe extern "C" fn rec_command_begin(_pos: Obj, stx: Obj) -> Obj {
     flush_pending();
     WRITE_KINDS.with(|w| *w.borrow_mut() = WriteKinds::default());
     let mut h = blake3::Hasher::new();
+    // SAFETY: Lean passes the command's `Syntax` (the contract).
     unsafe { hash_syntax(&mut h, stx) };
     let fp = u128::from_le_bytes(h.finalize().as_bytes()[..16].try_into().unwrap());
     COMMANDS.with(|c| c.borrow_mut().push(fp));
@@ -1399,6 +1435,8 @@ mod tests {
 
         fn ctor(&mut self, tag: u8, objs: &[Obj], scalars: &[u64]) -> Obj {
             let p = self.alloc(1 + objs.len() + scalars.len());
+            // SAFETY: `p` points to a fresh zeroed allocation of exactly the header, the object
+            // fields and the scalars written here.
             unsafe {
                 let h = p as *mut LeanObject;
                 (*h).rc = 1;
@@ -1417,6 +1455,8 @@ mod tests {
         fn string(&mut self, s: &str) -> Obj {
             let words = 4 + s.len().div_ceil(8) + 1;
             let p = self.alloc(words);
+            // SAFETY: `p` points to a fresh zeroed allocation of `words` words: the header, the
+            // size, capacity and length words, then the bytes with room for the NUL.
             unsafe {
                 let h = p as *mut LeanObject;
                 (*h).rc = 1;
@@ -1444,8 +1484,10 @@ mod tests {
     fn decodes_names_and_hashes_syntax_without_positions() {
         let mut heap = Heap(Vec::new());
         let n = heap.name(&["Mathlib", "Order", "Basic"]);
+        // SAFETY (this test): the heap builds `Name`s and `Syntax` with lean.h's layouts.
         assert_eq!(unsafe { name_string(n) }, "Mathlib.Order.Basic");
         let num = heap.ctor(2, &[n, (7usize << 1 | 1) as Obj], &[0]);
+        // SAFETY: as above.
         assert_eq!(unsafe { name_string(num) }, "Mathlib.Order.Basic.7");
 
         // `Syntax.atom info "theorem"` with two different source infos hashes the same.
@@ -1454,6 +1496,7 @@ mod tests {
             let s = heap.string("theorem");
             let atom = heap.ctor(2, &[info, s], &[]);
             let mut h = blake3::Hasher::new();
+            // SAFETY: `atom` is a `Syntax.atom` built with lean.h's layout.
             unsafe { hash_syntax(&mut h, atom) };
             h.finalize()
         };
@@ -1461,6 +1504,7 @@ mod tests {
         let b = fp(&mut heap, 2000);
         assert_eq!(a, b);
         let mut h = blake3::Hasher::new();
+        // SAFETY: `Syntax.missing` is the scalar `lean_box(0)`.
         unsafe { hash_syntax(&mut h, 1 as Obj) };
         assert_ne!(a, h.finalize());
     }
