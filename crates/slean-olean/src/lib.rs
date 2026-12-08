@@ -16,6 +16,7 @@
 
 #![deny(unsafe_code)]
 
+pub mod archive;
 pub mod closure;
 pub mod decls;
 pub mod decode;

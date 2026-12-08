@@ -6,9 +6,12 @@
 //! addresses, every object is then walked and its pointers fixed.
 
 use crate::RegionView;
+use crate::archive::FileId;
 use crate::libs::loaded_libs;
 use slean_rt::lean::*;
+use std::collections::HashMap;
 use std::ffi::{CStr, CString};
+use std::sync::OnceLock;
 
 /// `olean_header`: 5-byte marker, version, flags, 33-byte Lean version, 40-byte githash, base
 /// address.
@@ -93,6 +96,14 @@ pub unsafe fn release(buffer: *mut u8, size: usize, is_mmap: bool) {
 /// # Safety
 /// `deps` must describe regions that stay loaded as long as the result is used.
 pub unsafe fn read_file(path: &str, deps: Vec<RegionView>) -> Result<Loaded, String> {
+    // An archived region maps from the directory's archive, without opening its file.
+    if let Some((archive, e)) = crate::archive::lookup(path)
+        && let Some(buffer) = archive.map(&e)
+        // SAFETY: the mapping holds the region's bytes.
+        && let Some(r) = unsafe { from_archive(path, buffer, &e, deps.clone()) }
+    {
+        return r;
+    }
     let cpath =
         CString::new(path).map_err(|_| format!("failed to open file '{path}': invalid path"))?;
     // SAFETY: a valid C string.
@@ -106,6 +117,10 @@ pub unsafe fn read_file(path: &str, deps: Vec<RegionView>) -> Result<Loaded, Str
     if unsafe { libc::fstat(fd.0, &mut st) } == -1 {
         return Err(format!("failed to stat file '{path}': {}", strerror()));
     }
+    identities()
+        .lock()
+        .unwrap()
+        .insert(path.to_owned(), FileId::of_stat(&st));
     let size = st.st_size as usize;
     let mut header = [0u8; HEADER_SIZE];
     let n = readn(fd.0, &mut header);
@@ -157,6 +172,73 @@ pub unsafe fn read_file(path: &str, deps: Vec<RegionView>) -> Result<Loaded, Str
             }
         }
     }
+    // SAFETY: the buffer holds the file's `size` bytes.
+    unsafe { finish(path, buffer, size, is_mmap, version, base_addr, deps) }
+}
+
+/// The identities of the region files read so far (from the `fstat` of the open file, or the
+/// `stat` that validated an archived region): the identity of the bytes this process mapped,
+/// which a heap image's key records.
+fn identities() -> &'static std::sync::Mutex<HashMap<String, FileId>> {
+    static I: OnceLock<std::sync::Mutex<HashMap<String, FileId>>> = OnceLock::new();
+    I.get_or_init(|| std::sync::Mutex::new(HashMap::new()))
+}
+
+/// The identity of the region file `path` when it was read, if it was.
+pub fn read_identity(path: &str) -> Option<FileId> {
+    identities().lock().unwrap().get(path).copied()
+}
+
+/// A region from an archive (see [`crate::archive`]), mapped at its base address: the header
+/// checks of a file, then the same processing. `None` when the mapped bytes are not the region
+/// the entry describes (the caller reads the file instead).
+unsafe fn from_archive(
+    path: &str,
+    buffer: *mut u8,
+    e: &crate::archive::Entry,
+    deps: Vec<RegionView>,
+) -> Option<Result<Loaded, String>> {
+    unsafe {
+        let size = e.size as usize;
+        let header = std::slice::from_raw_parts(buffer, size.min(HEADER_SIZE));
+        let ok = size >= HEADER_SIZE
+            && &header[..5] == b"olean"
+            && (header[5] == 2 || header[5] == 3)
+            && header[6] == crate::FLAGS
+            && u64::from_le_bytes(header[80..88].try_into().unwrap()) == e.base_addr;
+        if !ok {
+            libc::munmap(buffer as *mut libc::c_void, size);
+            return None;
+        }
+        identities()
+            .lock()
+            .unwrap()
+            .insert(path.to_owned(), e.source);
+        crate::archive::note_hit();
+        let version = header[5];
+        Some(finish(
+            path,
+            buffer,
+            size,
+            true,
+            version,
+            e.base_addr as usize,
+            deps,
+        ))
+    }
+}
+
+/// The processing common to a region read from its file and from an archive: the v3 closure
+/// and library tables, then the pointer fixup (`region_reader`).
+unsafe fn finish(
+    path: &str,
+    buffer: *mut u8,
+    size: usize,
+    is_mmap: bool,
+    version: u8,
+    base_addr: usize,
+    deps: Vec<RegionView>,
+) -> Result<Loaded, String> {
     let fail = |m: String| -> Result<Loaded, String> {
         // SAFETY: the buffer was set up above and nothing refers to it yet.
         unsafe { release(buffer, size, is_mmap) };

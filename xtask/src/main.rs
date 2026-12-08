@@ -44,6 +44,7 @@ fn usage() -> String {
         rt::USAGE,
         rt::BENCH_USAGE,
         rt::GEN_APPLY_USAGE,
+        rt::REGIONS_USAGE,
     ];
     format!(
         "usage: cargo xtask <task> [args]\n\ntasks:\n{}",
@@ -78,6 +79,7 @@ fn main() {
         Some("rt-tests") => rt::run(args),
         Some("rt-bench") => rt::bench(args),
         Some("gen-apply") => rt::gen_apply(args),
+        Some("regions-archive") => rt::regions_archive(args),
         Some(task) => Err(format!("unknown task: {task}\n\n{}", usage())),
     };
     if let Err(e) = result {

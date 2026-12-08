@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 slean-term = { path = "../slean-term" }
+libc = "0.2"
 memmap2 = "0.9"
 rustc-hash = "2"
 hashbrown = "0.17"

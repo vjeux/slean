@@ -438,3 +438,64 @@ fn errors_are_leans() {
     }
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// Regions read through a directory's region archive: mapped from the archive (counted by
+/// `archive::hits`), the same objects as from the files (they save back to the files' bytes), and
+/// a part whose file was rewritten is read from its file while its module's other parts still
+/// come from the archive.
+#[test]
+fn archived_regions_read_like_files() {
+    init();
+    let lib = lib_lean();
+    let dir = temp_dir("archive");
+    let out = temp_dir("archive-out");
+    let rel = "Init/Data/Array/Basic.olean";
+    let originals = parts(&lib.join(rel));
+    let copies: Vec<PathBuf> = originals
+        .iter()
+        .map(|f| dir.join(f.strip_prefix(&lib).unwrap()))
+        .collect();
+    std::fs::create_dir_all(copies[0].parent().unwrap()).unwrap();
+    for (o, c) in originals.iter().zip(&copies) {
+        std::fs::copy(o, c).unwrap();
+    }
+    let stats = slean_olean_abi::archive::build(&dir).unwrap();
+    assert_eq!(stats.regions, copies.len());
+    let module = module_name(&lib, &lib.join(rel));
+    // SAFETY: reads and saves Lean objects through the externs.
+    unsafe {
+        let before = slean_olean_abi::archive::hits();
+        let chain = read_chain(&copies);
+        assert_eq!(
+            slean_olean_abi::archive::hits() - before,
+            copies.len() as u64
+        );
+        let roots: Vec<_> = chain.iter().map(|c| c.0).collect();
+        let saved = save_chain(&module, &roots, &out);
+        for (f, s) in originals.iter().zip(&saved) {
+            assert!(std::fs::read(f).unwrap() == *s, "{} differs", f.display());
+        }
+        for (_, region) in chain.into_iter().rev() {
+            io_value(lean_compacted_region_free(region, lean_box(0))).unwrap();
+        }
+
+        // the main part rewritten in place: read from its file, the other parts still archived
+        std::fs::write(&copies[0], std::fs::read(&originals[0]).unwrap()).unwrap();
+        let before = slean_olean_abi::archive::hits();
+        let chain = read_chain(&copies);
+        assert_eq!(
+            slean_olean_abi::archive::hits() - before,
+            copies.len() as u64 - 1
+        );
+        let roots: Vec<_> = chain.iter().map(|c| c.0).collect();
+        let saved = save_chain(&module, &roots, &out);
+        for (f, s) in originals.iter().zip(&saved) {
+            assert!(std::fs::read(f).unwrap() == *s, "{} differs", f.display());
+        }
+        for (_, region) in chain.into_iter().rev() {
+            io_value(lean_compacted_region_free(region, lean_box(0))).unwrap();
+        }
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+    std::fs::remove_dir_all(&out).unwrap();
+}

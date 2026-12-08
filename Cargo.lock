@@ -923,6 +923,7 @@ name = "slean-olean"
 version = "0.0.0"
 dependencies = [
  "hashbrown 0.17.2",
+ "libc",
  "memmap2",
  "rayon",
  "rustc-hash",

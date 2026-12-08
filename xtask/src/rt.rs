@@ -734,6 +734,32 @@ pub const GEN_APPLY_USAGE: &str = "  gen-apply [--check]
       per closure arity like Lean's script/apply.lean); --check fails if it is out of date.
 ";
 
+pub const REGIONS_USAGE: &str = "  regions-archive DIR...
+      Write DIR/.slean-regions for each library directory DIR (e.g. each entry of LEAN_PATH):
+      the region files under it (.olean, .olean.server, .olean.private, .ir, .ir.sig), so that
+      importing maps each region from one file (slean_olean::archive).
+";
+
+/// `cargo xtask regions-archive DIR...`
+pub fn regions_archive(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let dirs: Vec<String> = args.collect();
+    if dirs.is_empty() {
+        return Err(format!("usage:\n{REGIONS_USAGE}"));
+    }
+    for d in dirs {
+        let t = std::time::Instant::now();
+        let s = slean_olean::archive::build(std::path::Path::new(&d))?;
+        println!(
+            "{d}: {} regions, {:.1} MB, {} skipped, in {:.2?}",
+            s.regions,
+            s.bytes as f64 / 1e6,
+            s.skipped,
+            t.elapsed()
+        );
+    }
+    Ok(())
+}
+
 /// The Rust source of `lean_apply_1` .. `lean_apply_16`, following the structure of the C++ that
 /// Lean's `script/apply.lean` generates (`src/runtime/apply.cpp`).
 fn apply_gen_source() -> String {
