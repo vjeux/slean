@@ -4,4 +4,6 @@
 lean_obj::global! {
     /// `Lean.interruptExceptionId` (an `InternalExceptionId`, represented by its index).
     pub static INTERRUPT_EXCEPTION_ID: lean_obj::Obj = "l_Lean_interruptExceptionId";
+    /// `Lean.LocalContext.empty`.
+    pub static LOCAL_CONTEXT_EMPTY: lean_obj::Obj = "l_Lean_LocalContext_empty";
 }

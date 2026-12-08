@@ -18,3 +18,9 @@ Lean.Meta.AbstractMVars
 Lean.Meta.SynthInstance
 Lean.Util.Profile
 Lean.Expr
+# Frontend: Lean.Elab.InfoTree.Main and Lean.Elab.ErrorUtils (safe ports)
+Lean.Elab.InfoTree.Basic
+Lean.Elab.InfoTree.Main
+Lean.ReservedNameAction
+Lean.Environment
+Lean.Data.PersistentArray
