@@ -13,8 +13,9 @@ pub const USAGE: &str =
       outputs. Lean v4.36.0 elaborates the tests ($LEAN_SYSROOT or `lean --print-prefix`).
       --no-native interprets everything but externs and initializers (prefer_native false).
       --jit compiles each test's own functions with Cranelift before running them.
-  ir-heartbeats --slean <slean binary> [--reference <release lean>] [--jobs N] [--runs N] [--timeout SECS] [--verbose] PATH...
-      Elaborate each Lean file under PATH command by command with slean-ir's interpreter and
+  ir-heartbeats --slean <slean binary> [--reference <release lean>] [--jobs N] [--runs N] [--timeout SECS] [--verbose] [PATH...]
+      Elaborate each Lean file under PATH (default: crates/slean-ir/tests/heartbeats, commands
+      that run the interpreter) command by command with slean-ir's interpreter and
       with Lean's C++ one (SLEAN_IR_CPP=1, same binary), and compare the heartbeats of every
       command (crates/slean-ir/tests/lean/HbDriver.lean): maxHeartbeats limits depend on them.
       Each mode runs N times (default 3); commands whose heartbeats vary between runs of one mode
@@ -372,6 +373,12 @@ pub fn heartbeats(mut args: impl Iterator<Item = String>) -> Result<(), String> 
             .join("../crates/slean-ir/tests/lean/HbDriver.lean"),
     )?;
     let mut files = Vec::new();
+    if paths.is_empty() {
+        // slean-ir's own suite of interpreter-heavy commands.
+        paths.push(
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../crates/slean-ir/tests/heartbeats"),
+        );
+    }
     for p in &paths {
         lean_files(&canon(p.clone())?, &mut files)?;
     }
