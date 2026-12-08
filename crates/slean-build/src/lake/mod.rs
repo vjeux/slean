@@ -2,6 +2,7 @@
 //! bit-for-bit compatible with Lake v4.36.0 (`src/lake` in the Lean repository).
 
 pub mod build;
+pub mod cli_args;
 pub mod config;
 pub mod hash;
 pub mod header;
