@@ -228,7 +228,8 @@ unsafe extern "C" fn id_fn(x: O) -> O {
 }
 
 /// `f ∘ g` applied to `x` (all owned).
-unsafe extern "C" fn comp_fn(f: O, g: O, x: O) -> O {
+/// `f ∘ g` applied: `g`, then `f`, fixed in that order (Lean's `andthenInfo._lam_0`/`_lam_1`).
+unsafe extern "C" fn comp_fn(g: O, f: O, x: O) -> O {
     unsafe { lean_apply_1(f, lean_apply_1(g, x)) }
 }
 
@@ -236,11 +237,12 @@ fn id_closure() -> Closure {
     closure(id_fn as *const (), 1, vec![])
 }
 
+/// `f ∘ g` as Lean's compiled infos build it: a closure fixing `g` first, then `f`.
 fn comp(f: &Closure, g: &Closure) -> Closure {
     closure(
         comp_fn as *const (),
         3,
-        vec![f.clone().into_raw(), g.clone().into_raw()],
+        vec![g.clone().into_raw(), f.clone().into_raw()],
     )
 }
 
@@ -621,7 +623,8 @@ pub fn set_lhs_prec(prec: Nat) -> Parser {
 unsafe extern "C" fn add_quot_depth_fn(delta: O, cc: O) -> O {
     unsafe {
         let cc = CacheableParserContext::from_raw(cc);
-        let d = lean_unbox(delta) as isize - 1; // `delta` is boxed `i + 1` (`i ∈ {-1, 1}`)
+        // `delta` is the `Int` `i` (boxed: `i ∈ {-1, 1}`), as Lean's `addQuotDepth._lam_0` fixes it
+        let d = lean_scalar_to_int64(delta) as isize;
         let q = cc.quot_depth().val() as isize + d;
         cc.with_quot_depth(nat(q.max(0) as usize)).into_raw()
     }
@@ -633,7 +636,7 @@ fn add_quot_depth(i: isize, p: Parser) -> Parser {
         closure(
             add_quot_depth_fn as *const (),
             2,
-            vec![lean_box((i + 1) as usize)],
+            vec![lean_box(i as usize)], // the small `Int` i, boxed as lean_int64_to_int does
         ),
         p,
     )
@@ -935,17 +938,18 @@ unsafe extern "C" fn recover_fn_c(p: O, recover: O, c: O, s: O) -> O {
     }
 }
 
-/// `recover'`'s handler wrapper `fun s => handler s |>.fn` (owned).
-unsafe extern "C" fn recover_handler_fn(handler: O, rc: O) -> O {
+/// `recover'`'s handler wrapper `fun s => (handler s).fn` as Lean's `recover'._lam_0` (arity 4:
+/// `handler`, the recovery context, then the parser context and state; owned).
+unsafe extern "C" fn recover_handler_fn(handler: O, rc: O, c: O, s: O) -> O {
     unsafe {
         let p = Parser::from_raw(lean_apply_1(handler, rc));
-        p.r#fn().clone().into_raw()
+        lean_apply_2(p.r#fn().clone().into_raw(), c, s)
     }
 }
 
 /// `recover' parser handler`.
 pub fn recover_prime(parser: &Parser, handler: Closure) -> Parser {
-    let h = closure(recover_handler_fn as *const (), 2, vec![handler.into_raw()]);
+    let h = closure(recover_handler_fn as *const (), 4, vec![handler.into_raw()]);
     Parser::mk(
         parser.info().clone(),
         parser_fn(
@@ -1624,16 +1628,12 @@ unsafe extern "C" fn ch_eq(ch: O, d: O) -> O {
 }
 
 /// `chFn ch trailingWs` as a `ParserFn`.
+/// `chFn c trailingWs` as a `ParserFn`: Lean's closure over `chFn`'s boxed form (which builds the
+/// predicate and the message on each call), with both fixed, boxed.
 pub fn ch_fn_of(ch: u32, trailing_ws: bool) -> Closure {
-    let msg = format!("'{}'", char::from_u32(ch).unwrap_or('A'));
-    let pred = closure(ch_eq as *const (), 2, vec![lean_box(ch as usize)]);
-    let sat = parser_fn(
-        satisfy_fn_c as *const (),
-        vec![pred.into_raw(), Str::new(&msg).into_raw()],
-    );
     parser_fn(
-        raw_fn_c as *const (),
-        vec![sat.into_raw(), lean_box(trailing_ws as usize)],
+        l_Lean_Parser_chFn___boxed as *const (),
+        vec![lean_box(ch as usize), lean_box(trailing_ws as usize)],
     )
 }
 
@@ -2559,7 +2559,9 @@ unsafe extern "C" fn cons_token(sym: O, tks: O) -> O {
 }
 
 /// `fun tks => sym :: asciiSym :: tks` (owned).
-unsafe extern "C" fn cons_token2(sym: O, ascii: O, tks: O) -> O {
+/// `fun tks => sym :: asciiSym :: tks` with `asciiSym` fixed first, as Lean's
+/// `unicodeSymbolInfo._lam_0` (owned).
+unsafe extern "C" fn cons_token2(ascii: O, sym: O, tks: O) -> O {
     unsafe { cons_token(sym, cons_token(ascii, tks)) }
 }
 
@@ -2576,11 +2578,12 @@ fn quoted(sym: &str) -> Str {
     Str::new(&format!("'{sym}'"))
 }
 
-/// `symbolFn sym` as a `ParserFn`.
+/// `symbolFn sym` as a `ParserFn`: Lean's closure, `symbolFn` (which builds its error message on
+/// each call) with `sym` fixed.
 pub fn symbol_fn_of(sym: &Str) -> Closure {
     parser_fn(
-        symbol_fn_aux_c as *const (),
-        vec![sym.clone().into_raw(), quoted(sym.as_str()).into_raw()],
+        l_Lean_Parser_symbolFn as *const (),
+        vec![sym.clone().into_raw()],
     )
 }
 
@@ -2642,10 +2645,11 @@ unsafe extern "C" fn non_reserved_symbol_fn_aux_c(sym: O, msg: O, c: O, s: O) ->
 }
 
 /// `nonReservedSymbolFn sym` as a `ParserFn`.
+/// `nonReservedSymbolFn sym` as a `ParserFn`: Lean's closure, with `sym` fixed.
 pub fn non_reserved_symbol_fn_of(sym: &Str) -> Closure {
     parser_fn(
-        non_reserved_symbol_fn_aux_c as *const (),
-        vec![sym.clone().into_raw(), quoted(sym.as_str()).into_raw()],
+        l_Lean_Parser_nonReservedSymbolFn as *const (),
+        vec![sym.clone().into_raw()],
     )
 }
 
@@ -2856,7 +2860,7 @@ pub fn unicode_symbol_info(sym: &Str, ascii_sym: &Str) -> ParserInfo {
         closure(
             cons_token2 as *const (),
             3,
-            vec![sym.clone().into_raw(), ascii_sym.clone().into_raw()],
+            vec![ascii_sym.clone().into_raw(), sym.clone().into_raw()],
         ),
         id_closure(),
         FirstTokens::tokens(List::from_vec(vec![sym.clone(), ascii_sym.clone()])),
@@ -2864,15 +2868,12 @@ pub fn unicode_symbol_info(sym: &Str, ascii_sym: &Str) -> ParserInfo {
 }
 
 /// `unicodeSymbolFn sym asciiSym` as a `ParserFn`.
+/// `unicodeSymbolFn sym asciiSym` as a `ParserFn`: Lean's closure (which builds the expected
+/// list on each call), with both fixed.
 pub fn unicode_symbol_fn_of(sym: &Str, ascii_sym: &Str) -> Closure {
-    let expected = list_of(&[&format!("'{}', '{}'", sym.as_str(), ascii_sym.as_str())]);
     parser_fn(
-        unicode_symbol_fn_aux_c as *const (),
-        vec![
-            sym.clone().into_raw(),
-            ascii_sym.clone().into_raw(),
-            expected.into_raw(),
-        ],
+        l_Lean_Parser_unicodeSymbolFn as *const (),
+        vec![sym.clone().into_raw(), ascii_sym.clone().into_raw()],
     )
 }
 
@@ -3652,39 +3653,30 @@ pub fn category_parser_fn(cat_name: &Name, c: &ParserContext, s: ParserState) ->
     }
 }
 
-/// `categoryParser catName prec`'s function.
-pub fn category_parser_run(
-    cat_name: &Name,
-    prec: &Nat,
-    c: &ParserContext,
-    s: ParserState,
-) -> ParserState {
-    let cc = c.cacheable().clone().with_prec(prec.clone());
-    let c2 = c.clone().with_cacheable(cc);
-    with_cache_fn(
-        cat_name.clone(),
-        |c, s| category_parser_fn(cat_name, c, s),
-        &c2,
-        s,
-    )
+unsafe extern "C" {
+    /// `fun c => { c with prec }` (compiled Lean's lambda of `categoryParser`).
+    fn l_Lean_Parser_categoryParser___lam__0(prec: O, cc: O) -> O;
 }
 
-unsafe extern "C" fn category_parser_run_c(cat: O, prec: O, c: O, s: O) -> O {
-    unsafe {
-        let (cat, prec, c) = (
-            Name::from_raw(cat),
-            Nat::from_raw(prec),
-            ParserContext::from_raw(c),
-        );
-        category_parser_run(&cat, &prec, &c, ParserState::from_raw(s)).into_raw()
-    }
-}
-
-/// `categoryParser catName prec`.
+/// `categoryParser catName prec`, built as Lean's compiled code builds it:
+/// `adaptCacheableContextFn ({ · with prec }) (withCacheFn catName (categoryParserFn catName))`.
 pub fn category_parser(cat_name: Name, prec: Nat) -> Parser {
+    let with_prec = closure(
+        l_Lean_Parser_categoryParser___lam__0 as *const (),
+        2,
+        vec![prec.into_raw()],
+    );
+    let run = parser_fn(
+        l_Lean_Parser_categoryParserFn as *const (),
+        vec![cat_name.clone().into_raw()],
+    );
+    let cached = parser_fn(
+        crate::parser::types::l_Lean_Parser_withCacheFn as *const (),
+        vec![cat_name.into_raw(), run.into_raw()],
+    );
     parser_of(parser_fn(
-        category_parser_run_c as *const (),
-        vec![cat_name.into_raw(), prec.into_raw()],
+        crate::parser::types::l_Lean_Parser_adaptCacheableContextFn as *const (),
+        vec![with_prec.into_raw(), cached.into_raw()],
     ))
 }
 
@@ -4587,7 +4579,13 @@ entry!("Lean.Parser.categoryParser", fn l_Lean_Parser_categoryParser(n: O, p: O)
 entry!("Lean.Parser.categoryParserFn", fn l_Lean_Parser_categoryParserFn(n: O, c: O, s: O) -> O, owned [n, c, s],
     { let (n, c) = (own::<Name>(n), ctx(c)); category_parser_fn(&n, &c, st(s)).into_raw() });
 entry!("Lean.Parser.chFn", fn l_Lean_Parser_chFn(ch: u32, ws: u8, c: O, s: O) -> O, owned [c, s],
-    ch_fn_of(ch, ws != 0).run(&ctx(c), st(s)).into_raw());
+{
+    // the predicate and the message are built on each call, as Lean's chFn does
+    let msg = format!("'{}'", char::from_u32(ch).unwrap_or('A'));
+    let pred = closure(ch_eq as *const (), 2, vec![lean_box(ch as usize)]);
+    let sat = parser_fn(satisfy_fn_c as *const (), vec![pred.into_raw(), Str::new(&msg).into_raw()]);
+    raw_fn_c(sat.into_raw(), lean_box(ws as usize), c, s)
+});
 boxed!(l_Lean_Parser_chFn___boxed = l_Lean_Parser_chFn(lean_unbox_uint32(ch), ub(ws), c, s); [ch, ws, c, s] release []);
 entry!("Lean.Parser.charLitFn", fn l_Lean_Parser_charLitFn(c: O, s: O) -> O, owned [c, s], char_lit_fn(&ctx(c), st(s)).into_raw());
 entry!("Lean.Parser.charLitFnAux", fn l_Lean_Parser_charLitFnAux(sp: O, c: O, s: O) -> O, owned [sp, c, s],
@@ -4991,7 +4989,7 @@ boxed!(l_Lean_Parser_nodeWithAntiquot___boxed = l_Lean_Parser_nodeWithAntiquot(n
 entry!("Lean.Parser.nonReservedSymbol", fn l_Lean_Parser_nonReservedSymbol(sym: O, i: u8) -> O, owned [sym], { let sym = own::<Str>(sym); non_reserved_symbol(&sym, i != 0).into_raw() });
 boxed!(l_Lean_Parser_nonReservedSymbol___boxed = l_Lean_Parser_nonReservedSymbol(sym, ub(i)); [sym, i] release []);
 entry!("Lean.Parser.nonReservedSymbolFn", fn l_Lean_Parser_nonReservedSymbolFn(sym: O, c: O, s: O) -> O, owned [sym, c, s],
-    { let sym = own::<Str>(sym); non_reserved_symbol_fn_of(&sym).run(&ctx(c), st(s)).into_raw() });
+    { let msg = quoted(view::<Str>(&sym).as_str()).into_raw(); non_reserved_symbol_fn_aux_c(sym, msg, c, s) });
 entry!("Lean.Parser.nonReservedSymbolFnAux", fn l_Lean_Parser_nonReservedSymbolFnAux(sym: O, msg: O, c: O, s: O) -> O, owned [sym, msg, c, s],
     non_reserved_symbol_fn_aux_c(sym, msg, c, s));
 entry!("Lean.Parser.nonReservedSymbolInfo", fn l_Lean_Parser_nonReservedSymbolInfo(sym: O, i: u8) -> O, owned [sym],
@@ -5094,7 +5092,7 @@ boxed!(l_Lean_Parser_stringGapFn___boxed = l_Lean_Parser_stringGapFn(ub(n), c, s
 entry!("Lean.Parser.suppressInsideQuot", fn l_Lean_Parser_suppressInsideQuot(p: O) -> O, owned [p], suppress_inside_quot(own(p)).into_raw());
 entry!("Lean.Parser.symbol", fn l_Lean_Parser_symbol(sym: O) -> O, owned [sym], { let sym = own::<Str>(sym); symbol(&sym).into_raw() });
 entry!("Lean.Parser.symbolFn", fn l_Lean_Parser_symbolFn(sym: O, c: O, s: O) -> O, owned [sym, c, s],
-    { let sym = own::<Str>(sym); symbol_fn_of(&sym).run(&ctx(c), st(s)).into_raw() });
+    { let msg = quoted(view::<Str>(&sym).as_str()).into_raw(); symbol_fn_aux_c(sym, msg, c, s) });
 entry!("Lean.Parser.symbolFnAux", fn l_Lean_Parser_symbolFnAux(sym: O, msg: O, c: O, s: O) -> O, owned [sym, msg, c, s], symbol_fn_aux_c(sym, msg, c, s));
 entry!("Lean.Parser.symbolInfo", fn l_Lean_Parser_symbolInfo(sym: O) -> O, owned [sym], { let sym = own::<Str>(sym); symbol_info(&sym).into_raw() });
 entry!("Lean.Parser.symbolNoAntiquot", fn l_Lean_Parser_symbolNoAntiquot(sym: O) -> O, owned [sym], { let sym = own::<Str>(sym); symbol_no_antiquot(&sym).into_raw() });
@@ -5127,7 +5125,10 @@ boxed!(l_Lean_Parser_unicodeSymbol___boxed = l_Lean_Parser_unicodeSymbol(a, b, u
 entry!("Lean.Parser.unicodeSymbol._redArg", fn l_Lean_Parser_unicodeSymbol___redArg(a: O, b: O) -> O, owned [a, b],
     { let (a, b) = (own::<Str>(a), own::<Str>(b)); unicode_symbol(&a, &b).into_raw() });
 entry!("Lean.Parser.unicodeSymbolFn", fn l_Lean_Parser_unicodeSymbolFn(a: O, b: O, c: O, s: O) -> O, owned [a, b, c, s],
-    { let (a, b) = (own::<Str>(a), own::<Str>(b)); unicode_symbol_fn_of(&a, &b).run(&ctx(c), st(s)).into_raw() });
+{
+    let e = list_of(&[&format!("'{}', '{}'", view::<Str>(&a).as_str(), view::<Str>(&b).as_str())]);
+    unicode_symbol_fn_aux_c(a, b, e.into_raw(), c, s)
+});
 entry!("Lean.Parser.unicodeSymbolFnAux", fn l_Lean_Parser_unicodeSymbolFnAux(a: O, b: O, e: O, c: O, s: O) -> O, owned [a, b, e, c, s],
     unicode_symbol_fn_aux_c(a, b, e, c, s));
 entry!("Lean.Parser.unicodeSymbolInfo", fn l_Lean_Parser_unicodeSymbolInfo(a: O, b: O) -> O, owned [a, b],

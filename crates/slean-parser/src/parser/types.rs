@@ -726,7 +726,7 @@ pub fn adapt_cacheable_context_fn(
     p.run(&c.with_cacheable(cc), s)
 }
 
-unsafe extern "C" fn adapt_cacheable_context_fn_c(f: O, p: O, c: O, s: O) -> O {
+pub(crate) unsafe extern "C" fn adapt_cacheable_context_fn_c(f: O, p: O, c: O, s: O) -> O {
     unsafe {
         let (f, p) = (Closure::from_raw(f), Closure::from_raw(p));
         adapt_cacheable_context_fn(&f, &p, ParserContext::from_raw(c), ParserState::from_raw(s))
@@ -884,7 +884,7 @@ pub fn with_cache_fn(
     s.with_cache(cache.with_parser_cache(unsafe { Handle::from_raw(pc) }))
 }
 
-unsafe extern "C" fn with_cache_fn_c(name: O, p: O, c: O, s: O) -> O {
+pub(crate) unsafe extern "C" fn with_cache_fn_c(name: O, p: O, c: O, s: O) -> O {
     unsafe {
         let (name, p, c) = (
             Name::from_raw(name),
