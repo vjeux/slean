@@ -392,6 +392,10 @@ impl CtorMut<'_> {
     pub fn set_f32(&mut self, off: usize, v: f32) {
         self.set_u32(off, v.to_bits());
     }
+    /// `usize` field `i` (they come first in the scalar area).
+    pub fn set_usize(&mut self, i: usize, v: usize) {
+        self.set_u64(8 * i, v as u64);
+    }
 
     fn put(&mut self, off: usize, bytes: &[u8]) {
         assert!(

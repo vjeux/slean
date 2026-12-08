@@ -45,7 +45,7 @@ pub mod ptrmap;
 pub mod statics;
 pub mod threads;
 
-pub use containers::{LArray, LString, Nat};
+pub use containers::{ArrayMut, LArray, LString, Nat};
 pub use num::Int;
 pub use obj::{Ctor, CtorInit, CtorMut, HashEq, Kind, Lean, Obj, Value};
 pub use ptrmap::PtrMap;

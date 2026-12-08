@@ -148,3 +148,47 @@ fn conversions_give_consuming_runtime_functions_their_own_reference() {
     assert_eq!(big.to_string(), "340282366920938463426481119284349108225");
     let _ = Int::from_i64(1);
 }
+
+/// spec 003 FR4: `replicate` holds one reference per slot; `make_mut` copies a shared array
+/// (retaining its elements) and leaves the other holder's array unchanged.
+#[test]
+fn arrays_update_in_place_or_copy() {
+    let s = LString::new("e");
+    let a: LArray<LString> = LArray::replicate(3, s.clone());
+    assert_eq!(a.len(), 3);
+    assert!(a.iter().all(|x| x.as_str() == "e"));
+    let shared = a.clone();
+    let mut b = a;
+    {
+        let mut m = b.make_mut();
+        m.set(1, LString::new("x"));
+        let taken = m.take(2);
+        assert_eq!(taken.as_str(), "e");
+        m.set(2, LString::new("y"));
+        m.push(LString::new("z"));
+        assert_eq!(m.len(), 4);
+        assert_eq!(m.pop().map(|z| z.as_str().to_string()), Some("z".into()));
+    }
+    let got: Vec<&str> = b.iter().map(|x| x.as_str()).collect();
+    assert_eq!(got, ["e", "x", "y"]);
+    let kept: Vec<&str> = shared.iter().map(|x| x.as_str()).collect();
+    assert_eq!(kept, ["e", "e", "e"]);
+    // An exclusive array is updated in place: same object, no copy.
+    let addr = b.as_objs().as_obj().addr();
+    let b = b.set(0, LString::new("w"));
+    assert_eq!(b.as_objs().as_obj().addr(), addr);
+    assert_eq!(b.get(0).unwrap().as_str(), "w");
+    let empty: LArray<LString> = LArray::replicate(0, s);
+    assert!(empty.is_empty());
+}
+
+/// spec 003 FR5: an array read as untyped objects and back checks each element's shape at its
+/// typed read; out-of-bounds updates panic instead of writing.
+#[test]
+#[should_panic(expected = "index 3 of an array of 3 elements")]
+fn array_updates_are_bounds_checked() {
+    let a: LArray<Obj> = LArray::replicate(3, Obj::boxed(5));
+    let mut a: LArray<Obj> = a.as_objs().clone().assume_elems::<Obj>();
+    assert_eq!(a.get(2).and_then(|o| o.unbox()), Some(5));
+    a.make_mut().set(3, Obj::boxed(1));
+}

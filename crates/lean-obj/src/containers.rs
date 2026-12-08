@@ -2,8 +2,9 @@
 
 use crate::obj::{Obj, Value, sealed};
 use slean_rt::lean::{
-    lean_array_cptr, lean_array_push, lean_array_size, lean_mk_empty_array,
-    lean_mk_string_from_bytes, lean_string_cstr, lean_string_size,
+    lean_alloc_array, lean_array_capacity, lean_array_cptr, lean_array_pop, lean_array_push,
+    lean_array_size, lean_box, lean_dec, lean_inc, lean_mk_empty_array, lean_mk_string_from_bytes,
+    lean_string_cstr, lean_string_size,
 };
 use std::marker::PhantomData;
 
@@ -87,6 +88,134 @@ impl<T: Value> LArray<T> {
 
     pub fn from_vec(v: Vec<T>) -> Self {
         v.into_iter().fold(Self::new(), |a, x| a.push(x))
+    }
+
+    /// `mkArray n v` (`Array.replicate`): `n` references to `v`.
+    pub fn replicate(n: usize, v: T) -> Self {
+        let p = v.into_obj().into_raw();
+        // SAFETY: a fresh array object of size and capacity `n`; each slot takes one reference to
+        // `p` (retained `n` times; the reference given up by `v` is released when `n` is 0).
+        Self::from_obj(unsafe {
+            let a = lean_alloc_array(n, n);
+            let slots = lean_array_cptr(a);
+            for i in 0..n {
+                lean_inc(p);
+                *slots.add(i) = p;
+            }
+            lean_dec(p);
+            Obj::from_raw(a)
+        })
+    }
+
+    /// The array for in-place update: `self` itself when exclusive, else a copy (elements
+    /// retained) that replaces `self`, as Lean's `Array.set!` does.
+    pub fn make_mut(&mut self) -> ArrayMut<'_, T> {
+        self.check();
+        if !self.obj.is_exclusive() {
+            // SAFETY: an array object (checked); the copy is a fresh array of the same size and
+            // capacity holding one more reference to each element.
+            let copy = unsafe {
+                let p = self.obj.as_raw();
+                let n = lean_array_size(p);
+                let a = lean_alloc_array(n, lean_array_capacity(p));
+                let (src, dst) = (lean_array_cptr(p), lean_array_cptr(a));
+                for i in 0..n {
+                    let e = *src.add(i);
+                    lean_inc(e);
+                    *dst.add(i) = e;
+                }
+                Obj::from_raw(a)
+            };
+            self.obj = copy;
+        }
+        ArrayMut { arr: self }
+    }
+
+    /// `a.set! i v`: in place when exclusive, a copy otherwise. Panics out of bounds.
+    pub fn set(mut self, i: usize, v: T) -> Self {
+        self.make_mut().set(i, v);
+        self
+    }
+
+    /// The same array with its elements read as untyped objects.
+    pub fn as_objs(&self) -> &LArray<Obj> {
+        LArray::<Obj>::cast_ref(&self.obj)
+    }
+}
+
+impl LArray<Obj> {
+    /// The same array with its elements read as `U`s: sound memory-wise, since every typed read
+    /// checks the element's shape (spec 026 FR3).
+    pub fn assume_elems<U: Value>(self) -> LArray<U> {
+        LArray::from_obj(self.obj)
+    }
+}
+
+/// An exclusive array being updated in place ([`LArray::make_mut`]).
+pub struct ArrayMut<'a, T: Value> {
+    arr: &'a mut LArray<T>,
+}
+
+impl<T: Value> ArrayMut<'_, T> {
+    pub fn len(&self) -> usize {
+        self.arr.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    fn slot(&self, i: usize) -> *mut *mut slean_rt::lean::lean_object {
+        let n = self.len();
+        assert!(i < n, "index {i} of an array of {n} elements");
+        // SAFETY: in bounds of the array object.
+        unsafe { lean_array_cptr(self.arr.obj.as_raw()).add(i) }
+    }
+
+    /// Takes element `i` out, leaving `box(0)` (for updating it in place in turn).
+    pub fn take(&mut self, i: usize) -> T {
+        let s = self.slot(i);
+        // SAFETY: the array is exclusive (make_mut), so no one else reads the slot; the element's
+        // reference moves out and box(0) owns nothing.
+        T::from_obj(unsafe {
+            let v = *s;
+            *s = lean_box(0);
+            Obj::from_raw(v)
+        })
+    }
+
+    /// Replaces element `i` (the old one is released).
+    pub fn set(&mut self, i: usize, v: T) {
+        let s = self.slot(i);
+        // SAFETY: exclusive, as for `take`; the old element's reference is released, the new one
+        // taken over.
+        unsafe {
+            drop(Obj::from_raw(*s));
+            *s = v.into_obj().into_raw();
+        }
+    }
+
+    /// Appends `v` (growing the array as Lean's `Array.push` does).
+    pub fn push(&mut self, v: T) {
+        let a = std::mem::replace(&mut self.arr.obj, Obj::boxed(0));
+        // SAFETY: lean_array_push consumes the exclusive array and the element and returns the
+        // (possibly moved) array, still exclusive.
+        self.arr.obj =
+            unsafe { Obj::from_raw(lean_array_push(a.into_raw(), v.into_obj().into_raw())) };
+    }
+
+    /// Removes and returns the last element, `None` when empty.
+    pub fn pop(&mut self) -> Option<T> {
+        let n = self.len();
+        if n == 0 {
+            return None;
+        }
+        let last = self.take(n - 1);
+        let a = std::mem::replace(&mut self.arr.obj, Obj::boxed(0));
+        // SAFETY: lean_array_pop consumes the exclusive array, releases its last slot (box(0)
+        // after `take`) and shrinks it in place.
+        self.arr.obj = unsafe { Obj::from_raw(lean_array_pop(a.into_raw())) };
+        Some(last)
     }
 }
 
