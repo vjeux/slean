@@ -610,6 +610,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "lean-containers"
+version = "0.0.0"
+dependencies = [
+ "lean-obj",
+ "lean-types",
+ "slean-rt",
+]
+
+[[package]]
 name = "lean-glue"
 version = "0.0.0"
 dependencies = [
@@ -985,6 +994,7 @@ version = "0.1.0"
 dependencies = [
  "lean-abi",
  "lean-calls",
+ "lean-containers",
  "lean-obj",
  "lean-types",
  "slean-leanobj",

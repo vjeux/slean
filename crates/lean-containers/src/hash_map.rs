@@ -1,0 +1,275 @@
+//! `Std.HashMap` (Std/Data/DHashMap/Internal/Defs.lean, Index.lean, AssocList/Basic.lean).
+//!
+//! A map is its `Raw` (`HashMap`, `DHashMap` and the well-formed subtype have one field each):
+//! constructor 0 with `size : Nat` and `buckets : Array (AssocList α β)`. An `AssocList` is `nil`
+//! (the scalar 0) or `cons k v tail` (constructor 1). The bucket count is a power of two; a new key
+//! is consed at the head of its bucket, and the buckets double when the size exceeds three
+//! quarters of their count.
+
+use crate::key::{self, Key};
+use lean_obj::{LArray, Nat, Obj, Value};
+use lean_types::lean_std::data::hash_map::basic::HashMap;
+
+/// `{}` is `emptyWithCapacity 8`.
+pub const DEFAULT_CAPACITY: usize = 8;
+
+/// The bucket count of `emptyWithCapacity capacity`: `(capacity * 4 / 3).nextPowerOfTwo`.
+pub fn bucket_count(capacity: usize) -> usize {
+    (capacity * 4 / 3).next_power_of_two()
+}
+
+fn nil() -> Obj {
+    Obj::boxed(0)
+}
+
+fn cons(k: Obj, v: Obj, tail: Obj) -> Obj {
+    Obj::new_ctor(1, [k, v, tail], 0).finish()
+}
+
+/// A bucket's cell, fields borrowed: `None` for `nil`.
+fn cell(l: &Obj) -> Option<(&Obj, &Obj, &Obj)> {
+    if l.unbox() == Some(0) {
+        return None;
+    }
+    let c = l
+        .ctor()
+        .filter(|c| c.tag() == 1 && c.has_shape(3, 0))
+        .unwrap_or_else(|| panic!("Std.HashMap: not an AssocList: {l:?}"));
+    Some((c.field(0), c.field(1), c.field(2)))
+}
+
+/// `mkIdx sz hash`: `scrambleHash hash`, then its low bits.
+fn mk_idx(hash: u64, buckets: usize) -> usize {
+    let h = hash ^ (hash >> 32);
+    let h = h ^ (h >> 16);
+    (h as usize) & buckets.wrapping_sub(1)
+}
+
+/// The map's size and buckets, borrowed.
+pub(crate) fn raw(m: &Obj) -> (usize, &LArray<Obj>) {
+    let c = m
+        .ctor()
+        .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
+        .unwrap_or_else(|| panic!("Std.HashMap: not a map: {m:?}"));
+    let size = Nat::cast_ref(c.field(0))
+        .to_small()
+        .expect("a hash map's size fits a scalar");
+    (size, LArray::cast_ref(c.field(1)))
+}
+
+/// `AssocList.getKey? a l` with its value: the stored key on the left of `==`.
+fn find_in<'a, K: Key>(mut l: &'a Obj, k: &K) -> Option<(&'a Obj, &'a Obj)> {
+    while let Some((k2, v, tail)) = cell(l) {
+        if K::cast_ref(k2).key_eq(k) {
+            return Some((k2, v));
+        }
+        l = tail;
+    }
+    None
+}
+
+pub(crate) fn find_entry_obj<'a, K: Key>(m: &'a Obj, k: &K) -> Option<(&'a Obj, &'a Obj)> {
+    let (_, buckets) = raw(m);
+    let i = mk_idx(k.key_hash(), buckets.len());
+    find_in(buckets.get(i).expect("in bounds"), k)
+}
+
+/// `AssocList.replace a b l`: the cell of `a` gets the new key and value (in place).
+fn replace<K: Key>(mut l: Obj, k: Obj, v: Obj) -> Obj {
+    if l.unbox() == Some(0) {
+        return l;
+    }
+    let same = cell(&l).is_some_and(|(k2, _, _)| key::eq::<K>(k2, &k));
+    {
+        let mut c = l.make_mut().expect("a cons cell");
+        if same {
+            c.set(0, k);
+            c.set(1, v);
+        } else {
+            let tail = c.take(2);
+            c.set(2, replace::<K>(tail, k, v));
+        }
+    }
+    l
+}
+
+/// `AssocList.erase a l`: without the cell of `a` (the others in place).
+fn erase_in<K: Key>(mut l: Obj, k: &K) -> Obj {
+    let Some((k2, _, _)) = cell(&l) else {
+        return l;
+    };
+    if K::cast_ref(k2).key_eq(k) {
+        let mut c = l.make_mut().expect("a cons cell");
+        return c.take(2);
+    }
+    {
+        let mut c = l.make_mut().expect("a cons cell");
+        let tail = c.take(2);
+        c.set(2, erase_in::<K>(tail, k));
+    }
+    l
+}
+
+/// `expand`: twice the buckets, every cell moved to the head of its new bucket in bucket order,
+/// each bucket from its head (`reinsertAux`; the cells are reused).
+fn expand<K: Key>(mut source: LArray<Obj>) -> LArray<Obj> {
+    let n = source.len();
+    let mut target = LArray::replicate(n * 2, nil());
+    for i in 0..n {
+        let mut l = source.make_mut().take(i);
+        while l.unbox() != Some(0) {
+            let next = {
+                let idx = {
+                    let (k, _, _) = cell(&l).expect("a cons cell");
+                    mk_idx(key::hash::<K>(k), n * 2)
+                };
+                let mut t = target.make_mut();
+                let head = t.take(idx);
+                let next = {
+                    let mut c = l.make_mut().expect("a cons cell");
+                    let next = c.take(2);
+                    c.set(2, head);
+                    next
+                };
+                t.set(idx, l);
+                next
+            };
+            l = next;
+        }
+    }
+    target
+}
+
+/// `insert`/`insertIfNew` on the owned map `m`.
+pub(crate) fn insert_obj<K: Key>(mut m: Obj, k: K, v: Obj, replace_existing: bool) -> Obj {
+    let (size, buckets) = raw(&m);
+    let i = mk_idx(k.key_hash(), buckets.len());
+    let present = find_in(buckets.get(i).expect("in bounds"), &k).is_some();
+    if present && !replace_existing {
+        return m;
+    }
+    {
+        let mut c = m.make_mut().expect("a map");
+        let mut buckets = LArray::<Obj>::from_obj(c.take(1));
+        let bkt = buckets.make_mut().take(i);
+        if present {
+            buckets
+                .make_mut()
+                .set(i, replace::<K>(bkt, k.into_obj(), v));
+        } else {
+            buckets.make_mut().set(i, cons(k.into_obj(), v, bkt));
+            let size = size + 1;
+            c.set(0, Nat::small(size).into_obj());
+            // `expandIfNecessary`: `numBucketsForCapacity size ≤ buckets.size`.
+            if size * 4 / 3 > buckets.len() {
+                buckets = expand::<K>(buckets);
+            }
+        }
+        c.set(1, buckets.into_obj());
+    }
+    m
+}
+
+pub(crate) fn erase_obj<K: Key>(mut m: Obj, k: &K) -> Obj {
+    let (size, buckets) = raw(&m);
+    let i = mk_idx(k.key_hash(), buckets.len());
+    if find_in(buckets.get(i).expect("in bounds"), k).is_none() {
+        return m;
+    }
+    {
+        let mut c = m.make_mut().expect("a map");
+        let mut buckets = LArray::<Obj>::from_obj(c.take(1));
+        let bkt = buckets.make_mut().take(i);
+        buckets.make_mut().set(i, erase_in::<K>(bkt, k));
+        c.set(0, Nat::small(size - 1).into_obj());
+        c.set(1, buckets.into_obj());
+    }
+    m
+}
+
+pub(crate) fn fold_obj<K: Value, V: Value, A>(
+    m: &Obj,
+    mut acc: A,
+    mut f: impl FnMut(A, &K, &V) -> A,
+) -> A {
+    let (_, buckets) = raw(m);
+    for b in buckets.iter() {
+        let mut l = b;
+        while let Some((k, v, tail)) = cell(l) {
+            acc = f(acc, K::cast_ref(k), V::cast_ref(v));
+            l = tail;
+        }
+    }
+    acc
+}
+
+pub(crate) fn empty_obj(capacity: usize) -> Obj {
+    let buckets = LArray::replicate(bucket_count(capacity), nil());
+    Obj::new_ctor(0, [Nat::small(0).into_obj(), buckets.into_obj()], 0).finish()
+}
+
+/// `Std.HashMap K V` operations.
+pub trait HashMapExt<K: Key, V: Value>: Sized {
+    /// `{}` (`emptyWithCapacity 8`: 16 buckets).
+    fn empty() -> Self;
+    /// `emptyWithCapacity capacity`.
+    fn with_capacity(capacity: usize) -> Self;
+    /// `m.size`.
+    fn size(&self) -> usize;
+    /// `m.isEmpty`.
+    fn is_empty(&self) -> bool {
+        self.size() == 0
+    }
+    /// `m.get? k`.
+    fn get(&self, k: &K) -> Option<&V>;
+    /// `m.getKey? k`: the stored key equal to `k`.
+    fn get_key(&self, k: &K) -> Option<&K>;
+    /// `m.contains k`.
+    fn contains(&self, k: &K) -> bool;
+    /// `m.insert k v`: an existing key gets the new key and value (in place where exclusive).
+    fn insert(self, k: K, v: V) -> Self;
+    /// `m.insertIfNew k v`.
+    fn insert_if_new(self, k: K, v: V) -> Self;
+    /// `m.erase k`.
+    fn erase(self, k: &K) -> Self;
+    /// `m.fold f init`: buckets in order, each from its head.
+    fn fold<A>(&self, init: A, f: impl FnMut(A, &K, &V) -> A) -> A;
+}
+
+impl<K: Key, V: Value> HashMapExt<K, V> for HashMap<K, V> {
+    fn empty() -> Self {
+        Self::with_capacity(DEFAULT_CAPACITY)
+    }
+    fn with_capacity(capacity: usize) -> Self {
+        Self::from_obj(empty_obj(capacity))
+    }
+    fn size(&self) -> usize {
+        raw(self.obj()).0
+    }
+    fn get(&self, k: &K) -> Option<&V> {
+        find_entry_obj(self.obj(), k).map(|(_, v)| V::cast_ref(v))
+    }
+    fn get_key(&self, k: &K) -> Option<&K> {
+        find_entry_obj(self.obj(), k).map(|(k, _)| K::cast_ref(k))
+    }
+    fn contains(&self, k: &K) -> bool {
+        find_entry_obj(self.obj(), k).is_some()
+    }
+    fn insert(self, k: K, v: V) -> Self {
+        Self::from_obj(insert_obj(self.into_obj(), k, v.into_obj(), true))
+    }
+    fn insert_if_new(self, k: K, v: V) -> Self {
+        Self::from_obj(insert_obj(self.into_obj(), k, v.into_obj(), false))
+    }
+    fn erase(self, k: &K) -> Self {
+        Self::from_obj(erase_obj(self.into_obj(), k))
+    }
+    fn fold<A>(&self, init: A, f: impl FnMut(A, &K, &V) -> A) -> A {
+        fold_obj(self.obj(), init, f)
+    }
+}
+
+pub(crate) mod raw_ops {
+    //! The operations on the map object, for `Std.HashSet`.
+    pub(crate) use super::{empty_obj, erase_obj, find_entry_obj, fold_obj, insert_obj, raw};
+}

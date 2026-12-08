@@ -62,22 +62,41 @@ pub unsafe extern "C" fn l_SleanCore_nameMapErase(_alpha: Obj, t: Obj, k: Obj) -
     unsafe { tree_map::erase(crate::name::quick_cmp, k, t) }
 }
 
-/// `fun (m : Std.HashMap Name α) (k : Name) (v : α) => m.insert k v` in Rust (all owned).
+/// `fun (m : Std.HashMap Name α) (k : Name) (v : α) => m.insert k v` through the safe twin
+/// (lean-containers; all owned).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn l_SleanCore_nameHashMapInsert(_alpha: Obj, m: Obj, k: Obj, v: Obj) -> Obj {
-    unsafe { crate::std_data::hash_map::insert(&crate::std_data::hash_map::NAME, m, k, v) }
+    use lean_containers::HashMapExt;
+    use lean_obj::ffi;
+    type M = lean_types::lean_std::data::hash_map::basic::HashMap<Name, lean_obj::Obj>;
+    // SAFETY: the three arguments are owned Lean values of the declared types.
+    unsafe { ffi::into_raw(ffi::from_raw::<M>(m).insert(ffi::from_raw(k), ffi::from_raw(v))) }
 }
 
-/// `fun (m : Std.HashMap Name α) (k : Name) => m.get? k` in Rust (borrowed).
+/// `fun (m : Std.HashMap Name α) (k : Name) => m.get? k` through the safe twin (borrowed).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn l_SleanCore_nameHashMapGet(_alpha: Obj, m: Obj, k: Obj) -> Obj {
-    unsafe { crate::std_data::hash_map::get_opt(&crate::std_data::hash_map::NAME, m, k) }
+    use lean_containers::HashMapExt;
+    use lean_obj::ffi;
+    type M = lean_types::lean_std::data::hash_map::basic::HashMap<Name, lean_obj::Obj>;
+    // SAFETY: both arguments are borrowed Lean values of the declared types, alive for the call.
+    unsafe {
+        option(
+            ffi::borrow::<M>(&m)
+                .get(ffi::borrow(&k))
+                .map(|v| ffi::into_raw(v.clone())),
+        )
+    }
 }
 
-/// The `mkEmptyEntries` closed term these test entry points insert with.
+type Name = lean_types::init::prelude::Name;
+type PMap = lean_types::lean::data::persistent_hash_map::PersistentHashMap<Name, lean_obj::Obj>;
+
+/// The `mkEmptyEntries` closed term the SMap test entry points insert with.
 static PHASH_EMPTY: slean_leanobj::statics::ObjOnce = slean_leanobj::statics::ObjOnce::new();
 
-/// `fun (m : PersistentHashMap Name α) (k : Name) (v : α) => m.insert k v` in Rust (all owned).
+/// `fun (m : PersistentHashMap Name α) (k : Name) (v : α) => m.insert k v` through the safe twin
+/// (lean-containers; all owned).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn l_SleanCore_namePHashMapInsert(
     _alpha: Obj,
@@ -85,22 +104,35 @@ pub unsafe extern "C" fn l_SleanCore_namePHashMapInsert(
     k: Obj,
     v: Obj,
 ) -> Obj {
-    use crate::data::persistent_hash_map as p;
-    unsafe { p::insert(&p::NAME, p::REUSE, &PHASH_EMPTY, m, k, v) }
+    use lean_containers::PersistentHashMapExt;
+    use lean_obj::ffi;
+    // SAFETY: the three arguments are owned Lean values of the declared types.
+    unsafe { ffi::into_raw(ffi::from_raw::<PMap>(m).insert(ffi::from_raw(k), ffi::from_raw(v))) }
 }
 
-/// `fun (m : PersistentHashMap Name α) (k : Name) => m.erase k` in Rust (`m` owned, `k` borrowed).
+/// `fun (m : PersistentHashMap Name α) (k : Name) => m.erase k` through the safe twin (`m` owned,
+/// `k` borrowed).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn l_SleanCore_namePHashMapErase(_alpha: Obj, m: Obj, k: Obj) -> Obj {
-    use crate::data::persistent_hash_map as p;
-    unsafe { p::erase(&p::NAME, m, k) }
+    use lean_containers::PersistentHashMapExt;
+    use lean_obj::ffi;
+    // SAFETY: `m` is an owned map, `k` a borrowed name alive for the call.
+    unsafe { ffi::into_raw(ffi::from_raw::<PMap>(m).erase(ffi::borrow(&k))) }
 }
 
-/// `fun (m : PersistentHashMap Name α) (k : Name) => m.find? k` in Rust (borrowed).
+/// `fun (m : PersistentHashMap Name α) (k : Name) => m.find? k` through the safe twin (borrowed).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn l_SleanCore_namePHashMapFind(_alpha: Obj, m: Obj, k: Obj) -> Obj {
-    use crate::data::persistent_hash_map as p;
-    unsafe { p::find(&p::NAME, m, k) }
+    use lean_containers::PersistentHashMapExt;
+    use lean_obj::ffi;
+    // SAFETY: both arguments are borrowed Lean values of the declared types, alive for the call.
+    unsafe {
+        option(
+            ffi::borrow::<PMap>(&m)
+                .find(ffi::borrow(&k))
+                .map(|v| ffi::into_raw(v.clone())),
+        )
+    }
 }
 
 /// `SMap Name α` operations for the tests.
