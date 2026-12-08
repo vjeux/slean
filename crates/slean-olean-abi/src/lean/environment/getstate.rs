@@ -98,17 +98,20 @@ unsafe fn state_at(env: Obj, idx: usize) -> Obj {
 
 /// The index (see [`CHECKED`]) and current state of an extension whose state the environment
 /// keeps in its own extension states: `env.base.private.extensions` for the `local` and
-/// main-thread `mainOnly` modes, `env.checked.get.extensions` for `sync`.
+/// main-thread `mainOnly` modes, `env.checked.get.extensions` for `sync` and `async` (both
+/// write through `modifyCheckedAsync`; reading the checked environment waits for its task, as
+/// `sync` reads do).
 unsafe fn local_state(env_ext: Obj, env: Obj) -> Option<(usize, Obj)> {
     unsafe {
         // `AsyncMode`: sync (0), local (1), mainOnly (2), async (3).
         let mode = lean_obj_tag(lean_ctor_get(env_ext, 2));
         let local = mode == 1 || (mode == 2 && lean_is_scalar(lean_ctor_get(env, 4)));
+        let checked = mode == 0 || mode == 3;
         let idx = lean_ctor_get(env_ext, 0);
-        if !(local || mode == 0) || !lean_is_scalar(idx) {
+        if !(local || checked) || !lean_is_scalar(idx) {
             return None;
         }
-        let idx = lean_unbox(idx) | if mode == 0 { CHECKED } else { 0 };
+        let idx = lean_unbox(idx) | if checked { CHECKED } else { 0 };
         let s = state_at(env, idx);
         (!s.is_null()).then_some((idx, s))
     }
