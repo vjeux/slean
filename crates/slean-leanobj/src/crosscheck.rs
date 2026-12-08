@@ -594,8 +594,11 @@ unsafe fn walk(
     true
 }
 
-/// Nodes a value inside a closure, ref or thunk may have to be written by value.
-const CONTENTS_BUDGET: usize = 256;
+/// Nodes a value inside a closure, ref or thunk may have to be written by value. Large enough for
+/// the parser values a port builds afresh (256 compared their captured parsers by address: 19,546
+/// false mismatches in Lean.Parser.Basic), small enough that a captured environment stays by
+/// address; digests are memoized per (new, old) pair, so a DAG costs its size.
+const CONTENTS_BUDGET: usize = 1 << 16;
 
 /// A value inside a closure, a ref or an evaluated thunk (each run may create its own holder):
 /// by value when small (each run builds its own small values), otherwise by address (a large one,
