@@ -216,6 +216,10 @@ unsafe fn page_of(seg: *mut Segment, p: *mut u8) -> *mut Page {
 unsafe fn os_alloc_segment() -> *mut Segment {
     unsafe {
         let size = 2 * SEG_SIZE;
+        // No address hint (unlike mimalloc's 2-6 TiB hint area): the kernel's top-down
+        // placement puts segments below `mmap_base`, near the top of the address space and above
+        // the window [0, 0x7f00_0000_0000) where Lean's compactor puts .olean regions (base =
+        // hash(module) % 0x7f00_0000_0000), so imported regions map at their base addresses.
         let p = libc::mmap(
             null_mut(),
             size,
