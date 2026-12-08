@@ -7,3 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+lean-abi = { path = "../lean-abi" }
+slean-leanobj = { path = "../slean-leanobj" }
+# API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
+slean-rt = { path = "../slean-rt" }

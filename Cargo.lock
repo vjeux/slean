@@ -873,6 +873,11 @@ dependencies = [
 [[package]]
 name = "slean-compiler"
 version = "0.0.0"
+dependencies = [
+ "lean-abi",
+ "slean-leanobj",
+ "slean-rt",
+]
 
 [[package]]
 name = "slean-core"
@@ -925,6 +930,7 @@ dependencies = [
 name = "slean-frontend"
 version = "0.0.0"
 dependencies = [
+ "slean-compiler",
  "slean-core",
  "slean-elab",
  "slean-grind",

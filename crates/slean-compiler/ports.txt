@@ -1,0 +1,4 @@
+# Ported Lean declarations and their Rust functions (paths from this crate's root).
+# `cargo xtask abi-gen --exports --lean-build <dir>` generates src/gen/exports.rs from this list.
+Lean.Compiler.LCNF.Code.size = lcnf::basic::code_size
+Lean.Compiler.LCNF.Code.sizeLe = lcnf::basic::size_le
