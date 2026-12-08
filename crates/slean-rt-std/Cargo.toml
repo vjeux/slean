@@ -1,0 +1,15 @@
+[package]
+name = "slean-rt-std"
+description = "Lean's runtime library over the safe API: strings, arrays, big numbers, files, processes (SAFETY.md tier 3, spec 010 plan.md; runtime track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+lean-obj = { path = "../lean-obj" }
+slean-rt = { path = "../slean-rt" }
+
+[dev-dependencies]
+# Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).
+slean-rt = { path = "../slean-rt", features = ["abi"] }

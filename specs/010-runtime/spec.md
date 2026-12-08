@@ -28,6 +28,7 @@ The runtime also has a debug mode (`cargo xtask slean --memcheck`) that turns me
 - **FR8 — Writes after free are reported.** In the debug mode, a write to a quarantined block MUST be reported, with its offset, when the block leaves the quarantine.
 - **FR9 — No false reports.** In the debug mode, reference counting live objects MUST never be reported, quarantined blocks MUST come back to the allocator, and Lean's smoke tests MUST pass.
 - **FR10 — Free when off.** *(review)* Without the debug mode, the runtime MUST NOT pay for it. slean-rt compiles the checks only with its `memcheck` feature, and `lean.h`'s check is an empty inline function unless `SLEAN_MEMCHECK` is defined.
+- **FR11 — Lean's strings.** String operations MUST return Lean's results at every position: valid ones, positions inside a character, past the end, and positions too big for a machine word. That covers get, get?, next, prev, isValid, extract, set, push, append, comparisons, hashing and UTF-8 conversion. The safe implementations in slean-rt-std ([plan.md](plan.md)) MUST agree with slean-rt's C entries.
 
 ## Verification plan
 
@@ -43,6 +44,7 @@ The runtime also has a debug mode (`cargo xtask slean --memcheck`) that turns me
 | FR8 | `write_after_free_is_reported_when_the_block_leaves_the_quarantine` | unit |
 | FR9 | `live_objects_pass_and_freed_blocks_are_reused_after_the_quarantine`; `oracle lean-tests-smoke` (run with the toolchain of cargo xtask slean --memcheck) | unit, integration |
 | FR10 | `review: the memcheck code in slean-rt, slean-ir and lean.h is behind the memcheck feature or SLEAN_MEMCHECK` | review |
+| FR11 | `positions_match_the_runtime`; `operations_match_the_runtime` (slean-rt-std) | unit |
 
 ## Decision log
 
