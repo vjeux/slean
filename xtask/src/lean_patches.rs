@@ -251,16 +251,77 @@ fn module_alloc_sites(dir: &Path, _jobs: usize) -> Result<BTreeMap<String, SiteT
     Ok(out)
 }
 
-pub const PORT_SIGS_USAGE: &str = "  port-sigs --lib <lib/lean> <Module>...
+pub const PORT_SIGS_USAGE: &str =
+    "  port-sigs --lib <lib/lean> [--all | --required [--obj <dir>]] <Module>...
       For porting a module: its declarations that other modules can call (not private, not the
       compiler's closed terms, lambdas or specializations), with their compiled signatures
       (parameter types, borrow marks: `@&` is borrowed, result type), read from <Module>.ir in
-      --lib (for example a stage1 build's lib/lean).
+      --lib (for example a stage1 build's lib/lean). --all lists every declaration with its
+      allocation sites.
+      --required instead lists the C symbols a port of the module must define, as
+      `cargo xtask slean` decides (its initializers, the native code of its public
+      declarations, and whatever other linked code references), each with the declaration's
+      signature: --obj is `cargo xtask slean`'s object directory (default target/slean/obj),
+      and the C++ archives are read from the Lean build that holds --lib.
 ";
+
+/// The undefined symbols of everything `cargo xtask slean` links besides the module objects'
+/// own definitions: every compiled Lean object under `obj` (`LakeMain.o` included) and Lean's
+/// C++ archives in `lean_build`.
+fn referenced_symbols(obj: &Path, lean_build: &Path) -> Result<BTreeSet<String>, String> {
+    let mut files = Vec::new();
+    crate::util::walk(obj, &mut files);
+    let mut referenced = BTreeSet::new();
+    for f in files
+        .iter()
+        .filter(|f| f.extension().is_some_and(|e| e == "o"))
+    {
+        referenced.extend(crate::symbols::object_undefined(f)?);
+    }
+    for l in [
+        "lib/temp/libleanshell.a",
+        "lib/lean/libleancpp.a",
+        "lib/lean/libleanrt.a",
+        "lib/lean/libcadical.a",
+    ] {
+        for m in crate::symbols::Library::read(&lean_build.join(l))?.members {
+            referenced.extend(m.undefined);
+        }
+    }
+    Ok(referenced)
+}
+
+/// The symbols a port of `module` must define (see `stdlib`'s ported modules): among the
+/// object's definitions, its initializers, the native code of its public declarations and the
+/// symbols other linked code references.
+fn required_symbols(
+    module: &str,
+    obj: &Path,
+    referenced: &BTreeSet<String>,
+) -> Result<Vec<String>, String> {
+    let o = obj.join(module.replace('.', "/")).with_extension("o");
+    let defs = crate::symbols::object_definitions(&o)?;
+    let init = module.replace('.', "_");
+    let is_init = |s: &str| {
+        s == format!("initialize_{init}")
+            || s == format!("runtime_initialize_{init}")
+            || s == format!("meta_initialize_{init}")
+    };
+    let is_public_decl = |s: &str| {
+        let base = s.strip_suffix("___boxed").unwrap_or(s);
+        base.starts_with("l_") && !base.starts_with("l___private") && !base.contains("___")
+    };
+    Ok(defs
+        .into_iter()
+        .filter(|s| referenced.contains(s) || is_init(s) || is_public_decl(s))
+        .collect())
+}
 
 /// `cargo xtask port-sigs`: see [`PORT_SIGS_USAGE`].
 pub fn port_sigs(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut lib = None;
+    let mut obj = PathBuf::from("target/slean/obj");
+    let mut required = false;
     let mut modules = Vec::new();
     let mut all = false;
     let mut args = args;
@@ -268,16 +329,43 @@ pub fn port_sigs(args: impl Iterator<Item = String>) -> Result<(), String> {
         match a.as_str() {
             "--lib" => lib = Some(PathBuf::from(args.next().ok_or("--lib needs a value")?)),
             "--all" => all = true,
+            "--obj" => obj = PathBuf::from(args.next().ok_or("--obj needs a value")?),
+            "--required" => required = true,
             m if !m.starts_with('-') => modules.push(m.to_string()),
             _ => return Err(format!("unknown argument {a}\n{PORT_SIGS_USAGE}")),
         }
     }
     let lib = lib.ok_or_else(|| format!("--lib is required\n{PORT_SIGS_USAGE}"))?;
+    let referenced = if required {
+        let lean_build = lib
+            .parent()
+            .and_then(Path::parent)
+            .ok_or_else(|| format!("{}: not a Lean build's lib/lean", lib.display()))?;
+        Some(referenced_symbols(&obj, lean_build)?)
+    } else {
+        None
+    };
     for m in &modules {
         let file = lib.join(m.replace('.', "/")).with_extension("ir");
         let ir =
             slean_ir::load::read_ir_file(&file).map_err(|e| format!("{}: {e}", file.display()))?;
         println!("{m}:");
+        if let Some(referenced) = &referenced {
+            let sigs: BTreeMap<String, (String, String)> = ir
+                .decls
+                .iter()
+                .map(|d| (d.name().mangle("l_"), (d.name().to_string(), signature(d))))
+                .collect();
+            for s in required_symbols(m, &obj, referenced)? {
+                let base = s.strip_suffix("___boxed").unwrap_or(&s);
+                match sigs.get(base) {
+                    Some((name, sig)) if base == s => println!("  {s}  {name} {sig}"),
+                    Some((name, _)) => println!("  {s}  {name} (boxed: every argument owned)"),
+                    None => println!("  {s}"),
+                }
+            }
+            continue;
+        }
         for d in &ir.decls {
             let name = d.name().to_string();
             if all {
