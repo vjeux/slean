@@ -69,6 +69,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         return Ok(());
     }
     let kind = if asan { "asan" } else { "memcheck" };
+    // The commit built (HEAD can move while the run goes on).
+    let commit = std::process::Command::new("git")
+        .args(["rev-parse", "--short=12", "HEAD"])
+        .current_dir(&root)
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default();
     // Lean itself first: a lean-patches change (a new option Lake's loader answers, say) needs
     // the rebuilt stage (incremental, quick when nothing changed).
     let lean_build = xtask(&["lean-build"])?;
@@ -115,12 +122,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             reports.push(format!("{}: {line}", r["id"].as_str().unwrap_or("?")));
         }
     }
-    let commit = std::process::Command::new("git")
-        .args(["rev-parse", "--short=12", "HEAD"])
-        .current_dir(&root)
-        .output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-        .unwrap_or_default();
     let summary = format!(
         "batch-check ({kind}, {corpus}, -j {jobs}) at {commit}: {} pass, {} fail, {} declined, {} timeout, {} error; {} memory report(s)",
         count("pass"),
