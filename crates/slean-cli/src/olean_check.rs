@@ -1,5 +1,6 @@
-//! `slean check --olean --roots=A,B <search dir>... [-j THREADS] [--stats]`: re-verify every
-//! declaration of the .olean files of an import closure with slean's kernel.
+//! `slean check --olean --roots=A,B <search dir>... [--modules=X,Y] [-j THREADS] [--stats]`:
+//! re-verify every declaration of the .olean files of an import closure with slean's kernel
+//! (with `--modules`, only the declarations of those modules; the others are trusted).
 //!
 //! The constants are decoded from the .olean files (slean-olean), grouped into declaration
 //! records in an order where each refers only to earlier ones, and checked in parallel. Unlike
@@ -42,6 +43,7 @@ pub fn main(args: &[String]) -> i32 {
     let mut dirs = Vec::new();
     let mut threads = std::thread::available_parallelism().map_or(4, |n| n.get());
     let mut stats = false;
+    let mut only: Option<Vec<slean_olean::closure::ModName>> = None;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -58,6 +60,9 @@ pub fn main(args: &[String]) -> i32 {
             "--stats" => stats = true,
             s if s.starts_with("--roots=") => {
                 roots.extend(s["--roots=".len()..].split(',').map(mod_name));
+            }
+            s if s.starts_with("--modules=") => {
+                only = Some(s["--modules=".len()..].split(',').map(mod_name).collect());
             }
             s if s.starts_with('-') => return usage(&format!("unknown option {s}")),
             s => dirs.push(PathBuf::from(s)),
@@ -106,6 +111,25 @@ pub fn main(args: &[String]) -> i32 {
         );
     }
 
+    // The records to check: all, or those of the `--modules`.
+    let todo: Vec<usize> = match &only {
+        None => (0..decls.len()).collect(),
+        Some(ms) => {
+            let wanted: Vec<u32> = closure
+                .iter()
+                .enumerate()
+                .filter(|(_, m)| ms.contains(&m.name))
+                .map(|(i, _)| i as u32)
+                .collect();
+            if wanted.len() != ms.len() {
+                return usage("a --modules entry is not in the closure");
+            }
+            (0..decls.len())
+                .filter(|&k| wanted.contains(&input.module_of[k]))
+                .collect()
+        }
+    };
+    let todo = &todo;
     let t3 = Instant::now();
     let next = AtomicUsize::new(0);
     let failures: Mutex<Vec<(usize, Failure, String)>> = Mutex::new(Vec::new());
@@ -123,10 +147,10 @@ pub fn main(args: &[String]) -> i32 {
                     let mut mine: Vec<(Duration, usize)> = Vec::new();
                     loop {
                         let start = next.fetch_add(CHUNK, Ordering::Relaxed);
-                        if start >= decls.len() {
+                        if start >= todo.len() {
                             break;
                         }
-                        for k in start..(start + CHUNK).min(decls.len()) {
+                        for &k in &todo[start..(start + CHUNK).min(todo.len())] {
                             if tc.st.num_local_exprs() > SESSION_EXPRS {
                                 tc.reset_session();
                             }
@@ -194,7 +218,7 @@ pub fn main(args: &[String]) -> i32 {
         }
         eprintln!(
             "checked {} declarations on {threads} threads in {t_check:.2?} (total {:.2?})",
-            decls.len(),
+            todo.len(),
             t0.elapsed()
         );
     }
@@ -205,10 +229,10 @@ pub fn main(args: &[String]) -> i32 {
         );
         1
     } else if declined > 0 {
-        println!("declined {declined} of {} declarations", decls.len());
+        println!("declined {declined} of {} declarations", todo.len());
         2
     } else {
-        println!("accepted {} declarations", decls.len());
+        println!("accepted {} declarations", todo.len());
         0
     }
 }
