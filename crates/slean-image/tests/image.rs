@@ -337,6 +337,66 @@ fn import_cache_hits_only_identical_keys() {
     }
 }
 
+static EVALS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// A thunk's code: counts its evaluations and returns its fixed argument plus 1.
+unsafe extern "C" fn counted_fn(x: *mut lean_object, _unit: *mut lean_object) -> *mut lean_object {
+    EVALS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    unsafe { lean_nat_add(x, lean_box(1)) }
+}
+
+#[test]
+fn unevaluated_thunks_stay_unevaluated() {
+    init();
+    unsafe {
+        let clo = lean_alloc_closure(counted_fn as *mut c_void, 2, 1);
+        lean_closure_set(clo, 0, lean_box(41));
+        let th = lean_mk_thunk(clo);
+        // two references to the same thunk, and a second, equal thunk: one evaluation each
+        let clo2 = lean_alloc_closure(counted_fn as *mut c_void, 2, 1);
+        lean_closure_set(clo2, 0, lean_box(41));
+        let th2 = lean_mk_thunk(clo2);
+        lean_inc(th);
+        let root = mk_array(vec![th, th, th2]);
+        let dir = temp_dir("lazy");
+        let path = dir.join("t.img");
+        save_image(&path, "fp", root, vec![]).unwrap();
+        assert_eq!(
+            EVALS.load(std::sync::atomic::Ordering::SeqCst),
+            0,
+            "saving forced a thunk"
+        );
+        let img = load_image(&path, "fp", vec![]).expect("image loads");
+        let (a, b, c) = (
+            lean_array_get_core(img, 0),
+            lean_array_get_core(img, 1),
+            lean_array_get_core(img, 2),
+        );
+        assert_eq!(a, b, "sharing is kept");
+        assert_ne!(a, c, "distinct thunks are not merged");
+        assert!(
+            (*lean_to_thunk(a))
+                .m_value
+                .load(std::sync::atomic::Ordering::Acquire)
+                .is_null()
+        );
+        assert_eq!(lean_thunk_get(a), lean_box(42));
+        assert_eq!(lean_thunk_get(b), lean_box(42));
+        assert_eq!(EVALS.load(std::sync::atomic::Ordering::SeqCst), 1);
+        assert_eq!(lean_thunk_get(c), lean_box(42));
+        assert_eq!(EVALS.load(std::sync::atomic::Ordering::SeqCst), 2);
+        // the original graph was not touched
+        assert!(
+            (*lean_to_thunk(th))
+                .m_value
+                .load(std::sync::atomic::Ordering::Acquire)
+                .is_null()
+        );
+        lean_dec(root);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
 #[test]
 fn census_counts_without_forcing() {
     init();

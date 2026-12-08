@@ -43,6 +43,10 @@ pub enum Node<'a, Id> {
     /// Sign and little-endian 64-bit limbs (GMP layout).
     Mpz(bool, Vec<u64>),
     Thunk(Child<Id>),
+    /// An unevaluated thunk (heap images only; Lean's compactor forces thunks): its closure,
+    /// written as `m_closure` with `m_value` null and never deduplicated, since evaluating it
+    /// is observable.
+    LazyThunk(Child<Id>),
     Task(Child<Id>),
     Ref(Child<Id>),
     Promise(Child<Id>),
@@ -226,9 +230,11 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
                             push(c, &mut self.stack);
                         }
                     }
-                    Node::Thunk(c) | Node::Task(c) | Node::Ref(c) | Node::Promise(c) => {
-                        push(c, &mut self.stack)
-                    }
+                    Node::Thunk(c)
+                    | Node::LazyThunk(c)
+                    | Node::Task(c)
+                    | Node::Ref(c)
+                    | Node::Promise(c) => push(c, &mut self.stack),
                     _ => {}
                 }
                 continue;
@@ -346,6 +352,13 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
                 self.closure_offsets.push(off + 8);
                 self.save(id, off);
             }
+            Node::LazyThunk(c) => {
+                let w = self.child_word::<G>(c);
+                let off = self.alloc(24);
+                self.header(off, 24, 0, TAG_THUNK);
+                self.put(off + 16, w);
+                self.save(id, off);
+            }
             Node::Thunk(c) | Node::Task(c) | Node::Promise(c) | Node::Ref(c) => {
                 let (tag, size) = match node {
                     Node::Thunk(_) => (TAG_THUNK, 24),
@@ -456,7 +469,10 @@ impl ObjGraph for ImageGraph<'_> {
                 let (neg, limbs) = o.mpz_limbs()?;
                 Node::Mpz(neg, limbs)
             }
-            TAG_THUNK => Node::Thunk(child(o.value()?)),
+            TAG_THUNK => match o.thunk_closure()? {
+                Some(c) => Node::LazyThunk(child(c)),
+                None => Node::Thunk(child(o.value()?)),
+            },
             TAG_TASK => Node::Task(child(o.value()?)),
             TAG_REF => Node::Ref(child(o.value()?)),
             TAG_PROMISE => Node::Promise(child(o.value()?)),

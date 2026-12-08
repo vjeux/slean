@@ -237,6 +237,50 @@ pub struct Census {
     pub externals: u64,
     /// References to objects of the dependency regions (not copied).
     pub dep_refs: u64,
+    /// The code of the unevaluated thunks' closures (symbol names where the loader knows them).
+    pub unevaluated_thunk_code: Vec<String>,
+}
+
+/// The symbol name of a code address (`dladdr`), or the address.
+fn code_name(f: *mut core::ffi::c_void) -> String {
+    unsafe {
+        let mut info: libc::Dl_info = std::mem::zeroed();
+        if libc::dladdr(f, &mut info) != 0 {
+            if !info.dli_sname.is_null() {
+                return CStr::from_ptr(info.dli_sname)
+                    .to_string_lossy()
+                    .into_owned();
+            }
+            // a local symbol: its offset in the file, for `nm`
+            let file = if info.dli_fname.is_null() {
+                String::new()
+            } else {
+                CStr::from_ptr(info.dli_fname)
+                    .to_string_lossy()
+                    .into_owned()
+            };
+            return format!("{file}+{:#x}", f as usize - info.dli_fbase as usize);
+        }
+        // not in a loaded object: name the mapping that holds it
+        let a = f as usize;
+        let maps = std::fs::read_to_string("/proc/self/maps").unwrap_or_default();
+        for l in maps.lines() {
+            let mut it = l.split_whitespace();
+            let (lo, hi) = it
+                .next()
+                .unwrap_or("0-0")
+                .split_once('-')
+                .unwrap_or(("0", "0"));
+            let lo = usize::from_str_radix(lo, 16).unwrap_or(0);
+            let hi = usize::from_str_radix(hi, 16).unwrap_or(0);
+            if (lo..hi).contains(&a) {
+                let off = usize::from_str_radix(it.nth(1).unwrap_or("0"), 16).unwrap_or(0);
+                let path = it.nth(2).unwrap_or("[anonymous]");
+                return format!("{path}+{:#x}", a - lo + off);
+            }
+        }
+        format!("{f:p} (unmapped)")
+    }
 }
 
 /// Counts the objects a snapshot of `root` would copy, without forcing or waiting for anything.
@@ -297,7 +341,15 @@ pub unsafe fn census(root: b_lean_obj_arg, deps: &[RegionView]) -> Census {
                     let v = t.m_value.load(std::sync::atomic::Ordering::Acquire);
                     if v.is_null() {
                         c.unevaluated_thunks += 1;
-                        todo.push(t.m_closure.load(std::sync::atomic::Ordering::Acquire));
+                        let clo = t.m_closure.load(std::sync::atomic::Ordering::Acquire);
+                        if !clo.is_null()
+                            && !lean_is_scalar(clo)
+                            && lean_ptr_tag(clo) == LeanClosure
+                        {
+                            c.unevaluated_thunk_code
+                                .push(code_name(lean_closure_fun(clo)));
+                        }
+                        todo.push(clo);
                     } else {
                         todo.push(v);
                     }
@@ -346,6 +398,9 @@ pub unsafe fn save_image(
             compactor,
             deps,
             libs: loaded_libs(),
+            // an unevaluated thunk stays unevaluated: forcing it at save time would move its
+            // evaluation (and allocations, i.e. heartbeats) out of the command that forces it
+            lazy_thunks: true,
         };
         let pair = lean_alloc_ctor(0, 2, 0);
         lean_ctor_set(pair, 0, mk_string(fingerprint));

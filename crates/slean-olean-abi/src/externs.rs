@@ -23,6 +23,8 @@ pub struct SaveState {
     pub deps: Vec<RegionView>,
     /// The libraries loaded when the compactor was created (closure code pointers).
     pub libs: Vec<LibInfo>,
+    /// Keep unevaluated thunks unevaluated (heap images; see [`LiveGraph::lazy_thunks`]).
+    pub lazy_thunks: bool,
 }
 
 unsafe extern "C-unwind" fn finalize_state(p: *mut c_void) {
@@ -121,7 +123,10 @@ pub unsafe fn save_part(
     } else {
         Child::Obj(data as usize)
     };
-    let graph = LiveGraph { deps: &st.deps };
+    let graph = LiveGraph {
+        deps: &st.deps,
+        lazy_thunks: st.lazy_thunks,
+    };
     let mut out = header.to_bytes().to_vec();
     if !allow_closures {
         c.compact_root(&graph, root).map_err(|e| e.to_string())?;
@@ -176,6 +181,7 @@ pub unsafe fn new_state(
         compactor,
         deps,
         libs: loaded_libs(),
+        lazy_thunks: false,
     }
 }
 

@@ -10,6 +10,9 @@ use slean_rt::lean::*;
 /// than copied (sorted by `begin`).
 pub struct LiveGraph<'a> {
     pub deps: &'a [RegionView],
+    /// Write an unevaluated thunk as such ([`Node::LazyThunk`], heap images) instead of forcing
+    /// it as Lean's compactor does (`.olean` files).
+    pub lazy_thunks: bool,
 }
 
 fn child(o: *mut lean_object) -> Child<usize> {
@@ -73,7 +76,17 @@ impl ObjGraph for LiveGraph<'_> {
                     Node::Mpz(m.m_size < 0, limbs)
                 }
                 // Compacting a thunk forces it, and a task waits for it, as in Lean.
-                LeanThunk => Node::Thunk(child(lean_thunk_get(o))),
+                LeanThunk => {
+                    let t = &*lean_to_thunk(o);
+                    let v = t.m_value.load(std::sync::atomic::Ordering::Acquire);
+                    let c = t.m_closure.load(std::sync::atomic::Ordering::Acquire);
+                    // (both null: another thread is evaluating it; wait for its value)
+                    if self.lazy_thunks && v.is_null() && !c.is_null() {
+                        Node::LazyThunk(child(c))
+                    } else {
+                        Node::Thunk(child(lean_thunk_get(o)))
+                    }
+                }
                 LeanTask => Node::Task(child(lean_task_get(o))),
                 LeanPromise => {
                     Node::Promise(child((*lean_to_promise(o)).m_result as *mut lean_object))
