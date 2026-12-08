@@ -924,12 +924,14 @@ dependencies = [
  "slean-olean-abi",
  "slean-parser",
  "slean-rt",
+ "slean-sym",
 ]
 
 [[package]]
 name = "slean-grind"
 version = "0.0.0"
 dependencies = [
+ "lean-abi",
  "slean-leanobj",
  "slean-rt",
 ]
@@ -1116,6 +1118,11 @@ version = "0.0.0"
 [[package]]
 name = "slean-sym"
 version = "0.0.0"
+dependencies = [
+ "lean-abi",
+ "slean-leanobj",
+ "slean-rt",
+]
 
 [[package]]
 name = "slean-tactic"

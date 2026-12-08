@@ -93,6 +93,7 @@ pub fn parser_entry_points() -> Vec<*const ()> {
 pub fn kernel_entry_points() -> Vec<*const ()> {
     let mut v = slean_kernel_lean::entry_points();
     v.extend(slean_grind::entry_points());
+    v.extend(slean_sym::entry_points());
     v
 }
 
