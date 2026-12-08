@@ -5,7 +5,7 @@ use lean_obj::{LString, Nat, Value};
 use lean_types::List;
 use lean_types::lean::elab::error_utils::HasOxfordStrings;
 use lean_types::prelude::*;
-use slean_elab::error_utils_safe::*;
+use slean_elab::error_utils::*;
 
 // Init is not linked: the runtime's panic path needs this symbol.
 #[unsafe(no_mangle)]
@@ -17,7 +17,7 @@ pub extern "C" fn lean_io_eprintln(
 
 #[test]
 fn ordinals() {
-    let o = |n: u64| to_ordinal(&Nat::from_u64(n)).as_str().to_string();
+    let o = |n: u64| to_ordinal(Nat::from_u64(n)).as_str().to_string();
     assert_eq!(o(0), "zeroth");
     assert_eq!(o(3), "third");
     assert_eq!(o(10), "tenth");
@@ -31,7 +31,7 @@ fn ordinals() {
     let big = Nat::from_u64(u64::MAX)
         .mul(&Nat::from_u64(10))
         .add(&Nat::small(2));
-    assert_eq!(to_ordinal(&big).as_str(), "184467440737095516152nd");
+    assert_eq!(to_ordinal(big).as_str(), "184467440737095516152nd");
 }
 
 fn strings(xs: &[&str]) -> List<LString> {

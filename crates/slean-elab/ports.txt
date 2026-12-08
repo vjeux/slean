@@ -1,0 +1,9 @@
+# Ported Lean declarations and their Rust functions (paths from this crate's root).
+# `cargo xtask abi-gen --exports --lean-build <dir>` generates src/gen/exports.rs from this list.
+_private.Lean.Elab.ErrorUtils.0.Nat.toOrdinal = error_utils::to_ordinal
+_private.Lean.Elab.ErrorUtils.0.List.toOxford = error_utils::to_oxford_entry
+_private.Lean.Elab.ErrorUtils.0.Nat.plural = error_utils::plural_entry
+Lean.mkRecAppWithSyntax = rec_app_syntax::mk_rec_app_with_syntax
+Lean.getRecAppSyntax? = rec_app_syntax::get_rec_app_syntax_entry
+Lean.MData.isRecApp = rec_app_syntax::mdata_is_rec_app
+Lean.hasRecAppSyntax = rec_app_syntax::has_rec_app_syntax
