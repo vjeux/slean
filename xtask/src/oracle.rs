@@ -47,6 +47,10 @@ struct OracleArgs {
     /// The slean binary to check (default: build `slean` in release mode and use it).
     #[arg(long)]
     slean: Option<PathBuf>,
+    /// Extra environment of every slean process, `KEY=VALUE` (repeatable): a mode switch, for
+    /// example. Results are cached per binary and environment.
+    #[arg(long)]
+    slean_env: Vec<String>,
     /// Only run the reference (and check it against the corpus's own expectations).
     #[arg(long)]
     reference_only: bool,
@@ -199,7 +203,16 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             Some(p) => p,
             None => build_slean()?,
         };
-        Some(Slean::new(&bin)?)
+        let env = a
+            .slean_env
+            .iter()
+            .map(|kv| {
+                kv.split_once('=')
+                    .map(|(k, v)| (k.to_string(), v.to_string()))
+                    .ok_or_else(|| format!("--slean-env {kv:?}: expected KEY=VALUE"))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        Some(Slean::with_env(&bin, env)?)
     };
     let jobs = a.jobs.unwrap_or_else(|| {
         std::thread::available_parallelism()

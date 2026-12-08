@@ -22,8 +22,11 @@ use std::path::{Path, PathBuf};
 #[derive(Clone, Debug)]
 pub struct Slean {
     pub bin: PathBuf,
-    /// Hash of the binary: results cached for one binary are reused only for that binary.
+    /// Hash of the binary and of `env`: results cached for one binary and environment are
+    /// reused only for them.
     pub id: H,
+    /// Extra environment of every slean process (`--slean-env`, e.g. a mode switch).
+    pub env: Vec<(String, String)>,
 }
 
 /// Exit code of a declined run.
@@ -31,11 +34,31 @@ pub const DECLINED: i32 = 2;
 
 impl Slean {
     pub fn new(bin: &Path) -> Result<Slean, String> {
+        Slean::with_env(bin, vec![])
+    }
+
+    pub fn with_env(bin: &Path, env: Vec<(String, String)>) -> Result<Slean, String> {
         let bin = bin
             .canonicalize()
             .map_err(|e| format!("{}: {e}", bin.display()))?;
-        let id = hash::file(&bin)?;
-        Ok(Slean { bin, id })
+        let mut k = hash::KeyBuilder::new("slean");
+        k.hash(hash::file(&bin)?);
+        for (key, v) in &env {
+            k.str(key).str(v);
+        }
+        Ok(Slean {
+            bin,
+            id: k.finish(),
+            env,
+        })
+    }
+
+    /// `spec` with slean's extra environment.
+    pub fn apply(&self, mut spec: crate::process::Spec) -> crate::process::Spec {
+        for (k, v) in &self.env {
+            spec = spec.env(k, v);
+        }
+        spec
     }
 }
 

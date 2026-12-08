@@ -130,10 +130,19 @@ pub fn run(
         started,
         wall_s: start.elapsed().as_secs_f64(),
         reference: ctx.reference.version.clone(),
-        slean: ctx
-            .slean
-            .as_ref()
-            .map(|s| format!("{} ({})", s.bin.display(), &s.id.hex()[..12])),
+        slean: ctx.slean.as_ref().map(|s| {
+            let env: Vec<String> = s.env.iter().map(|(k, v)| format!("{k}={v}")).collect();
+            format!(
+                "{} ({}){}",
+                s.bin.display(),
+                &s.id.hex()[..12],
+                if env.is_empty() {
+                    String::new()
+                } else {
+                    format!(" with {}", env.join(" "))
+                }
+            )
+        }),
         notes,
         results,
     })

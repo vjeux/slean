@@ -209,7 +209,7 @@ fn run_specs(ctx: &Ctx, item: &Item, slean_side: bool) -> Result<(Vec<Spec>, Spe
             };
             let spec = if slean_side {
                 let sl = ctx.slean.as_ref().ok_or("slean is not run")?;
-                toolchain::clean_env(Spec::new(&sl.bin, &ctx.work))
+                sl.apply(toolchain::clean_env(Spec::new(&sl.bin, &ctx.work)))
                     .arg("check")
                     .arg(&t.export)
             } else {

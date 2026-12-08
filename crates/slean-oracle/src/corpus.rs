@@ -157,7 +157,8 @@ impl OleanCheckTask {
     }
 
     pub fn slean_spec(&self, ctx: &Ctx, sl: &Slean) -> Spec {
-        let mut spec = toolchain::clean_env(Spec::new(&sl.bin, &ctx.work))
+        let mut spec = sl
+            .apply(toolchain::clean_env(Spec::new(&sl.bin, &ctx.work)))
             .arg("check")
             .arg("--olean")
             .arg(format!("--roots={}", self.root))
@@ -693,7 +694,8 @@ fn check_kernel(ctx: &Ctx, item: &Item, t: &KernelTask) -> Result<ItemResult, St
         .u64(t.timeout.as_secs())
         .finish()
         .hex();
-    let spec = toolchain::clean_env(Spec::new(&sl.bin, &ctx.work))
+    let spec = sl
+        .apply(toolchain::clean_env(Spec::new(&sl.bin, &ctx.work)))
         .arg("check")
         .arg(&t.export)
         .timeout(t.timeout);
@@ -960,6 +962,9 @@ fn run_script(
         std::fs::create_dir_all(trace.parent().unwrap()).map_err(|e| e.to_string())?;
         let _ = std::fs::remove_file(&trace);
         spec = spec.env("SLEAN_TRACE", &trace);
+        if let Some(sl) = &ctx.slean {
+            spec = sl.apply(spec);
+        }
     }
     if !t.hosts.is_empty() {
         // The machine's /etc/hosts plus the names the test needs.
@@ -1141,7 +1146,8 @@ fn check_decls(ctx: &Ctx, item: &Item, t: &DeclsTask) -> Result<ItemResult, Stri
     let out = ctx.work.join("tmp").join(format!("{key}.ndjson"));
     std::fs::create_dir_all(out.parent().unwrap()).map_err(|e| e.to_string())?;
     let lean_path = std::env::join_paths(&t.lean_path).map_err(|e| e.to_string())?;
-    let mut spec = toolchain::clean_env(Spec::new(&sl.bin, &ctx.work))
+    let mut spec = sl
+        .apply(toolchain::clean_env(Spec::new(&sl.bin, &ctx.work)))
         .arg("export")
         .args(&t.modules)
         .env("LEAN_PATH", lean_path)
@@ -1409,10 +1415,9 @@ fn run_cmd_side(ctx: &Ctx, item: &Item, t: &CmdTask, slean_side: bool) -> Result
     let _ = std::fs::remove_file(&trace);
     let mk = |s: &Step| -> Result<Spec, String> {
         let spec = cmd_step_spec(t, s, &bin, &dir)?;
-        Ok(if slean_side {
-            spec.env("SLEAN_TRACE", &trace)
-        } else {
-            spec
+        Ok(match (&ctx.slean, slean_side) {
+            (Some(sl), true) => sl.apply(spec.env("SLEAN_TRACE", &trace)),
+            _ => spec,
         })
     };
     let log = ctx.log(ns, &item.id);

@@ -487,10 +487,19 @@ fn build_export(
         path.push(":");
         path.push(p);
     }
+    // slean's extra environment when `bin` is not the reference's.
+    let slean = ctx
+        .slean
+        .as_ref()
+        .filter(|_| bin != ctx.reference.dir.join("bin"));
     let tool = |name: &str, cwd: &Path| {
-        crate::toolchain::clean_env(Spec::new(bin.join(name), cwd))
+        let spec = crate::toolchain::clean_env(Spec::new(bin.join(name), cwd))
             .env("PATH", &path)
-            .timeout(long)
+            .timeout(long);
+        match slean {
+            Some(sl) => sl.apply(spec),
+            None => spec,
+        }
     };
     let mut lean_path: Vec<PathBuf> = vec![];
     let modules: Vec<String>;

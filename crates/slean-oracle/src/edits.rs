@@ -714,7 +714,8 @@ fn run_sequence(
     let build_spec = |one_thread: bool| -> Spec {
         let spec = match (&ctx.slean, slean_side) {
             (Some(sl), true) => {
-                let s = toolchain::clean_env(Spec::new(&sl.bin, &dir))
+                let s = sl
+                    .apply(toolchain::clean_env(Spec::new(&sl.bin, &dir)))
                     .arg("build")
                     .env("PATH", ctx.reference.path_var());
                 if one_thread { s.arg("-j").arg("1") } else { s }
