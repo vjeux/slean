@@ -157,6 +157,9 @@ pub enum Shape<'a> {
     /// A constructor (a pair `(mctx, e)`, say) whose field `i` is compared by its differences
     /// from `olds[i]`.
     FieldsDiffFrom(&'a [*mut lean_object]),
+    /// A serialization the caller writes with [`serialize_diff`], for results whose parts share
+    /// different old objects (a kernel exception holds the input environment, say).
+    Custom(&'a dyn Fn(*mut lean_object, &mut Vec<u64>, &mut FxHashMap<usize, u64>)),
     /// An `Option` whose value is an existing object, compared by address (`Expr.find?`).
     OptionByAddress,
 }
@@ -178,6 +181,7 @@ impl Shape<'_> {
                         serialize_diff(lean_ctor_get(r, i as u32), *old, &mut out, &mut ids);
                     }
                 }
+                Shape::Custom(f) => f(r, &mut out, &mut ids),
                 Shape::OptionByAddress => {
                     if lean_is_scalar(r) {
                         out.extend([0, r as u64]);
@@ -232,10 +236,11 @@ pub unsafe fn serialize_diff(
         out.extend([0, new as u64]);
         return;
     }
-    // An object with a single reference is reached once: no id needed. (Its reference count is
-    // the same in both results when they are equal, so both skip the same nodes.)
+    // A single-threaded object with a single reference is reached once: no id needed. (Its
+    // reference count is the same in both results when they are equal, so both skip the same
+    // nodes.) A multi-threaded object always gets one: other threads change its count meanwhile.
     let rc = unsafe { (*new).m_rc };
-    if rc != 1 && rc != -1 {
+    if rc != 1 {
         if let Some(id) = ids.get(&(new as usize)) {
             out.extend([1, *id]);
             return;
@@ -281,9 +286,54 @@ pub unsafe fn serialize_diff(
                 };
                 serialize_diff(lean_array_get_core(new, i), o, out, ids);
             }
+        } else if tag == LeanMPZ {
+            // A big number (each run computes its own) by value.
+            write_nat(new, out);
+        } else if tag == LeanTask && finished_task_value(new).is_some() {
+            // A finished task (`Task.pure v`: each run creates its own) by its value.
+            let v = finished_task_value(new).unwrap();
+            let o = if old_same_kind {
+                finished_task_value(old).unwrap_or(std::ptr::null_mut())
+            } else {
+                std::ptr::null_mut()
+            };
+            serialize_diff(v, o, out, ids);
         } else {
             out.push(new as u64);
         }
+    }
+}
+
+/// The value of a finished task.
+unsafe fn finished_task_value(t: *mut lean_object) -> Option<*mut lean_object> {
+    let v = unsafe {
+        (*lean_to_task(t))
+            .m_value
+            .load(std::sync::atomic::Ordering::Acquire)
+    };
+    (!v.is_null()).then_some(v)
+}
+
+/// A natural number by value: its 64-bit limbs, least significant first.
+unsafe fn write_nat(o: *mut lean_object, out: &mut Vec<u64>) {
+    unsafe {
+        let mask = lean_uint64_to_nat(u64::MAX);
+        let shift = lean_box(64);
+        lean_inc(o);
+        let mut n = o;
+        let mut limbs = Vec::new();
+        while !(lean_is_scalar(n) && lean_unbox(n) == 0) {
+            let l = lean_nat_land(n, mask);
+            limbs.push(lean_uint64_of_nat(l));
+            lean_dec(l);
+            let next = lean_nat_shiftr(n, shift);
+            lean_dec(n);
+            n = next;
+        }
+        lean_dec(n);
+        lean_dec(mask);
+        out.push(limbs.len() as u64);
+        out.extend(limbs);
     }
 }
 
@@ -312,7 +362,8 @@ unsafe fn write_string(o: *mut lean_object, out: &mut Vec<u64>) {
 /// A canonical serialization of the object graph at `o`: each node is written on first visit
 /// (tag, field count, scalar bytes, then its children); later visits write a back reference.
 /// Equal serializations mean equal structure, scalars and sharing. Strings are written by
-/// value; other objects that are not constructors or arrays (big numbers, closures, thunks,
+/// value, big numbers and finished tasks by their value; other objects that are not constructors
+/// or arrays (closures, thunks,
 /// ...) by address, which is exact for the ports' results: those objects come from the input.
 ///
 /// # Safety
