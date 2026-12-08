@@ -8,6 +8,8 @@ repository.workspace = true
 
 [dependencies]
 slean-leanobj = { path = "../slean-leanobj" }
+# Reads of local constants for incremental elaboration (INCREMENTAL.md 11).
+slean-record = { path = "../slean-record" }
 slean-olean = { path = "../slean-olean" }
 # API only: allocation goes through whichever Lean runtime the binary links.
 slean-rt = { path = "../slean-rt" }

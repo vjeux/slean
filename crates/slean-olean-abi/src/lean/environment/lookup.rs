@@ -11,7 +11,18 @@ use super::basic::{
     l_Lean_AsyncConstantInfo_ofConstantInfo, l_Lean_AsyncConstantInfo_toConstantInfo,
 };
 use crate::lean::data::{Obj, hashmap_get, some};
+use slean_record::ConstPart;
 use slean_rt::lean::*;
+
+/// Records a read of the constant `n` (borrowed) that the file being elaborated may have added
+/// (INCREMENTAL.md 11). Called on the local paths only: an imported constant cannot change while
+/// a file elaborates, so imported lookups pay nothing.
+#[inline]
+unsafe fn record_local(n: Obj, part: ConstPart) {
+    if slean_record::active() {
+        slean_record::record_local(unsafe { slean_leanobj::fingerprint::name_fp(n) }, part);
+    }
+}
 
 unsafe extern "C" {
     // Still Lean's: `Environment.findAsyncCore? env n skipRealize` (owned `env` and `n`).
@@ -74,7 +85,10 @@ entry!(opt_addr "Lean.Environment.find?"; fn l_Lean_Environment_find_x3f(env: Ob
             lean_dec_ref(env);
             r
         }
-        None => option_map(find_async_core(env, n, skip_realize), |c| l_Lean_AsyncConstantInfo_toConstantInfo(c)),
+        None => {
+            record_local(n, ConstPart::Body);
+            option_map(find_async_core(env, n, skip_realize), |c| l_Lean_AsyncConstantInfo_toConstantInfo(c))
+        }
     }
 });
 
@@ -117,7 +131,10 @@ entry!(obj "Lean.Environment.findAsync?"; fn l_Lean_Environment_findAsync_x3f(en
             lean_ctor_set(r, 0, a);
             r
         }
-        None => find_async_core(env, n, skip_realize),
+        None => {
+            record_local(n, ConstPart::Kind);
+            find_async_core(env, n, skip_realize)
+        }
     }
 });
 
@@ -140,9 +157,12 @@ entry!(obj "Lean.Environment.findConstVal?"; fn l_Lean_Environment_findConstVal_
             lean_ctor_set(r, 0, val);
             r
         }
-        None => option_map(find_async_core(env, n, skip_realize), |c| {
-            super::basic::l_Lean_AsyncConstantInfo_toConstantVal(c)
-        }),
+        None => {
+            record_local(n, ConstPart::Interface);
+            option_map(find_async_core(env, n, skip_realize), |c| {
+                super::basic::l_Lean_AsyncConstantInfo_toConstantVal(c)
+            })
+        }
     }
 });
 
