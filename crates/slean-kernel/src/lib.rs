@@ -116,47 +116,115 @@ pub fn check_decl(tc: &mut Checker<'_>, decls: &[ExportDecl], k: usize) -> R<()>
     }
 }
 
+/// What [`check_export_with`] checks and measures.
+#[derive(Clone, Debug)]
+pub struct CheckOptions {
+    /// Kernel threads.
+    pub threads: usize,
+    /// Check only these declarations (indices into the export's declarations); all
+    /// declarations are still in the environment.
+    pub only: Option<Vec<usize>>,
+    /// Report the time of this many slowest declarations.
+    pub slowest: usize,
+}
+
+impl Default for CheckOptions {
+    fn default() -> Self {
+        CheckOptions {
+            threads: 1,
+            only: None,
+            slowest: 0,
+        }
+    }
+}
+
+/// The outcome of [`check_export_with`].
+#[derive(Debug)]
+pub struct CheckReport {
+    /// The verdict.
+    pub result: Result<(), CheckError>,
+    /// The slowest declarations, slowest first: (seconds, declaration index).
+    pub slowest: Vec<(f64, usize)>,
+}
+
 /// Checks every declaration of an export on `threads` kernel threads, each with a
 /// large stack (see [`tc::STACK_SIZE`]).
+pub fn check_export(
+    store: &Frozen,
+    decls: &[ExportDecl],
+    threads: usize,
+) -> Result<(), CheckError> {
+    let opts = CheckOptions {
+        threads,
+        ..CheckOptions::default()
+    };
+    check_export_with(store, decls, &opts).result
+}
+
+/// Checks the declarations of an export selected by `opts`.
 ///
 /// Workers take consecutive chunks of declarations from a shared counter, so each
 /// worker checks its declarations in increasing order: a worker's caches only hold
 /// facts about terms of earlier declarations, whose constants are all visible to later
 /// ones. A rejection anywhere stops the others; the error reported is the rejection
 /// of lowest index found (or a decline if nothing was rejected).
-pub fn check_export(
-    store: &Frozen,
-    decls: &[ExportDecl],
-    threads: usize,
-) -> Result<(), CheckError> {
+pub fn check_export_with(store: &Frozen, decls: &[ExportDecl], opts: &CheckOptions) -> CheckReport {
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-    let env = build_env(store, decls)?;
-    let threads = threads.clamp(1, 1024);
+    let env = match build_env(store, decls) {
+        Ok(env) => env,
+        Err(e) => {
+            return CheckReport {
+                result: Err(e),
+                slowest: Vec::new(),
+            };
+        }
+    };
+    let todo: Vec<usize> = match &opts.only {
+        Some(v) => {
+            let mut v = v.clone();
+            v.sort_unstable();
+            v.dedup();
+            v
+        }
+        None => (0..decls.len()).collect(),
+    };
+    let threads = opts.threads.clamp(1, 1024);
     const CHUNK: usize = 16;
     let next = AtomicUsize::new(0);
     let stop = AtomicBool::new(false);
     let errors: Mutex<Vec<CheckError>> = Mutex::new(Vec::new());
+    let times: Mutex<Vec<(f64, usize)>> = Mutex::new(Vec::new());
     std::thread::scope(|s| {
         let mut handles = Vec::new();
         for i in 0..threads {
-            let (env, next, stop, errors) = (&env, &next, &stop, &errors);
+            let (env, next, stop, errors, times, todo) =
+                (&env, &next, &stop, &errors, &times, &todo);
             let h = std::thread::Builder::new()
                 .name(format!("slean-kernel-{i}"))
                 .stack_size(tc::STACK_SIZE)
                 .spawn_scoped(s, move || {
                     let mut tc = Checker::new(store, env);
                     tc.set_stack_room(tc::STACK_SIZE - tc::STACK_MARGIN);
+                    let mut mine: Vec<(f64, usize)> = Vec::new();
                     loop {
                         let start = next.fetch_add(CHUNK, Ordering::Relaxed);
-                        if start >= decls.len() || stop.load(Ordering::Relaxed) {
+                        if start >= todo.len() || stop.load(Ordering::Relaxed) {
                             break;
                         }
-                        for k in start..(start + CHUNK).min(decls.len()) {
+                        for &k in &todo[start..(start + CHUNK).min(todo.len())] {
                             if tc.st.num_local_exprs() > SESSION_EXPRS {
                                 tc.reset_session();
                             }
-                            if let Err(e) = check_decl(&mut tc, decls, k) {
+                            let t = (opts.slowest > 0).then(std::time::Instant::now);
+                            let r = check_decl(&mut tc, decls, k);
+                            if let Some(t) = t {
+                                mine.push((t.elapsed().as_secs_f64(), k));
+                                if mine.len() >= 4 * opts.slowest + 64 {
+                                    keep_slowest(&mut mine, opts.slowest);
+                                }
+                            }
+                            if let Err(e) = r {
                                 let name = decl_name(&decls[k])
                                     .map_or_else(String::new, |n| store.name_to_string(n));
                                 if e.failure == Failure::Reject {
@@ -178,6 +246,8 @@ pub fn check_export(
                             }
                         }
                     }
+                    keep_slowest(&mut mine, opts.slowest);
+                    times.lock().unwrap_or_else(|p| p.into_inner()).extend(mine);
                 })
                 .expect("spawn a kernel thread");
             handles.push(h);
@@ -204,8 +274,32 @@ pub fn check_export(
         .filter(|e| e.error.failure == Failure::Reject)
         .min_by_key(|e| e.decl)
         .or_else(|| errors.iter().min_by_key(|e| e.decl));
-    match best {
-        Some(e) => Err(e.clone()),
-        None => Ok(()),
+    let mut slowest = times.into_inner().unwrap_or_else(|p| p.into_inner());
+    keep_slowest(&mut slowest, opts.slowest);
+    CheckReport {
+        result: match best {
+            Some(e) => Err(e.clone()),
+            None => Ok(()),
+        },
+        slowest,
     }
+}
+
+/// Keeps the `n` largest times, sorted slowest first.
+fn keep_slowest(v: &mut Vec<(f64, usize)>, n: usize) {
+    v.sort_by(|a, b| b.0.total_cmp(&a.0));
+    v.truncate(n);
+}
+
+/// The index of the declaration (or inductive block member) named `name`.
+pub fn find_decl(store: &Frozen, decls: &[ExportDecl], name: &str) -> Option<usize> {
+    decls.iter().position(|d| match d {
+        ExportDecl::Constant(c) => store.name_to_string(c.name()) == name,
+        ExportDecl::Inductive { types, ctors, recs } => types
+            .iter()
+            .map(|t| t.cval.name)
+            .chain(ctors.iter().map(|c| c.cval.name))
+            .chain(recs.iter().map(|r| r.cval.name))
+            .any(|n| store.name_to_string(n) == name),
+    })
 }

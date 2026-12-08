@@ -9,15 +9,17 @@
 //! - When `SLEAN_TRACE` names a file, every invocation appends its arguments to it, so that
 //!   the oracle can tell a test that ran slean from one that did not.
 //!
-//! `slean check FILE.ndjson [-j THREADS] [--stats]` checks a lean4export NDJSON export with
-//! slean's kernel, with the Lean Kernel Arena's exit codes: 0 accepted, 1 rejected,
-//! 2 declined.
+//! `slean check FILE.ndjson [-j THREADS] [--stats] [--only NAME]... [--slowest N]` checks a
+//! lean4export NDJSON export with slean's kernel, with the Lean Kernel Arena's exit codes:
+//! 0 accepted, 1 rejected, 2 declined. `--only` checks just the named declarations (the
+//! environment still holds all of them); `--slowest N` prints the N slowest declarations.
 //!
 //! `slean check --olean --roots=A,B <search dir>...` re-verifies the declarations of .olean files
 //! (see `olean_check`).
 
 mod olean_check;
 
+use slean_term::Terms;
 use std::io::Write;
 use std::path::PathBuf;
 use std::time::Instant;
@@ -97,12 +99,18 @@ struct CheckArgs {
     file: PathBuf,
     threads: usize,
     stats: bool,
+    /// Check only these declarations (by name).
+    only: Vec<String>,
+    /// Print the times of this many slowest declarations.
+    slowest: usize,
 }
 
 fn parse_check_args(args: &[String]) -> Result<CheckArgs, String> {
     let mut file = None;
     let mut threads = std::thread::available_parallelism().map_or(4, |n| n.get().min(4));
     let mut stats = false;
+    let mut only = Vec::new();
+    let mut slowest = 0;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -111,6 +119,11 @@ fn parse_check_args(args: &[String]) -> Result<CheckArgs, String> {
                 threads = v.parse().map_err(|_| format!("bad thread count {v:?}"))?;
             }
             "--stats" => stats = true,
+            "--only" => only.push(it.next().ok_or("--only needs a declaration name")?.clone()),
+            "--slowest" => {
+                let v = it.next().ok_or("--slowest needs a count")?;
+                slowest = v.parse().map_err(|_| format!("bad count {v:?}"))?;
+            }
             s if s.starts_with('-') => return Err(format!("unknown option {s}")),
             s => {
                 if file.replace(PathBuf::from(s)).is_some() {
@@ -123,6 +136,8 @@ fn parse_check_args(args: &[String]) -> Result<CheckArgs, String> {
         file: file.ok_or("missing input file")?,
         threads: threads.max(1),
         stats,
+        only,
+        slowest,
     })
 }
 
@@ -131,7 +146,9 @@ fn check(args: &[String]) -> i32 {
     let a = match parse_check_args(args) {
         Ok(a) => a,
         Err(e) => {
-            eprintln!("usage: slean check FILE.ndjson [-j THREADS] [--stats]");
+            eprintln!(
+                "usage: slean check FILE.ndjson [-j THREADS] [--stats] [--only NAME]... [--slowest N]"
+            );
             unsupported(&e);
         }
     };
@@ -153,9 +170,38 @@ fn check(args: &[String]) -> i32 {
         );
     }
     let t1 = Instant::now();
-    let result = slean_kernel::check_export(&export.store, &export.decls, a.threads);
+    let mut only = None;
+    if !a.only.is_empty() {
+        let mut v = Vec::new();
+        for n in &a.only {
+            match slean_kernel::find_decl(&export.store, &export.decls, n) {
+                Some(k) => v.push(k),
+                None => unsupported(&format!("no declaration named {n} in the export")),
+            }
+        }
+        only = Some(v);
+    }
+    let opts = slean_kernel::CheckOptions {
+        threads: a.threads,
+        only,
+        slowest: a.slowest,
+    };
+    let report = slean_kernel::check_export_with(&export.store, &export.decls, &opts);
+    let result = report.result;
     if a.stats {
         eprintln!("checked in {:.2?}", t1.elapsed());
+    }
+    if !report.slowest.is_empty() {
+        eprintln!("slowest declarations:");
+        for (secs, k) in &report.slowest {
+            let name = match &export.decls[*k] {
+                slean_export::ExportDecl::Constant(c) => export.store.name_to_string(c.name()),
+                slean_export::ExportDecl::Inductive { types, .. } => types
+                    .first()
+                    .map_or_else(String::new, |t| export.store.name_to_string(t.cval.name)),
+            };
+            eprintln!("  {secs:9.3} s  #{k} {name}");
+        }
     }
     match result {
         Ok(()) => {

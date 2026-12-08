@@ -1380,6 +1380,15 @@ impl<'a> Checker<'a> {
         if rec_val.k {
             major = self.to_cnstr_when_k(rec_val, major, cheap_rec, cheap_proj)?;
         }
+        // Structure eta comes before reducing the major premise, as in Lean's master
+        // (lean4 PR #15351, after v4.36.0): the recursor then fires on a major with no
+        // weak head normal form (arena corner-cases/eta-struct-major-*); v4.36.0 tries
+        // the reduction first and does not terminate there. The result is the same.
+        if self.kind(major) != ExprKind::StrLit
+            && let Some(induct) = self.major_induct(rec_val)
+        {
+            major = self.to_cnstr_when_structure(induct, major, cheap_rec, cheap_proj)?;
+        }
         major = self.whnf_major(major, cheap_rec, cheap_proj)?;
         match self.kind(major) {
             ExprKind::NatLit => major = self.nat_lit_to_constructor(major),
@@ -1387,11 +1396,7 @@ impl<'a> Checker<'a> {
                 let c = self.string_lit_to_constructor(major);
                 major = self.whnf_major(c, cheap_rec, cheap_proj)?;
             }
-            _ => {
-                if let Some(induct) = self.major_induct(rec_val) {
-                    major = self.to_cnstr_when_structure(induct, major, cheap_rec, cheap_proj)?;
-                }
-            }
+            _ => {}
         }
         let (major_fn, major_args) = self.spine(major);
         let ExprView::Const(ctor, _) = self.view(major_fn) else {
