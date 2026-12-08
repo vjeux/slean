@@ -144,12 +144,6 @@ unsafe fn alpha_hash_ops(e: O) -> u64 {
 unsafe fn alpha_eq_ops(a: O, b: O) -> bool {
     alpha_eq(a, b)
 }
-unsafe fn ptr_hash_ops(e: O) -> u64 {
-    hash_ptr_expr(e)
-}
-unsafe fn ptr_eq_ops(a: O, b: O) -> bool {
-    std::ptr::eq(a, b)
-}
 
 /// `AlphaKey`'s `Hashable` and `BEq`.
 const ALPHA: KeyOps = KeyOps {
@@ -157,10 +151,7 @@ const ALPHA: KeyOps = KeyOps {
     eq: alpha_eq_ops,
 };
 /// `ExprPtr`'s.
-const PTR: KeyOps = KeyOps {
-    hash: ptr_hash_ops,
-    eq: ptr_eq_ops,
-};
+const PTR: KeyOps = crate::expr_ptr::EXPR_PTR;
 
 static EMPTY_ENTRIES: ObjOnce = ObjOnce::new();
 

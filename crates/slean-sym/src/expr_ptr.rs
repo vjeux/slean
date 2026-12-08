@@ -111,3 +111,17 @@ pub fn entry_points() -> Vec<*const ()> {
         initialize_Lean_Meta_Sym_ExprPtr as *const (),
     ]
 }
+
+unsafe fn ptr_hash_ops(e: O) -> u64 {
+    hash_ptr_expr(e)
+}
+
+unsafe fn ptr_eq_ops(a: O, b: O) -> bool {
+    is_same_expr(a, b)
+}
+
+/// `ExprPtr`'s `Hashable` and `BEq`, for the containers keyed by it.
+pub const EXPR_PTR: slean_leanobj::containers::KeyOps = slean_leanobj::containers::KeyOps {
+    hash: ptr_hash_ops,
+    eq: ptr_eq_ops,
+};

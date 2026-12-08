@@ -12,8 +12,11 @@ mod entry;
 pub mod eta;
 pub mod expr_match;
 pub mod expr_ptr;
+pub mod infer_type;
+pub mod instantiate_mvars_s;
 pub mod is_class;
 pub mod lit_values;
+pub mod max_fvar;
 pub mod monad;
 pub mod num;
 pub mod offset;
@@ -31,5 +34,8 @@ pub fn entry_points() -> Vec<*const ()> {
     v.extend(alpha_share_common::entry_points());
     v.extend(simp::discr_tree::entry_points());
     v.extend(eta::entry_points());
+    v.extend(max_fvar::entry_points());
+    v.extend(infer_type::entry_points());
+    v.extend(instantiate_mvars_s::entry_points());
     v
 }
