@@ -57,6 +57,9 @@ struct PerfArgs {
     /// Measure even when the machine is busy at the start (spec 004 FR7 refuses by default).
     #[arg(long)]
     busy_ok: bool,
+    /// Also write the report (JSON) to this file, e.g. with --no-write for a one-off comparison.
+    #[arg(long)]
+    out: Option<PathBuf>,
     /// Print the table without writing perf/.
     #[arg(long)]
     no_write: bool,
@@ -162,6 +165,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 slean_oracle::corpus::Task::Kernel(_)
                     | slean_oracle::corpus::Task::Cmd(_)
                     | slean_oracle::corpus::Task::OleanCheck(_)
+                    | slean_oracle::corpus::Task::Module(_)
             );
             if kind_ok && (modes.is_empty() || modes.contains(&mode)) {
                 items.push((name.clone(), i));
@@ -217,6 +221,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     ctx.save_file_hashes()?;
     let dir = repo_root().join("perf");
     let results = dir.join("results");
+    if let Some(out) = &a.out {
+        slean_oracle::cache::write_atomic(
+            out,
+            &serde_json::to_vec_pretty(&report).map_err(|e| e.to_string())?,
+        )?;
+        eprintln!("perf: wrote {}", out.display());
+    }
     let page = page(Some(&report))?;
     if a.no_write {
         println!("{page}");

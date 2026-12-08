@@ -2073,7 +2073,15 @@ mod tests {
         };
         let a = with(&[("SLEAN_IMAGES", "0")]);
         assert_ne!(a, with(&[("SLEAN_IMAGES", "1")]));
-        assert_ne!(a, with(&[]));
+        // spec 040 FR17: images are off unless asked for, so the default is SLEAN_IMAGES=0.
+        assert_eq!(a, with(&[]));
+        assert_ne!(a, with(&[("SLEAN_IMAGES", "always")]));
+        let env = crate::slean::Slean::with_env(&bin, vec![]).unwrap().env;
+        assert!(
+            env.contains(&("SLEAN_IMAGES".to_string(), "0".to_string())),
+            "{env:?}"
+        );
+        assert_ne!(a, with(&[("SLEAN_RUST", "none")]));
         assert_eq!(a, with(&[("SLEAN_IMAGES", "0")]));
         for (kind, v) in [("script", SCRIPT_KEY_VERSION), ("cmd", CMD_KEY_VERSION)] {
             assert_ne!(

@@ -88,6 +88,13 @@ impl Slean {
                 env.push((k, v));
             }
         }
+        // Import images read and write a cache outside the oracle's control
+        // (~/.cache/slean/images: a second miss of an import set saves its image, later runs load
+        // it), so a result would depend on that cache's state, and so would CPU and memory. Off
+        // unless a run asks for them (`--images`, `--slean-env SLEAN_IMAGES=…`; spec 040 FR17).
+        if !env.iter().any(|(k, _)| k == "SLEAN_IMAGES") {
+            env.push(("SLEAN_IMAGES".to_string(), "0".to_string()));
+        }
         env.sort();
         let mut k = hash::KeyBuilder::new("slean");
         k.hash(hash::file(&bin)?);

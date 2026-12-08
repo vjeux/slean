@@ -17,14 +17,15 @@ pub const CHECK_HEARTBEATS_ENV: &str = "SLEAN_CHECK_HEARTBEATS";
 /// log variable and directory (check mode logs each item's calls separately).
 pub type GatePass = (String, Vec<(String, String)>, Option<(String, PathBuf)>);
 
-/// The gate's two runs.
-pub fn landing_gate_passes(check_logs: &Path) -> Vec<GatePass> {
+/// The gate's two runs; `checked` is what check mode checks (`all`, or a comma-separated list of
+/// ported modules: the ones a batch touches).
+pub fn landing_gate_passes(check_logs: &Path, checked: &str) -> Vec<GatePass> {
     vec![
         ("plain".to_string(), vec![], None),
         (
             "check".to_string(),
             vec![
-                (RUST_CHECK_ENV.to_string(), "all".to_string()),
+                (RUST_CHECK_ENV.to_string(), checked.to_string()),
                 (CHECK_HEARTBEATS_ENV.to_string(), "1".to_string()),
             ],
             Some((RUST_CHECK_LOG_ENV.to_string(), check_logs.to_path_buf())),
@@ -171,7 +172,7 @@ mod tests {
     /// fails an item.
     #[test]
     fn landing_gate_runs_plain_and_check_mode() {
-        let passes = landing_gate_passes(Path::new("/tmp/checks"));
+        let passes = landing_gate_passes(Path::new("/tmp/checks"), "all");
         assert_eq!(passes.len(), 2);
         assert_eq!((passes[0].0.as_str(), passes[0].1.len()), ("plain", 0));
         assert!(passes[0].2.is_none());

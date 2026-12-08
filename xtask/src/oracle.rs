@@ -53,6 +53,10 @@ struct OracleArgs {
     /// check mode finds no mismatch.
     #[arg(long)]
     landing_gate: bool,
+    /// What the landing gate's check mode checks: `all` (the default) or a comma-separated list
+    /// of ported modules (`SLEAN_RUST_CHECK`), e.g. the modules a batch touches.
+    #[arg(long)]
+    gate_check: Option<String>,
     /// Only the tests that reach these Lean modules (comma-separated; a trailing `*` matches a
     /// prefix), from the coverage index that `cargo xtask oracle coverage` builds.
     #[arg(long)]
@@ -585,7 +589,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .join("checks")
             .join(format!("{}-gate-{nonce}", corpus.name()));
         std::fs::create_dir_all(&logs).map_err(|e| e.to_string())?;
-        let passes = slean_oracle::gate::landing_gate_passes(&logs);
+        let passes = slean_oracle::gate::landing_gate_passes(
+            &logs,
+            a.gate_check.as_deref().unwrap_or("all"),
+        );
         let (_, reports) = run_passes("Landing gate: plain and check mode", "gate", passes)?;
         // Check mode's per-item logs: a call returning a different result fails its item (spec
         // 004 FR2); a call charging more heartbeats is reported (spec 004 FR11: deferred).
