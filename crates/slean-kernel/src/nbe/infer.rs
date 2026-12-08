@@ -59,8 +59,7 @@ impl Vk<'_> {
         };
         stat!(self.infers);
         let slot = infer_slot(e, env, sub);
-        // SAFETY: the slot is masked to the table's length.
-        let c = unsafe { *self.infer_cache.get_unchecked(slot) };
+        let c = self.infer_cache[slot];
         if c.e == e.0
             && c.env == env.0
             && c.sub == sub.0

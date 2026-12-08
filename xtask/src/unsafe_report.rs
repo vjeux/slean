@@ -1,4 +1,4 @@
-//! `cargo xtask unsafe-report [--files] [--json] [CRATE...]`: the `unsafe` code of the porting
+//! `cargo xtask unsafe-report [--files] [--json] [--check] [CRATE...]`: the `unsafe` code of the porting
 //! crates (PORT-DESIGN.md's subsystem crates by default), per crate and per kind of operation,
 //! for the memory-safety work: every `unsafe { }` block and `unsafe fn`, each block classified
 //! by what it does (raw field access, reference counts, handles from or to raw pointers, calls
@@ -219,7 +219,74 @@ fn part(path: &Path) -> &'static str {
     }
 }
 
+/// Tier-1 crates outside the object core (SAFETY.md, spec 003 FR2), with their budgets: the
+/// `unsafe` blocks each may hold. Their `unsafe` is region and arena reads, allocation and
+/// mapped files. Raising a budget is a reviewed change.
+const TIER1_BUDGETS: &[(&str, usize)] = &[("slean-kernel", 6), ("slean-term", 38)];
+
+/// The lines (1-based) of `unsafe` blocks and `unsafe impl`s in `text` with no `SAFETY:`
+/// comment (or `# Safety` doc) on their line or in the 8 lines before.
+fn undocumented(text: &str) -> Vec<usize> {
+    let lines: Vec<&str> = text.lines().collect();
+    let mut out = Vec::new();
+    for (i, line) in lines.iter().enumerate() {
+        let code = line.split("//").next().unwrap_or("");
+        let is_unsafe = code.match_indices("unsafe").any(|(at, _)| {
+            let before_ok = at == 0 || {
+                let c = code.as_bytes()[at - 1];
+                !c.is_ascii_alphanumeric() && c != b'_'
+            };
+            let rest = code[at + 6..].trim_start();
+            before_ok && (rest.starts_with('{') || rest.starts_with("impl"))
+        });
+        if is_unsafe
+            && !lines[i.saturating_sub(8)..=i]
+                .iter()
+                .any(|l| l.contains("SAFETY") || l.contains("# Safety"))
+        {
+            out.push(i + 1);
+        }
+    }
+    out
+}
+
+/// `--check`: every tier-1 crate within its budget, every block documented.
+fn check_tier1() -> Result<(), String> {
+    let mut errors = Vec::new();
+    for &(c, budget) in TIER1_BUDGETS {
+        let mut files = Vec::new();
+        rust_files(&Path::new("crates").join(c).join("src"), &mut files);
+        files.sort();
+        let mut blocks = 0;
+        for f in files {
+            let text = std::fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?;
+            blocks += scan_file(&text).blocks;
+            for l in undocumented(&text) {
+                errors.push(format!(
+                    "{}:{l}: unsafe without a SAFETY comment",
+                    f.display()
+                ));
+            }
+        }
+        if blocks > budget {
+            errors.push(format!(
+                "{c}: {blocks} unsafe blocks, over its tier-1 budget of {budget} (xtask/src/unsafe_report.rs)"
+            ));
+        }
+        println!("{c}: {blocks} unsafe blocks (budget {budget})");
+    }
+    if errors.is_empty() {
+        println!("unsafe-report --check: OK");
+        Ok(())
+    } else {
+        Err(errors.join("\n"))
+    }
+}
+
 pub fn run(args: &[String]) -> Result<(), String> {
+    if args.iter().any(|a| a == "--check") {
+        return check_tier1();
+    }
     let files_flag = args.iter().any(|a| a == "--files");
     let json = args.iter().any(|a| a == "--json");
     let named: Vec<&str> = args

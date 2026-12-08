@@ -43,15 +43,13 @@ impl Vk<'_> {
         stat!(self.evals_by_kind[(n.kind() as usize).min(15)]);
         if env == EnvId::EMPTY {
             let slot = (e.0 as usize) & (EVAL_CLOSED - 1);
-            // SAFETY: the slot is masked to the table's length.
-            let c = unsafe { *self.eval_closed.get_unchecked(slot) };
+            let c = self.eval_closed[slot];
             if c.0 == e.0 && c.1 == sub.0 {
                 return Ok(V(c.2));
             }
         } else {
             let slot = open_slot(e, env, sub);
-            // SAFETY: the slot is masked to the table's length.
-            let c = unsafe { *self.eval_open.get_unchecked(slot) };
+            let c = self.eval_open[slot];
             if c.0 == e.0 && c.1 == env.0 && c.2 == sub.0 {
                 return Ok(V(c.3));
             }

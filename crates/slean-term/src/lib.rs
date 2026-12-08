@@ -35,8 +35,14 @@
 //! let mut local = frozen.local();
 //! assert_eq!(local.mk_lam(x, nat_ty, body, BinderInfo::Default), id);
 //! ```
+//!
+//! Memory safety (SAFETY.md, spec 003 FR2): a tier-1 crate with an `unsafe` budget
+//! (`cargo xtask unsafe-report --check`). Its `unsafe` is the store's own memory: chunk
+//! allocation and reads, the contiguous expression block, mapped files, and the boxed
+//! entries the store owns; every block states its invariant in a `SAFETY:` comment.
 
 #![warn(missing_docs)]
+#![deny(unsafe_op_in_unsafe_fn)]
 
 mod bulk;
 mod chunked;

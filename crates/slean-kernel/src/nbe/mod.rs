@@ -224,6 +224,14 @@ fn spread(h: u32) -> u64 {
     u64::from(h).wrapping_mul(0x9e37_79b9_7f4a_7c15)
 }
 
+/// A direct-mapped table of `N` copies of `x`, on the heap.
+fn table<T: Clone, const N: usize>(x: T) -> Box<[T; N]> {
+    match vec![x; N].into_boxed_slice().try_into() {
+        Ok(t) => t,
+        Err(_) => unreachable!("a vector of N elements"),
+    }
+}
+
 /// One worker of the evaluation-based checker.
 pub(crate) struct Vk<'a> {
     base: &'a Frozen,
@@ -268,16 +276,17 @@ pub(crate) struct Vk<'a> {
     // Memos.
     eval_memo: FxHashMap<MemoKey, V>,
     /// Open evaluations ([`eval::EVAL_OPEN`] direct-mapped entries: term, environment,
-    /// substitution, value).
-    eval_open: Vec<(u32, u32, u32, u32)>,
+    /// substitution, value). The direct-mapped tables are fixed-size arrays: a slot masked
+    /// to their length needs no bounds check.
+    eval_open: Box<[(u32, u32, u32, u32); eval::EVAL_OPEN]>,
     /// Closed evaluations, direct-mapped by term ([`eval::EVAL_CLOSED`]): term,
     /// substitution, value.
-    eval_closed: Vec<(u32, u32, u32)>,
+    eval_closed: Box<[(u32, u32, u32); eval::EVAL_CLOSED]>,
     /// Closure instantiations, direct-mapped by (closure, argument): result.
-    inst_cache: Vec<(u32, u32, u32)>,
+    inst_cache: Box<[(u32, u32, u32); eval::INST_CACHE]>,
     /// Inferences, direct-mapped by (term, environment, substitution), in front of
     /// `infer_memo`.
-    infer_cache: Vec<infer::InferEntry>,
+    infer_cache: Box<[infer::InferEntry; infer::INFER_CACHE]>,
     /// Inference results: [check mode, infer only] by (term, environment, substitution),
     /// with the universe parameters a check-mode result depends on.
     infer_memo: [FxHashMap<MemoKey, (V, LevelsId)>; 2],
@@ -286,9 +295,9 @@ pub(crate) struct Vk<'a> {
     /// store's terms, and a memo with a direct-mapped cache for terms outside it.
     supports: SupportsRef<'a>,
     support_memo: FxHashMap<u32, u64>,
-    support_cache: Vec<(u32, u64)>,
+    support_cache: Box<[(u32, u64); SUPPORT_CACHE]>,
     /// Trimmed environments by environment and support ([`Vk::trim`]), direct-mapped.
-    trim_cache: Vec<(u32, u64, u32)>,
+    trim_cache: Box<[(u32, u64, u32); TRIM_CACHE]>,
     /// Same-head applications whose arguments were found different (lazy delta).
     deq_fail: rustc_hash::FxHashSet<(u32, u32)>,
     const_ty: FxHashMap<(NameId, LevelsId), V>,
@@ -383,16 +392,16 @@ impl<'a> Vk<'a> {
             budget_hit: false,
             canon: FxHashMap::default(),
             eval_memo: FxHashMap::default(),
-            eval_open: vec![(u32::MAX, 0, 0, 0); eval::EVAL_OPEN],
-            eval_closed: vec![(u32::MAX, 0, 0); eval::EVAL_CLOSED],
-            inst_cache: vec![(u32::MAX, 0, 0); eval::INST_CACHE],
-            infer_cache: vec![infer::InferEntry::EMPTY; infer::INFER_CACHE],
+            eval_open: table((u32::MAX, 0, 0, 0)),
+            eval_closed: table((u32::MAX, 0, 0)),
+            inst_cache: table((u32::MAX, 0, 0)),
+            infer_cache: table(infer::InferEntry::EMPTY),
             infer_memo: [FxHashMap::default(), FxHashMap::default()],
             deq_memo: FxHashMap::default(),
             supports,
             support_memo: FxHashMap::default(),
-            support_cache: vec![(u32::MAX, 0); SUPPORT_CACHE],
-            trim_cache: vec![(u32::MAX, 0, 0); TRIM_CACHE],
+            support_cache: table((u32::MAX, 0)),
+            trim_cache: table((u32::MAX, 0, 0)),
             deq_fail: Default::default(),
             const_ty: FxHashMap::default(),
             delta: FxHashMap::default(),
@@ -566,8 +575,11 @@ impl<'a> Vk<'a> {
 
     #[inline(always)]
     fn node(&self, v: V) -> Node {
-        // SAFETY: value ids are only made by `intern`, and the arena only grows within a
-        // session (ids of an earlier session are never used after a reset).
+        debug_assert!((v.0 as usize) < self.vals.len());
+        // SAFETY: tier 1 (SAFETY.md): the value arena. Value ids are only made by
+        // `intern`, the arena only grows within a session, and a session reset drops every
+        // value, environment and cache that could hold an earlier id (`start_session`);
+        // so an id in hand is below `vals.len()`.
         unsafe { *self.vals.get_unchecked(v.0 as usize) }
     }
 
@@ -583,13 +595,15 @@ impl<'a> Vk<'a> {
 
     #[inline(always)]
     fn memo(&self, v: V) -> &Memo {
-        // SAFETY: as in `node`.
+        debug_assert!((v.0 as usize) < self.memo.len());
+        // SAFETY: as in `node`: `memo` grows with `vals`, one entry per value.
         unsafe { self.memo.get_unchecked(v.0 as usize) }
     }
 
     #[inline(always)]
     fn memo_mut(&mut self, v: V) -> &mut Memo {
-        // SAFETY: as in `node`.
+        debug_assert!((v.0 as usize) < self.memo.len());
+        // SAFETY: as in `memo`.
         unsafe { self.memo.get_unchecked_mut(v.0 as usize) }
     }
 
@@ -600,10 +614,10 @@ impl<'a> Vk<'a> {
         let h32 = n.hash32();
         let h = spread(h32);
         let vals = &self.vals;
-        if let Some(&(id, _)) = self.val_index.find(h, |&(id, k)| {
-            // SAFETY: the index only holds ids of values in the arena.
-            k == h32 && unsafe { *vals.get_unchecked(id as usize) } == n
-        }) {
+        if let Some(&(id, _)) = self
+            .val_index
+            .find(h, |&(id, k)| k == h32 && vals[id as usize] == n)
+        {
             return V(id);
         }
         self.intern_new(n, h32, h)
@@ -751,8 +765,7 @@ impl<'a> Vk<'a> {
             if k != h32 {
                 return false;
             }
-            // SAFETY: the index only holds ids of values in the arena.
-            let n = unsafe { *vals.get_unchecked(id as usize) };
+            let n = vals[id as usize];
             n.tag == Tag::App
                 && n.a == head.0
                 && n.c as usize == args.len()
@@ -837,8 +850,7 @@ impl<'a> Vk<'a> {
         let h = spread(h32);
         let envs = &self.envs;
         if let Some(&(id, _)) = self.env_index.find(h, |&(id, k)| {
-            // SAFETY: the index only holds ids of environments in the arena.
-            let n = unsafe { envs.get_unchecked(id as usize) };
+            let n = &envs[id as usize];
             k == h32 && n.head == v && n.tail == env && !n.frame
         }) {
             return EnvId(id);
@@ -953,12 +965,13 @@ impl<'a> Vk<'a> {
     fn env_get(&self, env: EnvId, i: u32) -> R<V> {
         let envs = &self.envs[..];
         let n = &envs[env.0 as usize];
-        // Every environment refers only to older ones (`push` and `mk_frame` make a
+        // Every environment refers only to older ones (`push_new` and `mk_frame` make a
         // new id from existing ones), so below a checked id every reachable id is in
         // bounds.
         let older = |e: EnvId| {
             debug_assert!(e.0 <= env.0);
-            // SAFETY: `e` is reachable from `env`, which is in bounds, so `e <= env`.
+            // SAFETY: tier 1 (SAFETY.md): the environment arena. `e` is reachable from
+            // `env`, which is in bounds, so `e <= env`.
             unsafe { envs.get_unchecked(e.0 as usize) }
         };
         let (mut e, mut k) = (env, i);
@@ -973,8 +986,9 @@ impl<'a> Vk<'a> {
                 if k < n.len {
                     let at = (n.head.0 + k) as usize;
                     debug_assert!(at < self.frame_vals.len());
-                    // SAFETY: a frame's values `head..head + len` were appended to
-                    // `frame_vals` when it was made, and `k < len`.
+                    // SAFETY: tier 1, as above: a frame's values `head..head + len` were
+                    // appended to `frame_vals` when it was made (sessions clear both
+                    // together), and `k < len`.
                     return Ok(unsafe { *self.frame_vals.get_unchecked(at) });
                 }
                 return reject("unexpected loose bound variable");

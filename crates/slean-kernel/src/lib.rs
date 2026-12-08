@@ -9,8 +9,14 @@
 //!
 //! [`check_export`] checks the declarations of an export in order; each declaration
 //! sees only the constants declared before it.
+//!
+//! Memory safety (SAFETY.md, spec 003 FR2): a tier-1 crate with an `unsafe` budget
+//! (`cargo xtask unsafe-report --check`). Its `unsafe` is reads of the evaluation-based
+//! checker's value and environment arenas, and the zero-page allocation of the shared
+//! support table; every block states its invariant in a `SAFETY:` comment.
 
 #![warn(missing_docs)]
+#![deny(unsafe_op_in_unsafe_fn)]
 
 mod decl;
 pub mod env;

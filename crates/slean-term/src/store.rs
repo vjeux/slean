@@ -291,8 +291,8 @@ impl Data {
 
 impl Drop for Data {
     fn drop(&mut self) {
-        // SAFETY: the store owns every entry (except borrowed strings and level lists) and
-        // nothing can use them any more.
+        // SAFETY (every `free` below): the store owns every entry (except borrowed
+        // strings and level lists) and nothing can use them any more.
         if self.str_base.is_null() {
             let n = self.len(K_STR);
             self.strs.for_each_slot(n, |_, e| unsafe { e.free() });
@@ -302,10 +302,13 @@ impl Drop for Data {
             self.lists.for_each_slot(n, |_, e| unsafe { e.free() });
         }
         let n = self.len(K_NAT);
+        // SAFETY: as above.
         self.nats.for_each_slot(n, |_, e| unsafe { e.free() });
         let n = self.len(K_MDATA);
+        // SAFETY: as above.
         self.mdatas.for_each_slot(n, |_, e| unsafe { e.free() });
         let n = self.len(K_SYNTAX);
+        // SAFETY: as above.
         self.syntaxes.for_each_slot(n, |_, e| unsafe { e.free() });
     }
 }
