@@ -29,7 +29,7 @@ unsafe extern "C-unwind" {
         d: lean_obj_arg,
     ) -> lean_obj_res;
     fn lean_mk_io_error_interrupted(f: lean_obj_arg, e: u32, d: lean_obj_arg) -> lean_obj_res;
-    fn lean_mk_io_error_invalid_argument(e: u32, d: lean_obj_arg) -> lean_obj_res;
+    pub(crate) fn lean_mk_io_error_invalid_argument(e: u32, d: lean_obj_arg) -> lean_obj_res;
     fn lean_mk_io_error_invalid_argument_file(
         f: lean_obj_arg,
         e: u32,
@@ -46,7 +46,7 @@ unsafe extern "C-unwind" {
         e: u32,
         d: lean_obj_arg,
     ) -> lean_obj_res;
-    fn lean_mk_io_error_other_error(e: u32, d: lean_obj_arg) -> lean_obj_res;
+    pub(crate) fn lean_mk_io_error_other_error(e: u32, d: lean_obj_arg) -> lean_obj_res;
     fn lean_mk_io_error_permission_denied(e: u32, d: lean_obj_arg) -> lean_obj_res;
     fn lean_mk_io_error_permission_denied_file(
         f: lean_obj_arg,
@@ -428,7 +428,7 @@ pub(crate) unsafe fn initialize_io() {
     }
 }
 
-unsafe fn embedded_nul_error(s: b_lean_obj_arg) -> lean_obj_res {
+pub(crate) unsafe fn embedded_nul_error(s: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
         lean_inc(s);
         lean_io_result_mk_error(lean_mk_io_error_invalid_argument_file(

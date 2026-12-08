@@ -194,6 +194,12 @@ pub extern "C-unwind" fn lean_inc_heartbeat() {
     add_heartbeats(1);
 }
 
+/// Adds `n` heartbeats at once (for code that charges the heartbeats of allocations it elides).
+#[abi]
+pub extern "C-unwind" fn lean_add_heartbeats(n: u64) {
+    add_heartbeats(n);
+}
+
 // ---------------------------------------------------------------------------------------------
 // Segments and pages
 

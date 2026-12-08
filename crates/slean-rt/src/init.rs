@@ -20,8 +20,11 @@ pub unsafe extern "C-unwind" fn lean_initialize_runtime_module() {
 }
 
 #[abi]
-pub extern "C-unwind" fn lean_setup_args(_argc: i32, argv: *mut *mut c_char) -> *mut *mut c_char {
-    argv
+pub unsafe extern "C-unwind" fn lean_setup_args(
+    argc: i32,
+    argv: *mut *mut c_char,
+) -> *mut *mut c_char {
+    unsafe { crate::uv::sys::setup_args(argc, argv) }
 }
 
 /// Default stack size of threads running Lean code (`LEAN_DEFAULT_THREAD_STACK_SIZE`, 64-bit).

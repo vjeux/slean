@@ -40,3 +40,4 @@ pub mod stack_overflow;
 pub mod string;
 pub mod stubs;
 pub mod task;
+pub mod uv;
