@@ -374,3 +374,50 @@ fn int_keys() {
     assert_eq!(m.get(&Int::from_i64(-7)).unwrap().as_str(), "v43");
     assert_eq!(m.size(), 100);
 }
+
+/// spec 017 FR3: the SMap twin: stage-1 insertions go to the hash map, stage-2 ones to the
+/// persistent map; `find` prefers the stage-2 value, `find_prime` the stage-1 one.
+#[test]
+fn smap_stages() {
+    use lean_containers::SMapExt;
+    use lean_types::lean::data::s_map::SMap;
+    let mut m = SMap::<K, LString>::empty();
+    assert!(m.stage1());
+    for k in 0..50 {
+        m = m.insert(key(k), val(k));
+    }
+    let m = m.switch();
+    assert!(!m.stage1());
+    let m = m.insert(key(3), val(300)).insert(key(70), val(70));
+    assert_eq!(m.find(&key(3)).unwrap().as_str(), "v300");
+    assert_eq!(m.find_prime(&key(3)).unwrap().as_str(), "v3");
+    assert!(m.contains(&key(70)) && m.contains(&key(10)) && !m.contains(&key(99)));
+    assert!(!m.switch().stage1());
+}
+
+/// spec 017 FR3: the PersistentArray twin pushes through the tail into a trie three levels deep
+/// and reads every element back, in order.
+#[test]
+fn persistent_array_push_get_fold() {
+    use lean_containers::PersistentArrayExt;
+    use lean_types::lean::data::persistent_array::PersistentArray;
+    let mut a = PersistentArray::<Obj>::empty();
+    let n = 40_000;
+    for i in 0..n {
+        a = a.push(Obj::boxed(i));
+    }
+    assert_eq!(a.size(), n);
+    for i in [0, 1, 31, 32, 33, 1023, 1024, 1025, 32767, 32768, n - 1] {
+        assert_eq!(a.get(i).and_then(|o| o.unbox()), Some(i), "element {i}");
+    }
+    assert!(a.get(n).is_none());
+    let mut next = 0;
+    a.foldl((), |(), x| {
+        assert_eq!(x.unbox(), Some(next));
+        next += 1;
+    });
+    assert_eq!(next, n);
+    let shared = a.clone();
+    let b = a.push(Obj::boxed(n));
+    assert_eq!((shared.size(), b.size()), (n, n + 1));
+}

@@ -105,9 +105,6 @@ pub unsafe extern "C" fn l_SleanCore_nameHashMapGet(_alpha: Obj, m: Obj, k: Obj)
 type Name = lean_types::init::prelude::Name;
 type PMap = lean_types::lean::data::persistent_hash_map::PersistentHashMap<Name, lean_obj::Obj>;
 
-/// The `mkEmptyEntries` closed term the SMap test entry points insert with.
-static PHASH_EMPTY: slean_leanobj::statics::ObjOnce = slean_leanobj::statics::ObjOnce::new();
-
 /// `fun (m : PersistentHashMap Name α) (k : Name) (v : α) => m.insert k v` through the safe twin
 /// (lean-containers; all owned).
 #[unsafe(no_mangle)]
@@ -148,12 +145,8 @@ pub unsafe extern "C" fn l_SleanCore_namePHashMapFind(_alpha: Obj, m: Obj, k: Ob
     }
 }
 
-/// `SMap Name α` operations for the tests.
-static SMAP_NAME: crate::data::smap::SMapOps = crate::data::smap::SMapOps {
-    key: &crate::data::persistent_hash_map::NAME,
-    shape: crate::data::persistent_hash_map::REUSE,
-    empty: &PHASH_EMPTY,
-};
+type SMapT = lean_types::lean::data::s_map::SMap<Name, lean_obj::Obj>;
+type PArrayT = lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>;
 
 /// `Option` of an owned value.
 unsafe fn option(v: Option<Obj>) -> Obj {
@@ -169,29 +162,61 @@ unsafe fn option(v: Option<Obj>) -> Obj {
     }
 }
 
+/// `SMap.insert` through the safe twin (lean-containers; all owned).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn l_SleanCore_nameSMapInsert(_alpha: Obj, m: Obj, k: Obj, v: Obj) -> Obj {
-    unsafe { crate::data::smap::insert(&SMAP_NAME, m, k, v) }
+    use lean_containers::SMapExt;
+    use lean_obj::ffi;
+    // SAFETY: the three arguments are owned Lean values of the declared types.
+    unsafe { ffi::into_raw(ffi::from_raw::<SMapT>(m).insert(ffi::from_raw(k), ffi::from_raw(v))) }
 }
 
+/// `SMap.switch` through the safe twin (owned).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn l_SleanCore_nameSMapSwitch(_alpha: Obj, m: Obj) -> Obj {
-    unsafe { crate::data::smap::switch(m) }
+    use lean_containers::SMapExt;
+    use lean_obj::ffi;
+    // SAFETY: an owned map.
+    unsafe { ffi::into_raw(ffi::from_raw::<SMapT>(m).switch()) }
 }
 
+/// `SMap.find?` through the safe twin (borrowed).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn l_SleanCore_nameSMapFind(_alpha: Obj, m: Obj, k: Obj) -> Obj {
-    unsafe { option(crate::data::smap::find(&SMAP_NAME, m, k)) }
+    use lean_containers::SMapExt;
+    use lean_obj::ffi;
+    // SAFETY: both arguments are borrowed Lean values of the declared types, alive for the call.
+    unsafe {
+        option(
+            ffi::borrow::<SMapT>(&m)
+                .find(ffi::borrow(&k))
+                .map(|v| ffi::into_raw(v.clone())),
+        )
+    }
 }
 
+/// `SMap.find?'` through the safe twin (borrowed).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn l_SleanCore_nameSMapFindPrime(_alpha: Obj, m: Obj, k: Obj) -> Obj {
-    unsafe { option(crate::data::smap::find_prime(&SMAP_NAME, m, k)) }
+    use lean_containers::SMapExt;
+    use lean_obj::ffi;
+    // SAFETY: both arguments are borrowed Lean values of the declared types, alive for the call.
+    unsafe {
+        option(
+            ffi::borrow::<SMapT>(&m)
+                .find_prime(ffi::borrow(&k))
+                .map(|v| ffi::into_raw(v.clone())),
+        )
+    }
 }
 
+/// `SMap.contains` through the safe twin (borrowed).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn l_SleanCore_nameSMapContains(_alpha: Obj, m: Obj, k: Obj) -> u8 {
-    unsafe { crate::data::smap::contains(&SMAP_NAME, m, k) as u8 }
+    use lean_containers::SMapExt;
+    use lean_obj::ffi;
+    // SAFETY: both arguments are borrowed Lean values of the declared types, alive for the call.
+    unsafe { ffi::borrow::<SMapT>(&m).contains(ffi::borrow(&k)) as u8 }
 }
 
 /// The boxed form the interpreter calls (it passes every argument owned and expects an object).
@@ -205,9 +230,13 @@ pub unsafe extern "C" fn l_SleanCore_nameSMapContains___boxed(alpha: Obj, m: Obj
     }
 }
 
+/// `PersistentArray.push` through the safe twin (lean-containers; all owned).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn l_SleanCore_pArrayPush(_alpha: Obj, t: Obj, a: Obj) -> Obj {
-    unsafe { crate::data::persistent_array::push(t, a) }
+    use lean_containers::PersistentArrayExt;
+    use lean_obj::ffi;
+    // SAFETY: both arguments are owned Lean values of the declared types.
+    unsafe { ffi::into_raw(ffi::from_raw::<PArrayT>(t).push(ffi::from_raw(a))) }
 }
 
 #[unsafe(no_mangle)]
@@ -220,15 +249,20 @@ pub unsafe extern "C" fn l_SleanCore_pArrayPop(_alpha: Obj, t: Obj) -> Obj {
     unsafe { crate::data::persistent_array::pop(t) }
 }
 
-/// `t[i]?` (`t`, `i` borrowed).
+/// `t[i]?` through the safe twin (`t`, `i` borrowed).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn l_SleanCore_pArrayGet(_alpha: Obj, t: Obj, i: Obj) -> Obj {
+    use lean_containers::PersistentArrayExt;
+    use lean_obj::ffi;
+    // SAFETY: both arguments are borrowed Lean values of the declared types, alive for the call.
     unsafe {
+        let i = ffi::borrow::<lean_obj::Nat>(&i)
+            .to_small()
+            .unwrap_or(usize::MAX);
         option(
-            crate::data::persistent_array::get(t, lean_unbox(i)).map(|v| {
-                lean_inc(v);
-                v
-            }),
+            ffi::borrow::<PArrayT>(&t)
+                .get(i)
+                .map(|v| ffi::into_raw(v.clone())),
         )
     }
 }
