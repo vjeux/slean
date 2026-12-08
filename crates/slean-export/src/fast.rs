@@ -10,6 +10,8 @@ use slean_term::BinderInfo;
 struct C<'a> {
     s: &'a [u8],
     i: usize,
+    /// The record ends at a newline (`s` runs on past it) rather than at the end of `s`.
+    nl: bool,
 }
 
 impl C<'_> {
@@ -24,7 +26,7 @@ impl C<'_> {
         }
     }
 
-    /// A JSON number that is a `u64`: digits with no leading zero.
+    /// A JSON number of at most 19 digits (so it fits a `u64`) with no leading zero.
     #[inline(always)]
     fn num(&mut self) -> Option<u64> {
         let s = self.s;
@@ -36,10 +38,11 @@ impl C<'_> {
             if d > 9 {
                 break;
             }
-            v = v.checked_mul(10)?.checked_add(u64::from(d))?;
+            v = v.wrapping_mul(10).wrapping_add(u64::from(d));
             i += 1;
         }
-        if i == start || (s[start] == b'0' && i > start + 1) {
+        let n = i - start;
+        if n == 0 || n > 19 || (s[start] == b'0' && n > 1) {
             return None;
         }
         self.i = i;
@@ -67,7 +70,11 @@ impl C<'_> {
 
     #[inline(always)]
     fn done(&self) -> Option<()> {
-        (self.i == self.s.len()).then_some(())
+        if self.nl {
+            (self.s.get(self.i) == Some(&b'\n')).then_some(())
+        } else {
+            (self.i == self.s.len()).then_some(())
+        }
     }
 }
 
@@ -104,7 +111,30 @@ fn binder(c: &mut C<'_>) -> Option<(u64, u64, u64, BinderInfo)> {
 
 /// The record on `line`, if it has one of the common layouts.
 pub(crate) fn fast_line(line: &[u8], ar: &mut Arenas) -> Option<Rec> {
-    let mut c = C { s: line, i: 0 };
+    let mut c = C {
+        s: line,
+        i: 0,
+        nl: false,
+    };
+    record(&mut c, ar)
+}
+
+/// The record at the start of `buf` if it has one of the common layouts and ends at a
+/// newline, with the position of that newline (so the line needs no separate scan).
+#[inline]
+pub(crate) fn fast_record(buf: &[u8], ar: &mut Arenas) -> Option<(Rec, usize)> {
+    let mut c = C {
+        s: buf,
+        i: 0,
+        nl: true,
+    };
+    let r = record(&mut c, ar)?;
+    Some((r, c.i))
+}
+
+#[inline(always)]
+fn record(c: &mut C<'_>, ar: &mut Arenas) -> Option<Rec> {
+    let line = c.s;
     c.lit(b"{\"")?;
     match *line.get(2)? {
         b'a' => {
@@ -178,7 +208,7 @@ pub(crate) fn fast_line(line: &[u8], ar: &mut Arenas) -> Option<Rec> {
         }
         b'f' => {
             c.lit(b"forallE\":{")?;
-            let (n, t, b, bi) = binder(&mut c)?;
+            let (n, t, b, bi) = binder(c)?;
             c.lit(b",\"ie\":")?;
             let id = c.num()?;
             c.lit(b"}")?;
@@ -196,7 +226,7 @@ pub(crate) fn fast_line(line: &[u8], ar: &mut Arenas) -> Option<Rec> {
                 let e = match *line.get(c.i)? {
                     b'l' if line.get(c.i + 1) == Some(&b'a') => {
                         c.lit(b"lam\":{")?;
-                        let (n, t, b, bi) = binder(&mut c)?;
+                        let (n, t, b, bi) = binder(c)?;
                         ERec::Lam(n, t, b, bi)
                     }
                     b'l' => {

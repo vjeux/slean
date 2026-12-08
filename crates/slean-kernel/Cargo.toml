@@ -6,6 +6,11 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[features]
+# Operation counters of the evaluation-based checker (SLEAN_NBE_STATS); off by default
+# because they cost instructions on its hottest paths.
+nbe-stats = []
+
 [dependencies]
 hashbrown = "0.17"
 rustc-hash = "2"

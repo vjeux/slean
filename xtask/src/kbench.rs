@@ -186,6 +186,64 @@ fn verdict(e: Exit) -> &'static str {
     }
 }
 
+pub const BUILD_USAGE: &str = "  kbench-build [--portable] [--out FILE]
+      Build `slean` the way it is benchmarked: the `dist` profile (fat LTO, one codegen
+      unit) for this machine's CPU (--portable: for the default target), in target/kbench
+      (target/kbench-portable), and print its path (or copy it to FILE).
+";
+
+/// `cargo xtask kbench-build`.
+pub fn build(mut args: impl Iterator<Item = String>) -> Result<(), String> {
+    let mut portable = false;
+    let mut out: Option<PathBuf> = None;
+    while let Some(a) = args.next() {
+        match a.as_str() {
+            "--portable" => portable = true,
+            "--out" => out = Some(PathBuf::from(args.next().ok_or("--out needs a file")?)),
+            s => return Err(format!("unknown argument {s}\n{BUILD_USAGE}")),
+        }
+    }
+    let root = crate::util::repo_root();
+    let target = root.join(if portable {
+        "target/kbench-portable"
+    } else {
+        "target/kbench"
+    });
+    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
+    let mut cmd = std::process::Command::new(cargo);
+    cmd.current_dir(&root)
+        .args([
+            "build",
+            "--profile",
+            "dist",
+            "-p",
+            "slean-cli",
+            "--target-dir",
+        ])
+        .arg(&target);
+    if !portable {
+        let mut flags = std::env::var("RUSTFLAGS").unwrap_or_default();
+        if !flags.is_empty() {
+            flags.push(' ');
+        }
+        flags.push_str("-C target-cpu=native");
+        cmd.env("RUSTFLAGS", flags);
+    }
+    let status = cmd.status().map_err(|e| format!("cargo: {e}"))?;
+    if !status.success() {
+        return Err(format!("cargo build failed: {status}"));
+    }
+    let bin = target.join("dist/slean");
+    match out {
+        Some(o) => {
+            std::fs::copy(&bin, &o).map_err(|e| format!("{}: {e}", o.display()))?;
+            println!("{}", o.display());
+        }
+        None => println!("{}", bin.display()),
+    }
+    Ok(())
+}
+
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let a = KbenchArgs::try_parse_from(std::iter::once("kbench".to_string()).chain(args))
         .map_err(|e| e.to_string())?;

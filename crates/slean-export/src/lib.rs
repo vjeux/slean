@@ -282,6 +282,19 @@ fn parse_chunk(
     let end_rel = (end - read_start) as usize;
     chunk.recs.reserve((end - start) as usize / 48);
     while pos < end_rel && (read_start + pos as u64) < size {
+        // The common records parse straight from the buffer, finding their newline as
+        // they end; any other line is found with a scan and parsed in full.
+        if let Some((r, nl)) = fast::fast_record(&buf[pos..], &mut chunk.ar) {
+            chunk.lines += 1;
+            match r {
+                Rec::Expr { id, e } if placer.is_some() => {
+                    place(placer.expect("checked"), id, e, &mut chunk);
+                }
+                r => chunk.recs.push(r),
+            }
+            pos += nl + 1;
+            continue;
+        }
         // Find the end of the line, reading more if it runs past the buffer.
         let line_end = loop {
             if let Some(i) = memchr(b'\n', &buf, pos) {

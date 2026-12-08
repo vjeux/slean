@@ -26,8 +26,9 @@ fn open_slot(e: ExprId, env: EnvId, sub: Sub) -> usize {
 }
 
 impl Vk<'_> {
-    /// The value of the term `e` in `env`, with universe substitution `sub`.
-    #[inline]
+    /// The value of the term `e` in `env`, with universe substitution `sub`. The lookups
+    /// are inlined; a miss calls [`Vk::eval_slow`], so the fast paths pay no frame.
+    #[inline(always)]
     pub(super) fn eval(&mut self, e: ExprId, env: EnvId, sub: Sub) -> R<V> {
         let n = self.ex(e);
         if n.kind() == ExprKind::BVar {
@@ -38,27 +39,37 @@ impl Vk<'_> {
         } else {
             env
         };
-        self.stats.evals += 1;
-        self.stats.evals_by_kind[(n.kind() as usize).min(15)] += 1;
+        stat!(self.evals);
+        stat!(self.evals_by_kind[(n.kind() as usize).min(15)]);
         if env == EnvId::EMPTY {
             let slot = (e.0 as usize) & (EVAL_CLOSED - 1);
-            let c = self.eval_closed[slot];
+            // SAFETY: the slot is masked to the table's length.
+            let c = unsafe { *self.eval_closed.get_unchecked(slot) };
             if c.0 == e.0 && c.1 == sub.0 {
                 return Ok(V(c.2));
             }
-            if let Some(&v) = self.eval_memo.get(&(e.0, env.0, sub.0)) {
-                self.eval_closed[slot] = (e.0, sub.0, v.0);
-                return Ok(v);
-            }
         } else {
             let slot = open_slot(e, env, sub);
-            let c = self.eval_open[slot];
+            // SAFETY: the slot is masked to the table's length.
+            let c = unsafe { *self.eval_open.get_unchecked(slot) };
             if c.0 == e.0 && c.1 == env.0 && c.2 == sub.0 {
                 return Ok(V(c.3));
             }
         }
-        self.stats.eval_misses += 1;
-        self.stats.misses_by_kind[(n.kind() as usize).min(15)] += 1;
+        self.eval_slow(e, env, sub)
+    }
+
+    #[inline(never)]
+    fn eval_slow(&mut self, e: ExprId, env: EnvId, sub: Sub) -> R<V> {
+        let n = self.ex(e);
+        if env == EnvId::EMPTY
+            && let Some(&v) = self.eval_memo.get(&(e.0, env.0, sub.0))
+        {
+            self.eval_closed[(e.0 as usize) & (EVAL_CLOSED - 1)] = (e.0, sub.0, v.0);
+            return Ok(v);
+        }
+        stat!(self.eval_misses);
+        stat!(self.misses_by_kind[(n.kind() as usize).min(15)]);
         self.guard()?;
         let v = self.eval_miss(e, n, env, sub)?;
         if env == EnvId::EMPTY {

@@ -36,6 +36,8 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut costs: HashMap<String, (u64, u64)> = HashMap::new();
     // (caller, callee) -> inclusive cost of the calls.
     let mut edges: HashMap<(String, String), u64> = HashMap::new();
+    // Calls into each function.
+    let mut calls: HashMap<String, u64> = HashMap::new();
     let mut current = String::new();
     let mut callee = String::new();
     let mut after_call = false;
@@ -50,8 +52,14 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
             callee = name.to_string();
             continue;
         }
-        if line.starts_with("calls=") {
+        if let Some(rest) = line.strip_prefix("calls=") {
             after_call = true;
+            let n: u64 = rest
+                .split_ascii_whitespace()
+                .next()
+                .and_then(|c| c.parse().ok())
+                .unwrap_or(0);
+            *calls.entry(callee.clone()).or_default() += n;
             continue;
         }
         let first = line.as_bytes().first().copied().unwrap_or(b' ');
@@ -97,15 +105,16 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     rows.sort_by(|a, b| b.1.0.cmp(&a.1.0));
     println!("total {:.3} G instructions", total as f64 / 1e9);
     println!(
-        "{:>8} {:>10} {:>10}  function",
-        "self %", "self", "inclusive"
+        "{:>8} {:>10} {:>10} {:>12}  function",
+        "self %", "self", "inclusive", "calls"
     );
     for (name, &(s, inc)) in rows.into_iter().take(top) {
         println!(
-            "{:>7.2}% {:>9.3}G {:>9.3}G  {}",
+            "{:>7.2}% {:>9.3}G {:>9.3}G {:>12}  {}",
             100.0 * s as f64 / total.max(1) as f64,
             s as f64 / 1e9,
             inc as f64 / 1e9,
+            calls.get(name).copied().unwrap_or(0),
             name
         );
     }

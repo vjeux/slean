@@ -8,9 +8,44 @@ use super::Vk;
 use super::value::*;
 use crate::tc::{R, reject};
 
+/// Entries of the direct-mapped cache in front of the memos of inference.
+pub(super) const INFER_CACHE: usize = 1 << 14;
+
+/// An entry of the inference cache: term, environment, substitution, type, the
+/// universe parameters it is valid under (`LevelsId::EMPTY`: any), and whether the
+/// term was checked (a checked result also answers inference-only queries).
+#[derive(Clone, Copy)]
+pub(super) struct InferEntry {
+    pub e: u32,
+    pub env: u32,
+    pub sub: u32,
+    pub t: V,
+    pub tag: LevelsId,
+    pub checked: bool,
+}
+
+impl InferEntry {
+    pub(super) const EMPTY: InferEntry = InferEntry {
+        e: u32::MAX,
+        env: 0,
+        sub: 0,
+        t: V(0),
+        tag: LevelsId::EMPTY,
+        checked: false,
+    };
+}
+
+#[inline(always)]
+fn infer_slot(e: ExprId, env: EnvId, sub: Sub) -> usize {
+    let h = mix2(u64::from(e.0) | (u64::from(sub.0) << 32), u64::from(env.0));
+    (h as usize) & (INFER_CACHE - 1)
+}
+
 impl Vk<'_> {
     /// The type of term `e` in `env` with substitution `sub`. In check mode
-    /// (`infer_only == false`) the term is also checked.
+    /// (`infer_only == false`) the term is also checked. The cache lookup is inlined; a
+    /// miss calls [`Vk::infer_slow`].
+    #[inline(always)]
     pub(super) fn infer(&mut self, e: ExprId, env: EnvId, sub: Sub, infer_only: bool) -> R<V> {
         let n = self.ex(e);
         if n.kind() == ExprKind::BVar {
@@ -22,20 +57,55 @@ impl Vk<'_> {
         } else {
             env
         };
+        stat!(self.infers);
+        let slot = infer_slot(e, env, sub);
+        // SAFETY: the slot is masked to the table's length.
+        let c = unsafe { *self.infer_cache.get_unchecked(slot) };
+        if c.e == e.0
+            && c.env == env.0
+            && c.sub == sub.0
+            && (c.checked || infer_only)
+            && (c.tag == LevelsId::EMPTY || c.tag == self.uparams)
+        {
+            if c.tag != LevelsId::EMPTY {
+                self.scoped += 1;
+            }
+            return Ok(c.t);
+        }
+        self.infer_slow(e, env, sub, infer_only, slot)
+    }
+
+    #[inline(never)]
+    fn infer_slow(
+        &mut self,
+        e: ExprId,
+        env: EnvId,
+        sub: Sub,
+        infer_only: bool,
+        slot: usize,
+    ) -> R<V> {
+        let n = self.ex(e);
         let key = (e.0, env.0, sub.0);
-        self.stats.infers += 1;
         if let Some(&(t, tag)) = self.infer_memo[0].get(&key)
             && (tag == LevelsId::EMPTY || tag == self.uparams)
         {
             if tag != LevelsId::EMPTY {
                 self.scoped += 1;
             }
+            self.infer_cache[slot] = InferEntry {
+                e: e.0,
+                env: env.0,
+                sub: sub.0,
+                t,
+                tag,
+                checked: true,
+            };
             return Ok(t);
         }
         if infer_only && let Some(&(t, _)) = self.infer_memo[1].get(&key) {
             return Ok(t);
         }
-        self.stats.infer_misses += 1;
+        stat!(self.infer_misses);
         self.guard()?;
         let mark = self.scoped;
         let t = self.infer_miss(e, n, env, sub, infer_only)?;
@@ -45,6 +115,14 @@ impl Vk<'_> {
             self.uparams
         };
         self.infer_memo[infer_only as usize].insert(key, (t, tag));
+        self.infer_cache[slot] = InferEntry {
+            e: e.0,
+            env: env.0,
+            sub: sub.0,
+            t,
+            tag,
+            checked: !infer_only,
+        };
         Ok(t)
     }
 

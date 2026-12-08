@@ -67,6 +67,9 @@ const SAME_FUEL: u32 = 1 << 16;
 /// below a small comparison costs at most this many repeated steps).
 const SEEN_AFTER: u32 = 64;
 
+/// The capacity of a visited set kept between comparisons (a larger one is dropped).
+const SEEN_KEEP: usize = 256;
+
 /// Steps for comparing the arguments of two applications of the same abbreviation or
 /// opaque constant before unfolding them.
 const ABBREV_PROBE: u64 = 1024;
@@ -78,13 +81,13 @@ impl Vk<'_> {
             return Ok(true);
         }
         let key = pair(t, s);
-        self.stats.def_eqs += 1;
+        stat!(self.def_eqs);
         if let Some(&r) = self.deq_memo.get(&key)
             && (r || !self.eager)
         {
             return Ok(r);
         }
-        self.stats.def_eq_misses += 1;
+        stat!(self.def_eq_misses);
         self.guard()?;
         self.tick()?;
         let r = self.def_eq_core(t, s)?;
@@ -101,7 +104,16 @@ impl Vk<'_> {
         if let Some(&true) = self.deq_memo.get(&pair(t, s)) {
             return Ok(Some(true));
         }
-        if self.same_top(t, s) {
+        let same = self.same_top(t, s);
+        stat!(self.same_calls);
+        if same {
+            stat!(self.same_hits);
+        }
+        #[cfg(feature = "nbe-stats")]
+        {
+            (self.stats.same_steps_ok, self.stats.same_steps_fail) = self.same_steps.get();
+        }
+        if same {
             self.deq_memo.insert(pair(t, s), true);
             return Ok(Some(true));
         }
@@ -125,10 +137,38 @@ impl Vk<'_> {
 
     /// [`Vk::same`] from the top: a fresh budget and a fresh set of visited pairs.
     fn same_top(&self, t: V, s: V) -> bool {
-        self.same_seen.borrow_mut().clear();
-        self.same_seen_terms.borrow_mut().clear();
+        // Clearing a set costs its capacity, and one large comparison grows it: clear
+        // only what was used, and drop a grown set.
+        {
+            let mut seen = self.same_seen.borrow_mut();
+            if !seen.is_empty() {
+                if seen.capacity() > SEEN_KEEP {
+                    *seen = Default::default();
+                } else {
+                    seen.clear();
+                }
+            }
+            let mut seen = self.same_seen_terms.borrow_mut();
+            if !seen.is_empty() {
+                if seen.capacity() > SEEN_KEEP {
+                    *seen = Default::default();
+                } else {
+                    seen.clear();
+                }
+            }
+        }
         let mut fuel = SAME_FUEL;
-        self.same(t, s, &mut fuel)
+        let r = self.same(t, s, &mut fuel);
+        #[cfg(feature = "nbe-stats")]
+        {
+            let steps = u64::from(SAME_FUEL - fuel);
+            let st = &self.same_steps;
+            st.set((
+                st.get().0 + steps * u64::from(r),
+                st.get().1 + steps * u64::from(!r),
+            ));
+        }
+        r
     }
 
     /// Records a pair of compound values as visited; false if it was visited before (in a

@@ -104,11 +104,11 @@ impl<'a> Vk<'a> {
             _ => return Ok(v),
         }
         let m = self.memo(v).whnf;
-        self.stats.whnfs += 1;
+        stat!(self.whnfs);
         if !m.is_none() {
             return Ok(m);
         }
-        self.stats.whnf_misses += 1;
+        stat!(self.whnf_misses);
         self.guard()?;
         if self.debug {
             self.debug_stack.push(v);
@@ -193,7 +193,7 @@ impl<'a> Vk<'a> {
             return Ok(Some(m));
         }
         let r = self.unfold_miss(v)?;
-        self.stats.unfolds += 1;
+        stat!(self.unfolds);
         self.memo_mut(v).unfold = r.unwrap_or(NO_UNFOLD);
         Ok(r)
     }
@@ -648,7 +648,7 @@ impl<'a> Vk<'a> {
                 return Ok(Some(self.mk_nat_small(r)));
             }
         }
-        self.stats.nat_big_ops[which as usize] += 1;
+        stat!(self.nat_big_ops[which as usize]);
         if let Some(r) = self.reduce_nat_mixed(which, a1, a2)? {
             return Ok(Some(r));
         }

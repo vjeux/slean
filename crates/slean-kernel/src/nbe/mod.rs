@@ -15,6 +15,29 @@
 //! value representation, sessions and canonical free variables used here; no code is
 //! copied from them.
 
+/// Counts an event in the worker's statistics, only in builds with the `nbe-stats`
+/// feature (the counters cost instructions on the hottest paths).
+macro_rules! stat {
+    ($s:ident . $f:ident) => {
+        #[cfg(feature = "nbe-stats")]
+        {
+            $s.stats.$f += 1;
+        }
+    };
+    ($s:ident . $f:ident += $n:expr) => {
+        #[cfg(feature = "nbe-stats")]
+        {
+            $s.stats.$f += $n as u64;
+        }
+    };
+    ($s:ident . $f:ident [ $i:expr ]) => {
+        #[cfg(feature = "nbe-stats")]
+        {
+            $s.stats.$f[$i] += 1;
+        }
+    };
+}
+
 mod conv;
 mod decl;
 mod derive;
@@ -70,6 +93,12 @@ pub(crate) struct Stats {
     pub def_eq_misses: u64,
     pub unfolds: u64,
     pub sessions: u64,
+    /// Structural comparisons from `quick`, those that succeeded, and the steps of
+    /// successful and failed ones.
+    pub same_calls: u64,
+    pub same_hits: u64,
+    pub same_steps_ok: u64,
+    pub same_steps_fail: u64,
     /// Evaluations and misses by term kind (`ExprKind` order).
     pub evals_by_kind: [u64; 16],
     pub misses_by_kind: [u64; 16],
@@ -98,6 +127,10 @@ impl Stats {
         self.def_eq_misses += o.def_eq_misses;
         self.unfolds += o.unfolds;
         self.sessions += o.sessions;
+        self.same_calls += o.same_calls;
+        self.same_hits += o.same_hits;
+        self.same_steps_ok += o.same_steps_ok;
+        self.same_steps_fail += o.same_steps_fail;
         for (a, b) in self.evals_by_kind.iter_mut().zip(&o.evals_by_kind) {
             *a += b;
         }
@@ -199,6 +232,9 @@ pub(crate) struct Vk<'a> {
     eval_closed: Vec<(u32, u32, u32)>,
     /// Closure instantiations, direct-mapped by (closure, argument): result.
     inst_cache: Vec<(u32, u32, u32)>,
+    /// Inferences, direct-mapped by (term, environment, substitution), in front of
+    /// `infer_memo`.
+    infer_cache: Vec<infer::InferEntry>,
     /// Inference results: [check mode, infer only] by (term, environment, substitution),
     /// with the universe parameters a check-mode result depends on.
     infer_memo: [FxHashMap<MemoKey, (V, LevelsId)>; 2],
@@ -211,6 +247,9 @@ pub(crate) struct Vk<'a> {
     trim_cache: Vec<(u32, u64, u32)>,
     /// Scratch for [`Vk::same`]: value pairs and term pairs visited.
     same_seen: std::cell::RefCell<rustc_hash::FxHashSet<(u32, u32)>>,
+    /// Steps of successful and failed top-level comparisons (statistics).
+    #[cfg_attr(not(feature = "nbe-stats"), allow(dead_code))]
+    same_steps: std::cell::Cell<(u64, u64)>,
     same_seen_terms: std::cell::RefCell<rustc_hash::FxHashSet<(conv::Side, conv::Side, u32)>>,
     /// Same-head applications whose arguments were found different (lazy delta).
     deq_fail: rustc_hash::FxHashSet<(u32, u32)>,
@@ -295,12 +334,14 @@ impl<'a> Vk<'a> {
             eval_open: vec![(u32::MAX, 0, 0, 0); eval::EVAL_OPEN],
             eval_closed: vec![(u32::MAX, 0, 0); eval::EVAL_CLOSED],
             inst_cache: vec![(u32::MAX, 0, 0); eval::INST_CACHE],
+            infer_cache: vec![infer::InferEntry::EMPTY; infer::INFER_CACHE],
             infer_memo: [FxHashMap::default(), FxHashMap::default()],
             deq_memo: FxHashMap::default(),
             support_memo: FxHashMap::default(),
             support_cache: vec![(u32::MAX, 0); SUPPORT_CACHE],
             trim_cache: vec![(u32::MAX, 0, 0); TRIM_CACHE],
             same_seen: Default::default(),
+            same_steps: Default::default(),
             same_seen_terms: Default::default(),
             deq_fail: Default::default(),
             const_ty: FxHashMap::default(),
@@ -344,7 +385,7 @@ impl<'a> Vk<'a> {
 
     /// Drops every value and memo.
     pub fn reset_session(&mut self) {
-        self.stats.sessions += 1;
+        stat!(self.sessions);
         self.st.clear();
         self.names = Names::new(&mut self.st);
         self.start_session();
@@ -376,6 +417,9 @@ impl<'a> Vk<'a> {
         }
         for e in self.inst_cache.iter_mut() {
             e.0 = u32::MAX;
+        }
+        for e in self.infer_cache.iter_mut() {
+            e.e = u32::MAX;
         }
         self.infer_memo[0].clear();
         self.infer_memo[1].clear();
@@ -500,7 +544,7 @@ impl<'a> Vk<'a> {
     /// The unique value with this content.
     #[inline(always)]
     fn intern(&mut self, n: Node) -> V {
-        self.stats.interns += 1;
+        stat!(self.interns);
         let h32 = n.hash32();
         let h = spread(h32);
         let vals = &self.vals;
@@ -515,8 +559,8 @@ impl<'a> Vk<'a> {
 
     #[inline(never)]
     fn intern_new(&mut self, n: Node, h32: u32, h: u64) -> V {
-        self.stats.new_values += 1;
-        self.stats.new_by_tag[n.tag as usize] += 1;
+        stat!(self.new_values);
+        stat!(self.new_by_tag[n.tag as usize]);
         let id = self.vals.len() as u32;
         assert!(id < u32::MAX - 2, "the worker's value arena is full");
         self.vals.push(n);
@@ -589,13 +633,12 @@ impl<'a> Vk<'a> {
     /// The application of `head` (not an application) to `args` (not empty), hash-consed by
     /// content: the arguments live in the spine arena, and equal spines are one value.
     fn mk_spine(&mut self, head: V, args: &[V]) -> V {
-        self.stats.interns += 1;
-        let mut x = mix2(
-            u64::from(head.0) ^ ((Tag::App as u64) << 40),
-            args.len() as u64,
-        );
+        stat!(self.interns);
+        // One multiply per argument (FxHash's step); the table spreads the 32 bits again.
+        const K: u64 = 0xf135_7aea_2e62_a9c5;
+        let mut x = ((u64::from(head.0) << 32) | args.len() as u64).wrapping_mul(K);
         for &a in args {
-            x = mix2(x, u64::from(a.0));
+            x = (x.rotate_left(26) ^ u64::from(a.0)).wrapping_mul(K);
         }
         let h32 = (x >> 32) as u32;
         let h = spread(h32);
@@ -613,6 +656,11 @@ impl<'a> Vk<'a> {
         }) {
             return V(id);
         }
+        self.mk_spine_new(head, args, h32, h)
+    }
+
+    #[inline(never)]
+    fn mk_spine_new(&mut self, head: V, args: &[V], h32: u32, h: u64) -> V {
         let open = self.open(head) || args.iter().any(|&a| self.open(a));
         let start = self.spine.len() as u32;
         assert!(
@@ -678,17 +726,24 @@ impl<'a> Vk<'a> {
     // Environments
     // -------------------------------------------------------------------------------------
 
+    #[inline(always)]
     fn push(&mut self, env: EnvId, v: V) -> EnvId {
-        self.stats.pushes += 1;
+        stat!(self.pushes);
         let h32 = (mix2(u64::from(v.0), u64::from(env.0)) >> 32) as u32;
         let h = spread(h32);
         let envs = &self.envs;
         if let Some(&(id, _)) = self.env_index.find(h, |&(id, k)| {
-            let n = &envs[id as usize];
+            // SAFETY: the index only holds ids of environments in the arena.
+            let n = unsafe { envs.get_unchecked(id as usize) };
             k == h32 && n.head == v && n.tail == env && !n.frame
         }) {
             return EnvId(id);
         }
+        self.push_new(env, v, h32, h)
+    }
+
+    #[inline(never)]
+    fn push_new(&mut self, env: EnvId, v: V, h32: u32, h: u64) -> EnvId {
         let t = self.envs[env.0 as usize];
         let (base, depth) = if t.frame || t.len == 0 {
             (env, 1)
@@ -706,7 +761,7 @@ impl<'a> Vk<'a> {
             self.collapsed.insert((v.0, env.0), r);
             return r;
         }
-        self.stats.new_envs += 1;
+        stat!(self.new_envs);
         let id = self.envs.len() as u32;
         self.envs.push(EnvNode {
             head: v,
@@ -727,10 +782,11 @@ impl<'a> Vk<'a> {
         if vals.is_empty() {
             return EnvId::EMPTY;
         }
-        self.stats.frames += 1;
-        let mut x = mix2(0x9e37_79b9_7f4a_7c15, vals.len() as u64);
+        stat!(self.frames);
+        const K: u64 = 0xf135_7aea_2e62_a9c5;
+        let mut x = (0x9e37_79b9_0000_0000 | vals.len() as u64).wrapping_mul(K);
         for &v in vals {
-            x = mix2(x, u64::from(v.0));
+            x = (x.rotate_left(26) ^ u64::from(v.0)).wrapping_mul(K);
         }
         let h32 = (x >> 32) as u32;
         let h = spread(h32);
@@ -744,7 +800,7 @@ impl<'a> Vk<'a> {
         }) {
             return EnvId(id);
         }
-        self.stats.new_envs += 1;
+        stat!(self.new_envs);
         let start = self.frame_vals.len() as u32;
         self.frame_vals.extend_from_slice(vals);
         let open = vals.iter().any(|&v| self.open(v));
@@ -916,8 +972,8 @@ impl<'a> Vk<'a> {
             });
             c = next;
         }
-        self.stats.trim_builds += 1;
-        self.stats.trim_pushes += vals.len() as u64;
+        stat!(self.trim_builds);
+        stat!(self.trim_pushes += vals.len());
         let out = self.mk_frame(&vals);
         self.trim_cache[slot] = (env.0, mask, out.0);
         out
