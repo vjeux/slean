@@ -16,10 +16,11 @@ Work is split into tracks. Each track owns its crates and has milestones. The re
 - **R2.** Tasks, promises and threads; full IO; compacted regions (.olean data); share-common. Lean's whole standard library and frontend linked on slean-rt.
 - **R3.** Heap images: snapshot an object graph, such as a fully imported environment, and map it back instantly.
 
-### Frontend: `slean-frontend`, `slean-cli`
+### Frontend: `slean-frontend`, `slean-cli`, `slean-leanobj`
 - **F1.** An inventory of every C/C++ function that Lean v4.36.0's Lean code relies on, with an owner for each. A Rust-driven build that compiles Lean's generated C against slean's `lean.h`.
 - **F2.** `slean` elaborates lean-bench's core programs and Lean's own test suite with output identical to Lean v4.36.0.
 - **F3.** `slean` builds Mathlib v4.36.0 with exports identical to Lean v4.36.0.
+- From week 2: the porting framework (P0) and the frontend's share of the port (below).
 
 ### IR: `slean-ir`
 - **I1.** IR loader and interpreter, replacing Lean's C++ interpreter, passing Lean's interpreter tests.
@@ -66,6 +67,35 @@ Milestones:
 - **E0.** Profile and design (ELABORATOR.md).
 - **E1.** First replacements in default mode, with measured speedups.
 - **E2.** The main hot paths replaced, and the first fast-mode wins.
+
+## The Rust port (from week 2)
+
+The whole implementation moves to Rust, not just Lean's C++ half: parser, elaborator (`Lean.Elab`), `Lean.Meta`, tactics, compiler (LCNF, IR, code generation), Lake, server, pretty printer. `Init` and `Std`, the library people import, stay Lean, as does user and Mathlib code (tactics, macros, elaborators, `#eval`, `lakefile.lean`), compiled and run by slean and calling the Rust implementation through Lean's API. [PORTING.md](PORTING.md) has the inventory, the order and how a port plugs in.
+
+Method:
+- One Rust module per Lean module, with a comment naming the source file, and the same functions and C symbols, on Lean objects wherever Lean code can see the data.
+- Switched in per module (`SLEAN_RUST`), cross-checked call by call against the compiled Lean (`SLEAN_RUST_CHECK`), and checked by the oracle's per-module parity (`--rust`).
+- A port lands when parity holds on Lean's tests and lean-bench; Mathlib is checked at milestones.
+- Hand ports by agents, in idiomatic Rust; no shared Lean-to-Rust translator for now.
+- Faithful first. Rust-native representations and algorithmic changes come after, as fast-mode switches that graduate on outcome parity.
+
+Milestones:
+- **P0.** The porting framework (switches, symbol replacement for compiled Lean modules, cross-checks, oracle parity, progress tracking) and a first validated port.
+- **P1.** Foundations: Lean's core types, `Lean.Data`, `Lean.Util`, environment, extensions and import, the Meta core, the compiler's IR.
+- **P2.** The elaborator core, `PreDefinition`, `do` notation, the parser, the pretty printer, `simp`, LCNF, Lake.
+- **P3.** Tactics (framework, built-ins, `omega`, `bv_decide`, `grind`, `Sym`), the server, linters, doc strings.
+- **P4.** No compiled Lean implementation code left: slean builds without Lean's C++ and without Lean's generated C; `Init`, `Std` and user code are compiled and run by slean itself.
+
+Owners (code lines of Lean source):
+- frontend: the porting framework and `slean-leanobj`; Lean's core files (`Expr`, `CoreM`, `Syntax`, ...), the elaborator core, `PreDefinition`, `do`, deriving, the language driver (~34k).
+- elaborator core: the Meta core (`whnf`, `isDefEq`, `inferType`, instantiation, type classes, `DiscrTree`, `Match`, constructions), `simp`, MetaM cross-checks, fast mode (~24.5k).
+- olean/db: environment, extensions, import, module data, `Lean.Data`, `Lean.Util`, the pretty printer (~17.5k); the API surface downstream libraries use.
+- build: Lake, the server, widgets (~31k); slean's own `lake`.
+- IR: the compiler (LCNF, IR, code generation to native code) (~18.5k).
+- runtime: the parser, the parser compiler, linters, doc strings (~14.5k).
+- kernel: `grind` (~23.5k). Kernel performance: `Meta/Sym`, `bv_decide` (~15k).
+- tactics: the tactic framework and the built-in tactics (~22k).
+- oracle: per-module parity, progress tracking, CI.
 
 ## Rough timeline
 

@@ -340,7 +340,7 @@ fn generate(src: &Path) -> Result<String, String> {
     );
     let _ = writeln!(
         md,
-        "The plan: port Lean's implementation to Rust module by module, faithfully (the approach of TypeScript's port to Go). Each Rust module replaces a compiled Lean module behind the same C symbols and `@[export]`s, on Lean's own objects wherever Lean code can see them, so the mixed system always runs and the oracle checks every step. `Init` and `Std`, the library people import, stay Lean, as do user and Mathlib code (tactics, macros, elaborators, `#eval`, `lakefile.lean`), which run on slean-ir and call the Rust implementation through Lean's API.\n"
+        "slean ports Lean's whole implementation to Rust, module by module and faithfully (the approach of TypeScript's port to Go): each Rust module replaces a compiled Lean module behind the same C symbols and `@[export]`s, on Lean's own objects wherever Lean code can see them, so the mixed system always runs and the oracle checks every step. `Init` and `Std`, the library people import, stay Lean, as does user and Mathlib code (tactics, macros, elaborators, `#eval`, `lakefile.lean`), compiled and run by slean and calling the Rust implementation through Lean's API. Method, milestones (P0 to P4) and owners: [PLAN.md](PLAN.md), \"The Rust port\".\n"
     );
     let _ = writeln!(md, "{PLUGGING}");
     let _ = writeln!(md, "## Size\n");
@@ -429,6 +429,43 @@ fn generate(src: &Path) -> Result<String, String> {
     }
     let _ = writeln!(md);
 
+    // Owners: code lines per owner, and per area.
+    let mut by_owner: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
+    for m in &modules {
+        let e = by_owner.entry(owner(&m.name)).or_default();
+        e.0 += 1;
+        e.1 += m.code;
+    }
+    let _ = writeln!(md, "## Owners\n");
+    let _ = writeln!(
+        md,
+        "Who ports what ([PLAN.md](PLAN.md), \"The Rust port\"), by module prefix (`OWNERS` in `xtask/src/porting.rs`).\n"
+    );
+    let _ = writeln!(md, "| Owner | Modules | Code |");
+    let _ = writeln!(md, "|---|--:|--:|");
+    let mut owners: Vec<(&&str, &(usize, usize))> = by_owner.iter().collect();
+    owners.sort_by_key(|(o, (_, c))| (**o == "stays Lean", std::cmp::Reverse(*c)));
+    for (o, (n, c)) in owners {
+        let _ = writeln!(md, "| {o} | {n} | {c} |");
+    }
+    let _ = writeln!(md);
+    let area_owners = |area: &str| -> String {
+        let mut per: BTreeMap<&str, usize> = BTreeMap::new();
+        for m in modules.iter().filter(|m| area_of[&m.name] == area) {
+            *per.entry(owner(&m.name)).or_default() += m.code;
+        }
+        let mut v: Vec<(&str, usize)> = per.into_iter().collect();
+        v.sort_by_key(|(o, c)| (std::cmp::Reverse(*c), *o));
+        if v.len() == 1 {
+            v[0].0.to_string()
+        } else {
+            v.iter()
+                .map(|(o, c)| format!("{o} {c}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        }
+    };
+
     let _ = writeln!(md, "## Areas, in import order\n");
     let _ = writeln!(
         md,
@@ -436,9 +473,9 @@ fn generate(src: &Path) -> Result<String, String> {
     );
     let _ = writeln!(
         md,
-        "| Area | Modules | Lines | Code | Median layer | Layers |"
+        "| Area | Modules | Lines | Code | Median layer | Layers | Owners |"
     );
-    let _ = writeln!(md, "|---|--:|--:|--:|--:|--:|");
+    let _ = writeln!(md, "|---|--:|--:|--:|--:|--:|---|");
     let mut order: Vec<&String> = stats.keys().collect();
     order.sort_by_key(|a| (median(a), (*a).clone()));
     for area in &order {
@@ -446,13 +483,14 @@ fn generate(src: &Path) -> Result<String, String> {
         let ls = &area_layers[*area];
         let _ = writeln!(
             md,
-            "| `{area}` | {} | {} | {} | {} | {}–{} |",
+            "| `{area}` | {} | {} | {} | {} | {}–{} | {} |",
             s.modules,
             s.lines,
             s.code,
             median(area),
             ls[0],
-            ls[ls.len() - 1]
+            ls[ls.len() - 1],
+            area_owners(area)
         );
     }
     let _ = writeln!(md);
@@ -540,5 +578,60 @@ const PLUGGING: &str = "## How a port plugs in
 - **Build.** `cargo xtask slean` finds the symbols the Rust crates define (the dev-profile rlibs of `slean-cli`'s closure). For each module they cover entirely, it keeps the module's original object with all its global symbols renamed `slean_lean_<symbol>`, as it already does for C++ (`slean_cpp_<symbol>`). A module covered only partly is an error, so nothing half-switches.
 - **Switching** (agreed with the oracle track): `SLEAN_RUST=<modules|all|none>` picks the ports in use (default: all). A disabled port forwards each entry point, its initializer included, to the renamed Lean original. `slean --slean-ported` prints one JSON line `{\"module\": ..., \"ported\": true|false}` per module of Lean's implementation, for the oracle's share-replaced numbers.
 - **Checking.** `SLEAN_RUST_CHECK=<modules|all>` runs the Lean original and the port at each call of those modules' entry points. It compares results, sharing and heartbeats with slean-leanobj's crosscheck: results by structure and sharing, or by differences from the inputs for updated states; `ST.Ref` states are snapshotted and restored around the extra run. It appends one JSON line per mismatch to `SLEAN_RUST_CHECK_LOG=<file>` (`{\"module\", \"function\", \"call\", \"expected\", \"actual\"}`), without changing the output. The C++ ports' `SLEAN_CROSSCHECK=1` aborts at the first mismatch instead.
+- **Function hooks.** Inside a large module not yet ported, a hot function can be replaced alone through a lean-patches/ patch that makes its body call an `@[extern]` hook, whose C default calls the Lean original (the only way calls inside a module reach Rust). The Rust hook honors the switch of its module, forwarding to the original when the module is not in `SLEAN_RUST`, is cross-checked the same way, and goes away when the whole module is ported.
 - **Gate.** A port lands when `cargo xtask oracle lean-tests` and `lean-bench` give results identical to the reference, both with the port and under `SLEAN_RUST_CHECK`, and `--slean-ported` reports it.
 ";
+
+/// Who ports what (PLAN.md, "The Rust port"): the first matching module-name prefix wins.
+/// `Init` and `Std` stay Lean.
+const OWNERS: &[(&str, &str)] = &[
+    ("Init", "stays Lean"),
+    ("Std", "stays Lean"),
+    ("Lake", "build"),
+    ("LakeMain", "build"),
+    ("Lean.Server", "build"),
+    ("Lean.Widget", "build"),
+    ("Lean.Environment", "olean/db"),
+    ("Lean.EnvExtension", "olean/db"),
+    ("Lean.ScopedEnvExtension", "olean/db"),
+    ("Lean.CompactedRegion", "olean/db"),
+    ("Lean.ImportingFlag", "olean/db"),
+    ("Lean.ExtraModUses", "olean/db"),
+    ("Lean.Replay", "olean/db"),
+    ("Lean.Util.InstantiateLevelParams", "elaborator core"),
+    ("Lean.Data", "olean/db"),
+    ("Lean.Util", "olean/db"),
+    ("Lean.PrettyPrinter", "olean/db"),
+    ("Lean.Compiler", "IR"),
+    ("LeanIR", "IR"),
+    ("Leanc", "IR"),
+    ("Lean.Parser", "runtime"),
+    ("Lean.ParserCompiler", "runtime"),
+    ("Lean.Linter", "runtime"),
+    ("Lean.DocString", "runtime"),
+    ("Lean.Elab.DocString", "runtime"),
+    ("Lean.Meta.Tactic.Grind", "kernel"),
+    ("Lean.Elab.Tactic.Grind", "kernel"),
+    ("LeanChecker", "kernel"),
+    ("Lean.Meta.Sym", "kernel perf"),
+    ("Lean.Meta.Tactic.BVDecide", "kernel perf"),
+    ("Lean.Elab.Tactic.BVDecide", "kernel perf"),
+    ("Lean.Cadical", "kernel perf"),
+    ("LeanExport", "kernel perf"),
+    ("Lean.Meta.Tactic.Simp", "elaborator core"),
+    ("Lean.Meta.Tactic", "tactics"),
+    ("Lean.Elab.Tactic", "tactics"),
+    ("Lean.LibrarySuggestions", "tactics"),
+    ("Lean.Meta", "elaborator core"),
+    ("Lean", "frontend"),
+];
+
+/// The owner of a module: the first prefix of `OWNERS` that is the module or one of its
+/// ancestors.
+fn owner(module: &str) -> &'static str {
+    OWNERS
+        .iter()
+        .find(|(p, _)| module == *p || module.starts_with(&format!("{p}.")))
+        .map(|(_, o)| *o)
+        .unwrap_or("frontend")
+}

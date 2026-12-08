@@ -21,7 +21,7 @@ slean keeps Lean's logic, its small trusted kernel and its surface language, and
 | Knowledge database | `slean-db` | One memory-mapped, content-addressed store per dependency closure. It holds interfaces (statements and exposed definitions), proofs (compressed, loaded on demand), compiled code, and prebuilt indexes (names, instances, simp lemmas, notations) paged in on lookup. It replaces importing tens of thousands of files in every process. |
 | Runtime | `slean-rt` | Lean's object model, allocator, reference counting, closures, tasks, bignums and IO, behind Lean's C ABI (`lean.h`). Also heap images, which make a fully imported environment instant to load. |
 | IR | `slean-ir` | Lean's intermediate representation: an interpreter, plus native compilation (Cranelift) so library tactics run as native code. |
-| Frontend | `slean-frontend` | Lean's own frontend and standard library (Lean code, compiled), running on slean's runtime, kernel, IR engine and database. The functions Lean implements in C++ are replaced by faithful Rust ports, cross-checked call by call against the C++; hot paths then move to Rust behind the same API. |
+| Frontend | `slean-frontend` | Rust port of Lean's frontend: parser, elaborator, Meta, tactics, compiler, Lake, server, pretty printer, ported module by module from Lean v4.36.0 behind the same C symbols, on Lean's own objects, each module cross-checked call by call against the compiled Lean module it replaces (see [PORTING.md](PORTING.md)). Until a module is ported, Lean's compiled module runs in its place. `Init`, `Std` and user code stay Lean, compiled and run by slean. |
 | Lean objects | `slean-leanobj` | Reference-counted views of Lean's own objects (`Expr`, `Level`, `Name`) and ports of Lean's C++ expression utilities over them (instantiate, abstract, replace, equality, orders), with Lean's allocation and reference-counting behavior. Shared by the frontend and the kernel port. |
 | Build | `slean-build` | Lake-compatible builds from a resident server. Parsing, statements, proofs, kernel checks and code generation are memoized queries keyed by their inputs and by what they read. Adds a shared proof cache and statements-first scheduling across cores and machines. |
 | Oracle | `slean-oracle` | Compatibility and performance checks against the reference Lean. |
@@ -49,7 +49,7 @@ These would change results compared with Lean, so none of them is a default. Eac
 
 ## Staging
 
-1. **Faithful port.** Lean's frontend runs on slean's runtime, kernel and IR engine, matching Lean's output. Alongside it: a fast standalone kernel and an olean reader.
+1. **Faithful port of the whole implementation.** Lean's runtime, kernel, frontend, tactics, compiler and Lake in Rust, ported module by module behind the same symbols and checked against Lean at every step ([PORTING.md](PORTING.md)), matching Lean's output and heartbeats. `Init`, `Std` and user code stay Lean. Alongside it: a fast standalone kernel and an olean reader.
 2. **Knowledge database and heap images** for near-free imports, plus native library tactics.
 3. **Build server,** statements-first scheduling and the proof cache.
 4. **Rust elaborator core** behind Lean's API: whnf, definitional equality, instantiation, type classes, discrimination trees, simp.
