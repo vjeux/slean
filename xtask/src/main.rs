@@ -22,6 +22,7 @@ mod port_skeleton;
 mod porting;
 mod prepush;
 mod rt;
+mod specs;
 mod stdlib;
 mod symbols;
 mod tactic_prof;
@@ -50,6 +51,7 @@ fn usage() -> String {
         perf::USAGE,
         porting::USAGE,
         prepush::USAGE,
+        specs::USAGE,
         downstream::USAGE,
         interfaces::USAGE,
         abi_gen::USAGE,
@@ -99,6 +101,7 @@ fn main() {
         Some("perf") => perf::run(args),
         Some("porting") => porting::run(args),
         Some("pre-push") => prepush::run(args),
+        Some("spec-check") => specs::run(args),
         Some("downstream-api") => downstream::run(args),
         Some("interfaces") => interfaces::run(args),
         Some("abi-gen") => abi_gen::run(args),

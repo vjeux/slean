@@ -10,6 +10,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          # spec-check compares the specs with the previous commit's (retired numbers).
+          fetch-depth: 2
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
@@ -32,5 +35,7 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo build --workspace --all-targets
       - run: cargo test --workspace
+      # specs/README.md "The check" (spec 004 FR10).
+      - run: cargo xtask spec-check
       # slean-rt with its C ABI defined (the allocator, bignum and string entry points).
       - run: cargo test -p slean-rt --features abi
