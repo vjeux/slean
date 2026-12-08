@@ -866,12 +866,21 @@ dependencies = [
 name = "slean-frontend"
 version = "0.0.0"
 dependencies = [
+ "slean-grind",
  "slean-image",
  "slean-ir",
  "slean-kernel-lean",
  "slean-leanobj",
  "slean-meta",
  "slean-olean-abi",
+ "slean-rt",
+]
+
+[[package]]
+name = "slean-grind"
+version = "0.0.0"
+dependencies = [
+ "slean-leanobj",
  "slean-rt",
 ]
 

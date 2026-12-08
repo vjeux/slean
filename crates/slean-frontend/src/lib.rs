@@ -79,9 +79,12 @@ pub fn meta_entry_points() -> &'static [*const ()] {
     slean_meta::entry_points()
 }
 
-/// The kernel the elaborator calls (slean-kernel-lean, kernel track): `lean_add_decl`,
-/// `lean_elab_add_decl`, `lean_kernel_whnf`, ... in place of Lean's C++ kernel. A reference from
-/// code the binary runs keeps them in the link.
+/// The kernel track's ports: the kernel the elaborator calls (slean-kernel-lean: `lean_add_decl`,
+/// `lean_elab_add_decl`, `lean_kernel_whnf`, ... in place of Lean's C++ kernel) and the ported
+/// modules of `grind` (slean-grind). A reference from code the binary runs keeps them in the
+/// link.
 pub fn kernel_entry_points() -> Vec<*const ()> {
-    slean_kernel_lean::entry_points()
+    let mut v = slean_kernel_lean::entry_points();
+    v.extend(slean_grind::entry_points());
+    v
 }

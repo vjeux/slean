@@ -1,0 +1,11 @@
+[package]
+name = "slean-grind"
+description = "Rust ports of Lean's `grind` (Lean.Meta.Tactic.Grind, Lean.Elab.Tactic.Grind), one Rust module per Lean module"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+slean-leanobj = { path = "../slean-leanobj" }
+slean-rt = { path = "../slean-rt" }

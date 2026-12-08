@@ -12,6 +12,7 @@ slean-leanobj = { path = "../slean-leanobj" }
 slean-image = { path = "../slean-image" }
 slean-meta = { path = "../slean-meta" }
 slean-kernel-lean = { path = "../slean-kernel-lean" }
+slean-grind = { path = "../slean-grind" }
 slean-olean-abi = { path = "../slean-olean-abi" }
 slean-rt = { path = "../slean-rt" }
 
