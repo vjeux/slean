@@ -7,11 +7,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-pub const USAGE: &str = "  porting [--lean-src DIR] [--out FILE] [--check]
+pub const USAGE: &str = "  porting [--lean-src DIR] [--out FILE] [--check] [--owner NAME]
       Regenerate PORTING.md from Lean's sources (default target/lean4/src, as checked out by
       `cargo xtask lean-build`): modules and lines of the Lean-written implementation per area,
       the import layers between areas, and Lean's C++ for comparison. --check fails if the file
-      is out of date.
+      is out of date. --owner prints that owner's modules in import order (layer, code lines,
+      module, ported or not per target/slean/ported.txt) instead.
 ";
 
 /// A Lean module of Lean's own sources.
@@ -48,8 +49,8 @@ const DRIVERS: &[&str] = &[
 const SPLIT_ABOVE: usize = 12_000;
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let args = Args::parse(args, &["lean-src", "out"])?;
-    args.check(&["lean-src", "out", "check"])?;
+    let args = Args::parse(args, &["lean-src", "out", "owner"])?;
+    args.check(&["lean-src", "out", "check", "owner"])?;
     let root = util::repo_root();
     let src = args
         .value("lean-src")
@@ -59,6 +60,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .value("out")
         .map(PathBuf::from)
         .unwrap_or(root.join("PORTING.md"));
+    if let Some(who) = args.value("owner") {
+        return list_owner(&src, who);
+    }
     let text = generate(&src)?;
     if args.has("check") {
         let old = std::fs::read_to_string(&out).unwrap_or_default();
@@ -738,5 +742,56 @@ fn downstream_api(
         );
     }
     let _ = writeln!(md);
+    Ok(())
+}
+
+/// `--owner NAME`: the owner's modules in import order, with layer, code lines and port status.
+fn list_owner(src: &Path, who: &str) -> Result<(), String> {
+    let modules = collect(src)?;
+    let by_name: BTreeMap<&str, &Module> = modules.iter().map(|m| (m.name.as_str(), m)).collect();
+    let mut layer: BTreeMap<String, usize> = BTreeMap::new();
+    fn depth<'a>(
+        n: &'a str,
+        by: &BTreeMap<&'a str, &'a Module>,
+        memo: &mut BTreeMap<String, usize>,
+    ) -> usize {
+        if let Some(d) = memo.get(n) {
+            return *d;
+        }
+        let d = by
+            .get(n)
+            .map(|m| {
+                m.imports
+                    .iter()
+                    .map(|i| depth(i, by, memo) + 1)
+                    .max()
+                    .unwrap_or(0)
+            })
+            .unwrap_or(0);
+        memo.insert(n.to_string(), d);
+        d
+    }
+    let ported: BTreeSet<String> =
+        std::fs::read_to_string(util::repo_root().join("target/slean/ported.txt"))
+            .unwrap_or_default()
+            .lines()
+            .filter_map(|l| l.strip_suffix("\t1").map(str::to_string))
+            .collect();
+    let mut rows: Vec<(usize, &Module)> = modules
+        .iter()
+        .filter(|m| owner(&m.name) == who)
+        .map(|m| (depth(&m.name, &by_name, &mut layer), m))
+        .collect();
+    rows.sort_by_key(|(d, m)| (*d, m.name.clone()));
+    let total: usize = rows.iter().map(|(_, m)| m.code).sum();
+    println!("{} modules, {total} code lines", rows.len());
+    for (d, m) in rows {
+        let status = if ported.contains(&m.name) {
+            "ported"
+        } else {
+            ""
+        };
+        println!("{d:4} {:6} {} {status}", m.code, m.name);
+    }
     Ok(())
 }
