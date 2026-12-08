@@ -1,0 +1,101 @@
+//! Symbol tables of static libraries (`.a` archives of ELF objects), read with the `object`
+//! crate: which global symbols each member defines and which it leaves undefined.
+
+use object::read::archive::ArchiveFile;
+use object::{Object, ObjectSymbol};
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+#[derive(Clone, Debug, Default)]
+pub struct Member {
+    /// Member file name, e.g. `instantiate.cpp.o` or `Prelude.c.o.export`.
+    pub name: String,
+    pub defined: BTreeSet<String>,
+    pub undefined: BTreeSet<String>,
+}
+
+/// Views a `u64` buffer as bytes.
+fn bytemuck_bytes(v: &mut [u64]) -> &mut [u8] {
+    // SAFETY: u8 has no alignment or validity requirements and the length covers exactly the
+    // same memory.
+    unsafe { std::slice::from_raw_parts_mut(v.as_mut_ptr().cast::<u8>(), v.len() * 8) }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Library {
+    pub members: Vec<Member>,
+}
+
+impl Library {
+    pub fn read(path: &Path) -> Result<Library, String> {
+        let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let archive = ArchiveFile::parse(&*data).map_err(|e| format!("{}: {e}", path.display()))?;
+        let mut members = Vec::new();
+        for member in archive.members() {
+            let member = member.map_err(|e| format!("{}: {e}", path.display()))?;
+            let name = String::from_utf8_lossy(member.name()).to_string();
+            let bytes = member
+                .data(&*data)
+                .map_err(|e| format!("{}: {name}: {e}", path.display()))?;
+            // Archive members are only 2-byte aligned; ELF parsing wants 8.
+            let mut aligned = vec![0u64; bytes.len().div_ceil(8)];
+            let aligned_bytes = &mut bytemuck_bytes(&mut aligned)[..bytes.len()];
+            aligned_bytes.copy_from_slice(bytes);
+            let file = object::File::parse(&*aligned_bytes)
+                .map_err(|e| format!("{}: {name}: {e}", path.display()))?;
+            let mut m = Member {
+                name,
+                ..Default::default()
+            };
+            for sym in file.symbols() {
+                let Ok(sym_name) = sym.name() else { continue };
+                if sym_name.is_empty() {
+                    continue;
+                }
+                if sym.is_undefined() {
+                    m.undefined.insert(sym_name.to_string());
+                } else if sym.is_global() && (sym.is_definition() || sym.is_common()) {
+                    m.defined.insert(sym_name.to_string());
+                }
+            }
+            members.push(m);
+        }
+        Ok(Library { members })
+    }
+
+    pub fn defined(&self) -> BTreeSet<String> {
+        self.members
+            .iter()
+            .flat_map(|m| m.defined.iter().cloned())
+            .collect()
+    }
+
+    pub fn undefined(&self) -> BTreeSet<String> {
+        self.members
+            .iter()
+            .flat_map(|m| m.undefined.iter().cloned())
+            .collect()
+    }
+
+    /// Symbol -> name of the first member defining it.
+    pub fn definer(&self) -> BTreeMap<String, String> {
+        let mut map = BTreeMap::new();
+        for m in &self.members {
+            for s in &m.defined {
+                map.entry(s.clone()).or_insert_with(|| m.name.clone());
+            }
+        }
+        map
+    }
+
+    /// Symbol -> names of the members referencing it.
+    pub fn users(&self) -> BTreeMap<String, BTreeSet<String>> {
+        let mut map: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        for m in &self.members {
+            for s in &m.undefined {
+                map.entry(s.clone()).or_default().insert(m.name.clone());
+            }
+        }
+        map
+    }
+}

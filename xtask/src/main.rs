@@ -1,11 +1,40 @@
 //! Development tasks: `cargo xtask <task>`. All slean tooling lives here, in Rust.
 
+mod c_scan;
+mod externs;
+mod lean_scan;
+mod stdlib;
+mod symbols;
+mod util;
+
+fn usage() -> String {
+    format!(
+        "usage: cargo xtask <task> [args]
+
+tasks:
+  externs --lean-src <lean4 checkout> [--lean-lib DIR] [--out FILE] [--check]
+      Regenerate crates/slean-frontend/EXTERNS.md: every C/C++ function Lean's Lean code
+      relies on, with its owner track. --lean-lib defaults to the checkout's
+      build/release/stage1/lib/lean.
+{}",
+        stdlib::USAGE
+    )
+}
+
 fn main() {
-    match std::env::args().nth(1).as_deref() {
-        None | Some("help" | "--help") => println!("usage: cargo xtask <task>\n\nNo tasks yet."),
-        Some(task) => {
-            eprintln!("unknown task: {task}");
-            std::process::exit(2);
+    let mut args = std::env::args().skip(1);
+    let task = args.next();
+    let result = match task.as_deref() {
+        None | Some("help" | "--help" | "-h") => {
+            print!("{}", usage());
+            Ok(())
         }
+        Some("externs") => externs::run(args),
+        Some("stdlib") => stdlib::run(args),
+        Some(task) => Err(format!("unknown task: {task}\n\n{}", usage())),
+    };
+    if let Err(e) = result {
+        eprintln!("error: {e}");
+        std::process::exit(1);
     }
 }

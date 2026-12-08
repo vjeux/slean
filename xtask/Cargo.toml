@@ -7,3 +7,5 @@ license.workspace = true
 publish = false
 
 [dependencies]
+object = { version = "0.37", default-features = false, features = ["read_core", "archive", "elf", "std"] }
+cpp_demangle = "0.4"
