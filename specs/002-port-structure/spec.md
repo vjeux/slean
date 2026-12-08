@@ -22,7 +22,7 @@ Lean's implementation (about 210k lines of Lean: elaborator, Meta, tactics, comp
 - **FR4 — Whole-module swaps.** A compiled module MUST leave the binary only when Rust defines all of its required symbols. A partial swap MUST fail the build.
 - **FR5 — Lean's initialization order.** Built-in registrations, constants and initializers MUST run in the reference's order, since extension indices and the entry order written to .olean files depend on it.
 - **FR6 — Engines in plain Rust.** Engine state SHOULD be plain Rust data. It MUST charge heartbeats as spec 001 FR5 requires and take part in save/restore with the rules of the layer it lives in.
-- **FR7 — Ported from source.** Ports MUST be written from the Lean source. No port or generator may transliterate Lean's compiled C or IR into Rust logic.
+- **FR7 — Ported from source.** *(review)* Ports MUST be written from the Lean source. No port or generator may transliterate Lean's compiled C or IR into Rust logic. Spec 003 FR1 and FR3 enforce the mechanical part: generated code is safe or macro-only glue.
 - **FR8 — Order and optimization.** *(review)* Subsystems SHOULD be ported in order of profile share (type classes and the unifier first, then `simp`, then the elaborator and tactics), each getting an optimization pass, measured on Mathlib, right after it passes the results bar.
 
 ## Verification plan
@@ -35,7 +35,7 @@ Lean's implementation (about 210k lines of Lean: elaborator, Meta, tactics, comp
 | FR4 | `xtask slean` | integration |
 | FR5 | `xtask abi-gen`; `oracle lean-tests` | unit, integration |
 | FR6 | `oracle heartbeats`; `oracle lean-tests` | integration |
-| FR7 | `xtask parsers-gen`; `review: no generated file contains raw reference counting or closure construction outside spec 003's glue` | review |
+| FR7 | `review: no port or generator emits logic transliterated from compiled C or IR (raw reference counting, closure construction or compiled control flow outside spec 003's glue)` | review |
 | FR8 | `review: each subsystem's optimization pass lands with same-machine Mathlib numbers` | review |
 
 ## Decision log
