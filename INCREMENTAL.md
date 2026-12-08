@@ -141,7 +141,7 @@ What a query does must be a function of its key and its recorded reads. Concrete
 - **Tie order** is whatever the environment presents (Lean's import order today), and is captured by `Index` fingerprints.
 - **Heartbeats.** `maxHeartbeats` counts allocations, and in Lean v4.36.0 a hit in the type class cache that persists across commands is free, so how many heartbeats a command uses depends on what earlier commands put in that cache. Two invariants are fixed: slean's clean build gives the same verdicts as Lean v4.36.0, and an incremental build equals a clean build. So slean keeps Lean's semantics: a command's delta includes the cache entries it added, replay restores them, and every lookup in a cache that outlives a command is a recorded read (`TcCache`, hit or miss). A replayed command therefore saw exactly the cache state a clean build would give it. Heartbeat sub-budgets (Aesop's per-rule limits, for example) make this matter beyond the final verdict, which is why lookups are recorded rather than estimated. Charging hits their original cost would make cache state irrelevant, but it changes Lean's semantics; it is allowed only if the oracle shows zero verdict changes on Lean's tests, lean-bench, grh-compact and Mathlib.
 - **Positions and fresh ids:** section 4.
-- **I/O** is recorded (`IoFile`, `IoEnv`) or makes the query `Volatile`. `initialize` runs at import time, so its effects belong to the importing environment; `#eval` output is a message.
+- **I/O** is recorded (`IoFile`, `IoEnv`) or makes the query `Volatile`. `initialize` runs at import time, so its effects belong to the importing environment; `#eval` output is a message. This matters in practice: Mathlib's `X says Y` tactic reads the `CI` environment variable and, when it is set, runs `X` instead of `Y`, so 10 Mathlib modules get different proofs and `.ilean` files on CI than locally (section 9). Lake's traces do not include environment variables, so Lake's cache cannot tell the two builds apart; slean's cache keys include the `IoEnv` read.
 - **Global mutable state:** writes to `IO.Ref`s that outlive the frame are recorded (`Global`) by the runtime; refs created inside the frame (`StateRefT` state) are free.
 - **Parallelism:** results do not depend on scheduling. `Elab.async` already reports messages in snapshot-tree order.
 - **Pointer-keyed structures** (`PtrMap`, `ptrAddrUnsafe`) may only affect speed, never results.
@@ -163,6 +163,7 @@ B1 delivers `slean build` before slean's frontend exists, running the reference 
 - **Early cutoff:** as in Lake, a dependent's trace mixes the import's public `.olean` hash, so a rebuilt module whose public `.olean` is byte-identical stops the cascade.
 - **No-op speed:** a no-op build stats and reads the sources, `.trace` and `.hash` files in parallel and recomputes every trace. Measured on Mathlib v4.36.0 (9117 modules, 40 cores, 5 interleaved runs): 0.38 to 0.40 s, against 3.06 to 5.99 s for `lake build`. A state file holding each module's source fingerprint (size, mtime, inode), parsed imports and last `depHash` can remove most of that I/O when needed; the resident server (B4) removes the rest.
 - **Scheduler:** a DAG scheduler that starts the ready module with the longest remaining path first, weighting modules by their build time in the previous build (`.lake/slean/durations.json`), or by source size when unknown, with one `lean` process per job.
+- **Full build (Dec 8 2026, 40 cores):** from Mathlib's dependencies already built, `slean build -j 40` builds the 8713 Mathlib modules in 11 min 19 s of wall time (6.7 CPU hours, 36 cores busy on average), with no failure, and `lake build --no-build` then reports everything up to date. `lake build` from the same state, run right after, takes 12 min 1 s with the same CPU time (one run each; slean's first build has no durations yet and schedules by source size). Of the 60991 artifacts (`.olean` parts, `.ilean`, `.ir`, `.c`), 60972 are byte-identical to Mathlib's CI-built cache, for both builds. The other 19 belong to 10 modules that use Mathlib's `says` tactic, which behaves differently when the `CI` environment variable is set (section 7); with `CI=1`, `Mathlib/Data/WSeq/Basic.lean` reproduces the cache's files exactly. Local builds are deterministic: that module gives identical files over 7 runs with 1 to 40 threads.
 - **Experiment, statements first at file level (measured Dec 7 2026, negative):** Lean's `debug.proofAsSorry` elaborates theorems with `sorry` proofs. If the public `.olean` of such a run were byte-identical to the real one, dependents could start on it while the proofs are checked. On `Mathlib/Order/Basic.lean` it is not: the run takes 1.59 s instead of 1.99 s, and its public `.olean` has 385 constants instead of 386. The missing one is `Ne.eq_def`, an equation lemma of an imported definition that `realizeConst` created while elaborating a proof and that the module then exports publicly. So proofs can add public constants, which also means a proof edit can change a public `.olean` and defeat Lake's early cutoff. Realized constants are functions of the constant they are realized for, so slean fingerprints them by content (`Realized` reads), not by the module that happened to realize them first; statements-first scheduling has to come from slean's frontend (B3), not from the reference `lean`.
 
 ## 10. Verification
@@ -176,35 +177,38 @@ All through the oracle track's harness:
 
 ## 11. Interfaces asked of each track
 
-The read-recording API lives in `slean-build` (`slean_build::record`):
+The read-recording API lives in `slean-build` (`slean_build::record`, implemented with an in-memory verifying-trace action cache):
 
 ```rust
 pub type Fp = u128;
-pub struct Frame; // opened by the engine per query, made current on a thread or task
+pub struct Frame; // per query; made current on a thread, shared with the query's tasks
 pub enum ConstPart { Exists, Kind, Interface, Body }
-pub enum Read {
-    Const { name: NameId, part: ConstPart },
-    ConstSet { scope: ConstScope },
-    Ext { ext: ExtId },
-    ExtKey { ext: ExtId, key: KeyFp },
-    Index { index: IndexId, path: PathId, key: KeyFp },
-    IndexAll { index: IndexId, path: PathId },
-    Option { name: NameId },
-    Realized { for_const: NameId, name: NameId },
+pub enum Read {   // keys are content fingerprints, never process-local ids
+    Const { name: Fp, part: ConstPart },
+    ConstSet { scope: Fp },
+    Ext { ext: Fp },
+    ExtKey { ext: Fp, key: Fp },
+    Index { index: Fp, path: Fp, key: Fp },
+    IndexAll { index: Fp, path: Fp },
+    Option { name: Fp },
+    Realized { for_const: Fp, name: Fp },
+    TcCache { key: Fp },
     Source, Position, FreshIdBase,
-    IoFile { path: PathId }, IoEnv { name: NameId },
-    Global { ref_id: u64, version: u64 },
+    IoFile { path: Fp }, IoEnv { name: Fp },
+    Global { ref_id: u64 },
     Volatile,
 }
 /// Records a read in the current frame; a no-op when no frame is current.
 pub fn record(read: Read, fp: Fp);
+/// Marks state the current frame wrote, so that its own later reads are not dependencies.
+pub fn wrote(read: Read);
 /// Re-evaluates reads when validating a cached entry; implemented by whoever owns the data.
 pub trait ReadSource { fn fingerprint(&self, read: &Read) -> Option<Fp>; }
 ```
 
-Lean code compiled by the frontend calls the same API through `@[extern "slean_rec_*"]` functions with C ABI, written as identity functions on a value the caller uses, so that the compiler cannot drop them.
+Lean code reaches the API through hooks added by `lean-patches/`: `@[noinline, export slean_hook_*]` Lean functions that are the identity on a value the caller uses, so the compiler can neither drop nor inline them. In the patched reference build they do nothing; slean's link replaces those symbols with the Rust recorders. Mathlib's compiled IR calls Lean's functions by name, including the reduced-arity `_redArg` variants the compiler generates (`Lean.EnvExtension.getStateUnsafe._redArg`, for example), so a patch must not change the IR signature of any function, borrow annotations included: a parameter turning from owned to borrowed would make every precompiled caller's reference counting wrong. The check compares the `slean-ir dump` signatures of the patched and unpatched Lean library, for every declaration.
 
-- **Build track (owner of this document):** the `slean_build::record` API and its `slean_rec_*` C functions; `lean-patches/` (a small patch set on Lean's `Environment.lean`, `EnvExtension.lean`, `ScopedEnvExtension.lean`, `KeyedDeclsAttribute.lean`, `Meta/DiscrTree.lean`, `ResolveName.lean`, options and `FileMap`); the inlining check; the extension replay inventory; the engine, the store and the scheduler.
+- **Build track (owner of this document):** the `slean_build::record` API and the Rust `slean_hook_*` recorders; `lean-patches/` (a small patch set on Lean's `Environment.lean`, `EnvExtension.lean`, `ScopedEnvExtension.lean`, `KeyedDeclsAttribute.lean`, `Meta/DiscrTree.lean`, `ResolveName.lean`, options and `FileMap`); the inlining and signature check; the extension replay inventory; the engine, the store and the scheduler.
 - **Frontend** (agreed):
   - frames around `command`, `statement`, `body`, `realize` and `lint`
   - linking the build track's patch set (section 13) at the choke points of section 3, then recording natively as those parts move to Rust
@@ -232,10 +236,12 @@ Lean code compiled by the frontend calls the same API through `@[extern "slean_r
 
 `slean serve` (B4) is one process per workspace holding the engine, the imported images and all caches. The command line and CI talk to it over a local socket; editors talk to it through Lean's language server protocol (including Lean's extensions: `$/lean/fileProgress`, `$/lean/plainGoal`, `$/lean/rpc/*`, so the VS Code extension works unchanged). An edit invalidates the edited file's parse and the queries whose reads changed; queries are prioritized by the cursor's position and by the files open in editors, Salsa-style cancellation stops work whose inputs changed again. Info trees and interactive data are kept for open files and recomputed on demand otherwise.
 
+**First step (done):** Lean's server builds the imports of an opened file by running `$LAKE setup-file <file> -` with the file's header on stdin (`src/Lean/Server/FileWorker/SetupFile.lean`). `slean setup-file` implements that protocol with slean's builder, and `slean serve` starts the reference `lean --server` like `lake serve` does, with `LAKE` pointing at slean. So an editor pointed at `slean serve` already gets slean's import builds and its sub-second up-to-date checks. Tests: the setup JSON equals `lake setup-file`'s on module-system, non-module, `meta`/`import all`, stdin-header and lakefile cases, and an LSP session through `slean serve` builds an unbuilt import and elaborates the file without errors. The rest of B4 replaces the reference server's file workers with slean's engine. Prior art on the client side: lean-beam, bundled with the Lean v4.36.0 toolchain, which keeps Lean's language server running for scripted clients and agents (`run-at`, `goals`, `hover`, `sync`).
+
 ## 13. Decisions
 
 Decided on Dec 7 2026:
-1. **Hooks** are a small, listed patch set on Lean's sources, compiled by the frontend's build as a variant: `cargo xtask lean-build --patches lean-patches/` applies them to a v4.36.0 checkout without committing (so the githash stays `611c117b` and Mathlib's cache still loads). The unpatched build stays the oracle baseline, and the patched one must give identical outputs. The build track writes and owns `lean-patches/` and the Rust `slean_rec_*` functions; the frontend owns the pipeline and links them in. (Most choke points are Lean functions, not externs, so C-level interception could not see them.)
+1. **Hooks** are a small, listed patch set on Lean's sources, compiled by the frontend's build as a variant: `cargo xtask lean-build --patches lean-patches/` applies them to a v4.36.0 checkout without committing (so the githash stays `611c117b` and Mathlib's cache still loads). The unpatched build stays the oracle baseline, and the patched one must give identical outputs. The build track writes and owns `lean-patches/` and the Rust `slean_hook_*` recorders (section 11); the frontend owns the pipeline and links them in. (Most choke points are Lean functions, not externs, so C-level interception could not see them.)
    - **Inlining caveat:** a choke point that the compiler inlines into its callers bypasses the hook, and Mathlib's `.ir` and C were compiled against unpatched Lean. Every choke point must therefore be a function v4.36.0 never inlines (no `@[inline]`, `@[always_inline]`, `@[macro_inline]` or `@[specialize]`, not an instance, larger than the small-function inlining threshold) and that every `.ir`, Mathlib's included, calls by name. This is checked mechanically with slean-ir over all `.ir` files before a hook is relied on; where it fails, the hook moves to a callee that is never inlined. The interpreter calls compiled Lean functions by symbol, so interpreted Mathlib code sees the patched versions.
 2. **Heartbeats** keep Lean's semantics (section 7): replayed deltas carry the cache entries their commands added, and cache lookups are recorded reads. Charging hits their original cost needs the oracle to show zero verdict changes first.
 3. **Fingerprints:** BLAKE3-128 for anything persisted or shared; fast non-cryptographic hashes for in-memory tables only.

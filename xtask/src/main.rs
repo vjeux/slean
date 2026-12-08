@@ -4,6 +4,7 @@ mod c_scan;
 mod externs;
 mod ir;
 mod lean_build;
+mod lean_patches;
 mod lean_scan;
 mod oracle;
 mod perf;
@@ -24,6 +25,7 @@ const EXTERNS_USAGE: &str =
 fn usage() -> String {
     let tasks = [
         lean_build::USAGE,
+        lean_patches::USAGE,
         stdlib::USAGE,
         EXTERNS_USAGE,
         oracle::USAGE,
@@ -48,6 +50,7 @@ fn main() {
         }
         Some("lean-deps") => lean_build::deps(args),
         Some("lean-build") => lean_build::build(args),
+        Some("lean-patches-check") => lean_patches::run(args),
         Some("stdlib") => stdlib::run(args),
         Some("slean") => stdlib::build_slean(args),
         Some("externs") => externs::run(args),
