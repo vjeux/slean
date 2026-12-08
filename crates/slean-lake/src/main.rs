@@ -22,6 +22,8 @@ fn run(argc: c_int, argv: *mut *mut c_char) -> i32 {
     std::hint::black_box(slean_frontend::interpreter_entry_points());
     // And the elaborator core's ports, which the Lean code linked here calls.
     std::hint::black_box(slean_frontend::meta_entry_points());
+    // And the kernel the elaborator calls.
+    std::hint::black_box(slean_frontend::kernel_entry_points());
     // SAFETY: `argv` holds `argc` valid NUL-terminated strings followed by a null pointer and
     // outlives the call, as `main`'s arguments would.
     unsafe { slean_lake_main(argc, argv) }

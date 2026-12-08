@@ -41,6 +41,7 @@ fn run(argc: c_int, argv: *mut *mut c_char) -> Option<i32> {
     std::hint::black_box(compacted_region_entry_points());
     std::hint::black_box(import_image_entry_points());
     std::hint::black_box(meta_entry_points());
+    std::hint::black_box(kernel_entry_points());
     std::hint::black_box(lean::entry_points());
     // SAFETY: `argv` holds `argc` valid NUL-terminated strings followed by a null pointer and
     // outlives the call, as `main`'s arguments would.
@@ -76,4 +77,11 @@ pub fn import_image_entry_points() -> [*const (); 2] {
 /// ported `Lean.Meta` modules. A reference from code the binary runs keeps them in the link.
 pub fn meta_entry_points() -> &'static [*const ()] {
     slean_meta::entry_points()
+}
+
+/// The kernel the elaborator calls (slean-kernel-lean, kernel track): `lean_add_decl`,
+/// `lean_elab_add_decl`, `lean_kernel_whnf`, ... in place of Lean's C++ kernel. A reference from
+/// code the binary runs keeps them in the link.
+pub fn kernel_entry_points() -> [*const (); 8] {
+    slean_kernel_lean::entry_points()
 }

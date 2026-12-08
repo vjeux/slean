@@ -1,0 +1,415 @@
+//! The kernel environment over `Lean.Kernel.Environment` objects (`kernel/environment.cpp`
+//! and `kernel/quot.cpp`'s `add_quot` of Lean v4.36.0).
+
+use crate::declaration::*;
+use crate::exception::{KernelError, R, exception, other};
+use crate::expr::*;
+use crate::name::*;
+use crate::obj::{Obj, list_head, list_is_nil, list_iter, list_tail};
+use crate::sharecommon::ShareCommonPersistent;
+use crate::type_checker::TypeChecker;
+use slean_rt::lean::*;
+
+unsafe extern "C-unwind" {
+    fn lean_environment_add(env: *mut lean_object, info: *mut lean_object) -> *mut lean_object;
+    fn lean_environment_find(env: *mut lean_object, n: *mut lean_object) -> *mut lean_object;
+    fn lean_environment_mark_quot_init(env: *mut lean_object) -> *mut lean_object;
+    fn lean_environment_quot_init(env: *mut lean_object) -> u8;
+    fn lean_kernel_record_unfold(d: *mut lean_object, n: *mut lean_object) -> *mut lean_object;
+    fn lean_kernel_get_diag(env: *mut lean_object) -> *mut lean_object;
+    fn lean_kernel_set_diag(env: *mut lean_object, d: *mut lean_object) -> *mut lean_object;
+    fn lean_kernel_diag_is_enabled(d: *mut lean_object) -> u8;
+}
+
+/// `diagnostics` (a `Kernel.Diagnostics` object).
+pub struct Diagnostics(Obj);
+
+impl Diagnostics {
+    /// `record_unfold`.
+    pub fn record_unfold(&mut self, decl_name: &Obj) {
+        let old = std::mem::replace(&mut self.0, Obj::nil());
+        self.0 = unsafe {
+            Obj::from_owned(lean_kernel_record_unfold(
+                old.into_raw(),
+                decl_name.to_obj_arg(),
+            ))
+        };
+    }
+}
+
+/// `scoped_diagnostics`.
+pub struct ScopedDiagnostics(Option<Diagnostics>);
+
+impl ScopedDiagnostics {
+    pub fn new(env: &Environment, collect: bool) -> ScopedDiagnostics {
+        if collect {
+            let d = env.get_diag();
+            if unsafe { lean_kernel_diag_is_enabled(d.0.to_obj_arg()) } != 0 {
+                return ScopedDiagnostics(Some(Diagnostics(d.0.clone())));
+            }
+        }
+        ScopedDiagnostics(None)
+    }
+    pub fn get(&mut self) -> Option<&mut Diagnostics> {
+        self.0.as_mut()
+    }
+    /// `update`.
+    pub fn update(&self, env: Environment) -> Environment {
+        match &self.0 {
+            Some(d) => env.set_diag(d),
+            None => env,
+        }
+    }
+}
+
+/// `environment`.
+#[derive(Clone)]
+pub struct Environment(Obj);
+
+impl Environment {
+    /// Wraps a `Kernel.Environment` object (owned).
+    pub fn from_obj(o: Obj) -> Environment {
+        Environment(o)
+    }
+    pub fn obj(&self) -> &Obj {
+        &self.0
+    }
+    pub fn into_obj(self) -> Obj {
+        self.0
+    }
+
+    /// `get_diag`.
+    pub fn get_diag(&self) -> Diagnostics {
+        Diagnostics(unsafe { Obj::from_owned(lean_kernel_get_diag(self.0.to_obj_arg())) })
+    }
+    /// `set_diag`.
+    pub fn set_diag(&self, d: &Diagnostics) -> Environment {
+        Environment(unsafe {
+            Obj::from_owned(lean_kernel_set_diag(self.0.to_obj_arg(), d.0.to_obj_arg()))
+        })
+    }
+
+    /// `is_quot_initialized`.
+    pub fn is_quot_initialized(&self) -> bool {
+        unsafe { lean_environment_quot_init(self.0.to_obj_arg()) != 0 }
+    }
+    fn mark_quot_initialized(&mut self) {
+        let old = std::mem::replace(&mut self.0, Obj::nil());
+        self.0 = unsafe { Obj::from_owned(lean_environment_mark_quot_init(old.into_raw())) };
+    }
+
+    /// `find`.
+    pub fn find(&self, n: &Obj) -> Option<ConstantInfo> {
+        let o =
+            unsafe { Obj::from_owned(lean_environment_find(self.0.to_obj_arg(), n.to_obj_arg())) };
+        if o.is_scalar() {
+            None
+        } else {
+            Some(ConstantInfo(o.field(0).clone()))
+        }
+    }
+
+    /// `get`.
+    pub fn get(&self, n: &Obj) -> R<ConstantInfo> {
+        let o = unsafe { lean_environment_find(self.0.to_obj_arg(), n.to_obj_arg()) };
+        if lean_is_scalar(o) {
+            return Err(KernelError::unknown_constant(self, n));
+        }
+        let o = unsafe { Obj::from_owned(o) };
+        let r = ConstantInfo(o.field(0).clone());
+        drop(o);
+        Ok(r)
+    }
+
+    fn check_name(&self, n: &Obj) -> R<()> {
+        if self.find(n).is_some() {
+            return Err(KernelError::already_declared(self, n));
+        }
+        Ok(())
+    }
+
+    fn check_duplicated_univ_params(&self, ls: &Obj) -> R<()> {
+        let mut ls = ls.clone();
+        while !list_is_nil(&ls) {
+            let p = list_head(&ls).clone();
+            ls = list_tail(&ls).clone();
+            if list_iter(&ls).any(|q| name_eq(q, &p)) {
+                return Err(other(
+                    self,
+                    &format!(
+                        "failed to add declaration to environment, duplicate universe level parameter: '{}'",
+                        name_to_string(&p)
+                    ),
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    fn check_constant_val(&self, v: ConstantVal<'_>, checker: &mut TypeChecker<'_>) -> R<()> {
+        self.check_name(v.get_name())?;
+        self.check_duplicated_univ_params(v.get_lparams())?;
+        check_no_metavar_no_fvar(self, v.get_name(), v.get_type())?;
+        let sort = checker.check(v.get_type(), v.get_lparams())?;
+        checker.ensure_sort(&sort, v.get_type())?;
+        Ok(())
+    }
+
+    fn check_constant_val_new(
+        &self,
+        v: ConstantVal<'_>,
+        diag: Option<&mut Diagnostics>,
+        ds: DefinitionSafety,
+    ) -> R<()> {
+        let mut checker = TypeChecker::new_empty(self, diag, ds);
+        self.check_constant_val(v, &mut checker)
+    }
+
+    /// `add_core`.
+    pub fn add_core(&mut self, info: &ConstantInfo) {
+        let old = std::mem::replace(&mut self.0, Obj::nil());
+        self.0 =
+            unsafe { Obj::from_owned(lean_environment_add(old.into_raw(), info.0.to_obj_arg())) };
+    }
+
+    /// `add(constant_info)`.
+    pub fn add_info(&self, info: &ConstantInfo) -> Environment {
+        Environment(unsafe {
+            Obj::from_owned(lean_environment_add(
+                self.0.to_obj_arg(),
+                info.0.to_obj_arg(),
+            ))
+        })
+    }
+
+    fn add_axiom(&self, d: &Obj, check: bool) -> R<Environment> {
+        let mut diag = ScopedDiagnostics::new(self, check);
+        let v = decl_val(d);
+        if check {
+            self.check_constant_val_new(
+                v.to_constant_val(),
+                diag.get(),
+                if !decl_is_unsafe(d) {
+                    DefinitionSafety::Safe
+                } else {
+                    DefinitionSafety::Unsafe
+                },
+            )?;
+        }
+        let info = ConstantInfo::of_declaration(d);
+        Ok(diag.update(self.add_info(&info)))
+    }
+
+    fn add_definition(&self, d: &Obj, check: bool) -> R<Environment> {
+        let mut diag = ScopedDiagnostics::new(self, check);
+        let v = decl_val(d);
+        if v.get_safety() == DefinitionSafety::Unsafe {
+            if check {
+                let mut checker =
+                    TypeChecker::new_empty(self, diag.get(), DefinitionSafety::Unsafe);
+                self.check_constant_val(v.to_constant_val(), &mut checker)?;
+            }
+            let new_env = self.add_info(&ConstantInfo::of_declaration(d));
+            if check {
+                let mut checker =
+                    TypeChecker::new_empty(&new_env, diag.get(), DefinitionSafety::Unsafe);
+                check_no_metavar_no_fvar(&new_env, v.get_name(), v.get_value())?;
+                let val_type = checker.check(v.get_value(), v.get_lparams())?;
+                if !checker.is_def_eq(&val_type, v.get_type())? {
+                    return Err(KernelError::definition_type_mismatch(
+                        &new_env, d, &val_type,
+                    ));
+                }
+            }
+            Ok(diag.update(new_env))
+        } else {
+            if check {
+                let mut checker = TypeChecker::new_empty(self, diag.get(), DefinitionSafety::Safe);
+                self.check_constant_val(v.to_constant_val(), &mut checker)?;
+                check_no_metavar_no_fvar(self, v.get_name(), v.get_value())?;
+                let val_type = checker.check(v.get_value(), v.get_lparams())?;
+                if !checker.is_def_eq(&val_type, v.get_type())? {
+                    return Err(KernelError::definition_type_mismatch(self, d, &val_type));
+                }
+            }
+            Ok(diag.update(self.add_info(&ConstantInfo::of_declaration(d))))
+        }
+    }
+
+    fn add_theorem(&self, d: &Obj, check: bool) -> R<Environment> {
+        let mut diag = ScopedDiagnostics::new(self, check);
+        let v = decl_val(d);
+        if check {
+            let mut checker = TypeChecker::new_empty(self, diag.get(), DefinitionSafety::Safe);
+            let mut share = ShareCommonPersistent::new();
+            let val = share.share(v.get_value());
+            let ty = share.share(v.get_type());
+
+            self.check_constant_val(v.to_constant_val(), &mut checker)?;
+            if !checker.is_prop(&ty)? {
+                return Err(KernelError::theorem_type_is_not_prop(
+                    self,
+                    v.get_name(),
+                    &ty,
+                ));
+            }
+            check_no_metavar_no_fvar(self, v.get_name(), &val)?;
+            let val_type = checker.check(&val, v.get_lparams())?;
+            if !checker.is_def_eq(&val_type, &ty)? {
+                return Err(KernelError::definition_type_mismatch(self, d, &val_type));
+            }
+            // C++ destroys `val_type`, `type`, `val`, `share`, then `checker`.
+            drop(val_type);
+            drop(ty);
+            drop(val);
+            drop(share);
+            drop(checker);
+        }
+        Ok(diag.update(self.add_info(&ConstantInfo::of_declaration(d))))
+    }
+
+    fn add_opaque(&self, d: &Obj, check: bool) -> R<Environment> {
+        let mut diag = ScopedDiagnostics::new(self, check);
+        let v = decl_val(d);
+        if check {
+            let mut checker = TypeChecker::new_empty(self, diag.get(), DefinitionSafety::Safe);
+            self.check_constant_val(v.to_constant_val(), &mut checker)?;
+            check_no_metavar_no_fvar(self, v.get_name(), v.get_value())?;
+            let val_type = checker.check(v.get_value(), v.get_lparams())?;
+            if !checker.is_def_eq(&val_type, v.get_type())? {
+                return Err(KernelError::definition_type_mismatch(self, d, &val_type));
+            }
+        }
+        Ok(diag.update(self.add_info(&ConstantInfo::of_declaration(d))))
+    }
+
+    fn add_mutual(&self, d: &Obj, check: bool) -> R<Environment> {
+        let mut diag = ScopedDiagnostics::new(self, check);
+        let vs = d.field(0);
+        if list_is_nil(vs) {
+            return Err(other(self, "invalid empty mutual definition"));
+        }
+        let safety = Val(list_head(vs)).get_safety();
+        if safety == DefinitionSafety::Safe {
+            return Err(other(
+                self,
+                "invalid mutual definition, declaration is not tagged as unsafe/partial",
+            ));
+        }
+        let lparams = Val(list_head(vs)).get_lparams();
+        if check {
+            let mut checker = TypeChecker::new_empty(self, diag.get(), safety);
+            let mut found: Vec<Obj> = Vec::new();
+            for v in list_iter(vs) {
+                let v = Val(v);
+                if v.get_safety() != safety {
+                    return Err(other(
+                        self,
+                        "invalid mutual definition, declarations must have the same safety annotation",
+                    ));
+                }
+                if !names_eq(v.get_lparams(), lparams) {
+                    return Err(other(
+                        self,
+                        "invalid mutual definition, declarations must have the same universe level parameters",
+                    ));
+                }
+                if found.iter().any(|n| name_eq(n, v.get_name())) {
+                    return Err(other(
+                        self,
+                        &format!(
+                            "invalid mutual definition, duplicate declaration name '{}'",
+                            name_to_string(v.get_name())
+                        ),
+                    ));
+                }
+                found.push(v.get_name().clone());
+                self.check_constant_val(v.to_constant_val(), &mut checker)?;
+            }
+        }
+        let mut new_env = self.clone();
+        for v in list_iter(vs) {
+            new_env.add_core(&ConstantInfo::of_definition_val(v));
+        }
+        if check {
+            let mut checker = TypeChecker::new_empty(&new_env, diag.get(), safety);
+            for v in list_iter(vs) {
+                let v = Val(v);
+                check_no_metavar_no_fvar(&new_env, v.get_name(), v.get_value())?;
+                let val_type = checker.check(v.get_value(), v.get_lparams())?;
+                if !checker.is_def_eq(&val_type, v.get_type())? {
+                    return Err(KernelError::definition_type_mismatch(
+                        &new_env, d, &val_type,
+                    ));
+                }
+            }
+        }
+        Ok(diag.update(new_env))
+    }
+
+    /// `add(declaration, check)`.
+    pub fn add(&self, d: &Obj, check: bool) -> R<Environment> {
+        match decl_kind(d) {
+            DeclKind::Axiom => self.add_axiom(d, check),
+            DeclKind::Definition => self.add_definition(d, check),
+            DeclKind::Theorem => self.add_theorem(d, check),
+            DeclKind::Opaque => self.add_opaque(d, check),
+            DeclKind::MutualDefinition => self.add_mutual(d, check),
+            DeclKind::Quot => self.add_quot(),
+            DeclKind::Inductive => crate::inductive::add_inductive(self, d),
+        }
+    }
+
+    /// `add_quot` (`kernel/quot.cpp`).
+    fn add_quot(&self) -> R<Environment> {
+        crate::quot::add_quot(self)
+    }
+
+    /// `environment::check_name`, for `add_quot` and `add_inductive`.
+    pub(crate) fn check_name_pub(&self, n: &Obj) -> R<()> {
+        self.check_name(n)
+    }
+    pub(crate) fn check_duplicated_univ_params_pub(&self, ls: &Obj) -> R<()> {
+        self.check_duplicated_univ_params(ls)
+    }
+    pub(crate) fn mark_quot_initialized_pub(&mut self) {
+        self.mark_quot_initialized()
+    }
+}
+
+/// `names` equality (`operator!=` on `list_ref<name>`): element-wise.
+pub fn names_eq(a: &Obj, b: &Obj) -> bool {
+    let (mut a, mut b) = (a, b);
+    loop {
+        match (list_is_nil(a), list_is_nil(b)) {
+            (true, true) => return true,
+            (false, false) => {
+                if !a.ptr_eq(b) && !name_eq(list_head(a), list_head(b)) {
+                    return false;
+                }
+                if a.ptr_eq(b) {
+                    return true;
+                }
+                a = list_tail(a);
+                b = list_tail(b);
+            }
+            _ => return false,
+        }
+    }
+}
+
+/// `check_no_metavar_no_fvar`.
+pub fn check_no_metavar_no_fvar(env: &Environment, n: &Obj, e: &Obj) -> R<()> {
+    if has_mvar(e) {
+        return Err(KernelError::declaration_has_metavars(env, n, e));
+    }
+    if has_fvar(e) {
+        return Err(KernelError::declaration_has_free_vars(env, n, e));
+    }
+    Ok(())
+}
+
+/// A plain C++ `exception` with a message.
+pub(crate) fn plain(msg: &str) -> Box<KernelError> {
+    exception(msg)
+}

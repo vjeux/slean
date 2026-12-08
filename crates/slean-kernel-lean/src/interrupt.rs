@@ -1,0 +1,194 @@
+//! Resource checks of the C++ kernel (`runtime/interrupt.cpp`, `runtime/stackinfo.cpp` of Lean
+//! v4.36.0): the kernel's deterministic heartbeat counter (one tick per `check_system` call
+//! that checks interruption), the recursion-depth limit, cancellation, and stack space.
+//!
+//! The C++ counters are thread-locals of Lean's runtime; the kernel is their only user, so
+//! this port keeps its own. Lean's task manager resets the heartbeat counter when a worker
+//! starts a task, which this port cannot observe. It resets the counter instead when a
+//! checking entry point's cancellation token differs from the previous one on the same thread:
+//! `addDecl` gives each asynchronous check (its own task) a fresh token, and the synchronous
+//! checks of a command share the command's token, so the counts match the C++ ones there.
+
+use crate::exception::{KernelError, R};
+use slean_rt::lean::*;
+use std::cell::Cell;
+
+thread_local! {
+    static HEARTBEAT: Cell<usize> = const { Cell::new(0) };
+    static MAX_HEARTBEAT: Cell<usize> = const { Cell::new(0) };
+    static REC_DEPTH: Cell<usize> = const { Cell::new(0) };
+    static MAX_REC_DEPTH: Cell<usize> = const { Cell::new(0) };
+    static CANCEL_TK: Cell<*mut lean_object> = const { Cell::new(std::ptr::null_mut()) };
+    /// The cancellation token of the last checking entry on this thread (one reference held).
+    static LAST_TK: Cell<*mut lean_object> = const { Cell::new(std::ptr::null_mut()) };
+    static STACK_THRESHOLD: Cell<usize> = const { Cell::new(0) };
+}
+
+/// `g_kernel_rec_depth_factor`.
+const KERNEL_REC_DEPTH_FACTOR: usize = 16;
+/// Stack kept free below the stack-space check (C++ `LEAN_STACK_BUFFER_SPACE`).
+const STACK_BUFFER_SPACE: usize = 128 * 1024;
+
+/// `reset_heartbeat`.
+pub fn reset_heartbeat() {
+    HEARTBEAT.with(|h| h.set(0));
+}
+
+/// The heartbeat count a checking entry point with `cancel_tk` starts from (see the module
+/// documentation), without entering it.
+pub fn entry_heartbeat(cancel_tk: *mut lean_object) -> usize {
+    if LAST_TK.with(|l| l.get()) == cancel_tk {
+        HEARTBEAT.with(|h| h.get())
+    } else {
+        0
+    }
+}
+
+/// `check_heartbeat`.
+fn check_heartbeat() -> R<()> {
+    let hb = HEARTBEAT.with(|h| {
+        let v = h.get() + 1;
+        h.set(v);
+        v
+    });
+    let max = MAX_HEARTBEAT.with(|m| m.get());
+    if max > 0 && hb > max {
+        return Err(Box::new(KernelError::DeterministicTimeout));
+    }
+    Ok(())
+}
+
+fn cancel_tk_is_set(tk: *mut lean_object) -> bool {
+    // `IO.CancelToken` is `{ promise, setRef : IO.Ref Bool }`: read the flag directly.
+    unsafe {
+        let set_ref = lean_ctor_get(tk, 1);
+        lean_unbox((*lean_to_ref(set_ref)).m_value) != 0
+    }
+}
+
+/// `check_interrupted`.
+fn check_interrupted() -> R<()> {
+    let tk = CANCEL_TK.with(|c| c.get());
+    if !tk.is_null() && cancel_tk_is_set(tk) {
+        return Err(Box::new(KernelError::Interrupted));
+    }
+    Ok(())
+}
+
+fn stack_pointer() -> usize {
+    let marker = 0u8;
+    std::hint::black_box(&marker) as *const u8 as usize
+}
+
+fn stack_threshold() -> usize {
+    STACK_THRESHOLD.with(|t| {
+        if t.get() == 0 {
+            // `save_stack_info`: the thread's stack bounds.
+            let mut low = 0usize;
+            unsafe {
+                let mut attr: libc::pthread_attr_t = std::mem::zeroed();
+                if libc::pthread_getattr_np(libc::pthread_self(), &mut attr) == 0 {
+                    let mut addr: *mut libc::c_void = std::ptr::null_mut();
+                    let mut size: libc::size_t = 0;
+                    if libc::pthread_attr_getstack(&attr, &mut addr, &mut size) == 0 {
+                        low = addr as usize + STACK_BUFFER_SPACE;
+                    }
+                    libc::pthread_attr_destroy(&mut attr);
+                }
+            }
+            t.set(low.max(1));
+        }
+        t.get()
+    })
+}
+
+/// `check_stack`.
+fn check_stack() -> R<()> {
+    if stack_pointer() < stack_threshold() {
+        return Err(Box::new(KernelError::DeepRecursion));
+    }
+    Ok(())
+}
+
+/// `check_system(component, do_check_interrupted)`. The memory limit (`-M`) is not
+/// checked: it is unset by default.
+pub fn check_system(_component: &str, do_check_interrupted: bool) -> R<()> {
+    check_stack()?;
+    if do_check_interrupted {
+        check_interrupted()?;
+        check_heartbeat()?;
+    }
+    Ok(())
+}
+
+/// `check_system("level constraints")` in `is_equivalent`: stack only. A stack overflow there
+/// is reported by the next checked call.
+pub fn check_system_level() {}
+
+/// `scope_rec_depth`.
+pub struct RecDepthGuard(());
+
+impl RecDepthGuard {
+    pub fn new() -> R<RecDepthGuard> {
+        let d = REC_DEPTH.with(|d| {
+            let v = d.get() + 1;
+            d.set(v);
+            v
+        });
+        let max = MAX_REC_DEPTH.with(|m| m.get());
+        if max > 0 && d > max * KERNEL_REC_DEPTH_FACTOR {
+            REC_DEPTH.with(|d| d.set(d.get() - 1));
+            return Err(Box::new(KernelError::DeepRecursion));
+        }
+        Ok(RecDepthGuard(()))
+    }
+}
+
+impl Drop for RecDepthGuard {
+    fn drop(&mut self) {
+        REC_DEPTH.with(|d| d.set(d.get() - 1));
+    }
+}
+
+/// `scope_max_heartbeat`, `scope_max_rec_depth` and `scope_cancel_tk` together, as the
+/// kernel entry points set them up.
+pub struct Scopes {
+    max_heartbeat: usize,
+    max_rec_depth: usize,
+    rec_depth: usize,
+    cancel_tk: *mut lean_object,
+}
+
+impl Scopes {
+    /// Sets the limits; `cancel_tk` is borrowed for the scope's duration (null for none).
+    pub fn new(max_heartbeat: usize, max_rec_depth: usize, cancel_tk: *mut lean_object) -> Scopes {
+        LAST_TK.with(|last| {
+            if last.get() != cancel_tk {
+                reset_heartbeat();
+                // Keep the token alive so that its address is not reused by a new one.
+                if !cancel_tk.is_null() {
+                    unsafe { lean_inc(cancel_tk) };
+                }
+                let old = last.replace(cancel_tk);
+                if !old.is_null() {
+                    unsafe { lean_dec(old) };
+                }
+            }
+        });
+        Scopes {
+            max_heartbeat: MAX_HEARTBEAT.with(|m| m.replace(max_heartbeat)),
+            max_rec_depth: MAX_REC_DEPTH.with(|m| m.replace(max_rec_depth)),
+            rec_depth: REC_DEPTH.with(|d| d.replace(0)),
+            cancel_tk: CANCEL_TK.with(|c| c.replace(cancel_tk)),
+        }
+    }
+}
+
+impl Drop for Scopes {
+    fn drop(&mut self) {
+        CANCEL_TK.with(|c| c.set(self.cancel_tk));
+        REC_DEPTH.with(|d| d.set(self.rec_depth));
+        MAX_REC_DEPTH.with(|m| m.set(self.max_rec_depth));
+        MAX_HEARTBEAT.with(|m| m.set(self.max_heartbeat));
+    }
+}

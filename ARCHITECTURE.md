@@ -16,6 +16,7 @@ slean keeps Lean's logic, its small trusted kernel and its surface language, and
 |---|---|---|
 | Terms | `slean-term` | Names, universe levels and expressions interned with 32-bit ids, hash-consed, with cached metadata. Identical terms are stored once across a whole project. |
 | Kernel | `slean-kernel` | The type checker: evaluation-based reduction, native bignums, parallel checking of independent declarations. |
+| Elaborator's kernel | `slean-kernel-lean` | Lean's C++ kernel ported to Rust over Lean's own objects: the kernel the elaborator calls (`addDecl`, `Kernel.whnf`, `Kernel.isDefEq`), with the C++ allocations, deterministic timeouts and exceptions, cross-checked call by call. |
 | Export | `slean-export` | The lean4export NDJSON format, the interface to the independent kernels. |
 | Olean | `slean-olean` | Reading and writing Lean's .olean files, so slean uses and produces the same artifacts as Lean. |
 | Knowledge database | `slean-db` | One memory-mapped, content-addressed store per dependency closure. It holds interfaces (statements and exposed definitions), proofs (compressed, loaded on demand), compiled code, and prebuilt indexes (names, instances, simp lemmas, notations) paged in on lookup. It replaces importing tens of thousands of files in every process. |

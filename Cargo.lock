@@ -830,6 +830,7 @@ version = "0.0.0"
 dependencies = [
  "slean-image",
  "slean-ir",
+ "slean-kernel-lean",
  "slean-leanobj",
  "slean-meta",
  "slean-olean-abi",
@@ -877,6 +878,16 @@ dependencies = [
  "num-traits",
  "rustc-hash",
  "slean-term",
+]
+
+[[package]]
+name = "slean-kernel-lean"
+version = "0.0.0"
+dependencies = [
+ "libc",
+ "rustc-hash",
+ "slean-leanobj",
+ "slean-rt",
 ]
 
 [[package]]
