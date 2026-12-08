@@ -9,6 +9,7 @@ mod downstream;
 mod downstream_summary;
 mod elab_prof;
 mod externs;
+mod grammar_gen;
 mod images_aot_check;
 mod interfaces;
 mod ir;
@@ -56,6 +57,7 @@ fn usage() -> String {
         porting::USAGE,
         prepush::USAGE,
         images_aot_check::USAGE,
+        grammar_gen::USAGE,
         bench_summary::USAGE,
         scoreboard::USAGE,
         specs::USAGE,
@@ -110,6 +112,7 @@ fn main() {
         Some("porting") => porting::run(args),
         Some("pre-push") => prepush::run(args),
         Some("images-aot-check") => images_aot_check::run(args),
+        Some("grammar-gen") => grammar_gen::run(args),
         Some("bench-summary") => bench_summary::run(args),
         Some("scoreboard") => scoreboard::run(args),
         Some("spec-check") => specs::run(args),
