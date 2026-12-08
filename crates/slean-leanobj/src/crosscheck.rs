@@ -310,7 +310,7 @@ const SAME_AS_OLD: u64 = 0x5a3e_0000_0000_0001;
 pub unsafe fn structural(
     new: *mut lean_object,
     old: *mut lean_object,
-    memo: &mut FxHashMap<usize, u64>,
+    memo: &mut FxHashMap<(usize, usize), u64>,
 ) -> u64 {
     let mut budget = usize::MAX;
     unsafe { digest(new, old, memo, &mut budget) }.unwrap_or(0)
@@ -320,7 +320,7 @@ pub unsafe fn structural(
 unsafe fn digest(
     new: *mut lean_object,
     old: *mut lean_object,
-    memo: &mut FxHashMap<usize, u64>,
+    memo: &mut FxHashMap<(usize, usize), u64>,
     budget: &mut usize,
 ) -> Option<u64> {
     if *budget == 0 {
@@ -333,10 +333,10 @@ unsafe fn digest(
     if lean_is_scalar(new) {
         return Some(mix(1, new as u64));
     }
-    // Digests that depend on no old object are cached.
-    if old.is_null()
-        && let Some(h) = memo.get(&(new as usize))
-    {
+    // Digests are cached per (new, old) pair, so a DAG costs its size whether or not it is
+    // compared with an old version (unfolding shared subterms made checks of calls that add
+    // declarations take minutes).
+    if let Some(h) = memo.get(&(new as usize, old as usize)) {
         return Some(*h);
     }
     let h = unsafe {
@@ -432,9 +432,7 @@ unsafe fn digest(
         }
         h
     };
-    if old.is_null() {
-        memo.insert(new as usize, h);
-    }
+    memo.insert((new as usize, old as usize), h);
     Some(h)
 }
 
@@ -442,7 +440,7 @@ unsafe fn digest(
 /// nodes, otherwise by address (see [`contents`]).
 unsafe fn contents_digest(
     v: *mut lean_object,
-    memo: &mut FxHashMap<usize, u64>,
+    memo: &mut FxHashMap<(usize, usize), u64>,
     budget: &mut usize,
 ) -> Option<u64> {
     if lean_is_scalar(v) {
