@@ -114,3 +114,14 @@ pub fn empty_array<T: Handle>() -> lean_abi::Array<T> {
     }
     closed(&EMPTY_ARRAY, init)
 }
+
+/// A view as a plain object (the same object).
+pub trait IntoObj {
+    fn into_obj(self) -> Obj;
+}
+
+impl<T: Handle> IntoObj for T {
+    fn into_obj(self) -> Obj {
+        cast(self)
+    }
+}

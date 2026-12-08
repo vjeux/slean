@@ -9,6 +9,7 @@
 pub mod abi;
 pub mod check;
 pub mod data;
+pub mod env_extension;
 pub mod environment;
 pub mod legacy;
 pub mod name;

@@ -219,7 +219,7 @@ impl Frame {
 /// and fingerprint, so that recording costs one thread-local load and a branch when it is off.
 #[inline]
 pub fn active() -> bool {
-    CURRENT.with(|c| !c.borrow().is_empty())
+    CURRENT.with(|c| !c.borrow().is_empty()) && SUPPRESSED.with(|s| s.get() == 0)
 }
 
 /// Runs `f` in a new frame and returns its result with what it read. Frames nest: the reads of
@@ -300,10 +300,31 @@ pub fn clear_locals() {
 /// only then (a write on a thread without a frame still invalidates readers in other frames).
 static RECORDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Whether this process records (see [`RECORDING`]); one relaxed load.
+/// Whether this process records (see [`RECORDING`]); one relaxed load (and, when it does, the
+/// thread's [`unrecorded`] depth).
 #[inline]
 pub fn recording_enabled() -> bool {
-    RECORDING.load(std::sync::atomic::Ordering::Relaxed)
+    RECORDING.load(std::sync::atomic::Ordering::Relaxed) && SUPPRESSED.with(|s| s.get() == 0)
+}
+
+thread_local! {
+    /// How many [`unrecorded`] calls are running on this thread.
+    static SUPPRESSED: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// Runs `f` with recording off on this thread: no read or write it makes is recorded. A keyed
+/// accessor records its key itself and runs the whole-state read or write it is built on this way
+/// (INCREMENTAL.md 11: the state write that implements a keyed write is not recorded again).
+pub fn unrecorded<T>(f: impl FnOnce() -> T) -> T {
+    SUPPRESSED.with(|s| s.set(s.get() + 1));
+    struct Restore;
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            SUPPRESSED.with(|s| s.set(s.get() - 1));
+        }
+    }
+    let _restore = Restore;
+    f()
 }
 
 /// The current version of each environment extension's state, by the extension's name
