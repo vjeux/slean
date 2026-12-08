@@ -865,6 +865,7 @@ thread_local! {
 /// # Safety
 /// Called by Lean with a borrowed `Nat` and an owned `Syntax`, which it returns.
 pub unsafe extern "C" fn rec_command_begin(_pos: Obj, stx: Obj) -> Obj {
+    flush_pending();
     let mut h = blake3::Hasher::new();
     unsafe { hash_syntax(&mut h, stx) };
     let fp = u128::from_le_bytes(h.finalize().as_bytes()[..16].try_into().unwrap());
@@ -920,20 +921,96 @@ pub unsafe extern "C" fn rec_command_end(pos: Obj, s: Obj) -> Obj {
     let pos = if is_scalar(pos) { unbox(pos) } else { 0 };
     let keys = KEYS.with(|k| std::mem::take(&mut *k.borrow_mut()));
     if let Some(line) = log_line(pos, syntax, input, &rec, &written, &keys) {
-        let mut log = LOG.lock().unwrap();
-        if log.is_none()
-            && let Some(path) = std::env::var_os("SLEAN_HOOKS_LOG")
-        {
-            *log = std::fs::OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(path)
-                .ok();
+        // Written once the command's outputs are known (`rec_command_output`), or by the next
+        // command.
+        flush_pending();
+        PENDING.with(|p| *p.borrow_mut() = Some(line));
+    }
+    s
+}
+
+thread_local! {
+    /// The log line of the command that just ended, waiting for its outputs.
+    static PENDING: RefCell<Option<String>> = const { RefCell::new(None) };
+    /// The local constants seen so far, with their fingerprints.
+    static CONSTS_SEEN: RefCell<HashMap<String, (Fp, Fp)>> = RefCell::new(HashMap::new());
+}
+
+fn write_log(line: &str) {
+    let mut log = LOG.lock().unwrap();
+    if log.is_none()
+        && let Some(path) = std::env::var_os("SLEAN_HOOKS_LOG")
+    {
+        *log = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+            .ok();
+    }
+    if let Some(f) = log.as_mut() {
+        let _ = writeln!(f, "{line}");
+    }
+}
+
+fn flush_pending() {
+    if let Some(line) = PENDING.with(|p| p.borrow_mut().take()) {
+        write_log(&line);
+    }
+}
+
+/// The outputs of the command that just ended: `consts`, the local constants so far (a
+/// `List (Name × ConstantInfo)`), and `msgs`, its messages (a `List String`). Completes the
+/// command's log line with a fingerprint of the constants it added and of its messages.
+///
+/// # Safety
+/// Called by Lean with two borrowed lists and an owned `Command.State`, which it returns.
+pub unsafe extern "C" fn rec_command_output(consts: Obj, msgs: Obj, s: Obj) -> Obj {
+    let Some(line) = PENDING.with(|p| p.borrow_mut().take()) else {
+        return s;
+    };
+    let mut added: Vec<(String, Fp, Fp)> = Vec::new();
+    CONSTS_SEEN.with(|seen| {
+        let mut seen = seen.borrow_mut();
+        let mut l = consts;
+        while !is_scalar(l) {
+            // SAFETY: a `List (Name × ConstantInfo)`.
+            unsafe {
+                let pair = field(l, 0);
+                let name = name_string(field(pair, 0));
+                if !seen.contains_key(&name) {
+                    let (_, iface, body) = const_info_fps(field(pair, 1));
+                    seen.insert(name.clone(), (iface, body));
+                    added.push((name, iface, body));
+                }
+                l = field(l, 1);
+            }
         }
-        if let Some(f) = log.as_mut() {
-            let _ = writeln!(f, "{line}");
+    });
+    added.sort();
+    let mut h = blake3::Hasher::new();
+    for (n, i, b) in &added {
+        h.update(n.as_bytes());
+        h.update(&i.to_le_bytes());
+        h.update(&b.to_le_bytes());
+    }
+    let mut m = msgs;
+    while !is_scalar(m) {
+        // SAFETY: a `List String`.
+        unsafe {
+            let s = string(field(m, 0));
+            h.update(&(s.len() as u64).to_le_bytes());
+            h.update(s.as_bytes());
+            m = field(m, 1);
         }
     }
+    let output = u128::from_le_bytes(h.finalize().as_bytes()[..16].try_into().unwrap());
+    let line = format!(
+        "{},\"output\":\"{}\",\"added\":{}}}",
+        line.strip_suffix('}').unwrap_or(&line),
+        hex(output),
+        added.len()
+    );
+    write_log(&line);
     s
 }
 
@@ -1026,6 +1103,7 @@ pub struct Hooks {
     lint_begin: unsafe extern "C" fn(Obj) -> Obj,
     lint_end: unsafe extern "C" fn(Obj) -> Obj,
     keyed_end_expr: unsafe extern "C" fn(Obj, Obj, u8, Obj) -> Obj,
+    command_output: unsafe extern "C" fn(Obj, Obj, Obj) -> Obj,
 }
 
 /// The recorders of this crate, in the layout `slean_hooks_register` expects.
@@ -1046,6 +1124,7 @@ pub static HOOKS: Hooks = Hooks {
     lint_begin: rec_lint_begin,
     lint_end: rec_lint_end,
     keyed_end_expr: rec_keyed_end_expr,
+    command_output: rec_command_output,
 };
 
 unsafe extern "C" {

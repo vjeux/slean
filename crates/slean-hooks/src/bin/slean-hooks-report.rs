@@ -12,6 +12,8 @@ use std::collections::{BTreeMap, HashMap};
 struct Command {
     syntax: String,
     input: String,
+    /// A fingerprint of the constants the command added and of its messages.
+    output: String,
     /// `[hook, key, part, kind, fingerprint]`
     reads: Vec<Vec<String>>,
     /// The extensions the command wrote.
@@ -48,6 +50,7 @@ fn load(path: &str) -> Vec<Command> {
         out.push(Command {
             syntax: v["syntax"].as_str().unwrap_or("").to_string(),
             input: v["input"].as_str().unwrap_or("").to_string(),
+            output: v["output"].as_str().unwrap_or("").to_string(),
             reads,
             writes: v["writes"]
                 .as_array()
@@ -161,13 +164,25 @@ fn compare(before: &str, after: &str) {
     let mut seen: HashMap<String, usize> = HashMap::new();
     let (mut new, mut reused, mut invalidated) = (0, 0, 0);
     let mut reasons: BTreeMap<String, usize> = BTreeMap::new();
+    // Reused commands whose outputs differ between the runs: a read the hooks missed.
+    let mut unsound: Vec<String> = Vec::new();
+    // Invalidated commands whose outputs came out the same: what a more precise read would save.
+    let mut needless = 0;
+    let check = |old: &Command, c: &Command, unsound: &mut Vec<String>| {
+        if !old.output.is_empty() && old.output != c.output {
+            unsound.push(c.syntax.clone());
+        }
+    };
     for c in &b {
         let k = seen.entry(c.syntax.clone()).or_default();
         let m = index.get(&(c.syntax.clone(), *k)).map(|&i| &a[i]);
         *k += 1;
         match m {
             None => new += 1,
-            Some(old) if old.input == c.input => reused += 1,
+            Some(old) if old.input == c.input => {
+                reused += 1;
+                check(old, c, &mut unsound);
+            }
             Some(old) => {
                 // The old recording is valid if every read it made sees the same fingerprint
                 // now, whatever the order (a cache warmed differently can reorder reads).
@@ -181,9 +196,15 @@ fn compare(before: &str, after: &str) {
                     now.get(&(r[0].as_str(), r[1].as_str(), r[2].as_str())) != Some(&r[4].as_str())
                 });
                 match stale {
-                    None => reused += 1,
+                    None => {
+                        reused += 1;
+                        check(old, c, &mut unsound);
+                    }
                     Some(r) => {
                         invalidated += 1;
+                        if !old.output.is_empty() && old.output == c.output {
+                            needless += 1;
+                        }
                         let why =
                             if now.contains_key(&(r[0].as_str(), r[1].as_str(), r[2].as_str())) {
                                 format!("{} {} {} changed", r[0], r[1], r[2])
@@ -204,6 +225,14 @@ fn compare(before: &str, after: &str) {
         "Lean's server re-elaborates {} commands (from the first edited one, #{first_edit})",
         b.len() - first_edit.min(b.len())
     );
+    println!(
+        "reused commands whose outputs (added constants, messages) differ between the runs: {}",
+        unsound.len()
+    );
+    println!("invalidated commands whose outputs came out the same: {needless}");
+    for s in unsound.iter().take(10) {
+        println!("  command with syntax {s}");
+    }
     let mut rs: Vec<(String, usize)> = reasons.into_iter().collect();
     rs.sort_by(|x, y| y.1.cmp(&x.1).then(x.0.cmp(&y.0)));
     if !rs.is_empty() {
