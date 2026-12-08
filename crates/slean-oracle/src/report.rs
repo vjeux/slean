@@ -75,6 +75,29 @@ impl Report {
         for n in &self.notes {
             let _ = writeln!(s, "note: {n}");
         }
+        // What each side's runs cost (cached results count with the usage they had when run).
+        let cost = |u: &mut dyn Iterator<Item = &crate::process::Usage>| {
+            let (mut n, mut wall, mut cpu) = (0usize, 0.0f64, 0.0f64);
+            for x in u {
+                n += 1;
+                wall += x.wall_s;
+                cpu += x.user_s + x.sys_s;
+            }
+            (n, wall, cpu)
+        };
+        let (rn, rw, rc) = cost(
+            &mut self
+                .results
+                .iter()
+                .filter_map(|r| r.reference_usage.as_ref()),
+        );
+        let (sn, sw, sc) = cost(&mut self.results.iter().filter_map(|r| r.slean_usage.as_ref()));
+        if rn + sn > 0 {
+            let _ = writeln!(
+                s,
+                "cost: reference {rn} runs, {rw:.0} s wall summed, {rc:.0} s CPU; slean {sn} runs, {sw:.0} s wall summed, {sc:.0} s CPU"
+            );
+        }
         let modes: Vec<Mode> = {
             let mut m: Vec<Mode> = self.results.iter().map(|r| r.mode).collect();
             m.sort();

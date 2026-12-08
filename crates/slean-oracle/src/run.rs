@@ -134,11 +134,17 @@ pub fn run(
         (Some(tree), true) => Some(make_sides(ctx, corpus.name(), tree, &mut notes)?),
         _ => None,
     };
+    let prepared_in = start.elapsed();
     eprintln!(
-        "oracle: checking {} items of {}",
+        "oracle: checking {} items of {} (prepared in {:.0} s)",
         items.len(),
-        corpus.name()
+        corpus.name(),
+        prepared_in.as_secs_f64()
     );
+    notes.push(format!(
+        "prepared in {:.0} s (fetching, building and caching what the items need)",
+        prepared_in.as_secs_f64()
+    ));
     let jobs: Vec<Job<&corpus::Item>> = items
         .iter()
         .map(|i| Job {
