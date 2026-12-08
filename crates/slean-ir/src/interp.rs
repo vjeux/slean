@@ -499,6 +499,18 @@ impl Interp {
                     });
                 }
             }
+            // A declaration of the module being elaborated never runs code of an ahead-of-time
+            // library, which may hold an older version of it (Lake likewise loads only the
+            // imports' native libraries).
+            if let Some(n) = r
+                && code.origin != 0
+                && !code.is_extern
+                // SAFETY: the code keeps its `Decl` object alive.
+                && !unsafe { abi::lean_is_persistent(code.origin as abi::Obj) }
+                && abi::in_aot_library(n.addr as usize)
+            {
+                r = None;
+            }
         }
         cache.insert(code.id, r);
         r

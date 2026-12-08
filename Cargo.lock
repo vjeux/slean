@@ -823,6 +823,7 @@ version = "0.0.0"
 dependencies = [
  "rayon",
  "serde_json",
+ "slean-ir",
  "slean-record",
  "slean-term",
  "toml 0.9.12+spec-1.1.0",
@@ -916,6 +917,7 @@ dependencies = [
  "cranelift-native",
  "cranelift-object",
  "slean-olean",
+ "toml 0.9.12+spec-1.1.0",
 ]
 
 [[package]]

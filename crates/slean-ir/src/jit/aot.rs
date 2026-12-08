@@ -312,15 +312,118 @@ impl Translator<'_, '_> {
     }
 }
 
-/// Statistics of a compiled module.
-#[derive(Debug, Default, Clone, Copy)]
+/// Statistics of a compiled module, and what its compilation read from other modules.
+#[derive(Debug, Default, Clone)]
 pub struct Stats {
     pub functions: usize,
     pub constants: usize,
+    /// The declarations of other modules the code refers to, with a hash of everything about
+    /// them the object code depends on ([`signature_hash`]); the object is up to date while its
+    /// module's IR and these hashes are.
+    pub reads: Vec<(Name, u64)>,
+}
+
+/// A hash of what object code referring to `f` depends on: its kind, C signature, `extern`
+/// entries, symbol, export name and initializer attribute, but not its body. `None` if `f` is
+/// unknown.
+pub fn signature_hash(env: &dyn JitEnv, f: &Name) -> Option<u64> {
+    use std::hash::{Hash, Hasher};
+    let d = env.decl(f)?;
+    let ext = match &*d {
+        Decl::Extern { ext, .. } => format!("{ext:?}"),
+        Decl::Fdecl { .. } => String::new(),
+    };
+    let mut h = crate::code::FxHasher::default();
+    (
+        format!("{:?}", d.params()),
+        format!("{:?}", d.result_type()),
+        ext,
+        env.symbol_stem(f),
+        env.export_name(f),
+        env.has_init_attr(f),
+        env.regular_init_fn_name(f).map(|n| n.to_string()),
+    )
+        .hash(&mut h);
+    Some(h.finish())
+}
+
+/// An environment that records the declarations of other modules the compiler looks up.
+struct Recording {
+    inner: Arc<dyn JitEnv>,
+    local: std::collections::HashSet<Name>,
+    reads: std::sync::Mutex<std::collections::BTreeSet<Name>>,
+}
+
+impl Recording {
+    fn read(&self, f: &Name) {
+        if !self.local.contains(f) {
+            self.reads.lock().unwrap().insert(f.clone());
+        }
+    }
+}
+
+impl crate::interp::Env for Recording {
+    fn code(&self, f: FnId) -> Option<Arc<crate::code::Code>> {
+        self.inner.code(f)
+    }
+    fn symbol_stem(&self, f: &Name) -> String {
+        self.read(f);
+        self.inner.symbol_stem(f)
+    }
+    fn export_name(&self, f: &Name) -> Option<String> {
+        self.read(f);
+        self.inner.export_name(f)
+    }
+    fn has_init_attr(&self, f: &Name) -> bool {
+        self.read(f);
+        self.inner.has_init_attr(f)
+    }
+    fn regular_init_fn_name(&self, f: &Name) -> Option<Name> {
+        self.read(f);
+        self.inner.regular_init_fn_name(f)
+    }
+    fn sorry_dep(&self, f: &Name) -> Option<Name> {
+        self.inner.sorry_dep(f)
+    }
+    fn main_returns_uint32(&self) -> bool {
+        self.inner.main_returns_uint32()
+    }
+    fn identity(&self) -> (usize, usize) {
+        self.inner.identity()
+    }
+    fn closure_ctx(&self) -> (crate::abi::Obj, crate::abi::Obj) {
+        self.inner.closure_ctx()
+    }
+}
+
+impl JitEnv for Recording {
+    fn decl(&self, f: &Name) -> Option<Arc<Decl>> {
+        self.read(f);
+        self.inner.decl(f)
+    }
 }
 
 /// Compiles the IR of module `info` (declarations from `env`) to an ELF object file at `out`.
 pub fn compile_module(
+    env: Arc<dyn JitEnv>,
+    info: Arc<ModuleInfo>,
+    out: &Path,
+) -> Result<Stats, String> {
+    let rec = Arc::new(Recording {
+        inner: env.clone(),
+        local: info.decls.iter().cloned().collect(),
+        reads: Default::default(),
+    });
+    let mut stats = compile_module_with(rec.clone(), info, out)?;
+    let reads = std::mem::take(&mut *rec.reads.lock().unwrap());
+    stats.reads = reads
+        .into_iter()
+        .filter_map(|f| signature_hash(&*env, &f).map(|h| (f, h)))
+        .collect();
+    Ok(stats)
+}
+
+fn compile_module_with(
     env: Arc<dyn JitEnv>,
     info: Arc<ModuleInfo>,
     out: &Path,
@@ -922,7 +1025,9 @@ pub fn compile_modules(
 }
 
 /// Links object files into the shared library `out` with the system C compiler driver (`cc`):
-/// the runtime and Lean's libraries provide the undefined symbols when it is loaded.
+/// the runtime and Lean's libraries provide the undefined symbols when it is loaded. The
+/// library is linked next to `out` and renamed into place: a process may have the old one
+/// mapped.
 pub fn link_shared(objs: &[PathBuf], out: &Path) -> Result<(), String> {
     // A response file: Mathlib has thousands of modules.
     let rsp = out.with_extension("rsp");
@@ -931,15 +1036,240 @@ pub fn link_shared(objs: &[PathBuf], out: &Path) -> Result<(), String> {
         args.push_str(&format!("\"{}\"\n", o.display()));
     }
     std::fs::write(&rsp, args).map_err(|e| format!("{}: {e}", rsp.display()))?;
+    let tmp = out.with_extension(format!("tmp{}", std::process::id()));
     let status = std::process::Command::new("cc")
         .arg("-shared")
         .arg("-o")
-        .arg(out)
+        .arg(&tmp)
         .arg(format!("@{}", rsp.display()))
         .status()
         .map_err(|e| format!("cc: {e}"))?;
+    let _ = std::fs::remove_file(&rsp);
     if !status.success() {
+        let _ = std::fs::remove_file(&tmp);
         return Err(format!("cc -shared failed: {status}"));
     }
-    Ok(())
+    std::fs::rename(&tmp, out).map_err(|e| format!("{}: {e}", out.display()))
+}
+
+/// What an object file depends on besides its module's IR and what it read: the compiler (the
+/// running executable, by path, size and modification time: any rebuild of slean recompiles)
+/// and the target.
+pub fn compiler_key() -> String {
+    let exe = std::env::current_exe().unwrap_or_default();
+    let md = std::fs::metadata(&exe).ok();
+    let mtime = md
+        .as_ref()
+        .and_then(|m| m.modified().ok())
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_nanos());
+    let target = super::host_isa(true).map_or_else(|e| e, |i| i.triple().to_string());
+    format!(
+        "{} {} {mtime} {target}",
+        exe.display(),
+        md.map_or(0, |m| m.len())
+    )
+}
+
+/// The current IR hash of the module file `ir`: Lake's `<ir>.hash` (16 hex digits), else a hash
+/// of the file's contents (the toolchain's own modules have no `.hash` files).
+pub fn ir_hash(ir: &Path) -> Result<String, String> {
+    let mut h = ir.as_os_str().to_owned();
+    h.push(".hash");
+    if let Ok(s) = std::fs::read_to_string(&h) {
+        return Ok(s.trim().to_string());
+    }
+    let bytes = std::fs::read(ir).map_err(|e| format!("{}: {e}", ir.display()))?;
+    use std::hash::Hasher;
+    let mut f = crate::code::FxHasher::default();
+    f.write(&bytes);
+    Ok(format!("fx{:016x}", f.finish()))
+}
+
+/// The manifest of an ahead-of-time library (`manifest.toml` next to it): the modules it was
+/// compiled from, with their IR files and hashes. The library is loaded only while every one of
+/// them is unchanged.
+#[derive(Debug, Clone, Default)]
+pub struct Manifest {
+    pub lib: PathBuf,
+    /// Module name, IR file, IR hash ([`ir_hash`]).
+    pub modules: Vec<(String, PathBuf, String)>,
+}
+
+impl Manifest {
+    pub fn write(&self, path: &Path) -> Result<(), String> {
+        let mut t = toml::Table::new();
+        t.insert(
+            "lib".into(),
+            toml::Value::String(self.lib.to_string_lossy().into_owned()),
+        );
+        let mods: Vec<toml::Value> = self
+            .modules
+            .iter()
+            .map(|(name, ir, hash)| {
+                let mut m = toml::Table::new();
+                m.insert("name".into(), toml::Value::String(name.clone()));
+                m.insert(
+                    "ir".into(),
+                    toml::Value::String(ir.to_string_lossy().into_owned()),
+                );
+                m.insert("hash".into(), toml::Value::String(hash.clone()));
+                toml::Value::Table(m)
+            })
+            .collect();
+        t.insert("module".into(), toml::Value::Array(mods));
+        let s = format!(
+            "# Native code of the modules below, compiled by `slean build --aot`; slean loads the\n# library only while every module's IR hash is unchanged.\n{}",
+            toml::to_string(&t).map_err(|e| e.to_string())?
+        );
+        let tmp = path.with_extension(format!("tmp{}", std::process::id()));
+        std::fs::write(&tmp, s).map_err(|e| format!("{}: {e}", tmp.display()))?;
+        std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
+    }
+
+    pub fn read(path: &Path) -> Result<Manifest, String> {
+        let s = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let t: toml::Table = s.parse().map_err(|e| format!("{}: {e}", path.display()))?;
+        let str_of = |v: &toml::Value| v.as_str().map(str::to_string);
+        let lib = t
+            .get("lib")
+            .and_then(str_of)
+            .ok_or_else(|| format!("{}: no lib", path.display()))?;
+        let mut modules = Vec::new();
+        for m in t
+            .get("module")
+            .and_then(|v| v.as_array())
+            .into_iter()
+            .flatten()
+        {
+            let get = |k: &str| m.get(k).and_then(str_of);
+            match (get("name"), get("ir"), get("hash")) {
+                (Some(n), Some(ir), Some(h)) => modules.push((n, PathBuf::from(ir), h)),
+                _ => return Err(format!("{}: malformed module entry", path.display())),
+            }
+        }
+        Ok(Manifest {
+            lib: PathBuf::from(lib),
+            modules,
+        })
+    }
+
+    /// Why the library is out of date, if it is: a module whose IR changed, or a missing file.
+    pub fn stale(&self) -> Option<String> {
+        if !self.lib.is_file() {
+            return Some(format!("{} is missing", self.lib.display()));
+        }
+        for (name, ir, hash) in &self.modules {
+            match ir_hash(ir) {
+                Ok(h) if &h == hash => {}
+                Ok(_) => return Some(format!("{name} changed since the library was built")),
+                Err(e) => return Some(e),
+            }
+        }
+        None
+    }
+}
+
+/// The manifest an ahead-of-time library of the package whose Lean library directory is
+/// `lib_dir` would have: `<pkg>/.lake/build/slean/manifest.toml` for
+/// `<pkg>/.lake/build/lib/lean`.
+pub fn manifest_for_lib_dir(lib_dir: &Path) -> Option<PathBuf> {
+    let build = lib_dir.parent()?.parent()?;
+    Some(build.join("slean").join("manifest.toml"))
+}
+
+/// Loads (`dlopen`, globally) the ahead-of-time libraries whose manifests sit next to the Lean
+/// library directories of `search_path`, when they are up to date. Returns, per manifest found,
+/// the library loaded or why it was not.
+pub fn load_libraries(search_path: &[PathBuf]) -> Vec<Result<PathBuf, String>> {
+    let mut seen = std::collections::HashSet::new();
+    let mut libs = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for dir in search_path {
+        let Some(m) = manifest_for_lib_dir(dir) else {
+            continue;
+        };
+        if !m.is_file() || !seen.insert(m.clone()) {
+            continue;
+        }
+        let manifest = match Manifest::read(&m) {
+            Ok(manifest) => manifest,
+            Err(e) => {
+                out.push(Err(e));
+                continue;
+            }
+        };
+        // Every package's manifest names the workspace's one library.
+        if !libs.insert(manifest.lib.clone()) {
+            continue;
+        }
+        out.push((|| {
+            if let Some(why) = manifest.stale() {
+                return Err(format!("{}: not loaded: {why}", manifest.lib.display()));
+            }
+            crate::abi::load_library(&manifest.lib)?;
+            Ok(manifest.lib.clone())
+        })());
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn manifest_round_trip_and_staleness() {
+        let dir = std::env::temp_dir().join(format!("slean-ir-manifest-{}", std::process::id()));
+        let lib_dir = dir
+            .join("pkg")
+            .join(".lake")
+            .join("build")
+            .join("lib")
+            .join("lean");
+        std::fs::create_dir_all(lib_dir.join("A")).unwrap();
+        let ir = lib_dir.join("A").join("B.ir");
+        std::fs::write(&ir, b"ir").unwrap();
+        std::fs::write(lib_dir.join("A").join("B.ir.hash"), "0123456789abcdef\n").unwrap();
+        // A module without a `.hash` file is hashed by contents.
+        let core = lib_dir.join("C.ir");
+        std::fs::write(&core, b"core ir").unwrap();
+        let lib = dir.join("lib.slean.so");
+        std::fs::write(&lib, b"").unwrap();
+        let m = Manifest {
+            lib: lib.clone(),
+            modules: vec![
+                ("A.B".into(), ir.clone(), ir_hash(&ir).unwrap()),
+                ("C".into(), core.clone(), ir_hash(&core).unwrap()),
+            ],
+        };
+        assert_eq!(m.modules[0].2, "0123456789abcdef");
+        let path = manifest_for_lib_dir(&lib_dir).unwrap();
+        assert_eq!(
+            path,
+            dir.join("pkg")
+                .join(".lake")
+                .join("build")
+                .join("slean")
+                .join("manifest.toml")
+        );
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        m.write(&path).unwrap();
+        let r = Manifest::read(&path).unwrap();
+        assert_eq!(r.lib, m.lib);
+        assert_eq!(r.modules, m.modules);
+        assert_eq!(r.stale(), None);
+        std::fs::write(&core, b"changed").unwrap();
+        assert!(r.stale().unwrap().contains("C changed"));
+        std::fs::write(&core, b"core ir").unwrap();
+        std::fs::write(lib_dir.join("A").join("B.ir.hash"), "fedcba9876543210").unwrap();
+        assert!(r.stale().unwrap().contains("A.B changed"));
+        std::fs::remove_file(&lib).unwrap();
+        assert!(r.stale().unwrap().contains("missing"));
+        // A stale library is reported, never loaded.
+        let loaded = load_libraries(std::slice::from_ref(&lib_dir));
+        assert_eq!(loaded.len(), 1);
+        assert!(loaded[0].as_ref().unwrap_err().contains("not loaded"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

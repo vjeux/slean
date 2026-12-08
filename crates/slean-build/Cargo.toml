@@ -9,6 +9,7 @@ repository.workspace = true
 [dependencies]
 slean-record = { path = "../slean-record" }
 slean-term = { path = "../slean-term" }
+slean-ir = { path = "../slean-ir" }
 serde_json = { version = "1", features = ["preserve_order"] }
 toml = "0.9"
 rayon = "1.10"

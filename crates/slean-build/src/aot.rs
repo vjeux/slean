@@ -1,0 +1,346 @@
+//! `slean build --aot`: native code for the workspace's packages, compiled ahead of time by
+//! slean-ir (Cranelift) and linked into one shared library that slean loads while it is up to
+//! date.
+//!
+//! Each module's object is `<pkg>/.lake/build/slean/<Module>.o`, next to its trace
+//! `<Module>.o.trace`: the module's IR hash (Lake's `.ir.hash`), the compiler, and a hash of the
+//! signature of every declaration of another module the object refers to. An unchanged trace
+//! skips the compilation (early cutoff, as for oleans). The library
+//! `<root>/.lake/build/slean/lib<root>.slean.so` holds every object (and the Lake modules
+//! packages import, which `lean` does not link); its `manifest.toml` lists each module's IR
+//! hash and is written next to every participating package's library, so slean finds it from
+//! any of their library directories and loads it only while every hash is current. Lake's own
+//! directories are never written.
+
+use crate::lake::build::Plan;
+use crate::lake::hash::{Name as LakeName, NamePart};
+use rayon::prelude::*;
+use serde_json::{Value, json};
+use slean_ir::fileenv::{FileEnv, ModuleInfo};
+use slean_ir::jit::JitEnv;
+use slean_ir::jit::aot;
+use slean_ir::name::{Comp, Name};
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+/// What `slean build --aot` did.
+pub struct AotReport {
+    pub modules: usize,
+    pub compiled: usize,
+    pub lib: PathBuf,
+    pub linked: bool,
+}
+
+fn ir_name(n: &LakeName) -> Name {
+    Name::from_comps(
+        n.0.iter()
+            .map(|p| match p {
+                NamePart::Str(s) => Comp::Str(s.as_str().into()),
+                NamePart::Num(i) => Comp::Num(*i),
+            })
+            .collect(),
+    )
+}
+
+/// A name as JSON, exactly: string components as strings, numeric ones as numbers.
+fn name_json(n: &Name) -> Value {
+    Value::Array(
+        n.comps()
+            .iter()
+            .map(|c| match c {
+                Comp::Str(s) => Value::from(&**s),
+                Comp::Num(i) => Value::from(*i),
+            })
+            .collect(),
+    )
+}
+
+fn name_of_json(v: &Value) -> Option<Name> {
+    v.as_array()?
+        .iter()
+        .map(|c| match c {
+            Value::String(s) => Some(Comp::Str(s.as_str().into())),
+            Value::Number(n) => n.as_u64().map(Comp::Num),
+            _ => None,
+        })
+        .collect::<Option<Vec<_>>>()
+        .map(Name::from_comps)
+}
+
+/// A module to compile: its IR file, its object and the object's trace.
+struct Unit {
+    info: Arc<ModuleInfo>,
+    ir: PathBuf,
+    obj: PathBuf,
+    trace: PathBuf,
+}
+
+fn module_path(m: &Name, ext: &str) -> PathBuf {
+    let mut p = PathBuf::new();
+    for c in m.comps() {
+        match c {
+            Comp::Str(s) => p.push(&**s),
+            Comp::Num(i) => p.push(i.to_string()),
+        }
+    }
+    p.set_extension(ext);
+    p
+}
+
+fn with_suffix(p: &Path, suffix: &str) -> PathBuf {
+    let mut s = p.as_os_str().to_owned();
+    s.push(suffix);
+    PathBuf::from(s)
+}
+
+/// The reads recorded in a trace whose IR hash and compiler are `ir_hash` and `compiler`; `None`
+/// if the trace is for other inputs or unreadable.
+fn trace_reads(trace: &Value, ir_hash: &str, compiler: &str) -> Option<Vec<(Name, String)>> {
+    if trace.get("ir")?.as_str()? != ir_hash || trace.get("compiler")?.as_str()? != compiler {
+        return None;
+    }
+    trace
+        .get("reads")?
+        .as_array()?
+        .iter()
+        .map(|r| {
+            let r = r.as_array()?;
+            Some((name_of_json(r.first()?)?, r.get(1)?.as_str()?.to_string()))
+        })
+        .collect()
+}
+
+/// At startup: loads the ahead-of-time libraries next to the package library directories of
+/// `LEAN_PATH` that are up to date ([`aot::load_libraries`]), unless `SLEAN_AOT=0`. A stale
+/// library is never loaded; `SLEAN_AOT_VERBOSE=1` says which were loaded and why others were not.
+pub fn load_from_env() {
+    if std::env::var_os("SLEAN_AOT").is_some_and(|v| v == "0") {
+        return;
+    }
+    let Some(lp) = std::env::var_os("LEAN_PATH") else {
+        return;
+    };
+    let dirs: Vec<PathBuf> = std::env::split_paths(&lp).collect();
+    let verbose = std::env::var_os("SLEAN_AOT_VERBOSE").is_some_and(|v| v == "1");
+    for r in aot::load_libraries(&dirs) {
+        if verbose {
+            match r {
+                Ok(lib) => eprintln!("slean: loaded {}", lib.display()),
+                Err(e) => eprintln!("slean: {e}"),
+            }
+        }
+    }
+}
+
+/// Compiles the package modules of `plan` that are out of date and links the library.
+pub fn build(plan: &Plan, jobs: usize) -> Result<AotReport, String> {
+    slean_ir::abi::load_process()?;
+    // SAFETY: once per process: `slean build` starts no other Lean code. slean-ir builds Lean
+    // objects for literals while compiling.
+    unsafe { slean_ir::abi::lean_initialize_runtime_module() };
+    let ws = &plan.ws;
+    let compiler = aot::compiler_key();
+    let core_lib = plan.toolchain.sysroot.join("lib").join("lean");
+    let mut search = ws.lean_path();
+    search.push(core_lib.clone());
+    // The plan's modules of packages (not Lean's own, bootstrap packages), with the file
+    // holding their IR: a module's `.ir`, else (not in the module system) its `.olean`.
+    let mut by_name: HashMap<Name, (usize, PathBuf)> = HashMap::new();
+    for (i, m) in plan.modules.iter().enumerate() {
+        if ws.packages[m.pkg].id().is_none() {
+            continue;
+        }
+        let ir = if m.ir.is_file() {
+            m.ir.clone()
+        } else if m.olean.is_file() {
+            m.olean.clone()
+        } else {
+            continue;
+        };
+        by_name.insert(ir_name(&m.name), (i, ir));
+    }
+    if by_name.is_empty() {
+        return Err("no package module with IR to compile".to_string());
+    }
+    let mut roots: Vec<Name> = by_name.keys().cloned().collect();
+    roots.sort();
+    let env = Arc::new(FileEnv::open_modules(&roots, &search)?);
+    let jit_env: Arc<dyn JitEnv> = env.clone();
+    let root_dir = ws.root().build_dir().join("slean");
+    let lake = Name::from_dotted("Lake");
+    let mut units = Vec::new();
+    let mut pkg_dirs: Vec<PathBuf> = vec![root_dir.clone()];
+    for info in env.module_infos() {
+        let (ir, dir) = if let Some((i, ir)) = by_name.get(&info.name) {
+            let m = &plan.modules[*i];
+            let dir = ws.packages[m.pkg].build_dir().join("slean");
+            if !pkg_dirs.contains(&dir) {
+                pkg_dirs.push(dir.clone());
+            }
+            (ir.clone(), dir)
+        } else if info.package.is_none() && lake.is_prefix_of(&info.name) {
+            // Lake's modules that packages import: `lean` does not link Lake's library.
+            (
+                core_lib.join(module_path(&info.name, "ir")),
+                root_dir.join("core"),
+            )
+        } else {
+            continue;
+        };
+        let file = info.name.to_string();
+        units.push(Unit {
+            obj: dir.join(format!("{file}.o")),
+            trace: dir.join(format!("{file}.o.trace")),
+            ir,
+            info: Arc::new(info),
+        });
+    }
+    let ir_hashes: Vec<String> = units
+        .iter()
+        .map(|u| aot::ir_hash(&u.ir))
+        .collect::<Result<_, _>>()?;
+    // Up to date: the object exists and its trace has the same IR hash, compiler, and read
+    // signatures.
+    let recorded: Vec<Option<Vec<(Name, String)>>> = units
+        .iter()
+        .zip(&ir_hashes)
+        .map(|(u, h)| {
+            if !u.obj.is_file() {
+                return None;
+            }
+            let t: Value = serde_json::from_str(&std::fs::read_to_string(&u.trace).ok()?).ok()?;
+            trace_reads(&t, h, &compiler)
+        })
+        .collect();
+    let needed: HashSet<&Name> = recorded
+        .iter()
+        .flatten()
+        .flat_map(|r| r.iter().map(|(n, _)| n))
+        .collect();
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(jobs.max(1))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let current: HashMap<&Name, Option<String>> = pool.install(|| {
+        needed
+            .into_par_iter()
+            .map(|n| {
+                let h = aot::signature_hash(&*jit_env, n).map(|h| format!("{h:016x}"));
+                (n, h)
+            })
+            .collect()
+    });
+    let stale: Vec<usize> = (0..units.len())
+        .filter(|&i| match &recorded[i] {
+            Some(reads) => reads
+                .iter()
+                .any(|(n, h)| current.get(n).and_then(|c| c.as_deref()) != Some(h.as_str())),
+            None => true,
+        })
+        .collect();
+    let errors = Mutex::new(Vec::new());
+    pool.install(|| {
+        stale.par_iter().for_each(|&i| {
+            let u = &units[i];
+            let r = (|| -> Result<(), String> {
+                let dir = u.obj.parent().ok_or("no directory")?;
+                std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+                let tmp = with_suffix(&u.obj, &format!(".tmp{}", std::process::id()));
+                let stats = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    aot::compile_module(jit_env.clone(), u.info.clone(), &tmp)
+                }))
+                .map_err(|_| "the compiler panicked".to_string())??;
+                std::fs::rename(&tmp, &u.obj).map_err(|e| format!("{}: {e}", u.obj.display()))?;
+                let trace = json!({
+                    "ir": ir_hashes[i],
+                    "compiler": compiler,
+                    "reads": stats.reads.iter()
+                        .map(|(n, h)| json!([name_json(n), format!("{h:016x}")]))
+                        .collect::<Vec<_>>(),
+                });
+                std::fs::write(&u.trace, trace.to_string())
+                    .map_err(|e| format!("{}: {e}", u.trace.display()))
+            })();
+            if let Err(e) = r {
+                errors.lock().unwrap().push(format!("{}: {e}", u.info.name));
+            }
+        })
+    });
+    let errors = errors.into_inner().unwrap();
+    if !errors.is_empty() {
+        return Err(format!(
+            "{} of {} modules failed to compile:\n{}",
+            errors.len(),
+            stale.len(),
+            errors.join("\n")
+        ));
+    }
+    // The library: relinked when an object changed or the set of objects did.
+    let root_name = ws.root().pretty_name().replace(['/', '\\'], "_");
+    let lib = root_dir.join(format!("lib{root_name}.slean.so"));
+    let link_trace = with_suffix(&lib, ".trace");
+    let mut members: Vec<String> = units
+        .iter()
+        .zip(&ir_hashes)
+        .map(|(u, h)| format!("{} {h}", u.obj.display()))
+        .collect();
+    members.sort();
+    let members = members.join("\n");
+    let linked = !stale.is_empty()
+        || !lib.is_file()
+        || std::fs::read_to_string(&link_trace).ok().as_deref() != Some(members.as_str());
+    if linked {
+        std::fs::create_dir_all(&root_dir).map_err(|e| format!("{}: {e}", root_dir.display()))?;
+        let objs: Vec<PathBuf> = units.iter().map(|u| u.obj.clone()).collect();
+        aot::link_shared(&objs, &lib)?;
+        std::fs::write(&link_trace, &members)
+            .map_err(|e| format!("{}: {e}", link_trace.display()))?;
+    }
+    let manifest = aot::Manifest {
+        lib: lib.clone(),
+        modules: units
+            .iter()
+            .zip(&ir_hashes)
+            .map(|(u, h)| (u.info.name.to_string(), u.ir.clone(), h.clone()))
+            .collect(),
+    };
+    for dir in &pkg_dirs {
+        std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        manifest.write(&dir.join("manifest.toml"))?;
+    }
+    Ok(AotReport {
+        modules: units.len(),
+        compiled: stale.len(),
+        lib,
+        linked,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_round_trip_exactly() {
+        // `_private.A.0.f`: a numeric component must stay numeric.
+        let n = Name::from_dotted("_private.A").num(0).str("f");
+        let v = name_json(&n);
+        assert_eq!(v, json!(["_private", "A", 0, "f"]));
+        assert_eq!(name_of_json(&v), Some(n));
+        assert_eq!(name_of_json(&json!(["a", true])), None);
+    }
+
+    #[test]
+    fn traces_match_only_their_inputs() {
+        let n = Name::from_dotted("Lean.Expr.app");
+        let t = json!({"ir": "h1", "compiler": "c1", "reads": [[name_json(&n), "00ff"]]});
+        assert_eq!(
+            trace_reads(&t, "h1", "c1"),
+            Some(vec![(n, "00ff".to_string())])
+        );
+        assert_eq!(trace_reads(&t, "h2", "c1"), None);
+        assert_eq!(trace_reads(&t, "h1", "c2"), None);
+        assert_eq!(trace_reads(&json!({"ir": "h1"}), "h1", "c1"), None);
+    }
+}

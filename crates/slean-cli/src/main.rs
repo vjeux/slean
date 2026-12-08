@@ -123,6 +123,8 @@ fn main() {
         }
         _ => {}
     }
+    // Native code of the packages, from `slean build --aot`, while it is up to date.
+    slean_build::aot::load_from_env();
     match slean_frontend::lean_main_with(&args) {
         Some(code) => std::process::exit(code),
         None => unsupported(&format!(

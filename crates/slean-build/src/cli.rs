@@ -18,6 +18,9 @@ options:
   -j <n>            parallel jobs (default: the number of cores)
   -H, --rehash      rehash outputs instead of trusting `.hash` files
   --no-build        fail if anything is out of date
+  --aot             also compile the packages' modules to native code (slean-ir, Cranelift)
+                    into `<root>/.lake/build/slean/lib<root>.slean.so`, which slean loads
+                    while every module's IR is unchanged (SLEAN_AOT=0 skips loading)
   --dry-run         compute every module's trace and compare it with its `.trace` file,
                     without building or writing anything
   -v, --verbose     print every module's depHash
@@ -37,6 +40,7 @@ pub fn main(args: &[String]) -> i32 {
     let mut dir = PathBuf::from(".");
     let mut targets = Vec::new();
     let mut critical_path = false;
+    let mut aot = false;
     let mut opts = BuildOptions {
         jobs: default_jobs(),
         rehash: false,
@@ -74,6 +78,7 @@ pub fn main(args: &[String]) -> i32 {
             }
             "--no-build" => opts.no_build = true,
             "--dry-run" => opts.dry_run = true,
+            "--aot" => aot = true,
             "-v" | "--verbose" => opts.verbose = true,
             s if s.starts_with('-') => return usage_error(&format!("unknown option '{s}'")),
             t => targets.push(t.to_string()),
@@ -126,12 +131,28 @@ pub fn main(args: &[String]) -> i32 {
         total.as_secs_f64(),
         loaded.as_secs_f64()
     );
-    if report.failed.is_empty() {
-        0
-    } else {
+    if !report.failed.is_empty() {
         eprintln!("error: build failed");
-        1
+        return 1;
     }
+    if aot && !opts.dry_run && !opts.no_build {
+        let t = Instant::now();
+        match crate::aot::build(&plan, opts.jobs) {
+            Ok(r) => eprintln!(
+                "aot: {} modules, {} compiled; {} {} ({:.1} s)",
+                r.modules,
+                r.compiled,
+                r.lib.display(),
+                if r.linked { "linked" } else { "up to date" },
+                t.elapsed().as_secs_f64()
+            ),
+            Err(e) => {
+                eprintln!("error: aot: {e}");
+                return 1;
+            }
+        }
+    }
+    0
 }
 
 fn usage_error(msg: &str) -> i32 {

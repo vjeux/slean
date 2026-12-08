@@ -273,6 +273,35 @@ pub fn load_library(path: &Path) -> Result<(), String> {
     Ok(())
 }
 
+#[repr(C)]
+struct DlInfo {
+    dli_fname: *const std::ffi::c_char,
+    dli_fbase: *mut c_void,
+    dli_sname: *const std::ffi::c_char,
+    dli_saddr: *mut c_void,
+}
+
+unsafe extern "C" {
+    fn dladdr(addr: *const c_void, info: *mut DlInfo) -> std::ffi::c_int;
+}
+
+/// Whether `addr` is code of an ahead-of-time library slean built (`*.slean.so`).
+pub fn in_aot_library(addr: usize) -> bool {
+    let mut info = DlInfo {
+        dli_fname: std::ptr::null(),
+        dli_fbase: std::ptr::null_mut(),
+        dli_sname: std::ptr::null(),
+        dli_saddr: std::ptr::null_mut(),
+    };
+    // SAFETY: dladdr fills `info` for an address of the process.
+    if unsafe { dladdr(addr as *const c_void, &mut info) } == 0 || info.dli_fname.is_null() {
+        return false;
+    }
+    // SAFETY: a C string owned by the dynamic loader.
+    let name = unsafe { std::ffi::CStr::from_ptr(info.dli_fname) };
+    name.to_bytes().ends_with(b".slean.so")
+}
+
 /// Binds the runtime functions from the running process (the runtime is linked in or was loaded
 /// globally). Idempotent.
 pub fn load_process() -> Result<(), String> {
