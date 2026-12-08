@@ -785,20 +785,22 @@ fn system_ldflags(lean_build: &Path, cc: &str) -> Result<Vec<String>, String> {
     Ok(flags)
 }
 
-pub const CPP_USAGE: &str = "  cpp-usage [--symbols]
+pub const CPP_USAGE: &str = "  cpp-usage [--symbols] [--why]
       The C and C++ object files of Lean's archives that slean still needs, as the linker
       selects them for the link arguments of the last `cargo xtask slean` (replaced definitions
       excluded): starting from what the Lean libraries and `lean_main` reference, every archive
       member defining a needed symbol is needed, with its own references. Per archive and
       object file, the number of its symbols that are referenced. The work list for replacing
-      Lean's C++. --symbols lists the referenced symbols, demangled.
+      Lean's C++. --symbols lists the referenced symbols, demangled; --why names the objects
+      whose references pull each object file in (up to 4, with one symbol each).
 ";
 
 /// `cargo xtask cpp-usage`.
 pub fn cpp_usage(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(args, &[])?;
-    args.check(&["symbols"])?;
+    args.check(&["symbols", "why"])?;
     let show_symbols = args.has("symbols");
+    let show_why = args.has("why");
     let link_file = out_dir(&args).join("link-args.txt");
     let link_args = std::fs::read_to_string(&link_file).map_err(|e| {
         format!(
@@ -816,7 +818,7 @@ pub fn cpp_usage(args: impl Iterator<Item = String>) -> Result<(), String> {
             "-Wl,--start-group" => in_group = true,
             "-Wl,--end-group" => in_group = false,
             l if l.ends_with(".a") && in_whole => {
-                whole.push(crate::symbols::Library::read(Path::new(l))?)
+                whole.push((l.to_string(), crate::symbols::Library::read(Path::new(l))?))
             }
             l if l.ends_with(".a") && in_group => group.push((
                 l.to_string(),
@@ -825,13 +827,26 @@ pub fn cpp_usage(args: impl Iterator<Item = String>) -> Result<(), String> {
             _ => {}
         }
     }
-    let mut provided: BTreeSet<String> = whole.iter().flat_map(|l| l.defined()).collect();
-    let mut needed: Vec<String> = whole
+    let mut provided: BTreeSet<String> = whole.iter().flat_map(|(_, l)| l.defined()).collect();
+    let file_name = |p: &str| {
+        Path::new(p)
+            .file_name()
+            .map(|f| f.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    };
+    // (symbol, the object that references it)
+    let mut needed: Vec<(String, String)> = whole
         .iter()
-        .flat_map(|l| l.members.iter().flat_map(|m| m.undefined.iter().cloned()))
+        .flat_map(|(p, l)| {
+            let lib = file_name(p);
+            l.members.iter().flat_map(move |m| {
+                let who = format!("{lib}:{}", m.name);
+                m.undefined.iter().map(move |u| (u.clone(), who.clone()))
+            })
+        })
         .collect();
     // slean's Rust `main` calls Lean's C++ shell.
-    needed.push("lean_main".into());
+    needed.push(("lean_main".into(), "slean's main".into()));
     let mut definer = std::collections::BTreeMap::new();
     for (a, (_, lib)) in group.iter().enumerate() {
         for (m, member) in lib.members.iter().enumerate() {
@@ -841,21 +856,30 @@ pub fn cpp_usage(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
     }
     let mut used: std::collections::BTreeMap<(usize, usize), BTreeSet<String>> = Default::default();
-    while let Some(s) = needed.pop() {
+    let mut why: std::collections::BTreeMap<
+        (usize, usize),
+        std::collections::BTreeMap<String, String>,
+    > = Default::default();
+    while let Some((s, who)) = needed.pop() {
         let Some(&(a, m)) = definer.get(&s) else {
             continue;
         };
         let first = !used.contains_key(&(a, m));
         used.entry((a, m)).or_default().insert(s.clone());
+        why.entry((a, m))
+            .or_default()
+            .entry(who)
+            .or_insert_with(|| s.clone());
         if first {
             let member = &group[a].1.members[m];
+            let me = format!("{}:{}", file_name(&group[a].0), member.name);
             provided.extend(member.defined.iter().cloned());
             needed.extend(
                 member
                     .undefined
                     .iter()
                     .filter(|u| !provided.contains(*u))
-                    .cloned(),
+                    .map(|u| (u.clone(), me.clone())),
             );
         }
     }
@@ -875,6 +899,17 @@ pub fn cpp_usage(args: impl Iterator<Item = String>) -> Result<(), String> {
         );
         for (name, n, syms) in &rows {
             println!("  {name}: {n}");
+            if show_why {
+                let m = lib.members.iter().position(|x| x.name == *name).unwrap();
+                if let Some(w) = why.get(&(a, m)) {
+                    for (who, s) in w.iter().take(4) {
+                        println!("    <- {who} ({})", crate::externs::demangle(s));
+                    }
+                    if w.len() > 4 {
+                        println!("    <- ... {} more", w.len() - 4);
+                    }
+                }
+            }
             if show_symbols {
                 for s in syms.iter() {
                     println!("    {}", crate::externs::demangle(s));
