@@ -1,6 +1,7 @@
 //! Development tasks: `cargo xtask <task>`. All slean tooling lives here, in Rust.
 
 mod c_scan;
+mod elab_prof;
 mod externs;
 mod ir;
 mod lean_build;
@@ -31,6 +32,7 @@ fn usage() -> String {
         oracle::USAGE,
         perf::USAGE,
         ir::USAGE,
+        elab_prof::USAGE,
         rt::USAGE,
         rt::BENCH_USAGE,
         rt::GEN_APPLY_USAGE,
@@ -57,6 +59,7 @@ fn main() {
         Some("externs") => externs::run(args),
         Some("oracle") => oracle::run(args),
         Some("perf") => perf::run(args),
+        Some("elab-prof") => elab_prof::run(args),
         Some("ir-tests") => ir::run(args),
         Some("rt-tests") => rt::run(args),
         Some("rt-bench") => rt::bench(args),

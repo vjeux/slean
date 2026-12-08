@@ -28,11 +28,15 @@ const LIBUV: (&str, &[&str]) = (
 pub const USAGE: &str = "  lean-deps [--prefix DIR] [--jobs N]
       Build GMP and libuv (static, PIC, clang) into DIR (default target/lean-deps): the
       libraries Lean's CMake build needs, for machines without their development packages.
-  lean-build [--src DIR] [--deps DIR] [--patches DIR] [--jobs N]
+  lean-build [--src DIR] [--deps DIR] [--patches DIR] [--jobs N] [--cmake-arg ARG]...
       Clone Lean v4.36.0 into DIR (default target/lean4) if missing, apply the patches in
       --patches (*.patch, sorted; skipped when already applied), and build it with
       `cmake --preset release` and clang. --deps (default target/lean-deps, if present) is
-      added to PKG_CONFIG_PATH and CMAKE_PREFIX_PATH. The result is DIR/build/release/stage1.
+      added to PKG_CONFIG_PATH and CMAKE_PREFIX_PATH. Each --cmake-arg is passed to the
+      configure step, e.g. for a profiling build with frame pointers:
+      --cmake-arg '-DLEAN_EXTRA_CXX_FLAGS=-fno-omit-frame-pointer'
+      --cmake-arg '-DLEANC_EXTRA_CC_FLAGS=-fno-omit-frame-pointer'.
+      The result is DIR/build/release/stage1.
 ";
 
 fn run_cmd(cmd: &mut Command) -> Result<(), String> {
@@ -155,8 +159,8 @@ pub fn deps(args: impl Iterator<Item = String>) -> Result<(), String> {
 }
 
 pub fn build(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let args = Args::parse(args, &["src", "deps", "patches", "jobs"])?;
-    args.check(&["src", "deps", "patches", "jobs"])?;
+    let args = Args::parse(args, &["src", "deps", "patches", "jobs", "cmake-arg"])?;
+    args.check(&["src", "deps", "patches", "jobs", "cmake-arg"])?;
     let root = util::repo_root();
     let src = args
         .value("src")
@@ -217,6 +221,11 @@ pub fn build(args: impl Iterator<Item = String>) -> Result<(), String> {
         "-DCMAKE_C_COMPILER=clang",
         "-DCMAKE_CXX_COMPILER=clang++",
     ]);
+    for (k, v) in &args.flags {
+        if k == "cmake-arg" {
+            configure.arg(v.as_deref().unwrap_or_default());
+        }
+    }
     let mut make = Command::new("make");
     make.current_dir(&src)
         .args(["-j", &jobs, "-C", "build/release"]);
