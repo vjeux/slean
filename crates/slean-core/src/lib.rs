@@ -34,6 +34,7 @@ pub mod closure;
 pub mod core_m;
 pub mod exception;
 pub mod message;
+pub mod rt;
 pub mod trace;
 pub mod views;
 

@@ -6,7 +6,7 @@
 use crate::basic::*;
 use slean_core::core_m::{CoreOps, CoreResult};
 use slean_core::exception::{Exception, ExceptionExt};
-use slean_core::m;
+use slean_core::m_old as m;
 use slean_core::message::{self, MessageData, indent_expr};
 use slean_core::trace::{
     TraceM, add_trace, default_trace_result, get_nat, is_tracing_enabled_for, option_trace_result,

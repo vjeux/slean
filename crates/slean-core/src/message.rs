@@ -141,22 +141,22 @@ pub fn push_chunk(acc: &mut Option<MessageData>, chunk: MessageData) {
 /// skipped, as Lean skips empty chunks); every other argument is interpolated through
 /// [`ToMessageData`].
 #[macro_export]
-macro_rules! m {
+macro_rules! m_old {
     () => { $crate::message::of_str("") };
     (@chunks $acc:ident;) => {};
     (@chunks $acc:ident; $l:literal $(, $($rest:tt)*)?) => {
         if !str::is_empty($l) {
             $crate::message::push_chunk(&mut $acc, $crate::message::of_str($l));
         }
-        $crate::m!(@chunks $acc; $($($rest)*)?);
+        $crate::m_old!(@chunks $acc; $($($rest)*)?);
     };
     (@chunks $acc:ident; $e:expr $(, $($rest:tt)*)?) => {
         $crate::message::push_chunk(&mut $acc, $crate::message::ToMessageData::to_message_data(&$e));
-        $crate::m!(@chunks $acc; $($($rest)*)?);
+        $crate::m_old!(@chunks $acc; $($($rest)*)?);
     };
     ($($rest:tt)+) => {{
         let mut acc: Option<$crate::message::MessageData> = None;
-        $crate::m!(@chunks acc; $($rest)+);
+        $crate::m_old!(@chunks acc; $($rest)+);
         acc.unwrap_or_else(|| $crate::message::of_str(""))
     }};
 }

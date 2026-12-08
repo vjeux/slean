@@ -18,9 +18,11 @@
 #![allow(clippy::missing_safety_doc)]
 
 pub mod basic;
+pub mod basic_rt;
 pub mod discr_tree;
 pub mod format;
 pub mod heartbeat;
+pub mod imports;
 pub mod lean;
 pub mod level_params;
 pub mod mode;
@@ -28,6 +30,7 @@ pub mod ptrmap;
 pub mod synth_instance;
 pub mod synth_instance_entry;
 pub mod term;
+pub mod term_rt;
 
 /// Every C symbol slean-meta exports, for binaries to reference so the linker keeps them (Lean's
 /// compiled code, which calls them, comes later on the link line).

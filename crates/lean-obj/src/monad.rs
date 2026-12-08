@@ -80,7 +80,7 @@ impl<S: Value> StateCell<S> {
 }
 
 /// The bottom of every monad stack: `EIO`, whose world token compiled code does not pass.
-pub struct Io<'a>(PhantomData<&'a mut ()>);
+pub struct Io<'a>(PhantomData<&'a ()>);
 
 /// One `ReaderT C (StateRefT S Inner)` layer: a borrowed context, a borrowed state cell and the
 /// inner layer.
@@ -236,6 +236,16 @@ impl<'a, C: Value, S: Value, I: MonadHandle> Layer<'a, C, S, I> {
             inner: self.inner.reborrow(),
         };
         f(&mut m)
+    }
+
+    /// This handle with the context replaced by `ctx`, reborrowed (the value form of
+    /// [`Layer::with_ctx`], for building an inner layer of [`Layer::with_inner`]).
+    pub fn rebind<'b>(&'b mut self, ctx: &'b C) -> Layer<'b, C, S, I::Reborrowed<'b>> {
+        Layer {
+            ctx,
+            st: self.st,
+            inner: self.inner.reborrow(),
+        }
     }
 
     /// Runs `f` with the inner layer replaced by `inner` (an inner context change seen from this

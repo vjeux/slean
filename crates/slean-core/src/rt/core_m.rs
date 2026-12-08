@@ -1,0 +1,159 @@
+//! `CoreM` (`src/Lean/CoreM.lean`): the runtime operations of lean-types' `CoreM` handle, a
+//! `ReaderT Core.Context (StateRefT Core.State (EIO Exception))` layer (spec 021). Handles are
+//! passed `&mut`; a context change runs its body on a reborrowed handle over the same state
+//! cell; the state changes only through a guard.
+
+use super::imports as lean;
+use super::message::{self, MessageData};
+use super::views::*;
+pub use lean_types::monad::CoreM;
+
+/// The result of a `CoreM` (or `MetaM`, ...) computation.
+pub type CoreResult<T> = Result<T, Exception>;
+
+/// `OptionFlags.diag` (Lean/CoreM.lean).
+pub const OPTION_FLAG_DIAG: u16 = 0x200;
+
+crate::static_name! {
+    RUNTIME_MAX_REC_DEPTH = "runtime.maxRecDepth";
+}
+/// `CoreM`'s runtime operations.
+pub trait CoreOps<'a> {
+    /// The context, borrowed for the handle's lifetime.
+    fn context(&self) -> &'a CoreContext;
+    /// `getOptions`.
+    fn options(&self) -> &'a Options;
+    /// `getRef`.
+    fn ref_(&self) -> Syntax;
+    /// `getEnv` (a new reference to the environment).
+    fn env(&self) -> Environment;
+    /// `isDiagnosticsEnabled` (the `diag` option flag).
+    fn is_diagnostics_enabled(&self) -> bool;
+    /// `modifyEnv f`: also resets `Core.State.cache`.
+    fn modify_env(&mut self, f: impl FnOnce(Environment) -> Environment);
+    /// `Core.checkSystem module`: interrupts and the heartbeat limit.
+    fn check_system(&mut self, module: &str) -> CoreResult<()>;
+    /// `Core.checkInterrupted`.
+    fn check_interrupted(&mut self) -> CoreResult<()>;
+    /// `withIncRecDepth x`: `throwMaxRecDepthAt` at the limit, else `x` one level deeper.
+    fn with_inc_rec_depth<R>(
+        &mut self,
+        f: impl FnOnce(&mut CoreM<'_>) -> CoreResult<R>,
+    ) -> CoreResult<R>;
+    /// `withRef ref x` (`ref` replaces the context's reference when it has a position).
+    fn with_ref<R>(&mut self, r: Syntax, f: impl FnOnce(&mut CoreM<'_>) -> R) -> R;
+    /// `withCurrHeartbeats x`: `x` with the heartbeat budget counted from now.
+    fn with_curr_heartbeats<R>(&mut self, f: impl FnOnce(&mut CoreM<'_>) -> R) -> R;
+    /// `Core.withOptionsUnrestricted f x`: the options, their flags and `maxRecDepth` replaced,
+    /// and the kernel's diagnostics switched to match.
+    fn with_options_unrestricted<R>(
+        &mut self,
+        f: impl FnOnce(Options) -> Options,
+        k: impl FnOnce(&mut CoreM<'_>) -> R,
+    ) -> R;
+}
+
+impl<'a> CoreOps<'a> for CoreM<'a> {
+    fn context(&self) -> &'a CoreContext {
+        self.ctx()
+    }
+
+    fn options(&self) -> &'a Options {
+        self.ctx().to_cold().options()
+    }
+
+    fn ref_(&self) -> Syntax {
+        self.ctx().r#ref().clone()
+    }
+
+    fn env(&self) -> Environment {
+        self.with_state(|s| s.env().clone())
+    }
+
+    fn is_diagnostics_enabled(&self) -> bool {
+        self.ctx().option_flags() & OPTION_FLAG_DIAG != 0
+    }
+
+    fn modify_env(&mut self, f: impl FnOnce(Environment) -> Environment) {
+        let cache = lean::core_cache_default();
+        // TODO(spec 021 FR10): the state keeps its reference to the environment while `f` runs,
+        // so `f` copies it where Lean's compiled code updates it in place.
+        self.state().update(|s| {
+            let env = s.env().clone();
+            s.with_env(f(env)).with_cache(cache)
+        });
+    }
+
+    fn check_system(&mut self, module: &str) -> CoreResult<()> {
+        lean::core_check_system(self, module)
+    }
+
+    fn check_interrupted(&mut self) -> CoreResult<()> {
+        lean::core_check_interrupted(self)
+    }
+
+    fn with_inc_rec_depth<R>(
+        &mut self,
+        f: impl FnOnce(&mut CoreM<'_>) -> CoreResult<R>,
+    ) -> CoreResult<R> {
+        let ctx = self.ctx();
+        let curr = ctx.curr_rec_depth().to_small().unwrap_or(usize::MAX);
+        let max = ctx
+            .to_cold()
+            .max_rec_depth()
+            .to_small()
+            .unwrap_or(usize::MAX);
+        if curr == max {
+            return Err(max_rec_depth_error(self.ref_()));
+        }
+        let inner = ctx.clone().with_curr_rec_depth(Nat::small(curr + 1));
+        self.with_ctx(&inner, f)
+    }
+
+    fn with_ref<R>(&mut self, r: Syntax, f: impl FnOnce(&mut CoreM<'_>) -> R) -> R {
+        let r = lean::replace_ref(&r, self.ctx().r#ref());
+        let inner = self.ctx().clone().with_ref(r);
+        self.with_ctx(&inner, f)
+    }
+
+    fn with_curr_heartbeats<R>(&mut self, f: impl FnOnce(&mut CoreM<'_>) -> R) -> R {
+        let hb = lean::get_num_heartbeats();
+        let ctx = self.ctx();
+        let cold = ctx.to_cold().clone().with_init_heartbeats(hb);
+        let inner = ctx.clone().with_to_cold(cold);
+        self.with_ctx(&inner, f)
+    }
+
+    fn with_options_unrestricted<R>(
+        &mut self,
+        f: impl FnOnce(Options) -> Options,
+        k: impl FnOnce(&mut CoreM<'_>) -> R,
+    ) -> R {
+        let options = f(self.options().clone());
+        let flags = lean::option_flags_of_options(options.clone());
+        let diag = flags & OPTION_FLAG_DIAG != 0;
+        if lean::kernel_is_diagnostics_enabled(self.env()) != diag {
+            self.modify_env(|env| lean::kernel_enable_diag(env, diag));
+        }
+        let (name, default) = lean::max_rec_depth_option();
+        let max_rec_depth = super::options::get_nat(&options, &name, default);
+        let ctx = self.ctx().clone();
+        let cold = ctx
+            .to_cold()
+            .clone()
+            .with_options(options)
+            .with_max_rec_depth(Nat::small(max_rec_depth));
+        let ctx = ctx.with_to_cold(cold).with_option_flags(flags);
+        self.with_ctx(&ctx, k)
+    }
+}
+
+/// `throwMaxRecDepthAt ref`'s exception: `.error ref (.tagged `runtime.maxRecDepth
+/// (.ofFormat (.text maxRecDepthErrorMessage)))`.
+pub fn max_rec_depth_error(r: Syntax) -> Exception {
+    let msg = message::of_text_string(lean::max_rec_depth_error_message());
+    Exception::error(
+        r,
+        MessageData::tagged(RUNTIME_MAX_REC_DEPTH.get().clone(), msg),
+    )
+}
