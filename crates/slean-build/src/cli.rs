@@ -19,8 +19,8 @@ options:
   -H, --rehash      rehash outputs instead of trusting `.hash` files
   --no-build        fail if anything is out of date
   --aot             also compile the packages' modules to native code (slean-ir, Cranelift)
-                    into `<root>/.lake/build/slean/lib<root>.slean.so`, which slean loads
-                    while every module's IR is unchanged (SLEAN_AOT=0 skips loading)
+                    into `<root>/.lake/build/slean/lib<root>.slean.so`, which slean loads with
+                    SLEAN_AOT=1 while every module's IR is unchanged
   --dry-run         compute every module's trace and compare it with its `.trace` file,
                     without building or writing anything
   -v, --verbose     print every module's depHash

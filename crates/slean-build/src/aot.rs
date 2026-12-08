@@ -111,12 +111,14 @@ fn trace_reads(trace: &Value, ir_hash: &str, compiler: &str) -> Option<Vec<(Name
         .collect()
 }
 
-/// At startup: notes the package library directories of `LEAN_PATH` that have an ahead-of-time
-/// library ([`aot::register`]: one `stat` each), unless `SLEAN_AOT=0`. A library is loaded only
-/// once modules of it are imported and all of those are current ([`note_import`],
+/// At startup, with `SLEAN_AOT=1`: notes the package library directories of `LEAN_PATH` that
+/// have an ahead-of-time library ([`aot::register`]: one `stat` each). Loading is opt-in while
+/// native code is an optimization behind a switch (slean's default is the interpreter): a library
+/// built for one run never changes what a default run executes. A library is loaded only once
+/// modules of it are imported and all of those are current ([`note_import`],
 /// [`aot::ensure_loaded`]); `SLEAN_AOT_VERBOSE=1` says what was decided.
 pub fn load_from_env() {
-    if std::env::var_os("SLEAN_AOT").is_some_and(|v| v == "0") {
+    if std::env::var_os("SLEAN_AOT").is_none_or(|v| v != "1") {
         return;
     }
     let Some(lp) = std::env::var_os("LEAN_PATH") else {
