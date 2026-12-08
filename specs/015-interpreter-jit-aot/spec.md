@@ -17,11 +17,11 @@ slean-ir runs compiled Lean IR in place of Lean's C++ interpreter (`ir_interpret
 ## Requirements
 
 - **FR1 — Lean's results and errors.** In every mode, evaluation MUST produce the results, output and error messages that Lean's C++ interpreter produces, including its messages for missing native implementations (`Could not find native implementation of external declaration '<name>'`).
-- **FR2 — Heartbeats.** The interpreter MUST charge heartbeats where Lean's does, and Rust-native state MUST be charged explicitly, never more than Lean charges.
+- **FR2 — Heartbeats.** On a reference-stable command, evaluation MUST NOT charge more heartbeats than Lean does (spec 001 FR5); charging fewer is allowed. The JIT and AOT charge statically.
 - **FR3 — JIT is opt-in.** The JIT MUST run only when `SLEAN_JIT=1`. With it on, every result MUST be what interpreter mode gives (FR1).
 - **FR4 — AOT is opt-in.** AOT libraries MUST be loaded only when `SLEAN_AOT=1`.
-- **FR5 — JIT constants by reference.** A constant the JIT loads from the interpreter's environment MUST be taken as a new reference and marked multi-threaded, never marked persistent: marking a shared object persistent while another thread holds it deadlocked (7fc642f).
-- **FR6 — Extern constants without a C entry.** A call of a nullary extern declaration that has no C entry for the native backend (an `[init]` or `meta` declaration) MUST go through the interpreter's constant evaluation, as interpreter mode does (a37d367; tests/pkg/user_attr).
+- **FR5 — JIT constants by reference.** A constant the JIT loads from the interpreter's environment MUST be taken as a new reference and marked multi-threaded, never marked persistent: marking an object persistent while another thread holds it deadlocks.
+- **FR6 — Extern constants without a C entry.** A call of a nullary extern declaration that has no C entry for the native backend (an `[init]` or `meta` declaration) MUST go through the interpreter's constant evaluation, as interpreter mode does.
 
 ## Verification plan
 
@@ -38,7 +38,7 @@ slean-ir runs compiled Lean IR in place of Lean's C++ interpreter (`ir_interpret
 
 ### DEC-1 — JIT and AOT are opt-in
 
-Interpreter mode is the reference behavior. The JIT and AOT libraries change timing and memory sharing, so they stay off by default and are validated against interpreter mode on lean-tests (4,562/0/1 in both on Dec 8). 2026-12-08.
+Interpreter mode is the reference behavior. The JIT and AOT libraries change timing and memory sharing, so they stay off by default and are validated against interpreter mode on lean-tests. 2026-12-08.
 
 ### DEC-2 — Unsafe stays only where machine code is involved
 
