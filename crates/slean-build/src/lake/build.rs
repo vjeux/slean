@@ -1246,6 +1246,36 @@ impl Plan {
             .collect()
     }
 
+    /// The longest chain of dependent modules weighted by their build times in the previous build
+    /// (modules it did not build count zero): its length in milliseconds, the sum of all modules'
+    /// times, and the chain with each module's time. A build on unlimited cores takes at least the
+    /// length; on `j` cores, at least the sum over `j`.
+    pub fn critical_path_report(&self) -> (u64, u64, Vec<(Name, u64)>) {
+        let costs: Vec<u64> = self
+            .estimated_costs()
+            .iter()
+            .map(|&(ms, measured)| if measured { ms } else { 0 })
+            .collect();
+        let len = dag::critical_path(&self.deps, &costs);
+        let mut rdeps: Vec<Vec<usize>> = vec![Vec::new(); self.deps.len()];
+        for (i, ds) in self.deps.iter().enumerate() {
+            for &d in ds {
+                rdeps[d].push(i);
+            }
+        }
+        let mut chain = Vec::new();
+        let mut cur = (0..len.len()).max_by_key(|&i| len[i]);
+        while let Some(i) = cur {
+            chain.push((self.modules[i].name.clone(), costs[i]));
+            cur = rdeps[i].iter().copied().max_by_key(|&r| len[r]);
+        }
+        (
+            len.iter().copied().max().unwrap_or(0),
+            costs.iter().sum(),
+            chain,
+        )
+    }
+
     fn save_durations(&self, measured: &[OnceLock<u64>]) {
         let path = self.durations_file();
         let mut known: BTreeMap<String, u64> = std::fs::read_to_string(&path)

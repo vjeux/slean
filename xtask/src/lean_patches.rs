@@ -33,6 +33,9 @@ fn signature(d: &Decl) -> String {
     format!("{kind} ({}) : {:?}", params.join(", "), d.result_type())
 }
 
+/// Each file's declarations and their signatures, or the file's load error.
+type FileSignatures = Result<Vec<(String, String)>, String>;
+
 fn signatures(dir: &Path, jobs: usize) -> Result<BTreeMap<String, String>, String> {
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -41,7 +44,7 @@ fn signatures(dir: &Path, jobs: usize) -> Result<BTreeMap<String, String>, Strin
     files.retain(|f| f.extension().is_some_and(|e| e == "ir"));
     files.sort();
     let next = AtomicUsize::new(0);
-    let results: Mutex<Vec<Result<Vec<(String, String)>, String>>> = Mutex::new(Vec::new());
+    let results: Mutex<Vec<FileSignatures>> = Mutex::new(Vec::new());
     // The IR decoder recurses on nested bodies: give the workers the main thread's stack size.
     std::thread::scope(|s| {
         for _ in 0..jobs.max(1) {

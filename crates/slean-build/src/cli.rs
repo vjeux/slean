@@ -22,6 +22,8 @@ options:
                     without building or writing anything
   -v, --verbose     print every module's depHash
   --hash-file <file>...  print Lake's content hash of each file, as in its `.hash` files
+  --critical-path   print the longest chain of modules by expected build time (from the
+                    previous build's times), without building
   -h, --help        this message";
 
 fn default_jobs() -> usize {
@@ -34,6 +36,7 @@ fn default_jobs() -> usize {
 pub fn main(args: &[String]) -> i32 {
     let mut dir = PathBuf::from(".");
     let mut targets = Vec::new();
+    let mut critical_path = false;
     let mut opts = BuildOptions {
         jobs: default_jobs(),
         rehash: false,
@@ -57,6 +60,7 @@ pub fn main(args: &[String]) -> i32 {
                 None => return usage_error("-j expects a number"),
             },
             "-H" | "--rehash" => opts.rehash = true,
+            "--critical-path" => critical_path = true,
             "--hash-file" => {
                 // Lake's content hash of a file, as in its `.hash` files (for comparing
                 // artifacts with another build's).
@@ -89,6 +93,21 @@ pub fn main(args: &[String]) -> i32 {
         Err(e) => return fail(&e),
     };
     let loaded = start.elapsed();
+    if critical_path {
+        let (len, sum, chain) = plan.critical_path_report();
+        println!(
+            "critical path {:.1} s over {} modules; all modules {:.1} s ({:.1} s on {} jobs)",
+            len as f64 / 1000.0,
+            chain.len(),
+            sum as f64 / 1000.0,
+            sum as f64 / 1000.0 / opts.jobs as f64,
+            opts.jobs
+        );
+        for (n, ms) in chain {
+            println!("  {:8.1} s  {n}", ms as f64 / 1000.0);
+        }
+        return 0;
+    }
     let report = plan.build(&opts);
     if opts.verbose {
         let mut hs = report.dep_hashes.clone();

@@ -14,6 +14,12 @@ use std::sync::{Arc, Mutex};
 /// A 128-bit fingerprint (BLAKE3-128 for anything persisted or shared; see INCREMENTAL.md 6).
 pub type Fp = u128;
 
+/// BLAKE3-128 of `bytes`: the first 16 bytes of the BLAKE3 hash, little-endian.
+pub fn fp_bytes(bytes: &[u8]) -> Fp {
+    let h = blake3::hash(bytes);
+    u128::from_le_bytes(h.as_bytes()[..16].try_into().unwrap())
+}
+
 /// The fingerprint recorded for something that does not exist (a negative lookup).
 pub const ABSENT: Fp = 0;
 
@@ -166,6 +172,19 @@ pub fn with_frame<T>(frame: Frame, f: impl FnOnce() -> T) -> T {
 /// The frame current on this thread, if any (for runtime tasks to inherit).
 pub fn current_frame() -> Option<Frame> {
     CURRENT.with(|c| c.borrow().last().cloned())
+}
+
+/// Opens a frame on this thread without a closure, for hooks that see a query's start and end as
+/// two calls (`slean_hook_command_begin` and `_end`). Pair with [`pop_frame`].
+pub fn push_frame() {
+    CURRENT.with(|c| c.borrow_mut().push(Frame::new()));
+}
+
+/// Closes the innermost frame opened by [`push_frame`] and returns its reads.
+pub fn pop_frame() -> Option<Recording> {
+    CURRENT
+        .with(|c| c.borrow_mut().pop())
+        .map(Frame::into_recording)
 }
 
 /// Records a read in the current frame; a no-op when no frame is current. Reads of state the
