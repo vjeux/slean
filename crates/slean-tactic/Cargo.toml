@@ -7,3 +7,5 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+lean-abi = { path = "../lean-abi" }
+slean-rt = { path = "../slean-rt" }
