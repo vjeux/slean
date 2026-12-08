@@ -25,9 +25,9 @@ Lean's elaborator (`src/Lean/Elab`, minus tactics and deriving), its info trees 
 
 | Req | Verification | Level |
 |---|---|---|
-| FR1 | `oracle lean-tests --landing-gate`; `oracle lean-bench` | integration |
+| FR1 | `oracle lean-tests --landing-gate`; `oracle lean-bench`; `ordinals`; `oxford_lists`; `plurals` | integration, unit |
 | FR2 | `oracle lean-tests --landing-gate` (tests using `#info_trees`); `review: snapshot order` | integration, review |
-| FR3 | `review: slean-elab file and function mapping; unsafe-report --check` | review |
+| FR3 | `cargo xtask unsafe-report --check` (slean-elab is on its forbid list); `review: slean-elab file and function mapping` | CI, review |
 | FR4 | `review: lean-patches/0070 removed when Language.Lean is ported` | review |
 | FR5 | `oracle heartbeats` (report-only until the heartbeat phase) | integration |
 

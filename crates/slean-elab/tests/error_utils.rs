@@ -15,6 +15,7 @@ pub extern "C" fn lean_io_eprintln(
     slean_rt::lean::lean_box(0)
 }
 
+/// spec 023 FR1: Nat.toOrdinal on its docstring's examples and the suffix rules.
 #[test]
 fn ordinals() {
     let o = |n: u64| to_ordinal(Nat::from_u64(n)).as_str().to_string();
@@ -38,6 +39,7 @@ fn strings(xs: &[&str]) -> List<LString> {
     List::from_vec(xs.iter().map(|s| LString::new(s)).collect())
 }
 
+/// spec 023 FR1: List.toOxford on its docstring's examples.
 #[test]
 fn oxford_lists() {
     let append = Closure::from_fn(2, |args: Vec<lean_obj::Obj>| {
@@ -62,6 +64,7 @@ fn oxford_lists() {
     assert_eq!(ox(&["a", "b", "c", "d"]), "a, b, c, and d");
 }
 
+/// spec 023 FR1: Nat.plural on its docstring's examples.
 #[test]
 fn plurals() {
     let wug = LString::new("wug");
