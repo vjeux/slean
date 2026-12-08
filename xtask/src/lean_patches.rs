@@ -303,7 +303,7 @@ pub(crate) fn referenced_symbols(
 /// The symbols a port of `module` must define (see `stdlib`'s ported modules): among the
 /// object's definitions, its initializers, the native code of its public declarations and the
 /// symbols other linked code references.
-pub(crate) fn required_symbols(
+fn required_symbols(
     module: &str,
     obj: &Path,
     referenced: &BTreeSet<String>,
