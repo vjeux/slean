@@ -196,6 +196,26 @@ pub static mut l_Lean_instToStringModuleIdx: *const lean_object = std::ptr::null
 #[unsafe(no_mangle)]
 pub static mut l_Lean_persistentEnvExtensionsRef: *mut lean_object = std::ptr::null_mut();
 
+// The rest of the globals the original's initializers set (spec 017 FR7), copied like the above.
+#[unsafe(no_mangle)]
+pub static mut l_Lean_Kernel_Environment___private__1: *mut lean_object = std::ptr::null_mut();
+#[unsafe(no_mangle)]
+pub static mut l_Lean_PersistentEnvExtensionDescrCore_name___autoParam: *mut lean_object =
+    std::ptr::null_mut();
+#[unsafe(no_mangle)]
+pub static mut l_Lean_getMaxHeight___boxed__const__1: *mut lean_object = std::ptr::null_mut();
+#[unsafe(no_mangle)]
+pub static mut l_Lean_registerEnvExtension___auto__1: *mut lean_object = std::ptr::null_mut();
+#[unsafe(no_mangle)]
+pub static mut l___private_Lean_Environment_0__Lean_EnvExtension_envExtensionsRef:
+    *mut lean_object = std::ptr::null_mut();
+#[unsafe(no_mangle)]
+pub static mut l___private_Lean_Environment_0__Lean_EnvExtension_numTrackedExtsRef:
+    *mut lean_object = std::ptr::null_mut();
+#[unsafe(no_mangle)]
+pub static mut l___private_Lean_Environment_0__Lean_instInhabitedAsyncConsts: *mut lean_object =
+    std::ptr::null_mut();
+
 /// Copies the original's exported globals after its initializers ran.
 unsafe fn copy_globals() {
     unsafe {
@@ -318,6 +338,28 @@ unsafe fn copy_globals() {
         l_Lean_persistentEnvExtensionsRef = slean_leanobj::port::original_global_value::<
             *mut lean_object,
         >("l_Lean_persistentEnvExtensionsRef");
+        l_Lean_Kernel_Environment___private__1 =
+            slean_leanobj::port::original_global_value("l_Lean_Kernel_Environment___private__1");
+        l_Lean_PersistentEnvExtensionDescrCore_name___autoParam =
+            slean_leanobj::port::original_global_value(
+                "l_Lean_PersistentEnvExtensionDescrCore_name___autoParam",
+            );
+        l_Lean_getMaxHeight___boxed__const__1 =
+            slean_leanobj::port::original_global_value("l_Lean_getMaxHeight___boxed__const__1");
+        l_Lean_registerEnvExtension___auto__1 =
+            slean_leanobj::port::original_global_value("l_Lean_registerEnvExtension___auto__1");
+        l___private_Lean_Environment_0__Lean_EnvExtension_envExtensionsRef =
+            slean_leanobj::port::original_global_value(
+                "l___private_Lean_Environment_0__Lean_EnvExtension_envExtensionsRef",
+            );
+        l___private_Lean_Environment_0__Lean_EnvExtension_numTrackedExtsRef =
+            slean_leanobj::port::original_global_value(
+                "l___private_Lean_Environment_0__Lean_EnvExtension_numTrackedExtsRef",
+            );
+        l___private_Lean_Environment_0__Lean_instInhabitedAsyncConsts =
+            slean_leanobj::port::original_global_value(
+                "l___private_Lean_Environment_0__Lean_instInhabitedAsyncConsts",
+            );
     }
 }
 
@@ -346,7 +388,7 @@ pub unsafe extern "C" fn runtime_initialize_Lean_Environment(builtin: u8) -> *mu
 }
 
 /// Initializers and globals still taken from the original.
-pub const FROM_ORIGINAL: usize = 40;
+pub const FROM_ORIGINAL: usize = 47;
 
 /// Real Rust entry points over required ones, for `slean --slean-ported`.
 pub fn status() -> (&'static str, usize, usize) {
@@ -412,6 +454,13 @@ pub fn entry_points() -> Vec<*const ()> {
         &raw const l_Lean_instReprOLeanLevel as *const (),
         &raw const l_Lean_instToStringModuleIdx as *const (),
         &raw const l_Lean_persistentEnvExtensionsRef as *const (),
+        &raw const l_Lean_Kernel_Environment___private__1 as *const (),
+        &raw const l_Lean_PersistentEnvExtensionDescrCore_name___autoParam as *const (),
+        &raw const l_Lean_getMaxHeight___boxed__const__1 as *const (),
+        &raw const l_Lean_registerEnvExtension___auto__1 as *const (),
+        &raw const l___private_Lean_Environment_0__Lean_EnvExtension_envExtensionsRef as *const (),
+        &raw const l___private_Lean_Environment_0__Lean_EnvExtension_numTrackedExtsRef as *const (),
+        &raw const l___private_Lean_Environment_0__Lean_instInhabitedAsyncConsts as *const (),
         initialize_Lean_Environment as *const (),
         meta_initialize_Lean_Environment as *const (),
         runtime_initialize_Lean_Environment as *const (),

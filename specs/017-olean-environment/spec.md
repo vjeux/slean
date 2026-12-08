@@ -43,7 +43,7 @@ Heartbeat parity for these ports follows spec 001 FR5 (deferred until after the 
 | FR6 | `empty_hash_map_has_16_buckets` | unit |
 | FR7 | `oracle slean-tests` | integration |
 
-`oracle slean-tests` runs tests/lean/env: async_branches.lean, extension_modes.lean and realizations.lean (FR4), import_phases.lean (FR5), scoped_extension_autoparam.lean (FR7: scoped extension descriptors written without `name`).
+`oracle slean-tests` runs tests/lean/env: async_branches.lean, extension_modes.lean and realizations.lean (FR4), import_phases.lean (FR5), extension_autoparams.lean (FR7: every extension registration written without `name`).
 
 ## Decision log
 

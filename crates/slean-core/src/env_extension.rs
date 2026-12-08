@@ -395,6 +395,16 @@ pub static mut l_Lean_TagDeclarationExtension_instInhabited: O = std::ptr::null_
 #[unsafe(no_mangle)]
 pub static mut l_Lean_TagDeclarationExtension_instInhabited___aux__1: O = std::ptr::null_mut();
 
+// The auto-param syntax (`by exact decl_name%`) of `SimplePersistentEnvExtensionDescr.name` and of
+// the `name` arguments of `mkTagDeclarationExtension`/`mkMapDeclarationExtension`: the elaborator
+// evaluates them when a user omits the name. Copied from the original's meta initializer.
+#[unsafe(no_mangle)]
+pub static mut l_Lean_SimplePersistentEnvExtensionDescr_name___autoParam: O = std::ptr::null_mut();
+#[unsafe(no_mangle)]
+pub static mut l_Lean_mkTagDeclarationExtension___auto__1: O = std::ptr::null_mut();
+#[unsafe(no_mangle)]
+pub static mut l_Lean_mkMapDeclarationExtension___auto__3: O = std::ptr::null_mut();
+
 /// `TagDeclarationExtension.tag ext env declName`
 pub fn tag(ext: O, env: O, decl_name: O) -> O {
     unsafe {
@@ -1565,7 +1575,13 @@ slean_leanobj::module_init! {
     module: MODULE,
     names: runtime_initialize_Lean_EnvExtension, meta_initialize_Lean_EnvExtension, initialize_Lean_EnvExtension;
     imports: [Lean_Environment: runtime_initialize_Lean_Environment, initialize_Lean_Environment];
-    globals: [l_Lean_TagDeclarationExtension_instInhabited, l_Lean_TagDeclarationExtension_instInhabited___aux__1];
+    globals: [
+        l_Lean_TagDeclarationExtension_instInhabited,
+        l_Lean_TagDeclarationExtension_instInhabited___aux__1,
+        l_Lean_SimplePersistentEnvExtensionDescr_name___autoParam,
+        l_Lean_mkTagDeclarationExtension___auto__1,
+        l_Lean_mkMapDeclarationExtension___auto__3,
+    ];
     aliases: [];
     runtime: |_| unsafe {
         let d = l_Lean_instInhabitedPersistentEnvExtension___redArg();
@@ -1576,11 +1592,20 @@ slean_leanobj::module_init! {
         None
     };
     meta: |b| unsafe {
-        // The original's meta initializer sets only `SimplePersistentEnvExtensionDescr.name`'s
-        // auto-param syntax, which no ported code reads.
+        // The original's meta initializer sets the auto-param syntax (in its own, renamed
+        // globals); the port's globals take the same objects (spec 017 FR7).
         type F = unsafe extern "C" fn(u8) -> O;
         let r = slean_leanobj::original!(F, "meta_initialize_Lean_EnvExtension")(b);
-        if lean_io_result_is_error(r) { Some(r) } else { lean_dec(r); None }
+        if lean_io_result_is_error(r) {
+            return Some(r);
+        }
+        lean_dec(r);
+        use slean_leanobj::port::original_global_value as orig;
+        l_Lean_SimplePersistentEnvExtensionDescr_name___autoParam =
+            orig("l_Lean_SimplePersistentEnvExtensionDescr_name___autoParam");
+        l_Lean_mkTagDeclarationExtension___auto__1 = orig("l_Lean_mkTagDeclarationExtension___auto__1");
+        l_Lean_mkMapDeclarationExtension___auto__3 = orig("l_Lean_mkMapDeclarationExtension___auto__3");
+        None
     };
 }
 
@@ -1625,6 +1650,9 @@ pub fn entry_points() -> Vec<*const ()> {
         l_Lean_registerSimplePersistentEnvExtension___redArg___boxed as *const (),
         &raw const l_Lean_TagDeclarationExtension_instInhabited as *const (),
         &raw const l_Lean_TagDeclarationExtension_instInhabited___aux__1 as *const (),
+        &raw const l_Lean_SimplePersistentEnvExtensionDescr_name___autoParam as *const (),
+        &raw const l_Lean_mkTagDeclarationExtension___auto__1 as *const (),
+        &raw const l_Lean_mkMapDeclarationExtension___auto__3 as *const (),
         runtime_initialize_Lean_EnvExtension as *const (),
         meta_initialize_Lean_EnvExtension as *const (),
         initialize_Lean_EnvExtension as *const (),

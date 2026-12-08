@@ -427,6 +427,14 @@ pub fn export_entries_fn(descr: Descr, env: Obj, s: StateStack) -> OLeanEntries<
 #[unsafe(no_mangle)]
 pub static mut l_Lean_scopedEnvExtensionsRef: O = std::ptr::null_mut();
 
+// The auto-param syntax (`by exact decl_name%`) of the `name` fields of `ScopedEnvExtension.Descr`
+// and `SimpleScopedEnvExtension.Descr`: the structure instance elaborator evaluates it for a
+// descriptor written without `name`. Copied from the original's meta initializer.
+#[unsafe(no_mangle)]
+pub static mut l_Lean_ScopedEnvExtension_Descr_name___autoParam: O = std::ptr::null_mut();
+#[unsafe(no_mangle)]
+pub static mut l_Lean_SimpleScopedEnvExtension_Descr_name___autoParam: O = std::ptr::null_mut();
+
 /// `registerScopedEnvExtensionUnsafe`: `IO (ScopedEnvExtension α β σ)`.
 pub fn register_scoped_env_extension_unsafe(descr: Descr) -> O {
     if descr.log_writes() && descr.entry_decl_q().get().is_none() {
@@ -1809,7 +1817,11 @@ slean_leanobj::module_init! {
     module: MODULE,
     names: runtime_initialize_Lean_ScopedEnvExtension, meta_initialize_Lean_ScopedEnvExtension, initialize_Lean_ScopedEnvExtension;
     imports: [Lean_Attributes: runtime_initialize_Lean_Attributes, initialize_Lean_Attributes];
-    globals: [l_Lean_scopedEnvExtensionsRef];
+    globals: [
+        l_Lean_scopedEnvExtensionsRef,
+        l_Lean_ScopedEnvExtension_Descr_name___autoParam,
+        l_Lean_SimpleScopedEnvExtension_Descr_name___autoParam,
+    ];
     aliases: [];
     runtime: |_| unsafe {
         // `builtin_initialize scopedEnvExtensionsRef : IO.Ref (Array ...) ← IO.mkRef #[]`
@@ -1819,17 +1831,20 @@ slean_leanobj::module_init! {
         None
     };
     meta: |b| unsafe {
-        // The original's meta initializer sets the auto-param syntax of the `name` fields of
-        // `ScopedEnvExtension.Descr` and `SimpleScopedEnvExtension.Descr`, which the structure
-        // instance elaborator evaluates for a descriptor written without `name` (spec 017 FR7).
+        // The original's meta initializer sets the auto-param syntax (in its own, renamed
+        // globals); the port's globals take the same objects (spec 017 FR7).
         type F = unsafe extern "C" fn(u8) -> O;
         let r = slean_leanobj::original!(F, "meta_initialize_Lean_ScopedEnvExtension")(b);
         if lean_io_result_is_error(r) {
-            Some(r)
-        } else {
-            lean_dec(r);
-            None
+            return Some(r);
         }
+        lean_dec(r);
+        use slean_leanobj::port::original_global_value as orig;
+        l_Lean_ScopedEnvExtension_Descr_name___autoParam =
+            orig("l_Lean_ScopedEnvExtension_Descr_name___autoParam");
+        l_Lean_SimpleScopedEnvExtension_Descr_name___autoParam =
+            orig("l_Lean_SimpleScopedEnvExtension_Descr_name___autoParam");
+        None
     };
 }
 
@@ -1897,6 +1912,8 @@ pub fn entry_points() -> Vec<*const ()> {
         l_Lean_instInhabitedScopedEnvExtension_default as *const (),
         l_Lean_instInhabitedScopedEnvExtension_default___redArg as *const (),
         &raw const l_Lean_scopedEnvExtensionsRef as *const (),
+        &raw const l_Lean_ScopedEnvExtension_Descr_name___autoParam as *const (),
+        &raw const l_Lean_SimpleScopedEnvExtension_Descr_name___autoParam as *const (),
         runtime_initialize_Lean_ScopedEnvExtension as *const (),
         meta_initialize_Lean_ScopedEnvExtension as *const (),
         initialize_Lean_ScopedEnvExtension as *const (),
