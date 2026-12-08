@@ -28,9 +28,10 @@ const LIBUV: (&str, &[&str]) = (
 pub const USAGE: &str = "  lean-deps [--prefix DIR] [--jobs N]
       Build GMP and libuv (static, PIC, clang) into DIR (default target/lean-deps): the
       libraries Lean's CMake build needs, for machines without their development packages.
-  lean-build [--src DIR] [--deps DIR] [--patches DIR] [--jobs N] [--cmake-arg ARG]...
+  lean-build [--src DIR] [--deps DIR] [--patches DIR | --no-patches] [--jobs N] [--cmake-arg ARG]...
       Clone Lean v4.36.0 into DIR (default target/lean4) if missing, apply the patches in
-      --patches (*.patch, sorted; skipped when already applied), and build it with
+      --patches (default lean-patches/, which slean's link needs; *.patch, sorted; skipped
+      when already applied; --no-patches builds stock Lean), and build it with
       `cmake --preset release` and clang. --deps (default target/lean-deps, if present) is
       added to PKG_CONFIG_PATH and CMAKE_PREFIX_PATH. Each --cmake-arg is passed to the
       configure step, e.g. for a profiling build with frame pointers:
@@ -160,7 +161,7 @@ pub fn deps(args: impl Iterator<Item = String>) -> Result<(), String> {
 
 pub fn build(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(args, &["src", "deps", "patches", "jobs", "cmake-arg"])?;
-    args.check(&["src", "deps", "patches", "jobs", "cmake-arg"])?;
+    args.check(&["src", "deps", "patches", "no-patches", "jobs", "cmake-arg"])?;
     let root = util::repo_root();
     let src = args
         .value("src")
@@ -179,8 +180,13 @@ pub fn build(args: impl Iterator<Item = String>) -> Result<(), String> {
                 .arg(&src),
         )?;
     }
-    if let Some(dir) = args.value("patches") {
-        apply_patches(&src, Path::new(dir))?;
+    let patch_dir = match (args.has("no-patches"), args.value("patches")) {
+        (true, _) => None,
+        (false, Some(d)) => Some(PathBuf::from(d)),
+        (false, None) => Some(root.join("lean-patches")),
+    };
+    if let Some(dir) = patch_dir {
+        apply_patches(&src, &dir)?;
     }
     let mut env: Vec<(&str, String)> = Vec::new();
     if let Some(d) = &deps {

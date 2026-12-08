@@ -5,78 +5,30 @@
 //! `SLEAN_RUST_CHECK`.
 
 use slean_leanobj::port;
+use slean_leanobj::statics::{StaticCtor, StaticString, SyncPtr};
 use slean_rt::lean::*;
 
 const MODULE: &str = "Lean.PrivateName";
 
-/// The persistent string `"_private"`, laid out like the compiled module's closed term.
-#[repr(C)]
-struct StaticString<const N: usize> {
-    header: lean_object,
-    size: usize,
-    capacity: usize,
-    length: usize,
-    data: [u8; N],
-}
-
-/// A persistent constructor with two object fields and one 8-byte scalar.
-#[repr(C)]
-struct StaticCtor2 {
-    header: lean_object,
-    objs: [*const lean_object; 2],
-    scalar: u64,
-}
-
-// SAFETY: persistent objects (reference count 0) are never written.
-unsafe impl Sync for StaticCtor2 {}
-
-/// `m_cs_sz` of a constructor object with `objs` fields and `scalars` bytes.
-const fn ctor_size(objs: usize, scalars: usize) -> u16 {
-    (size_of::<lean_object>() + size_of::<*const lean_object>() * objs + scalars) as u16
-}
-
-static PRIVATE_STR: StaticString<9> = StaticString {
-    header: lean_object {
-        m_rc: 0,
-        m_cs_sz: 0,
-        m_other: 0,
-        m_tag: 249,
-    },
-    size: 9,
-    capacity: 9,
-    length: 8,
-    data: *b"_private\0",
-};
-
-/// `` `_private `` (`Name.str .anonymous "_private"` with its cached hash).
-static PRIVATE_HEADER: StaticCtor2 = StaticCtor2 {
-    header: lean_object {
-        m_rc: 0,
-        m_cs_sz: ctor_size(2, 8),
-        m_other: 2,
-        m_tag: 1,
-    },
-    objs: [
-        1 as *const lean_object,
-        &PRIVATE_STR as *const StaticString<9> as *const lean_object,
+/// `"_private"` and `` `_private `` (`Name.str .anonymous "_private"` with its cached hash), the
+/// compiled module's closed terms.
+static PRIVATE_STR: StaticString<9> = slean_leanobj::static_string!("_private");
+static PRIVATE_HEADER: StaticCtor<2, 8> = StaticCtor::new(
+    1,
+    [
+        SyncPtr::boxed(0),
+        SyncPtr(&PRIVATE_STR as *const StaticString<9> as *const lean_object),
     ],
-    scalar: u64::from_le_bytes([103, 214, 75, 80, 34, 198, 193, 153]),
-};
+    [103, 214, 75, 80, 34, 198, 193, 153],
+);
 
 /// `Lean.privateHeader`.
 #[unsafe(no_mangle)]
-pub static l_Lean_privateHeader: SyncPtr =
-    SyncPtr(&PRIVATE_HEADER as *const StaticCtor2 as *const lean_object);
-
-/// A pointer in a `static` (Lean's `LEAN_EXPORT const lean_object*` globals).
-#[repr(transparent)]
-pub struct SyncPtr(pub *const lean_object);
-
-// SAFETY: points to a persistent object.
-unsafe impl Sync for SyncPtr {}
+pub static mut l_Lean_privateHeader: SyncPtr =
+    SyncPtr(&PRIVATE_HEADER as *const StaticCtor<2, 8> as *const lean_object);
 
 fn private_header() -> *mut lean_object {
-    l_Lean_privateHeader.0 as *mut lean_object
+    unsafe { l_Lean_privateHeader.get() }
 }
 
 unsafe extern "C" {
@@ -108,11 +60,8 @@ pub unsafe extern "C" fn l_Lean_mkPrivateNameCore(
         MODULE,
         "Lean.mkPrivateNameCore",
         slean_leanobj::crosscheck::Shape::Full,
-        || unsafe {
-            lean_inc(main_module);
-            lean_inc(n);
-            rust()
-        },
+        &[main_module, n],
+        rust,
         || unsafe { port::original::<FnObj2>("l_Lean_mkPrivateNameCore")(main_module, n) },
     )
 }
@@ -143,6 +92,7 @@ pub unsafe extern "C" fn l_Lean_isPrivateName(x: *mut lean_object) -> u8 {
     port::scalar(
         MODULE,
         "Lean.isPrivateName",
+        &[],
         || is_private_name(x),
         || unsafe { port::original::<FnBool1>("l_Lean_isPrivateName")(x) },
     )
@@ -182,6 +132,7 @@ pub unsafe extern "C" fn l___private_Lean_PrivateName_0__Lean_isPrivatePrefix_go
     port::scalar(
         MODULE,
         "Lean.isPrivatePrefix.go",
+        &[],
         || is_private_prefix_go(n),
         || unsafe { port::original::<FnBool1>(SYM)(n) },
     )
@@ -220,6 +171,7 @@ pub unsafe extern "C" fn l_Lean_isPrivatePrefix(n: *mut lean_object) -> u8 {
     port::scalar(
         MODULE,
         "Lean.isPrivatePrefix",
+        &[],
         || is_private_prefix(n),
         || unsafe { port::original::<FnBool1>("l_Lean_isPrivatePrefix")(n) },
     )
@@ -279,10 +231,8 @@ pub unsafe extern "C" fn l___private_Lean_PrivateName_0__Lean_privateToUserNameA
         MODULE,
         "Lean.privateToUserNameAux",
         slean_leanobj::crosscheck::Shape::Full,
-        || {
-            unsafe { lean_inc(n) };
-            private_to_user_name_aux(n)
-        },
+        &[n],
+        || private_to_user_name_aux(n),
         || unsafe { port::original::<FnObj1>(SYM)(n) },
     )
 }
@@ -308,10 +258,8 @@ pub unsafe extern "C" fn l_Lean_privateToUserName_x3f(n: *mut lean_object) -> *m
         MODULE,
         "Lean.privateToUserName?",
         slean_leanobj::crosscheck::Shape::Full,
-        || {
-            unsafe { lean_inc(n) };
-            rust(n)
-        },
+        &[n],
+        || rust(n),
         || unsafe { port::original::<FnObj1>("l_Lean_privateToUserName_x3f")(n) },
     )
 }
@@ -333,10 +281,8 @@ pub unsafe extern "C" fn l_Lean_privateToUserName(n: *mut lean_object) -> *mut l
         MODULE,
         "Lean.privateToUserName",
         slean_leanobj::crosscheck::Shape::Full,
-        || {
-            unsafe { lean_inc(n) };
-            rust(n)
-        },
+        &[n],
+        || rust(n),
         || unsafe { port::original::<FnObj1>("l_Lean_privateToUserName")(n) },
     )
 }
@@ -364,6 +310,7 @@ pub unsafe extern "C" fn l___private_Lean_PrivateName_0__Lean_privatePrefixAux(
         MODULE,
         "Lean.privatePrefixAux",
         slean_leanobj::crosscheck::Shape::Full,
+        &[],
         || private_prefix_aux(x),
         || unsafe { port::original::<FnObj1>(SYM)(x) },
     )
@@ -399,6 +346,7 @@ pub unsafe extern "C" fn l_Lean_privatePrefix_x3f(n: *mut lean_object) -> *mut l
         MODULE,
         "Lean.privatePrefix?",
         slean_leanobj::crosscheck::Shape::Full,
+        &[],
         rust,
         || unsafe { port::original::<FnObj1>("l_Lean_privatePrefix_x3f")(n) },
     )
@@ -412,85 +360,17 @@ pub unsafe extern "C" fn l_Lean_privatePrefix_x3f___boxed(n: *mut lean_object) -
     r
 }
 
-// Initialization, like the compiled module: the imports first, then this module's (empty)
-// runtime and meta parts. A disabled port runs the original's.
-
-unsafe extern "C" {
-    fn initialize_Init_Notation(builtin: u8) -> *mut lean_object;
-    fn initialize_Init_Data_Option_Coe(builtin: u8) -> *mut lean_object;
-    fn runtime_initialize_Init_Notation(builtin: u8) -> *mut lean_object;
-    fn runtime_initialize_Init_Data_Option_Coe(builtin: u8) -> *mut lean_object;
-    fn lean_initialize_runtime_module();
-}
-
-type Init = unsafe extern "C" fn(u8) -> *mut lean_object;
-
-/// Runs initializers in order, stopping at the first error (Lean's `res` chain).
-unsafe fn run_inits(steps: &[&dyn Fn() -> *mut lean_object]) -> *mut lean_object {
-    for step in steps {
-        let res = step();
-        if unsafe { lean_io_result_is_error(res) } {
-            return res;
-        }
-        unsafe { lean_dec_ref(res) };
-    }
-    unsafe { lean_io_result_mk_ok(lean_box(0)) }
-}
-
-static mut RUNTIME_INITIALIZED: bool = false;
-static mut META_INITIALIZED: bool = false;
-static mut INITIALIZED: bool = false;
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn runtime_initialize_Lean_PrivateName(builtin: u8) -> *mut lean_object {
-    if !port::enabled(MODULE) {
-        return unsafe { port::original::<Init>("runtime_initialize_Lean_PrivateName")(builtin) };
-    }
-    unsafe {
-        if RUNTIME_INITIALIZED {
-            return lean_io_result_mk_ok(lean_box(0));
-        }
-        RUNTIME_INITIALIZED = true;
-        lean_initialize_runtime_module();
-        run_inits(&[&|| runtime_initialize_Init_Notation(builtin), &|| {
-            runtime_initialize_Init_Data_Option_Coe(builtin)
-        }])
-    }
-}
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn meta_initialize_Lean_PrivateName(builtin: u8) -> *mut lean_object {
-    if !port::enabled(MODULE) {
-        return unsafe { port::original::<Init>("meta_initialize_Lean_PrivateName")(builtin) };
-    }
-    unsafe {
-        META_INITIALIZED = true;
-        lean_io_result_mk_ok(lean_box(0))
-    }
-}
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn initialize_Lean_PrivateName(builtin: u8) -> *mut lean_object {
-    if !port::enabled(MODULE) {
-        return unsafe { port::original::<Init>("initialize_Lean_PrivateName")(builtin) };
-    }
-    unsafe {
-        if INITIALIZED {
-            return lean_io_result_mk_ok(lean_box(0));
-        }
-        INITIALIZED = true;
-        let res = run_inits(&[
-            &|| initialize_Init_Notation(builtin),
-            &|| initialize_Init_Data_Option_Coe(builtin),
-            &|| runtime_initialize_Lean_PrivateName(builtin),
-            &|| meta_initialize_Lean_PrivateName(builtin),
-        ]);
-        if lean_io_result_is_error(res) {
-            return res;
-        }
-        lean_dec_ref(res);
-        initialize_Lean_PrivateName(builtin)
-    }
+slean_leanobj::module_init! {
+    module: MODULE,
+    names: runtime_initialize_Lean_PrivateName, meta_initialize_Lean_PrivateName, initialize_Lean_PrivateName;
+    imports: [
+        Init_Notation: runtime_initialize_Init_Notation, initialize_Init_Notation,
+        Init_Data_Option_Coe: runtime_initialize_Init_Data_Option_Coe, initialize_Init_Data_Option_Coe,
+    ];
+    globals: [];
+    aliases: [l_Lean_privateHeader];
+    runtime: |_| None;
+    meta: |_| None;
 }
 
 /// Every entry point, referenced from the binary so the linker keeps them (Lean's compiled code,

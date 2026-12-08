@@ -15,7 +15,7 @@ unsafe extern "C" {
 
 unsafe extern "C-unwind" {
     /// `IO.userError`'s export (`src/Init/System/IOError.lean`): consumes the message.
-    fn lean_mk_io_user_error(s: *mut lean_object) -> *mut lean_object;
+    pub(crate) fn lean_mk_io_user_error(s: *mut lean_object) -> *mut lean_object;
 }
 
 const RTLD_LAZY: c_int = 0x1;

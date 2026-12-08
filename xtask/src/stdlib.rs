@@ -469,9 +469,9 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     // undefined symbols of every other linked object, Lean's C++ included) plus its
     // initializers; its other symbols (the compiler's `_spec`, `_lam`, `_redArg`, ... helpers
     // used only inside the module) need no counterpart. When the Rust crates define all the
-    // required symbols, the object leaves its package's archive, and a copy with every global
-    // symbol renamed `slean_lean_<symbol>` is linked instead, so a disabled port can forward to
-    // the original and a cross-check can call it. A module whose required symbols are only
+    // required symbols, the object leaves its package's archive, and a copy in which the symbols
+    // Rust defines are renamed `slean_lean_<symbol>` is linked instead, so a disabled port can
+    // forward to the original and a cross-check can call it. A module whose required symbols are only
     // partly defined in Rust is an error: nothing half-switches. `Init` and `Std` stay Lean.
     let lib_dir = out.join("lib");
     std::fs::create_dir_all(lib_dir.join("orig")).map_err(|e| e.to_string())?;
@@ -547,8 +547,12 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         }
         let orig = lib_dir.join("orig").join(format!("{}.o", u.module));
         let map = lib_dir.join("orig").join(format!("{}.syms", u.module));
+        // Only the symbols Rust defines are renamed: the module's other globals keep their names,
+        // so the interpreter, which calls native code by name (private helpers included, after
+        // inlining into other modules' IR), still finds them instead of interpreting their IR.
         let text: String = defs
             .iter()
+            .filter(|s| replaced.contains(*s))
             .map(|s| format!("{s} slean_lean_{s}\n"))
             .collect();
         std::fs::write(&map, text).map_err(|e| e.to_string())?;

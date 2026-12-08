@@ -8,6 +8,10 @@
 //!   exists).
 //! - When `SLEAN_TRACE` names a file, every invocation appends its arguments to it, so that
 //!   the oracle can tell a test that ran slean from one that did not.
+//! - With `SLEAN_RUST_CHECK` and `SLEAN_RUST_CHECK_LOG` set, every process first appends
+//!   `{"check": <spec>, "ported": [<modules>]}` to the log, and with `SLEAN_CROSSCHECK` and
+//!   `SLEAN_CROSSCHECK_LOG` set, `{"crosscheck": <value>}`, so that a run with no mismatch
+//!   can be told from a run that checked nothing.
 //!
 //! `slean check FILE.ndjson [-j THREADS] [--stats] [--only NAME]... [--slowest N]` checks a
 //! lean4export NDJSON export with slean's kernel, with the Lean Kernel Arena's exit codes:
@@ -33,6 +37,7 @@ fn unsupported(reason: &str) -> ! {
 fn main() {
     let args: Vec<std::ffi::OsString> = std::env::args_os().collect();
     let version = env!("CARGO_PKG_VERSION");
+    announce_checks();
     if let Some(trace) = std::env::var_os("SLEAN_TRACE") {
         if let Ok(mut f) = std::fs::OpenOptions::new()
             .create(true)
@@ -259,5 +264,50 @@ fn check(args: &[String]) -> i32 {
                 2
             }
         },
+    }
+}
+
+/// The modules whose Rust ports replace Lean's compiled code in this binary.
+fn ported_modules() -> Vec<&'static str> {
+    include_str!(concat!(env!("OUT_DIR"), "/ported.txt"))
+        .lines()
+        .filter_map(|l| l.strip_suffix("\t1"))
+        .collect()
+}
+
+/// Announces active checks in their logs (see the crate documentation).
+fn announce_checks() {
+    let esc = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
+    let append = |path: std::ffi::OsString, line: String| {
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+        {
+            let _ = f.write_all(line.as_bytes());
+        }
+    };
+    if let (Ok(spec), Some(log)) = (
+        std::env::var("SLEAN_RUST_CHECK"),
+        std::env::var_os("SLEAN_RUST_CHECK_LOG"),
+    ) {
+        let ported: Vec<String> = ported_modules()
+            .iter()
+            .map(|m| format!("\"{}\"", esc(m)))
+            .collect();
+        append(
+            log,
+            format!(
+                "{{\"check\": \"{}\", \"ported\": [{}]}}\n",
+                esc(&spec),
+                ported.join(", ")
+            ),
+        );
+    }
+    if let (Ok(v), Some(log)) = (
+        std::env::var("SLEAN_CROSSCHECK"),
+        std::env::var_os("SLEAN_CROSSCHECK_LOG"),
+    ) {
+        append(log, format!("{{\"crosscheck\": \"{}\"}}\n", esc(&v)));
     }
 }

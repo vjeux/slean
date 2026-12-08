@@ -3,9 +3,20 @@
 //! symbol of the compiled module, so `cargo xtask slean` swaps the compiled module out.
 #![allow(clippy::missing_safety_doc, non_upper_case_globals)]
 
+pub mod internal_exception_id;
+pub mod load_dynlib;
+pub mod modifiers;
 pub mod private_name;
+pub mod runtime;
+pub mod to_level;
 
 /// The entry points of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
-    private_name::entry_points().to_vec()
+    let mut v = private_name::entry_points().to_vec();
+    v.extend(runtime::entry_points());
+    v.extend(internal_exception_id::entry_points());
+    v.extend(load_dynlib::entry_points());
+    v.extend(to_level::entry_points());
+    v.extend(modifiers::entry_points());
+    v
 }

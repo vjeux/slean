@@ -6,13 +6,15 @@ slean ports Lean's whole implementation to Rust, module by module and faithfully
 
 ## How a port plugs in
 
-- **Unit: a whole module.** Lean compiles each module to one C file. Calls inside a module are direct and often inlined, so a function cannot be swapped alone. A Rust port, one Rust module per Lean module with a comment naming the source file, defines the module's *required symbols*: those other code references (the undefined symbols of every other linked object, Lean's C++ included), its initializers (`initialize_`, `runtime_initialize_`, `meta_initialize_<Module>`), and the native code of its public declarations (`l_<name>`, `l_<name>___boxed`), which the interpreter calls by name; interpreting their IR instead would allocate differently. They keep the same ABI, and the same reference counting, allocations and reuse as the generated C, which is the reference for which arguments are borrowed. The compiler's helpers used only inside the module (`_spec_N`, `_lam_N`, `_redArg`, `_closed_N`, ...) need no counterpart. Interpreted code calls native code by symbol name, so it reaches the port too.
-- **Build.** `cargo xtask slean` finds the symbols the Rust crates define, from the dev-profile rlibs of `slean-cli`'s closure. When they cover a module's required symbols, the module's object leaves its archive and a copy with every global symbol renamed `slean_lean_<symbol>` is linked instead, as for C++ (`slean_cpp_<symbol>`). A module covered partly is an error listing the missing symbols, so nothing half-switches. Reference every entry point from the binary (`slean_frontend::lean::entry_points()` and the like) so the linker keeps them.
-- **API** (`slean_leanobj::port`): in each entry point, `port::enabled(MODULE)` decides between the port and the original (`port::original::<F>("l_...")`, the renamed symbol); `port::object(MODULE, function, shape, rust, lean)` and `port::scalar(...)` run the cross-check when it is on. `crates/slean-frontend/src/lean/private_name.rs` (`Lean.PrivateName`) is the reference port.
+- **Write from the Lean source** (project rule): a port is idiomatic Rust written from the module's Lean source, never a transliteration of Lean's generated C. Heartbeat-exact charging (allocations where Lean allocates) is required only for code that runs under a heartbeat budget: the MetaM, TermElabM and TacticM elaboration paths, Lake.DSL while a lakefile elaborates, and the server's MetaM request handlers. There, follow the Lean source's structure and charge where it allocates; the generated C is a tool for finding the allocation sites, not the way to write the port. Everything else is cross-checked on results, sharing and effects, with heartbeats not compared (a per-module flag in slean-leanobj's check).
+- **Unit: a whole module.** Lean compiles each module to one C file. Calls inside a module are direct and often inlined, so a function cannot be swapped alone. A Rust port, one Rust module per Lean module with a comment naming the source file, defines the module's *required symbols*: those other code references (the undefined symbols of every other linked object, Lean's C++ included), its initializers (`initialize_`, `runtime_initialize_`, `meta_initialize_<Module>`), and the native code of its public declarations (`l_<name>`, `l_<name>___boxed`), which the interpreter calls by name; interpreting their IR instead would allocate differently. They keep the same ABI and calling convention (which arguments are borrowed or owned: the compiled module's signatures, visible in its generated C or IR), and allocate exactly where Lean does when the code runs under a heartbeat budget (above). The compiler's helpers used only inside the module (`_spec_N`, `_lam_N`, `_redArg`, `_closed_N`, ...) need no counterpart. Interpreted code calls native code by symbol name, so it reaches the port too.
+- **Build.** `cargo xtask slean` finds the symbols the Rust crates define, from the dev-profile rlibs of `slean-cli`'s closure. When they cover a module's required symbols, the module's object leaves its archive and a copy is linked instead in which the symbols Rust defines are renamed `slean_lean_<symbol>`, as for C++ (`slean_cpp_<symbol>`); its other globals keep their names, so code that calls them (the interpreter included) still runs them natively. A module covered partly is an error listing the missing symbols, so nothing half-switches. Reference every entry point from the binary (`slean_frontend::lean::entry_points()` and the like) so the linker keeps them.
+- **API** (`slean_leanobj::port`): in each entry point, `port::enabled(MODULE)` decides between the port and the original (`port::original::<F>("l_...")`, the renamed symbol); `port::object(MODULE, function, shape, owned, rust, lean)` and `port::scalar(MODULE, function, owned, rust, lean)` run the cross-check when it is on; `owned` lists the arguments the entry point consumes, and in check mode each run gets its own new reference to them, so both runs see the same reference counts (`rust` itself never takes extra references). `slean_leanobj::module_init!` writes the three initializers: imports first, each step stopping at the first error; `globals` (objects the initializer sets) are copied from the original when the port is disabled and into the original when it is enabled, so the original that checks and forwarders run sees the same state (the same `IO.Ref`s); `aliases` (`SyncPtr` globals of static objects) point at the original's objects, so objects built by either implementation share one identity, as in Lean (sharing shows in .olean files and in the cross-check). `slean_leanobj::statics` has static objects laid out like the compiler's closed terms (`static_string!`, `StaticCtor`, `StaticArray`, `StaticClosure`, `SyncPtr` for exported `const lean_object*` globals) and `ObjOnce` for its `lean_obj_once` terms, so a port allocates exactly where the module does. Reference ports: `crates/slean-frontend/src/lean/` (`Lean.PrivateName`: pure functions and a static name; `Lean.Runtime`: globals set by the initializer; `Lean.InternalExceptionId`: an `IO.Ref` created at initialization, static closures and IO results).
 - **Switching** (agreed with the oracle track): `SLEAN_RUST=<modules|all|none>` picks the ports in use (default: all). A disabled port forwards each entry point, initializers included, to the renamed original. `slean --slean-ported` prints one JSON line `{"module": ..., "ported": true|false}` per module of Lean's implementation, for the oracle's share-replaced numbers.
 - **Checking.** `SLEAN_RUST_CHECK=<modules|all>` runs the port and then the original at each call of those modules' entry points. The port's result is serialized and released before the original runs, so both start from the same reference counts. Results, sharing and heartbeats are compared with slean-leanobj's crosscheck shapes (`ST.Ref` states snapshotted and restored around the extra run: `crosscheck_m`, elaborator core). Each mismatch appends one JSON line to `SLEAN_RUST_CHECK_LOG=<file>` (`{"module", "function", "call", "expected", "actual"}`), and the original's result and heartbeats are kept, so the output never changes. The C++ ports' `SLEAN_CROSSCHECK=1` aborts at the first mismatch instead.
 - **Function hooks.** Inside a large module not yet ported, a hot function can be replaced alone through a lean-patches/ patch that makes its body call an `@[extern]` hook, whose C default calls the Lean original (the only way calls inside a module reach Rust). The Rust hook honors its module's switch, forwarding to the original when the module is not in `SLEAN_RUST`, is cross-checked the same way, and goes away when the whole module is ported.
-- **Gate.** A port lands when `cargo xtask oracle lean-tests` and `lean-bench` give results identical to the reference with the port, under `SLEAN_RUST_CHECK` with an empty log, and with `SLEAN_RUST=none`, and when `--slean-ported` reports it. A deliberately broken port must show up as mismatches in the log (the positive control the reference port passed).
+- **Testing a port.** Callers often inline or specialize a module's generic functions, so most real calls never reach its entry points. To exercise one directly, bind it to its C symbol in a test file: `@[extern "l_Lean_..._insertKeyValue___redArg"] opaque testInsert : ...`, then run the file plain, under `SLEAN_RUST=none` and under `SLEAN_RUST_CHECK` (elaborator core's tip). `SLEAN_RUST_CHECK_VERBOSE=1` puts both serializations in the log instead of digests.
+- **Gate.** A port lands when `cargo xtask oracle lean-tests` and `lean-bench` give results identical to the reference with the port, under `SLEAN_RUST_CHECK` with an empty log, and with `SLEAN_RUST=none`, and when `--slean-ported` reports it. It must not make the per-command heartbeat gate (`cargo xtask oracle heartbeats`, release vs slean) worse on heartbeat-budgeted paths; once that gate's baseline is green, port reports include its result. A deliberately broken port must show up as mismatches in the log (the positive control the reference port passed).
 - **`Init` and `Std`**: their declarations stay Lean, as the library everything is proved against. The executable code of their hot functions moves to Rust by the same symbol replacement (runtime track, after R3, profiled on Mathlib's metaprograms once native compilation works), keeping observable behavior and outcome parity with the oracle.
 
 ## Size
@@ -21,7 +23,7 @@ Lines: all lines; code: lines with code (no blank, comment or doc-comment lines)
 
 | Part | Modules | Lines | Code |
 |---|--:|--:|--:|
-| Lean's implementation (`src/Lean`) | 1258 | 290278 | 188930 |
+| Lean's implementation (`src/Lean`) | 1258 | 290505 | 189088 |
 | Lake (`src/lake`) | 166 | 31995 | 19823 |
 | LeanExport | 3 | 1026 | 835 |
 | Init (stays Lean) | 668 | 216532 | 140909 |
@@ -35,7 +37,7 @@ For comparison, Lean's C++ (`.cpp` and `.h`):
 | `src/initialize` | 2 | 177 |
 | `src/kernel` | 34 | 7556 |
 | `src/library` | 37 | 5898 |
-| `src/runtime` | 83 | 18062 |
+| `src/runtime` | 83 | 18148 |
 | `src/shell` | 2 | 85 |
 | `src/util` | 32 | 3006 |
 
@@ -45,25 +47,25 @@ Totals per subtree of `src/Lean` (each directory with its root module, e.g. `Lea
 
 | Subtree | Modules | Lines | Code |
 |---|--:|--:|--:|
-| `Lean/*.lean (core: Environment, Expr, CoreM, ...)` | 50 | 19616 | 11169 |
+| `Lean/*.lean (core: Environment, Expr, CoreM, ...)` | 50 | 19786 | 11288 |
 | `Lean/Parser` | 18 | 8125 | 4505 |
 | `Lean/ParserCompiler` | 2 | 225 | 166 |
-| `Lean/Elab` | 323 | 77539 | 52124 |
+| `Lean/Elab` | 323 | 77548 | 52130 |
 | `Lean/Elab/Tactic` | 147 | 25635 | 17305 |
-| `Lean/Meta` | 494 | 103620 | 68179 |
+| `Lean/Meta` | 494 | 103633 | 68189 |
 | `Lean/Meta/Tactic` | 298 | 58130 | 39771 |
 | `Lean/Meta/Tactic/Grind` | 161 | 30538 | 20886 |
 | `Lean/Meta/Tactic/Simp` | 35 | 7518 | 5420 |
 | `Lean/Meta/Tactic/BVDecide` | 40 | 8106 | 5749 |
 | `Lean/Meta/Sym` | 81 | 14752 | 9199 |
-| `Lean/Compiler` | 119 | 27151 | 18528 |
+| `Lean/Compiler` | 119 | 27159 | 18536 |
 | `Lean/Compiler/LCNF` | 85 | 21076 | 14264 |
-| `Lean/Compiler/IR` | 14 | 4104 | 3057 |
+| `Lean/Compiler/IR` | 14 | 4112 | 3065 |
 | `Lean/PrettyPrinter` | 14 | 5273 | 3548 |
 | `Lean/DocString` | 11 | 7239 | 4059 |
 | `Lean/Linter` | 34 | 4030 | 2444 |
 | `Lean/Server` | 45 | 13258 | 9980 |
-| `Lean/Language` | 5 | 1773 | 933 |
+| `Lean/Language` | 5 | 1800 | 948 |
 | `Lean/Widget` | 10 | 1517 | 962 |
 | `Lean/Data` | 67 | 13160 | 7388 |
 | `Lean/Util` | 45 | 4094 | 2622 |
@@ -78,14 +80,14 @@ Who ports what ([PLAN.md](PLAN.md), "The Rust port"), by module prefix (`OWNERS`
 
 | Owner | Modules | Code |
 |---|--:|--:|
-| frontend | 224 | 41510 |
+| frontend | 224 | 41565 |
 | build | 221 | 30765 |
-| elaborator core | 151 | 24663 |
+| elaborator core | 151 | 24673 |
 | kernel | 191 | 23942 |
 | tactics | 185 | 22479 |
-| IR | 121 | 18698 |
+| IR | 121 | 18706 |
 | kernel perf | 128 | 16224 |
-| olean/db | 132 | 15931 |
+| olean/db | 132 | 16016 |
 | runtime | 71 | 14541 |
 | stays Lean | 1167 | 280660 |
 
@@ -101,13 +103,13 @@ Areas are directories, split while larger than 12000 code lines (`dir/*.lean`: t
 | `Std` | 499 | 198225 | 139751 | 77 | 6–120 | stays Lean |
 | `Lean/Data` | 67 | 13160 | 7388 | 80 | 19–136 | olean/db |
 | `Lean/Util` | 45 | 4094 | 2622 | 81 | 10–140 | olean/db 2588, elaborator core 34 |
-| `Lean/*.lean` | 51 | 19669 | 11216 | 87 | 1–179 | frontend 8809, olean/db 2407 |
+| `Lean/*.lean` | 51 | 19839 | 11335 | 87 | 1–179 | frontend 8843, olean/db 2492 |
 | `lake/Lake/Check` | 3 | 235 | 165 | 93 | 83–93 | build |
 | `Lean/Compiler/*.lean` | 20 | 1971 | 1207 | 98 | 73–129 | IR |
 | `Lean/Meta/DiscrTree` | 5 | 1121 | 682 | 98 | 81–106 | elaborator core |
 | `Lean/Elab/InfoTree` | 6 | 1603 | 1010 | 103 | 85–125 | frontend |
-| `Lean/Meta/*.lean` | 79 | 23356 | 14289 | 103 | 43–176 | elaborator core |
-| `Lean/Compiler/IR` | 14 | 4104 | 3057 | 109 | 74–115 | IR |
+| `Lean/Meta/*.lean` | 79 | 23369 | 14299 | 103 | 43–176 | elaborator core |
+| `Lean/Compiler/IR` | 14 | 4112 | 3065 | 109 | 74–115 | IR |
 | `Lean/Meta/ArgsPacker` | 2 | 658 | 351 | 109 | 22–109 | elaborator core |
 | `Lean/Elab/Tactic/Omega` | 5 | 1901 | 1158 | 110 | 43–148 | tactics |
 | `Lean/ParserCompiler` | 2 | 225 | 166 | 110 | 105–110 | runtime |
@@ -130,10 +132,10 @@ Areas are directories, split while larger than 12000 code lines (`dir/*.lean`: t
 | `Lean/Elab/Term` | 2 | 2366 | 1386 | 133 | 129–133 | frontend |
 | `Lean/Elab/Quotation` | 3 | 943 | 686 | 135 | 134–140 | frontend |
 | `Lean/Elab/Tactic/Do` | 31 | 4886 | 3392 | 137 | 102–150 | tactics |
-| `Lean/Elab/Command` | 3 | 1321 | 850 | 138 | 119–139 | frontend |
+| `Lean/Elab/Command` | 3 | 1330 | 856 | 138 | 119–139 | frontend |
 | `lake/Lake/CLI` | 15 | 6524 | 4172 | 138 | 75–182 | build |
 | `Lean/Elab/*.lean` | 71 | 24357 | 16089 | 139 | 81–178 | frontend |
-| `Lean/Language` | 5 | 1773 | 933 | 139 | 95–141 | frontend |
+| `Lean/Language` | 5 | 1800 | 948 | 139 | 95–141 | frontend |
 | `Lean/Linter` | 34 | 4030 | 2444 | 139 | 84–148 | runtime |
 | `Lean/PostprocessTraces` | 5 | 704 | 316 | 140 | 139–141 | frontend |
 | `Lean/Elab/ConfigEval` | 12 | 2082 | 1258 | 141 | 3–143 | frontend |

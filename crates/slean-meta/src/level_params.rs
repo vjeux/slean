@@ -250,16 +250,13 @@ pub unsafe extern "C" fn slean_meta_instantiate_level_params(
         if !port::checked(MODULE) {
             return instantiate(e, ps, us).into_raw();
         }
-        // The port runs on its own references to the lists, Lean's body on the caller's.
+        // Each run gets its own references to the owned lists (port::object takes them).
         port::object(
             MODULE,
             "Lean.Expr.instantiateLevelParams",
             Shape::DiffFrom(e),
-            || {
-                lean_inc(ps);
-                lean_inc(us);
-                instantiate(e, ps, us).into_raw()
-            },
+            &[ps, us],
+            || instantiate(e, ps, us).into_raw(),
             || {
                 lean_inc(e);
                 slean_meta_lean_instantiate_level_params(e, ps, us)
