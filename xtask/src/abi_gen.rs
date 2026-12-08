@@ -40,6 +40,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         tdb.trivial.len(),
         start.elapsed().as_secs_f64()
     );
+    if let Some(i) = args.iter().position(|a| a == "--ir") {
+        return dump_ir(
+            &sysroot.join("lib").join("lean"),
+            &args[i + 1],
+            &args[i + 2],
+        );
+    }
     if let Some(i) = args.iter().position(|a| a == "--grep") {
         grep_layouts(&tdb, &args[i + 1]);
     }
@@ -271,5 +278,36 @@ fn scan_layouts(args: &[String], sysroot: &std::path::Path) -> Result<(), String
         "abi-gen: wrote {written} module files and summary.json to {}",
         out.display()
     );
+    Ok(())
+}
+
+/// Prints the IR declarations of `module` whose names contain `pat` (debugging aid).
+pub fn dump_ir(lib: &std::path::Path, module: &str, pat: &str) -> Result<(), String> {
+    let rel: PathBuf = module.split('.').collect();
+    let ir = slean_ir::load::read_ir_file(&lib.join(rel).with_extension("ir"))
+        .map_err(|e| e.to_string())?;
+    println!(
+        "init_decls: {:?}",
+        ir.init_decls
+            .iter()
+            .map(|(a, b)| format!("{a} <- {b}"))
+            .collect::<Vec<_>>()
+    );
+    for d in &ir.decls {
+        if let slean_ir::types::Decl::Fdecl {
+            name, params, body, ..
+        } = d
+            && name.to_string().contains(pat)
+        {
+            println!(
+                "def {name} {}:\n{body}",
+                params
+                    .iter()
+                    .map(|p| p.to_string())
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            );
+        }
+    }
     Ok(())
 }
