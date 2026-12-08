@@ -8,7 +8,9 @@
 //! kernel, library: `libleanrt.a`, `libleancpp.a`, `libleanshell.a`) also come from that build;
 //! they are replaced piece by piece by Rust.
 
+use crate::symbols::Library;
 use crate::util::{self, Args};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::SystemTime;
@@ -33,11 +35,13 @@ const CFLAGS: &[&str] = &[
 ];
 
 pub const USAGE: &str =
-    "  stdlib --lean-build <dir> [--include DIR] [--out DIR] [--cc CC] [--ar AR] [--jobs N]
-      Compile Lean's generated C for Init/Std/Lean/LeanExport/Lake (from <dir>/lib/temp, a Lean
-      stage-1 build directory such as <lean4>/build/release/stage1) against DIR/lean/lean.h
-      (default crates/slean-rt/include), into DIR (default target/slean): lib/lib<Pkg>.a and
-      link-args.txt for SLEAN_LINK_ARGS.
+    "  stdlib [--lean-build DIR] [--include DIR] [--out DIR] [--cc CC] [--ar AR] [--jobs N]
+      Compile Lean's generated C for Init/Std/Lean/LeanExport/Lake, found in the lib/temp of
+      a Lean stage-1 build directory (--lean-build, default target/lean4/build/release/stage1),
+      against lean/lean.h in --include (default crates/slean-rt/include). Writes
+      lib/lib<Pkg>.a and link-args.txt (for SLEAN_LINK_ARGS) to --out (default target/slean).
+  slean [stdlib flags]
+      `stdlib`, then `cargo build --release -p slean-cli` linked with its output.
 ";
 
 struct Unit {
@@ -60,11 +64,131 @@ fn newest(dir: &Path) -> Option<SystemTime> {
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(args, &["lean-build", "include", "out", "cc", "ar", "jobs"])?;
     args.check(&["lean-build", "include", "out", "cc", "ar", "jobs"])?;
-    let lean_build = PathBuf::from(
-        args.value("lean-build")
-            .ok_or_else(|| format!("usage:\n{USAGE}"))?,
+    compile(&args, &BTreeSet::new()).map(|_| ())
+}
+
+/// `cargo xtask slean`: `stdlib`, then `cargo build --release -p slean-cli` linking its output.
+pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let args = Args::parse(args, &["lean-build", "include", "out", "cc", "ar", "jobs"])?;
+    args.check(&["lean-build", "include", "out", "cc", "ar", "jobs"])?;
+    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
+    // The C symbols slean's Rust crates define replace Lean's C++ definitions: build the Rust
+    // side first (without the frontend) and read its libraries' symbol tables.
+    let rust_symbols = rust_defined_symbols(&cargo)?;
+    let link_file = compile(&args, &rust_symbols)?;
+    let status = Command::new(&cargo)
+        .current_dir(util::repo_root())
+        .args(["build", "--release", "-p", "slean-cli"])
+        .env("SLEAN_LINK_ARGS", &link_file)
+        .status()
+        .map_err(|e| e.to_string())?;
+    if !status.success() {
+        return Err("cargo build -p slean-cli failed".into());
+    }
+    eprintln!(
+        "slean: {}",
+        util::repo_root().join("target/release/slean").display()
     );
+    Ok(())
+}
+
+/// Builds `slean-cli` without the frontend and returns the global symbols defined by the
+/// workspace's Rust libraries (found from cargo's JSON artifact messages).
+fn rust_defined_symbols(cargo: &str) -> Result<BTreeSet<String>, String> {
     let root = util::repo_root();
+    let out = Command::new(cargo)
+        .current_dir(&root)
+        .args([
+            "build",
+            "--release",
+            "-p",
+            "slean-cli",
+            "--message-format=json-render-diagnostics",
+        ])
+        .env_remove("SLEAN_LINK_ARGS")
+        .stderr(std::process::Stdio::inherit())
+        .output()
+        .map_err(|e| e.to_string())?;
+    if !out.status.success() {
+        return Err("cargo build -p slean-cli (without the frontend) failed".into());
+    }
+    let workspace = format!("path+file://{}", root.display());
+    let mut symbols = BTreeSet::new();
+    for line in String::from_utf8_lossy(&out.stdout).lines() {
+        let Ok(msg) = serde_json::from_str::<serde_json::Value>(line) else {
+            continue;
+        };
+        if msg["reason"] != "compiler-artifact" {
+            continue;
+        }
+        if !msg["package_id"]
+            .as_str()
+            .is_some_and(|p| p.starts_with(&workspace))
+        {
+            continue;
+        }
+        for f in msg["filenames"].as_array().into_iter().flatten() {
+            let Some(f) = f.as_str().filter(|f| f.ends_with(".rlib")) else {
+                continue;
+            };
+            symbols.extend(Library::read_lenient(Path::new(f))?.defined());
+        }
+    }
+    Ok(symbols)
+}
+
+/// Copies `lib` into `dir` with every definition of a symbol in `replaced` renamed to
+/// `slean_cpp_<symbol>` (references inside the archive follow), so slean's Rust definition
+/// wins at link time while the C++ one stays callable for cross-checking. Returns the archive
+/// to link and the renamed symbols.
+fn rename_replaced(
+    lib: &Path,
+    dir: &Path,
+    replaced: &BTreeSet<String>,
+) -> Result<(PathBuf, Vec<String>), String> {
+    let defined = Library::read(lib)?.defined();
+    let renamed: Vec<String> = defined.intersection(replaced).cloned().collect();
+    if renamed.is_empty() {
+        return Ok((lib.to_path_buf(), renamed));
+    }
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let name = lib.file_name().unwrap().to_string_lossy().to_string();
+    let map = dir.join(format!("{name}.redefine"));
+    let lines: String = renamed
+        .iter()
+        .map(|s| format!("{s} slean_cpp_{s}\n"))
+        .collect();
+    std::fs::write(&map, lines).map_err(|e| e.to_string())?;
+    let out = dir.join(&name);
+    let objcopy = std::env::var("OBJCOPY").unwrap_or_else(|_| "objcopy".into());
+    let status = Command::new(&objcopy)
+        .arg(format!("--redefine-syms={}", map.display()))
+        .arg(lib)
+        .arg(&out)
+        .status()
+        .map_err(|e| format!("{objcopy}: {e}"))?;
+    if !status.success() {
+        return Err(format!("{objcopy} failed on {}", lib.display()));
+    }
+    Ok((out, renamed))
+}
+
+/// Compiles and archives; returns the link arguments file. Definitions in Lean's C++ archives
+/// of symbols in `replaced` (defined by slean's Rust crates) are renamed out of the way.
+fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> {
+    let root = util::repo_root();
+    let lean_build = match args.value("lean-build") {
+        Some(d) => PathBuf::from(d),
+        None => {
+            let d = root.join("target/lean4/build/release/stage1");
+            if !d.exists() {
+                return Err(format!(
+                    "no Lean build: pass --lean-build or run `cargo xtask lean-build`\n\nusage:\n{USAGE}"
+                ));
+            }
+            d
+        }
+    };
     let include = args
         .value("include")
         .map(PathBuf::from)
@@ -89,7 +213,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .map(String::from)
         .or_else(|| std::env::var("AR").ok())
         .unwrap_or_else(|| "ar".into());
-    let jobs = util::jobs(&args);
+    let jobs = util::jobs(args);
 
     let temp = lean_build.join("lib/temp");
     let mut files = Vec::new();
@@ -239,6 +363,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     link.extend(archives.iter().map(|a| a.display().to_string()));
     link.push("-Wl,--no-whole-archive".into());
     link.push("-Wl,--start-group".into());
+    let mut all_renamed = Vec::new();
     for l in [
         shell,
         lean_lib.join("libleancpp.a"),
@@ -248,19 +373,24 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         if !l.exists() {
             return Err(format!("{}: missing (incomplete Lean build?)", l.display()));
         }
+        let (l, renamed) = rename_replaced(&l, &out.join("cpp"), replaced)?;
+        all_renamed.extend(renamed);
         link.push(l.display().to_string());
     }
     link.push("-Wl,--end-group".into());
+    if !all_renamed.is_empty() {
+        eprintln!(
+            "stdlib: {} C++ definitions replaced by Rust: {}",
+            all_renamed.len(),
+            all_renamed.join(" ")
+        );
+    }
     link.extend(system_ldflags(&lean_build, &cc)?);
     link.push("-rdynamic".into());
     let link_file = out.join("link-args.txt");
     std::fs::write(&link_file, link.join("\n") + "\n").map_err(|e| e.to_string())?;
     eprintln!("stdlib: wrote {}", link_file.display());
-    eprintln!(
-        "build slean with: SLEAN_LINK_ARGS={} cargo build --release -p slean-cli",
-        link_file.display()
-    );
-    Ok(())
+    Ok(link_file)
 }
 
 /// The directory holding `file` in `cc`'s library search path (`cc -print-file-name=file`).

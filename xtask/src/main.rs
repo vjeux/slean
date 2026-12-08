@@ -3,6 +3,7 @@
 mod c_scan;
 mod externs;
 mod ir;
+mod lean_build;
 mod lean_scan;
 mod oracle;
 mod stdlib;
@@ -14,13 +15,14 @@ fn usage() -> String {
         "usage: cargo xtask <task> [args]
 
 tasks:
-  externs --lean-src <lean4 checkout> [--lean-lib DIR] [--out FILE] [--check]
+{}{}  externs --lean-src <lean4 checkout> [--lean-lib DIR] [--out FILE] [--check]
       Regenerate crates/slean-frontend/EXTERNS.md: every C/C++ function Lean's Lean code
       relies on, with its owner track. --lean-lib defaults to the checkout's
       build/release/stage1/lib/lean.
-{}{}{}",
-        oracle::USAGE,
+{}{}",
+        lean_build::USAGE,
         stdlib::USAGE,
+        oracle::USAGE,
         ir::USAGE
     )
 }
@@ -33,9 +35,12 @@ fn main() {
             print!("{}", usage());
             Ok(())
         }
+        Some("lean-deps") => lean_build::deps(args),
+        Some("lean-build") => lean_build::build(args),
+        Some("stdlib") => stdlib::run(args),
+        Some("slean") => stdlib::build_slean(args),
         Some("externs") => externs::run(args),
         Some("oracle") => oracle::run(args),
-        Some("stdlib") => stdlib::run(args),
         Some("ir-tests") => ir::run(args),
         Some(task) => Err(format!("unknown task: {task}\n\n{}", usage())),
     };

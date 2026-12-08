@@ -12,3 +12,4 @@ object = { version = "0.37", default-features = false, features = ["read_core", 
 cpp_demangle = "0.4"
 slean-oracle = { path = "../crates/slean-oracle" }
 slean-ir = { path = "../crates/slean-ir" }
+serde_json = "1"
