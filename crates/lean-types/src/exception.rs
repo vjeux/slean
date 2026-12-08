@@ -72,14 +72,8 @@ impl ExceptionExt for Exception {
 
 impl ExceptionKind for kinds::Exception {
     fn is_interrupt(e: &Exception) -> bool {
-        // `.internal id _ => id == interruptExceptionId`: the id is a global registered at
-        // initialization, read through glue (frontend's `globals`, coming).
-        match Self::internal_id(e) {
-            Some(_) => {
-                todo!("Exception.isInterrupt: interruptExceptionId through lean_types::globals")
-            }
-            None => false,
-        }
+        // `.internal id _ => id == interruptExceptionId`.
+        Self::internal_id(e) == Some(crate::globals::interrupt_exception_id())
     }
 
     fn is_runtime(e: &Exception) -> bool {

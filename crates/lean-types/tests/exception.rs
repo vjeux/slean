@@ -17,6 +17,10 @@ pub extern "C" fn lean_io_eprintln(
     slean_rt::lean::lean_box(0)
 }
 
+/// `Lean.interruptExceptionId`, which Lean's initializer sets (not linked here): index 0, boxed.
+#[unsafe(no_mangle)]
+pub static l_Lean_interruptExceptionId: usize = 1;
+
 /// A name with these string components (its cached hash is not computed: only its shape is read).
 fn name(parts: &[&str]) -> Name {
     let mut n = Obj::boxed(0);
