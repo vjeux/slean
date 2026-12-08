@@ -6,6 +6,7 @@
 
 #![allow(clippy::missing_safety_doc)]
 
+pub mod data;
 pub mod name;
 pub mod selftest;
 pub mod std_data;
