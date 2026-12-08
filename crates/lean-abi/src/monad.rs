@@ -113,3 +113,12 @@ pub unsafe fn eio<T: Handle, E: Handle>(r: *mut lean_object) -> Result<T, E> {
         Err(unsafe { E::from_raw(v) })
     }
 }
+
+/// `r` as the `EST.Out` a compiled `EIO ε` function returns (owned): `ok [value]`, tag 0, or
+/// `error [error]`, tag 1. The inverse of [`eio`], for the export entries of ported functions.
+pub fn eio_out<T: Handle, E: Handle>(r: Result<T, E>) -> *mut lean_object {
+    match r {
+        Ok(v) => Obj::ctor(0, [crate::obj::into_obj(v)], 0).into_raw(),
+        Err(e) => Obj::ctor(1, [crate::obj::into_obj(e)], 0).into_raw(),
+    }
+}

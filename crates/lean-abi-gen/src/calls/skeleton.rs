@@ -26,7 +26,7 @@ pub struct Skeleton {
 
 /// A monad with a handle in `lean_abi::monad`: its Lean name, the handle's type, and the fields
 /// holding the arguments it stands for, in their order.
-const HANDLES: &[(&str, &str, &[&str])] = &[
+pub(crate) const HANDLES: &[(&str, &str, &[&str])] = &[
     ("Lean.Core.CoreM", "crate::monad::CoreM<'_>", &["ctx", "st"]),
     (
         "Lean.Meta.MetaM",
@@ -126,7 +126,7 @@ pub fn red_args(decls: &[Decl]) -> Vec<RedArg> {
 }
 
 /// The C type of an IR type, `None` for `Void` (never passed) or an unsupported one.
-fn c_type(t: &IrType) -> Option<&'static str> {
+pub(crate) fn c_type(t: &IrType) -> Option<&'static str> {
     Some(match t {
         IrType::Object | IrType::TObject | IrType::Tagged | IrType::Erased => {
             "*mut crate::lean_object"
@@ -153,7 +153,7 @@ fn agrees(rt: &RustTy, t: &IrType) -> bool {
 
 /// The Rust type for a value whose Lean type maps to `rt` and whose IR type is `t`: `rt` when
 /// they agree, else the IR's own (`crate::Obj` for an object, the scalar for a scalar).
-fn fit(rt: RustTy, t: &IrType) -> RustTy {
+pub(crate) fn fit(rt: RustTy, t: &IrType) -> RustTy {
     if agrees(&rt, t) {
         return rt;
     }
@@ -207,14 +207,14 @@ fn parent_name(n: &Name) -> Option<String> {
 }
 
 /// A parameter's name: its binder name before macro scopes, snake case.
-fn param_name(binder: &str) -> String {
+pub(crate) fn param_name(binder: &str) -> String {
     let base = binder.split("._@").next().unwrap_or(binder);
     let last = base.rsplit('.').next().unwrap_or(base);
     snake(if last.is_empty() { "x" } else { last })
 }
 
 /// The type parameters `T<i>` a Rust type mentions.
-fn params_of(rt: &RustTy, out: &mut std::collections::BTreeSet<u32>) {
+pub(crate) fn params_of(rt: &RustTy, out: &mut std::collections::BTreeSet<u32>) {
     match rt {
         RustTy::Param(i) => {
             out.insert(*i);
@@ -230,19 +230,55 @@ fn params_of(rt: &RustTy, out: &mut std::collections::BTreeSet<u32>) {
 }
 
 /// How the compiled function returns: an `EIO ε α` result, a `BaseIO α` value, or a plain value.
-enum Ret {
+pub(crate) enum Ret {
     Eio { value: RustTy, error: RustTy },
     Plain(RustTy),
 }
 
+/// How the compiled function `d` with signature `sig` returns.
+pub(crate) fn ret_of(tdb: &TypeDb, st: &Local, sig: &Signature, d: &Decl) -> Ret {
+    let arity = d.params().len() as u32;
+    let rty = d.result_type();
+    match spine(tdb, st, sig.result) {
+        (Some(h), args) if h == "EST.Out" && args.len() == 3 && !rty.is_scalar() => Ret::Eio {
+            value: tdb.rust_type_in(st, args[2], arity, arity),
+            error: tdb.rust_type_in(st, args[0], arity, arity),
+        },
+        (Some(h), args) if h == "ST.Out" && args.len() == 2 => {
+            Ret::Plain(fit(tdb.rust_type_in(st, args[1], arity, arity), rty))
+        }
+        _ => Ret::Plain(fit(tdb.rust_type_in(st, sig.result, arity, arity), rty)),
+    }
+}
+
+/// The monad handle of a function's trailing parameters, if its monad has one and the IR takes
+/// exactly the handle's arguments.
+pub(crate) fn handle_of(
+    tdb: &TypeDb,
+    sig: &Signature,
+    d: &Decl,
+) -> Option<&'static (&'static str, &'static str, &'static [&'static str])> {
+    let monad = sig.monad.map(|m| tdb.name(m));
+    HANDLES.iter().find(|(m, _, fields)| {
+        monad.as_deref() == Some(*m)
+            && sig
+                .params
+                .iter()
+                .zip(d.params())
+                .filter(|(p, q)| p.from_monad && q.ty != IrType::Void)
+                .count()
+                == fields.len()
+    })
+}
+
 /// A type's spelling in a signature: scalars by value, handles with their scalar arguments boxed
 /// (the views' convention).
-fn spell(rt: &RustTy) -> String {
+pub(crate) fn spell(rt: &RustTy) -> String {
     crate::views::render_field(rt, &[])
 }
 
 /// Rust code turning the owned C-ABI value `x` into a value of `rt`.
-fn decode(rt: &RustTy, x: &str) -> String {
+pub(crate) fn decode(rt: &RustTy, x: &str) -> String {
     match rt {
         RustTy::Bool => format!("{x} != 0"),
         RustTy::Scalar(_) | RustTy::Char | RustTy::Enum { .. } | RustTy::Erased => rt.from_abi(x),
@@ -254,7 +290,7 @@ fn decode(rt: &RustTy, x: &str) -> String {
 }
 
 /// The head constant name and arguments of a type.
-fn spine(
+pub(crate) fn spine(
     tdb: &TypeDb,
     st: &Local,
     mut e: slean_term::ExprId,
@@ -363,17 +399,7 @@ fn function(
         },
         _ => (env.export_name(d.name()).unwrap_or_else(|| env.symbol_stem(d.name())), false),
     };
-    let monad = sig.monad.map(|m| tdb.name(m));
-    let handle = HANDLES.iter().find(|(m, _, fields)| {
-        monad.as_deref() == Some(*m)
-            && sig
-                .params
-                .iter()
-                .zip(d.params())
-                .filter(|(p, q)| p.from_monad && q.ty != IrType::Void)
-                .count()
-                == fields.len()
-    });
+    let handle = handle_of(tdb, sig, d);
     let mut rust_params: Vec<String> = Vec::new();
     let mut c_params: Vec<String> = Vec::new();
     let mut c_args: Vec<String> = Vec::new();
@@ -434,16 +460,7 @@ fn function(
     }
     let rty = d.result_type();
     let c_ret = c_type(rty).ok_or_else(|| format!("IR result type {rty:?}"))?;
-    let ret = match spine(tdb, st, sig.result) {
-        (Some(h), args) if h == "EST.Out" && args.len() == 3 && !rty.is_scalar() => Ret::Eio {
-            value: tdb.rust_type_in(st, args[2], arity, arity),
-            error: tdb.rust_type_in(st, args[0], arity, arity),
-        },
-        (Some(h), args) if h == "ST.Out" && args.len() == 2 => {
-            Ret::Plain(fit(tdb.rust_type_in(st, args[1], arity, arity), rty))
-        }
-        _ => Ret::Plain(fit(tdb.rust_type_in(st, sig.result, arity, arity), rty)),
-    };
+    let ret = ret_of(tdb, st, sig, d);
     let (ret_ty, decode) = match &ret {
         Ret::Plain(rt) if *rt == RustTy::Erased => ("()".to_string(), "let _ = r;".to_string()),
         Ret::Plain(rt) => {
