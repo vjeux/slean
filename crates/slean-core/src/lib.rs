@@ -21,22 +21,5 @@ pub use slean_rt::lean::lean_object;
 /// A Lean object pointer.
 pub type Obj = *mut lean_object;
 
-// The monad runtime every port builds on (PORT-DESIGN.md, "Hand-written once"; elaborator
-// core): `CoreM` (`src/Lean/CoreM.lean`), exceptions (`src/Lean/Exception.lean`), messages and
-// the `m!` macro (`src/Lean/Message.lean`), traces (`src/Lean/Util/Trace.lean`) and calls
-// between Rust and Lean closures. A monadic Lean function becomes a Rust function taking the
-// monad's handle (`CoreM`, and `MetaM` in slean-meta), copyable and borrowing the context
-// objects and state references compiled code passes, and returning `Result<T, Exception>`. A
-// handle never keeps a state reference's contents across a call into Lean code, which may
-// replace them.
-pub mod closure;
-pub mod core_m;
-pub mod exception;
-pub mod message;
+// The monad runtime every port builds on (elaborator core; SAFETY.md, spec 021): see [`rt`].
 pub mod rt;
-pub mod trace;
-pub mod views;
-
-pub use core_m::{CoreM, CoreResult};
-pub use exception::Exception;
-pub use message::{MessageData, ToMessageData};

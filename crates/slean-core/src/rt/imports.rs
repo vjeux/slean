@@ -28,28 +28,9 @@ pub fn core_check_max_heartbeats_core(
         .map(drop)
 }
 
-/// `Lean.replaceRef ref oldRef` (Init/Prelude.lean): `ref` when it has a position
-/// (`ref.getPos?`), else `oldRef`.
+/// `Lean.replaceRef ref oldRef`: `ref` when it has a position, else `oldRef`.
 pub fn replace_ref(r: &Syntax, old: &Syntax) -> Syntax {
-    match head_info(r) {
-        Some(info) if !matches!(info.view(), SourceInfoView::None) => r.clone(),
-        _ => old.clone(),
-    }
-}
-
-/// `Syntax.getHeadInfo? stx` (Init/Prelude.lean): the left-most leaf's source info.
-fn head_info(stx: &Syntax) -> Option<&SourceInfo> {
-    match stx.view() {
-        SyntaxView::Atom { info, .. } | SyntaxView::Ident { info, .. } => Some(info),
-        SyntaxView::Node { info, args, .. } => {
-            if matches!(info.view(), SourceInfoView::None) {
-                args.iter().find_map(head_info)
-            } else {
-                Some(info)
-            }
-        }
-        _ => None,
-    }
+    lean_calls::init::prelude::replace_ref(r, old)
 }
 
 /// `IO.getNumHeartbeats`.
@@ -70,12 +51,27 @@ pub fn mono_nanos_now() -> u64 {
 
 /// `Lean.maxRecDepthErrorMessage`.
 pub fn max_rec_depth_error_message() -> LString {
-    todo!("global!: Lean.maxRecDepthErrorMessage")
+    lean_calls::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE
+        .get()
+        .clone()
 }
 
 /// `Lean.maxRecDepth`'s name and default.
 pub fn max_rec_depth_option() -> (Name, usize) {
-    todo!("global!: Lean.maxRecDepth")
+    nat_option(lean_calls::lean::util::rec_depth::MAX_REC_DEPTH.get())
+}
+
+/// A `Lean.Option Nat`'s name and default.
+pub fn nat_option(o: &lean_types::lean::data::options::Option<Nat>) -> (Name, usize) {
+    (
+        o.name().clone(),
+        o.def_value().to_small().unwrap_or(usize::MAX),
+    )
+}
+
+/// A `Lean.Option Bool`'s name and default (`defValue` is boxed: `Lean.Option` is polymorphic).
+pub fn bool_option(o: &lean_types::lean::data::options::Option<Boxed<bool>>) -> (Name, bool) {
+    (o.name().clone(), o.def_value().get())
 }
 
 /// `Lean.Options.getBool opts name default`.
@@ -117,17 +113,21 @@ pub fn kernel_enable_diag(env: Environment, flag: bool) -> Environment {
 
 /// `(default : Core.Cache)`.
 pub fn core_cache_default() -> CoreCache {
-    todo!("global!: Lean.Core.instInhabitedCache")
+    lean_calls::lean::core_m::INST_INHABITED_CACHE_DEFAULT
+        .get()
+        .clone()
 }
 
 /// `(default : MetavarContext)`.
 pub fn metavar_context_default() -> MetavarContext {
-    todo!("global!: Lean.instInhabitedMetavarContext")
+    // `Inhabited` has one field, so the instance is represented by its `default`.
+    let inst = lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT.get();
+    MetavarContext::cast_ref(inst.as_obj()).clone()
 }
 
 /// `Lean.LocalContext.empty`.
 pub fn local_context_empty() -> LocalContext {
-    todo!("global!: Lean.LocalContext.empty")
+    lean_calls::lean::local_context::EMPTY.get().clone()
 }
 
 /// `Lean.stringToMessageData s`.
@@ -209,10 +209,15 @@ pub fn persistent_array_to_array<T: Value>(a: &PersistentArray<T>) -> LArray<T> 
 
 /// `Lean.PersistentArray.empty`.
 pub fn persistent_array_empty<T: Value>() -> PersistentArray<T> {
-    todo!("global!: Lean.PersistentArray.empty")
+    lc::data::persistent_array::empty()
 }
 
 /// `Lean.MessageData.ofFormat f`.
 pub fn message_data_of_format(f: Format) -> MessageData {
     lc::message::of_format(f)
+}
+
+/// `Lean.Environment.setRecordingDeps env recording`.
+pub fn environment_set_recording_deps(env: Environment, recording: bool) -> Environment {
+    lc::environment::set_recording_deps(env, recording)
 }

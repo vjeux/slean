@@ -1,0 +1,8 @@
+# Ported Lean declarations and their Rust functions (paths from this crate's root).
+# `cargo xtask abi-gen --exports --lean-build <dir>` generates src/gen/exports.rs from this list.
+Lean.Meta.synthInstanceCore? = synth_instance::exports::synth_instance_core_q
+Lean.Meta.synthInstance? = synth_instance::exports::synth_instance_q
+Lean.Meta.trySynthInstance = synth_instance::exports::try_synth_instance
+Lean.Meta.synthInstance = synth_instance::exports::synth_instance
+Lean.Meta.throwFailedToSynthesize = synth_instance::exports::throw_failed_to_synthesize
+_private.Lean.Meta.SynthInstance.0.Lean.Meta.synthPendingImp = synth_instance::exports::synth_pending_imp

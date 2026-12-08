@@ -43,8 +43,10 @@ impl<'a> TraceM<'a> for CoreM<'a> {
     }
     /// `addMessageContextPartial`: the environment and options, empty contexts.
     fn add_message_context(&mut self, msg: MessageData) -> CoreResult<MessageData> {
+        // `(← getEnv).setRecordingDeps false`: rendering a message is not a dependency.
+        let env = lean::environment_set_recording_deps(self.env(), false);
         Ok(with_context(
-            self.env(),
+            env,
             lean::metavar_context_default(),
             lean::local_context_empty(),
             self.options().clone(),
@@ -267,9 +269,11 @@ impl<'a> TraceM<'a> for lean_types::monad::MetaM<'a> {
     }
     /// `addMessageContextFull`: environment, metavariable context, local context, options.
     fn add_message_context(&mut self, msg: MessageData) -> CoreResult<MessageData> {
+        // `(← getEnv).setRecordingDeps false`: rendering a message is not a dependency.
+        let env = lean::environment_set_recording_deps(self.inner().env(), false);
         let mctx = self.with_state(|s| s.mctx().clone());
         Ok(with_context(
-            self.inner().env(),
+            env,
             mctx,
             self.ctx().lctx().clone(),
             self.inner().options().clone(),

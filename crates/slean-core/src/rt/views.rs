@@ -119,11 +119,13 @@ pub trait LevelExt {
 }
 
 impl LevelExt for Level {
+    // Through Lean's compiled accessors: `Level.zero` is `lean_box(0)`, which lean-types'
+    // `data()` does not handle (reported to frontend).
     fn has_mvar(&self) -> bool {
-        (self.data() >> 32) & 1 == 1
+        lean_calls::lean::level::level_has_m_var(self)
     }
     fn has_param(&self) -> bool {
-        (self.data() >> 33) & 1 == 1
+        lean_calls::lean::level::level_has_param(self)
     }
 }
 

@@ -1,121 +1,73 @@
-//! `TermElabM`'s runtime operations (Lean/Elab/Term/TermElabM.lean), on lean_abi's handle
-//! (PORT-DESIGN.md §4): the term context and state, lifting `MetaM` context changes, and
-//! save/restore through Lean's code until `Term.SavedState.restore` is ported.
+//! `TermElabM`'s runtime operations (`src/Lean/Elab/Term/TermElabM.lean`) on lean-types'
+//! `TermM` handle, a `ReaderT Term.Context (StateRefT Term.State MetaM)` layer (spec 021):
+//! the term context and state, lifting `MetaM` context changes, and save/restore through Lean's
+//! code until `Term.SavedState.restore` is ported.
 
-use crate::basic::MetaM;
-use lean_abi::lean::elab::term::term_elab_m::{
-    Context as TermContext, TermSavedState as SavedState, TermState,
-};
-use lean_abi::lean::expr::MVarId;
-use lean_abi::{Handle, List};
-use slean_rt::lean::*;
+use crate::imports::{self as lean, MetaContext, MetaResult, TermSavedState};
+use lean_types::lean::elab::term::term_elab_m::{Context as TermContext, TermState};
+use lean_types::monad::MetaM;
+use slean_core::rt::views::*;
 
-pub use lean_abi::monad::{TermM, TermResult};
+pub use lean_types::monad::TermM;
 
-unsafe extern "C" {
-    fn l_Lean_Elab_Term_saveState(
-        a: *mut lean_object,
-        b: *mut lean_object,
-        c: *mut lean_object,
-        d: *mut lean_object,
-        e: *mut lean_object,
-        f: *mut lean_object,
-    ) -> *mut lean_object;
-    fn l_Lean_Elab_Term_SavedState_restore(
-        s: *mut lean_object,
-        restore_info: u8,
-        a: *mut lean_object,
-        b: *mut lean_object,
-        c: *mut lean_object,
-        d: *mut lean_object,
-        e: *mut lean_object,
-        f: *mut lean_object,
-    ) -> *mut lean_object;
-}
+/// The result of a `TermElabM` computation.
+pub type TermResult<T> = MetaResult<T>;
 
 /// `TermElabM`'s runtime operations.
-pub trait TermOps<'a>: Copy {
-    /// The handle.
-    fn h(&self) -> TermM<'a>;
-
-    fn context(&self) -> &'a TermContext {
-        self.h().ctx
-    }
-
-    /// The state (a new reference: never kept across a call into Lean code).
-    fn state(&self) -> TermState {
-        unsafe { TermState::from_raw(lean_st_ref_get(self.h().st.as_raw())) }
-    }
-
-    /// `modify f` on the state: `f` must not call into Lean code.
-    fn modify(&self, f: impl FnOnce(TermState) -> TermState) {
-        unsafe {
-            let s = TermState::from_raw(lean_st_ref_take(self.h().st.as_raw()));
-            lean_dec(lean_st_ref_put(self.h().st.as_raw(), f(s).into_raw()));
-        }
-    }
-
-    /// Runs `f` with the term context `ctx`.
-    fn with_context<T>(
-        &self,
-        ctx: &TermContext,
-        f: impl FnOnce(TermM<'_>) -> TermResult<T>,
-    ) -> TermResult<T> {
-        f(TermM { ctx, ..self.h() })
-    }
-
-    /// Runs `f` on the `MetaM` handle `meta` (a `MetaM` context change lifted to `TermElabM`).
-    fn with_meta<T>(
-        &self,
-        meta: MetaM<'_>,
-        f: impl FnOnce(TermM<'_>) -> TermResult<T>,
-    ) -> TermResult<T> {
-        f(TermM { meta, ..self.h() })
-    }
-
+pub trait TermOps<'a> {
+    /// The term context, borrowed for the handle's lifetime.
+    fn context(&self) -> &'a TermContext;
+    /// The `MetaM` layer.
+    fn meta(&self) -> &MetaM<'a>;
+    fn meta_mut(&mut self) -> &mut MetaM<'a>;
+    /// Runs `f` with the term context `ctx` (`withReader`).
+    fn with_term_ctx<R>(&mut self, ctx: &TermContext, f: impl FnOnce(&mut TermM<'_>) -> R) -> R;
+    /// A `MetaM` context change seen from `TermElabM` (`mapMetaM`, e.g. `withLCtx` or
+    /// `withReducible`): `f` runs with the `MetaM` context replaced by `ctx`, the term context
+    /// and every state cell unchanged.
+    fn with_meta_ctx<R>(&mut self, ctx: &MetaContext, f: impl FnOnce(&mut TermM<'_>) -> R) -> R;
     /// `withoutErrToSorry x`.
-    fn without_err_to_sorry<T>(&self, f: impl FnOnce(TermM<'_>) -> TermResult<T>) -> TermResult<T> {
-        let ctx = self.context().clone().with_err_to_sorry(false);
-        self.with_context(&ctx, f)
-    }
-
+    fn without_err_to_sorry<R>(&mut self, f: impl FnOnce(&mut TermM<'_>) -> R) -> R;
     /// `(← get).pendingMVars`.
-    fn pending_mvars(&self) -> List<MVarId> {
-        self.state().pending_m_vars().clone()
-    }
-
+    fn pending_mvars(&self) -> List<MVarId>;
     /// `modify fun s => { s with pendingMVars }`.
-    fn set_pending_mvars(&self, v: List<MVarId>) {
-        self.modify(|s| s.with_pending_m_vars(v));
-    }
-
+    fn set_pending_mvars(&mut self, v: List<MVarId>);
     /// `Term.saveState`.
-    fn save_state(&self) -> TermResult<SavedState> {
-        let [a, b, c, d, e, f] = self.h().abi_args();
-        unsafe { lean_abi::monad::eio(l_Lean_Elab_Term_saveState(a, b, c, d, e, f)) }
-    }
-
+    fn save_state(&mut self) -> TermResult<TermSavedState>;
     /// `s.restore restoreInfo` (`Term.SavedState.restore`).
-    fn restore(&self, s: &SavedState, restore_info: bool) -> TermResult<()> {
-        let [a, b, c, d, e, f] = self.h().abi_args();
-        let r: TermResult<lean_abi::Obj> = unsafe {
-            lean_abi::monad::eio(l_Lean_Elab_Term_SavedState_restore(
-                s.clone().into_raw(),
-                restore_info as u8,
-                a,
-                b,
-                c,
-                d,
-                e,
-                f,
-            ))
-        };
-        r.map(drop)
-    }
+    fn restore(&mut self, s: &TermSavedState, restore_info: bool) -> TermResult<()>;
 }
 
 impl<'a> TermOps<'a> for TermM<'a> {
-    fn h(&self) -> TermM<'a> {
-        *self
+    fn context(&self) -> &'a TermContext {
+        self.ctx()
+    }
+    fn meta(&self) -> &MetaM<'a> {
+        self.inner()
+    }
+    fn meta_mut(&mut self) -> &mut MetaM<'a> {
+        self.inner_mut()
+    }
+    fn with_term_ctx<R>(&mut self, ctx: &TermContext, f: impl FnOnce(&mut TermM<'_>) -> R) -> R {
+        self.with_ctx(ctx, f)
+    }
+    fn with_meta_ctx<R>(&mut self, ctx: &MetaContext, f: impl FnOnce(&mut TermM<'_>) -> R) -> R {
+        self.with_inner(|m| m.rebind(ctx), f)
+    }
+    fn without_err_to_sorry<R>(&mut self, f: impl FnOnce(&mut TermM<'_>) -> R) -> R {
+        let ctx = self.ctx().clone().with_err_to_sorry(false);
+        self.with_ctx(&ctx, f)
+    }
+    fn pending_mvars(&self) -> List<MVarId> {
+        self.with_state(|s: &TermState| s.pending_m_vars().clone())
+    }
+    fn set_pending_mvars(&mut self, v: List<MVarId>) {
+        self.state().update(|s| s.with_pending_m_vars(v));
+    }
+    fn save_state(&mut self) -> TermResult<TermSavedState> {
+        lean::term_save_state(self)
+    }
+    fn restore(&mut self, s: &TermSavedState, restore_info: bool) -> TermResult<()> {
+        lean::term_saved_state_restore(self, s.clone(), restore_info)
     }
 }

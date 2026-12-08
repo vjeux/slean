@@ -1,4 +1,4 @@
-**ID**: `021-monad-runtime` · **Created**: 2026-12-08 · **Status**: Draft · **Decider**: vjeux · **Owner**: elaborator core · **Builds on**: spec 002, spec 003
+**ID**: `021-monad-runtime` · **Created**: 2026-12-08 · **Status**: Active · **Decider**: vjeux · **Owner**: elaborator core · **Builds on**: spec 002, spec 003
 
 # The monad runtime
 
@@ -23,7 +23,7 @@ Ported code runs in Lean's monads (`CoreM`, `MetaM`, `TermElabM`, `TacticM`) thr
 - **FR6 — Save and restore per layer.** `saveState` and `SavedState.restore` MUST have Lean's semantics at each layer: `Core` (environment, messages, info state kept or restored as Lean does), `Meta` (caches kept, the type class cache rolled back with the environment), `Term` (`restoreInfo`), `Tactic` (goals).
 - **FR7 — Calls pass the world.** Applying a Lean closure that is a monadic action MUST pass its arguments, the handle's context arguments in compiled order, and the world token.
 - **FR8 — Re-entrant closures.** A Rust closure given to Lean MUST be `Fn + 'static`, capture no handle, and get a handle built from the arguments Lean applies it to (spec 003 FR7).
-- **FR9 — `m!` and traces as Lean builds them.** `m!` MUST compose `MessageData` exactly as Lean's `m!` (left-associative, string literals as text chunks); `withTraceNode` MUST follow Lean's semantics (the `hasTrace` fast path, profiler thresholds, restoring traces when disabled, the node added under `withRef`).
+- **FR9 — `m!` and traces as Lean builds them.** `m!` MUST compose `MessageData` exactly as Lean's `m!` (left-associative, string literals as text chunks, empty ones skipped); `withTraceNode` MUST follow Lean's semantics (the `hasTrace` fast path, profiler thresholds, restoring traces when disabled, the node added under `withRef`); `addMessageContext` MUST capture the environment with dependency recording off (`(← getEnv).setRecordingDeps false`, as `addMessageContextFull`/`addMessageContextPartial` do), so a trace taken during a recording query holds the same environment as Lean's.
 - **FR10 — Heartbeats at the boundary.** Heartbeats MUST follow spec 001 FR5 (DEC-4). A result crossing the boundary reuses the incoming `EST.Out` cell when it is exclusive, as compiled Lean's reset/reuse does, and a constant that Rust code builds once (a trace class's or an option's name) is built outside the heartbeat budget (`lean_obj::LeanLazy`), as Lean builds its closed terms at initialization.
 
 ## Verification plan
@@ -37,8 +37,8 @@ Ported code runs in Lean's monads (`CoreM`, `MetaM`, `TermElabM`, `TacticM`) thr
 | FR5 | `runtime_exceptions_are_recognized`; `try_catch_lets_runtime_exceptions_through`; `oracle slean-tests` (tests/lean/tactic/catch_flavours.lean); `xtask lint-exceptions`; `lint_exceptions_recognizes_error_matches` | unit, integration, CI |
 | FR6 | `oracle slean-tests` (tests/lean/tactic/fallback.lean, recovery.lean); `oracle lean-tests` (tc_cache_check_hits_stale) | integration |
 | FR7 | `closure_call_passes_the_world` | unit |
-| FR8 | `closure_reentrant_application`; `ci check` (the `Fn + 'static` bound) | unit, CI |
-| FR9 | `oracle tc-unifier-traces`; `oracle slean-tests` (tests/lean/tactic/messages_and_traces.lean) | integration |
+| FR8 | `closure_reentrant_application`; `ci check` (the Fn + 'static bound on Closure::from_fn) | unit, CI |
+| FR9 | `oracle tc-unifier-traces`; `oracle slean-tests` (tests/lean/tactic/messages_and_traces.lean); `oracle lean-tests --rust-check Lean.Meta.SynthInstance` (tests/elab/366.lean and 815b.lean trace during recording queries) | integration |
 | FR10 | `est_out_reuses_the_decoded_cell`; `lean_lazy_is_heartbeat_neutral` | unit |
 
 ## Decision log

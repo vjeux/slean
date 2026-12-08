@@ -1,133 +1,33 @@
-//! `MetaM` (Lean v4.36.0's `src/Lean/Meta/Basic.lean`): `ReaderT Meta.Context (StateRefT
-//! Meta.State CoreM)`. The handle borrows the context and the state reference compiled code
-//! passes, over the `CoreM` handle; functions return [`MetaResult`]. This file is the runtime
-//! part (contexts, state, save/restore, scoped changes, the local-instance telescopes): what
-//! every `MetaM` port builds on.
+//! `MetaM` (`src/Lean/Meta/Basic.lean`): the runtime operations of lean-types' `MetaM` handle, a
+//! `ReaderT Meta.Context (StateRefT Meta.State CoreM)` layer (spec 021), and Lean.Meta.Basic's
+//! local-context combinators: telescopes, local instances and `isClass?`. Handles are passed
+//! `&mut`; a context change runs its body on a reborrowed handle; state changes go through a
+//! guard. No `unsafe`: calls into compiled Lean go through [`crate::imports`].
 
-use slean_core::core_m::{CoreM, CoreOps, CoreResult, result_of};
+use crate::imports::{self as lean, MetaConfig, MetaContext, MetaResult, MetaSavedState};
+use lean_obj::except::try_catch;
+use lean_obj::monad::MonadHandle;
+use lean_types::lean::data::l_option::LOptionView as LeanLOptionView;
+use slean_core::rt::core_m::{CoreM, CoreOps};
+use slean_core::rt::views::*;
 
-use slean_core::views::{
-    Array, BinderInfo, Environment, Expr, ExprExt, ExprView, FVarId, Handle, Level, MVarId, Name,
-    O, Obj, Options, PersistentArray, PersistentArrayExt, borrow, nat, nat_value, own,
-};
-use slean_rt::lean::*;
+pub use lean_types::init::meta_types::TransparencyMode;
+pub use lean_types::lean::meta::basic::State as MetaState;
+pub use lean_types::monad::MetaM;
 
-pub use lean_abi::lean::local_context::{LocalContext, LocalDecl, LocalDeclView};
-pub use lean_abi::lean::meta::basic::{Context as MetaContext, SavedState, State as MetaState};
-pub use lean_abi::lean::metavar_context::{LocalInstance, MetavarContext, MetavarDecl};
-
-/// The result of a `MetaM` computation.
-pub type MetaResult<T = Obj> = CoreResult<T>;
-
-pub use lean_abi::monad::MetaM;
-
-/// The handle on compiled code's implicit arguments, borrowed from the slots holding them.
-///
-/// # Safety
-/// The four objects are a live `Meta.Context`, `Meta.State` reference, `Core.Context` and
-/// `Core.State` reference for the handle's uses.
-pub unsafe fn meta_m<'a>(ctx: &'a O, st: &'a O, cctx: &'a O, cst: &'a O) -> MetaM<'a> {
-    unsafe {
-        MetaM {
-            ctx: borrow(ctx),
-            st: borrow(st),
-            core: CoreM {
-                ctx: borrow(cctx),
-                st: borrow(cst),
-            },
-        }
-    }
+/// `LOption α`: `none`, `undef`, or `some a`.
+pub enum LOption<T> {
+    None,
+    Undef,
+    Some(T),
 }
 
-unsafe extern "C" {
-    fn lean_whnf(e: O, ctx: O, st: O, cctx: O, cst: O) -> O;
-    fn lean_infer_type(e: O, ctx: O, st: O, cctx: O, cst: O) -> O;
-    fn l_Lean_Meta_whnfR(e: O, ctx: O, st: O, cctx: O, cst: O) -> O;
-    fn l_Lean_Meta_whnfD(e: O, ctx: O, st: O, cctx: O, cst: O) -> O;
-    fn l_Lean_Meta_isExprDefEq(a: O, b: O, ctx: O, st: O, cctx: O, cst: O) -> O;
-    fn l_Lean_Meta_mkFreshLevelMVar(ctx: O, st: O, cctx: O, cst: O) -> O;
-    fn l_Lean_Meta_saveState(ctx: O, st: O, cctx: O, cst: O) -> O;
-    fn l_Lean_Meta_SavedState_restore(s: O, ctx: O, st: O, cctx: O, cst: O) -> O;
-    fn l_Lean_FVarId_getDecl(id: O, ctx: O, st: O, cctx: O, cst: O) -> O;
-    fn l_Lean_MVarId_getDecl___boxed(id: O, ctx: O, st: O, cctx: O, cst: O, w: O) -> O;
-    fn l_Lean_instantiateMVarsCore(mctx: O, e: O) -> O;
-    fn l_Lean_MetavarContext_getExprAssignmentCore_x3f(mctx: O, id: O) -> O;
-    fn l_Lean_MetavarContext_incDepth(mctx: O, allow: u8) -> O;
-    fn l_Lean_LocalDecl_isImplementationDetail(d: O) -> u8;
-    fn l_Lean_LocalContext_mkLocalDecl(lctx: O, id: O, n: O, t: O, bi: u8, kind: u8) -> O;
-    fn l_Lean_LocalContext_mkLetDecl(lctx: O, id: O, n: O, t: O, v: O, nondep: u8, kind: u8) -> O;
-    fn l_Lean_LocalContext_addDecl(lctx: O, decl: O) -> O;
-    fn l_Lean_isClass(env: O, n: O) -> u8;
-    fn l_Lean_Name_num___override(p: O, i: O) -> O;
-    fn l_Lean_Meta_ConfigWithKey_setTransparency(mode: u8, cfg: O) -> O;
-    fn l_Lean_Meta_Context_config(ctx: O) -> O;
-    fn lean_expr_instantiate_rev_range(e: O, begin: O, end: O, subst: O) -> O;
-    fn l_Lean_Expr_cleanupAnnotations(e: O) -> O;
-}
-
-/// What the runtime reads from a `Meta.Context` beyond its fields.
-pub trait MetaContextExt {
-    /// `(← getConfig).transparency`.
-    fn transparency(&self) -> u8;
-    /// `{ ctx with keyedConfig := ctx.keyedConfig.setTransparency mode }`.
-    fn set_transparency(self, mode: u8) -> MetaContext;
-}
-
-impl MetaContextExt for MetaContext {
-    fn transparency(&self) -> u8 {
-        unsafe {
-            let c: Obj = own(l_Lean_Meta_Context_config(self.as_raw()));
-            lean_ctor_get_uint8(c.as_raw(), 9)
-        }
-    }
-    fn set_transparency(self, mode: u8) -> MetaContext {
-        let k = unsafe {
-            own(l_Lean_Meta_ConfigWithKey_setTransparency(
-                mode,
-                self.keyed_config().clone().into_raw(),
-            ))
-        };
-        self.with_keyed_config(k)
-    }
-}
-
-/// What the runtime adds to `MetavarContext`.
-pub trait MetavarContextExt {
-    fn depth_(&self) -> usize;
-    /// `mctx.getExprAssignmentCore? id`.
-    fn get_expr_assignment(&self, id: &MVarId) -> Option<Expr>;
-    /// `mctx.incDepth allowLevelAssignments`.
-    fn inc_depth(self, allow_level_assignments: bool) -> MetavarContext;
-}
-
-impl MetavarContextExt for MetavarContext {
-    fn depth_(&self) -> usize {
-        nat_value(self.depth())
-    }
-    fn get_expr_assignment(&self, id: &MVarId) -> Option<Expr> {
-        let r: lean_abi::Option<Expr> = unsafe {
-            own(l_Lean_MetavarContext_getExprAssignmentCore_x3f(
-                self.as_raw(),
-                id.as_raw(),
-            ))
-        };
-        r.get().cloned()
-    }
-    fn inc_depth(self, allow_level_assignments: bool) -> MetavarContext {
-        unsafe {
-            own(l_Lean_MetavarContext_incDepth(
-                self.into_raw(),
-                allow_level_assignments as u8,
-            ))
-        }
-    }
-}
-
-/// What the runtime adds to `LocalDecl`.
+/// What the runtime reads from a `LocalDecl`.
 pub trait LocalDeclExt {
     fn type_(&self) -> &Expr;
     /// `decl.binderInfo` (`default` for a let).
     fn binder_info(&self) -> BinderInfo;
+    fn fvar_id(&self) -> &FVarId;
     fn is_implementation_detail(&self) -> bool;
 }
 
@@ -135,393 +35,431 @@ impl LocalDeclExt for LocalDecl {
     fn type_(&self) -> &Expr {
         match self.view() {
             LocalDeclView::Cdecl { r#type, .. } | LocalDeclView::Ldecl { r#type, .. } => r#type,
+            _ => unreachable!("LocalDecl: cdecl or ldecl"),
         }
     }
     fn binder_info(&self) -> BinderInfo {
         match self.view() {
             LocalDeclView::Cdecl { bi, .. } => bi,
             LocalDeclView::Ldecl { .. } => BinderInfo::Default,
+            _ => unreachable!("LocalDecl: cdecl or ldecl"),
+        }
+    }
+    fn fvar_id(&self) -> &FVarId {
+        match self.view() {
+            LocalDeclView::Cdecl { fvar_id, .. } | LocalDeclView::Ldecl { fvar_id, .. } => fvar_id,
+            _ => unreachable!("LocalDecl: cdecl or ldecl"),
         }
     }
     fn is_implementation_detail(&self) -> bool {
-        unsafe { l_Lean_LocalDecl_isImplementationDetail(self.as_raw()) != 0 }
+        lean::local_decl_is_implementation_detail(self)
     }
 }
 
-/// `lctx.mkLocalDecl fvarId userName type bi`.
-pub fn mk_local_decl(
-    lctx: LocalContext,
-    fvar_id: FVarId,
-    user_name: Name,
-    ty: Expr,
-    bi: BinderInfo,
-) -> LocalContext {
-    unsafe {
-        own(l_Lean_LocalContext_mkLocalDecl(
-            lctx.into_raw(),
-            fvar_id.into_raw(),
-            user_name.into_raw(),
-            ty.into_raw(),
-            bi as u8,
-            0,
-        ))
-    }
-}
+/// `TransparencyMode.reducible`.
+pub const TRANSPARENCY_REDUCIBLE: TransparencyMode = TransparencyMode::Reducible;
 
-/// `MetaM`'s runtime operations, on lean_abi's handle (PORT-DESIGN.md §4).
-pub trait MetaOps<'a>: Copy {
-    /// The handle.
-    fn h(&self) -> MetaM<'a>;
-
-    /// Calls a compiled `MetaM` function, `f(ctx, st, cctx, cst)` with all four borrowed.
-    fn run(&self, f: impl FnOnce(O, O, O, O) -> O) -> MetaResult {
-        let [c, s, cc, cs] = self.h().abi_args();
-        result_of(unsafe { own(f(c, s, cc, cs)) })
-    }
-
-    /// Calls a compiled `MetaM` function returning a `T`.
-    fn run_as<T: Handle>(&self, f: impl FnOnce(O, O, O, O) -> O) -> MetaResult<T> {
-        self.run(f).map(|v| unsafe { own(v.into_raw()) })
-    }
-
-    /// Calls a compiled `MetaM` function that takes its context owned (`@[extern]`).
-    fn run_owned<T: Handle>(&self, f: impl FnOnce(O, O, O, O) -> O) -> MetaResult<T> {
-        unsafe {
-            for o in self.h().abi_args() {
-                lean_inc(o);
-            }
-        }
-        self.run_as(f)
-    }
-
-    /// The four context objects, each with a new reference (for a `___boxed` call).
-    fn owned_ctx(&self) -> [O; 4] {
-        let c = self.h().abi_args();
-        for o in c {
-            unsafe { lean_inc(o) };
-        }
-        c
-    }
-
-    /// Calls a compiled `MetaM` function's `___boxed` form (everything owned, then the world).
-    fn run_boxed(&self, f: impl FnOnce([O; 4]) -> O) -> MetaResult {
-        result_of(unsafe { own(f(self.owned_ctx())) })
-    }
-
-    /// Calls a compiled `MetaM Bool` function.
-    fn run_bool(&self, f: impl FnOnce(O, O, O, O) -> O) -> MetaResult<bool> {
-        self.run(f).map(|v| v.unbox() != 0)
-    }
-
-    fn context(&self) -> &'a MetaContext {
-        self.h().ctx
-    }
-
-    /// The state (a new reference: never kept across a call into Lean code).
-    fn state(&self) -> MetaState {
-        unsafe { own(lean_st_ref_get(self.h().st.as_raw())) }
-    }
-
-    /// `modify f` on the state.
-    fn modify(&self, f: impl FnOnce(MetaState) -> MetaState) {
-        unsafe {
-            let s: MetaState = own(lean_st_ref_take(self.h().st.as_raw()));
-            lean_dec(lean_st_ref_put(self.h().st.as_raw(), f(s).into_raw()));
-        }
-    }
-
-    fn env(&self) -> Environment {
-        self.h().core.env()
-    }
-    fn options(&self) -> &'a Options {
-        self.h().core.options()
-    }
-    fn lctx(&self) -> &'a LocalContext {
-        self.context().lctx()
-    }
+/// `MetaM`'s runtime operations.
+pub trait MetaOps<'a> {
+    /// The context, borrowed for the handle's lifetime.
+    fn context(&self) -> &'a MetaContext;
+    /// The `CoreM` layer.
+    fn core(&self) -> &CoreM<'a>;
+    fn core_mut(&mut self) -> &mut CoreM<'a>;
+    fn env(&self) -> Environment;
+    fn options(&self) -> &'a Options;
+    fn lctx(&self) -> &'a LocalContext;
     /// `getLocalInstances`.
-    fn local_instances(&self) -> &'a Array<LocalInstance> {
-        self.context().local_instances()
-    }
-
-    /// `getMCtx`.
-    fn mctx(&self) -> MetavarContext {
-        self.state().mctx().clone()
-    }
-
+    fn local_instances(&self) -> &'a LArray<LocalInstance>;
+    /// `(← getConfig)`.
+    fn config(&self) -> MetaConfig;
+    /// `(← getConfig).transparency`.
+    fn transparency(&self) -> TransparencyMode;
+    /// `getMCtx` (a new reference: prefer [`MetaOps::with_mctx_ref`] to read).
+    fn mctx(&self) -> MetavarContext;
+    /// Reads the metavariable context borrowed.
+    fn with_mctx_ref<R>(&self, f: impl FnOnce(&MetavarContext) -> R) -> R;
     /// `setMCtx mctx`.
-    fn set_mctx(&self, mctx: MetavarContext) {
-        self.modify(|s| s.with_mctx(mctx));
-    }
-
-    /// `modifyMCtx f`.
-    fn modify_mctx(&self, g: impl FnOnce(MetavarContext) -> MetavarContext) {
-        self.modify(|s| {
-            let m = s.mctx().clone();
-            // The state's reference is dropped before `g` runs, so `g` can update in place.
-            let s = s.with_mctx(empty_mctx());
-            s.with_mctx(g(m))
-        });
-    }
-
-    /// Runs `f` in the context `ctx`.
-    fn with_context<T>(
-        &self,
-        ctx: &MetaContext,
-        f: impl FnOnce(MetaM<'_>) -> MetaResult<T>,
-    ) -> MetaResult<T> {
-        f(MetaM { ctx, ..self.h() })
-    }
-
-    /// Runs `f` on the `CoreM` handle `core` (a changed `Core.Context`).
-    fn with_core<T>(
-        &self,
-        core: CoreM<'_>,
-        f: impl FnOnce(MetaM<'_>) -> MetaResult<T>,
-    ) -> MetaResult<T> {
-        f(MetaM { core, ..self.h() })
-    }
-
+    fn set_mctx(&mut self, mctx: MetavarContext);
+    /// `modifyMCtx f`: the context taken out of the state (exclusive when nothing else holds
+    /// it, so `f` updates it in place).
+    fn modify_mctx(&mut self, f: impl FnOnce(MetavarContext) -> MetavarContext);
+    /// Runs `f` with the context `ctx` (`withReader`).
+    fn with_meta_ctx<R>(&mut self, ctx: &MetaContext, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R;
     /// `withReader (fun ctx => { ctx with lctx })`.
-    fn with_lctx<T>(
-        &self,
+    fn with_lctx<R>(&mut self, lctx: LocalContext, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R;
+    /// `withLocalContextImp lctx localInsts x`.
+    fn with_local_context<R>(
+        &mut self,
         lctx: LocalContext,
-        f: impl FnOnce(MetaM<'_>) -> MetaResult<T>,
-    ) -> MetaResult<T> {
-        let ctx = self.context().clone().with_lctx(lctx);
-        self.with_context(&ctx, f)
-    }
-
+        local_insts: LArray<LocalInstance>,
+        f: impl FnOnce(&mut MetaM<'_>) -> R,
+    ) -> R;
     /// `withTransparency mode x` (a new context unless the mode is already `mode`).
-    fn with_transparency<T>(
-        &self,
-        mode: u8,
-        f: impl FnOnce(MetaM<'_>) -> MetaResult<T>,
-    ) -> MetaResult<T> {
-        if self.context().transparency() == mode {
-            return f(self.h());
-        }
-        let ctx = self.context().clone().set_transparency(mode);
-        self.with_context(&ctx, f)
-    }
-
+    fn with_transparency<R>(
+        &mut self,
+        mode: TransparencyMode,
+        f: impl FnOnce(&mut MetaM<'_>) -> R,
+    ) -> R;
     /// `withReducible x`.
-    fn with_reducible<T>(&self, f: impl FnOnce(MetaM<'_>) -> MetaResult<T>) -> MetaResult<T> {
-        self.with_transparency(TRANSPARENCY_REDUCIBLE, f)
-    }
-
+    fn with_reducible<R>(&mut self, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R;
     /// `withIncRecDepth x`.
-    fn with_inc_rec_depth<T>(&self, f: impl FnOnce(MetaM<'_>) -> MetaResult<T>) -> MetaResult<T> {
-        self.h().core.with_inc_rec_depth(|c| {
-            f(MetaM {
-                core: c,
-                ..self.h()
-            })
-        })
-    }
-
+    fn with_inc_rec_depth<R>(
+        &mut self,
+        f: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
+    ) -> MetaResult<R>;
     /// `checkSystem module`.
-    fn check_system(&self, module: &str) -> MetaResult<()> {
-        self.h().core.check_system(module)
-    }
-
-    /// `withMCtx mctx x`: `x` on `mctx`, the metavariable context put back afterwards whatever
-    /// happens.
-    fn with_mctx<T>(
-        &self,
-        mctx: MetavarContext,
-        f: impl FnOnce(MetaM<'_>) -> MetaResult<T>,
-    ) -> MetaResult<T> {
-        let saved = self.mctx();
-        self.set_mctx(mctx);
-        let r = f(self.h());
-        self.set_mctx(saved);
-        r
-    }
-
+    fn check_system(&mut self, module: &str) -> MetaResult<()>;
+    /// `withMCtx mctx x`: `x` on `mctx`, the metavariable context put back whatever happens.
+    fn with_mctx<R>(&mut self, mctx: MetavarContext, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R;
     /// `withNewMCtxDepth (allowLevelAssignments) x`.
-    fn with_new_mctx_depth<T>(
-        &self,
+    fn with_new_mctx_depth<R>(
+        &mut self,
         allow_level_assignments: bool,
-        f: impl FnOnce(MetaM<'_>) -> MetaResult<T>,
-    ) -> MetaResult<T> {
-        let saved = self.state();
-        let (saved_mctx, saved_postponed) = (saved.mctx().clone(), saved.postponed().clone());
-        drop(saved);
-        self.modify(|s| {
-            let m = s.mctx().clone();
-            let s = s.with_mctx(empty_mctx());
-            s.with_mctx(m.inc_depth(allow_level_assignments))
-                .with_postponed(PersistentArray::empty_())
-        });
-        let r = f(self.h());
-        self.modify(|s| s.with_mctx(saved_mctx).with_postponed(saved_postponed));
-        r
-    }
-
+        f: impl FnOnce(&mut MetaM<'_>) -> R,
+    ) -> R;
     /// `saveState`.
-    fn save_state(&self) -> MetaResult<SavedState> {
-        self.run_as(|c, s, cc, cs| unsafe { l_Lean_Meta_saveState(c, s, cc, cs) })
-    }
-
+    fn save_state(&mut self) -> MetaResult<MetaSavedState>;
     /// `s.restore` (Lean's own rules: caches kept, the type class cache rolled back with the
     /// environment).
-    fn restore(&self, s: &SavedState) -> MetaResult<()> {
-        self.run(|c, st, cc, cs| unsafe {
-            l_Lean_Meta_SavedState_restore(s.clone().into_raw(), c, st, cc, cs)
-        })
-        .map(drop)
-    }
-
+    fn restore(&mut self, s: &MetaSavedState) -> MetaResult<()>;
     /// `mkFreshId` (from `Core.State.ngen`).
-    fn mk_fresh_id(&self) -> Name {
-        let mut out = None;
-        self.h().core.modify(|s| {
-            let g = s.ngen().clone();
-            let name: Name = unsafe {
-                own(l_Lean_Name_num___override(
-                    g.name_prefix().clone().into_raw(),
-                    g.idx().clone().into_raw(),
-                ))
-            };
-            let next = nat_value(g.idx()) + 1;
-            out = Some(name);
-            s.with_ngen(g.with_idx(nat(next)))
-        });
-        out.unwrap()
-    }
-
+    fn mk_fresh_id(&mut self) -> Name;
     /// `mkFreshFVarId`.
-    fn mk_fresh_fvar_id(&self) -> FVarId {
-        slean_core::views::cast(&self.mk_fresh_id())
-    }
-
-    fn whnf(&self, e: Expr) -> MetaResult<Expr> {
-        self.run_owned(|c, s, cc, cs| unsafe { lean_whnf(e.into_raw(), c, s, cc, cs) })
-    }
-    fn whnf_r(&self, e: Expr) -> MetaResult<Expr> {
-        self.run_as(|c, s, cc, cs| unsafe { l_Lean_Meta_whnfR(e.into_raw(), c, s, cc, cs) })
-    }
-    fn whnf_d(&self, e: Expr) -> MetaResult<Expr> {
-        self.run_as(|c, s, cc, cs| unsafe { l_Lean_Meta_whnfD(e.into_raw(), c, s, cc, cs) })
-    }
-    fn infer_type(&self, e: Expr) -> MetaResult<Expr> {
-        self.run_owned(|c, s, cc, cs| unsafe { lean_infer_type(e.into_raw(), c, s, cc, cs) })
-    }
-    fn is_def_eq(&self, a: Expr, b: Expr) -> MetaResult<bool> {
-        self.run_bool(|c, s, cc, cs| unsafe {
-            l_Lean_Meta_isExprDefEq(a.into_raw(), b.into_raw(), c, s, cc, cs)
-        })
-    }
-    fn mk_fresh_level_mvar(&self) -> MetaResult<Level> {
-        self.run_as(|c, s, cc, cs| unsafe { l_Lean_Meta_mkFreshLevelMVar(c, s, cc, cs) })
-    }
-
-    /// `instantiateMVars e`.
-    fn instantiate_mvars(&self, e: Expr) -> Expr {
-        if !e.has_mvar() {
-            return e;
-        }
-        let r: lean_abi::Prod<Expr, MetavarContext> = unsafe {
-            own(l_Lean_instantiateMVarsCore(
-                self.mctx().into_raw(),
-                e.into_raw(),
-            ))
-        };
-        let (e, mctx) = (r.fst().clone(), r.snd().clone());
-        drop(r);
-        self.set_mctx(mctx);
-        e
-    }
-
+    fn mk_fresh_fvar_id(&mut self) -> FVarId;
+    fn whnf(&mut self, e: Expr) -> MetaResult<Expr>;
+    fn whnf_r(&mut self, e: Expr) -> MetaResult<Expr>;
+    fn whnf_d(&mut self, e: Expr) -> MetaResult<Expr>;
+    fn infer_type(&mut self, e: Expr) -> MetaResult<Expr>;
+    fn is_def_eq(&mut self, a: Expr, b: Expr) -> MetaResult<bool>;
+    fn mk_fresh_level_mvar(&mut self) -> MetaResult<Level>;
+    /// `instantiateMVars e` (the metavariable context taken out and put back updated).
+    fn instantiate_mvars(&mut self, e: Expr) -> Expr;
     /// `getExprMVarAssignment? id`.
-    fn get_expr_mvar_assignment(&self, id: &MVarId) -> Option<Expr> {
-        self.state().mctx().get_expr_assignment(id)
-    }
-
+    fn get_expr_mvar_assignment(&self, id: &MVarId) -> Option<Expr>;
     /// `fvarId.getDecl`.
-    fn get_fvar_decl(&self, fvar_id: &FVarId) -> MetaResult<LocalDecl> {
-        self.run_as(|c, s, cc, cs| unsafe {
-            l_Lean_FVarId_getDecl(fvar_id.clone().into_raw(), c, s, cc, cs)
-        })
-    }
-
+    fn get_fvar_decl(&mut self, fvar_id: &FVarId) -> MetaResult<LocalDecl>;
     /// `getFVarLocalDecl fvar`.
-    fn get_fvar_local_decl(&self, fvar: &Expr) -> MetaResult<LocalDecl> {
-        match fvar.view() {
-            ExprView::Fvar { fvar_id } => self.get_fvar_decl(fvar_id),
-            _ => panic!("fvar expected"),
-        }
-    }
+    fn get_fvar_local_decl(&mut self, fvar: &Expr) -> MetaResult<LocalDecl>;
+    /// `mvarId.getDecl`.
+    fn get_mvar_decl(&mut self, id: &MVarId) -> MetaResult<MetavarDecl>;
+    /// `mvarId.withContext x` (`withMVarContextImp`).
+    fn with_mvar_context<R>(
+        &mut self,
+        id: &MVarId,
+        f: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
+    ) -> MetaResult<R>;
+    /// `isClass (← getEnv) n`.
+    fn is_class_name(&self, n: &Name) -> bool;
+    /// `isClassQuickConst? n`.
+    fn is_class_quick_const(&mut self, n: &Name) -> MetaResult<LOption<Name>>;
+    /// `isClassQuick? type`.
+    fn is_class_quick(&mut self, ty: &Expr) -> MetaResult<LOption<Name>>;
+    /// `withNewLocalInstance className fvar k`.
+    fn with_new_local_instance<R>(
+        &mut self,
+        class_name: Name,
+        fvar: &Expr,
+        k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
+    ) -> MetaResult<R>;
+    /// `withNewLocalInstancesImp fvars i k`.
+    fn with_new_local_instances<R>(
+        &mut self,
+        fvars: &[Expr],
+        i: usize,
+        k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
+    ) -> MetaResult<R>;
+    /// `forallTelescopeReducingAuxAux reducing maxFVars? type k cleanupAnnotations
+    /// whnfTypeIfReducing`.
+    fn forall_telescope_aux_aux<R>(
+        &mut self,
+        reducing: bool,
+        max_fvars: Option<usize>,
+        ty: Expr,
+        cleanup: bool,
+        whnf_type_if_reducing: bool,
+        k: impl FnOnce(&mut MetaM<'_>, &[Expr], Expr) -> MetaResult<R>,
+    ) -> MetaResult<R>;
+    /// `forallTelescopeReducingAux type maxFVars? k cleanupAnnotations whnfType`.
+    fn forall_telescope_reducing_aux<R>(
+        &mut self,
+        ty: Expr,
+        max_fvars: Option<usize>,
+        cleanup: bool,
+        whnf_type: bool,
+        k: impl FnOnce(&mut MetaM<'_>, &[Expr], Expr) -> MetaResult<R>,
+    ) -> MetaResult<R>;
+    /// `forallTelescopeReducing type k (cleanupAnnotations) (whnfType)`.
+    fn forall_telescope_reducing<R>(
+        &mut self,
+        ty: Expr,
+        cleanup: bool,
+        whnf_type: bool,
+        k: impl FnOnce(&mut MetaM<'_>, &[Expr], Expr) -> MetaResult<R>,
+    ) -> MetaResult<R>;
+    /// `forallTelescope type k (cleanupAnnotations)`.
+    fn forall_telescope<R>(
+        &mut self,
+        ty: Expr,
+        cleanup: bool,
+        k: impl FnOnce(&mut MetaM<'_>, &[Expr], Expr) -> MetaResult<R>,
+    ) -> MetaResult<R>;
+    /// `isClassApp? type` (`type` in weak head normal form).
+    fn is_class_app(&self, ty: &Expr) -> Option<Name>;
+    /// `isClassExpensive? type`.
+    fn is_class_expensive(&mut self, ty: Expr) -> MetaResult<Option<Name>>;
+    /// `isClassImp? type`.
+    fn is_class_imp(&mut self, ty: Expr) -> MetaResult<Option<Name>>;
+    /// `isClass? type`: `none` also when the check throws an ordinary exception.
+    fn is_class(&mut self, ty: Expr) -> MetaResult<Option<Name>>;
+    /// `withLocalDecl n bi type k`.
+    fn with_local_decl<R>(
+        &mut self,
+        n: Name,
+        bi: BinderInfo,
+        ty: Expr,
+        k: impl FnOnce(&mut MetaM<'_>, Expr) -> MetaResult<R>,
+    ) -> MetaResult<R>;
+    /// `withLetDecl n type val k nondep kind` (`withLetDeclImp`).
+    fn with_let_decl<R>(
+        &mut self,
+        n: Name,
+        ty: Expr,
+        val: Expr,
+        nondep: bool,
+        kind: u8,
+        k: impl FnOnce(&mut MetaM<'_>, Expr) -> MetaResult<R>,
+    ) -> MetaResult<R>;
+    /// `withLocalInstances decls k` (`withLocalInstancesImp`).
+    fn with_local_instances<R>(
+        &mut self,
+        decls: &[LocalDecl],
+        k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
+    ) -> MetaResult<R>;
+    /// `withExistingLocalDecls decls k` (`withExistingLocalDeclsImp`).
+    fn with_existing_local_decls<R>(
+        &mut self,
+        decls: &[LocalDecl],
+        k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
+    ) -> MetaResult<R>;
+}
 
-    /// `withLocalContextImp lctx localInsts x`: `x` with the local context and instances replaced.
-    fn with_local_context<T>(
-        &self,
+impl<'a> MetaOps<'a> for MetaM<'a> {
+    fn context(&self) -> &'a MetaContext {
+        self.ctx()
+    }
+    fn core(&self) -> &CoreM<'a> {
+        self.inner()
+    }
+    fn core_mut(&mut self) -> &mut CoreM<'a> {
+        self.inner_mut()
+    }
+    fn env(&self) -> Environment {
+        self.inner().env()
+    }
+    fn options(&self) -> &'a Options {
+        self.inner().options()
+    }
+    fn lctx(&self) -> &'a LocalContext {
+        self.ctx().lctx()
+    }
+    fn local_instances(&self) -> &'a LArray<LocalInstance> {
+        self.ctx().local_instances()
+    }
+    fn config(&self) -> MetaConfig {
+        lean::context_config(self.ctx())
+    }
+    fn transparency(&self) -> TransparencyMode {
+        self.config().transparency()
+    }
+    fn mctx(&self) -> MetavarContext {
+        self.with_state(|s| s.mctx().clone())
+    }
+    fn with_mctx_ref<R>(&self, f: impl FnOnce(&MetavarContext) -> R) -> R {
+        self.with_state(|s| f(s.mctx()))
+    }
+    fn set_mctx(&mut self, mctx: MetavarContext) {
+        self.state().update(|s| s.with_mctx(mctx));
+    }
+    fn modify_mctx(&mut self, f: impl FnOnce(MetavarContext) -> MetavarContext) {
+        self.state().update(|s| {
+            let mctx = s.mctx().clone();
+            s.with_mctx(f(mctx))
+        });
+    }
+    fn with_meta_ctx<R>(&mut self, ctx: &MetaContext, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R {
+        self.with_ctx(ctx, f)
+    }
+    fn with_lctx<R>(&mut self, lctx: LocalContext, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R {
+        let ctx = self.ctx().clone().with_lctx(lctx);
+        self.with_ctx(&ctx, f)
+    }
+    fn with_local_context<R>(
+        &mut self,
         lctx: LocalContext,
-        local_insts: Array<LocalInstance>,
-        f: impl FnOnce(MetaM<'_>) -> MetaResult<T>,
-    ) -> MetaResult<T> {
+        local_insts: LArray<LocalInstance>,
+        f: impl FnOnce(&mut MetaM<'_>) -> R,
+    ) -> R {
         let ctx = self
-            .context()
+            .ctx()
             .clone()
             .with_lctx(lctx)
             .with_local_instances(local_insts);
-        self.with_context(&ctx, f)
+        self.with_ctx(&ctx, f)
     }
-
-    /// `mvarId.getDecl` (throws for an unknown metavariable).
-    fn get_mvar_decl(&self, id: &MVarId) -> MetaResult<MetavarDecl> {
-        self.run_boxed(|[a, b, c, d]| unsafe {
-            l_Lean_MVarId_getDecl___boxed(id.clone().into_raw(), a, b, c, d, lean_box(0))
+    fn with_transparency<R>(
+        &mut self,
+        mode: TransparencyMode,
+        f: impl FnOnce(&mut MetaM<'_>) -> R,
+    ) -> R {
+        if self.transparency() == mode {
+            return f(&mut self.reborrow());
+        }
+        let keyed =
+            lean::config_with_key_set_transparency(mode as u8, self.ctx().keyed_config().clone());
+        let ctx = self.ctx().clone().with_keyed_config(keyed);
+        self.with_ctx(&ctx, f)
+    }
+    fn with_reducible<R>(&mut self, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R {
+        self.with_transparency(TRANSPARENCY_REDUCIBLE, f)
+    }
+    fn with_inc_rec_depth<R>(
+        &mut self,
+        f: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
+    ) -> MetaResult<R> {
+        let ctx = self.inner().ctx();
+        let curr = ctx.curr_rec_depth().to_small().unwrap_or(usize::MAX);
+        let max = ctx
+            .to_cold()
+            .max_rec_depth()
+            .to_small()
+            .unwrap_or(usize::MAX);
+        if curr == max {
+            return Err(slean_core::rt::core_m::max_rec_depth_error(
+                self.inner().ref_(),
+            ));
+        }
+        let inner_ctx = ctx.clone().with_curr_rec_depth(Nat::small(curr + 1));
+        self.with_inner(|c| c.rebind(&inner_ctx), f)
+    }
+    fn check_system(&mut self, module: &str) -> MetaResult<()> {
+        self.inner_mut().check_system(module)
+    }
+    fn with_mctx<R>(&mut self, mctx: MetavarContext, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R {
+        let saved = self.mctx();
+        self.set_mctx(mctx);
+        let r = f(&mut self.reborrow());
+        self.set_mctx(saved);
+        r
+    }
+    fn with_new_mctx_depth<R>(
+        &mut self,
+        allow_level_assignments: bool,
+        f: impl FnOnce(&mut MetaM<'_>) -> R,
+    ) -> R {
+        let (saved_mctx, saved_postponed) =
+            self.with_state(|s| (s.mctx().clone(), s.postponed().clone()));
+        self.state().update(|s| {
+            let m = s.mctx().clone();
+            s.with_mctx(lean::metavar_context_inc_depth(m, allow_level_assignments))
+                .with_postponed(slean_core::rt::imports::persistent_array_empty())
+        });
+        let r = f(&mut self.reborrow());
+        self.state()
+            .update(|s| s.with_mctx(saved_mctx).with_postponed(saved_postponed));
+        r
+    }
+    fn save_state(&mut self) -> MetaResult<MetaSavedState> {
+        lean::save_state(self)
+    }
+    fn restore(&mut self, s: &MetaSavedState) -> MetaResult<()> {
+        lean::saved_state_restore(self, s.clone())
+    }
+    fn mk_fresh_id(&mut self) -> Name {
+        let mut out = None;
+        self.inner_mut().state().update(|s| {
+            let g = s.ngen().clone();
+            let idx = g.idx().clone();
+            out = Some(Name::num(g.name_prefix().clone(), idx.clone()));
+            let next = Nat::small(idx.to_small().expect("fresh name index") + 1);
+            s.with_ngen(g.with_idx(next))
+        });
+        out.expect("set by the update")
+    }
+    fn mk_fresh_fvar_id(&mut self) -> FVarId {
+        FVarId::mk(self.mk_fresh_id())
+    }
+    fn whnf(&mut self, e: Expr) -> MetaResult<Expr> {
+        lean::whnf(self, e)
+    }
+    fn whnf_r(&mut self, e: Expr) -> MetaResult<Expr> {
+        lean::whnf_r(self, e)
+    }
+    fn whnf_d(&mut self, e: Expr) -> MetaResult<Expr> {
+        lean::whnf_d(self, e)
+    }
+    fn infer_type(&mut self, e: Expr) -> MetaResult<Expr> {
+        lean::infer_type(self, e)
+    }
+    fn is_def_eq(&mut self, a: Expr, b: Expr) -> MetaResult<bool> {
+        lean::is_expr_def_eq(self, a, b)
+    }
+    fn mk_fresh_level_mvar(&mut self) -> MetaResult<Level> {
+        lean::mk_fresh_level_mvar(self)
+    }
+    fn instantiate_mvars(&mut self, e: Expr) -> Expr {
+        if !e.has_mvar() {
+            return e;
+        }
+        let mut out = None;
+        self.state().update(|s| {
+            // `instantiateMVarsCore (← getMCtx) e`, then `modifyMCtx fun _ => mctx`.
+            let mctx = s.mctx().clone();
+            let r = lean::instantiate_mvars_core(mctx, e);
+            let (e, mctx) = (r.fst().clone(), r.snd().clone());
+            out = Some(e);
+            s.with_mctx(mctx)
+        });
+        out.expect("set by the update")
+    }
+    fn get_expr_mvar_assignment(&self, id: &MVarId) -> Option<Expr> {
+        self.with_mctx_ref(|mctx| {
+            lean::metavar_context_get_expr_assignment_core_q(mctx, id)
+                .get()
+                .cloned()
         })
-        .map(|o| unsafe { own(o.into_raw()) })
     }
-
-    /// `mvarId.withContext x` (`withMVarContextImp`): `x` in the metavariable's local context and
-    /// local instances.
-    fn with_mvar_context<T>(
-        &self,
+    fn get_fvar_decl(&mut self, fvar_id: &FVarId) -> MetaResult<LocalDecl> {
+        lean::fvar_id_get_decl(self, fvar_id.clone())
+    }
+    fn get_fvar_local_decl(&mut self, fvar: &Expr) -> MetaResult<LocalDecl> {
+        let id = fvar.fvar_id().clone();
+        self.get_fvar_decl(&id)
+    }
+    fn get_mvar_decl(&mut self, id: &MVarId) -> MetaResult<MetavarDecl> {
+        lean::mvar_id_get_decl(self, id.clone())
+    }
+    fn with_mvar_context<R>(
+        &mut self,
         id: &MVarId,
-        f: impl FnOnce(MetaM<'_>) -> MetaResult<T>,
-    ) -> MetaResult<T> {
+        f: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
+    ) -> MetaResult<R> {
         let d = self.get_mvar_decl(id)?;
         self.with_local_context(d.lctx().clone(), d.local_instances().clone(), f)
     }
-
-    /// `isClass (← getEnv) n`.
     fn is_class_name(&self, n: &Name) -> bool {
-        unsafe { l_Lean_isClass(self.env().into_raw(), n.as_raw()) != 0 }
+        lean::is_class(&self.env(), n)
     }
-
-    /// `isClassQuickConst? n` (compiled).
-    fn is_class_quick_const(&self, n: &Name) -> MetaResult<LOption> {
-        let r = self.run(|c, s, cc, cs| unsafe {
-            for o in [c, s, cc, cs] {
-                lean_inc(o);
-            }
-            l___private_Lean_Meta_Basic_0__Lean_Meta_isClassQuickConst_x3f___boxed(
-                n.clone().into_raw(),
-                c,
-                s,
-                cc,
-                cs,
-                lean_box(0),
-            )
-        })?;
-        // `LOption`: `none` (0), `some a` (tag 1), `undef` (2).
-        Ok(if r.is_scalar() {
-            if r.unbox() == 0 {
-                LOption::None
-            } else {
-                LOption::Undef
-            }
-        } else {
-            LOption::Some(unsafe { r.field::<Name>(0) }.clone())
+    fn is_class_quick_const(&mut self, n: &Name) -> MetaResult<LOption<Name>> {
+        let r = lean::is_class_quick_const_q(self, n.clone())?;
+        Ok(match r.view() {
+            LeanLOptionView::None => LOption::None,
+            LeanLOptionView::Undef => LOption::Undef,
+            LeanLOptionView::Some { a0 } => LOption::Some(a0.clone()),
+            _ => unreachable!("LOption: none, some or undef"),
         })
     }
-
-    /// `isClassQuick? type`.
-    fn is_class_quick(&self, ty: &Expr) -> MetaResult<LOption> {
+    fn is_class_quick(&mut self, ty: &Expr) -> MetaResult<LOption<Name>> {
         match ty.view() {
             ExprView::Bvar { .. }
             | ExprView::Lit { .. }
@@ -553,37 +491,34 @@ pub trait MetaOps<'a>: Copy {
                     _ => Ok(LOption::None),
                 }
             }
+            _ => Ok(LOption::None),
         }
     }
-
-    /// `withNewLocalInstance className fvar k`.
-    fn with_new_local_instance<T>(
-        &self,
+    fn with_new_local_instance<R>(
+        &mut self,
         class_name: Name,
         fvar: &Expr,
-        k: impl FnOnce(MetaM<'_>) -> MetaResult<T>,
-    ) -> MetaResult<T> {
+        k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
+    ) -> MetaResult<R> {
         let decl = self.get_fvar_local_decl(fvar)?;
         if decl.is_implementation_detail() {
-            return k(self.h());
+            return k(&mut self.reborrow());
         }
         let insts = self
             .local_instances()
             .clone()
             .push(LocalInstance::mk(class_name, fvar.clone()));
-        let ctx = self.context().clone().with_local_instances(insts);
-        self.with_context(&ctx, k)
+        let ctx = self.ctx().clone().with_local_instances(insts);
+        self.with_ctx(&ctx, k)
     }
-
-    /// `withNewLocalInstancesImp fvars i k`.
-    fn with_new_local_instances<T>(
-        &self,
+    fn with_new_local_instances<R>(
+        &mut self,
         fvars: &[Expr],
         i: usize,
-        k: impl FnOnce(MetaM<'_>) -> MetaResult<T>,
-    ) -> MetaResult<T> {
+        k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
+    ) -> MetaResult<R> {
         if i >= fvars.len() {
-            return k(self.h());
+            return k(&mut self.reborrow());
         }
         let fvar = &fvars[i];
         let decl = self.get_fvar_local_decl(fvar)?;
@@ -598,79 +533,62 @@ pub trait MetaOps<'a>: Copy {
                 .with_new_local_instance(c, fvar, |m| m.with_new_local_instances(fvars, i + 1, k)),
         }
     }
-
-    /// `forallTelescopeReducingAuxAux reducing maxFVars? type k cleanupAnnotations
-    /// whnfTypeIfReducing`.
-    fn forall_telescope_aux_aux<T>(
-        &self,
+    fn forall_telescope_aux_aux<R>(
+        &mut self,
         reducing: bool,
         max_fvars: Option<usize>,
         ty: Expr,
         cleanup: bool,
         whnf_type_if_reducing: bool,
-        k: impl FnOnce(MetaM<'_>, &[Expr], Expr) -> MetaResult<T>,
-    ) -> MetaResult<T> {
+        k: impl FnOnce(&mut MetaM<'_>, &[Expr], Expr) -> MetaResult<R>,
+    ) -> MetaResult<R> {
         let t = Telescope {
             reducing,
             max_fvars,
             cleanup,
             whnf_type_if_reducing,
         };
-        t.process(
-            self.h(),
-            self.lctx().clone(),
-            Vec::new(),
-            0,
-            ty,
-            Box::new(k),
-        )
+        let lctx = self.lctx().clone();
+        t.process(&mut self.reborrow(), lctx, Vec::new(), 0, ty, Box::new(k))
     }
-
-    /// `forallTelescopeReducingAux type maxFVars? k cleanupAnnotations whnfType`.
-    fn forall_telescope_reducing_aux<T>(
-        &self,
+    fn forall_telescope_reducing_aux<R>(
+        &mut self,
         ty: Expr,
         max_fvars: Option<usize>,
         cleanup: bool,
         whnf_type: bool,
-        k: impl FnOnce(MetaM<'_>, &[Expr], Expr) -> MetaResult<T>,
-    ) -> MetaResult<T> {
+        k: impl FnOnce(&mut MetaM<'_>, &[Expr], Expr) -> MetaResult<R>,
+    ) -> MetaResult<R> {
         if max_fvars == Some(0) {
             let t = if whnf_type { self.whnf(ty)? } else { ty };
-            return k(self.h(), &[], t);
+            return k(&mut self.reborrow(), &[], t);
         }
         let new_ty = self.whnf(ty.clone())?;
         if new_ty.is_forall() {
             self.forall_telescope_aux_aux(true, max_fvars, new_ty, cleanup, whnf_type, k)
         } else if whnf_type {
-            k(self.h(), &[], new_ty)
+            k(&mut self.reborrow(), &[], new_ty)
         } else {
-            k(self.h(), &[], ty)
+            k(&mut self.reborrow(), &[], ty)
         }
     }
-
-    /// `forallTelescopeReducing type k (cleanupAnnotations) (whnfType)`.
-    fn forall_telescope_reducing<T>(
-        &self,
+    fn forall_telescope_reducing<R>(
+        &mut self,
         ty: Expr,
         cleanup: bool,
         whnf_type: bool,
-        k: impl FnOnce(MetaM<'_>, &[Expr], Expr) -> MetaResult<T>,
-    ) -> MetaResult<T> {
+        k: impl FnOnce(&mut MetaM<'_>, &[Expr], Expr) -> MetaResult<R>,
+    ) -> MetaResult<R> {
         self.forall_telescope_reducing_aux(ty, None, cleanup, whnf_type, k)
     }
-
-    /// `forallTelescope type k (cleanupAnnotations)`.
-    fn forall_telescope<T>(
-        &self,
+    fn forall_telescope<R>(
+        &mut self,
         ty: Expr,
         cleanup: bool,
-        k: impl FnOnce(MetaM<'_>, &[Expr], Expr) -> MetaResult<T>,
-    ) -> MetaResult<T> {
+        k: impl FnOnce(&mut MetaM<'_>, &[Expr], Expr) -> MetaResult<R>,
+    ) -> MetaResult<R> {
         self.forall_telescope_aux_aux(false, None, ty, cleanup, false, k)
     }
-
-    /// `isClassApp? type` (`type` in weak head normal form).
     fn is_class_app(&self, ty: &Expr) -> Option<Name> {
         match ty.get_app_fn().view() {
             ExprView::Const { decl_name, .. } if self.is_class_name(decl_name) => {
@@ -679,84 +597,73 @@ pub trait MetaOps<'a>: Copy {
             _ => None,
         }
     }
-
-    /// `isClassExpensive? type`.
-    fn is_class_expensive(&self, ty: Expr) -> MetaResult<Option<Name>> {
+    fn is_class_expensive(&mut self, ty: Expr) -> MetaResult<Option<Name>> {
         self.with_reducible(|m| {
             m.forall_telescope_reducing_aux(ty, None, false, true, |m, _, t| Ok(m.is_class_app(&t)))
         })
     }
-
-    /// `isClassImp? type`.
-    fn is_class_imp(&self, ty: Expr) -> MetaResult<Option<Name>> {
+    fn is_class_imp(&mut self, ty: Expr) -> MetaResult<Option<Name>> {
         match self.is_class_quick(&ty)? {
             LOption::None => Ok(None),
             LOption::Some(c) => Ok(Some(c)),
             LOption::Undef => self.is_class_expensive(ty),
         }
     }
-
-    /// `isClass? type`: `none` also when the check throws (an ordinary exception).
-    fn is_class(&self, ty: Expr) -> MetaResult<Option<Name>> {
-        let r = self.is_class_imp(ty);
-        self.h().core.try_catch(r, |_| Ok(None))
+    fn is_class(&mut self, ty: Expr) -> MetaResult<Option<Name>> {
+        try_catch(self, |m| m.is_class_imp(ty), |_, _| Ok(None))
     }
-
-    /// `withLocalDecl n bi type k` (a new free variable, a local instance when its type is a
-    /// class).
-    fn with_local_decl<T>(
-        &self,
+    fn with_local_decl<R>(
+        &mut self,
         n: Name,
         bi: BinderInfo,
         ty: Expr,
-        k: impl FnOnce(MetaM<'_>, Expr) -> MetaResult<T>,
-    ) -> MetaResult<T> {
+        k: impl FnOnce(&mut MetaM<'_>, Expr) -> MetaResult<R>,
+    ) -> MetaResult<R> {
         let fvar_id = self.mk_fresh_fvar_id();
-        let lctx = mk_local_decl(self.lctx().clone(), fvar_id.clone(), n, ty.clone(), bi);
+        let lctx = lean::local_context_mk_local_decl(
+            self.lctx().clone(),
+            fvar_id.clone(),
+            n,
+            ty.clone(),
+            bi,
+            0,
+        );
         let fvar = Expr::fvar(fvar_id);
         self.with_lctx(lctx, |m| match m.is_class(ty)? {
             Some(c) => m.with_new_local_instance(c, &fvar, |m| k(m, fvar.clone())),
             None => k(m, fvar),
         })
     }
-
-    /// `withLetDecl n type val k nondep kind` (`withLetDeclImp`).
-    fn with_let_decl<T>(
-        &self,
+    fn with_let_decl<R>(
+        &mut self,
         n: Name,
         ty: Expr,
         val: Expr,
         nondep: bool,
         kind: u8,
-        k: impl FnOnce(MetaM<'_>, Expr) -> MetaResult<T>,
-    ) -> MetaResult<T> {
+        k: impl FnOnce(&mut MetaM<'_>, Expr) -> MetaResult<R>,
+    ) -> MetaResult<R> {
         let fvar_id = self.mk_fresh_fvar_id();
-        let lctx: LocalContext = unsafe {
-            own(l_Lean_LocalContext_mkLetDecl(
-                self.lctx().clone().into_raw(),
-                fvar_id.clone().into_raw(),
-                n.into_raw(),
-                ty.clone().into_raw(),
-                val.into_raw(),
-                nondep as u8,
-                kind,
-            ))
-        };
+        let lctx = lean::local_context_mk_let_decl(
+            self.lctx().clone(),
+            fvar_id.clone(),
+            n,
+            ty.clone(),
+            val,
+            nondep,
+            kind,
+        );
         let fvar = Expr::fvar(fvar_id);
         self.with_lctx(lctx, |m| match m.is_class(ty)? {
             Some(c) => m.with_new_local_instance(c, &fvar, |m| k(m, fvar.clone())),
             None => k(m, fvar),
         })
     }
-
-    /// `withLocalInstances decls k` (`withLocalInstancesImp`): the class-typed declarations of
-    /// `decls` that are not implementation details and not local instances yet become local
-    /// instances.
-    fn with_local_instances<T>(
-        &self,
+    fn with_local_instances<R>(
+        &mut self,
         decls: &[LocalDecl],
-        k: impl FnOnce(MetaM<'_>) -> MetaResult<T>,
-    ) -> MetaResult<T> {
+        k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
+    ) -> MetaResult<R> {
         let mut insts = self.local_instances().clone();
         let size = insts.len();
         for decl in decls {
@@ -764,103 +671,45 @@ pub trait MetaOps<'a>: Copy {
                 continue;
             }
             if let Some(class_name) = self.is_class(decl.type_().clone())? {
-                let id = local_decl_fvar_id(decl);
-                let present = (0..insts.len()).any(|i| match insts.get(i).unwrap().fvar().view() {
-                    ExprView::Fvar { fvar_id } => unsafe {
-                        lean_name_eq(fvar_id.as_raw(), id.as_raw()) != 0
-                    },
-                    _ => panic!("fvarId!: free variable expected"),
-                });
+                let id = decl.fvar_id();
+                let present = insts.iter().any(|li| li.fvar().fvar_id() == id);
                 if !present {
-                    insts = insts.push(LocalInstance::mk(class_name, Expr::fvar(id)));
+                    insts = insts.push(LocalInstance::mk(class_name, Expr::fvar(id.clone())));
                 }
             }
         }
         if insts.len() == size {
-            return k(self.h());
+            return k(&mut self.reborrow());
         }
-        let ctx = self.context().clone().with_local_instances(insts);
-        self.with_context(&ctx, k)
+        let ctx = self.ctx().clone().with_local_instances(insts);
+        self.with_ctx(&ctx, k)
     }
-
-    /// `withExistingLocalDecls decls k` (`withExistingLocalDeclsImp`): `decls` (with valid free
-    /// variable ids) added to the local context, and their local instances registered.
-    fn with_existing_local_decls<T>(
-        &self,
+    fn with_existing_local_decls<R>(
+        &mut self,
         decls: &[LocalDecl],
-        k: impl FnOnce(MetaM<'_>) -> MetaResult<T>,
-    ) -> MetaResult<T> {
+        k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
+    ) -> MetaResult<R> {
         let mut lctx = self.lctx().clone();
         for decl in decls {
-            lctx = unsafe {
-                own(l_Lean_LocalContext_addDecl(
-                    lctx.into_raw(),
-                    decl.clone().into_raw(),
-                ))
-            };
+            lctx = lean::local_context_add_decl(lctx, decl.clone());
         }
         self.with_lctx(lctx, |m| m.with_local_instances(decls, k))
     }
 }
 
-impl<'a> MetaOps<'a> for MetaM<'a> {
-    fn h(&self) -> MetaM<'a> {
-        *self
-    }
-}
-
-fn empty_mctx() -> MetavarContext {
-    unsafe {
-        lean_inc(lean_box(0));
-        own(lean_box(0))
-    }
-}
-
-/// `TransparencyMode.reducible`.
-pub const TRANSPARENCY_REDUCIBLE: u8 = 2;
-
 /// `e.instantiateRevRange begin end subst`.
-pub fn instantiate_rev_range(e: &Expr, begin: usize, end: usize, subst: &Array<Expr>) -> Expr {
-    unsafe {
-        own(lean_expr_instantiate_rev_range(
-            e.as_raw(),
-            lean_box(begin),
-            lean_box(end),
-            subst.as_raw(),
-        ))
-    }
+pub fn instantiate_rev_range(e: &Expr, begin: usize, end: usize, subst: &LArray<Expr>) -> Expr {
+    lean::expr_instantiate_rev_range(e, begin, end, subst)
 }
 
 /// `e.cleanupAnnotations`.
 pub fn cleanup_annotations(e: Expr) -> Expr {
-    unsafe { own(l_Lean_Expr_cleanupAnnotations(e.into_raw())) }
+    lean::expr_cleanup_annotations(e)
 }
 
-// ---------------------------------------------------------------------------------------------
-// Local instances and telescopes (`withNewLocalInstances`, `forallTelescopeReducing`,
-// `isClass?`, the mutual block of `Lean/Meta/Basic.lean`).
-
-unsafe extern "C" {
-    fn l___private_Lean_Meta_Basic_0__Lean_Meta_isClassQuickConst_x3f___boxed(
-        n: O,
-        ctx: O,
-        st: O,
-        cctx: O,
-        cst: O,
-        w: O,
-    ) -> O;
-}
-
-/// `LOption Name`: `none`, `undef`, or `some c`.
-pub enum LOption {
-    None,
-    Undef,
-    Some(Name),
-}
-
-/// An `Array Expr` of `xs`.
-pub fn expr_array(xs: &[Expr]) -> Array<Expr> {
-    let mut a = Array::empty();
+/// `xs` as a Lean array.
+pub fn expr_array(xs: &[Expr]) -> LArray<Expr> {
+    let mut a = LArray::new();
     for x in xs {
         a = a.push(x.clone());
     }
@@ -875,7 +724,7 @@ struct Telescope {
     whnf_type_if_reducing: bool,
 }
 
-type TelescopeK<'a, T> = Box<dyn FnOnce(MetaM<'_>, &[Expr], Expr) -> MetaResult<T> + 'a>;
+type TelescopeK<'k, R> = Box<dyn FnOnce(&mut MetaM<'_>, &[Expr], Expr) -> MetaResult<R> + 'k>;
 
 impl Telescope {
     fn lt_max(&self, n: usize) -> bool {
@@ -884,15 +733,15 @@ impl Telescope {
 
     /// `process lctx fvars j type`: the telescope's binders become free variables in `lctx`; a
     /// type that reduces to another telescope continues inside the local instances added so far.
-    fn process<T>(
+    fn process<R>(
         &self,
-        m: MetaM<'_>,
+        m: &mut MetaM<'_>,
         mut lctx: LocalContext,
         mut fvars: Vec<Expr>,
         j: usize,
         mut ty: Expr,
-        k: TelescopeK<'_, T>,
-    ) -> MetaResult<T> {
+        k: TelescopeK<'_, R>,
+    ) -> MetaResult<R> {
         loop {
             if let ExprView::ForallE {
                 binder_name,
@@ -910,8 +759,14 @@ impl Telescope {
                         d
                     };
                     let fvar_id = m.mk_fresh_fvar_id();
-                    lctx =
-                        mk_local_decl(lctx, fvar_id.clone(), binder_name.clone(), d, binder_info);
+                    lctx = lean::local_context_mk_local_decl(
+                        lctx,
+                        fvar_id.clone(),
+                        binder_name.clone(),
+                        d,
+                        binder_info,
+                        0,
+                    );
                     fvars.push(Expr::fvar(fvar_id));
                     let b = body.clone();
                     ty = b;
@@ -940,15 +795,6 @@ impl Telescope {
                     k(m, &fvars, ty)
                 })
             });
-        }
-    }
-}
-
-/// `decl.fvarId`.
-pub fn local_decl_fvar_id(decl: &LocalDecl) -> FVarId {
-    match decl.view() {
-        LocalDeclView::Cdecl { fvar_id, .. } | LocalDeclView::Ldecl { fvar_id, .. } => {
-            fvar_id.clone()
         }
     }
 }

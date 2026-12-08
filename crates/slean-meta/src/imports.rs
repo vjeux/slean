@@ -5,6 +5,7 @@
 
 use lean_calls::lean as lc;
 use lean_types::monad::{CoreM, MetaM, TermM};
+use slean_core::rt::imports as core_lean;
 use slean_core::rt::views::*;
 
 pub use lean_types::lean::data::l_option::LOption as LeanLOption;
@@ -416,30 +417,29 @@ pub fn environment_mark_recording_start(env: Environment) -> Environment {
     lc::environment::mark_recording_start(env)
 }
 
-/// `Lean.Environment.setRecordingDeps env recording`.
-pub fn environment_set_recording_deps(env: Environment, recording: bool) -> Environment {
-    lc::environment::set_recording_deps(env, recording)
-}
+pub use slean_core::rt::imports::environment_set_recording_deps;
 
 /// `Lean.MetavarContext`'s `assign`: `mctx` with `id := val` (`lean_assign_mvar`).
-pub fn metavar_context_assign(_mctx: MetavarContext, _id: MVarId, _val: Expr) -> MetavarContext {
-    todo!(
-        "import!: lean_assign_mvar (MetavarContext.assignExp? or a safe PersistentHashMap insert)"
-    )
+pub fn metavar_context_assign(mctx: MetavarContext, id: MVarId, val: Expr) -> MetavarContext {
+    lc::metavar_context::assign_exp(mctx, id, val)
 }
 
 /// `mvarId.markInstanceTyped`.
-pub fn mvar_id_mark_instance_typed(_m: &mut MetaM<'_>, _id: MVarId) -> MetaResult<()> {
-    todo!(
-        "a safe PersistentHashMap insert, or Lean's generic MVarId.markInstanceTyped with MetaM's MonadMCtx dictionary (global!)"
-    )
+pub fn mvar_id_mark_instance_typed(m: &mut MetaM<'_>, id: MVarId) -> MetaResult<()> {
+    use lean_containers::PersistentHashMapExt;
+    // `modifyMCtx fun mctx => { mctx with instanceTypedMVars := mctx.instanceTypedMVars.insert mvarId () }`.
+    crate::basic::MetaOps::modify_mctx(m, |mctx| {
+        let set = mctx.instance_typed_m_vars().clone();
+        mctx.with_instance_typed_m_vars(set.insert(id, Obj::boxed(0)))
+    });
+    Ok(())
 }
 
 /// `erased.contains n` on a `PHashSet Name`.
-pub fn name_set_contains(_set: &Obj, _n: &Name) -> bool {
-    todo!(
-        "a safe PersistentHashSet lookup, or Lean's generic PersistentHashSet.contains with Name's BEq/Hashable dictionaries (global!)"
-    )
+pub fn name_set_contains(set: &Obj, n: &Name) -> bool {
+    use lean_containers::PersistentHashSetExt;
+    lean_types::lean::data::persistent_hash_set::PersistentHashSet::<Name>::cast_ref(set)
+        .contains(n)
 }
 
 /// `Lean.getProfiler opts` (`profiler` option).
@@ -478,45 +478,70 @@ pub fn profileit_meta<T: Value>(
 
 /// `synthInstance.maxHeartbeats`'s name.
 pub fn synth_instance_max_heartbeats_name() -> Name {
-    todo!("global!: Lean.Meta.synthInstance.maxHeartbeats")
+    lc::meta::synth_instance::MAX_HEARTBEATS
+        .get()
+        .name()
+        .clone()
 }
 
 /// `synthInstance.maxSize`'s name and default.
 pub fn synth_instance_max_size_option() -> (Name, usize) {
-    todo!("global!: Lean.Meta.synthInstance.maxSize")
+    core_lean::nat_option(lc::meta::synth_instance::MAX_SIZE.get())
 }
 
 /// `backward.synthInstance.canonInstances`'s name and default.
 pub fn canon_instances_option() -> (Name, bool) {
-    todo!("global!: Lean.Meta.backward.synthInstance.canonInstances")
+    core_lean::bool_option(lc::meta::synth_instance::CANON_INSTANCES.get())
 }
 
 /// `debug.synthInstance.checkCacheHits`'s name and default.
 pub fn check_cache_hits_option() -> (Name, bool) {
-    todo!("global!: Lean.Meta.debug.synthInstance.checkCacheHits")
+    core_lean::bool_option(lc::meta::synth_instance::CHECK_CACHE_HITS.get())
 }
 
 /// `Lean.useDiagnosticMsg`.
 pub fn use_diagnostic_msg() -> MessageData {
-    todo!("global!: Lean.useDiagnosticMsg")
+    lc::core_m::USE_DIAGNOSTIC_MSG.get().clone()
 }
 
 /// `Lean.crossEmoji`.
 pub fn cross_emoji() -> LString {
-    todo!("global!: Lean.crossEmoji")
+    lc::util::trace::CROSS_EMOJI.get().clone()
 }
 
 /// `instanceExtension.ext.toEnvExtension`.
 pub fn instance_extension_env_extension() -> lean_types::lean::environment::EnvExtension<Obj> {
-    todo!("global!: Lean.Meta.instanceExtension")
+    use lean_types::lean::scoped_env_extension::ScopedEnvExtension;
+    let se = ScopedEnvExtension::<Obj, Obj, Obj>::cast_ref(
+        lc::meta::instances::INSTANCE_EXTENSION.get(),
+    );
+    let ext = se.ext().to_env_extension();
+    lean_types::lean::environment::EnvExtension::<Obj>::cast_ref(ext.as_obj()).clone()
 }
 
 /// `synthInstanceConfig` (private in Lean/Meta/SynthInstance.lean).
 pub fn synth_instance_config() -> MetaConfig {
-    todo!("global!: _private.Lean.Meta.SynthInstance.0.Lean.Meta.synthInstanceConfig")
+    lc::meta::synth_instance::SYNTH_INSTANCE_CONFIG
+        .get()
+        .clone()
 }
 
 /// `isDefEqStuckExceptionId`'s index.
 pub fn is_def_eq_stuck_exception_id() -> usize {
-    todo!("global!: Lean.Meta.isDefEqStuckExceptionId")
+    // `InternalExceptionId` has one field, its index, so it is represented by it.
+    lc::meta::basic::IS_DEF_EQ_STUCK_EXCEPTION_ID
+        .get()
+        .as_obj()
+        .unbox()
+        .expect("isDefEqStuckExceptionId is a small index")
+}
+
+/// `maxSynthPendingDepth`'s name and default.
+pub fn max_synth_pending_depth_option() -> (Name, usize) {
+    core_lean::nat_option(lc::meta::basic::MAX_SYNTH_PENDING_DEPTH.get())
+}
+
+/// `Lean.Meta.recordSynthPendingFailure type`.
+pub fn record_synth_pending_failure(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<()> {
+    lc::meta::basic::record_synth_pending_failure(m, ty).map(drop)
 }
