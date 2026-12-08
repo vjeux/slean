@@ -6,11 +6,16 @@
 //! `SLEAN_RUST` switches a port off and `SLEAN_RUST_CHECK` cross-checks it against the original.
 #![allow(clippy::missing_safety_doc, non_upper_case_globals)]
 
+pub mod ac;
 pub mod arith;
 pub mod cast_like;
 pub mod check_result;
+mod std_array;
+mod std_hash;
 pub mod synth_instance;
 mod util;
+pub mod var_rename;
+mod var_rename_entry;
 
 /// The entry points of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
@@ -18,5 +23,9 @@ pub fn entry_points() -> Vec<*const ()> {
     v.extend(check_result::entry_points());
     v.extend(cast_like::entry_points());
     v.extend(synth_instance::entry_points());
+    v.extend(var_rename::entry_points());
+    v.extend(ac::var_rename::entry_points());
+    v.extend(arith::cutsat::var_rename::entry_points());
+    v.extend(arith::linear::var_rename::entry_points());
     v
 }
