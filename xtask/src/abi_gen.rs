@@ -88,6 +88,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         views.skipped.no_layout.len(),
         views.skipped.spilled.len()
     );
+    if args.iter().any(|a| a == "--skipped") {
+        println!("{}", views.skipped.no_layout.join("\n"));
+    }
     Ok(())
 }
 
