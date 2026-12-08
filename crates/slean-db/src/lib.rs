@@ -1005,3 +1005,65 @@ impl Db {
         &v[a.first as usize..(a.first + a.count) as usize]
     }
 }
+
+impl Db {
+    /// For each module, the fingerprints of its entries of extension `ext` (empty when it has
+    /// none).
+    pub fn ext_entry_fps_by_module(&self, ext: NameId) -> Vec<&[fp::Fp]> {
+        (0..self.modules().len() as u32)
+            .map(|m| {
+                self.ext_arrays(m)
+                    .iter()
+                    .find(|a| self.ext_name(a.ext) == ext)
+                    .map_or(&[][..], |a| self.ext_entry_fps(a))
+            })
+            .collect()
+    }
+}
+
+impl InstanceIndex<'_> {
+    /// Merkle fingerprints of the environment's instance tree; values are the instance entries'
+    /// fingerprints (`Db::ext_arrays`).
+    pub fn merkle(&self, env: &Env) -> dtree::Merkle {
+        let db = self.db;
+        let names = db.fp_tables().names;
+        let t = db.terms();
+        let by_module = db
+            .name_id("Lean.Meta.instanceExtension")
+            .map(|n| db.ext_entry_fps_by_module(n))
+            .unwrap_or_default();
+        let roots = self.roots(env);
+        self.trie.merkle(
+            env,
+            &roots,
+            |k| fp::key_fp(t, names, k),
+            |n| self.values(n, env),
+            |e| {
+                let r = &self.entries[e as usize];
+                by_module[r.module as usize][r.index as usize]
+            },
+        )
+    }
+}
+
+impl SimpIndex<'_> {
+    /// Merkle fingerprints of the environment's pre (`post = false`) or post tree of set `s`;
+    /// values are the simp entries' fingerprints (`Db::ext_arrays`).
+    pub fn merkle(&self, s: u32, post: bool, env: &Env) -> dtree::Merkle {
+        let db = self.db;
+        let names = db.fp_tables().names;
+        let t = db.terms();
+        let by_module = db.ext_entry_fps_by_module(NameId(self.sets[s as usize].name));
+        let roots = self.roots(s, post, env);
+        self.trie(s, post).merkle(
+            env,
+            &roots,
+            |k| fp::key_fp(t, names, k),
+            |n| self.values(s, post, n, env),
+            |e| {
+                let r = &self.entries[e as usize];
+                by_module[r.module as usize][r.index as usize]
+            },
+        )
+    }
+}

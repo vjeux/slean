@@ -185,3 +185,45 @@ fn extension_entry_fingerprints_are_content_hashes() {
     let distinct: rustc_hash::FxHashSet<u128> = fps.iter().copied().collect();
     assert_eq!(distinct.len(), fps.len());
 }
+
+/// Index Merkle fingerprints depend on the environment's content only: the same environment in
+/// two databases of different closures has the same instance and simp roots, node for node, and
+/// a larger environment changes the roots.
+#[test]
+fn index_merkle_fingerprints_are_content_hashes() {
+    use slean_db::{Db, build};
+    let search = SearchPath::new(vec![lib()]);
+    let small = Db::from_vec(build(&search, &[mod_name("Init.Core")]).unwrap().0).unwrap();
+    let big = Db::from_vec(
+        build(&search, &[mod_name("Init.Data.List.Basic")])
+            .unwrap()
+            .0,
+    )
+    .unwrap();
+    let env_small = small.env(&[small.module_index("Init.Core").unwrap()]);
+    let env_big = big.env(&[big.module_index("Init.Core").unwrap()]);
+    let (a, b) = (
+        small.instances().merkle(&env_small),
+        big.instances().merkle(&env_big),
+    );
+    assert!(a.nodes.len() > 100);
+    assert_eq!(a.nodes.len(), b.nodes.len());
+    assert_eq!(a.root, b.root);
+    let mut sa: Vec<u128> = a.nodes.values().copied().collect();
+    let mut sb: Vec<u128> = b.nodes.values().copied().collect();
+    sa.sort_unstable();
+    sb.sort_unstable();
+    assert_eq!(sa, sb);
+    let whole = big.env(&big.roots());
+    assert_ne!(big.instances().merkle(&whole).root, a.root);
+    // Simp sets present in both.
+    let (ss, sb) = (small.simp(), big.simp());
+    let s1 = ss.set("Lean.Meta.simpExtension").unwrap();
+    let s2 = sb.set("Lean.Meta.simpExtension").unwrap();
+    for post in [false, true] {
+        assert_eq!(
+            ss.merkle(s1, post, &env_small).root,
+            sb.merkle(s2, post, &env_big).root
+        );
+    }
+}

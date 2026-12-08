@@ -907,3 +907,64 @@ pub fn ext_entries_fp(ext: Fp, entries: &[Fp]) -> Fp {
     }
     b.finish()
 }
+
+/// The fingerprint of a discrimination-tree key (`K`: 0 star, 1 other, 2 literal (0 nat: limbs,
+/// 1 string: bytes), 3 fvar: name, arity, 4 const: name, arity, 5 arrow, 6 proj: structure name,
+/// index, arity).
+pub fn key_fp(t: &impl Terms, names: &[Fp], k: &crate::dtree::KeyRec) -> Fp {
+    use crate::dtree::*;
+    let mut b = Buf::new(b"K");
+    match k.kind {
+        K_STAR => b.u8(0),
+        K_OTHER => b.u8(1),
+        K_ARROW => b.u8(5),
+        K_LIT => match k.lit {
+            0 => b
+                .u8(2)
+                .u8(0)
+                .nat_limbs(&[u64::from(k.a) | u64::from(k.b) << 32]),
+            1 => {
+                b.u8(2).u8(0);
+                big_nat(&mut b, t.nat(slean_term::NatId(k.a)));
+                &mut b
+            }
+            _ => b
+                .u8(2)
+                .u8(1)
+                .bytes(t.str(slean_term::StrId(k.a)).as_bytes()),
+        },
+        K_FVAR => b.u8(3).fp(names[k.a as usize]).u64(u64::from(k.b)),
+        K_CONST => b.u8(4).fp(names[k.a as usize]).u64(u64::from(k.b)),
+        _ => b
+            .u8(6)
+            .fp(names[k.a as usize])
+            .u64(u64::from(k.b))
+            .u64(u64::from(k.c)),
+    };
+    b.finish()
+}
+
+/// The Merkle fingerprint of a trie node from its parts (`T`: key, values, children, each list
+/// in order).
+pub fn trie_node_fp(key: Fp, values: &[Fp], children: &[Fp]) -> Fp {
+    let mut b = Buf::new(b"T");
+    b.fp(key).u64(values.len() as u64);
+    for &v in values {
+        b.fp(v);
+    }
+    b.u64(children.len() as u64);
+    for &c in children {
+        b.fp(c);
+    }
+    b.finish()
+}
+
+/// The fingerprint of a whole tree from its roots' fingerprints in fold order (`R`).
+pub fn trie_roots_fp(roots: &[Fp]) -> Fp {
+    let mut b = Buf::new(b"R");
+    b.u64(roots.len() as u64);
+    for &r in roots {
+        b.fp(r);
+    }
+    b.finish()
+}

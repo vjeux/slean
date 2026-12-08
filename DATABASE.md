@@ -52,6 +52,9 @@ Serialization, version 1 (`fp::FP_VERSION`; `crates/slean-db/src/fp.rs`). A fing
 | `S` syntax | 0 missing; 1 node: info, kind, count, children; 2 atom: info, string; 3 ident: info, raw substring, name, preresolved names |
 | `C` constant interface | kind (0 axiom … 7 recursor), name, universe parameters, type, then the kind's fields in `ConstantInfo` order, lists as count then names; a definition or opaque constant includes its value |
 | `B` constant body | the value of a definition, opaque constant or theorem |
+| `K` index key | 0 star; 1 other; 2 literal: 0 nat (limbs) or 1 string (bytes); 3 fvar: name, arity; 4 const: name, arity; 5 arrow; 6 proj: structure name, index, arity |
+| `T` index node | key, count, value fingerprints (the entries' `O` fingerprints, in the environment's order), count, children's `T` fingerprints in array order |
+| `R` index | count, the roots' `T` fingerprints in fold order |
 
 The database stores the fingerprint of every name, level and expression of its term store (by id), of every extension entry of every module (`O` objects: 0 boxed scalar, 1 constructor: tag, count, children, scalar bytes as stored; 2 array; 3 scalar array: element size, bytes; 4 string; 5 bignum: sign, limbs; 6 thunk, task or ref: tag, value), with each module's entries of an extension hashed together in order (`X`: extension name, count, entry fingerprints), and the interface and body fingerprints of every constant record (each version: a `module` file's exported and private versions can differ, e.g. a theorem exported as an axiom). A theorem's proof is never part of an interface.
 

@@ -492,3 +492,51 @@ impl TrieArrays {
         (r0, other.roots.len() as u32)
     }
 }
+
+/// Merkle fingerprints of a trie in one environment (INCREMENTAL.md 6): per visible node, over
+/// its key, its values' fingerprints in the environment's order and its children's in array
+/// order; and the whole tree's over its roots in fold order.
+pub struct Merkle {
+    pub nodes: FxHashMap<u32, crate::fp::Fp>,
+    pub root: crate::fp::Fp,
+}
+
+impl Trie<'_> {
+    /// `roots`: the environment's roots in fold order; `values(n)`: node `n`'s values in the
+    /// environment, in order.
+    pub fn merkle(
+        &self,
+        env: &Env,
+        roots: &[u32],
+        key_fp: impl Fn(&KeyRec) -> crate::fp::Fp,
+        values: impl Fn(u32) -> Vec<u32>,
+        value_fp: impl Fn(u32) -> crate::fp::Fp,
+    ) -> Merkle {
+        let mut nodes: FxHashMap<u32, crate::fp::Fp> = FxHashMap::default();
+        for &r in roots {
+            // Post-order: (node, children pushed yet).
+            let mut stack = vec![(r, false)];
+            while let Some((n, expanded)) = stack.pop() {
+                if nodes.contains_key(&n) {
+                    continue;
+                }
+                let kids = self.children(n, env);
+                if !expanded {
+                    stack.push((n, true));
+                    stack.extend(kids.iter().rev().map(|&c| (c, false)));
+                    continue;
+                }
+                let vals: Vec<crate::fp::Fp> = values(n).into_iter().map(&value_fp).collect();
+                let kid_fps: Vec<crate::fp::Fp> = kids.iter().map(|c| nodes[c]).collect();
+                let f =
+                    crate::fp::trie_node_fp(key_fp(&self.nodes[n as usize].key), &vals, &kid_fps);
+                nodes.insert(n, f);
+            }
+        }
+        let root_fps: Vec<crate::fp::Fp> = roots.iter().map(|r| nodes[r]).collect();
+        Merkle {
+            nodes,
+            root: crate::fp::trie_roots_fp(&root_fps),
+        }
+    }
+}
