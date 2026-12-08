@@ -3,6 +3,7 @@
 mod c_scan;
 mod externs;
 mod lean_scan;
+mod oracle;
 mod stdlib;
 mod symbols;
 mod util;
@@ -16,7 +17,8 @@ tasks:
       Regenerate crates/slean-frontend/EXTERNS.md: every C/C++ function Lean's Lean code
       relies on, with its owner track. --lean-lib defaults to the checkout's
       build/release/stage1/lib/lean.
-{}",
+{}{}",
+        oracle::USAGE,
         stdlib::USAGE
     )
 }
@@ -30,6 +32,7 @@ fn main() {
             Ok(())
         }
         Some("externs") => externs::run(args),
+        Some("oracle") => oracle::run(args),
         Some("stdlib") => stdlib::run(args),
         Some(task) => Err(format!("unknown task: {task}\n\n{}", usage())),
     };

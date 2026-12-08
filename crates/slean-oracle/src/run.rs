@@ -1,0 +1,125 @@
+//! Running a corpus: prepare it, set up the two sides of its script items, check every item
+//! on all cores, and collect a report.
+
+use crate::corpora::{Corpus, Options, ScriptTree, lean_tests};
+use crate::corpus::{self, Ctx, Mode, ScriptSide, ScriptSides};
+use crate::fetch;
+use crate::hash::KeyBuilder;
+use crate::pool::{self, Job};
+use crate::report::Report;
+use std::path::Path;
+use std::time::Instant;
+
+/// Copies the script tree for one side and writes the configured copy of Lean's
+/// `tests/with_env.sh.in` (CMake's `configure_file`; the variables come from the
+/// environment instead of the `export ${TEST_VARS}` line).
+fn make_tree(tree: &ScriptTree, dest: &Path) -> Result<(), String> {
+    fetch::remove_tree(dest)?;
+    for sub in &tree.copy {
+        fetch::copy_tree(&tree.src.join(sub), &dest.join(sub), &[".git", ".lake"])?;
+    }
+    let template = dest.join("tests").join("with_env.sh.in");
+    let text =
+        std::fs::read_to_string(&template).map_err(|e| format!("{}: {e}", template.display()))?;
+    if !text.contains("export ${TEST_VARS}") {
+        return Err(format!(
+            "{} no longer has the line `export ${{TEST_VARS}}`",
+            template.display()
+        ));
+    }
+    let configured = text.replace("export ${TEST_VARS}", ":");
+    std::fs::write(dest.join("tests").join("with_oracle_env.sh"), configured)
+        .map_err(|e| e.to_string())
+}
+
+fn make_sides(ctx: &Ctx, corpus: &str, tree: &ScriptTree) -> Result<ScriptSides, String> {
+    let runs = ctx.work.join("runs").join(corpus);
+    let ref_tree = runs.join("reference");
+    make_tree(tree, &ref_tree)?;
+    let reference = ScriptSide {
+        vars: lean_tests::test_vars(&ref_tree, &tree.src, &ctx.reference.dir),
+        tree: ref_tree,
+        bin: ctx.reference.dir.join("bin"),
+        id: ctx.reference_id,
+        is_slean: false,
+    };
+    let slean = match &ctx.slean {
+        None => None,
+        Some(sl) => {
+            let tc = corpus::slean_toolchain(ctx, sl)?;
+            let slean_tree = runs.join("slean");
+            make_tree(tree, &slean_tree)?;
+            Some(ScriptSide {
+                vars: lean_tests::test_vars(&slean_tree, &tree.src, &tc),
+                tree: slean_tree,
+                bin: tc.join("bin"),
+                id: KeyBuilder::new("slean-side")
+                    .hash(sl.id)
+                    .hash(ctx.reference_id)
+                    .finish(),
+                is_slean: true,
+            })
+        }
+    };
+    Ok(ScriptSides {
+        src_tree: tree.src.clone(),
+        reference,
+        slean,
+    })
+}
+
+/// Prepares `corpus`, checks its items of the given modes (all if empty), and returns the
+/// report.
+pub fn run(
+    ctx: &Ctx,
+    corpus: &dyn Corpus,
+    opts: &Options,
+    modes: &[Mode],
+) -> Result<Report, String> {
+    let start = Instant::now();
+    let started = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    eprintln!("oracle: preparing {}", corpus.name());
+    let prepared = corpus.prepare(ctx, opts)?;
+    let items: Vec<corpus::Item> = prepared
+        .items
+        .into_iter()
+        .filter(|i| modes.is_empty() || modes.contains(&i.mode()))
+        .collect();
+    let has_scripts = items.iter().any(|i| i.mode() == Mode::Elab);
+    let sides = match (&prepared.script_tree, has_scripts) {
+        (Some(tree), true) => Some(make_sides(ctx, corpus.name(), tree)?),
+        _ => None,
+    };
+    eprintln!(
+        "oracle: checking {} items of {}",
+        items.len(),
+        corpus.name()
+    );
+    let jobs: Vec<Job<&corpus::Item>> = items
+        .iter()
+        .map(|i| Job {
+            item: i,
+            cost: i.cost,
+            serial: i.serial,
+        })
+        .collect();
+    let results = pool::run(corpus.name(), jobs, ctx.jobs, |item| {
+        corpus::check(ctx, item, sides.as_ref())
+    });
+    ctx.save_file_hashes()?;
+    Ok(Report {
+        corpus: corpus.name().to_string(),
+        started,
+        wall_s: start.elapsed().as_secs_f64(),
+        reference: ctx.reference.version.clone(),
+        slean: ctx
+            .slean
+            .as_ref()
+            .map(|s| format!("{} ({})", s.bin.display(), &s.id.hex()[..12])),
+        notes: prepared.notes,
+        results,
+    })
+}

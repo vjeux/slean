@@ -1,2 +1,26 @@
-//! Compatibility and performance checks against the reference Lean: run both on a
-//! corpus and compare messages, per-declaration exports and timings.
+//! The slean oracle: runs the reference Lean (v4.36.0) and slean on a corpus and compares
+//! kernel verdicts, messages and per-declaration exports, so that every compatibility claim
+//! can be checked with one command, `cargo xtask oracle <corpus>`.
+//!
+//! - [`corpora`]: what can be checked (Lean's test suite, the Lean Kernel Arena, …);
+//! - [`corpus`]: items and how each kind is checked;
+//! - [`slean`]: the commands of the `slean` binary the oracle relies on;
+//! - [`export`]: an independent reader of lean4export files and a per-declaration diff;
+//! - [`run`] and [`report`]: running a corpus on all cores and reporting.
+//!
+//! Results are cached by the hash of everything they depend on (the reference toolchain or
+//! the slean binary, and every input file), so a rerun only checks what changed.
+
+pub mod cache;
+pub mod corpora;
+pub mod corpus;
+pub mod export;
+pub mod fetch;
+pub mod hash;
+pub mod normalize;
+pub mod pool;
+pub mod process;
+pub mod report;
+pub mod run;
+pub mod slean;
+pub mod toolchain;
