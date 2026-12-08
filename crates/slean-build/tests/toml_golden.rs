@@ -64,3 +64,29 @@ fn toml_test_suite_matches_lake() {
         mismatches.join("\n")
     );
 }
+
+/// Bad (and some good) `lakefile.toml` files against the messages Lean v4.36.0's `lake env true`
+/// prints for them (`data/lakefile-toml-golden.tsv`: the file with `\n` escapes, a tab, the
+/// `error: ` lines without that prefix joined by U+0001; empty when Lake accepts the file).
+#[test]
+fn lakefile_toml_errors_match_lake() {
+    let golden = include_str!("data/lakefile-toml-golden.tsv");
+    let mut mismatches = Vec::new();
+    for line in golden.lines() {
+        let (input, want) = line.split_once('\t').unwrap();
+        let input = format!("{}\n", input.replace("\\n", "\n"));
+        let got = match slean_build::lake::toml::decode::load_toml_config(&input, "lakefile.toml") {
+            Ok(_) => String::new(),
+            Err(e) => e.join("\u{1}"),
+        };
+        if got != want {
+            mismatches.push(format!("{input:?}\n  lake:  {want:?}\n  slean: {got:?}"));
+        }
+    }
+    assert!(
+        mismatches.is_empty(),
+        "{} differ:\n{}",
+        mismatches.len(),
+        mismatches.join("\n")
+    );
+}

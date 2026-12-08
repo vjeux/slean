@@ -2,6 +2,7 @@
 //! (`grammar`) and the elaboration to values with Lake's errors (`elab`), for loading
 //! `lakefile.toml` without Lean code.
 
+pub mod decode;
 pub mod elab;
 pub mod grammar;
 
