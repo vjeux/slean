@@ -1170,7 +1170,8 @@ fn check_decls(ctx: &Ctx, item: &Item, t: &DeclsTask) -> Result<ItemResult, Stri
     };
     let ref_hash = ctx.file_hash(&t.reference)?;
     let mut k = KeyBuilder::new("slean-export");
-    k.hash(sl.id).hash(ref_hash);
+    // 2: the sysroot and PATH of the slean side's toolchain.
+    k.u64(2).hash(sl.id).hash(ref_hash);
     for m in &t.modules {
         k.str(m);
     }
@@ -1192,11 +1193,22 @@ fn check_decls(ctx: &Ctx, item: &Item, t: &DeclsTask) -> Result<ItemResult, Stri
     let out = ctx.work.join("tmp").join(format!("{key}.ndjson"));
     std::fs::create_dir_all(out.parent().unwrap()).map_err(|e| e.to_string())?;
     let lean_path = std::env::join_paths(&t.lean_path).map_err(|e| e.to_string())?;
+    // `slean export` finds modules through LEAN_PATH, then `$LEAN_SYSROOT/lib/lean` (Init,
+    // Std, Lean): the sysroot is the slean side's toolchain (its `lib/lean` is the
+    // reference's), and its `bin` comes first on PATH, as for the reference's leanexport.
+    let toolchain = ctx.slean_toolchain()?;
+    let mut path = std::ffi::OsString::from(toolchain.join("bin"));
+    if let Some(p) = std::env::var_os("PATH") {
+        path.push(":");
+        path.push(p);
+    }
     let mut spec = sl
         .apply(toolchain::clean_env(Spec::new(&sl.bin, &ctx.work)))
         .arg("export")
         .args(&t.modules)
         .env("LEAN_PATH", lean_path)
+        .env("LEAN_SYSROOT", &toolchain)
+        .env("PATH", path)
         .timeout(t.timeout);
     if !t.constants.is_empty() {
         spec = spec.arg("--").args(&t.constants);
