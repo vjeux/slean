@@ -83,3 +83,233 @@ impl Context {
         Context(unsafe { self.0.with_field(6, crate::obj::into_obj(v), 7, 0) })
     }
 }
+
+/// The module's built-in registrations, in initialization order (lean-abi-gen's builtins).
+pub mod registrations {
+    #![allow(unused_unsafe, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Lean_Name_mkStr4(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_addBuiltinDeclarationRanges(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_addBuiltinDocString(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+    }
+
+    /// `_private.Lean.Elab.ComputedFields.0.Lean.Elab.ComputedFields.initFn._closed_7._@.Lean.Elab.ComputedFields.4242877025._hygCtx._hyg.2`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "computedFieldAttr".as_ptr() as *const core::ffi::c_char,
+                17,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.ComputedFields.0.Lean.Elab.ComputedFields.initFn._closed_6._@.Lean.Elab.ComputedFields.4242877025._hygCtx._hyg.2`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "ComputedFields".as_ptr() as *const core::ffi::c_char,
+                14,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.ComputedFields.0.Lean.Elab.ComputedFields.initFn._closed_5._@.Lean.Elab.ComputedFields.4242877025._hygCtx._hyg.2`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Elab".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.ComputedFields.0.Lean.Elab.ComputedFields.initFn._closed_4._@.Lean.Elab.ComputedFields.4242877025._hygCtx._hyg.2`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.ComputedFields.0.Lean.Elab.ComputedFields.initFn._closed_8._@.Lean.Elab.ComputedFields.4242877025._hygCtx._hyg.2`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            let x_4: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Elab.ComputedFields.0.Lean.Elab.ComputedFields.computedFieldAttr._regBuiltin.Lean.Elab.ComputedFields.computedFieldAttr.docString_1._closed_0`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Marks a function as a computed field of an inductive.\n\nComputed fields are specified in the with-block of an inductive type declaration. They can be used\nto allow certain values to be computed only once at the time of construction and then later be\naccessed immediately.\n\nExample:\n```\ninductive NatList where\n  | nil\n  | cons : Nat → NatList → NatList\nwith\n  @[computed_field] sum : NatList → Nat\n  | .nil => 0\n  | .cons x l => x + l.sum\n  @[computed_field] length : NatList → Nat\n  | .nil => 0\n  | .cons _ l => l.length + 1\n```".as_ptr() as *const core::ffi::c_char, 536);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.ComputedFields.0.Lean.Elab.ComputedFields.computedFieldAttr._regBuiltin.Lean.Elab.ComputedFields.computedFieldAttr.declRange_3._closed_4`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(36);
+            let x_2: *mut lean_object = lean_box(63);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Elab.ComputedFields.0.Lean.Elab.ComputedFields.computedFieldAttr._regBuiltin.Lean.Elab.ComputedFields.computedFieldAttr.declRange_3._closed_3`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(19);
+            let x_2: *mut lean_object = lean_box(63);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Elab.ComputedFields.0.Lean.Elab.ComputedFields.computedFieldAttr._regBuiltin.Lean.Elab.ComputedFields.computedFieldAttr.declRange_3._closed_5`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(36);
+            let x_2: *mut lean_object = closed_8();
+            let x_3: *mut lean_object = lean_box(19);
+            let x_4: *mut lean_object = closed_9();
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 4, 0);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_3);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_1);
+                o
+            };
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Elab.ComputedFields.0.Lean.Elab.ComputedFields.computedFieldAttr._regBuiltin.Lean.Elab.ComputedFields.computedFieldAttr.declRange_3._closed_1`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(102);
+            let x_2: *mut lean_object = lean_box(66);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Elab.ComputedFields.0.Lean.Elab.ComputedFields.computedFieldAttr._regBuiltin.Lean.Elab.ComputedFields.computedFieldAttr.declRange_3._closed_0`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = lean_box(41);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Elab.ComputedFields.0.Lean.Elab.ComputedFields.computedFieldAttr._regBuiltin.Lean.Elab.ComputedFields.computedFieldAttr.declRange_3._closed_2`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(102);
+            let x_2: *mut lean_object = closed_11();
+            let x_3: *mut lean_object = lean_box(0);
+            let x_4: *mut lean_object = closed_12();
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 4, 0);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_3);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_1);
+                o
+            };
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Elab.ComputedFields.0.Lean.Elab.ComputedFields.computedFieldAttr._regBuiltin.Lean.Elab.ComputedFields.computedFieldAttr.declRange_3._closed_6`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            let x_2: *mut lean_object = closed_10();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Elab.ComputedFields.0.Lean.Elab.ComputedFields.computedFieldAttr._regBuiltin.Lean.Elab.ComputedFields.computedFieldAttr.docString_1`
+    pub unsafe fn reg_0() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_0();
+            let x_3: *mut lean_object = closed_5();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Elab.ComputedFields.0.Lean.Elab.ComputedFields.computedFieldAttr._regBuiltin.Lean.Elab.ComputedFields.computedFieldAttr.declRange_3`
+    pub unsafe fn reg_1() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_0();
+            let x_3: *mut lean_object = closed_6();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);
+            x_4
+        }
+    }
+}

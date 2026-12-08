@@ -80,3 +80,207 @@ impl ForInApp {
         ForInApp(unsafe { self.0.with_field(5, crate::obj::into_obj(v), 6, 0) })
     }
 }
+
+/// The module's built-in registrations, in initialization order (lean-abi-gen's builtins).
+pub mod registrations {
+    #![allow(unused_unsafe, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        static l_Lean_Elab_Do_doElemElabAttribute: *mut lean_object;
+        fn l_Lean_Elab_Do_elabDoFor___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+            a7: *mut lean_object,
+            a8: *mut lean_object,
+            a9: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Elab_Do_expandDoFor___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_Elab_macroAttribute: *mut lean_object;
+        fn l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Name_mkStr4(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+    }
+
+    /// `Lean.Elab.Do.expandDoFor._closed_0`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("doFor".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `WellFounded.opaqueFix₃._at_.Lean.Elab.Do.expandDoFor.spec_0._redArg._closed_2`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Term".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `WellFounded.opaqueFix₃._at_.Lean.Elab.Do.expandDoFor.spec_0._redArg._closed_1`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Parser".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `WellFounded.opaqueFix₃._at_.Lean.Elab.Do.expandDoFor.spec_0._redArg._closed_0`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Do.expandDoFor._closed_1`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            let x_4: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.expandDoFor._regBuiltin.Lean.Elab.Do.expandDoFor_1._closed_0`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("expandDoFor".as_ptr() as *const core::ffi::c_char, 11);
+            x_1
+        }
+    }
+
+    /// `WellFounded.opaqueFix₃._at_.Lean.Elab.Do.expandDoFor.spec_0._redArg._lam_1._closed_67`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Do".as_ptr() as *const core::ffi::c_char, 2);
+            x_1
+        }
+    }
+
+    /// `WellFounded.opaqueFix₃._at_.Lean.Elab.Do.expandDoFor.spec_0._redArg._lam_1._closed_66`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Elab".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.expandDoFor._regBuiltin.Lean.Elab.Do.expandDoFor_1._closed_1`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_8();
+            let x_4: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.elabDoFor._regBuiltin.Lean.Elab.Do.elabDoFor_1._closed_0`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("elabDoFor".as_ptr() as *const core::ffi::c_char, 9);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.elabDoFor._regBuiltin.Lean.Elab.Do.elabDoFor_1._closed_1`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_8();
+            let x_4: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.expandDoFor._regBuiltin.Lean.Elab.Do.expandDoFor_1`
+    pub unsafe fn reg_0() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_Elab_macroAttribute;
+            let x_3: *mut lean_object = closed_0();
+            let x_4: *mut lean_object = closed_5();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Elab_Do_expandDoFor___boxed as *mut core::ffi::c_void,
+                    3,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.elabDoFor._regBuiltin.Lean.Elab.Do.elabDoFor_1`
+    pub unsafe fn reg_1() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_Elab_Do_doElemElabAttribute;
+            let x_3: *mut lean_object = closed_0();
+            let x_4: *mut lean_object = closed_9();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Elab_Do_elabDoFor___boxed as *mut core::ffi::c_void,
+                    10,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+}

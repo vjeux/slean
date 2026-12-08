@@ -60,3 +60,137 @@ impl FindTacticResult {
         }
     }
 }
+
+/// The module's built-in registrations, in initialization order (lean-abi-gen's builtins).
+pub mod registrations {
+    #![allow(unused_unsafe, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Lean_CodeAction_cmdCodeActionProvider___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_CodeAction_holeCodeActionProvider___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Name_mkStr3(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Server_addBuiltinCodeActionProvider(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+    }
+
+    /// `_private.Lean.Server.CodeActions.Provider.0.Lean.CodeAction.holeCodeActionProvider._regBuiltin.Lean.CodeAction.holeCodeActionProvider_1._closed_1`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "holeCodeActionProvider".as_ptr() as *const core::ffi::c_char,
+                22,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.CodeActions.Provider.0.Lean.CodeAction.holeCodeActionProvider._regBuiltin.Lean.CodeAction.holeCodeActionProvider_1._closed_0`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("CodeAction".as_ptr() as *const core::ffi::c_char, 10);
+            x_1
+        }
+    }
+
+    /// `Lean.CodeAction.holeCodeActionProvider._lam_0._closed_0`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.CodeActions.Provider.0.Lean.CodeAction.holeCodeActionProvider._regBuiltin.Lean.CodeAction.holeCodeActionProvider_1._closed_2`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Server.CodeActions.Provider.0.Lean.CodeAction.cmdCodeActionProvider._regBuiltin.Lean.CodeAction.cmdCodeActionProvider_1._closed_0`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "cmdCodeActionProvider".as_ptr() as *const core::ffi::c_char,
+                21,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Server.CodeActions.Provider.0.Lean.CodeAction.cmdCodeActionProvider._regBuiltin.Lean.CodeAction.cmdCodeActionProvider_1._closed_1`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Server.CodeActions.Provider.0.Lean.CodeAction.holeCodeActionProvider._regBuiltin.Lean.CodeAction.holeCodeActionProvider_1`
+    pub unsafe fn reg_0() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_0();
+            let x_3: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_CodeAction_holeCodeActionProvider___boxed as *mut core::ffi::c_void,
+                    4,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_Server_addBuiltinCodeActionProvider(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Server.CodeActions.Provider.0.Lean.CodeAction.cmdCodeActionProvider._regBuiltin.Lean.CodeAction.cmdCodeActionProvider_1`
+    pub unsafe fn reg_1() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_CodeAction_cmdCodeActionProvider___boxed as *mut core::ffi::c_void,
+                    4,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_Server_addBuiltinCodeActionProvider(x_2, x_3);
+            x_4
+        }
+    }
+}

@@ -56,3 +56,192 @@ impl ConfigItemView {
         ConfigItemView(unsafe { self.0.with_scalar::<u8>(24, v as u8, 3, 1) })
     }
 }
+
+/// The module's built-in registrations, in initialization order (lean-abi-gen's builtins).
+pub mod registrations {
+    #![allow(unused_unsafe, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Lean_Linter_MissingDocs_SimpleHandler_toHandler___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Linter_MissingDocs_addBuiltinHandler(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Name_mkStr4(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l___private_Lean_Elab_Tactic_Config_0__Lean_Elab_Tactic_checkCommandConfigElab___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l___private_Lean_Elab_Tactic_Config_0__Lean_Elab_Tactic_checkConfigElab___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+    }
+
+    /// `Lean.Elab.Tactic.configElab._closed_0`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("configElab".as_ptr() as *const core::ffi::c_char, 10);
+            x_1
+        }
+    }
+
+    /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Elab.Tactic.mkConfigItemViews.spec_0._closed_2`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Tactic".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `_private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_.Lean.Elab.Tactic.elabConfig.spec_4._lam_2._closed_8`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Elab".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Elab.Tactic.mkConfigItemViews.spec_0._closed_0`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.configElab._closed_1`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            let x_4: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.checkConfigElab._regBuiltin._private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.checkConfigElab_1._closed_0`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l___private_Lean_Elab_Tactic_Config_0__Lean_Elab_Tactic_checkConfigElab___boxed
+                        as *mut core::ffi::c_void,
+                    4,
+                    0,
+                );
+                c
+            };
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Linter_MissingDocs_SimpleHandler_toHandler___boxed
+                        as *mut core::ffi::c_void,
+                    6,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Elab.Tactic.commandConfigElab._closed_0`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "commandConfigElab".as_ptr() as *const core::ffi::c_char,
+                17,
+            );
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.commandConfigElab._closed_1`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            let x_4: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.checkCommandConfigElab._regBuiltin._private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.checkCommandConfigElab_1._closed_0`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l___private_Lean_Elab_Tactic_Config_0__Lean_Elab_Tactic_checkCommandConfigElab___boxed as *mut core::ffi::c_void, 4, 0);
+                c
+            };
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Linter_MissingDocs_SimpleHandler_toHandler___boxed
+                        as *mut core::ffi::c_void,
+                    6,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.checkConfigElab._regBuiltin._private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.checkConfigElab_1`
+    pub unsafe fn reg_0() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_0();
+            let x_3: *mut lean_object = closed_5();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_Linter_MissingDocs_addBuiltinHandler(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.checkCommandConfigElab._regBuiltin._private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.checkCommandConfigElab_1`
+    pub unsafe fn reg_1() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_6();
+            let x_3: *mut lean_object = closed_8();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_Linter_MissingDocs_addBuiltinHandler(x_2, x_3);
+            x_4
+        }
+    }
+}

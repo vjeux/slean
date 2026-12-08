@@ -117,3 +117,373 @@ impl PreExpr {
         }
     }
 }
+
+/// The module's built-in registrations, in initialization order (lean-abi-gen's builtins).
+pub mod registrations {
+    #![allow(unused_unsafe, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        static l_Lean_Elab_Tactic_tacticElabAttribute: *mut lean_object;
+        fn l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Meta_AC_acRflTactic___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+            a7: *mut lean_object,
+            a8: *mut lean_object,
+            a9: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Meta_AC_evalNf0___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+            a7: *mut lean_object,
+            a8: *mut lean_object,
+            a9: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Name_mkStr4(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_addBuiltinDeclarationRanges(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+    }
+
+    /// `_private.Lean.Meta.Tactic.AC.Main.0.Lean.Meta.AC.acRflTactic._regBuiltin.Lean.Meta.AC.acRflTactic_1._closed_2`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("acRfl".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.AC.Main.0.Lean.Meta.AC.acRflTactic._regBuiltin.Lean.Meta.AC.acRflTactic_1._closed_1`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Tactic".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.AC.Main.0.Lean.Meta.AC.acRflTactic._regBuiltin.Lean.Meta.AC.acRflTactic_1._closed_0`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Parser".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_._private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_._private.Lean.Meta.Tactic.AC.Main.0.Lean.Meta.AC.buildNormProof.mkContext.spec_0.spec_0._redArg._closed_4`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.AC.Main.0.Lean.Meta.AC.acRflTactic._regBuiltin.Lean.Meta.AC.acRflTactic_1._closed_3`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            let x_4: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.AC.Main.0.Lean.Meta.AC.acRflTactic._regBuiltin.Lean.Meta.AC.acRflTactic_1._closed_4`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("acRflTactic".as_ptr() as *const core::ffi::c_char, 11);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.AC.getInstance._closed_1`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("AC".as_ptr() as *const core::ffi::c_char, 2);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.AC.getInstance._closed_0`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Meta".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.AC.Main.0.Lean.Meta.AC.acRflTactic._regBuiltin.Lean.Meta.AC.acRflTactic_1._closed_5`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_8();
+            let x_4: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.AC.Main.0.Lean.Meta.AC.acRflTactic._regBuiltin.Lean.Meta.AC.acRflTactic.declRange_3._closed_4`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(39);
+            let x_2: *mut lean_object = lean_box(174);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.AC.Main.0.Lean.Meta.AC.acRflTactic._regBuiltin.Lean.Meta.AC.acRflTactic.declRange_3._closed_3`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(28);
+            let x_2: *mut lean_object = lean_box(174);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.AC.Main.0.Lean.Meta.AC.acRflTactic._regBuiltin.Lean.Meta.AC.acRflTactic.declRange_3._closed_5`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(39);
+            let x_2: *mut lean_object = closed_11();
+            let x_3: *mut lean_object = lean_box(28);
+            let x_4: *mut lean_object = closed_12();
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 4, 0);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_3);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_1);
+                o
+            };
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.AC.Main.0.Lean.Meta.AC.acRflTactic._regBuiltin.Lean.Meta.AC.acRflTactic.declRange_3._closed_1`
+    unsafe fn closed_14() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(46);
+            let x_2: *mut lean_object = lean_box(176);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.AC.Main.0.Lean.Meta.AC.acRflTactic._regBuiltin.Lean.Meta.AC.acRflTactic.declRange_3._closed_0`
+    unsafe fn closed_15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(24);
+            let x_2: *mut lean_object = lean_box(174);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.AC.Main.0.Lean.Meta.AC.acRflTactic._regBuiltin.Lean.Meta.AC.acRflTactic.declRange_3._closed_2`
+    unsafe fn closed_13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(46);
+            let x_2: *mut lean_object = closed_14();
+            let x_3: *mut lean_object = lean_box(24);
+            let x_4: *mut lean_object = closed_15();
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 4, 0);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_3);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_1);
+                o
+            };
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.AC.Main.0.Lean.Meta.AC.acRflTactic._regBuiltin.Lean.Meta.AC.acRflTactic.declRange_3._closed_6`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            let x_2: *mut lean_object = closed_13();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.AC.evalNf0._closed_0`
+    unsafe fn closed_17() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("acNf0".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.AC.evalNf0._closed_1`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_17();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            let x_4: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.AC.Main.0.Lean.Meta.AC.evalNf0._regBuiltin.Lean.Meta.AC.evalNf0_1._closed_0`
+    unsafe fn closed_19() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("evalNf0".as_ptr() as *const core::ffi::c_char, 7);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.AC.Main.0.Lean.Meta.AC.evalNf0._regBuiltin.Lean.Meta.AC.evalNf0_1._closed_1`
+    unsafe fn closed_18() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_19();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_8();
+            let x_4: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.AC.Main.0.Lean.Meta.AC.acRflTactic._regBuiltin.Lean.Meta.AC.acRflTactic_1`
+    pub unsafe fn reg_0() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_Elab_Tactic_tacticElabAttribute;
+            let x_3: *mut lean_object = closed_0();
+            let x_4: *mut lean_object = closed_5();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_AC_acRflTactic___boxed as *mut core::ffi::c_void,
+                    10,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.AC.Main.0.Lean.Meta.AC.acRflTactic._regBuiltin.Lean.Meta.AC.acRflTactic.declRange_3`
+    pub unsafe fn reg_1() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_5();
+            let x_3: *mut lean_object = closed_9();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.AC.Main.0.Lean.Meta.AC.evalNf0._regBuiltin.Lean.Meta.AC.evalNf0_1`
+    pub unsafe fn reg_2() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_Elab_Tactic_tacticElabAttribute;
+            let x_3: *mut lean_object = closed_16();
+            let x_4: *mut lean_object = closed_18();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_AC_evalNf0___boxed as *mut core::ffi::c_void,
+                    10,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+}

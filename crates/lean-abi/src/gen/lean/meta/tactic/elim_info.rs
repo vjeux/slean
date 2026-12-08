@@ -235,3 +235,403 @@ impl ElimInfo {
         ElimInfo(unsafe { self.0.with_field(5, crate::obj::into_obj(v), 6, 0) })
     }
 }
+
+/// The module's built-in registrations, in initialization order (lean-abi-gen's builtins).
+pub mod registrations {
+    #![allow(unused_unsafe, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Lean_Name_num___override(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Name_str___override(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_addBuiltinDocString(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._closed_23._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("_hyg".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._closed_21._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("_hygCtx".as_ptr() as *const core::ffi::c_char, 7);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._closed_6._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("ElimInfo".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._closed_4._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Tactic".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._closed_3._@.Lean.Meta.Tactic.ElimInfo.1692558223._hygCtx._hyg.2`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Meta".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._closed_2._@.Lean.Meta.Tactic.ElimInfo.1692558223._hygCtx._hyg.2`
+    unsafe fn closed_13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._closed_14._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2`
+    unsafe fn closed_15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("_@".as_ptr() as *const core::ffi::c_char, 2);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._closed_12._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2`
+    unsafe fn closed_17() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("initFn".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._closed_0._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2`
+    unsafe fn closed_26() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("_private".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._closed_1._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2`
+    unsafe fn closed_25() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_26();
+            let x_2: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 1);
+            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._closed_2._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2`
+    unsafe fn closed_24() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_13();
+            let x_2: *mut lean_object = closed_25();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._closed_3._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2`
+    unsafe fn closed_23() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_11();
+            let x_2: *mut lean_object = closed_24();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._closed_5._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2`
+    unsafe fn closed_22() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            let x_2: *mut lean_object = closed_23();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._closed_7._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2`
+    unsafe fn closed_21() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            let x_2: *mut lean_object = closed_22();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._closed_9._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2`
+    unsafe fn closed_20() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_21();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_num___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._closed_10._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2`
+    unsafe fn closed_19() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_13();
+            let x_2: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._closed_11._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2`
+    unsafe fn closed_18() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_11();
+            let x_2: *mut lean_object = closed_19();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._closed_13._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_17();
+            let x_2: *mut lean_object = closed_18();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._closed_15._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2`
+    unsafe fn closed_14() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_15();
+            let x_2: *mut lean_object = closed_16();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._closed_16._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_13();
+            let x_2: *mut lean_object = closed_14();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._closed_17._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_11();
+            let x_2: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._closed_18._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            let x_2: *mut lean_object = closed_10();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._closed_19._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            let x_2: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._closed_20._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(2729305610);
+            let x_2: *mut lean_object = closed_6();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_num___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._closed_22._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            let x_2: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._closed_24._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            let x_2: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._closed_25._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(2);
+            let x_2: *mut lean_object = closed_1();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_num___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._regBuiltin._private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn.docString_1._closed_0._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2`
+    unsafe fn closed_27() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Registers a custom eliminator for the `induction` tactic.\n\nWhenever the types of the targets in an `induction` call matches a custom eliminator, it is used\ninstead of the recursor. This can be useful for redefining the default eliminator to a more useful\none.\n\nExample:\n```lean example\nstructure Three where\n  val : Fin 3\n\nexample (x : Three) (p : Three → Prop) : p x := by\n  induction x\n  -- val : Fin 3 ⊢ p ⟨val⟩\n\n@[induction_eliminator, elab_as_elim]\ndef Three.myRec {motive : Three → Sort u}\n    (zero : motive ⟨0⟩) (one : motive ⟨1⟩) (two : motive ⟨2⟩) :\n    ∀ x, motive x\n  | ⟨0⟩ => zero | ⟨1⟩ => one | ⟨2⟩ => two\n\nexample (x : Three) (p : Three → Prop) : p x := by\n  induction x\n  -- ⊢ p ⟨0⟩\n  -- ⊢ p ⟨1⟩\n  -- ⊢ p ⟨2⟩\n```\n\n`@[cases_eliminator]` works similarly for the `cases` tactic.".as_ptr() as *const core::ffi::c_char, 847);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._closed_1._@.Lean.Meta.Tactic.ElimInfo.913872705._hygCtx._hyg.2`
+    unsafe fn closed_31() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(913872705);
+            let x_2: *mut lean_object = closed_6();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_num___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._closed_2._@.Lean.Meta.Tactic.ElimInfo.913872705._hygCtx._hyg.2`
+    unsafe fn closed_30() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            let x_2: *mut lean_object = closed_31();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._closed_3._@.Lean.Meta.Tactic.ElimInfo.913872705._hygCtx._hyg.2`
+    unsafe fn closed_29() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            let x_2: *mut lean_object = closed_30();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._closed_4._@.Lean.Meta.Tactic.ElimInfo.913872705._hygCtx._hyg.2`
+    unsafe fn closed_28() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(2);
+            let x_2: *mut lean_object = closed_29();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_num___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._regBuiltin._private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn.docString_1._closed_0._@.Lean.Meta.Tactic.ElimInfo.913872705._hygCtx._hyg.2`
+    unsafe fn closed_32() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Registers a custom eliminator for the `cases` tactic.\n\nWhenever the types of the targets in an `cases` call matches a custom eliminator, it is used\ninstead of the `casesOn` eliminator. This can be useful for redefining the default eliminator to a\nmore useful one.\n\nExample:\n```lean example\nstructure Three where\n  val : Fin 3\n\nexample (x : Three) (p : Three → Prop) : p x := by\n  cases x\n  -- val : Fin 3 ⊢ p ⟨val⟩\n\n@[cases_eliminator, elab_as_elim]\ndef Three.myRec {motive : Three → Sort u}\n    (zero : motive ⟨0⟩) (one : motive ⟨1⟩) (two : motive ⟨2⟩) :\n    ∀ x, motive x\n  | ⟨0⟩ => zero | ⟨1⟩ => one | ⟨2⟩ => two\n\nexample (x : Three) (p : Three → Prop) : p x := by\n  cases x\n  -- ⊢ p ⟨0⟩\n  -- ⊢ p ⟨1⟩\n  -- ⊢ p ⟨2⟩\n```\n\n`@[induction_eliminator]` works similarly for the `induction` tactic.".as_ptr() as *const core::ffi::c_char, 847);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._regBuiltin._private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn.docString_1._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2`
+    pub unsafe fn reg_0() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_0();
+            let x_3: *mut lean_object = closed_27();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._regBuiltin._private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn.docString_1._@.Lean.Meta.Tactic.ElimInfo.913872705._hygCtx._hyg.2`
+    pub unsafe fn reg_1() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_28();
+            let x_3: *mut lean_object = closed_32();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
+            x_4
+        }
+    }
+}

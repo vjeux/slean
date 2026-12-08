@@ -256,3 +256,1148 @@ impl RecoveryContext {
         RecoveryContext(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
     }
 }
+
+/// The module's built-in registrations, in initialization order (lean-abi-gen's builtins).
+pub mod registrations {
+    #![allow(unused_unsafe, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Lean_Name_mkStr3(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_addBuiltinDocString(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.errorAtSavedPos._regBuiltin.Lean.Parser.errorAtSavedPos.docString_1._closed_2`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "errorAtSavedPos".as_ptr() as *const core::ffi::c_char,
+                15,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.errorAtSavedPos._regBuiltin.Lean.Parser.errorAtSavedPos.docString_1._closed_1`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Parser".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.errorAtSavedPos._regBuiltin.Lean.Parser.errorAtSavedPos.docString_1._closed_0`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.errorAtSavedPos._regBuiltin.Lean.Parser.errorAtSavedPos.docString_1._closed_3`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.errorAtSavedPos._regBuiltin.Lean.Parser.errorAtSavedPos.docString_1._closed_4`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Generate an error at the position saved with the `withPosition` combinator.\nIf `delta == true`, then it reports at saved position+1.\nThis useful to make sure a parser consumed at least one character.".as_ptr() as *const core::ffi::c_char, 199);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.orelse._regBuiltin.Lean.Parser.orelse.docString_1._closed_0`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("orelse".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.orelse._regBuiltin.Lean.Parser.orelse.docString_1._closed_1`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.orelse._regBuiltin.Lean.Parser.orelse.docString_1._closed_2`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Run `p`, falling back to `q` if `p` failed without consuming any input.\n\nNOTE: In order for the pretty printer to retrace an `orelse`, `p` must be a call to `node` or some other parser\nproducing a single node kind. Nested `orelse` calls are flattened for this, i.e. `(node k1 p1 <|> node k2 p2) <|> ...`\nis fine as well.".as_ptr() as *const core::ffi::c_char, 320);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.atomic._regBuiltin.Lean.Parser.atomic.docString_1._closed_0`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("atomic".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.atomic._regBuiltin.Lean.Parser.atomic.docString_1._closed_1`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.atomic._regBuiltin.Lean.Parser.atomic.docString_1._closed_2`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("The `atomic(p)` parser parses `p`, returns the same result as `p` and fails iff `p` fails,\nbut if `p` fails after consuming some tokens `atomic(p)` will fail without consuming tokens.\nThis is important for the `p <|> q` combinator, because it is not backtracking, and will fail if\n`p` fails after consuming some tokens. To get backtracking behavior, use `atomic(p) <|> q` instead.\n\nThis parser has the same arity as `p` - it produces the same result as `p`.".as_ptr() as *const core::ffi::c_char, 457);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.recover'._regBuiltin.Lean.Parser.recover'.docString_1._closed_0`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("recover'".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.recover'._regBuiltin.Lean.Parser.recover'.docString_1._closed_1`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.recover'._regBuiltin.Lean.Parser.recover'.docString_1._closed_2`
+    unsafe fn closed_13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Recover from errors in `parser` using `handler` to consume input until a known-good state has appeared.\nIf `handler` fails itself, then no recovery is performed.\n\n`handler` is provided with information about the failing parser's effects , and it is run in the\nstate immediately after the failure.\n\nThe interactions between <|> and `recover'` are subtle, especially for syntactic\ncategories that admit user extension. Consider avoiding it in these cases.".as_ptr() as *const core::ffi::c_char, 453);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.recover._regBuiltin.Lean.Parser.recover.docString_1._closed_0`
+    unsafe fn closed_15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("recover".as_ptr() as *const core::ffi::c_char, 7);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.recover._regBuiltin.Lean.Parser.recover.docString_1._closed_1`
+    unsafe fn closed_14() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_15();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.recover._regBuiltin.Lean.Parser.recover.docString_1._closed_2`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Recover from errors in `parser` using `handler` to consume input until a known-good state has appeared.\nIf `handler` fails itself, then no recovery is performed.\n\n`handler` is run in the state immediately after the failure.\n\nThe interactions between <|> and `recover` are subtle, especially for syntactic\ncategories that admit user extension. Consider avoiding it in these cases.".as_ptr() as *const core::ffi::c_char, 379);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.lookahead._regBuiltin.Lean.Parser.lookahead.docString_1._closed_0`
+    unsafe fn closed_18() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("lookahead".as_ptr() as *const core::ffi::c_char, 9);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.lookahead._regBuiltin.Lean.Parser.lookahead.docString_1._closed_1`
+    unsafe fn closed_17() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_18();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.lookahead._regBuiltin.Lean.Parser.lookahead.docString_1._closed_2`
+    unsafe fn closed_19() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("`lookahead(p)` runs `p` and fails if `p` does, but it produces no parse nodes and rewinds the\nposition to the original state on success. So for example `lookahead(\"=>\")` will ensure that the\nnext token is `\"=>\"`, without actually consuming this token.\n\nThis parser has arity 0 - it does not capture anything.".as_ptr() as *const core::ffi::c_char, 308);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.notFollowedBy._regBuiltin.Lean.Parser.notFollowedBy.docString_1._closed_0`
+    unsafe fn closed_21() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("notFollowedBy".as_ptr() as *const core::ffi::c_char, 13);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.notFollowedBy._regBuiltin.Lean.Parser.notFollowedBy.docString_1._closed_1`
+    unsafe fn closed_20() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_21();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.notFollowedBy._regBuiltin.Lean.Parser.notFollowedBy.docString_1._closed_2`
+    unsafe fn closed_22() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("`notFollowedBy(p, \"foo\")` succeeds iff `p` fails;\nif `p` succeeds then it fails with the message `\"unexpected foo\"`.\n\nThis parser has arity 0 - it does not capture anything.".as_ptr() as *const core::ffi::c_char, 173);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkWsBefore._regBuiltin.Lean.Parser.checkWsBefore.docString_1._closed_0`
+    unsafe fn closed_24() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("checkWsBefore".as_ptr() as *const core::ffi::c_char, 13);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkWsBefore._regBuiltin.Lean.Parser.checkWsBefore.docString_1._closed_1`
+    unsafe fn closed_23() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_24();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkWsBefore._regBuiltin.Lean.Parser.checkWsBefore.docString_1._closed_2`
+    unsafe fn closed_25() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("The `ws` parser requires that there is some whitespace at this location.\nFor example, the parser `\"foo\" ws \"+\"` parses `foo +` or `foo/- -/+` but not `foo+`.\n\nThis parser has arity 0 - it does not capture anything.".as_ptr() as *const core::ffi::c_char, 214);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkLinebreakBefore._regBuiltin.Lean.Parser.checkLinebreakBefore.docString_1._closed_0`
+    unsafe fn closed_27() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "checkLinebreakBefore".as_ptr() as *const core::ffi::c_char,
+                20,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkLinebreakBefore._regBuiltin.Lean.Parser.checkLinebreakBefore.docString_1._closed_1`
+    unsafe fn closed_26() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_27();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkLinebreakBefore._regBuiltin.Lean.Parser.checkLinebreakBefore.docString_1._closed_2`
+    unsafe fn closed_28() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("The `linebreak` parser requires that there is at least one line break at this location.\n(The line break may be inside a comment.)\n\nThis parser has arity 0 - it does not capture anything.".as_ptr() as *const core::ffi::c_char, 186);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkNoWsBefore._regBuiltin.Lean.Parser.checkNoWsBefore.docString_1._closed_0`
+    unsafe fn closed_30() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "checkNoWsBefore".as_ptr() as *const core::ffi::c_char,
+                15,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkNoWsBefore._regBuiltin.Lean.Parser.checkNoWsBefore.docString_1._closed_1`
+    unsafe fn closed_29() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_30();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkNoWsBefore._regBuiltin.Lean.Parser.checkNoWsBefore.docString_1._closed_2`
+    unsafe fn closed_31() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("The `noWs` parser requires that there is *no* whitespace between the preceding and following\nparsers. For example, the parser `\"foo\" noWs \"+\"` parses `foo+` but not `foo +`.\n\nThis is almost the same as `\"foo+\"`, but using this parser will make `foo+` a token, which may cause\nproblems for the use of `\"foo\"` and `\"+\"` as separate tokens in other parsers.\n\nThis parser has arity 0 - it does not capture anything.".as_ptr() as *const core::ffi::c_char, 411);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkColEq._regBuiltin.Lean.Parser.checkColEq.docString_1._closed_0`
+    unsafe fn closed_33() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("checkColEq".as_ptr() as *const core::ffi::c_char, 10);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkColEq._regBuiltin.Lean.Parser.checkColEq.docString_1._closed_1`
+    unsafe fn closed_32() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_33();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkColEq._regBuiltin.Lean.Parser.checkColEq.docString_1._closed_2`
+    unsafe fn closed_34() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("The `colEq` parser ensures that the next token starts at exactly the column of the saved\nposition (see `withPosition`). This can be used to do whitespace sensitive syntax like\na `by` block or `do` block, where all the lines have to line up.\n\nThis parser has arity 0 - it does not capture anything.".as_ptr() as *const core::ffi::c_char, 297);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkColGe._regBuiltin.Lean.Parser.checkColGe.docString_1._closed_0`
+    unsafe fn closed_36() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("checkColGe".as_ptr() as *const core::ffi::c_char, 10);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkColGe._regBuiltin.Lean.Parser.checkColGe.docString_1._closed_1`
+    unsafe fn closed_35() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_36();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkColGe._regBuiltin.Lean.Parser.checkColGe.docString_1._closed_2`
+    unsafe fn closed_37() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("The `colGe` parser requires that the next token starts from at least the column of the saved\nposition (see `withPosition`), but allows it to be more indented.\nThis can be used for whitespace sensitive syntax to ensure that a block does not go outside a\ncertain indentation scope. For example it is used in the lean grammar for `else if`, to ensure\nthat the `else` is not less indented than the `if` it matches with.\n\nThis parser has arity 0 - it does not capture anything.".as_ptr() as *const core::ffi::c_char, 472);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkColGt._regBuiltin.Lean.Parser.checkColGt.docString_1._closed_0`
+    unsafe fn closed_39() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("checkColGt".as_ptr() as *const core::ffi::c_char, 10);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkColGt._regBuiltin.Lean.Parser.checkColGt.docString_1._closed_1`
+    unsafe fn closed_38() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_39();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkColGt._regBuiltin.Lean.Parser.checkColGt.docString_1._closed_2`
+    unsafe fn closed_40() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("The `colGt` parser requires that the next token starts a strictly greater column than the saved\nposition (see `withPosition`). This can be used for whitespace sensitive syntax for the arguments\nto a tactic, to ensure that the following tactic is not interpreted as an argument.\n```\nexample (x : False) : False := by\n  revert x\n  exact id\n```\nHere, the `revert` tactic is followed by a list of `colGt ident`, because otherwise it would\ninterpret `exact` as an identifier and try to revert a variable named `exact`.\n\nThis parser has arity 0 - it does not capture anything.".as_ptr() as *const core::ffi::c_char, 570);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkLineEq._regBuiltin.Lean.Parser.checkLineEq.docString_1._closed_0`
+    unsafe fn closed_42() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("checkLineEq".as_ptr() as *const core::ffi::c_char, 11);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkLineEq._regBuiltin.Lean.Parser.checkLineEq.docString_1._closed_1`
+    unsafe fn closed_41() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_42();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkLineEq._regBuiltin.Lean.Parser.checkLineEq.docString_1._closed_2`
+    unsafe fn closed_43() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("The `lineEq` parser requires that the current token is on the same line as the saved position\n(see `withPosition`). This can be used to ensure that composite tokens are not \"broken up\" across\ndifferent lines. For example, `else if` is parsed using `lineEq` to ensure that the two tokens\nare on the same line.\n\nThis parser has arity 0 - it does not capture anything.".as_ptr() as *const core::ffi::c_char, 365);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.withPosition._regBuiltin.Lean.Parser.withPosition.docString_1._closed_0`
+    unsafe fn closed_45() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("withPosition".as_ptr() as *const core::ffi::c_char, 12);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.withPosition._regBuiltin.Lean.Parser.withPosition.docString_1._closed_1`
+    unsafe fn closed_44() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_45();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.withPosition._regBuiltin.Lean.Parser.withPosition.docString_1._closed_2`
+    unsafe fn closed_46() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("`withPosition(p)` runs `p` while setting the \"saved position\" to the current position.\nThis has no effect on its own, but various other parsers access this position to achieve some\ncomposite effect:\n\n* `colGt`, `colGe`, `colEq` compare the column of the saved position to the current position,\n  used to implement Python-style indentation sensitive blocks\n* `lineEq` ensures that the current position is still on the same line as the saved position,\n  used to implement composite tokens\n\nThe saved position is only available in the read-only state, which is why this is a scoping parser:\nafter the `withPosition(..)` block the saved position will be restored to its original value.\n\nThis parser has the same arity as `p` - it just forwards the results of `p`.".as_ptr() as *const core::ffi::c_char, 759);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.withoutPosition._regBuiltin.Lean.Parser.withoutPosition.docString_1._closed_0`
+    unsafe fn closed_48() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "withoutPosition".as_ptr() as *const core::ffi::c_char,
+                15,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.withoutPosition._regBuiltin.Lean.Parser.withoutPosition.docString_1._closed_1`
+    unsafe fn closed_47() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_48();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.withoutPosition._regBuiltin.Lean.Parser.withoutPosition.docString_1._closed_2`
+    unsafe fn closed_49() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("`withoutPosition(p)` runs `p` without the saved position, meaning that position-checking\nparsers like `colGt` will have no effect. This is usually used by bracketing constructs like\n`(...)` so that the user can locally override whitespace sensitivity.\n\nThis parser has the same arity as `p` - it just forwards the results of `p`.".as_ptr() as *const core::ffi::c_char, 329);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.withForbidden._regBuiltin.Lean.Parser.withForbidden.docString_1._closed_0`
+    unsafe fn closed_51() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("withForbidden".as_ptr() as *const core::ffi::c_char, 13);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.withForbidden._regBuiltin.Lean.Parser.withForbidden.docString_1._closed_1`
+    unsafe fn closed_50() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_51();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.withForbidden._regBuiltin.Lean.Parser.withForbidden.docString_1._closed_2`
+    unsafe fn closed_52() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("`withForbidden tk p` runs `p` with `tk` as a \"forbidden token\". This means that if the token\nappears anywhere in `p` (unless it is nested in `withoutForbidden`), parsing will immediately\nstop there, making `tk` effectively a lowest-precedence operator. This is used for parsers like\n`for x in arr do ...`: `arr` is parsed as `withForbidden \"do\" term` because otherwise `arr do ...`\nwould be treated as an application.\n\nThis parser has the same arity as `p` - it just forwards the results of `p`.".as_ptr() as *const core::ffi::c_char, 495);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.withForbiddens._regBuiltin.Lean.Parser.withForbiddens.docString_1._closed_0`
+    unsafe fn closed_54() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "withForbiddens".as_ptr() as *const core::ffi::c_char,
+                14,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.withForbiddens._regBuiltin.Lean.Parser.withForbiddens.docString_1._closed_1`
+    unsafe fn closed_53() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_54();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.withForbiddens._regBuiltin.Lean.Parser.withForbiddens.docString_1._closed_2`
+    unsafe fn closed_55() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("`withForbiddens(tks, p)` runs `p` with every token in `tks` treated as forbidden, i.e. the\ncombined effect of nesting `withForbidden` for each token (see `withForbidden`). The tokens in\n`tks` must be distinct.\n\nThis parser has the same arity as `p` - it just forwards the results of `p`.".as_ptr() as *const core::ffi::c_char, 287);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.withoutForbidden._regBuiltin.Lean.Parser.withoutForbidden.docString_1._closed_0`
+    unsafe fn closed_57() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "withoutForbidden".as_ptr() as *const core::ffi::c_char,
+                16,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.withoutForbidden._regBuiltin.Lean.Parser.withoutForbidden.docString_1._closed_1`
+    unsafe fn closed_56() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_57();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.withoutForbidden._regBuiltin.Lean.Parser.withoutForbidden.docString_1._closed_2`
+    unsafe fn closed_58() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("`withoutForbidden(p)` runs `p` disabling the \"forbidden token\" (see `withForbidden`), if any.\nThis is usually used by bracketing constructs like `(...)` because there is no parsing ambiguity\ninside these nested constructs.\n\nThis parser has the same arity as `p` - it just forwards the results of `p`.".as_ptr() as *const core::ffi::c_char, 300);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkNoImmediateColon._regBuiltin.Lean.Parser.checkNoImmediateColon.docString_1._closed_0`
+    unsafe fn closed_60() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "checkNoImmediateColon".as_ptr() as *const core::ffi::c_char,
+                21,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkNoImmediateColon._regBuiltin.Lean.Parser.checkNoImmediateColon.docString_1._closed_1`
+    unsafe fn closed_59() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_60();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkNoImmediateColon._regBuiltin.Lean.Parser.checkNoImmediateColon.docString_1._closed_2`
+    unsafe fn closed_61() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "Fail if previous token is immediately followed by ':'.".as_ptr()
+                    as *const core::ffi::c_char,
+                54,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.mkAntiquot._regBuiltin.Lean.Parser.mkAntiquot.docString_1._closed_0`
+    unsafe fn closed_63() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("mkAntiquot".as_ptr() as *const core::ffi::c_char, 10);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.mkAntiquot._regBuiltin.Lean.Parser.mkAntiquot.docString_1._closed_1`
+    unsafe fn closed_62() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_63();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.mkAntiquot._regBuiltin.Lean.Parser.mkAntiquot.docString_1._closed_2`
+    unsafe fn closed_64() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Define parser for `$e` (if `anonymous == true`) and `$e:name`.\n`kind` is embedded in the antiquotation's kind, and checked at syntax `match` unless `isPseudoKind` is true.\nAntiquotations can be escaped as in `$$e`, which produces the syntax tree for `$e`.".as_ptr() as *const core::ffi::c_char, 255);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.withAntiquot._regBuiltin.Lean.Parser.withAntiquot.docString_1._closed_0`
+    unsafe fn closed_66() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("withAntiquot".as_ptr() as *const core::ffi::c_char, 12);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.withAntiquot._regBuiltin.Lean.Parser.withAntiquot.docString_1._closed_1`
+    unsafe fn closed_65() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_66();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.withAntiquot._regBuiltin.Lean.Parser.withAntiquot.docString_1._closed_2`
+    unsafe fn closed_67() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "Optimized version of `mkAntiquot ... <|> p`.".as_ptr() as *const core::ffi::c_char,
+                44,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.withAntiquotAcceptLhs._regBuiltin.Lean.Parser.withAntiquotAcceptLhs.docString_1._closed_0`
+    unsafe fn closed_69() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "withAntiquotAcceptLhs".as_ptr() as *const core::ffi::c_char,
+                21,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.withAntiquotAcceptLhs._regBuiltin.Lean.Parser.withAntiquotAcceptLhs.docString_1._closed_1`
+    unsafe fn closed_68() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_69();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.withAntiquotAcceptLhs._regBuiltin.Lean.Parser.withAntiquotAcceptLhs.docString_1._closed_2`
+    unsafe fn closed_70() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("Like `withAntiquot`, but uses `OrElseOnAntiquotBehavior.acceptLhs` instead of `.takeLongest`.\nThis means that when the antiquotation parser `antiquotP` succeeds, `p` is not tried.\nThis is useful when `p` has side effects on the parser stack that would not be undone by\nbacktracking.".as_ptr() as *const core::ffi::c_char, 282);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.mkAntiquotSplice._regBuiltin.Lean.Parser.mkAntiquotSplice.docString_1._closed_0`
+    unsafe fn closed_72() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "mkAntiquotSplice".as_ptr() as *const core::ffi::c_char,
+                16,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.mkAntiquotSplice._regBuiltin.Lean.Parser.mkAntiquotSplice.docString_1._closed_1`
+    unsafe fn closed_71() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_72();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.mkAntiquotSplice._regBuiltin.Lean.Parser.mkAntiquotSplice.docString_1._closed_2`
+    unsafe fn closed_73() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "Parse `$[p]suffix`, e.g. `$[p],*`.".as_ptr() as *const core::ffi::c_char,
+                34,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.withAntiquotSuffixSplice._regBuiltin.Lean.Parser.withAntiquotSuffixSplice.docString_1._closed_0`
+    unsafe fn closed_75() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "withAntiquotSuffixSplice".as_ptr() as *const core::ffi::c_char,
+                24,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.withAntiquotSuffixSplice._regBuiltin.Lean.Parser.withAntiquotSuffixSplice.docString_1._closed_1`
+    unsafe fn closed_74() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_75();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.withAntiquotSuffixSplice._regBuiltin.Lean.Parser.withAntiquotSuffixSplice.docString_1._closed_2`
+    unsafe fn closed_76() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "Parse `suffix` after an antiquotation, e.g. `$x,*`, and put both into a new node."
+                    .as_ptr() as *const core::ffi::c_char,
+                81,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.errorAtSavedPos._regBuiltin.Lean.Parser.errorAtSavedPos.docString_1`
+    pub unsafe fn reg_0() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_0();
+            let x_3: *mut lean_object = closed_4();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.orelse._regBuiltin.Lean.Parser.orelse.docString_1`
+    pub unsafe fn reg_1() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_5();
+            let x_3: *mut lean_object = closed_7();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.atomic._regBuiltin.Lean.Parser.atomic.docString_1`
+    pub unsafe fn reg_2() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_8();
+            let x_3: *mut lean_object = closed_10();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.recover'._regBuiltin.Lean.Parser.recover'.docString_1`
+    pub unsafe fn reg_3() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_11();
+            let x_3: *mut lean_object = closed_13();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.recover._regBuiltin.Lean.Parser.recover.docString_1`
+    pub unsafe fn reg_4() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_14();
+            let x_3: *mut lean_object = closed_16();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.lookahead._regBuiltin.Lean.Parser.lookahead.docString_1`
+    pub unsafe fn reg_5() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_17();
+            let x_3: *mut lean_object = closed_19();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.notFollowedBy._regBuiltin.Lean.Parser.notFollowedBy.docString_1`
+    pub unsafe fn reg_6() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_20();
+            let x_3: *mut lean_object = closed_22();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkWsBefore._regBuiltin.Lean.Parser.checkWsBefore.docString_1`
+    pub unsafe fn reg_7() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_23();
+            let x_3: *mut lean_object = closed_25();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkLinebreakBefore._regBuiltin.Lean.Parser.checkLinebreakBefore.docString_1`
+    pub unsafe fn reg_8() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_26();
+            let x_3: *mut lean_object = closed_28();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkNoWsBefore._regBuiltin.Lean.Parser.checkNoWsBefore.docString_1`
+    pub unsafe fn reg_9() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_29();
+            let x_3: *mut lean_object = closed_31();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkColEq._regBuiltin.Lean.Parser.checkColEq.docString_1`
+    pub unsafe fn reg_10() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_32();
+            let x_3: *mut lean_object = closed_34();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkColGe._regBuiltin.Lean.Parser.checkColGe.docString_1`
+    pub unsafe fn reg_11() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_35();
+            let x_3: *mut lean_object = closed_37();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkColGt._regBuiltin.Lean.Parser.checkColGt.docString_1`
+    pub unsafe fn reg_12() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_38();
+            let x_3: *mut lean_object = closed_40();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkLineEq._regBuiltin.Lean.Parser.checkLineEq.docString_1`
+    pub unsafe fn reg_13() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_41();
+            let x_3: *mut lean_object = closed_43();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.withPosition._regBuiltin.Lean.Parser.withPosition.docString_1`
+    pub unsafe fn reg_14() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_44();
+            let x_3: *mut lean_object = closed_46();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.withoutPosition._regBuiltin.Lean.Parser.withoutPosition.docString_1`
+    pub unsafe fn reg_15() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_47();
+            let x_3: *mut lean_object = closed_49();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.withForbidden._regBuiltin.Lean.Parser.withForbidden.docString_1`
+    pub unsafe fn reg_16() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_50();
+            let x_3: *mut lean_object = closed_52();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.withForbiddens._regBuiltin.Lean.Parser.withForbiddens.docString_1`
+    pub unsafe fn reg_17() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_53();
+            let x_3: *mut lean_object = closed_55();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.withoutForbidden._regBuiltin.Lean.Parser.withoutForbidden.docString_1`
+    pub unsafe fn reg_18() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_56();
+            let x_3: *mut lean_object = closed_58();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.checkNoImmediateColon._regBuiltin.Lean.Parser.checkNoImmediateColon.docString_1`
+    pub unsafe fn reg_19() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_59();
+            let x_3: *mut lean_object = closed_61();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.mkAntiquot._regBuiltin.Lean.Parser.mkAntiquot.docString_1`
+    pub unsafe fn reg_20() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_62();
+            let x_3: *mut lean_object = closed_64();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.withAntiquot._regBuiltin.Lean.Parser.withAntiquot.docString_1`
+    pub unsafe fn reg_21() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_65();
+            let x_3: *mut lean_object = closed_67();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.withAntiquotAcceptLhs._regBuiltin.Lean.Parser.withAntiquotAcceptLhs.docString_1`
+    pub unsafe fn reg_22() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_68();
+            let x_3: *mut lean_object = closed_70();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.mkAntiquotSplice._regBuiltin.Lean.Parser.mkAntiquotSplice.docString_1`
+    pub unsafe fn reg_23() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_71();
+            let x_3: *mut lean_object = closed_73();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Parser.Basic.0.Lean.Parser.withAntiquotSuffixSplice._regBuiltin.Lean.Parser.withAntiquotSuffixSplice.docString_1`
+    pub unsafe fn reg_24() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_74();
+            let x_3: *mut lean_object = closed_76();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
+            x_4
+        }
+    }
+}

@@ -32,3 +32,654 @@ impl Atom {
         Atom(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
     }
 }
+
+/// The module's built-in registrations, in initialization order (lean-abi-gen's builtins).
+pub mod registrations {
+    #![allow(unused_unsafe, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Lean_Doc_addBuiltinCodeSuggester(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Doc_addBuiltinRoleExpander(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Doc_kw_getArgs___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+            a7: *mut lean_object,
+            a8: *mut lean_object,
+            a9: *mut lean_object,
+            a10: *mut lean_object,
+            a11: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Doc_kw_x21_getArgs___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+            a7: *mut lean_object,
+            a8: *mut lean_object,
+            a9: *mut lean_object,
+            a10: *mut lean_object,
+            a11: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Doc_kw_x3f_getArgs___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+            a7: *mut lean_object,
+            a8: *mut lean_object,
+            a9: *mut lean_object,
+            a10: *mut lean_object,
+            a11: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Doc_suggestKw___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+            a7: *mut lean_object,
+            a8: *mut lean_object,
+            a9: *mut lean_object,
+            a10: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Name_mkStr3(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Name_mkStr4(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_addBuiltinDeclarationRanges(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_addBuiltinDocString(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+        ) -> *mut lean_object;
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kwImpl.makeHint._redArg._closed_1`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("kw".as_ptr() as *const core::ffi::c_char, 2);
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.Data.instImpl._closed_1._@.Lean.Elab.DocString.Builtin.Keywords.1640796728._hygCtx._hyg.10`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Doc".as_ptr() as *const core::ffi::c_char, 3);
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.Data.instImpl._closed_0._@.Lean.Elab.DocString.Builtin.Keywords.1640796728._hygCtx._hyg.10`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kw._regBuiltin.Lean.Doc.kw_3._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kw._regBuiltin.Lean.Doc.kw_3._closed_1`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("getArgs".as_ptr() as *const core::ffi::c_char, 7);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kw._regBuiltin.Lean.Doc.kw_3._closed_2`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            let x_2: *mut lean_object = closed_1();
+            let x_3: *mut lean_object = closed_2();
+            let x_4: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kw._regBuiltin.Lean.Doc.kw_3._closed_3`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Doc_kw_getArgs___boxed as *mut core::ffi::c_void,
+                    12,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kw._regBuiltin.Lean.Doc.kw.getArgs.docString_5._closed_0`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes("A reference to a particular syntax kind, via one of its atoms.\n\nIt is an error if the syntax kind can't be automatically determined to contain the atom, or if\nmultiple syntax kinds contain it. If the parser for the syntax kind is sufficiently complex,\ndetection may fail.\n\nSpecifying the category or kind using the named arguments `cat` and `of` can narrow down the\nprocess.\n\nUse `kw?` to receive a suggestion of a specific kind, and `kw!` to disable the check.".as_ptr() as *const core::ffi::c_char, 461);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kw._regBuiltin.Lean.Doc.kw.getArgs.declRange_7._closed_1`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(18);
+            let x_2: *mut lean_object = lean_box(423);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kw._regBuiltin.Lean.Doc.kw.getArgs.declRange_7._closed_0`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(2);
+            let x_2: *mut lean_object = lean_box(423);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kw._regBuiltin.Lean.Doc.kw.getArgs.declRange_7._closed_2`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(18);
+            let x_2: *mut lean_object = closed_10();
+            let x_3: *mut lean_object = lean_box(2);
+            let x_4: *mut lean_object = closed_11();
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 4, 0);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_3);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_1);
+                o
+            };
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kw._regBuiltin.Lean.Doc.kw.getArgs.declRange_7._closed_3`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            lean_inc_n(x_1, 2);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_1);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kwImpl.makeHint._redArg._closed_0`
+    unsafe fn closed_13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("kw?".as_ptr() as *const core::ffi::c_char, 3);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kw?._regBuiltin.Lean.Doc.kw?_3._closed_0`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_13();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kw?._regBuiltin.Lean.Doc.kw?_3._closed_1`
+    unsafe fn closed_14() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            let x_2: *mut lean_object = closed_13();
+            let x_3: *mut lean_object = closed_2();
+            let x_4: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kw?._regBuiltin.Lean.Doc.kw?_3._closed_2`
+    unsafe fn closed_15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Doc_kw_x3f_getArgs___boxed as *mut core::ffi::c_void,
+                    12,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kw?._regBuiltin.Lean.Doc.kw?.getArgs.declRange_7._closed_1`
+    unsafe fn closed_18() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(34);
+            let x_2: *mut lean_object = lean_box(429);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kw?._regBuiltin.Lean.Doc.kw?.getArgs.declRange_7._closed_0`
+    unsafe fn closed_19() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(18);
+            let x_2: *mut lean_object = lean_box(429);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kw?._regBuiltin.Lean.Doc.kw?.getArgs.declRange_7._closed_2`
+    unsafe fn closed_17() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(34);
+            let x_2: *mut lean_object = closed_18();
+            let x_3: *mut lean_object = lean_box(18);
+            let x_4: *mut lean_object = closed_19();
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 4, 0);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_3);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_1);
+                o
+            };
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kw?._regBuiltin.Lean.Doc.kw?.getArgs.declRange_7._closed_3`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_17();
+            lean_inc_n(x_1, 2);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_1);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Doc.kw!._closed_2`
+    unsafe fn closed_21() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("kw!".as_ptr() as *const core::ffi::c_char, 3);
+            x_1
+        }
+    }
+
+    /// `Lean.Doc.kw!._closed_3`
+    unsafe fn closed_20() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_21();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kw!._regBuiltin.Lean.Doc.kw!_3._closed_0`
+    unsafe fn closed_22() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            let x_2: *mut lean_object = closed_21();
+            let x_3: *mut lean_object = closed_2();
+            let x_4: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kw!._regBuiltin.Lean.Doc.kw!_3._closed_1`
+    unsafe fn closed_23() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Doc_kw_x21_getArgs___boxed as *mut core::ffi::c_void,
+                    12,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kw!._regBuiltin.Lean.Doc.kw!.getArgs.declRange_7._closed_1`
+    unsafe fn closed_26() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(34);
+            let x_2: *mut lean_object = lean_box(453);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kw!._regBuiltin.Lean.Doc.kw!.getArgs.declRange_7._closed_0`
+    unsafe fn closed_27() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(18);
+            let x_2: *mut lean_object = lean_box(453);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kw!._regBuiltin.Lean.Doc.kw!.getArgs.declRange_7._closed_2`
+    unsafe fn closed_25() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(34);
+            let x_2: *mut lean_object = closed_26();
+            let x_3: *mut lean_object = lean_box(18);
+            let x_4: *mut lean_object = closed_27();
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 4, 0);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_3);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_1);
+                o
+            };
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kw!._regBuiltin.Lean.Doc.kw!.getArgs.declRange_7._closed_3`
+    unsafe fn closed_24() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_25();
+            lean_inc_n(x_1, 2);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_1);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.suggestKw._regBuiltin.Lean.Doc.suggestKw_1._closed_0`
+    unsafe fn closed_29() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("suggestKw".as_ptr() as *const core::ffi::c_char, 9);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.suggestKw._regBuiltin.Lean.Doc.suggestKw_1._closed_1`
+    unsafe fn closed_28() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_29();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.suggestKw._regBuiltin.Lean.Doc.suggestKw_1._closed_2`
+    unsafe fn closed_30() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Doc_suggestKw___boxed as *mut core::ffi::c_void,
+                    11,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kw._regBuiltin.Lean.Doc.kw_3`
+    pub unsafe fn reg_0() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_0();
+            let x_3: *mut lean_object = closed_4();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_5: *mut lean_object = l_Lean_Doc_addBuiltinRoleExpander(x_2, x_3, x_4);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kw._regBuiltin.Lean.Doc.kw.getArgs.docString_5`
+    pub unsafe fn reg_1() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_7();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kw._regBuiltin.Lean.Doc.kw.getArgs.declRange_7`
+    pub unsafe fn reg_2() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_8();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kw?._regBuiltin.Lean.Doc.kw?_3`
+    pub unsafe fn reg_3() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_12();
+            let x_3: *mut lean_object = closed_14();
+            let x_4: *mut lean_object = closed_15();
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_5: *mut lean_object = l_Lean_Doc_addBuiltinRoleExpander(x_2, x_3, x_4);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kw?._regBuiltin.Lean.Doc.kw?.getArgs.docString_5`
+    pub unsafe fn reg_4() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_14();
+            let x_3: *mut lean_object = closed_7();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kw?._regBuiltin.Lean.Doc.kw?.getArgs.declRange_7`
+    pub unsafe fn reg_5() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_14();
+            let x_3: *mut lean_object = closed_16();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kw!._regBuiltin.Lean.Doc.kw!_3`
+    pub unsafe fn reg_6() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_20();
+            let x_3: *mut lean_object = closed_22();
+            let x_4: *mut lean_object = closed_23();
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_5: *mut lean_object = l_Lean_Doc_addBuiltinRoleExpander(x_2, x_3, x_4);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kw!._regBuiltin.Lean.Doc.kw!.getArgs.docString_5`
+    pub unsafe fn reg_7() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_22();
+            let x_3: *mut lean_object = closed_7();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.kw!._regBuiltin.Lean.Doc.kw!.getArgs.declRange_7`
+    pub unsafe fn reg_8() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_22();
+            let x_3: *mut lean_object = closed_24();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Elab.DocString.Builtin.Keywords.0.Lean.Doc.suggestKw._regBuiltin.Lean.Doc.suggestKw_1`
+    pub unsafe fn reg_9() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = closed_28();
+            let x_3: *mut lean_object = closed_30();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = l_Lean_Doc_addBuiltinCodeSuggester(x_2, x_3);
+            x_4
+        }
+    }
+}

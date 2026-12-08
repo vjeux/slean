@@ -1,0 +1,346 @@
+//! Built-in registrations (frontend track): Rust versions of a module's
+//! `<f>._regBuiltin.<f>_N` declarations (and their `declRange_N`/`docString_N` companions), which
+//! its runtime initializer runs to register built-in elaborators, macros, tactics, parsers,
+//! simprocs, docstrings and declaration ranges (PORT-DESIGN.md section 3: "Registration of
+//! built-ins through each module's initializer, in Lean's order").
+//!
+//! A swapped module's compiled registrations would close over the renamed original functions, so
+//! a ported module registers through these instead: each is its IR body translated to Rust (the
+//! bodies are straight-line: constants, `Name` closed terms, a closure over `f._boxed`, a
+//! registrar call), and refers to `l_f___boxed` by name, which is the Rust export once the module
+//! is swapped. The order is the initializer's ([`crate::calls::init_order`]).
+
+use slean_ir::fileenv::FileEnv;
+use slean_ir::name::Name;
+use slean_ir::types::{Arg, Decl, Expr, FnBody, Instr, IrType, LitVal, Terminal};
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
+
+/// The Rust code of a module's registrations.
+pub struct Registrations {
+    /// One function per registration, `reg_<k>`, plus the helpers they use.
+    pub code: String,
+    /// The registrations translated, in initialization order (their IR names).
+    pub translated: Vec<String>,
+    /// Registrations that use something the translator does not handle, with the reason.
+    pub unsupported: Vec<(String, String)>,
+}
+
+/// Whether `n` is a registration declaration (`<parent>._regBuiltin.<...>_N`, not a helper).
+pub fn is_registration(n: &Name) -> bool {
+    let s = n.to_string();
+    let Some((_, rest)) = s.split_once("._regBuiltin.") else {
+        return false;
+    };
+    !(rest.contains("._closed_") || rest.contains("._lam_") || rest.ends_with("._boxed"))
+}
+
+struct Ctx<'a> {
+    env: &'a FileEnv,
+    module_decls: &'a BTreeMap<String, Decl>,
+    /// C declarations of the symbols used: symbol -> Rust `extern` item.
+    externs: BTreeMap<String, String>,
+    /// Closed terms of the module, translated: name -> function identifier.
+    closed: BTreeMap<String, String>,
+    closed_code: String,
+    in_progress: BTreeSet<String>,
+    next_closed: usize,
+}
+
+fn cty(ty: &IrType) -> &'static str {
+    match ty {
+        IrType::UInt8 => "u8",
+        IrType::UInt16 => "u16",
+        IrType::UInt32 => "u32",
+        IrType::UInt64 => "u64",
+        IrType::USize => "usize",
+        IrType::Float => "f64",
+        IrType::Float32 => "f32",
+        _ => "*mut lean_object",
+    }
+}
+
+fn var(x: u32) -> String {
+    format!("x_{x}")
+}
+
+impl Ctx<'_> {
+    fn decl(&self, f: &Name) -> Result<Decl, String> {
+        if let Some(d) = self.module_decls.get(&f.to_string()) {
+            return Ok(d.clone());
+        }
+        match self.env.decl(f) {
+            Some(Ok(d)) => Ok(d),
+            Some(Err(e)) => Err(e),
+            None => Err(format!("unknown declaration {f}")),
+        }
+    }
+
+    fn params_of(d: &Decl) -> (&[slean_ir::types::Param], &IrType) {
+        match d {
+            Decl::Fdecl { params, ty, .. } | Decl::Extern { params, ty, .. } => (params, ty),
+        }
+    }
+
+    /// Declares the C function of `f` (its unboxed signature: void parameters dropped).
+    fn declare_fn(&mut self, f: &Name, d: &Decl) -> String {
+        let sym = f.mangle("l_");
+        let (params, ty) = Self::params_of(d);
+        let ps: Vec<String> = params
+            .iter()
+            .filter(|p| p.ty != IrType::Void)
+            .enumerate()
+            .map(|(i, p)| format!("a{i}: {}", cty(&p.ty)))
+            .collect();
+        self.externs
+            .entry(sym.clone())
+            .or_insert_with(|| format!("    fn {sym}({}) -> {};", ps.join(", "), cty(ty)));
+        sym
+    }
+
+    fn declare_static(&mut self, f: &Name) -> String {
+        let sym = f.mangle("l_");
+        self.externs
+            .entry(sym.clone())
+            .or_insert_with(|| format!("    static {sym}: *mut lean_object;"));
+        sym
+    }
+
+    /// A closed term of the module, as a function computing it.
+    fn closed_term(&mut self, f: &Name, d: &Decl) -> Result<String, String> {
+        let key = f.to_string();
+        if let Some(id) = self.closed.get(&key) {
+            return Ok(id.clone());
+        }
+        if !self.in_progress.insert(key.clone()) {
+            return Err(format!("cyclic closed term {f}"));
+        }
+        let Decl::Fdecl { body, ty, .. } = d else {
+            return Err(format!("{f} is extern"));
+        };
+        let id = format!("closed_{}", self.next_closed);
+        self.next_closed += 1;
+        let code = self.body(body)?;
+        let _ = writeln!(
+            self.closed_code,
+            "/// `{f}`\nunsafe fn {id}() -> {} {{\n    unsafe {{\n{code}    }}\n}}\n",
+            cty(ty)
+        );
+        self.in_progress.remove(&key);
+        self.closed.insert(key, id.clone());
+        Ok(id)
+    }
+
+    fn arg(a: &Arg) -> String {
+        match a {
+            Arg::Var(x) => var(*x),
+            Arg::Erased => "lean_box(0)".into(),
+        }
+    }
+
+    fn expr(&mut self, ty: &IrType, e: &Expr) -> Result<String, String> {
+        Ok(match e {
+            Expr::Fap(f, args) => {
+                let d = self.decl(f)?;
+                let (params, _) = Self::params_of(&d);
+                if params.is_empty() && args.is_empty() {
+                    if f.to_string().contains("._closed_")
+                        && self.module_decls.contains_key(&f.to_string())
+                    {
+                        format!("{}()", self.closed_term(f, &d)?)
+                    } else {
+                        self.declare_static(f)
+                    }
+                } else {
+                    let params = params.to_vec();
+                    let sym = self.declare_fn(f, &d);
+                    let xs: Vec<String> = params
+                        .iter()
+                        .zip(args)
+                        .filter(|(p, _)| p.ty != IrType::Void)
+                        .map(|(_, a)| Self::arg(a))
+                        .collect();
+                    format!("{sym}({})", xs.join(", "))
+                }
+            }
+            Expr::Pap(f, args) => {
+                let d = self.decl(f)?;
+                let arity = Self::params_of(&d).0.len();
+                let sym = self.declare_fn(f, &d);
+                let mut s = format!(
+                    "{{ let c = lean_alloc_closure({sym} as *mut core::ffi::c_void, {arity}, {});",
+                    args.len()
+                );
+                for (i, a) in args.iter().enumerate() {
+                    let _ = write!(s, " lean_closure_set(c, {i}, {});", Self::arg(a));
+                }
+                s.push_str(" c }");
+                s
+            }
+            Expr::Ctor(info, args) => {
+                if !info.is_ref() {
+                    format!("lean_box({})", info.cidx)
+                } else {
+                    let mut s = format!(
+                        "{{ let o = lean_alloc_ctor({}, {}, {});",
+                        info.cidx,
+                        info.size,
+                        info.usize as usize * 8 + info.ssize as usize
+                    );
+                    for (i, a) in args.iter().enumerate() {
+                        let _ = write!(s, " lean_ctor_set(o, {i}, {});", Self::arg(a));
+                    }
+                    s.push_str(" o }");
+                    s
+                }
+            }
+            Expr::Lit(LitVal::Str(st), _) => {
+                format!(
+                    "lean_mk_string_from_bytes({st:?}.as_ptr() as *const core::ffi::c_char, {})",
+                    st.len()
+                )
+            }
+            Expr::Lit(LitVal::Num(n), _) => match (ty, n.to_u64()) {
+                (
+                    IrType::UInt8
+                    | IrType::UInt16
+                    | IrType::UInt32
+                    | IrType::UInt64
+                    | IrType::USize,
+                    Some(v),
+                ) => {
+                    format!("{v}{}", cty(ty))
+                }
+                (_, Some(v)) if v < (1 << 62) => format!("lean_box({v})"),
+                (_, Some(v)) => format!("lean_uint64_to_nat({v})"),
+                (_, None) => format!("lean_cstr_to_nat(c\"{}\".as_ptr())", n.to_decimal()),
+            },
+            Expr::Proj(i, x) => format!("lean_ctor_get({}, {i})", var(*x)),
+            Expr::Box(IrType::UInt8 | IrType::UInt16 | IrType::UInt32, x) => {
+                format!("lean_box({} as usize)", var(*x))
+            }
+            Expr::Unbox(x) => match ty {
+                IrType::UInt8 | IrType::UInt16 | IrType::UInt32 | IrType::USize => {
+                    format!("lean_unbox({}) as {}", var(*x), cty(ty))
+                }
+                _ => return Err(format!("unbox to {ty:?}")),
+            },
+            other => return Err(format!("expression {other:?}")),
+        })
+    }
+
+    fn body(&mut self, b: &FnBody) -> Result<String, String> {
+        let mut s = String::new();
+        for i in &b.instrs {
+            match i {
+                Instr::Vdecl(x, ty, e) => {
+                    let _ = writeln!(
+                        s,
+                        "        let {}: {} = {};",
+                        var(*x),
+                        cty(ty),
+                        self.expr(ty, e)?
+                    );
+                }
+                Instr::Inc { x, n, .. } => {
+                    let _ = writeln!(s, "        lean_inc_n({}, {n});", var(*x));
+                }
+                Instr::Dec { x, .. } => {
+                    let _ = writeln!(s, "        lean_dec({});", var(*x));
+                }
+                Instr::SSet(x, n, off, y, ty) => {
+                    let setter = match ty {
+                        IrType::UInt8 => "lean_ctor_set_uint8",
+                        IrType::UInt16 => "lean_ctor_set_uint16",
+                        IrType::UInt32 => "lean_ctor_set_uint32",
+                        IrType::UInt64 => "lean_ctor_set_uint64",
+                        IrType::Float => "lean_ctor_set_float",
+                        _ => return Err(format!("sset of {ty:?}")),
+                    };
+                    let _ = writeln!(
+                        s,
+                        "        {setter}({}, {} * 8 + {off}, {});",
+                        var(*x),
+                        n,
+                        var(*y)
+                    );
+                }
+                Instr::Set(x, i, a) => {
+                    let _ = writeln!(
+                        s,
+                        "        lean_ctor_set({}, {i}, {});",
+                        var(*x),
+                        Self::arg(a)
+                    );
+                }
+                other => return Err(format!("instruction {other:?}")),
+            }
+        }
+        match &b.term {
+            Terminal::Ret(a) => {
+                let _ = writeln!(s, "        {}", Self::arg(a));
+            }
+            other => return Err(format!("terminal {other:?}")),
+        }
+        Ok(s)
+    }
+}
+
+/// Translates `module`'s registrations (in the order of `order`, the module's initialization
+/// order) to Rust.
+pub fn translate(
+    env: &FileEnv,
+    module_ir: &slean_ir::load::ModuleIr,
+    order: &[Name],
+) -> Registrations {
+    let module_decls: BTreeMap<String, Decl> = module_ir
+        .decls
+        .iter()
+        .map(|d| (d.name().to_string(), d.clone()))
+        .collect();
+    let mut ctx = Ctx {
+        env,
+        module_decls: &module_decls,
+        externs: BTreeMap::new(),
+        closed: BTreeMap::new(),
+        closed_code: String::new(),
+        in_progress: BTreeSet::new(),
+        next_closed: 0,
+    };
+    let mut fns = String::new();
+    let mut translated = Vec::new();
+    let mut unsupported = Vec::new();
+    for n in order.iter().filter(|n| is_registration(n)) {
+        let Some(Decl::Fdecl { body, .. }) = module_decls.get(&n.to_string()) else {
+            unsupported.push((n.to_string(), "no IR body".into()));
+            continue;
+        };
+        match ctx.body(body) {
+            Ok(code) => {
+                let k = translated.len();
+                let _ = writeln!(
+                    fns,
+                    "/// `{n}`\npub unsafe fn reg_{k}() -> *mut lean_object {{\n    unsafe {{\n{code}    }}\n}}\n"
+                );
+                translated.push(n.to_string());
+            }
+            Err(e) => unsupported.push((n.to_string(), e)),
+        }
+    }
+    let mut code = String::new();
+    if !ctx.externs.is_empty() {
+        code.push_str("unsafe extern \"C\" {\n");
+        for e in ctx.externs.values() {
+            code.push_str(e);
+            code.push('\n');
+        }
+        code.push_str("}\n\n");
+    }
+    code.push_str(&ctx.closed_code);
+    code.push_str(&fns);
+    Registrations {
+        code,
+        translated,
+        unsupported,
+    }
+}

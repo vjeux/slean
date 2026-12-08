@@ -89,3 +89,427 @@ impl TraceResult {
         TraceResult(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
     }
 }
+
+/// The module's built-in registrations, in initialization order (lean-abi-gen's builtins).
+pub mod registrations {
+    #![allow(unused_unsafe, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Lean_Elab_Tactic_BVDecide_evalBVNormalize___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+            a7: *mut lean_object,
+            a8: *mut lean_object,
+            a9: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Elab_Tactic_BVDecide_evalBvCheckTactic___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+            a7: *mut lean_object,
+            a8: *mut lean_object,
+            a9: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Elab_Tactic_BVDecide_evalBvDecide___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+            a7: *mut lean_object,
+            a8: *mut lean_object,
+            a9: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Elab_Tactic_BVDecide_evalBvTraceTactic___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+            a7: *mut lean_object,
+            a8: *mut lean_object,
+            a9: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_Elab_Tactic_tacticElabAttribute: *mut lean_object;
+        fn l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Name_mkStr4(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Name_mkStr5(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+        ) -> *mut lean_object;
+    }
+
+    /// `Lean.Elab.Tactic.BVDecide.evalBvDecide._closed_2`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("bvDecide".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.BVDecide.ensureBvDecide._closed_1`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Tactic".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.BVDecide.evalBvDecide._closed_1`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Parser".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.BVDecide.evalBvDecide._closed_0`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.BVDecide.evalBvDecide._closed_3`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            let x_4: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.BVDecide.0.Lean.Elab.Tactic.BVDecide.evalBvDecide._regBuiltin.Lean.Elab.Tactic.BVDecide.evalBvDecide_1._closed_1`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("evalBvDecide".as_ptr() as *const core::ffi::c_char, 12);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.BVDecide.ensureBvDecide._closed_2`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("BVDecide".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.BVDecide.0.Lean.Elab.Tactic.BVDecide.evalBvDecide._regBuiltin.Lean.Elab.Tactic.BVDecide.evalBvDecide_1._closed_0`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Elab".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.BVDecide.0.Lean.Elab.Tactic.BVDecide.evalBvDecide._regBuiltin.Lean.Elab.Tactic.BVDecide.evalBvDecide_1._closed_2`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_2();
+            let x_4: *mut lean_object = closed_8();
+            let x_5: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_5, 1);
+            let x_6: *mut lean_object = l_Lean_Name_mkStr5(x_5, x_4, x_3, x_2, x_1);
+            x_6
+        }
+    }
+
+    /// `Lean.Elab.Tactic.BVDecide.evalBvTraceTactic._closed_0`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("bvTrace".as_ptr() as *const core::ffi::c_char, 7);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.BVDecide.evalBvTraceTactic._closed_1`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            let x_4: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.BVDecide.0.Lean.Elab.Tactic.BVDecide.evalBvTraceTactic._regBuiltin.Lean.Elab.Tactic.BVDecide.evalBvTraceTactic_1._closed_0`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "evalBvTraceTactic".as_ptr() as *const core::ffi::c_char,
+                17,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.BVDecide.0.Lean.Elab.Tactic.BVDecide.evalBvTraceTactic._regBuiltin.Lean.Elab.Tactic.BVDecide.evalBvTraceTactic_1._closed_1`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_2();
+            let x_4: *mut lean_object = closed_8();
+            let x_5: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_5, 1);
+            let x_6: *mut lean_object = l_Lean_Name_mkStr5(x_5, x_4, x_3, x_2, x_1);
+            x_6
+        }
+    }
+
+    /// `Lean.Elab.Tactic.BVDecide.evalBvTraceTactic._lam_1._closed_3`
+    unsafe fn closed_14() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("bvCheck".as_ptr() as *const core::ffi::c_char, 7);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.BVDecide.evalBvCheckTactic._closed_0`
+    unsafe fn closed_13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_14();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            let x_4: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.BVDecide.0.Lean.Elab.Tactic.BVDecide.evalBvCheckTactic._regBuiltin.Lean.Elab.Tactic.BVDecide.evalBvCheckTactic_1._closed_0`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "evalBvCheckTactic".as_ptr() as *const core::ffi::c_char,
+                17,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.BVDecide.0.Lean.Elab.Tactic.BVDecide.evalBvCheckTactic._regBuiltin.Lean.Elab.Tactic.BVDecide.evalBvCheckTactic_1._closed_1`
+    unsafe fn closed_15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_16();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_2();
+            let x_4: *mut lean_object = closed_8();
+            let x_5: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_5, 1);
+            let x_6: *mut lean_object = l_Lean_Name_mkStr5(x_5, x_4, x_3, x_2, x_1);
+            x_6
+        }
+    }
+
+    /// `Lean.Elab.Tactic.BVDecide.evalBvTraceTactic._lam_1._closed_0`
+    unsafe fn closed_18() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("bvNormalize".as_ptr() as *const core::ffi::c_char, 11);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.BVDecide.evalBVNormalize._closed_0`
+    unsafe fn closed_17() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_18();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            let x_4: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.BVDecide.0.Lean.Elab.Tactic.BVDecide.evalBVNormalize._regBuiltin.Lean.Elab.Tactic.BVDecide.evalBVNormalize_1._closed_0`
+    unsafe fn closed_20() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "evalBVNormalize".as_ptr() as *const core::ffi::c_char,
+                15,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.BVDecide.0.Lean.Elab.Tactic.BVDecide.evalBVNormalize._regBuiltin.Lean.Elab.Tactic.BVDecide.evalBVNormalize_1._closed_1`
+    unsafe fn closed_19() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_2();
+            let x_4: *mut lean_object = closed_8();
+            let x_5: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_5, 1);
+            let x_6: *mut lean_object = l_Lean_Name_mkStr5(x_5, x_4, x_3, x_2, x_1);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.BVDecide.0.Lean.Elab.Tactic.BVDecide.evalBvDecide._regBuiltin.Lean.Elab.Tactic.BVDecide.evalBvDecide_1`
+    pub unsafe fn reg_0() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_Elab_Tactic_tacticElabAttribute;
+            let x_3: *mut lean_object = closed_0();
+            let x_4: *mut lean_object = closed_5();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Elab_Tactic_BVDecide_evalBvDecide___boxed as *mut core::ffi::c_void,
+                    10,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.BVDecide.0.Lean.Elab.Tactic.BVDecide.evalBvTraceTactic._regBuiltin.Lean.Elab.Tactic.BVDecide.evalBvTraceTactic_1`
+    pub unsafe fn reg_1() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_Elab_Tactic_tacticElabAttribute;
+            let x_3: *mut lean_object = closed_9();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Elab_Tactic_BVDecide_evalBvTraceTactic___boxed as *mut core::ffi::c_void,
+                    10,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.BVDecide.0.Lean.Elab.Tactic.BVDecide.evalBvCheckTactic._regBuiltin.Lean.Elab.Tactic.BVDecide.evalBvCheckTactic_1`
+    pub unsafe fn reg_2() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_Elab_Tactic_tacticElabAttribute;
+            let x_3: *mut lean_object = closed_13();
+            let x_4: *mut lean_object = closed_15();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Elab_Tactic_BVDecide_evalBvCheckTactic___boxed as *mut core::ffi::c_void,
+                    10,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.BVDecide.0.Lean.Elab.Tactic.BVDecide.evalBVNormalize._regBuiltin.Lean.Elab.Tactic.BVDecide.evalBVNormalize_1`
+    pub unsafe fn reg_3() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_Elab_Tactic_tacticElabAttribute;
+            let x_3: *mut lean_object = closed_17();
+            let x_4: *mut lean_object = closed_19();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Elab_Tactic_BVDecide_evalBVNormalize___boxed as *mut core::ffi::c_void,
+                    10,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+}

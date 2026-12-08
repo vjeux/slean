@@ -247,3 +247,4103 @@ impl ParamKind {
         ParamKind(unsafe { self.0.with_scalar::<u8>(17, v as u8, 2, 2) })
     }
 }
+
+/// The module's built-in registrations, in initialization order (lean-abi-gen's builtins).
+pub mod registrations {
+    #![allow(unused_unsafe, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Name_mkStr2(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
+        fn l_Lean_Name_mkStr3(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Name_mkStr4(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_Name_mkStr5(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_coeDelaborator___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabAppMatch___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabApp___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        static l_Lean_PrettyPrinter_Delaborator_delabAttribute: *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabBVar___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabChar___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabCond___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabDIte___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabDelayedAssignedMVar___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabDo___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabFVar___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabForall___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabHAndThen___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabHDiv___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabHOrElse___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabLam___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabLetE___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabLit___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabMData___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabMProdMk___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabMVar___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabNameMkStr___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabNamedPattern___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabNeg___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabOfNat___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabOfScientific___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabPProdMk___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabPSigma___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabProj___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabRange___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabRcc___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabRci___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabRco___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabRic___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabRii___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabRio___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabRoc___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabRoi___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabRoo___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabSeqLeft___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabSeqRight___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabSeq___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabSigma___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabSorry___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabSort___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+        fn l_Lean_PrettyPrinter_Delaborator_delabStructureInstance___boxed(
+            a0: *mut lean_object,
+            a1: *mut lean_object,
+            a2: *mut lean_object,
+            a3: *mut lean_object,
+            a4: *mut lean_object,
+            a5: *mut lean_object,
+            a6: *mut lean_object,
+        ) -> *mut lean_object;
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabFVar._regBuiltin.Lean.PrettyPrinter.Delaborator.delabFVar_1._closed_0`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("fvar".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabFVar._regBuiltin.Lean.PrettyPrinter.Delaborator.delabFVar_1._closed_1`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabFVar._regBuiltin.Lean.PrettyPrinter.Delaborator.delabFVar_1._closed_2`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabFVar".as_ptr() as *const core::ffi::c_char, 9);
+            x_1
+        }
+    }
+
+    /// `Lean.PrettyPrinter.Delaborator.withTypeAscription._closed_14`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Delaborator".as_ptr() as *const core::ffi::c_char, 11);
+            x_1
+        }
+    }
+
+    /// `Lean.PrettyPrinter.Delaborator.withTypeAscription._closed_13`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("PrettyPrinter".as_ptr() as *const core::ffi::c_char, 13);
+            x_1
+        }
+    }
+
+    /// `Lean.PrettyPrinter.Delaborator.withTypeAscription._closed_1`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabFVar._regBuiltin.Lean.PrettyPrinter.Delaborator.delabFVar_1._closed_3`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabBVar._regBuiltin.Lean.PrettyPrinter.Delaborator.delabBVar_1._closed_0`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("bvar".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabBVar._regBuiltin.Lean.PrettyPrinter.Delaborator.delabBVar_1._closed_1`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabBVar._regBuiltin.Lean.PrettyPrinter.Delaborator.delabBVar_1._closed_2`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabBVar".as_ptr() as *const core::ffi::c_char, 9);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabBVar._regBuiltin.Lean.PrettyPrinter.Delaborator.delabBVar_1._closed_3`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabMVar._regBuiltin.Lean.PrettyPrinter.Delaborator.delabMVar_1._closed_0`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("mvar".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabMVar._regBuiltin.Lean.PrettyPrinter.Delaborator.delabMVar_1._closed_1`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabMVar._regBuiltin.Lean.PrettyPrinter.Delaborator.delabMVar_1._closed_2`
+    unsafe fn closed_14() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabMVar".as_ptr() as *const core::ffi::c_char, 9);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabMVar._regBuiltin.Lean.PrettyPrinter.Delaborator.delabMVar_1._closed_3`
+    unsafe fn closed_13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_14();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.PrettyPrinter.Delaborator.delabSort._closed_0`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("sort".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabSort._regBuiltin.Lean.PrettyPrinter.Delaborator.delabSort_1._closed_0`
+    unsafe fn closed_15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_16();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabSort._regBuiltin.Lean.PrettyPrinter.Delaborator.delabSort_1._closed_1`
+    unsafe fn closed_18() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabSort".as_ptr() as *const core::ffi::c_char, 9);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabSort._regBuiltin.Lean.PrettyPrinter.Delaborator.delabSort_1._closed_2`
+    unsafe fn closed_17() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_18();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabApp._regBuiltin.Lean.PrettyPrinter.Delaborator.delabApp_1._closed_0`
+    unsafe fn closed_20() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("app".as_ptr() as *const core::ffi::c_char, 3);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabApp._regBuiltin.Lean.PrettyPrinter.Delaborator.delabApp_1._closed_1`
+    unsafe fn closed_19() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabApp._regBuiltin.Lean.PrettyPrinter.Delaborator.delabApp_1._closed_2`
+    unsafe fn closed_22() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabApp".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabApp._regBuiltin.Lean.PrettyPrinter.Delaborator.delabApp_1._closed_3`
+    unsafe fn closed_21() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_22();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabDelayedAssignedMVar._regBuiltin.Lean.PrettyPrinter.Delaborator.delabDelayedAssignedMVar_1._closed_0`
+    unsafe fn closed_24() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "delabDelayedAssignedMVar".as_ptr() as *const core::ffi::c_char,
+                24,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabDelayedAssignedMVar._regBuiltin.Lean.PrettyPrinter.Delaborator.delabDelayedAssignedMVar_1._closed_1`
+    unsafe fn closed_23() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_24();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabStructureInstance._regBuiltin.Lean.PrettyPrinter.Delaborator.delabStructureInstance_1._closed_0`
+    unsafe fn closed_26() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "delabStructureInstance".as_ptr() as *const core::ffi::c_char,
+                22,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabStructureInstance._regBuiltin.Lean.PrettyPrinter.Delaborator.delabStructureInstance_1._closed_1`
+    unsafe fn closed_25() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_26();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabAppMatch._regBuiltin.Lean.PrettyPrinter.Delaborator.delabAppMatch_1._closed_0`
+    unsafe fn closed_28() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabAppMatch".as_ptr() as *const core::ffi::c_char, 13);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabAppMatch._regBuiltin.Lean.PrettyPrinter.Delaborator.delabAppMatch_1._closed_1`
+    unsafe fn closed_27() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_28();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.PrettyPrinter.Delaborator.delabMData._closed_9`
+    unsafe fn closed_30() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("mdata".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabMData._regBuiltin.Lean.PrettyPrinter.Delaborator.delabMData_1._closed_0`
+    unsafe fn closed_29() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_30();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabMData._regBuiltin.Lean.PrettyPrinter.Delaborator.delabMData_1._closed_1`
+    unsafe fn closed_32() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabMData".as_ptr() as *const core::ffi::c_char, 10);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabMData._regBuiltin.Lean.PrettyPrinter.Delaborator.delabMData_1._closed_2`
+    unsafe fn closed_31() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_32();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabLam._regBuiltin.Lean.PrettyPrinter.Delaborator.delabLam_1._closed_0`
+    unsafe fn closed_34() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("lam".as_ptr() as *const core::ffi::c_char, 3);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabLam._regBuiltin.Lean.PrettyPrinter.Delaborator.delabLam_1._closed_1`
+    unsafe fn closed_33() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_34();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabLam._regBuiltin.Lean.PrettyPrinter.Delaborator.delabLam_1._closed_2`
+    unsafe fn closed_36() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabLam".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabLam._regBuiltin.Lean.PrettyPrinter.Delaborator.delabLam_1._closed_3`
+    unsafe fn closed_35() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_36();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabForall._regBuiltin.Lean.PrettyPrinter.Delaborator.delabForall_1._closed_0`
+    unsafe fn closed_38() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("forallE".as_ptr() as *const core::ffi::c_char, 7);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabForall._regBuiltin.Lean.PrettyPrinter.Delaborator.delabForall_1._closed_1`
+    unsafe fn closed_37() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_38();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabForall._regBuiltin.Lean.PrettyPrinter.Delaborator.delabForall_1._closed_2`
+    unsafe fn closed_40() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabForall".as_ptr() as *const core::ffi::c_char, 11);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabForall._regBuiltin.Lean.PrettyPrinter.Delaborator.delabForall_1._closed_3`
+    unsafe fn closed_39() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_40();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabLetE._regBuiltin.Lean.PrettyPrinter.Delaborator.delabLetE_1._closed_0`
+    unsafe fn closed_42() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("letE".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabLetE._regBuiltin.Lean.PrettyPrinter.Delaborator.delabLetE_1._closed_1`
+    unsafe fn closed_41() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_42();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabLetE._regBuiltin.Lean.PrettyPrinter.Delaborator.delabLetE_1._closed_2`
+    unsafe fn closed_44() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabLetE".as_ptr() as *const core::ffi::c_char, 9);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabLetE._regBuiltin.Lean.PrettyPrinter.Delaborator.delabLetE_1._closed_3`
+    unsafe fn closed_43() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_44();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.PrettyPrinter.Delaborator.appFieldNotationCandidate?._closed_3`
+    unsafe fn closed_46() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("ofNat".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabChar._regBuiltin.Lean.PrettyPrinter.Delaborator.delabChar_1._closed_0`
+    unsafe fn closed_47() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Char".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabChar._regBuiltin.Lean.PrettyPrinter.Delaborator.delabChar_1._closed_1`
+    unsafe fn closed_45() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_46();
+            let x_2: *mut lean_object = closed_47();
+            let x_3: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabChar._regBuiltin.Lean.PrettyPrinter.Delaborator.delabChar_1._closed_2`
+    unsafe fn closed_49() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabChar".as_ptr() as *const core::ffi::c_char, 9);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabChar._regBuiltin.Lean.PrettyPrinter.Delaborator.delabChar_1._closed_3`
+    unsafe fn closed_48() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_49();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabLit._regBuiltin.Lean.PrettyPrinter.Delaborator.delabLit_1._closed_0`
+    unsafe fn closed_51() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("lit".as_ptr() as *const core::ffi::c_char, 3);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabLit._regBuiltin.Lean.PrettyPrinter.Delaborator.delabLit_1._closed_1`
+    unsafe fn closed_50() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_51();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabLit._regBuiltin.Lean.PrettyPrinter.Delaborator.delabLit_1._closed_2`
+    unsafe fn closed_53() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabLit".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabLit._regBuiltin.Lean.PrettyPrinter.Delaborator.delabLit_1._closed_3`
+    unsafe fn closed_52() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_53();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.PrettyPrinter.Delaborator.appFieldNotationCandidate?._closed_2`
+    unsafe fn closed_55() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("OfNat".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabOfNat._regBuiltin.Lean.PrettyPrinter.Delaborator.delabOfNat_1._closed_0`
+    unsafe fn closed_54() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_46();
+            let x_2: *mut lean_object = closed_55();
+            let x_3: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabOfNat._regBuiltin.Lean.PrettyPrinter.Delaborator.delabOfNat_1._closed_1`
+    unsafe fn closed_57() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabOfNat".as_ptr() as *const core::ffi::c_char, 10);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabOfNat._regBuiltin.Lean.PrettyPrinter.Delaborator.delabOfNat_1._closed_2`
+    unsafe fn closed_56() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_57();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.PrettyPrinter.Delaborator.delabNegIntCore._closed_2`
+    unsafe fn closed_59() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("neg".as_ptr() as *const core::ffi::c_char, 3);
+            x_1
+        }
+    }
+
+    /// `Lean.PrettyPrinter.Delaborator.delabNegIntCore._closed_1`
+    unsafe fn closed_60() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Neg".as_ptr() as *const core::ffi::c_char, 3);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNeg._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNeg_1._closed_0`
+    unsafe fn closed_58() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_59();
+            let x_2: *mut lean_object = closed_60();
+            let x_3: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNeg._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNeg_1._closed_1`
+    unsafe fn closed_62() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabNeg".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNeg._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNeg_1._closed_2`
+    unsafe fn closed_61() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_62();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.PrettyPrinter.Delaborator.delabDivRatCore._closed_6`
+    unsafe fn closed_64() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("hDiv".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.PrettyPrinter.Delaborator.delabDivRatCore._closed_5`
+    unsafe fn closed_65() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("HDiv".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabHDiv._regBuiltin.Lean.PrettyPrinter.Delaborator.delabHDiv_1._closed_0`
+    unsafe fn closed_63() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_64();
+            let x_2: *mut lean_object = closed_65();
+            let x_3: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabHDiv._regBuiltin.Lean.PrettyPrinter.Delaborator.delabHDiv_1._closed_1`
+    unsafe fn closed_67() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabHDiv".as_ptr() as *const core::ffi::c_char, 9);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabHDiv._regBuiltin.Lean.PrettyPrinter.Delaborator.delabHDiv_1._closed_2`
+    unsafe fn closed_66() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_67();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.PrettyPrinter.Delaborator.appFieldNotationCandidate?._closed_6`
+    unsafe fn closed_69() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("ofScientific".as_ptr() as *const core::ffi::c_char, 12);
+            x_1
+        }
+    }
+
+    /// `Lean.PrettyPrinter.Delaborator.appFieldNotationCandidate?._closed_5`
+    unsafe fn closed_70() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("OfScientific".as_ptr() as *const core::ffi::c_char, 12);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabOfScientific._regBuiltin.Lean.PrettyPrinter.Delaborator.delabOfScientific_1._closed_0`
+    unsafe fn closed_68() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_69();
+            let x_2: *mut lean_object = closed_70();
+            let x_3: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabOfScientific._regBuiltin.Lean.PrettyPrinter.Delaborator.delabOfScientific_1._closed_1`
+    unsafe fn closed_72() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "delabOfScientific".as_ptr() as *const core::ffi::c_char,
+                17,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabOfScientific._regBuiltin.Lean.PrettyPrinter.Delaborator.delabOfScientific_1._closed_2`
+    unsafe fn closed_71() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_72();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.stripParentProjections._closed_0`
+    unsafe fn closed_74() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("proj".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabProj._regBuiltin.Lean.PrettyPrinter.Delaborator.delabProj_1._closed_0`
+    unsafe fn closed_73() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_74();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabProj._regBuiltin.Lean.PrettyPrinter.Delaborator.delabProj_1._closed_1`
+    unsafe fn closed_76() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabProj".as_ptr() as *const core::ffi::c_char, 9);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabProj._regBuiltin.Lean.PrettyPrinter.Delaborator.delabProj_1._closed_2`
+    unsafe fn closed_75() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_76();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.coeDelaborator._regBuiltin.Lean.PrettyPrinter.Delaborator.coeDelaborator_1._closed_0`
+    unsafe fn closed_78() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "coeDelaborator".as_ptr() as *const core::ffi::c_char,
+                14,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.coeDelaborator._regBuiltin.Lean.PrettyPrinter.Delaborator.coeDelaborator_1._closed_1`
+    unsafe fn closed_77() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_78();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabDIte._regBuiltin.Lean.PrettyPrinter.Delaborator.delabDIte_1._closed_0`
+    unsafe fn closed_80() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("dite".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabDIte._regBuiltin.Lean.PrettyPrinter.Delaborator.delabDIte_1._closed_1`
+    unsafe fn closed_79() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_80();
+            let x_2: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabDIte._regBuiltin.Lean.PrettyPrinter.Delaborator.delabDIte_1._closed_2`
+    unsafe fn closed_82() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabDIte".as_ptr() as *const core::ffi::c_char, 9);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabDIte._regBuiltin.Lean.PrettyPrinter.Delaborator.delabDIte_1._closed_3`
+    unsafe fn closed_81() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_82();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabCond._regBuiltin.Lean.PrettyPrinter.Delaborator.delabCond_1._closed_0`
+    unsafe fn closed_84() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("cond".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabCond._regBuiltin.Lean.PrettyPrinter.Delaborator.delabCond_1._closed_1`
+    unsafe fn closed_83() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_84();
+            let x_2: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabCond._regBuiltin.Lean.PrettyPrinter.Delaborator.delabCond_1._closed_2`
+    unsafe fn closed_86() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabCond".as_ptr() as *const core::ffi::c_char, 9);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabCond._regBuiltin.Lean.PrettyPrinter.Delaborator.delabCond_1._closed_3`
+    unsafe fn closed_85() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_86();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.PrettyPrinter.Delaborator.delabNamedPattern._closed_0`
+    unsafe fn closed_88() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("namedPattern".as_ptr() as *const core::ffi::c_char, 12);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNamedPattern._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNamedPattern_1._closed_0`
+    unsafe fn closed_87() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_88();
+            let x_2: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNamedPattern._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNamedPattern_1._closed_1`
+    unsafe fn closed_90() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "delabNamedPattern".as_ptr() as *const core::ffi::c_char,
+                17,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNamedPattern._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNamedPattern_1._closed_2`
+    unsafe fn closed_89() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_90();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabSigma._regBuiltin.Lean.PrettyPrinter.Delaborator.delabSigma_1._closed_0`
+    unsafe fn closed_92() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Sigma".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabSigma._regBuiltin.Lean.PrettyPrinter.Delaborator.delabSigma_1._closed_1`
+    unsafe fn closed_91() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_92();
+            let x_2: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabSigma._regBuiltin.Lean.PrettyPrinter.Delaborator.delabSigma_1._closed_2`
+    unsafe fn closed_94() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabSigma".as_ptr() as *const core::ffi::c_char, 10);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabSigma._regBuiltin.Lean.PrettyPrinter.Delaborator.delabSigma_1._closed_3`
+    unsafe fn closed_93() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_94();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabPSigma._regBuiltin.Lean.PrettyPrinter.Delaborator.delabPSigma_1._closed_0`
+    unsafe fn closed_96() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("PSigma".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabPSigma._regBuiltin.Lean.PrettyPrinter.Delaborator.delabPSigma_1._closed_1`
+    unsafe fn closed_95() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_96();
+            let x_2: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabPSigma._regBuiltin.Lean.PrettyPrinter.Delaborator.delabPSigma_1._closed_2`
+    unsafe fn closed_98() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabPSigma".as_ptr() as *const core::ffi::c_char, 11);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabPSigma._regBuiltin.Lean.PrettyPrinter.Delaborator.delabPSigma_1._closed_3`
+    unsafe fn closed_97() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_98();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.PrettyPrinter.Delaborator.delabPProdMk._closed_1`
+    unsafe fn closed_100() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("mk".as_ptr() as *const core::ffi::c_char, 2);
+            x_1
+        }
+    }
+
+    /// `Lean.PrettyPrinter.Delaborator.delabPProdMk._closed_0`
+    unsafe fn closed_101() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("PProd".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabPProdMk._regBuiltin.Lean.PrettyPrinter.Delaborator.delabPProdMk_1._closed_0`
+    unsafe fn closed_99() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_100();
+            let x_2: *mut lean_object = closed_101();
+            let x_3: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabPProdMk._regBuiltin.Lean.PrettyPrinter.Delaborator.delabPProdMk_1._closed_1`
+    unsafe fn closed_103() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabPProdMk".as_ptr() as *const core::ffi::c_char, 12);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabPProdMk._regBuiltin.Lean.PrettyPrinter.Delaborator.delabPProdMk_1._closed_2`
+    unsafe fn closed_102() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_103();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.PrettyPrinter.Delaborator.delabMProdMk._closed_0`
+    unsafe fn closed_105() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("MProd".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabMProdMk._regBuiltin.Lean.PrettyPrinter.Delaborator.delabMProdMk_1._closed_0`
+    unsafe fn closed_104() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_100();
+            let x_2: *mut lean_object = closed_105();
+            let x_3: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabMProdMk._regBuiltin.Lean.PrettyPrinter.Delaborator.delabMProdMk_1._closed_1`
+    unsafe fn closed_107() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabMProdMk".as_ptr() as *const core::ffi::c_char, 12);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabMProdMk._regBuiltin.Lean.PrettyPrinter.Delaborator.delabMProdMk_1._closed_2`
+    unsafe fn closed_106() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_107();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.PrettyPrinter.Delaborator.delabRange._lam_2._closed_4`
+    unsafe fn closed_109() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Range".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `Lean.PrettyPrinter.Delaborator.delabRange._lam_2._closed_3`
+    unsafe fn closed_110() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Legacy".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `Lean.PrettyPrinter.Delaborator.delabRange._lam_2._closed_2`
+    unsafe fn closed_111() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Std".as_ptr() as *const core::ffi::c_char, 3);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRange._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRange_1._closed_0`
+    unsafe fn closed_108() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_100();
+            let x_2: *mut lean_object = closed_109();
+            let x_3: *mut lean_object = closed_110();
+            let x_4: *mut lean_object = closed_111();
+            let x_5: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_5, 1);
+            let x_6: *mut lean_object = l_Lean_Name_mkStr5(x_5, x_4, x_3, x_2, x_1);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRange._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRange_1._closed_1`
+    unsafe fn closed_113() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabRange".as_ptr() as *const core::ffi::c_char, 10);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRange._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRange_1._closed_2`
+    unsafe fn closed_112() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_113();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRcc._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRcc_1._closed_0`
+    unsafe fn closed_115() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Rcc".as_ptr() as *const core::ffi::c_char, 3);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRcc._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRcc_1._closed_1`
+    unsafe fn closed_114() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_100();
+            let x_2: *mut lean_object = closed_115();
+            let x_3: *mut lean_object = closed_111();
+            let x_4: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRcc._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRcc_1._closed_2`
+    unsafe fn closed_117() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabRcc".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRcc._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRcc_1._closed_3`
+    unsafe fn closed_116() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_117();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRco._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRco_1._closed_0`
+    unsafe fn closed_119() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Rco".as_ptr() as *const core::ffi::c_char, 3);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRco._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRco_1._closed_1`
+    unsafe fn closed_118() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_100();
+            let x_2: *mut lean_object = closed_119();
+            let x_3: *mut lean_object = closed_111();
+            let x_4: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRco._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRco_1._closed_2`
+    unsafe fn closed_121() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabRco".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRco._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRco_1._closed_3`
+    unsafe fn closed_120() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_121();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRci._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRci_1._closed_0`
+    unsafe fn closed_123() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Rci".as_ptr() as *const core::ffi::c_char, 3);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRci._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRci_1._closed_1`
+    unsafe fn closed_122() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_100();
+            let x_2: *mut lean_object = closed_123();
+            let x_3: *mut lean_object = closed_111();
+            let x_4: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRci._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRci_1._closed_2`
+    unsafe fn closed_125() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabRci".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRci._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRci_1._closed_3`
+    unsafe fn closed_124() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_125();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRoc._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRoc_1._closed_0`
+    unsafe fn closed_127() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Roc".as_ptr() as *const core::ffi::c_char, 3);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRoc._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRoc_1._closed_1`
+    unsafe fn closed_126() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_100();
+            let x_2: *mut lean_object = closed_127();
+            let x_3: *mut lean_object = closed_111();
+            let x_4: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRoc._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRoc_1._closed_2`
+    unsafe fn closed_129() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabRoc".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRoc._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRoc_1._closed_3`
+    unsafe fn closed_128() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_129();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRoo._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRoo_1._closed_0`
+    unsafe fn closed_131() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Roo".as_ptr() as *const core::ffi::c_char, 3);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRoo._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRoo_1._closed_1`
+    unsafe fn closed_130() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_100();
+            let x_2: *mut lean_object = closed_131();
+            let x_3: *mut lean_object = closed_111();
+            let x_4: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRoo._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRoo_1._closed_2`
+    unsafe fn closed_133() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabRoo".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRoo._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRoo_1._closed_3`
+    unsafe fn closed_132() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_133();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRoi._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRoi_1._closed_0`
+    unsafe fn closed_135() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Roi".as_ptr() as *const core::ffi::c_char, 3);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRoi._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRoi_1._closed_1`
+    unsafe fn closed_134() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_100();
+            let x_2: *mut lean_object = closed_135();
+            let x_3: *mut lean_object = closed_111();
+            let x_4: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRoi._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRoi_1._closed_2`
+    unsafe fn closed_137() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabRoi".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRoi._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRoi_1._closed_3`
+    unsafe fn closed_136() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_137();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRic._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRic_1._closed_0`
+    unsafe fn closed_139() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Ric".as_ptr() as *const core::ffi::c_char, 3);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRic._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRic_1._closed_1`
+    unsafe fn closed_138() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_100();
+            let x_2: *mut lean_object = closed_139();
+            let x_3: *mut lean_object = closed_111();
+            let x_4: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRic._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRic_1._closed_2`
+    unsafe fn closed_141() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabRic".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRic._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRic_1._closed_3`
+    unsafe fn closed_140() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_141();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRio._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRio_1._closed_0`
+    unsafe fn closed_143() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Rio".as_ptr() as *const core::ffi::c_char, 3);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRio._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRio_1._closed_1`
+    unsafe fn closed_142() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_100();
+            let x_2: *mut lean_object = closed_143();
+            let x_3: *mut lean_object = closed_111();
+            let x_4: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRio._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRio_1._closed_2`
+    unsafe fn closed_145() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabRio".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRio._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRio_1._closed_3`
+    unsafe fn closed_144() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_145();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRii._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRii_1._closed_0`
+    unsafe fn closed_147() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Rii".as_ptr() as *const core::ffi::c_char, 3);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRii._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRii_1._closed_1`
+    unsafe fn closed_146() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_100();
+            let x_2: *mut lean_object = closed_147();
+            let x_3: *mut lean_object = closed_111();
+            let x_4: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRii._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRii_1._closed_2`
+    unsafe fn closed_149() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabRii".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRii._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRii_1._closed_3`
+    unsafe fn closed_148() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_149();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.PrettyPrinter.Delaborator.delabDoElems._closed_1`
+    unsafe fn closed_151() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("bind".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.PrettyPrinter.Delaborator.delabDoElems._closed_0`
+    unsafe fn closed_152() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Bind".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabDo._regBuiltin.Lean.PrettyPrinter.Delaborator.delabDo_1._closed_0`
+    unsafe fn closed_150() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_151();
+            let x_2: *mut lean_object = closed_152();
+            let x_3: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabDo._regBuiltin.Lean.PrettyPrinter.Delaborator.delabDo_1._closed_1`
+    unsafe fn closed_154() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabDo".as_ptr() as *const core::ffi::c_char, 7);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabDo._regBuiltin.Lean.PrettyPrinter.Delaborator.delabDo_1._closed_2`
+    unsafe fn closed_153() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_154();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabHOrElse._regBuiltin.Lean.PrettyPrinter.Delaborator.delabHOrElse_1._closed_1`
+    unsafe fn closed_156() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("hOrElse".as_ptr() as *const core::ffi::c_char, 7);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabHOrElse._regBuiltin.Lean.PrettyPrinter.Delaborator.delabHOrElse_1._closed_0`
+    unsafe fn closed_157() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("HOrElse".as_ptr() as *const core::ffi::c_char, 7);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabHOrElse._regBuiltin.Lean.PrettyPrinter.Delaborator.delabHOrElse_1._closed_2`
+    unsafe fn closed_155() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_156();
+            let x_2: *mut lean_object = closed_157();
+            let x_3: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabHOrElse._regBuiltin.Lean.PrettyPrinter.Delaborator.delabHOrElse_1._closed_3`
+    unsafe fn closed_159() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabHOrElse".as_ptr() as *const core::ffi::c_char, 12);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabHOrElse._regBuiltin.Lean.PrettyPrinter.Delaborator.delabHOrElse_1._closed_4`
+    unsafe fn closed_158() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_159();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabHAndThen._regBuiltin.Lean.PrettyPrinter.Delaborator.delabHAndThen_1._closed_1`
+    unsafe fn closed_161() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("hAndThen".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabHAndThen._regBuiltin.Lean.PrettyPrinter.Delaborator.delabHAndThen_1._closed_0`
+    unsafe fn closed_162() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("HAndThen".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabHAndThen._regBuiltin.Lean.PrettyPrinter.Delaborator.delabHAndThen_1._closed_2`
+    unsafe fn closed_160() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_161();
+            let x_2: *mut lean_object = closed_162();
+            let x_3: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabHAndThen._regBuiltin.Lean.PrettyPrinter.Delaborator.delabHAndThen_1._closed_3`
+    unsafe fn closed_164() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabHAndThen".as_ptr() as *const core::ffi::c_char, 13);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabHAndThen._regBuiltin.Lean.PrettyPrinter.Delaborator.delabHAndThen_1._closed_4`
+    unsafe fn closed_163() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_164();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabSeq._regBuiltin.Lean.PrettyPrinter.Delaborator.delabSeq_1._closed_1`
+    unsafe fn closed_166() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("seq".as_ptr() as *const core::ffi::c_char, 3);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabSeq._regBuiltin.Lean.PrettyPrinter.Delaborator.delabSeq_1._closed_0`
+    unsafe fn closed_167() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Seq".as_ptr() as *const core::ffi::c_char, 3);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabSeq._regBuiltin.Lean.PrettyPrinter.Delaborator.delabSeq_1._closed_2`
+    unsafe fn closed_165() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_166();
+            let x_2: *mut lean_object = closed_167();
+            let x_3: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabSeq._regBuiltin.Lean.PrettyPrinter.Delaborator.delabSeq_1._closed_3`
+    unsafe fn closed_169() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabSeq".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabSeq._regBuiltin.Lean.PrettyPrinter.Delaborator.delabSeq_1._closed_4`
+    unsafe fn closed_168() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_169();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabSeqLeft._regBuiltin.Lean.PrettyPrinter.Delaborator.delabSeqLeft_1._closed_1`
+    unsafe fn closed_171() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("seqLeft".as_ptr() as *const core::ffi::c_char, 7);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabSeqLeft._regBuiltin.Lean.PrettyPrinter.Delaborator.delabSeqLeft_1._closed_0`
+    unsafe fn closed_172() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("SeqLeft".as_ptr() as *const core::ffi::c_char, 7);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabSeqLeft._regBuiltin.Lean.PrettyPrinter.Delaborator.delabSeqLeft_1._closed_2`
+    unsafe fn closed_170() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_171();
+            let x_2: *mut lean_object = closed_172();
+            let x_3: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabSeqLeft._regBuiltin.Lean.PrettyPrinter.Delaborator.delabSeqLeft_1._closed_3`
+    unsafe fn closed_174() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabSeqLeft".as_ptr() as *const core::ffi::c_char, 12);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabSeqLeft._regBuiltin.Lean.PrettyPrinter.Delaborator.delabSeqLeft_1._closed_4`
+    unsafe fn closed_173() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_174();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabSeqRight._regBuiltin.Lean.PrettyPrinter.Delaborator.delabSeqRight_1._closed_1`
+    unsafe fn closed_176() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("seqRight".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabSeqRight._regBuiltin.Lean.PrettyPrinter.Delaborator.delabSeqRight_1._closed_0`
+    unsafe fn closed_177() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("SeqRight".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabSeqRight._regBuiltin.Lean.PrettyPrinter.Delaborator.delabSeqRight_1._closed_2`
+    unsafe fn closed_175() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_176();
+            let x_2: *mut lean_object = closed_177();
+            let x_3: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabSeqRight._regBuiltin.Lean.PrettyPrinter.Delaborator.delabSeqRight_1._closed_3`
+    unsafe fn closed_179() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabSeqRight".as_ptr() as *const core::ffi::c_char, 13);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabSeqRight._regBuiltin.Lean.PrettyPrinter.Delaborator.delabSeqRight_1._closed_4`
+    unsafe fn closed_178() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_179();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkStr._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkStr_1._closed_1`
+    unsafe fn closed_181() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("str".as_ptr() as *const core::ffi::c_char, 3);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkStr._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkStr_1._closed_0`
+    unsafe fn closed_182() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Name".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkStr._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkStr_1._closed_2`
+    unsafe fn closed_180() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_181();
+            let x_2: *mut lean_object = closed_182();
+            let x_3: *mut lean_object = closed_6();
+            let x_4: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkStr._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkStr_1._closed_3`
+    unsafe fn closed_184() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "delabNameMkStr".as_ptr() as *const core::ffi::c_char,
+                14,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkStr._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkStr_1._closed_4`
+    unsafe fn closed_183() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_184();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkStr._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkStr_3._closed_0`
+    unsafe fn closed_186() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("mkStr1".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkStr._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkStr_3._closed_1`
+    unsafe fn closed_185() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_186();
+            let x_2: *mut lean_object = closed_182();
+            let x_3: *mut lean_object = closed_6();
+            let x_4: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkStr._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkStr_5._closed_0`
+    unsafe fn closed_188() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("mkStr2".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkStr._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkStr_5._closed_1`
+    unsafe fn closed_187() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_188();
+            let x_2: *mut lean_object = closed_182();
+            let x_3: *mut lean_object = closed_6();
+            let x_4: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkStr._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkStr_7._closed_0`
+    unsafe fn closed_190() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("mkStr3".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkStr._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkStr_7._closed_1`
+    unsafe fn closed_189() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_190();
+            let x_2: *mut lean_object = closed_182();
+            let x_3: *mut lean_object = closed_6();
+            let x_4: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkStr._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkStr_9._closed_0`
+    unsafe fn closed_192() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("mkStr4".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkStr._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkStr_9._closed_1`
+    unsafe fn closed_191() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_192();
+            let x_2: *mut lean_object = closed_182();
+            let x_3: *mut lean_object = closed_6();
+            let x_4: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkStr._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkStr_11._closed_0`
+    unsafe fn closed_194() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("mkStr5".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkStr._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkStr_11._closed_1`
+    unsafe fn closed_193() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_194();
+            let x_2: *mut lean_object = closed_182();
+            let x_3: *mut lean_object = closed_6();
+            let x_4: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkStr._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkStr_13._closed_0`
+    unsafe fn closed_196() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("mkStr6".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkStr._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkStr_13._closed_1`
+    unsafe fn closed_195() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_196();
+            let x_2: *mut lean_object = closed_182();
+            let x_3: *mut lean_object = closed_6();
+            let x_4: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkStr._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkStr_15._closed_0`
+    unsafe fn closed_198() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("mkStr7".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkStr._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkStr_15._closed_1`
+    unsafe fn closed_197() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_198();
+            let x_2: *mut lean_object = closed_182();
+            let x_3: *mut lean_object = closed_6();
+            let x_4: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkStr._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkStr_17._closed_0`
+    unsafe fn closed_200() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("mkStr8".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkStr._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkStr_17._closed_1`
+    unsafe fn closed_199() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_200();
+            let x_2: *mut lean_object = closed_182();
+            let x_3: *mut lean_object = closed_6();
+            let x_4: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkNum._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkNum_1._closed_0`
+    unsafe fn closed_202() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("num".as_ptr() as *const core::ffi::c_char, 3);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkNum._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkNum_1._closed_1`
+    unsafe fn closed_201() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_202();
+            let x_2: *mut lean_object = closed_182();
+            let x_3: *mut lean_object = closed_6();
+            let x_4: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkNum._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkNum_1._closed_2`
+    unsafe fn closed_204() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "delabNameMkNum".as_ptr() as *const core::ffi::c_char,
+                14,
+            );
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkNum._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkNum_1._closed_3`
+    unsafe fn closed_203() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_204();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabSorry._regBuiltin.Lean.PrettyPrinter.Delaborator.delabSorry_1._closed_0`
+    unsafe fn closed_206() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("sorryAx".as_ptr() as *const core::ffi::c_char, 7);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabSorry._regBuiltin.Lean.PrettyPrinter.Delaborator.delabSorry_1._closed_1`
+    unsafe fn closed_205() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_206();
+            let x_2: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabSorry._regBuiltin.Lean.PrettyPrinter.Delaborator.delabSorry_1._closed_2`
+    unsafe fn closed_208() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("delabSorry".as_ptr() as *const core::ffi::c_char, 10);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabSorry._regBuiltin.Lean.PrettyPrinter.Delaborator.delabSorry_1._closed_3`
+    unsafe fn closed_207() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_208();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabFVar._regBuiltin.Lean.PrettyPrinter.Delaborator.delabFVar_1`
+    pub unsafe fn reg_0() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_0();
+            let x_4: *mut lean_object = closed_2();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabFVar___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabBVar._regBuiltin.Lean.PrettyPrinter.Delaborator.delabBVar_1`
+    pub unsafe fn reg_1() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_7();
+            let x_4: *mut lean_object = closed_9();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabBVar___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabMVar._regBuiltin.Lean.PrettyPrinter.Delaborator.delabMVar_1`
+    pub unsafe fn reg_2() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_13();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabMVar___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabSort._regBuiltin.Lean.PrettyPrinter.Delaborator.delabSort_1`
+    pub unsafe fn reg_3() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_15();
+            let x_4: *mut lean_object = closed_17();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabSort___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabApp._regBuiltin.Lean.PrettyPrinter.Delaborator.delabApp_1`
+    pub unsafe fn reg_4() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_19();
+            let x_4: *mut lean_object = closed_21();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabApp___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabDelayedAssignedMVar._regBuiltin.Lean.PrettyPrinter.Delaborator.delabDelayedAssignedMVar_1`
+    pub unsafe fn reg_5() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_19();
+            let x_4: *mut lean_object = closed_23();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabDelayedAssignedMVar___boxed
+                        as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabStructureInstance._regBuiltin.Lean.PrettyPrinter.Delaborator.delabStructureInstance_1`
+    pub unsafe fn reg_6() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_19();
+            let x_4: *mut lean_object = closed_25();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabStructureInstance___boxed
+                        as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabAppMatch._regBuiltin.Lean.PrettyPrinter.Delaborator.delabAppMatch_1`
+    pub unsafe fn reg_7() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_19();
+            let x_4: *mut lean_object = closed_27();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabAppMatch___boxed
+                        as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabMData._regBuiltin.Lean.PrettyPrinter.Delaborator.delabMData_1`
+    pub unsafe fn reg_8() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_29();
+            let x_4: *mut lean_object = closed_31();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabMData___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabLam._regBuiltin.Lean.PrettyPrinter.Delaborator.delabLam_1`
+    pub unsafe fn reg_9() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_33();
+            let x_4: *mut lean_object = closed_35();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabLam___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabForall._regBuiltin.Lean.PrettyPrinter.Delaborator.delabForall_1`
+    pub unsafe fn reg_10() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_37();
+            let x_4: *mut lean_object = closed_39();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabForall___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabLetE._regBuiltin.Lean.PrettyPrinter.Delaborator.delabLetE_1`
+    pub unsafe fn reg_11() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_41();
+            let x_4: *mut lean_object = closed_43();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabLetE___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabChar._regBuiltin.Lean.PrettyPrinter.Delaborator.delabChar_1`
+    pub unsafe fn reg_12() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_45();
+            let x_4: *mut lean_object = closed_48();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabChar___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabLit._regBuiltin.Lean.PrettyPrinter.Delaborator.delabLit_1`
+    pub unsafe fn reg_13() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_50();
+            let x_4: *mut lean_object = closed_52();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabLit___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabOfNat._regBuiltin.Lean.PrettyPrinter.Delaborator.delabOfNat_1`
+    pub unsafe fn reg_14() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_54();
+            let x_4: *mut lean_object = closed_56();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabOfNat___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNeg._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNeg_1`
+    pub unsafe fn reg_15() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_58();
+            let x_4: *mut lean_object = closed_61();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabNeg___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabHDiv._regBuiltin.Lean.PrettyPrinter.Delaborator.delabHDiv_1`
+    pub unsafe fn reg_16() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_63();
+            let x_4: *mut lean_object = closed_66();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabHDiv___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabOfScientific._regBuiltin.Lean.PrettyPrinter.Delaborator.delabOfScientific_1`
+    pub unsafe fn reg_17() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_68();
+            let x_4: *mut lean_object = closed_71();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabOfScientific___boxed
+                        as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabProj._regBuiltin.Lean.PrettyPrinter.Delaborator.delabProj_1`
+    pub unsafe fn reg_18() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_73();
+            let x_4: *mut lean_object = closed_75();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabProj___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.coeDelaborator._regBuiltin.Lean.PrettyPrinter.Delaborator.coeDelaborator_1`
+    pub unsafe fn reg_19() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_19();
+            let x_4: *mut lean_object = closed_77();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_coeDelaborator___boxed
+                        as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabDIte._regBuiltin.Lean.PrettyPrinter.Delaborator.delabDIte_1`
+    pub unsafe fn reg_20() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_79();
+            let x_4: *mut lean_object = closed_81();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabDIte___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabCond._regBuiltin.Lean.PrettyPrinter.Delaborator.delabCond_1`
+    pub unsafe fn reg_21() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_83();
+            let x_4: *mut lean_object = closed_85();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabCond___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNamedPattern._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNamedPattern_1`
+    pub unsafe fn reg_22() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_87();
+            let x_4: *mut lean_object = closed_89();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabNamedPattern___boxed
+                        as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabSigma._regBuiltin.Lean.PrettyPrinter.Delaborator.delabSigma_1`
+    pub unsafe fn reg_23() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_91();
+            let x_4: *mut lean_object = closed_93();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabSigma___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabPSigma._regBuiltin.Lean.PrettyPrinter.Delaborator.delabPSigma_1`
+    pub unsafe fn reg_24() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_95();
+            let x_4: *mut lean_object = closed_97();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabPSigma___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabPProdMk._regBuiltin.Lean.PrettyPrinter.Delaborator.delabPProdMk_1`
+    pub unsafe fn reg_25() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_99();
+            let x_4: *mut lean_object = closed_102();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabPProdMk___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabMProdMk._regBuiltin.Lean.PrettyPrinter.Delaborator.delabMProdMk_1`
+    pub unsafe fn reg_26() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_104();
+            let x_4: *mut lean_object = closed_106();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabMProdMk___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRange._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRange_1`
+    pub unsafe fn reg_27() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_108();
+            let x_4: *mut lean_object = closed_112();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabRange___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRcc._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRcc_1`
+    pub unsafe fn reg_28() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_114();
+            let x_4: *mut lean_object = closed_116();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabRcc___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRco._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRco_1`
+    pub unsafe fn reg_29() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_118();
+            let x_4: *mut lean_object = closed_120();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabRco___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRci._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRci_1`
+    pub unsafe fn reg_30() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_122();
+            let x_4: *mut lean_object = closed_124();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabRci___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRoc._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRoc_1`
+    pub unsafe fn reg_31() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_126();
+            let x_4: *mut lean_object = closed_128();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabRoc___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRoo._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRoo_1`
+    pub unsafe fn reg_32() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_130();
+            let x_4: *mut lean_object = closed_132();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabRoo___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRoi._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRoi_1`
+    pub unsafe fn reg_33() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_134();
+            let x_4: *mut lean_object = closed_136();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabRoi___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRic._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRic_1`
+    pub unsafe fn reg_34() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_138();
+            let x_4: *mut lean_object = closed_140();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabRic___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRio._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRio_1`
+    pub unsafe fn reg_35() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_142();
+            let x_4: *mut lean_object = closed_144();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabRio___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabRii._regBuiltin.Lean.PrettyPrinter.Delaborator.delabRii_1`
+    pub unsafe fn reg_36() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_146();
+            let x_4: *mut lean_object = closed_148();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabRii___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabDo._regBuiltin.Lean.PrettyPrinter.Delaborator.delabDo_1`
+    pub unsafe fn reg_37() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_150();
+            let x_4: *mut lean_object = closed_153();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabDo___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabHOrElse._regBuiltin.Lean.PrettyPrinter.Delaborator.delabHOrElse_1`
+    pub unsafe fn reg_38() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_155();
+            let x_4: *mut lean_object = closed_158();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabHOrElse___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabHAndThen._regBuiltin.Lean.PrettyPrinter.Delaborator.delabHAndThen_1`
+    pub unsafe fn reg_39() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_160();
+            let x_4: *mut lean_object = closed_163();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabHAndThen___boxed
+                        as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabSeq._regBuiltin.Lean.PrettyPrinter.Delaborator.delabSeq_1`
+    pub unsafe fn reg_40() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_165();
+            let x_4: *mut lean_object = closed_168();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabSeq___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabSeqLeft._regBuiltin.Lean.PrettyPrinter.Delaborator.delabSeqLeft_1`
+    pub unsafe fn reg_41() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_170();
+            let x_4: *mut lean_object = closed_173();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabSeqLeft___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabSeqRight._regBuiltin.Lean.PrettyPrinter.Delaborator.delabSeqRight_1`
+    pub unsafe fn reg_42() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_175();
+            let x_4: *mut lean_object = closed_178();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabSeqRight___boxed
+                        as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkStr._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkStr_1`
+    pub unsafe fn reg_43() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_180();
+            let x_4: *mut lean_object = closed_183();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabNameMkStr___boxed
+                        as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkStr._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkStr_3`
+    pub unsafe fn reg_44() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_185();
+            let x_4: *mut lean_object = closed_183();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabNameMkStr___boxed
+                        as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkStr._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkStr_5`
+    pub unsafe fn reg_45() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_187();
+            let x_4: *mut lean_object = closed_183();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabNameMkStr___boxed
+                        as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkStr._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkStr_7`
+    pub unsafe fn reg_46() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_189();
+            let x_4: *mut lean_object = closed_183();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabNameMkStr___boxed
+                        as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkStr._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkStr_9`
+    pub unsafe fn reg_47() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_191();
+            let x_4: *mut lean_object = closed_183();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabNameMkStr___boxed
+                        as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkStr._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkStr_11`
+    pub unsafe fn reg_48() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_193();
+            let x_4: *mut lean_object = closed_183();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabNameMkStr___boxed
+                        as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkStr._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkStr_13`
+    pub unsafe fn reg_49() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_195();
+            let x_4: *mut lean_object = closed_183();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabNameMkStr___boxed
+                        as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkStr._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkStr_15`
+    pub unsafe fn reg_50() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_197();
+            let x_4: *mut lean_object = closed_183();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabNameMkStr___boxed
+                        as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkStr._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkStr_17`
+    pub unsafe fn reg_51() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_199();
+            let x_4: *mut lean_object = closed_183();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabNameMkStr___boxed
+                        as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabNameMkNum._regBuiltin.Lean.PrettyPrinter.Delaborator.delabNameMkNum_1`
+    pub unsafe fn reg_52() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabNameMkStr___boxed
+                        as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            let x_3: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_4: *mut lean_object = closed_201();
+            let x_5: *mut lean_object = closed_203();
+            lean_inc_n(x_5, 1);
+            lean_inc_n(x_4, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_3, x_4, x_5, x_2);
+            x_6
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabSorry._regBuiltin.Lean.PrettyPrinter.Delaborator.delabSorry_1`
+    pub unsafe fn reg_53() -> *mut lean_object {
+        unsafe {
+            let x_2: *mut lean_object = l_Lean_PrettyPrinter_Delaborator_delabAttribute;
+            let x_3: *mut lean_object = closed_205();
+            let x_4: *mut lean_object = closed_207();
+            let x_5: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_PrettyPrinter_Delaborator_delabSorry___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_3, 1);
+            let x_6: *mut lean_object =
+                l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(x_2, x_3, x_4, x_5);
+            x_6
+        }
+    }
+}
