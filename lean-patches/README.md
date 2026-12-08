@@ -103,6 +103,20 @@ imported modules' initializers run as with `--incr-load` (`runInitAttrsForModule
 links slean-image's definitions (see `crates/slean-image` for the cache, its key and its
 variables, e.g. `SLEAN_IMAGES=0`).
 
+## 0060-kernel-heartbeat-reset-hook.patch
+
+For the kernel track (slean-kernel-lean, K3): Lean's kernel counts its deterministic-timeout
+heartbeats in a thread-local of `runtime/interrupt.cpp`, which the task manager resets whenever a
+task starts running on a thread (`run_task`, also for `(sync := true)` tasks that `enqueue_core`
+runs inline on the current thread) and when a worker finishes a task. slean's Rust kernel keeps
+its own counter: with this patch `reset_heartbeat` also calls the weak
+`slean_kernel_reset_heartbeat` (defined by slean-kernel-lean), and the runtime exports the marker
+`slean_kernel_reset_heartbeat_hook`, which tells the kernel that its counter is reset at Lean's
+points. Without the patch the kernel resets its counter when the cancellation token changes,
+which differs from Lean after a synchronous task ran between two checks of one thread (for
+example in `cargo xtask oracle heartbeats`, which elaborates with `Elab.async=false`). The patched
+Lean behaves like the release: nothing defines the weak symbol there.
+
 ## Stacking
 
 Each patch is made on top of the ones before it, and `lean-build` keeps the working tree at

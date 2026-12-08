@@ -3,15 +3,19 @@
 //! that checks interruption), the recursion-depth limit, cancellation, and stack space.
 //!
 //! The C++ counters are thread-locals of Lean's runtime; the kernel is their only user, so
-//! this port keeps its own. Lean's task manager resets the heartbeat counter when a worker
-//! starts a task, which this port cannot observe. It resets the counter instead when a
-//! checking entry point's cancellation token differs from the previous one on the same thread:
-//! `addDecl` gives each asynchronous check (its own task) a fresh token, and the synchronous
-//! checks of a command share the command's token, so the counts match the C++ ones there.
+//! this port keeps its own. Lean's task manager resets the heartbeat counter whenever a task
+//! starts running on a thread (`run_task`, inline `(sync := true)` tasks included) and when a
+//! worker finishes one. With lean-patches/0060, the runtime's `reset_heartbeat` calls
+//! [`slean_kernel_reset_heartbeat`], so this counter is reset at exactly the same points.
+//! Without it (a stock Lean build), the counter is reset instead when a checking entry point's
+//! cancellation token differs from the previous one on the same thread: `addDecl` gives each
+//! asynchronous check (its own task) a fresh token, so the counts match there, but not after
+//! a synchronous task ran between two checks that share a token.
 
 use crate::exception::{KernelError, R};
 use slean_rt::lean::*;
 use std::cell::Cell;
+use std::sync::OnceLock;
 
 thread_local! {
     static HEARTBEAT: Cell<usize> = const { Cell::new(0) };
@@ -19,7 +23,8 @@ thread_local! {
     static REC_DEPTH: Cell<usize> = const { Cell::new(0) };
     static MAX_REC_DEPTH: Cell<usize> = const { Cell::new(0) };
     static CANCEL_TK: Cell<*mut lean_object> = const { Cell::new(std::ptr::null_mut()) };
-    /// The cancellation token of the last checking entry on this thread (one reference held).
+    /// The cancellation token of the last checking entry on this thread (one reference held),
+    /// without lean-patches/0060.
     static LAST_TK: Cell<*mut lean_object> = const { Cell::new(std::ptr::null_mut()) };
     static STACK_THRESHOLD: Cell<usize> = const { Cell::new(0) };
 }
@@ -29,6 +34,26 @@ const KERNEL_REC_DEPTH_FACTOR: usize = 16;
 /// Stack kept free below the stack-space check (C++ `LEAN_STACK_BUFFER_SPACE`).
 const STACK_BUFFER_SPACE: usize = 128 * 1024;
 
+/// Called by Lean's runtime each time it resets its own kernel heartbeat counter on this
+/// thread (lean-patches/0060).
+#[unsafe(no_mangle)]
+pub extern "C" fn slean_kernel_reset_heartbeat() {
+    reset_heartbeat();
+}
+
+/// Whether the runtime calls [`slean_kernel_reset_heartbeat`] (lean-patches/0060 exports the
+/// marker `slean_kernel_reset_heartbeat_hook`).
+fn runtime_resets() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| unsafe {
+        !libc::dlsym(
+            libc::RTLD_DEFAULT,
+            c"slean_kernel_reset_heartbeat_hook".as_ptr(),
+        )
+        .is_null()
+    })
+}
+
 /// `reset_heartbeat`.
 pub fn reset_heartbeat() {
     HEARTBEAT.with(|h| h.set(0));
@@ -37,7 +62,7 @@ pub fn reset_heartbeat() {
 /// The heartbeat count a checking entry point with `cancel_tk` starts from (see the module
 /// documentation), without entering it.
 pub fn entry_heartbeat(cancel_tk: *mut lean_object) -> usize {
-    if LAST_TK.with(|l| l.get()) == cancel_tk {
+    if runtime_resets() || LAST_TK.with(|l| l.get()) == cancel_tk {
         HEARTBEAT.with(|h| h.get())
     } else {
         0
@@ -162,19 +187,21 @@ pub struct Scopes {
 impl Scopes {
     /// Sets the limits; `cancel_tk` is borrowed for the scope's duration (null for none).
     pub fn new(max_heartbeat: usize, max_rec_depth: usize, cancel_tk: *mut lean_object) -> Scopes {
-        LAST_TK.with(|last| {
-            if last.get() != cancel_tk {
-                reset_heartbeat();
-                // Keep the token alive so that its address is not reused by a new one.
-                if !cancel_tk.is_null() {
-                    unsafe { lean_inc(cancel_tk) };
+        if !runtime_resets() {
+            LAST_TK.with(|last| {
+                if last.get() != cancel_tk {
+                    reset_heartbeat();
+                    // Keep the token alive so that its address is not reused by a new one.
+                    if !cancel_tk.is_null() {
+                        unsafe { lean_inc(cancel_tk) };
+                    }
+                    let old = last.replace(cancel_tk);
+                    if !old.is_null() {
+                        unsafe { lean_dec(old) };
+                    }
                 }
-                let old = last.replace(cancel_tk);
-                if !old.is_null() {
-                    unsafe { lean_dec(old) };
-                }
-            }
-        });
+            });
+        }
         Scopes {
             max_heartbeat: MAX_HEARTBEAT.with(|m| m.replace(max_heartbeat)),
             max_rec_depth: MAX_REC_DEPTH.with(|m| m.replace(max_rec_depth)),
