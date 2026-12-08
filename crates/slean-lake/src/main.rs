@@ -35,6 +35,20 @@ fn run(_argc: c_int, _argv: *mut *mut c_char) -> i32 {
 
 fn main() {
     use std::os::unix::ffi::OsStrExt;
+    // The oracle's convention (as `slean`'s): with `SLEAN_TRACE` naming a file, every invocation
+    // appends its arguments to it, so a test that ran slean's lake counts as exercising slean.
+    if let Some(trace) = std::env::var_os("SLEAN_TRACE")
+        && let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(trace)
+    {
+        use std::io::Write;
+        let line: Vec<String> = std::env::args_os()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        let _ = writeln!(f, "{}", line.join(" "));
+    }
     let args: Vec<CString> = std::env::args_os()
         .map(|a| CString::new(a.as_bytes()).expect("command-line argument contains a NUL byte"))
         .collect();
