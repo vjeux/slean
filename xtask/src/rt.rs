@@ -734,24 +734,42 @@ pub const GEN_APPLY_USAGE: &str = "  gen-apply [--check]
       per closure arity like Lean's script/apply.lean); --check fails if it is out of date.
 ";
 
-pub const REGIONS_USAGE: &str = "  regions-archive DIR...
+pub const REGIONS_USAGE: &str = "  regions-archive [--when-cheap] DIR...
       Write DIR/.slean-regions for each library directory DIR (e.g. each entry of LEAN_PATH):
       the region files under it (.olean, .olean.server, .olean.private, .ir, .ir.sig), so that
-      importing maps each region from one file (slean_olean::archive).
+      importing maps each region from one file (slean_olean::archive). --when-cheap: only a
+      missing or stale archive, and only where the filesystem shares blocks or
+      SLEAN_REGION_ARCHIVES=build (what builds run).
 ";
 
 /// `cargo xtask regions-archive DIR...`
 pub fn regions_archive(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let dirs: Vec<String> = args.collect();
+    let mut dirs: Vec<String> = args.collect();
+    let when_cheap = dirs.first().is_some_and(|a| a == "--when-cheap");
+    if when_cheap {
+        dirs.remove(0);
+    }
     if dirs.is_empty() {
         return Err(format!("usage:\n{REGIONS_USAGE}"));
     }
     for d in dirs {
         let t = std::time::Instant::now();
-        let s = slean_olean::archive::build(std::path::Path::new(&d))?;
+        let s = if when_cheap {
+            use slean_olean::archive::{Policy, refresh};
+            match refresh(std::path::Path::new(&d), Policy::WhenCheap)? {
+                Some(s) => s,
+                None => {
+                    println!("{d}: nothing to do (current, not cheap here, or being written)");
+                    continue;
+                }
+            }
+        } else {
+            slean_olean::archive::build(std::path::Path::new(&d))?
+        };
         println!(
-            "{d}: {} regions, {:.1} MB, {} skipped, in {:.2?}",
+            "{d}: {} regions ({} kept from the previous archive), {:.1} MB, {} skipped, in {:.2?}",
             s.regions,
+            s.reused,
             s.bytes as f64 / 1e6,
             s.skipped,
             t.elapsed()

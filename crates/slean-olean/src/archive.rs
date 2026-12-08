@@ -261,6 +261,8 @@ pub struct BuildStats {
     pub regions: usize,
     pub bytes: u64,
     pub skipped: usize,
+    /// Regions kept from the previous archive ([`refresh`]).
+    pub reused: usize,
 }
 
 fn walk(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
@@ -283,6 +285,14 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
 /// Writes `<dir>/.slean-regions` with every region file under `dir` (a temporary file renamed
 /// into place). Files that are not regions (wrong magic) are skipped.
 pub fn build(dir: &Path) -> Result<BuildStats, String> {
+    build_with(dir, None)
+}
+
+/// [`build`], starting from a clone of `base` (the directory's current archive, cloned whole with
+/// `FICLONE`) whose regions are kept where their source files did not change: only new and
+/// changed regions are copied, after the old archive's end. Fails when cloning fails, or when
+/// dead regions would make up more than half of the result.
+fn build_with(dir: &Path, base: Option<&Archive>) -> Result<BuildStats, String> {
     let err = |e: std::io::Error| format!("{}: {e}", dir.display());
     let mut files = Vec::new();
     walk(dir, &mut files).map_err(err)?;
@@ -301,9 +311,45 @@ pub fn build(dir: &Path) -> Result<BuildStats, String> {
         let mut records: Vec<u8> = Vec::new();
         let mut names: Vec<u8> = Vec::new();
         let mut pos = HEADER as u64;
+        if let Some(b) = base {
+            const FICLONE: libc::c_ulong = 0x4004_9409;
+            // SAFETY: both descriptors are ours.
+            if unsafe { libc::ioctl(out.as_raw_fd(), FICLONE, b.file.as_raw_fd()) } != 0 {
+                return Err(format!("{}: cannot clone the archive", dir.display()));
+            }
+            pos = out.metadata().map_err(err)?.len().div_ceil(PAGE) * PAGE;
+        }
         out.set_len(pos).map_err(err)?;
         let mut count = 0u32;
+        let mut live = HEADER as u64;
         for (rel, f) in &items {
+            if let Some(e) = base.and_then(|b| b.find(rel))
+                && FileId::of_path(f.as_os_str().as_bytes()) == Some(e.source)
+            {
+                let id = e.source;
+                records.extend_from_slice(&(names.len() as u32).to_le_bytes());
+                records.extend_from_slice(&(rel.len() as u32).to_le_bytes());
+                for w in [
+                    id.size,
+                    e.base_addr,
+                    e.offset,
+                    id.mtime as u64,
+                    id.mtime_ns,
+                    id.ctime as u64,
+                    id.ctime_ns,
+                    id.dev,
+                    id.ino,
+                ] {
+                    records.extend_from_slice(&w.to_le_bytes());
+                }
+                names.extend_from_slice(rel);
+                count += 1;
+                stats.regions += 1;
+                stats.reused += 1;
+                stats.bytes += id.size;
+                live += id.size.div_ceil(PAGE) * PAGE;
+                continue;
+            }
             let Ok(src) = std::fs::File::open(f) else {
                 stats.skipped += 1;
                 continue;
@@ -337,7 +383,11 @@ pub fn build(dir: &Path) -> Result<BuildStats, String> {
             // copy the region (shares blocks where the filesystem can)
             let mut off_in: libc::loff_t = 0;
             let mut off_out: libc::loff_t = pos as libc::loff_t;
-            let mut left = id.size as usize;
+            // Clone the whole blocks; write the last partial block (zero-padded) ourselves. Cloning
+            // a partial block made btrfs copy it, and extending the file past it made btrfs wait
+            // for that write, region after region.
+            let tail = (id.size % PAGE) as usize;
+            let mut left = id.size as usize - tail;
             while left > 0 {
                 // SAFETY: both descriptors are ours.
                 let r = unsafe {
@@ -359,6 +409,31 @@ pub fn build(dir: &Path) -> Result<BuildStats, String> {
                 }
                 left -= r as usize;
             }
+            if tail > 0 {
+                let mut block = [0u8; PAGE as usize];
+                // SAFETY: reads into and writes from our buffer, on our descriptors.
+                let ok = unsafe {
+                    libc::pread(
+                        src.as_raw_fd(),
+                        block.as_mut_ptr() as *mut libc::c_void,
+                        tail,
+                        off_in,
+                    ) == tail as isize
+                        && libc::pwrite(
+                            out.as_raw_fd(),
+                            block.as_ptr() as *const libc::c_void,
+                            block.len(),
+                            off_out,
+                        ) == block.len() as isize
+                };
+                if !ok {
+                    return Err(format!(
+                        "{}: copy failed: {}",
+                        f.display(),
+                        std::io::Error::last_os_error()
+                    ));
+                }
+            }
             records.extend_from_slice(&(names.len() as u32).to_le_bytes());
             records.extend_from_slice(&(rel.len() as u32).to_le_bytes());
             for w in [
@@ -378,8 +453,14 @@ pub fn build(dir: &Path) -> Result<BuildStats, String> {
             count += 1;
             stats.regions += 1;
             stats.bytes += id.size;
+            live += id.size.div_ceil(PAGE) * PAGE;
+            // No `set_len` per region: `copy_file_range` beyond the end leaves a hole, and resizing
+            // the file after every clone made btrfs wait on each one (40 s instead of 1 s for the
+            // toolchain's 12,943 regions).
             pos = (pos + id.size).div_ceil(PAGE) * PAGE;
-            out.set_len(pos).map_err(err)?;
+        }
+        if base.is_some() && pos > 2 * live {
+            return Err(format!("{}: mostly dead regions", dir.display()));
         }
         let rec_off = pos;
         let names_off = rec_off + records.len() as u64;
@@ -417,4 +498,149 @@ pub fn build(dir: &Path) -> Result<BuildStats, String> {
         let _ = std::fs::remove_file(&tmp);
     }
     result
+}
+
+/// When [`refresh`] may write an archive.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Policy {
+    /// Only when it is cheap: the filesystem shares blocks between files (a `FICLONE` probe in
+    /// the directory succeeds), or the user opted in with `SLEAN_REGION_ARCHIVES=build`.
+    WhenCheap,
+    /// Whenever the archive is missing or stale.
+    Always,
+}
+
+/// Brings `<dir>/.slean-regions` up to date, for a build that just wrote `dir` (a toolchain's or
+/// a package's library directory). `Ok(None)` when the policy declines, the archive is current,
+/// or another process is writing it. The archive is a file Lake never reads, so a refresh changes
+/// no trace and no `.olean`.
+pub fn refresh(dir: &Path, policy: Policy) -> Result<Option<BuildStats>, String> {
+    let opted_in = std::env::var_os("SLEAN_REGION_ARCHIVES").is_some_and(|v| v == "build");
+    if policy == Policy::WhenCheap && !opted_in && !shares_blocks(dir) {
+        return Ok(None);
+    }
+    if is_current(dir) {
+        return Ok(None);
+    }
+    // One writer at a time; a lock left by a crashed writer expires after an hour.
+    let lock = dir.join(format!("{FILE_NAME}.lock"));
+    if let Ok(m) = std::fs::metadata(&lock)
+        && m.modified()
+            .ok()
+            .and_then(|t| t.elapsed().ok())
+            .is_some_and(|age| age.as_secs() > 3600)
+    {
+        let _ = std::fs::remove_file(&lock);
+    }
+    if std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&lock)
+        .is_err()
+    {
+        return Ok(None);
+    }
+    // Incremental when the old archive can be cloned; a full build otherwise.
+    let r = match Archive::open(dir) {
+        Some(old) => build_with(dir, Some(&old)).or_else(|_| build(dir)),
+        None => build(dir),
+    };
+    let _ = std::fs::remove_file(&lock);
+    r.map(Some)
+}
+
+/// Whether `<dir>/.slean-regions` holds every region file under `dir` with its current identity.
+/// Entries of deleted files do not matter: nothing looks them up.
+pub fn is_current(dir: &Path) -> bool {
+    let Some(a) = Archive::open(dir) else {
+        return false;
+    };
+    let mut files = Vec::new();
+    if walk(dir, &mut files).is_err() {
+        return false;
+    }
+    files.iter().all(|f| {
+        let Ok(rel) = f.strip_prefix(dir) else {
+            return false;
+        };
+        a.find(rel.as_os_str().as_bytes())
+            .is_some_and(|e| FileId::of_path(f.as_os_str().as_bytes()) == Some(e.source))
+    })
+}
+
+/// Whether `dir`'s filesystem shares blocks between files (`FICLONE` on two temporary files),
+/// which makes an archive nearly free in disk and time.
+pub fn shares_blocks(dir: &Path) -> bool {
+    const FICLONE: libc::c_ulong = 0x4004_9409;
+    let src = dir.join(format!("{FILE_NAME}.probe-src.{}", std::process::id()));
+    let dst = dir.join(format!("{FILE_NAME}.probe-dst.{}", std::process::id()));
+    let shares = (|| -> std::io::Result<bool> {
+        std::fs::write(&src, [0u8; 4096])?;
+        let s = std::fs::File::open(&src)?;
+        let d = std::fs::File::create(&dst)?;
+        Ok(unsafe { libc::ioctl(d.as_raw_fd(), FICLONE, s.as_raw_fd()) } == 0)
+    })()
+    .unwrap_or(false);
+    let _ = std::fs::remove_file(&src);
+    let _ = std::fs::remove_file(&dst);
+    shares
+}
+
+#[cfg(test)]
+mod refresh_tests {
+    use super::*;
+
+    #[test]
+    fn empty_directory() {
+        let dir = std::env::temp_dir().join(format!("slean-archive-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(!is_current(&dir));
+        let built = refresh(&dir, Policy::Always).unwrap();
+        assert_eq!(built.map(|s| s.regions), Some(0));
+        assert!(is_current(&dir));
+        assert_eq!(refresh(&dir, Policy::Always).unwrap(), None);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A fake region: an olean header with a page-aligned base address, then `fill`.
+    fn region(path: &Path, base: u64, fill: u8, len: usize) {
+        let mut b = vec![fill; len];
+        b[..5].copy_from_slice(b"olean");
+        b[80..88].copy_from_slice(&base.to_le_bytes());
+        std::fs::write(path, b).unwrap();
+    }
+
+    #[test]
+    fn refresh_keeps_unchanged_regions() {
+        let dir = std::env::temp_dir().join(format!("slean-archive-inc-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("M")).unwrap();
+        region(&dir.join("A.olean"), 1 << 40, 1, 10_000);
+        region(&dir.join("M/B.olean"), 2 << 40, 2, 5_000);
+        assert_eq!(
+            refresh(&dir, Policy::Always).unwrap().map(|s| s.regions),
+            Some(2)
+        );
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        region(&dir.join("M/B.olean"), 2 << 40, 3, 6_000);
+        region(&dir.join("C.olean.server"), 3 << 40, 4, 100);
+        let s = refresh(&dir, Policy::Always).unwrap().unwrap();
+        assert_eq!(s.regions, 3);
+        // Cloned where the filesystem shares blocks, rebuilt otherwise.
+        assert!(s.reused == 1 || s.reused == 0);
+        assert!(is_current(&dir));
+        let a = Archive::open(&dir).unwrap();
+        for (rel, fill, len) in [
+            ("A.olean", 1u8, 10_000usize),
+            ("M/B.olean", 3, 6_000),
+            ("C.olean.server", 4, 100),
+        ] {
+            let e = a.find(rel.as_bytes()).unwrap();
+            assert_eq!(e.size, len as u64);
+            let mut b = vec![0u8; len];
+            use std::os::unix::fs::FileExt;
+            a.file.read_exact_at(&mut b, e.offset).unwrap();
+            assert_eq!(b[len - 1], fill, "{rel}");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }
