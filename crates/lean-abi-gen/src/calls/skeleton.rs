@@ -423,7 +423,7 @@ fn module_render(
 
 /// The monads whose trailing arguments a call into compiled Lean passes as one handle
 /// (lean-types' `monad` layers) and their numbers of trailing arguments.
-const IMPORT_HANDLES: &[(&str, &str, usize)] = &[
+pub(crate) const IMPORT_HANDLES: &[(&str, &str, usize)] = &[
     ("Lean.Core.CoreM", "CoreM", 2),
     ("Lean.Meta.MetaM", "MetaM", 4),
     ("Lean.Elab.Term.TermElabM", "TermM", 6),
@@ -434,7 +434,7 @@ const IMPORT_HANDLES: &[(&str, &str, usize)] = &[
 ];
 
 /// A type for lean-calls: lean-types' spelling (`safe_views`), from outside lean-types.
-fn lt(s: String) -> String {
+pub(crate) fn lt(s: String) -> String {
     s.replace("crate::", "lean_types::")
 }
 

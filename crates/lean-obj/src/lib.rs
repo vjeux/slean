@@ -30,6 +30,8 @@
 // The glue macros' expansions name this crate by its absolute path, from inside it too.
 extern crate self as lean_obj;
 
+/// The C entries of a swapped module (tier-2 glue; syntax by IR, spec 016's plan.md).
+pub use lean_obj_macros::export;
 /// Calls into compiled Lean (tier-2 glue; syntax by IR, spec 016's plan.md).
 pub use lean_obj_macros::import;
 

@@ -266,6 +266,7 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
 pub(crate) const FORBID: &[&str] = &[
     "lean-types",
     "slean-rt-std",
+    "slean-compiler",
     "slean-simp",
     "slean-pp",
     "slean-linter",

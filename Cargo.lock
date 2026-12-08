@@ -983,7 +983,8 @@ dependencies = [
 name = "slean-compiler"
 version = "0.0.0"
 dependencies = [
- "lean-abi",
+ "lean-obj",
+ "lean-types",
  "slean-leanobj",
  "slean-rt",
 ]

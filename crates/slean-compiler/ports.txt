@@ -1,5 +1,4 @@
 # Ported Lean declarations and their Rust functions (paths from this crate's root).
 # `cargo xtask abi-gen --exports --lean-build <dir>` generates src/gen/exports.rs from this list.
-# Lean.Compiler.LCNF.Basic's pilot (lcnf::basic::code_size, size_le) is unswapped: with it on,
-# `#eval 1 + 1` crashes in plain mode (ports on). It relands once that is fixed at its cause and
-# lean-tests pass in plain mode as well as in check mode.
+Lean.Compiler.LCNF.Code.size = lcnf::basic::code_size
+Lean.Compiler.LCNF.Code.sizeLe = lcnf::basic::size_le

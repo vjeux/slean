@@ -1,13 +1,15 @@
 [package]
 name = "slean-compiler"
-description = "Lean's compiler (Lean.Compiler: LCNF, IR, code generation) in Rust over lean-abi, exact output (PORT-DESIGN.md; IR track)"
+description = "Lean's compiler (Lean.Compiler: LCNF, IR, code generation) in Rust on lean-obj's safe API, exact output (PORT-DESIGN.md; IR track)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
 [dependencies]
-lean-abi = { path = "../lean-abi" }
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+# The swap and check machinery the generated export! entries call.
 slean-leanobj = { path = "../slean-leanobj" }
 # API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
 slean-rt = { path = "../slean-rt" }

@@ -1,7 +1,8 @@
 //! Port of `Lean.Compiler.LCNF.Basic` (`src/Lean/Compiler/LCNF/Basic.lean`): code size measures.
 
-use lean_abi::Nat;
-use lean_abi::lean::compiler::lcnf::basic::{Alt, AltView, Code, CodeView, Purity};
+use lean_obj::Nat;
+use lean_types::lean::compiler::lcnf::basic::{Alt, AltView, Code, CodeView, Purity};
+use lean_types::prelude::*;
 
 /// `Alt.getCode`.
 fn alt_code(alt: &Alt) -> &Code {
@@ -91,7 +92,7 @@ fn size_le_go(mut c: &Code, count: &mut u64, limit: u64) -> Result<(), ()> {
 /// `Lean.Compiler.LCNF.Code.sizeLe`: whether `c.size ≤ n`.
 pub fn size_le(_pu: Purity, c: &Code, n: &Nat) -> bool {
     // A big `n` exceeds any count.
-    let limit = n.small().map_or(u64::MAX, |n| n as u64);
+    let limit = n.to_u64().unwrap_or(u64::MAX);
     let mut count = 0;
     size_le_go(c, &mut count, limit).is_ok()
 }
