@@ -13,6 +13,8 @@
 //! - [`discr_tree`]: `Lean.Meta.DiscrTree.Types`.
 //! - [`basic`]: the `MetaM` handle over slean-core's `CoreM` (contexts, state cells, save/restore) and
 //!   `Lean.Meta.Basic`'s telescopes, local instances and `isClass?`.
+//! - [`synth_instance`]: `Lean.Meta.SynthInstance` (the tabled resolution engine and the cached entry
+//!   points); [`synth_instance_entry`]: its exported symbols.
 #![allow(clippy::missing_safety_doc)]
 
 pub mod basic;
@@ -23,6 +25,8 @@ pub mod lean;
 pub mod level_params;
 pub mod mode;
 pub mod ptrmap;
+pub mod synth_instance;
+pub mod synth_instance_entry;
 
 /// Every C symbol slean-meta exports, for binaries to reference so the linker keeps them (Lean's
 /// compiled code, which calls them, comes later on the link line).
@@ -36,6 +40,7 @@ pub fn entry_points() -> &'static [*const ()] {
         .get_or_init(|| {
             let mut v = vec![level_params::slean_meta_instantiate_level_params as *const ()];
             v.extend(discr_tree::entry_points());
+            v.extend(synth_instance_entry::entry_points());
             Syms(v)
         })
         .0
