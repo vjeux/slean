@@ -1109,10 +1109,12 @@ impl Plan {
             .map(|p| p.display().to_string())
             .collect::<Vec<_>>()
             .join(":");
-        let durations = vec![1u64; n];
-        let order_prio = dag::critical_path(&self.deps, &durations);
+        let costs = self.estimated_costs();
+        let order_prio =
+            dag::critical_path(&self.deps, &costs.iter().map(|c| c.0).collect::<Vec<_>>());
+        let measured: Vec<OnceLock<u64>> = (0..n).map(|_| OnceLock::new()).collect();
         let job = |i: usize| {
-            let r = self.build_one(i, opts, &done, &lean_path, &finished, &built);
+            let r = self.build_one(i, opts, &done, &lean_path, &finished, &built, &measured[i]);
             match r {
                 Ok((d, h)) => {
                     if let Some(h) = h {
@@ -1147,10 +1149,61 @@ impl Plan {
                 report.dep_hashes.push((self.modules[i].name.clone(), *h));
             }
         }
+        if !opts.dry_run && measured.iter().any(|m| m.get().is_some()) {
+            self.save_durations(&measured);
+        }
         report
     }
 
-    #[allow(clippy::type_complexity)]
+    fn durations_file(&self) -> PathBuf {
+        self.ws
+            .root_dir
+            .join(".lake")
+            .join("slean")
+            .join("durations.json")
+    }
+
+    /// Each module's expected build time in milliseconds, and whether it was measured: the
+    /// previous build's time, else half a millisecond per byte of source (on Mathlib, a rough
+    /// median). Only relative values matter, for longest-path-first scheduling.
+    fn estimated_costs(&self) -> Vec<(u64, bool)> {
+        let known: HashMap<String, u64> = std::fs::read_to_string(self.durations_file())
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default();
+        self.modules
+            .iter()
+            .map(|m| match known.get(&m.name.to_string()) {
+                Some(&ms) => (ms.max(1), true),
+                None => (
+                    std::fs::metadata(&m.lean_file).map_or(1, |md| (md.len() / 2).max(1)),
+                    false,
+                ),
+            })
+            .collect()
+    }
+
+    fn save_durations(&self, measured: &[OnceLock<u64>]) {
+        let path = self.durations_file();
+        let mut known: BTreeMap<String, u64> = std::fs::read_to_string(&path)
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default();
+        for (m, d) in self.modules.iter().zip(measured) {
+            if let Some(&ms) = d.get() {
+                known.insert(m.name.to_string(), ms);
+            }
+        }
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let tmp = path.with_extension(format!("json.tmp.{}", std::process::id()));
+        if std::fs::write(&tmp, serde_json::to_string(&known).unwrap()).is_ok() {
+            let _ = std::fs::rename(&tmp, &path);
+        }
+    }
+
+    #[allow(clippy::type_complexity, clippy::too_many_arguments)]
     fn build_one(
         &self,
         i: usize,
@@ -1159,6 +1212,7 @@ impl Plan {
         lean_path: &str,
         finished: &AtomicUsize,
         built: &AtomicUsize,
+        measured: &OnceLock<u64>,
     ) -> Result<(Done, Option<Hash>), String> {
         let m = &self.modules[i];
         if self.deps[i]
@@ -1212,6 +1266,7 @@ impl Plan {
         }
         let start = Instant::now();
         let log = self.run_lean(i, &info, done, lean_path)?;
+        let _ = measured.set(start.elapsed().as_millis() as u64);
         let out = self.outputs(i, true, true)?;
         let tf = TraceFile {
             dep_hash: trace.hash,
