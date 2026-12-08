@@ -6,12 +6,14 @@ slean ports Lean's whole implementation to Rust, module by module and faithfully
 
 ## How a port plugs in
 
-- **Unit: a whole module.** Lean compiles each module to one C file; calls inside a module are direct (and often inlined), so a function cannot be swapped alone. A Rust port defines every global C symbol of the module's object file (its `l_*` functions and constants, its `initialize_<Module>`), with the same ABI and on Lean's own objects wherever Lean code can see them. The interpreter finds native code by those names too, so interpreted Mathlib code calls the port.
-- **Build.** `cargo xtask slean` finds the symbols the Rust crates define (the dev-profile rlibs of `slean-cli`'s closure). For each module they cover entirely, it keeps the module's original object with all its global symbols renamed `slean_lean_<symbol>`, as it already does for C++ (`slean_cpp_<symbol>`). A module covered only partly is an error, so nothing half-switches.
-- **Switching** (agreed with the oracle track): `SLEAN_RUST=<modules|all|none>` picks the ports in use (default: all). A disabled port forwards each entry point, its initializer included, to the renamed Lean original. `slean --slean-ported` prints one JSON line `{"module": ..., "ported": true|false}` per module of Lean's implementation, for the oracle's share-replaced numbers.
-- **Checking.** `SLEAN_RUST_CHECK=<modules|all>` runs the Lean original and the port at each call of those modules' entry points. It compares results, sharing and heartbeats with slean-leanobj's crosscheck: results by structure and sharing, or by differences from the inputs for updated states; `ST.Ref` states are snapshotted and restored around the extra run. It appends one JSON line per mismatch to `SLEAN_RUST_CHECK_LOG=<file>` (`{"module", "function", "call", "expected", "actual"}`), without changing the output. The C++ ports' `SLEAN_CROSSCHECK=1` aborts at the first mismatch instead.
-- **Function hooks.** Inside a large module not yet ported, a hot function can be replaced alone through a lean-patches/ patch that makes its body call an `@[extern]` hook, whose C default calls the Lean original (the only way calls inside a module reach Rust). The Rust hook honors the switch of its module, forwarding to the original when the module is not in `SLEAN_RUST`, is cross-checked the same way, and goes away when the whole module is ported.
-- **Gate.** A port lands when `cargo xtask oracle lean-tests` and `lean-bench` give results identical to the reference, both with the port and under `SLEAN_RUST_CHECK`, and `--slean-ported` reports it.
+- **Unit: a whole module.** Lean compiles each module to one C file. Calls inside a module are direct and often inlined, so a function cannot be swapped alone. A Rust port, one Rust module per Lean module with a comment naming the source file, defines the module's *required symbols*: those other code references (the undefined symbols of every other linked object, Lean's C++ included), its initializers (`initialize_`, `runtime_initialize_`, `meta_initialize_<Module>`), and the native code of its public declarations (`l_<name>`, `l_<name>___boxed`), which the interpreter calls by name; interpreting their IR instead would allocate differently. They keep the same ABI, and the same reference counting, allocations and reuse as the generated C, which is the reference for which arguments are borrowed. The compiler's helpers used only inside the module (`_spec_N`, `_lam_N`, `_redArg`, `_closed_N`, ...) need no counterpart. Interpreted code calls native code by symbol name, so it reaches the port too.
+- **Build.** `cargo xtask slean` finds the symbols the Rust crates define, from the dev-profile rlibs of `slean-cli`'s closure. When they cover a module's required symbols, the module's object leaves its archive and a copy with every global symbol renamed `slean_lean_<symbol>` is linked instead, as for C++ (`slean_cpp_<symbol>`). A module covered partly is an error listing the missing symbols, so nothing half-switches. Reference every entry point from the binary (`slean_frontend::lean::entry_points()` and the like) so the linker keeps them.
+- **API** (`slean_leanobj::port`): in each entry point, `port::enabled(MODULE)` decides between the port and the original (`port::original::<F>("l_...")`, the renamed symbol); `port::object(MODULE, function, shape, rust, lean)` and `port::scalar(...)` run the cross-check when it is on. `crates/slean-frontend/src/lean/private_name.rs` (`Lean.PrivateName`) is the reference port.
+- **Switching** (agreed with the oracle track): `SLEAN_RUST=<modules|all|none>` picks the ports in use (default: all). A disabled port forwards each entry point, initializers included, to the renamed original. `slean --slean-ported` prints one JSON line `{"module": ..., "ported": true|false}` per module of Lean's implementation, for the oracle's share-replaced numbers.
+- **Checking.** `SLEAN_RUST_CHECK=<modules|all>` runs the port and then the original at each call of those modules' entry points. The port's result is serialized and released before the original runs, so both start from the same reference counts. Results, sharing and heartbeats are compared with slean-leanobj's crosscheck shapes (`ST.Ref` states snapshotted and restored around the extra run: `crosscheck_m`, elaborator core). Each mismatch appends one JSON line to `SLEAN_RUST_CHECK_LOG=<file>` (`{"module", "function", "call", "expected", "actual"}`), and the original's result and heartbeats are kept, so the output never changes. The C++ ports' `SLEAN_CROSSCHECK=1` aborts at the first mismatch instead.
+- **Function hooks.** Inside a large module not yet ported, a hot function can be replaced alone through a lean-patches/ patch that makes its body call an `@[extern]` hook, whose C default calls the Lean original (the only way calls inside a module reach Rust). The Rust hook honors its module's switch, forwarding to the original when the module is not in `SLEAN_RUST`, is cross-checked the same way, and goes away when the whole module is ported.
+- **Gate.** A port lands when `cargo xtask oracle lean-tests` and `lean-bench` give results identical to the reference with the port, under `SLEAN_RUST_CHECK` with an empty log, and with `SLEAN_RUST=none`, and when `--slean-ported` reports it. A deliberately broken port must show up as mismatches in the log (the positive control the reference port passed).
+- **`Init` and `Std`**: their declarations stay Lean, as the library everything is proved against. The executable code of their hot functions moves to Rust by the same symbol replacement (runtime track, after R3, profiled on Mathlib's metaprograms once native compilation works), keeping observable behavior and outcome parity with the oracle.
 
 ## Size
 
@@ -178,6 +180,115 @@ From [ELABORATOR.md](ELABORATOR.md) section 1, which has the method and caveats:
 | kernel (C++) | 8.7% | 3.3% | slean-kernel-lean |
 
 The `Lean/Meta` core is the hot spot; `Lean/Elab`, the compiler, the parser and the server matter mostly for compatibility and for the build's critical path.
+
+## The API downstream libraries use
+
+From [`porting/downstream-api.json`](porting/downstream-api.json) (`cargo xtask downstream-api`): the declarations of Lean's implementation that Aesop 66ff77cf0c4c898799e4b94d14db55f7a02d0c5a, Batteries b4b25a3886a16daacaf6615c2eea7170a6e8f458, ImportGraph 8370c640afcd1cc3fb1cb9bf1560cc66eafee5e0, LeanSearchClient 4fb58e749ef3fc0395fe274f6cab70c2ea85f1c9, Mathlib fc4f59e577feb1a4956671bc04ac18aaaf8cd842, Plausible 054b228ce0ac61d767c6e71ba73a24728f191b72, ProofWidgets 2f0f3520daeac2d9310ff25b7a877a0e5cdaa203, Qq ff055a2fcc835935e0ae607339b455a5f5896b4b mention in their declarations' types and values (*value refs*: how many of their declarations) or call from compiled code (*IR refs*: how many IR declarations). A port must keep all of them callable with identical semantics. 4370 declarations are used, 2079 of them from compiled code.
+
+| Owner | Declarations used | Value refs | IR refs |
+|---|--:|--:|--:|
+| frontend | 1820 | 90659 | 46641 |
+| olean/db | 982 | 17464 | 19877 |
+| elaborator core | 733 | 25367 | 9760 |
+| tactics | 323 | 3305 | 1790 |
+| runtime | 292 | 1328 | 1331 |
+| build | 174 | 1198 | 353 |
+| IR | 41 | 63 | 77 |
+| kernel | 5 | 18 | 3 |
+
+| Area | Declarations used | Value refs | IR refs |
+|---|--:|--:|--:|
+| `Lean/*.lean` | 1458 | 82024 | 42904 |
+| `Lean/Data` | 490 | 8316 | 9632 |
+| `Lean/Meta/*.lean` | 462 | 21969 | 8779 |
+| `Lean/Meta/Tactic/Simp` | 191 | 2762 | 442 |
+| `Lean/Parser` | 191 | 893 | 566 |
+| `Lean/Meta/Tactic/*.lean` | 163 | 837 | 705 |
+| `Lean/Elab/InfoTree` | 154 | 1769 | 434 |
+| `Lean/Elab/Tactic/*.lean` | 151 | 2431 | 1059 |
+| `Lean/Util` | 150 | 1962 | 4283 |
+| `Lean/Elab/*.lean` | 143 | 1379 | 3921 |
+| `Lean/Elab/Term` | 116 | 5079 | 587 |
+| `Lean/PrettyPrinter` | 115 | 4386 | 3006 |
+| `Lean/Elab/Command` | 78 | 2371 | 834 |
+| `Lean/Server` | 75 | 775 | 265 |
+| `Lean/DocString` | 64 | 154 | 92 |
+| `Lean/Elab/ConfigEval` | 63 | 593 | 863 |
+| `Lean/Widget` | 51 | 277 | 69 |
+| `Lean/Meta/DiscrTree` | 48 | 593 | 487 |
+| `lake/Lake/Util` | 31 | 72 | 11 |
+| `Lean/Meta/Match` | 30 | 35 | 42 |
+| `Lean/Linter` | 25 | 233 | 656 |
+| `Lean/Compiler/*.lean` | 22 | 33 | 52 |
+| `Lean/Elab/Deriving` | 21 | 147 | 54 |
+| `Lean/Compiler/LCNF/*.lean` | 16 | 16 | 12 |
+| `Lean/Elab/DocString` | 12 | 48 | 17 |
+| `lake/Lake/Config` | 11 | 67 | 6 |
+| `Lean/Elab/Tactic/Conv` | 7 | 25 | 25 |
+| `lake/Lake/Build` | 6 | 7 | 2 |
+| `Lean/Meta/Tactic/Grind/*.lean` | 5 | 18 | 3 |
+| `Lean/Elab/Do` | 4 | 11 | 0 |
+| `Lean/Elab/PreDefinition` | 4 | 15 | 7 |
+| `Lean/Elab/Quotation` | 4 | 12 | 3 |
+| `Lean/Language` | 4 | 67 | 0 |
+| `Lean/Compiler/IR` | 3 | 14 | 13 |
+| `Lean/Elab/Tactic/Omega` | 1 | 1 | 1 |
+| `Lean/Meta/Tactic/Try` | 1 | 11 | 0 |
+
+The 50 most used declarations:
+
+| Declaration | Module | Value refs | IR refs |
+|---|---|--:|--:|
+| `Lean.Expr` | `Lean.Expr` | 6358 | 0 |
+| `Lean.Level` | `Lean.Level` | 4624 | 0 |
+| `Lean.stringToMessageData` | `Lean.Message` | 0 | 4580 |
+| `Lean.Meta.MetaM` | `Lean.Meta.Basic` | 4097 | 0 |
+| `Lean.throwError` | `Lean.Exception` | 827 | 3157 |
+| `Lean.Expr.const` | `Lean.Expr` | 3635 | 0 |
+| `Lean.Expr.app` | `Lean.Expr` | 3395 | 0 |
+| `Lean.Expr.sort` | `Lean.Expr` | 3390 | 0 |
+| `Lean.Core.CoreM` | `Lean.CoreM` | 3333 | 0 |
+| `Lean.Level.succ` | `Lean.Level` | 3120 | 0 |
+| `Lean.Expr.const._override` | `Lean.Expr` | 0 | 3090 |
+| `Lean.Meta.State` | `Lean.Meta.Basic` | 3046 | 0 |
+| `Lean.Meta.Context` | `Lean.Meta.Basic` | 3035 | 0 |
+| `Lean.Meta.instMonadMetaM` | `Lean.Meta.Basic` | 2833 | 135 |
+| `Lean.Expr.app._override` | `Lean.Expr` | 0 | 2713 |
+| `Lean.MVarId` | `Lean.Expr` | 2298 | 0 |
+| `Lean.Core.instMonadCoreM` | `Lean.CoreM` | 1997 | 150 |
+| `Lean.Elab.throwUnsupportedSyntax` | `Lean.Elab.Exception` | 469 | 1663 |
+| `Lean.Exception` | `Lean.Exception` | 1959 | 0 |
+| `Lean.instantiateMVars` | `Lean.MetavarContext` | 450 | 1481 |
+| `Lean.Level.zero` | `Lean.Level` | 1625 | 0 |
+| `Lean.instMonadExceptOfExceptionCoreM` | `Lean.CoreM` | 1377 | 48 |
+| `Lean.FVarId` | `Lean.Expr` | 1424 | 0 |
+| `Lean.MessageData.ofFormat` | `Lean.Message` | 228 | 1132 |
+| `Lean.MessageData` | `Lean.Message` | 1266 | 0 |
+| `Lean.Core.instMonadQuotationCoreM` | `Lean.CoreM` | 1222 | 24 |
+| `Lean.ToMessageData.toMessageData` | `Lean.Message` | 1243 | 0 |
+| `Lean.instToMessageDataString` | `Lean.Message` | 1209 | 0 |
+| `Lean.addMessageContextFull` | `Lean.Message` | 5 | 1135 |
+| `Lean.PrettyPrinter.Delaborator.SubExpr.getExpr` | `Lean.PrettyPrinter.Delaborator.SubExpr` | 319 | 813 |
+| `Lean.MonadError.mk` | `Lean.Exception` | 1119 | 0 |
+| `Lean.Expr.lit` | `Lean.Expr` | 1116 | 0 |
+| `Lean.addTrace` | `Lean.Util.Trace` | 223 | 893 |
+| `Lean.addMessageContextPartial` | `Lean.Message` | 2 | 1113 |
+| `Lean.Meta.instAddMessageContextMetaM` | `Lean.Meta.Basic` | 1065 | 35 |
+| `Lean.mkUnknownIdentifierMessageCore` | `Lean.Exception` | 0 | 1087 |
+| `Lean.Option.get` | `Lean.Data.Options` | 51 | 1014 |
+| `Lean.Meta.withNewMCtxDepth` | `Lean.Meta.Basic` | 286 | 725 |
+| `Lean.instAddErrorMessageContextOfAddMessageContextOfMonad` | `Lean.Exception` | 944 | 36 |
+| `Lean.Expr.isConstOf` | `Lean.Expr` | 340 | 595 |
+| `Lean.Elab.Term.TermElabM` | `Lean.Elab.Term.TermElabM` | 893 | 0 |
+| `Lean.logAt` | `Lean.Log` | 0 | 860 |
+| `Lean.MVarId.withContext` | `Lean.Meta.Basic` | 166 | 657 |
+| `Lean.MessageData.instAppend` | `Lean.Message` | 809 | 0 |
+| `Lean.Elab.Term.State` | `Lean.Elab.Term.TermElabM` | 785 | 0 |
+| `Lean.Literal.natVal` | `Lean.Expr` | 780 | 0 |
+| `Lean.Elab.Term.Context` | `Lean.Elab.Term.TermElabM` | 769 | 0 |
+| `Lean.Elab.addMacroStack` | `Lean.Elab.Util` | 0 | 766 |
+| `Lean.BinderInfo` | `Lean.Expr` | 746 | 0 |
+| `Lean.Meta.inferType` | `Lean.Meta.Basic` | 330 | 364 |
 
 ## What each area imports
 

@@ -7,6 +7,7 @@
 //! it relies on and which track replaces it.
 
 pub mod cpp;
+pub mod lean;
 
 use std::ffi::{CString, OsString, c_char, c_int};
 
@@ -39,6 +40,7 @@ fn run(argc: c_int, argv: *mut *mut c_char) -> Option<i32> {
     std::hint::black_box(interpreter_entry_points());
     std::hint::black_box(compacted_region_entry_points());
     std::hint::black_box(import_image_entry_points());
+    std::hint::black_box(lean::entry_points());
     // SAFETY: `argv` holds `argc` valid NUL-terminated strings followed by a null pointer and
     // outlives the call, as `main`'s arguments would.
     Some(unsafe { lean_main(argc, argv) })

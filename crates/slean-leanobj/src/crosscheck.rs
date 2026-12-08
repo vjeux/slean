@@ -162,7 +162,11 @@ pub enum Shape<'a> {
 }
 
 impl Shape<'_> {
-    unsafe fn of(&self, r: *mut lean_object) -> Vec<u64> {
+    /// The serialization of `r` under this shape.
+    ///
+    /// # Safety
+    /// `r` must be a valid result of the shape's kind (a constructor for `FieldsDiffFrom`).
+    pub unsafe fn of(&self, r: *mut lean_object) -> Vec<u64> {
         let mut out = Vec::new();
         let mut ids = FxHashMap::default();
         unsafe {

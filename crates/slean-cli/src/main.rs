@@ -51,6 +51,19 @@ fn main() {
             println!("slean {version}");
             return;
         }
+        Some("--slean-ported") => {
+            // One JSON line per module of Lean's implementation (not `Init`/`Std`): whether a
+            // Rust port replaces its compiled code (written by `cargo xtask slean`).
+            for line in include_str!(concat!(env!("OUT_DIR"), "/ported.txt")).lines() {
+                if let Some((module, ported)) = line.split_once('\t') {
+                    println!(
+                        "{{\"module\": \"{module}\", \"ported\": {}}}",
+                        ported == "1"
+                    );
+                }
+            }
+            return;
+        }
         Some("check") => {
             let rest: Vec<String> = args[2..]
                 .iter()

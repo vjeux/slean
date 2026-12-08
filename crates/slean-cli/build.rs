@@ -6,10 +6,17 @@
 fn main() {
     println!("cargo::rustc-check-cfg=cfg(slean_linked)");
     println!("cargo::rerun-if-env-changed=SLEAN_LINK_ARGS");
+    // `ported.txt` (next to the link arguments): the modules of Lean's implementation and
+    // whether a Rust port replaces each, for `slean --slean-ported`.
+    let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("ported.txt");
     let Ok(path) = std::env::var("SLEAN_LINK_ARGS") else {
+        std::fs::write(&out, "").unwrap();
         return;
     };
     println!("cargo::rerun-if-changed={path}");
+    let ported = std::path::Path::new(&path).with_file_name("ported.txt");
+    println!("cargo::rerun-if-changed={}", ported.display());
+    std::fs::write(&out, std::fs::read_to_string(&ported).unwrap_or_default()).unwrap();
     let text =
         std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("SLEAN_LINK_ARGS={path}: {e}"));
     for arg in text.lines().map(str::trim).filter(|l| !l.is_empty()) {

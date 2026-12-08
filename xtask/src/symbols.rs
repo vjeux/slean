@@ -129,3 +129,25 @@ impl Library {
         map
     }
 }
+
+/// The global, strong (non-weak) symbols the object file at `path` defines.
+pub fn object_definitions(path: &Path) -> Result<BTreeSet<String>, String> {
+    let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let file = object::File::parse(&*data).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(file
+        .symbols()
+        .filter(|s| s.is_global() && s.is_definition() && !s.is_weak())
+        .filter_map(|s| s.name().ok().map(str::to_string))
+        .collect())
+}
+
+/// The undefined symbols the object file at `path` references.
+pub fn object_undefined(path: &Path) -> Result<BTreeSet<String>, String> {
+    let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let file = object::File::parse(&*data).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(file
+        .symbols()
+        .filter(|s| s.is_undefined())
+        .filter_map(|s| s.name().ok().filter(|n| !n.is_empty()).map(str::to_string))
+        .collect())
+}

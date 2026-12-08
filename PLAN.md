@@ -70,7 +70,7 @@ Milestones:
 
 ## The Rust port (from week 2)
 
-The whole implementation moves to Rust, not just Lean's C++ half: parser, elaborator (`Lean.Elab`), `Lean.Meta`, tactics, compiler (LCNF, IR, code generation), Lake, server, pretty printer. `Init` and `Std`, the library people import, stay Lean, as does user and Mathlib code (tactics, macros, elaborators, `#eval`, `lakefile.lean`), compiled and run by slean and calling the Rust implementation through Lean's API. [PORTING.md](PORTING.md) has the inventory, the order and how a port plugs in.
+The whole implementation moves to Rust, not just Lean's C++ half: parser, elaborator (`Lean.Elab`), `Lean.Meta`, tactics, compiler (LCNF, IR, code generation), Lake, server, pretty printer. `Init` and `Std`, the library people import, stay Lean, as does user and Mathlib code (tactics, macros, elaborators, `#eval`, `lakefile.lean`), compiled and run by slean and calling the Rust implementation through Lean's API. The declarations of `Init` and `Std` stay Lean (the library everything is proved against); the executable code of their hot functions moves to Rust by symbol replacement (runtime track, after R3, profiled on Mathlib's metaprograms once native compilation works), keeping observable behavior and outcome parity with the oracle. [PORTING.md](PORTING.md) has the inventory, the order and how a port plugs in.
 
 Method:
 - One Rust module per Lean module, with a comment naming the source file, and the same functions and C symbols, on Lean objects wherever Lean code can see the data.

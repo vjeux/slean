@@ -63,6 +63,8 @@ struct Unit {
     c: PathBuf,
     o: PathBuf,
     package: &'static str,
+    /// The Lean module, e.g. `Lean.PrivateName` for `Lean/PrivateName.c`.
+    module: String,
 }
 
 fn mtime(p: &Path) -> Option<SystemTime> {
@@ -346,7 +348,13 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
             continue;
         };
         let o = out.join("obj").join(rel).with_extension("o");
-        units.push(Unit { c, o, package });
+        let module = rel.with_extension("").to_string_lossy().replace('/', ".");
+        units.push(Unit {
+            c,
+            o,
+            package,
+            module,
+        });
     }
     units.sort_by(|a, b| a.c.cmp(&b.c));
     if units.is_empty() {
@@ -452,19 +460,134 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         }
     }
 
-    // One archive per package, rebuilt when any member changed. Objects defining `main` (the
-    // `leanexport` driver in `LeanExport.c`) are left out: the archives are linked whole.
+    // Modules ported to Rust. A module's required symbols are those other code references (the
+    // undefined symbols of every other linked object, Lean's C++ included) plus its
+    // initializers; its other symbols (the compiler's `_spec`, `_lam`, `_redArg`, ... helpers
+    // used only inside the module) need no counterpart. When the Rust crates define all the
+    // required symbols, the object leaves its package's archive, and a copy with every global
+    // symbol renamed `slean_lean_<symbol>` is linked instead, so a disabled port can forward to
+    // the original and a cross-check can call it. A module whose required symbols are only
+    // partly defined in Rust is an error: nothing half-switches. `Init` and `Std` stay Lean.
     let lib_dir = out.join("lib");
-    std::fs::create_dir_all(&lib_dir).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(lib_dir.join("orig")).map_err(|e| e.to_string())?;
+    // References from everything linked into `slean` or slean's `lake` (Lake, its driver).
+    let mut referenced: BTreeSet<String> = crate::symbols::object_undefined(&lake_main_o)?;
+    for u in &units {
+        referenced.extend(crate::symbols::object_undefined(&u.o)?);
+    }
+    for l in [
+        lean_build.join("lib/temp/libleanshell.a"),
+        lean_build.join("lib/lean/libleancpp.a"),
+        lean_build.join("lib/lean/libleanrt.a"),
+        lean_build.join("lib/lean/libcadical.a"),
+    ] {
+        for m in crate::symbols::Library::read(&l)?.members {
+            referenced.extend(m.undefined);
+        }
+    }
+    let mut ported: BTreeSet<&str> = BTreeSet::new();
+    let mut originals = Vec::new();
+    for u in units.iter().filter(|u| SLEAN_PACKAGES.contains(&u.package)) {
+        let defs = crate::symbols::object_definitions(&u.o)?;
+        let covered: Vec<&String> = defs.iter().filter(|s| replaced.contains(*s)).collect();
+        if covered.is_empty() {
+            continue;
+        }
+        if u.package != "Lean" {
+            return Err(format!(
+                "{} is defined in Rust, but {} stays Lean: {}",
+                u.module,
+                u.package,
+                covered
+                    .iter()
+                    .map(|s| s.as_str())
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            ));
+        }
+        let init = u.module.replace('.', "_");
+        let is_init = |s: &str| {
+            s == format!("initialize_{init}")
+                || s == format!("runtime_initialize_{init}")
+                || s == format!("meta_initialize_{init}")
+        };
+        // The native code of the module's public declarations, which the interpreter calls by
+        // name (`l_<mangled name>` and `l_<mangled name>___boxed`): falling back to interpreting
+        // their IR would allocate differently. Private names mangle to `l___private_...`, and
+        // the compiler's auxiliary declarations (`._redArg`, `._lam_N`, `._spec_N`, ...) to a
+        // `___` component.
+        let is_public_decl = |s: &str| {
+            let base = s.strip_suffix("___boxed").unwrap_or(s);
+            base.starts_with("l_") && !base.starts_with("l___private") && !base.contains("___")
+        };
+        let missing: Vec<&str> = defs
+            .iter()
+            .filter(|s| {
+                (referenced.contains(*s) || is_init(s) || is_public_decl(s))
+                    && !replaced.contains(*s)
+            })
+            .map(|s| s.as_str())
+            .collect();
+        if !missing.is_empty() {
+            return Err(format!(
+                "module {} is only partly defined in Rust; missing: {}",
+                u.module,
+                missing.join(" ")
+            ));
+        }
+        let orig = lib_dir.join("orig").join(format!("{}.o", u.module));
+        let map = lib_dir.join("orig").join(format!("{}.syms", u.module));
+        let text: String = defs
+            .iter()
+            .map(|s| format!("{s} slean_lean_{s}\n"))
+            .collect();
+        std::fs::write(&map, text).map_err(|e| e.to_string())?;
+        let status = Command::new("objcopy")
+            .arg(format!("--redefine-syms={}", map.display()))
+            .arg(&u.o)
+            .arg(&orig)
+            .status()
+            .map_err(|e| format!("objcopy: {e}"))?;
+        if !status.success() {
+            return Err(format!("objcopy failed for {}", u.o.display()));
+        }
+        ported.insert(&u.module);
+        originals.push(orig);
+    }
+    if !ported.is_empty() {
+        eprintln!(
+            "stdlib: {} Lean modules ported to Rust: {}",
+            ported.len(),
+            ported.iter().copied().collect::<Vec<_>>().join(" ")
+        );
+    }
+    // The module list for `slean --slean-ported`: every module of Lean's implementation.
+    let list: String = units
+        .iter()
+        .filter(|u| !matches!(u.package, "Init" | "Std"))
+        .map(|u| {
+            format!(
+                "{}\t{}\n",
+                u.module,
+                ported.contains(u.module.as_str()) as u8
+            )
+        })
+        .collect();
+    std::fs::write(out.join("ported.txt"), list).map_err(|e| e.to_string())?;
+
+    // One archive per package (the ported modules' originals in one more), rebuilt when its
+    // member list changes or a member is newer. Objects defining `main` (the `leanexport`
+    // driver in `LeanExport.c`) are left out: the archives are linked whole.
     let mut archives = Vec::new();
     let mut lake_archives = Vec::new();
+    let mut groups: Vec<(String, Vec<PathBuf>)> = Vec::new();
     for pkg in PACKAGES {
-        let mut members: Vec<&Unit> = Vec::new();
+        let mut members = Vec::new();
         for u in units.iter().filter(|u| u.package == *pkg) {
             if crate::symbols::defines(&u.o, "main")? {
                 eprintln!("stdlib: leaving out {} (defines main)", u.o.display());
-            } else {
-                members.push(u);
+            } else if !ported.contains(u.module.as_str()) {
+                members.push(u.o.clone());
             }
         }
         if members.is_empty() {
@@ -473,15 +596,25 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
                 temp.display()
             ));
         }
-        let lib = lib_dir.join(format!("lib{pkg}.a"));
-        let newest_member = members.iter().filter_map(|u| mtime(&u.o)).max();
-        if !(mtime(&lib).is_some() && newest_member.is_some_and(|m| mtime(&lib).unwrap() >= m)) {
-            let rsp = lib_dir.join(format!("lib{pkg}.rsp"));
-            let list: String = members
-                .iter()
-                .map(|u| format!("\"{}\"\n", u.o.display()))
-                .collect();
-            std::fs::write(&rsp, list).map_err(|e| e.to_string())?;
+        groups.push((pkg.to_string(), members));
+    }
+    if !originals.is_empty() {
+        groups.push(("LeanOriginals".into(), originals));
+    }
+    for (name, members) in &groups {
+        let lib = lib_dir.join(format!("lib{name}.a"));
+        let rsp = lib_dir.join(format!("lib{name}.rsp"));
+        let list: String = members
+            .iter()
+            .map(|o| format!("\"{}\"\n", o.display()))
+            .collect();
+        let newest_member = members.iter().filter_map(|o| mtime(o)).max();
+        let same_list = std::fs::read_to_string(&rsp).ok().as_deref() == Some(list.as_str());
+        if !(same_list
+            && mtime(&lib).is_some()
+            && newest_member.is_some_and(|m| mtime(&lib).unwrap() >= m))
+        {
+            std::fs::write(&rsp, &list).map_err(|e| e.to_string())?;
             let _ = std::fs::remove_file(&lib);
             let status = Command::new(&ar)
                 .arg("rcs")
@@ -493,10 +626,11 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
                 return Err(format!("{ar} failed for {}", lib.display()));
             }
         }
-        if SLEAN_PACKAGES.contains(pkg) {
+        // The ported modules' originals go with Lean wherever Lean is linked.
+        if SLEAN_PACKAGES.contains(&name.as_str()) || name == "LeanOriginals" {
             archives.push(lib.clone());
         }
-        if LAKE_PACKAGES.contains(pkg) {
+        if LAKE_PACKAGES.contains(&name.as_str()) || name == "LeanOriginals" {
             lake_archives.push(lib);
         }
     }
