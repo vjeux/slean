@@ -386,7 +386,10 @@ pub enum DeclView<'a, T0> {
         r: &'a crate::lean_std::sat::aig::basic::Fanin,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0,)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0,)>,
+    ),
 }
 
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Decl<T0> {

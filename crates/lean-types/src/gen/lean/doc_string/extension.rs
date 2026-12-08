@@ -8,7 +8,7 @@ pub enum ElabBlockView<'a> {
     /// `Lean.ElabBlock.deferred`
     Deferred { index: &'a lean_obj::Nat },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::ElabBlock {
@@ -76,7 +76,7 @@ pub enum ElabInlineView<'a> {
     /// `Lean.ElabInline.deferred`
     Deferred { index: &'a lean_obj::Nat },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::ElabInline {

@@ -97,7 +97,7 @@ pub enum ExprView<'a> {
         r#struct: &'a crate::lean::expr::Expr,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Expr {
@@ -416,7 +416,7 @@ pub enum LiteralView<'a> {
     /// `Lean.Literal.strVal`
     StrVal { val: &'a lean_obj::LString },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Literal {

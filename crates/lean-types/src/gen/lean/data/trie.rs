@@ -18,7 +18,10 @@ pub enum TrieView<'a, T0> {
         a2: &'a lean_obj::LArray<crate::lean::data::trie::Trie<T0>>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0,)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0,)>,
+    ),
 }
 
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Trie<T0> {

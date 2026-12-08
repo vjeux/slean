@@ -176,7 +176,7 @@ pub enum DiseqCnstrProofView<'a> {
         c2: &'a crate::lean::meta::tactic::grind::ac::types::DiseqCnstr,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::DiseqCnstrProof {
@@ -649,7 +649,7 @@ pub enum EqCnstrProofView<'a> {
         c: &'a crate::lean::meta::tactic::grind::ac::types::EqCnstr,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::EqCnstrProof {

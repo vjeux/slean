@@ -45,7 +45,10 @@ pub enum BlockView<'a, T0, T1> {
         content: &'a lean_obj::LArray<crate::lean::doc_string::types::Block<T0, T1>>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0, T1)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0, T1)>,
+    ),
 }
 
 impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::Block<T0, T1> {
@@ -349,7 +352,10 @@ pub enum InlineView<'a, T0> {
         content: &'a lean_obj::LArray<crate::lean::doc_string::types::Inline<T0>>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0,)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0,)>,
+    ),
 }
 
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Inline<T0> {

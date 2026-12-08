@@ -25,7 +25,7 @@ pub enum JsonView<'a> {
         >,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Json {
@@ -137,7 +137,7 @@ pub enum StructuredView<'a> {
         >,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Structured {

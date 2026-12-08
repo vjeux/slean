@@ -962,7 +962,10 @@ pub enum RecvView<'a, T0> {
     /// `_private.Std.Http.Server.Connection.0.Std.Http.Server.Connection.Recv.close`
     Close,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0,)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0,)>,
+    ),
 }
 
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Recv<T0> {

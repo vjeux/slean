@@ -147,7 +147,7 @@ pub enum CaseKindView<'a> {
         dec_vars: &'a crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::CaseKind {

@@ -12,7 +12,7 @@ pub enum PropagateResultView<'a> {
     /// `Std.Tactic.BVDecide.LRAT.Internal.PropagateResult.error`
     Error,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::PropagateResult {

@@ -19,7 +19,7 @@ pub enum OriginView<'a> {
     /// `Lean.Meta.Grind.Origin.local`
     Local { id: &'a crate::init::prelude::Name },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Origin {

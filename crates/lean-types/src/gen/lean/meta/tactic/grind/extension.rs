@@ -484,7 +484,7 @@ pub enum EMatchTheoremConstraintView<'a> {
         strict: bool,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::EMatchTheoremConstraint {
@@ -687,7 +687,7 @@ pub enum EMatchTheoremKindView<'a> {
     /// `Lean.Meta.Grind.EMatchTheoremKind.user`
     User,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::EMatchTheoremKind {
@@ -848,7 +848,7 @@ pub enum EntryView<'a> {
         thm: &'a crate::lean::meta::tactic::grind::extension::InjectiveTheorem,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Entry {

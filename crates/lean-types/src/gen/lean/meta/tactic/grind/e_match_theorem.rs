@@ -8,7 +8,7 @@ pub enum CheckCoverageResultView<'a> {
     /// `Lean.Meta.Grind.CheckCoverageResult.missing`
     Missing { pos: &'a crate::List<lean_obj::Nat> },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::CheckCoverageResult {

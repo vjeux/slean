@@ -13,7 +13,7 @@ pub enum SolveResultView<'a> {
         reason: &'a crate::lean::elab::tactic::vc_gen::solve::StopReason,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::SolveResult {
@@ -104,7 +104,7 @@ pub enum StopReasonView<'a> {
         thms: &'a lean_obj::LArray<crate::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorem>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::StopReason {

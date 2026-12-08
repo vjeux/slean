@@ -8,7 +8,7 @@ pub enum ControlView<'a> {
     /// `Lean.Language.SnapshotTree.foldSnaps.Control.proceed`
     Proceed { fold_children: bool },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Control {

@@ -376,7 +376,7 @@ pub enum ExampleView<'a> {
         a0: &'a crate::List<crate::lean::meta::r#match::basic::Example>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Example {
@@ -661,7 +661,7 @@ pub enum PatternView<'a> {
         h_id: &'a crate::lean::expr::FVarId,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Pattern {

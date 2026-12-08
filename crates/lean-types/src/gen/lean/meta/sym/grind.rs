@@ -10,7 +10,7 @@ pub enum ApplyResultView<'a> {
         subgoals: &'a crate::List<crate::lean::meta::tactic::grind::types::Goal>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::ApplyResult {
@@ -73,7 +73,7 @@ pub enum GrindResultView<'a> {
     /// `Lean.Meta.Grind.GrindResult.closed`
     Closed,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::GrindResult {
@@ -141,7 +141,7 @@ pub enum IntrosResultView<'a> {
         goal: &'a crate::lean::meta::tactic::grind::types::Goal,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::IntrosResult {
@@ -228,7 +228,7 @@ pub enum SimpGoalResultView<'a> {
         goal: &'a crate::lean::meta::tactic::grind::types::Goal,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::SimpGoalResult {

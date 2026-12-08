@@ -12,7 +12,7 @@ pub enum CancellationReasonView<'a> {
     /// `Std.CancellationReason.custom`
     Custom { msg: &'a lean_obj::LString },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::CancellationReason {
@@ -140,7 +140,7 @@ pub enum ConsumerView<'a> {
         finished: &'a crate::lean_std::r#async::select::Waiter<lean_obj::Obj>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Consumer {

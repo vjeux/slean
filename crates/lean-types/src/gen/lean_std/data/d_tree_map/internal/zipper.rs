@@ -3338,7 +3338,10 @@ pub enum ZipperView<'a, T0, T1> {
         next: &'a crate::lean_std::data::d_tree_map::internal::zipper::Zipper<T0, T1>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0, T1)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0, T1)>,
+    ),
 }
 
 impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::Zipper<T0, T1> {

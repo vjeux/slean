@@ -39,7 +39,7 @@ pub enum RCasesPattView<'a> {
         a1: &'a crate::List<crate::lean::elab::tactic::r_cases::RCasesPatt>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::RCasesPatt {

@@ -10,7 +10,7 @@ pub enum SimpleGroundArgView<'a> {
     /// `Lean.Compiler.LCNF.SimpleGroundArg.rawReference`
     RawReference { s: &'a lean_obj::LString },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::SimpleGroundArg {
@@ -119,7 +119,7 @@ pub enum SimpleGroundExprView<'a> {
         data: &'a lean_obj::LArray<crate::Boxed<u8>>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::SimpleGroundExpr {
@@ -489,7 +489,7 @@ pub enum SimpleGroundValueView<'a> {
         remaining_capacity: &'a lean_obj::Nat,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::SimpleGroundValue {

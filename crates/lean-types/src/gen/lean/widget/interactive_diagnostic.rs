@@ -177,7 +177,7 @@ pub enum MsgEmbedView<'a> {
         >,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::MsgEmbed {
@@ -347,7 +347,7 @@ pub enum _1765450820_hygCtx_hyg1View<'a> {
         children: &'a crate::lean::data::json::basic::Json,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::_1765450820_hygCtx_hyg1 {
@@ -498,7 +498,7 @@ pub enum _2157017296_hygCtx_hyg1View<'a> {
         a0: &'a crate::lean::data::json::basic::Json,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::_2157017296_hygCtx_hyg1 {
@@ -955,7 +955,10 @@ pub enum StrictOrLazyView<'a, T0, T1> {
     /// `Lean.Widget.StrictOrLazy.lazy`
     Lazy { a0: &'a T1 },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0, T1)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0, T1)>,
+    ),
 }
 
 impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::StrictOrLazy<T0, T1> {
@@ -1050,7 +1053,7 @@ pub enum EmbedFmtView<'a> {
     /// `_private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.EmbedFmt.ignoreTags`
     IgnoreTags,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::EmbedFmt {

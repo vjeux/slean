@@ -44,7 +44,10 @@ pub enum RBNodeView<'a, T0, T1> {
         rchild: &'a crate::lean::data::rb_map::RBNode<T0, T1>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0, T1)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0, T1)>,
+    ),
 }
 
 impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::RBNode<T0, T1> {

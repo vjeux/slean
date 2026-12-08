@@ -12,7 +12,10 @@ pub enum RArrayView<'a, T0> {
         a2: &'a crate::init::data::r_array::RArray<T0>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0,)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0,)>,
+    ),
 }
 
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::RArray<T0> {

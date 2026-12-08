@@ -32,7 +32,7 @@ pub enum FormatView<'a> {
         a1: &'a crate::init::data::format::basic::Format,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Format {
@@ -204,7 +204,7 @@ pub enum FlattenAllowabilityView<'a> {
     /// `Std.Format.FlattenAllowability.disallow`
     Disallow,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::FlattenAllowability {

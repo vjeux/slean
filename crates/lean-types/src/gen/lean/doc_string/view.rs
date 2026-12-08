@@ -18,7 +18,7 @@ pub enum ArgValViewView<'a> {
         value: &'a lean_obj::Nat,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::ArgValView {
@@ -133,7 +133,7 @@ pub enum ArgViewView<'a> {
         is_on: bool,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::ArgView {
@@ -321,7 +321,7 @@ pub enum BlockViewView<'a> {
         view_: &'a crate::lean::doc_string::view::MetadataView,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::BlockView {
@@ -2631,7 +2631,7 @@ pub enum InlineViewView<'a> {
         view_: &'a crate::lean::doc_string::view::RoleView,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::InlineView {
@@ -3087,7 +3087,7 @@ pub enum LinkTargetViewView<'a> {
         closer: &'a crate::init::prelude::Syntax,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::LinkTargetView {

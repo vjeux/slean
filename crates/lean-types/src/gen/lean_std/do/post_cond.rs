@@ -14,7 +14,7 @@ pub enum PostShapeView<'a> {
         a1: &'a crate::lean_std::r#do::post_cond::PostShape,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::PostShape {

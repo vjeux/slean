@@ -1436,7 +1436,7 @@ pub enum OpenNamespaceView<'a> {
         to: &'a crate::init::prelude::Name,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::OpenNamespace {
@@ -1540,7 +1540,7 @@ pub enum RefIdentView<'a> {
         id: &'a lean_obj::LString,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::RefIdent {
@@ -1632,7 +1632,7 @@ pub enum RefIdentJsonReprView<'a> {
         i: &'a lean_obj::LString,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::RefIdentJsonRepr {

@@ -655,7 +655,7 @@ pub enum LogMsgView<'a> {
         msg: &'a lean_obj::LString,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::LogMsg {
@@ -2210,7 +2210,7 @@ pub enum ServerEventView<'a> {
         e: &'a crate::init::system::io_error::Error,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::ServerEvent {
@@ -2599,7 +2599,7 @@ pub enum WorkerEventView<'a> {
         e: &'a crate::init::system::io_error::Error,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::WorkerEvent {

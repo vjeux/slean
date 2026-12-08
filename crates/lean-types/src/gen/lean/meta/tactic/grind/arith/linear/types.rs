@@ -141,7 +141,7 @@ pub enum DiseqCnstrProofView<'a> {
     /// `Lean.Meta.Grind.Arith.Linear.DiseqCnstrProof.oneNeZero`
     OneNeZero,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::DiseqCnstrProof {
@@ -471,7 +471,7 @@ pub enum EqCnstrProofView<'a> {
         c2: &'a crate::lean::meta::tactic::grind::arith::linear::types::EqCnstr,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::EqCnstrProof {
@@ -865,7 +865,7 @@ pub enum IneqCnstrProofView<'a> {
         c2: &'a crate::lean::meta::tactic::grind::arith::linear::types::IneqCnstr,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::IneqCnstrProof {
@@ -1865,7 +1865,7 @@ pub enum RingDiseqCnstrProofView<'a> {
         n: &'a lean_obj::Nat,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::RingDiseqCnstrProof {
@@ -2081,7 +2081,7 @@ pub enum RingEqCnstrProofView<'a> {
         n: &'a lean_obj::Nat,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::RingEqCnstrProof {
@@ -2332,7 +2332,7 @@ pub enum RingIneqCnstrProofView<'a> {
         n: &'a lean_obj::Nat,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::RingIneqCnstrProof {
@@ -3889,7 +3889,7 @@ pub enum UnsatProofView<'a> {
         c: &'a crate::lean::meta::tactic::grind::arith::linear::types::IneqCnstr,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::UnsatProof {

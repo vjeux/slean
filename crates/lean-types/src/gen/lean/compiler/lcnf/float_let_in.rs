@@ -43,7 +43,7 @@ pub enum DecisionView<'a> {
     /// `Lean.Compiler.LCNF.FloatLetIn.Decision.unknown`
     Unknown,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Decision {

@@ -43,7 +43,7 @@ pub enum ExceptionView<'a> {
         extra: &'a crate::lean::data::kv_map::KVMap,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Exception {

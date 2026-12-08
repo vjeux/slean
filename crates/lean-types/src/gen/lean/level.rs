@@ -24,7 +24,7 @@ pub enum LevelView<'a> {
         a0: &'a crate::lean::level::LevelMVarId,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Level {
@@ -240,7 +240,7 @@ pub enum ResultView<'a> {
         a0: &'a crate::List<crate::lean::level::Result>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Result {

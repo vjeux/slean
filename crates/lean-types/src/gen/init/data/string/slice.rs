@@ -14,7 +14,10 @@ pub enum RevSplitIteratorView<'a, T0, T1> {
     /// `String.Slice.RevSplitIterator.atEnd`
     AtEnd,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0, T1)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0, T1)>,
+    ),
 }
 
 impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::RevSplitIterator<T0, T1> {
@@ -114,7 +117,10 @@ pub enum SplitInclusiveIteratorView<'a, T0, T1> {
     /// `String.Slice.SplitInclusiveIterator.atEnd`
     AtEnd,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0, T1)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0, T1)>,
+    ),
 }
 
 impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind
@@ -216,7 +222,10 @@ pub enum SplitIteratorView<'a, T0, T1> {
     /// `String.Slice.SplitIterator.atEnd`
     AtEnd,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0, T1)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0, T1)>,
+    ),
 }
 
 impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::SplitIterator<T0, T1> {

@@ -248,7 +248,7 @@ pub enum TriggerKindView<'a> {
     /// `_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.TriggerKind.sorryTactic`
     SorryTactic,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::TriggerKind {

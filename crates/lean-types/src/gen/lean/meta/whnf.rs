@@ -12,7 +12,7 @@ pub enum ReduceMatcherResultView<'a> {
     /// `Lean.Meta.ReduceMatcherResult.partialApp`
     PartialApp,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::ReduceMatcherResult {

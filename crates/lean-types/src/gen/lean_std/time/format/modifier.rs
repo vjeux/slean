@@ -86,7 +86,7 @@ pub enum FractionView<'a> {
     /// `Std.Time.Fraction.truncated`
     Truncated { digits: &'a lean_obj::Nat },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Fraction {
@@ -307,7 +307,7 @@ pub enum ModifierView<'a> {
         presentation: crate::lean_std::time::format::modifier::OffsetZ,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Modifier {
@@ -1076,7 +1076,7 @@ pub enum YearView<'a> {
     /// `Std.Time.Year.extended`
     Extended { num: &'a lean_obj::Nat },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Year {

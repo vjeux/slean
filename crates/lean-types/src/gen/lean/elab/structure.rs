@@ -8,7 +8,7 @@ pub enum StructFieldDefaultView<'a> {
     /// `Lean.Elab.Command.Structure.StructFieldDefault.autoParam`
     AutoParam { tactic: &'a crate::lean::expr::Expr },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::StructFieldDefault {
@@ -541,7 +541,7 @@ pub enum StructFieldKindView<'a> {
         struct_name: &'a crate::init::prelude::Name,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::StructFieldKind {
@@ -935,7 +935,7 @@ pub enum StructFieldViewDefaultView<'a> {
         tactic: &'a crate::init::prelude::Syntax,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::StructFieldViewDefault {

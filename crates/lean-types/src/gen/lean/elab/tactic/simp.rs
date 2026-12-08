@@ -40,7 +40,7 @@ pub enum ElabSimpArgResultView<'a> {
     /// `Lean.Elab.Tactic.ElabSimpArgResult.none`
     None,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::ElabSimpArgResult {
@@ -611,7 +611,7 @@ pub enum ResolveSimpIdResultView<'a> {
         >,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::ResolveSimpIdResult {
@@ -735,7 +735,7 @@ pub enum DischargeWrapperView<'a> {
         discharge: &'a lean_obj::Obj,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::DischargeWrapper {

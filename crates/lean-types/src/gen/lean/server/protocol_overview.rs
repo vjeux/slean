@@ -16,7 +16,7 @@ pub enum MessageOverviewView<'a> {
         o: &'a crate::lean::server::protocol_overview::NotificationOverview,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::MessageOverview {
@@ -279,7 +279,7 @@ pub enum ProtocolExtensionKindView<'a> {
     /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.ProtocolExtensionKind.standardViolation`
     StandardViolation { description: &'a lean_obj::LString },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::ProtocolExtensionKind {

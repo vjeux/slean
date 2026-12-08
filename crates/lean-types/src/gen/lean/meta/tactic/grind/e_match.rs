@@ -166,7 +166,7 @@ pub enum CnstrView<'a> {
     /// `Lean.Meta.Grind.EMatch.Cnstr.continue`
     Continue { pat: &'a crate::lean::expr::Expr },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Cnstr {

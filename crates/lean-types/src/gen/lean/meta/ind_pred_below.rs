@@ -410,7 +410,7 @@ pub enum NewDeclView<'a> {
         vars: &'a lean_obj::LArray<crate::lean::expr::FVarId>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::NewDecl {

@@ -6,7 +6,7 @@ pub enum Test6View<'a> {
     /// `Lean.Server.Test.Refs.Test6.mk`
     Mk,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Test6 {

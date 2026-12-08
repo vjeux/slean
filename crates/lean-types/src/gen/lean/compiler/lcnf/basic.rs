@@ -19,7 +19,7 @@ pub enum AltView<'a> {
         code: &'a crate::lean::compiler::lcnf::basic::Code,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Alt {
@@ -127,7 +127,7 @@ pub enum ArgView<'a> {
     /// `Lean.Compiler.LCNF.Arg.type`
     Type { expr: &'a crate::lean::expr::Expr },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Arg {
@@ -425,7 +425,7 @@ pub enum CodeView<'a> {
         k: &'a crate::lean::compiler::lcnf::basic::Code,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Code {
@@ -849,7 +849,7 @@ pub enum CodeDeclView<'a> {
         fvar_id: &'a crate::lean::expr::FVarId,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::CodeDecl {
@@ -1492,7 +1492,7 @@ pub enum DeclValueView<'a> {
         extern_attr_data: &'a crate::lean::compiler::extern_attr::ExternAttrData,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::DeclValue {
@@ -1956,7 +1956,7 @@ pub enum LetValueView<'a> {
         fvar_id: &'a crate::lean::expr::FVarId,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::LetValue {
@@ -2295,7 +2295,7 @@ pub enum LitValueView<'a> {
     /// `Lean.Compiler.LCNF.LitValue.usize`
     Usize { val: u64 },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::LitValue {

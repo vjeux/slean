@@ -10,7 +10,7 @@ pub enum AccuracyView<'a> {
         relative_to_plus_one_half_ulp: crate::init::data::ord::basic::Ordering,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Accuracy {

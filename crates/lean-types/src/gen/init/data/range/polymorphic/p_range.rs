@@ -366,7 +366,10 @@ pub enum RiiView<'a, T0> {
     /// `Std.Rii.mk`
     Mk,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0,)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0,)>,
+    ),
 }
 
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Rii<T0> {

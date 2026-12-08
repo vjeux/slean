@@ -505,7 +505,7 @@ pub enum CompletionInfoView<'a> {
         stx: &'a crate::init::prelude::Syntax,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::CompletionInfo {
@@ -1959,7 +1959,7 @@ pub enum InfoView<'a> {
         i: &'a crate::lean::elab::info_tree::types::DocElabInfo,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Info {
@@ -2436,7 +2436,7 @@ pub enum InfoTreeView<'a> {
         mvar_id: &'a crate::lean::expr::MVarId,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::InfoTree {
@@ -2964,7 +2964,7 @@ pub enum PartialContextInfoView<'a> {
         auto_implicits: &'a lean_obj::LArray<crate::lean::expr::Expr>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::PartialContextInfo {

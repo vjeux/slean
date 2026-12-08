@@ -10,7 +10,7 @@ pub enum AwarenessView<'a> {
     /// `Std.Time.Awareness.any`
     Any,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Awareness {
@@ -262,7 +262,7 @@ pub enum FormatPartView<'a> {
         modifier: &'a crate::lean_std::time::format::modifier::Modifier,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::FormatPart {

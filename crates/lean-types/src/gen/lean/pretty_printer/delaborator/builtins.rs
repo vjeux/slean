@@ -19,7 +19,7 @@ pub enum AppImplicitArgView<'a> {
         s: &'a crate::init::prelude::TSyntax,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::AppImplicitArg {

@@ -14,7 +14,7 @@ pub enum SplitInfoView<'a> {
         matcher_app: &'a crate::lean::meta::r#match::matcher_app::basic::MatcherApp,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::SplitInfo {

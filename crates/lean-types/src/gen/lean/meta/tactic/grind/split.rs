@@ -480,7 +480,7 @@ pub enum SplitStatusView<'a> {
         try_postpone: bool,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::SplitStatus {
@@ -559,7 +559,7 @@ pub enum SplitCandidateView<'a> {
         try_postpone: bool,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::SplitCandidate {

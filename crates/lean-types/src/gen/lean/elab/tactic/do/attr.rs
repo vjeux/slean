@@ -18,7 +18,7 @@ pub enum DoSpecAttrSpecProofView<'a> {
         proof: &'a crate::lean::expr::Expr,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::DoSpecAttrSpecProof {
@@ -467,7 +467,7 @@ pub enum VCGenSpecAttrSpecProofView<'a> {
         proof: &'a crate::lean::expr::Expr,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::VCGenSpecAttrSpecProof {
@@ -769,7 +769,7 @@ pub enum SpecTheoremKindView<'a> {
     /// `Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheoremKind.simp`
     Simp { eta_args: &'a lean_obj::Nat },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::SpecTheoremKind {

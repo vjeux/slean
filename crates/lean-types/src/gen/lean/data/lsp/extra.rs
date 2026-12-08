@@ -39,7 +39,7 @@ pub enum HighlightMatchesOptionsView<'a> {
     /// `Lean.Lsp.HighlightMatchesOptions.mk`
     Mk,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::HighlightMatchesOptions {
@@ -1057,7 +1057,7 @@ pub enum ModuleHierarchyOptionsView<'a> {
     /// `Lean.Lsp.ModuleHierarchyOptions.mk`
     Mk,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::ModuleHierarchyOptions {
@@ -1920,7 +1920,7 @@ pub enum WaitForDiagnosticsView<'a> {
     /// `Lean.Lsp.WaitForDiagnostics.mk`
     Mk,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::WaitForDiagnostics {
@@ -2078,7 +2078,7 @@ pub enum WaitForILeansView<'a> {
     /// `Lean.Lsp.WaitForILeans.mk`
     Mk,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::WaitForILeans {

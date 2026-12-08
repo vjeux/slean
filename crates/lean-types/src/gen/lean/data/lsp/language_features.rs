@@ -907,7 +907,7 @@ pub enum CompletionIdentifierView<'a> {
     /// `Lean.Lsp.CompletionIdentifier.fvar`
     Fvar { id: &'a crate::lean::expr::FVarId },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::CompletionIdentifier {
@@ -1388,7 +1388,7 @@ pub enum CompletionItemTagView<'a> {
     /// `Lean.Lsp.CompletionItemTag.deprecated`
     Deprecated,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::CompletionItemTag {
@@ -3365,7 +3365,7 @@ pub enum InlayHintLabelView<'a> {
         p: &'a lean_obj::LArray<crate::lean::data::lsp::language_features::InlayHintLabelPart>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::InlayHintLabel {
@@ -3871,7 +3871,7 @@ pub enum InlayHintTooltipView<'a> {
         markup: &'a crate::lean::data::lsp::basic::MarkupContent,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::InlayHintTooltip {
@@ -4210,7 +4210,7 @@ pub enum ParameterInformationLabelView<'a> {
         end_utf16_offset: &'a lean_obj::Nat,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::ParameterInformationLabel {
@@ -7073,7 +7073,7 @@ pub enum SymbolTagView<'a> {
     /// `Lean.Lsp.SymbolTag.deprecated`
     Deprecated,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::SymbolTag {

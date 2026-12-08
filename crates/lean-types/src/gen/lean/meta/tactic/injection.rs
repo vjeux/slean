@@ -12,7 +12,7 @@ pub enum InjectionResultView<'a> {
         remaining_names: &'a crate::List<crate::init::prelude::Name>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::InjectionResult {
@@ -105,7 +105,7 @@ pub enum InjectionResultCoreView<'a> {
         num_new_eqs: &'a lean_obj::Nat,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::InjectionResultCore {
@@ -184,7 +184,7 @@ pub enum InjectionsResultView<'a> {
         forbidden: &'a crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::InjectionsResult {

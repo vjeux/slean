@@ -272,7 +272,7 @@ pub enum HighlightedMsgEmbedView<'a> {
     /// `Lean.Server.Test.Runner.Client.HighlightedMsgEmbed.highlighted`
     Highlighted,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::HighlightedMsgEmbed {
@@ -429,7 +429,7 @@ pub enum HighlightedSubexprInfoView<'a> {
     /// `Lean.Server.Test.Runner.Client.HighlightedSubexprInfo.highlighted`
     Highlighted,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::HighlightedSubexprInfo {
@@ -1611,7 +1611,7 @@ pub enum MsgEmbedView<'a> {
         >,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::MsgEmbed {
@@ -1882,7 +1882,10 @@ pub enum StrictOrLazyView<'a, T0, T1> {
     /// `Lean.Server.Test.Runner.Client.StrictOrLazy.lazy`
     Lazy { a0: &'a T1 },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0, T1)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0, T1)>,
+    ),
 }
 
 impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::StrictOrLazy<T0, T1> {

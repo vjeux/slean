@@ -13,7 +13,10 @@ pub enum AppendView<'a, T0, T1, T2, T3> {
         a0: &'a crate::init::data::iterators::basic::IterM<T1, T2, T3>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0, T1, T2, T3)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0, T1, T2, T3)>,
+    ),
 }
 
 impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value, T3: lean_obj::Value>

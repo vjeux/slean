@@ -197,7 +197,7 @@ pub enum MessageMethodView<'a> {
     /// `Lean.Server.Logging.MessageMethod.notification`
     Notification { method: &'a lean_obj::LString },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::MessageMethod {

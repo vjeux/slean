@@ -423,7 +423,7 @@ pub enum TransitionSpecView<'a> {
     /// `Std.Time.TimeZone.TransitionSpec.julian0`
     Julian0 { day: &'a lean_obj::Obj },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::TransitionSpec {

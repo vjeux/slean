@@ -572,7 +572,7 @@ pub enum MkPreResultResultView<'a> {
         inst_m_vars: &'a lean_obj::LArray<crate::lean::expr::MVarId>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::MkPreResultResult {

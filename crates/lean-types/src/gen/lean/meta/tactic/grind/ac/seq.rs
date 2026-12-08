@@ -17,7 +17,7 @@ pub enum SubseqResultView<'a> {
         s: &'a crate::init::grind::ac::Seq,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::SubseqResult {
@@ -116,7 +116,7 @@ pub enum SubsetResultView<'a> {
     /// `Lean.Grind.AC.SubsetResult.strict`
     Strict { s: &'a crate::init::grind::ac::Seq },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::SubsetResult {
@@ -187,7 +187,7 @@ pub enum StartsWithResultView<'a> {
     /// `_private.Lean.Meta.Tactic.Grind.AC.Seq.0.Lean.Grind.AC.StartsWithResult.prefix`
     Prefix { s: &'a crate::init::grind::ac::Seq },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::StartsWithResult {

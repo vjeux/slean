@@ -17,7 +17,10 @@ pub enum AsyncListView<'a, T0, T1> {
     /// `Lean.AsyncList.nil`
     Nil,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0, T1)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0, T1)>,
+    ),
 }
 
 impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::AsyncList<T0, T1> {

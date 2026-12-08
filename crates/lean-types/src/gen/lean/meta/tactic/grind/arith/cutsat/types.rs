@@ -303,7 +303,7 @@ pub enum CooperSplitProofView<'a> {
         dec_vars: &'a lean_obj::LArray<crate::lean::expr::FVarId>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::CooperSplitProof {
@@ -549,7 +549,7 @@ pub enum DiseqCnstrProofView<'a> {
         p: &'a crate::init::grind::ring::comm_solver::Poly,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::DiseqCnstrProof {
@@ -943,7 +943,7 @@ pub enum DvdCnstrProofView<'a> {
         p: &'a crate::init::grind::ring::comm_solver::Poly,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::DvdCnstrProof {
@@ -1402,7 +1402,7 @@ pub enum EqCnstrProofView<'a> {
         cb_q: &'a crate::Option<crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::EqCnstrProof {
@@ -2046,7 +2046,7 @@ pub enum LeCnstrProofView<'a> {
         p: &'a crate::init::grind::ring::comm_solver::Poly,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::LeCnstrProof {
@@ -3025,7 +3025,7 @@ pub enum UnsatProofView<'a> {
         c3: &'a crate::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstr,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::UnsatProof {

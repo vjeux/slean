@@ -10,7 +10,7 @@ pub enum AbsValueView<'a> {
     /// `Lean.Compiler.LCNF.FixedParams.AbsValue.val`
     Val { i: &'a lean_obj::Nat },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::AbsValue {

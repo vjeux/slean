@@ -6,7 +6,7 @@ pub enum WindowsDbView<'a> {
     /// `Std.Time.Database.WindowsDb.mk`
     Mk,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::WindowsDb {

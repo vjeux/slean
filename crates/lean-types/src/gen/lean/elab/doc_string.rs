@@ -284,7 +284,7 @@ pub enum DocArgView<'a> {
         val: &'a crate::init::prelude::TSyntax,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::DocArg {
@@ -943,7 +943,7 @@ pub enum ArgSpecView<'a> {
         get: &'a crate::init::prelude::Name,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::ArgSpec {

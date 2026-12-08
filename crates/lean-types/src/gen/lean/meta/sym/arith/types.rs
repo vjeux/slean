@@ -14,7 +14,7 @@ pub enum ClassifyResultView<'a> {
     /// `Lean.Meta.Sym.Arith.ClassifyResult.none`
     None,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::ClassifyResult {

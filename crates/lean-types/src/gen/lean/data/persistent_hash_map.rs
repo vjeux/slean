@@ -41,7 +41,10 @@ pub enum EntryView<'a, T0, T1, T2> {
     /// `Lean.PersistentHashMap.Entry.null`
     Null,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0, T1, T2)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0, T1, T2)>,
+    ),
 }
 
 impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value> lean_obj::Kind
@@ -139,7 +142,10 @@ pub enum NodeView<'a, T0, T1> {
         vs: &'a lean_obj::LArray<T1>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0, T1)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0, T1)>,
+    ),
 }
 
 impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::Node<T0, T1> {

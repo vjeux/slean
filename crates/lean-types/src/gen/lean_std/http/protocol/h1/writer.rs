@@ -310,7 +310,7 @@ pub enum StateView<'a> {
     /// `Std.Http.Protocol.H1.Writer.State.closed`
     Closed,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::State {

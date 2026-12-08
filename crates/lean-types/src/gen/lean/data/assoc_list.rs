@@ -12,7 +12,10 @@ pub enum AssocListView<'a, T0, T1> {
         tail: &'a crate::lean::data::assoc_list::AssocList<T0, T1>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0, T1)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0, T1)>,
+    ),
 }
 
 impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::AssocList<T0, T1> {

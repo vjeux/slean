@@ -621,7 +621,10 @@ pub enum ResultView<'a, T0, T1, T2> {
     /// `EStateM.Result.error`
     Error { a0: &'a T0, a1: &'a T1 },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0, T1, T2)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0, T1, T2)>,
+    ),
 }
 
 impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value> lean_obj::Kind
@@ -705,7 +708,10 @@ pub enum ExceptView<'a, T0, T1> {
     /// `Except.ok`
     Ok { a0: &'a T1 },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0, T1)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0, T1)>,
+    ),
 }
 
 impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::Except<T0, T1> {
@@ -1732,7 +1738,7 @@ pub enum ExceptionView<'a> {
     /// `Lean.Macro.Exception.unsupportedSyntax`
     UnsupportedSyntax,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Exception {
@@ -2513,7 +2519,7 @@ pub enum NameView<'a> {
         i: &'a lean_obj::Nat,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Name {
@@ -2662,7 +2668,7 @@ pub enum ParserDescrView<'a> {
         preserve_for_pp: bool,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::ParserDescr {
@@ -3028,7 +3034,7 @@ pub enum SourceInfoView<'a> {
     /// `Lean.SourceInfo.none`
     None,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::SourceInfo {
@@ -3164,7 +3170,7 @@ pub enum SyntaxView<'a> {
         preresolved: &'a crate::List<crate::init::prelude::Preresolved>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Syntax {
@@ -3310,7 +3316,7 @@ pub enum PreresolvedView<'a> {
         fields: &'a crate::List<lean_obj::LString>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Preresolved {
@@ -4857,7 +4863,7 @@ pub enum PUnitView<'a> {
     /// `PUnit.unit`
     Unit,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::PUnit {

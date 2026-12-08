@@ -42,7 +42,7 @@ pub enum AltView<'a> {
         b: &'a crate::lean::compiler::ir::basic::FnBody,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Alt {
@@ -133,7 +133,7 @@ pub enum ArgView<'a> {
     /// `Lean.IR.Arg.erased`
     Erased,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Arg {
@@ -386,7 +386,7 @@ pub enum DeclView<'a> {
         ext: &'a crate::lean::compiler::extern_attr::ExternAttrData,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Decl {
@@ -681,7 +681,7 @@ pub enum ExprView<'a> {
         x: &'a crate::lean::compiler::ir::basic::VarId,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Expr {
@@ -1029,7 +1029,7 @@ pub enum FnBodyView<'a> {
     /// `Lean.IR.FnBody.unreachable`
     Unreachable,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::FnBody {
@@ -1430,7 +1430,7 @@ pub enum IRTypeView<'a> {
     /// `Lean.IR.IRType.void`
     Void,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::IRType {
@@ -1627,7 +1627,7 @@ pub enum LitValView<'a> {
     /// `Lean.IR.LitVal.str`
     Str { v: &'a lean_obj::LString },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::LitVal {
@@ -1900,7 +1900,7 @@ pub enum LocalContextEntryView<'a> {
         a1: &'a crate::lean::compiler::ir::basic::Expr,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::LocalContextEntry {

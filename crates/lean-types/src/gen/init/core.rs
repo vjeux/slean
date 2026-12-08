@@ -8,7 +8,10 @@ pub enum DoResultBCView<'a, T0> {
     /// `DoResultBC.continue`
     Continue { a0: &'a T0 },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0,)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0,)>,
+    ),
 }
 
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::DoResultBC<T0> {
@@ -76,7 +79,10 @@ pub enum DoResultPRView<'a, T0, T1, T2> {
     /// `DoResultPR.return`
     Return { a0: &'a T1, a1: &'a T2 },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0, T1, T2)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0, T1, T2)>,
+    ),
 }
 
 impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value> lean_obj::Kind
@@ -164,7 +170,10 @@ pub enum DoResultPRBCView<'a, T0, T1, T2> {
     /// `DoResultPRBC.continue`
     Continue { a0: &'a T2 },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0, T1, T2)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0, T1, T2)>,
+    ),
 }
 
 impl<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value> lean_obj::Kind
@@ -272,7 +281,10 @@ pub enum DoResultSBCView<'a, T0, T1> {
     /// `DoResultSBC.continue`
     Continue { a0: &'a T1 },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0, T1)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0, T1)>,
+    ),
 }
 
 impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::DoResultSBC<T0, T1> {
@@ -444,7 +456,10 @@ pub enum ForInStepView<'a, T0> {
     /// `ForInStep.yield`
     Yield { a0: &'a T0 },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0,)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0,)>,
+    ),
 }
 
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::ForInStep<T0> {
@@ -841,7 +856,10 @@ pub enum PSumView<'a, T0, T1> {
     /// `PSum.inr`
     Inr { val: &'a T1 },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0, T1)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0, T1)>,
+    ),
 }
 
 impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::PSum<T0, T1> {
@@ -1129,7 +1147,10 @@ pub enum SumView<'a, T0, T1> {
     /// `Sum.inr`
     Inr { val: &'a T1 },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0, T1)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0, T1)>,
+    ),
 }
 
 impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::Sum<T0, T1> {

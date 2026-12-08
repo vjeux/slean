@@ -10,7 +10,10 @@ pub enum AliasValueView<'a, T0> {
     /// `Lean.Parser.AliasValue.binary`
     Binary { p: &'a lean_obj::Obj },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0,)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0,)>,
+    ),
 }
 
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::AliasValue<T0> {
@@ -257,7 +260,7 @@ pub enum EntryView<'a> {
         prio: &'a lean_obj::Nat,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Entry {
@@ -405,7 +408,7 @@ pub enum OLeanEntryView<'a> {
         prio: &'a lean_obj::Nat,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::OLeanEntry {
@@ -741,7 +744,7 @@ pub enum ParserResolutionView<'a> {
         p: &'a crate::lean::parser::extension::AliasValue<crate::lean::parser::types::Parser>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::ParserResolution {

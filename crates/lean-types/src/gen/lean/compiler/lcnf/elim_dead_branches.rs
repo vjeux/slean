@@ -268,7 +268,7 @@ pub enum ValueView<'a> {
         vs: &'a crate::List<crate::lean::compiler::lcnf::elim_dead_branches::Value>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Value {

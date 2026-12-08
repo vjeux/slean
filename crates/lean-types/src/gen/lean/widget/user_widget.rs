@@ -280,7 +280,7 @@ pub enum PanelWidgetsExtEntryView<'a> {
         wi: &'a crate::lean::widget::types::WidgetInstance,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::PanelWidgetsExtEntry {

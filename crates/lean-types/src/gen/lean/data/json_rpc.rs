@@ -87,7 +87,7 @@ pub enum MessageView<'a> {
         data_q: &'a crate::Option<crate::lean::data::json::basic::Json>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Message {
@@ -314,7 +314,7 @@ pub enum MessageMetaDataView<'a> {
         data_q: &'a crate::Option<crate::lean::data::json::basic::Json>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::MessageMetaData {
@@ -643,7 +643,7 @@ pub enum RequestIDView<'a> {
     /// `Lean.JsonRpc.RequestID.null`
     Null,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::RequestID {

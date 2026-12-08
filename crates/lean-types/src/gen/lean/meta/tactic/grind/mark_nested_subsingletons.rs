@@ -10,7 +10,7 @@ pub enum ProofOrDecidableResultView<'a> {
     /// `_private.Lean.Meta.Tactic.Grind.MarkNestedSubsingletons.0.Lean.Meta.Grind.ProofOrDecidableResult.decidable`
     Decidable { p: &'a crate::lean::expr::Expr },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::ProofOrDecidableResult {

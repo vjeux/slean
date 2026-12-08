@@ -20,7 +20,7 @@ pub enum HeadCheckView<'a> {
         pat: &'a crate::init::prelude::Syntax,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::HeadCheck {
@@ -263,7 +263,7 @@ pub enum MatchResultView<'a> {
     /// `Lean.Elab.Term.Quotation.MatchResult.undecided`
     Undecided,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::MatchResult {

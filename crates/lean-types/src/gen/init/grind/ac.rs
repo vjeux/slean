@@ -112,7 +112,7 @@ pub enum ExprView<'a> {
         rhs: &'a crate::init::grind::ac::Expr,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Expr {
@@ -192,7 +192,7 @@ pub enum SeqView<'a> {
         s: &'a crate::init::grind::ac::Seq,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Seq {

@@ -32,7 +32,7 @@ pub enum ExprView<'a> {
         a: &'a crate::init::grind::ordered::linarith::Expr,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Expr {
@@ -204,7 +204,7 @@ pub enum PolyView<'a> {
         p: &'a crate::init::grind::ordered::linarith::Poly,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Poly {

@@ -221,7 +221,7 @@ pub enum StatusView<'a> {
         status: &'a crate::lean_std::http::data::status::CustomStatus,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Status {

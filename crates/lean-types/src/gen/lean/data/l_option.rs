@@ -10,7 +10,10 @@ pub enum LOptionView<'a, T0> {
     /// `Lean.LOption.undef`
     Undef,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0,)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0,)>,
+    ),
 }
 
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::LOption<T0> {

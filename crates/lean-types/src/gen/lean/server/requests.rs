@@ -500,7 +500,7 @@ pub enum RequestHandlerCompletenessView<'a> {
         refresh_interval_ms: &'a lean_obj::Nat,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::RequestHandlerCompleteness {
@@ -723,7 +723,10 @@ pub enum ServerRequestResponseView<'a, T0> {
         message: &'a lean_obj::LString,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0,)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0,)>,
+    ),
 }
 
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::ServerRequestResponse<T0> {

@@ -14,7 +14,7 @@ pub enum PatternMatchStateView<'a> {
         remaining: &'a crate::List<crate::Prod<lean_obj::Nat, lean_obj::Nat>>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::PatternMatchState {

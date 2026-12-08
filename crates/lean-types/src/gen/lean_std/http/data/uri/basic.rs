@@ -26,7 +26,7 @@ pub enum RequestTargetView<'a> {
     /// `Std.Http.RequestTarget.asteriskForm`
     AsteriskForm,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::RequestTarget {
@@ -764,7 +764,7 @@ pub enum HostView<'a> {
         ipv6: &'a crate::lean_std::net::addr::IPv6Addr,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Host {
@@ -1064,7 +1064,7 @@ pub enum PortView<'a> {
     /// `Std.Http.URI.Port.value`
     Value { port: u16 },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Port {
@@ -1456,7 +1456,7 @@ pub enum URIReferenceView<'a> {
         r#ref: &'a crate::lean_std::http::data::uri::basic::RelativeRef,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::URIReference {

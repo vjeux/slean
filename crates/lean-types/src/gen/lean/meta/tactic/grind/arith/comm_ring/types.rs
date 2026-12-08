@@ -868,7 +868,7 @@ pub enum EqCnstrProofView<'a> {
         c2: &'a crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::EqCnstrProof {
@@ -1454,7 +1454,7 @@ pub enum PolyDerivationView<'a> {
         c: &'a crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::PolyDerivation {

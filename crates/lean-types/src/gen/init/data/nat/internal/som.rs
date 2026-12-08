@@ -18,7 +18,7 @@ pub enum ExprView<'a> {
         b: &'a crate::init::data::nat::internal::som::Expr,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Expr {

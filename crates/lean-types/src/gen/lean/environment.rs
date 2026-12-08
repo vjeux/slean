@@ -717,7 +717,7 @@ pub enum AsyncModeView<'a> {
         branch: crate::lean::environment::AsyncBranch,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::AsyncMode {
@@ -798,7 +798,7 @@ pub enum WriteLogView<'a> {
     /// `Lean.EnvExtension.WriteLog.unlogged`
     Unlogged,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::WriteLog {
@@ -3089,7 +3089,7 @@ pub enum ExceptionView<'a> {
     /// `Lean.Kernel.Exception.interrupted`
     Interrupted,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Exception {

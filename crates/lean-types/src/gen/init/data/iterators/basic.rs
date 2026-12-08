@@ -138,7 +138,10 @@ pub enum IterStepView<'a, T0, T1> {
     /// `Std.IterStep.done`
     Done,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0, T1)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0, T1)>,
+    ),
 }
 
 impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::IterStep<T0, T1> {

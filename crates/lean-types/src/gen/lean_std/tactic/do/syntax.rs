@@ -275,7 +275,7 @@ pub enum MCasesPatView<'a> {
         h: &'a crate::init::prelude::TSyntax,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::MCasesPat {
@@ -388,7 +388,7 @@ pub enum MRefinePatView<'a> {
         name: &'a crate::init::prelude::TSyntax,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::MRefinePat {

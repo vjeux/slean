@@ -256,7 +256,7 @@ pub enum BodyStateView<'a> {
     /// `Std.Http.Protocol.H1.Reader.BodyState.closeDelimited`
     CloseDelimited,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::BodyState {
@@ -384,7 +384,7 @@ pub enum StateView<'a> {
         error: &'a crate::lean_std::http::protocol::h1::error::Error,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::State {

@@ -575,7 +575,7 @@ impl TypeDb {
         }
         let _ = writeln!(
             s,
-            "    #[doc(hidden)]\n    _Phantom(core::marker::PhantomData<&'a {}>),\n}}\n",
+            "    #[doc(hidden)]\n    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a {}>),\n}}\n",
             gen_tuple(g)
         );
         // Boxed constructors (no stored field) and constructor objects.

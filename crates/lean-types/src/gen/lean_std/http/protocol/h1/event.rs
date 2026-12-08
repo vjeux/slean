@@ -24,7 +24,7 @@ pub enum EventView<'a> {
     /// `Std.Http.Protocol.H1.Event.continue`
     Continue,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Event {

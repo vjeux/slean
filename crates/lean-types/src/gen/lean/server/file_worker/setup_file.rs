@@ -14,7 +14,7 @@ pub enum FileSetupResultView<'a> {
     /// `Lean.Server.FileWorker.FileSetupResult.error`
     Error { msg: &'a lean_obj::LString },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::FileSetupResult {

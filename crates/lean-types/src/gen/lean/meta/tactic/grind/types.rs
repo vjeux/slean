@@ -12,7 +12,7 @@ pub enum ActionResultView<'a> {
         gs: &'a crate::List<crate::lean::meta::tactic::grind::types::Goal>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::ActionResult {
@@ -79,7 +79,7 @@ pub enum ActivateNextGuardResultView<'a> {
         pending: &'a crate::List<crate::lean::meta::tactic::grind::types::TheoremGuard>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::ActivateNextGuardResult {
@@ -2138,7 +2138,7 @@ pub enum EMatchDiagSourceView<'a> {
     /// `Lean.Meta.Grind.EMatchDiagSource.other`
     Other,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::EMatchDiagSource {
@@ -4503,7 +4503,7 @@ pub enum SolverTermsView<'a> {
         rest: &'a crate::lean::meta::tactic::grind::types::SolverTerms,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::SolverTerms {
@@ -5225,7 +5225,7 @@ pub enum SplitInfoView<'a> {
         source: &'a crate::lean::meta::tactic::grind::types::SplitSource,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::SplitInfo {
@@ -5375,7 +5375,7 @@ pub enum SplitSourceView<'a> {
         origin: &'a crate::lean::meta::tactic::grind::theorems::Origin,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::SplitSource {
@@ -6024,7 +6024,7 @@ pub enum ToProcessElementView<'a> {
         rhs: &'a crate::lean::expr::Expr,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::ToProcessElement {
@@ -6248,7 +6248,7 @@ pub enum PendingSolverPropagationsDataView<'a> {
         rest: &'a crate::lean::meta::tactic::grind::types::PendingSolverPropagationsData,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::PendingSolverPropagationsData {

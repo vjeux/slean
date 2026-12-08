@@ -30,7 +30,7 @@ pub enum FilterView<'a> {
         a: &'a crate::lean::meta::tactic::grind::filter::Filter,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Filter {

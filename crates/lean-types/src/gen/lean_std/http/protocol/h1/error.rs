@@ -28,7 +28,7 @@ pub enum ErrorView<'a> {
     /// `Std.Http.Protocol.H1.Error.other`
     Other { message: &'a lean_obj::LString },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Error {

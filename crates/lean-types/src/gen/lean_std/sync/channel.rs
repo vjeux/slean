@@ -75,7 +75,10 @@ pub enum FlavorsView<'a, T0> {
         ch: &'a crate::lean_std::sync::channel::Bounded<T0>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0,)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0,)>,
+    ),
 }
 
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Flavors<T0> {
@@ -599,7 +602,10 @@ pub enum CloseableChannelConsumerView<'a, T0> {
         finished: &'a crate::lean_std::r#async::select::Waiter<crate::Option<T0>>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0,)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0,)>,
+    ),
 }
 
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::CloseableChannelConsumer<T0> {

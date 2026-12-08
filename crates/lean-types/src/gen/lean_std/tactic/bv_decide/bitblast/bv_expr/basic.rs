@@ -262,7 +262,7 @@ pub enum BVExprView<'a> {
         rhs: &'a crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::BVExpr {
@@ -628,7 +628,7 @@ pub enum BVPredView<'a> {
         idx: &'a lean_obj::Nat,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::BVPred {
@@ -871,7 +871,7 @@ pub enum BVUnOpView<'a> {
     /// `Std.Tactic.BVDecide.BVUnOp.cpop`
     Cpop,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::BVUnOp {

@@ -35,7 +35,10 @@ pub enum ReprAtomView<'a, T0> {
     /// `ReprAtom.mk`
     Mk,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0,)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0,)>,
+    ),
 }
 
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::ReprAtom<T0> {

@@ -125,7 +125,7 @@ pub enum ConstantInfoView<'a> {
         val: &'a crate::lean::declaration::RecursorVal,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::ConstantInfo {
@@ -719,7 +719,7 @@ pub enum DeclarationView<'a> {
         is_unsafe: bool,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Declaration {
@@ -2173,7 +2173,7 @@ pub enum ReducibilityHintsView<'a> {
     /// `Lean.ReducibilityHints.regular`
     Regular { a0: u32 },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::ReducibilityHints {

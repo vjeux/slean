@@ -12,7 +12,7 @@ pub enum ClassifyInvariantUseResultView<'a> {
     /// `_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.ClassifyInvariantUseResult.unknownInvariantUse`
     UnknownInvariantUse,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::ClassifyInvariantUseResult {
@@ -87,7 +87,7 @@ pub enum ExceptCondsDefaultView<'a> {
     /// `_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.ExceptCondsDefault.other`
     Other { e: &'a crate::lean::expr::Expr },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::ExceptCondsDefault {

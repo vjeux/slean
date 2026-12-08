@@ -1398,7 +1398,7 @@ pub enum LValView<'a> {
         full_ref: &'a crate::init::prelude::Syntax,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::LVal {
@@ -2245,7 +2245,7 @@ pub enum MVarErrorKindView<'a> {
         msg_data: &'a crate::lean::message::MessageData,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::MVarErrorKind {
@@ -3063,7 +3063,7 @@ pub enum SyntheticMVarKindView<'a> {
         ctx: &'a crate::lean::elab::term::term_elab_m::SavedContext,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::SyntheticMVarKind {
@@ -3195,7 +3195,7 @@ pub enum TacticMVarKindView<'a> {
         struct_name: &'a crate::init::prelude::Name,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::TacticMVarKind {
@@ -3291,7 +3291,7 @@ pub enum UseImplicitLambdaResultView<'a> {
     /// `Lean.Elab.Term.UseImplicitLambdaResult.postpone`
     Postpone,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::UseImplicitLambdaResult {

@@ -199,7 +199,7 @@ pub enum HypSourceView<'a> {
     /// `Lean.Meta.Tactic.BVDecide.Normalize.HypSource.cegar`
     Cegar,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::HypSource {
@@ -299,7 +299,7 @@ pub enum MatchKindView<'a> {
         ctors: &'a lean_obj::LArray<crate::lean::declaration::ConstructorVal>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::MatchKind {
@@ -393,7 +393,7 @@ pub enum ModeView<'a> {
     /// `Lean.Meta.Tactic.BVDecide.Normalize.Mode.push`
     Push,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Mode {
@@ -918,7 +918,7 @@ pub enum TargetView<'a> {
         goal: &'a crate::lean::meta::tactic::grind::types::Goal,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Target {

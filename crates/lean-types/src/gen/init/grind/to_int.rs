@@ -6,7 +6,10 @@ pub enum ToIntView<'a, T0> {
     /// `Lean.Grind.ToInt.mk`
     Mk,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0,)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0,)>,
+    ),
 }
 
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::ToInt<T0> {

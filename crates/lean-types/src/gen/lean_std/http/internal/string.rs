@@ -15,7 +15,7 @@ pub enum UnquoteStateView<'a> {
     /// `_private.Std.Http.Internal.String.0.Std.Http.Internal.UnquoteState.invalid`
     Invalid,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::UnquoteState {

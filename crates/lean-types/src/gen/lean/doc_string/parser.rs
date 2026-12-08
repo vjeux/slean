@@ -393,7 +393,7 @@ pub enum ListStyleView<'a> {
         r#type: crate::lean::doc_string::parser::UnorderedListType,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::ListStyle {

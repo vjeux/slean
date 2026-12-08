@@ -336,7 +336,7 @@ pub enum HighlightedMsgEmbedView<'a> {
     /// `Lean.Widget.HighlightedMsgEmbed.highlighted`
     Highlighted,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::HighlightedMsgEmbed {
@@ -497,7 +497,7 @@ pub enum HighlightedSubexprInfoView<'a> {
     /// `Lean.Widget.HighlightedSubexprInfo.highlighted`
     Highlighted,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::HighlightedSubexprInfo {
@@ -1125,7 +1125,7 @@ pub enum _2377472685_hygCtx_hyg1View<'a> {
     /// `Lean.Widget.RpcEncodablePacket.highlighted._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1`
     Highlighted,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::_2377472685_hygCtx_hyg1 {

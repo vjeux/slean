@@ -349,7 +349,7 @@ pub enum FirstTokensView<'a> {
         a0: &'a crate::List<lean_obj::LString>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::FirstTokens {

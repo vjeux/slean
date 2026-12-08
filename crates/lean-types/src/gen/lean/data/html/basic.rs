@@ -18,7 +18,7 @@ pub enum HtmlView<'a> {
         a0: &'a lean_obj::LArray<crate::lean::data::html::basic::Html>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Html {

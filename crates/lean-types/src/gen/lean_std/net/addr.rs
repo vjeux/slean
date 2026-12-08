@@ -42,7 +42,7 @@ pub enum IPAddrView<'a> {
         addr: &'a crate::lean_std::net::addr::IPv6Addr,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::IPAddr {
@@ -396,7 +396,7 @@ pub enum SocketAddressView<'a> {
         addr: &'a crate::lean_std::net::addr::SocketAddressV6,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::SocketAddress {

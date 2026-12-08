@@ -10,7 +10,7 @@ pub enum ArgView<'a> {
     /// `Lean.Elab.Term.Arg.expr`
     Expr { val: &'a crate::lean::expr::Expr },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Arg {

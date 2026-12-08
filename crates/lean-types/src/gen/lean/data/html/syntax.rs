@@ -10,7 +10,7 @@ pub enum AttrValViewView<'a> {
     /// `Lean.Html.Syntax.AttrValView.interp`
     Interp { stx: &'a lean_obj::Obj },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::AttrValView {
@@ -87,7 +87,7 @@ pub enum AttrViewView<'a> {
         stx: &'a lean_obj::Obj,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::AttrView {
@@ -180,7 +180,7 @@ pub enum ContentItemViewView<'a> {
         stx: &'a lean_obj::Obj,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::ContentItemView {

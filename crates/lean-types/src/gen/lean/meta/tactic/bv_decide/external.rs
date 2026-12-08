@@ -136,7 +136,7 @@ pub enum SolverResultView<'a> {
     /// `Lean.Meta.Tactic.BVDecide.External.SolverResult.unsat`
     Unsat,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::SolverResult {
@@ -197,7 +197,10 @@ pub enum TimedOutView<'a, T0> {
     /// `Lean.Meta.Tactic.BVDecide.External.TimedOut.timeout`
     Timeout,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0,)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0,)>,
+    ),
 }
 
 impl<T0: lean_obj::Value> lean_obj::Kind for kinds::TimedOut<T0> {

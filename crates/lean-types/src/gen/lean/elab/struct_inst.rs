@@ -164,7 +164,7 @@ pub enum FieldLHSView<'a> {
         index: &'a crate::init::prelude::Syntax,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::FieldLHS {
@@ -1002,7 +1002,7 @@ pub enum ExpandedFieldValView<'a> {
         extra_refs: &'a lean_obj::LArray<crate::init::prelude::Syntax>,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::ExpandedFieldVal {

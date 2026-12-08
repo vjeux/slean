@@ -8,7 +8,7 @@ pub enum ErrorView<'a> {
     /// `Std.Internal.Parsec.Error.other`
     Other { s: &'a lean_obj::LString },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::Error {
@@ -277,7 +277,10 @@ pub enum ParseResultView<'a, T0, T1> {
         err: &'a crate::lean_std::internal::parsec::basic::Error,
     },
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a (T0, T1)>),
+    _Phantom(
+        core::convert::Infallible,
+        core::marker::PhantomData<&'a (T0, T1)>,
+    ),
 }
 
 impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::ParseResult<T0, T1> {

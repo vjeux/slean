@@ -102,7 +102,7 @@ pub enum FindIntValResultView<'a> {
     /// `Lean.Meta.Grind.Arith.Cutsat.FindIntValResult.dvd`
     Dvd,
     #[doc(hidden)]
-    _Phantom(core::marker::PhantomData<&'a ()>),
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
 }
 
 impl lean_obj::Kind for kinds::FindIntValResult {
