@@ -280,3 +280,30 @@ fn fixed_arity_applications() {
     let r = cat.apply2(LString::new("a").into_obj(), LString::new("b").into_obj());
     assert_eq!(LString::cast_ref(&r).as_str(), "ab");
 }
+
+/// spec 003 FR5: Lean's string growth: a shared string is copied with capacity
+/// `(size + extra) * 2`, an exclusive one without room grows to `capacity + size + extra`, and
+/// an ASCII byte is set in place when exclusive.
+#[test]
+fn strings_follow_leans_growth_rules() {
+    let s = LString::new("ab");
+    let shared = s.clone();
+    let t = s.append("cd");
+    assert_eq!(t.as_str(), "abcd");
+    assert_eq!(shared.as_str(), "ab");
+    let u = LString::new("xyz").reserve(10);
+    assert!(u.as_obj().is_exclusive());
+    let p = u.as_obj().addr();
+    let u = u.append("0123456789");
+    assert_eq!(u.as_obj().addr(), p, "the reserved room is used in place");
+    assert_eq!(u.as_str(), "xyz0123456789");
+    let v = u.set_ascii_byte(0, b'X');
+    assert_eq!(v.as_str(), "Xyz0123456789");
+    assert_eq!(v.as_obj().addr(), p);
+    let w = v.clone().set_ascii_byte(1, b'Y');
+    assert_eq!(w.as_str(), "XYz0123456789");
+    assert_eq!(v.as_str(), "Xyz0123456789");
+    assert!(!w.is_marked_linear());
+    let x = LString::new("é").push('ü').push('!');
+    assert_eq!((x.as_str(), x.utf8_len()), ("éü!", 3));
+}
