@@ -877,6 +877,7 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
 mod tests {
     use super::*;
 
+    /// spec 010 FR4: the allocator's size classes, cross-thread frees and segment reuse.
     #[test]
     fn bins_cover_sizes() {
         for sz in 1..=MEDIUM_MAX {
@@ -914,6 +915,7 @@ mod stress {
     }
 
     /// Random sizes, random frees, pages emptied and reused for other size classes.
+    /// spec 010 FR4: the allocator's size classes, cross-thread frees and segment reuse.
     #[test]
     fn churn_single_thread() {
         let mut s = 0x9e3779b97f4a7c15u64;
@@ -954,6 +956,7 @@ mod stress {
     }
 
     /// Blocks allocated on one thread and freed on others, while the owner keeps allocating.
+    /// spec 010 FR4: the allocator's size classes, cross-thread frees and segment reuse.
     #[test]
     fn cross_thread_frees() {
         let (tx, rx) = std::sync::mpsc::sync_channel::<Vec<(usize, usize)>>(16);
@@ -995,6 +998,7 @@ mod stress {
     }
 
     /// Threads that exit leave abandoned heaps that later threads adopt.
+    /// spec 010 FR4: the allocator's size classes, cross-thread frees and segment reuse.
     #[test]
     fn thread_exit_and_adoption() {
         let mut keep = Vec::new();
@@ -1028,6 +1032,7 @@ mod segment_reuse {
     /// Exhausts whole segments, frees everything, and refills them with other size classes:
     /// segments go full → have free pages → full again (a segment re-entering the heap's list of
     /// segments with free pages twice once made that list cyclic).
+    /// spec 010 FR4: the allocator's size classes, cross-thread frees and segment reuse.
     #[test]
     fn segments_full_free_full() {
         for round in 0..6 {

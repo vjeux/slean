@@ -9,6 +9,7 @@ mod downstream;
 mod downstream_summary;
 mod elab_prof;
 mod externs;
+mod images_aot_check;
 mod interfaces;
 mod ir;
 mod kbench;
@@ -53,6 +54,7 @@ fn usage() -> String {
         perf::USAGE,
         porting::USAGE,
         prepush::USAGE,
+        images_aot_check::USAGE,
         bench_summary::USAGE,
         specs::USAGE,
         downstream::USAGE,
@@ -102,6 +104,7 @@ fn main() {
         Some("perf") => perf::run(args),
         Some("porting") => porting::run(args),
         Some("pre-push") => prepush::run(args),
+        Some("images-aot-check") => images_aot_check::run(args),
         Some("bench-summary") => bench_summary::run(args),
         Some("spec-check") => specs::run(args),
         Some("lint-exceptions") => lint_exceptions::run(args),

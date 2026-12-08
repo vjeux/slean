@@ -239,6 +239,7 @@ fn trim_zeros(s: &str) -> &str {
 mod tests {
     use super::*;
 
+    /// spec 010 FR3: Lean's float operations and printing.
     #[test]
     fn frexp_matches_c() {
         assert_eq!(frexp(8.0), (0.5, 4));

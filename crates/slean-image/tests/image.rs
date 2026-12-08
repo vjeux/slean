@@ -207,6 +207,7 @@ fn temp_dir(tag: &str) -> PathBuf {
     d
 }
 
+/// spec 011 FR6: images map back the saved graph exactly, or refuse to save.
 #[test]
 fn graph_round_trips_mapped_and_relocated() {
     init();
@@ -254,6 +255,7 @@ fn graph_round_trips_mapped_and_relocated() {
     }
 }
 
+/// spec 011 FR6: images map back the saved graph exactly, or refuse to save.
 #[test]
 fn external_objects_cannot_be_saved() {
     init();
@@ -271,6 +273,7 @@ fn external_objects_cannot_be_saved() {
     }
 }
 
+/// spec 011 FR1, FR5: hits only for identical keys (a rewritten region file misses), and a damaged image's reject line names its reason.
 #[test]
 fn import_cache_hits_only_identical_keys() {
     init();
@@ -425,6 +428,7 @@ unsafe extern "C" fn counted_fn(x: *mut lean_object, _unit: *mut lean_object) ->
     unsafe { lean_nat_add(x, lean_box(1)) }
 }
 
+/// spec 011 FR6: images map back the saved graph exactly, or refuse to save.
 #[test]
 fn unevaluated_thunks_stay_unevaluated() {
     init();
@@ -477,6 +481,7 @@ fn unevaluated_thunks_stay_unevaluated() {
     }
 }
 
+/// spec 011 FR6: images map back the saved graph exactly, or refuse to save.
 #[test]
 fn census_counts_without_forcing() {
     init();
@@ -516,6 +521,7 @@ fn census_counts_without_forcing() {
     }
 }
 
+/// spec 011 FR7: the least recently used images are evicted first.
 #[test]
 fn eviction_removes_least_recently_used_images() {
     let dir = temp_dir("evict");
@@ -538,6 +544,7 @@ fn eviction_removes_least_recently_used_images() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// spec 011 FR2: keys ignore the dynamic loader's library order.
 #[test]
 fn import_keys_ignore_library_order() {
     // the dynamic loader's order varies between runs (libm and libgcc_s swap): two processes
@@ -564,6 +571,7 @@ fn import_keys_ignore_library_order() {
     assert_eq!(da.finish(), db.finish());
 }
 
+/// spec 011 FR3: a save is filed under its lookup's key.
 #[test]
 fn import_save_reuses_the_libraries_of_its_load() {
     use slean_image::{Stage, key_libs, sorted_lib_ids};
@@ -586,6 +594,7 @@ fn import_save_reuses_the_libraries_of_its_load() {
     );
 }
 
+/// spec 011 FR4: a loaded native library makes a hit run every module's native initializer.
 #[test]
 fn native_libraries_make_hits_run_every_module_initializer() {
     init();

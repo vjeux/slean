@@ -1353,6 +1353,7 @@ mod tests {
         parse_decimal(s.as_bytes())
     }
 
+    /// spec 010 FR3: Lean's float operations and printing.
     #[test]
     fn decimal_roundtrip() {
         for s in [
@@ -1366,6 +1367,7 @@ mod tests {
         }
     }
 
+    /// spec 010 FR2: Lean's Nat and Int results and bignum sizes.
     #[test]
     fn arithmetic() {
         let a = big("123456789012345678901234567890123456789");
@@ -1381,6 +1383,7 @@ mod tests {
         assert_eq!(big("-7").tdiv_qr(&big("2")).1.to_decimal(), "-1");
     }
 
+    /// spec 010 FR2: Lean's Nat and Int results and bignum sizes.
     #[test]
     fn karatsuba_matches_schoolbook() {
         let a: Vec<u64> = (0..80)
@@ -1401,6 +1404,7 @@ mod tests {
     /// Heap bignums report Lean's heap `mpz_object` size, so `lean_sharecommon_eq` unifies two
     /// heap bignums of equal value but never a heap one with a compacted (.olean) one, as in Lean.
     #[cfg(feature = "abi")]
+    /// spec 010 FR2: Lean's Nat and Int results and bignum sizes.
     #[test]
     fn heap_mpz_sizes_like_lean() {
         unsafe {
@@ -1461,6 +1465,7 @@ mod differential {
         Big::new(neg, mag)
     }
 
+    /// spec 010 FR2: Lean's Nat and Int results and bignum sizes.
     #[test]
     fn nat_ops_match_big() {
         let mut s = 0x1234_5678_9abc_def1u64;
@@ -1506,6 +1511,7 @@ mod differential {
         }
     }
 
+    /// spec 010 FR2: Lean's Nat and Int results and bignum sizes.
     #[test]
     fn int_ops_match_big() {
         let mut s = 0x0fed_cba9_8765_4321u64;
@@ -1541,6 +1547,7 @@ mod differential {
         }
     }
 
+    /// spec 010 FR2: Lean's Nat and Int results and bignum sizes.
     #[test]
     fn overflow_mul_and_usize_repr() {
         unsafe {

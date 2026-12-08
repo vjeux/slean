@@ -360,6 +360,7 @@ mod tests {
         }
     }
 
+    /// spec 010 FR5: closure application as Lean's lean_apply_*.
     #[test]
     fn exact_partial_oversaturated() {
         unsafe {
@@ -405,6 +406,7 @@ mod tests {
         }
     }
 
+    /// spec 010 FR5: closure application as Lean's lean_apply_*.
     #[test]
     fn every_arity_and_split() {
         unsafe extern "C-unwind" fn w16(

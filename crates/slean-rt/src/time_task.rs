@@ -280,6 +280,7 @@ pub extern "C-unwind" fn lean_display_cumulative_profiling_times() -> lean_obj_r
 mod tests {
     use super::*;
 
+    /// spec 010 FR3: Lean's float operations and printing.
     #[test]
     fn floats_print_like_ostream_with_precision() {
         for (x, p, s) in [
