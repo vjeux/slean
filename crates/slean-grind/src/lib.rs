@@ -12,6 +12,7 @@ pub mod cast_like;
 pub mod check_result;
 mod entry;
 pub mod synth_instance;
+pub mod theorems;
 mod util;
 pub mod var_rename;
 mod var_rename_entry;
@@ -29,5 +30,12 @@ pub fn entry_points() -> Vec<*const ()> {
     v.extend(arith::cutsat::var_rename::entry_points());
     v.extend(arith::linear::var_rename::entry_points());
     v.extend(arith::linear::to_expr::entry_points());
+    v.extend(theorems::entry_points());
     v
+}
+
+/// The ports that still forward some entry points to the original: (module, real Rust entry
+/// points, required ones), for `slean --slean-ported`.
+pub fn port_status() -> Vec<(&'static str, usize, usize)> {
+    vec![theorems::status()]
 }

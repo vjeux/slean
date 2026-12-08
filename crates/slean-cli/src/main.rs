@@ -67,6 +67,7 @@ fn main() {
             let status: std::collections::HashMap<&str, (usize, usize)> =
                 slean_olean_abi::lean::port_status()
                     .into_iter()
+                    .chain(slean_grind::port_status())
                     .map(|(m, real, required)| (m, (real, required)))
                     .collect();
             for line in include_str!(concat!(env!("OUT_DIR"), "/ported.txt")).lines() {
