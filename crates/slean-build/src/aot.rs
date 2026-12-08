@@ -313,9 +313,9 @@ pub fn build(plan: &Plan, jobs: usize) -> Result<AotReport, String> {
                 let dir = u.obj.parent().ok_or("no directory")?;
                 std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
                 let tmp = with_suffix(&u.obj, &format!(".tmp{}", std::process::id()));
-                let stats = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let stats = slean_panic::catching(|| {
                     aot::compile_module(jit_env.clone(), u.info.clone(), &tmp)
-                }))
+                })
                 .map_err(|_| "the compiler panicked".to_string())??;
                 std::fs::rename(&tmp, &u.obj).map_err(|e| format!("{}: {e}", u.obj.display()))?;
                 let trace = json!({

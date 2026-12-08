@@ -35,6 +35,7 @@ fn unsupported(reason: &str) -> ! {
 }
 
 fn main() {
+    slean_panic::install_hook();
     let args: Vec<std::ffi::OsString> = std::env::args_os().collect();
     let version = env!("CARGO_PKG_VERSION");
     // lean-patches/0070's command hooks, which Lean's compiled code (later on the link line) calls.

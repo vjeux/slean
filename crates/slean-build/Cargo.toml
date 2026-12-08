@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+slean-panic = { path = "../slean-panic" }
 slean-record = { path = "../slean-record" }
 slean-term = { path = "../slean-term" }
 slean-ir = { path = "../slean-ir" }

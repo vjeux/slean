@@ -1179,16 +1179,14 @@ pub fn compile_modules(
                     let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     let Some(m) = mods.get(i) else { break };
                     let out = dir.join(format!("{}.o", m.name));
-                    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                        compile_module(env.clone(), m.clone(), &out)
-                    }))
-                    .unwrap_or_else(|p| {
-                        Err(p
-                            .downcast_ref::<String>()
-                            .cloned()
-                            .or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string()))
-                            .unwrap_or_else(|| "panic".into()))
-                    });
+                    let r = slean_panic::catching(|| compile_module(env.clone(), m.clone(), &out))
+                        .unwrap_or_else(|p| {
+                            Err(p
+                                .downcast_ref::<String>()
+                                .cloned()
+                                .or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string()))
+                                .unwrap_or_else(|| "panic".into()))
+                        });
                     results.lock().unwrap().push((i, out, r));
                 }
             });

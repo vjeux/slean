@@ -43,6 +43,7 @@ fn run(_argc: c_int, _argv: *mut *mut c_char) -> i32 {
 }
 
 fn main() {
+    slean_panic::install_hook();
     use std::os::unix::ffi::OsStrExt;
     // The oracle's convention (as `slean`'s): with `SLEAN_TRACE` naming a file, every invocation
     // appends its arguments to it, so a test that ran slean's lake counts as exercising slean.
