@@ -56,8 +56,43 @@ unsafe fn name_eq(a: *mut lean_object, b: *mut lean_object) -> bool {
     unsafe { lean_name_eq(a, b) != 0 }
 }
 
-/// `Name` keys, and `MVarId`/`FVarId`/`LMVarId` (structures of one `Name`, represented by it).
+/// `Name` keys. Not for `MVarId`, `FVarId` or `LMVarId`, whose derived `Hashable` differs: see
+/// [`MVAR_ID`].
 pub const NAME: KeyOps = KeyOps {
     hash: name_hash,
     eq: name_eq,
 };
+
+/// The derived `Hashable` of a structure of one `Name` (`MVarId`, `FVarId`, `LMVarId`, represented
+/// by the name): `mixHash 0 (hash name)`, as compiled `l_Lean_instHashableMVarId_hash` computes it
+/// (8934034000889494153 for `anonymous`).
+///
+/// # Safety
+/// `n` is a `Name`.
+pub unsafe fn name_struct_hash(n: *mut lean_object) -> u64 {
+    lean_uint64_mix_hash(0, unsafe { name_hash(n) })
+}
+
+/// `MVarId` keys (`deriving BEq, Hashable` over its `Name`).
+pub const MVAR_ID: KeyOps = KeyOps {
+    hash: name_struct_hash,
+    eq: name_eq,
+};
+
+/// `FVarId` keys (same derived instances as [`MVAR_ID`]).
+pub const FVAR_ID: KeyOps = MVAR_ID;
+
+/// `LMVarId` (`LevelMVarId`) keys (same derived instances as [`MVAR_ID`]).
+pub const LMVAR_ID: KeyOps = MVAR_ID;
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn mvar_id_hash_of_anonymous() {
+        // Compiled `l_Lean_instHashableMVarId_hash`'s constant for `anonymous`.
+        assert_eq!(
+            unsafe { super::name_struct_hash(slean_rt::lean::lean_box(0)) },
+            8934034000889494153
+        );
+    }
+}

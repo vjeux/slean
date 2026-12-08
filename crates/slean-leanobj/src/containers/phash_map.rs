@@ -288,6 +288,42 @@ pub unsafe fn find(ops: &KeyOps, m: *mut lean_object, k: *mut lean_object) -> *m
     }
 }
 
+/// The key stored for `k` in the map rooted at `m` (all borrowed; the result not referenced), as
+/// `PersistentHashMap.findEntry?` and `findKeyD` find it: the set's representative of `k`.
+pub unsafe fn find_key(
+    ops: &KeyOps,
+    mut node: *mut lean_object,
+    k: *mut lean_object,
+) -> Option<*mut lean_object> {
+    unsafe {
+        let mut h = (ops.hash)(k) as usize;
+        loop {
+            if lean_obj_tag(node) != 0 {
+                let ks = lean_ctor_get(node, 0);
+                for i in 0..lean_array_size(ks) {
+                    let stored = lean_array_get_core(ks, i);
+                    if (ops.eq)(k, stored) {
+                        return Some(stored);
+                    }
+                }
+                return None;
+            }
+            let e = entry_at(lean_ctor_get(node, 0), h);
+            match lean_obj_tag(e) {
+                0 => {
+                    let stored = lean_ctor_get(e, 0);
+                    return (ops.eq)(k, stored).then_some(stored);
+                }
+                1 => {
+                    node = lean_ctor_get(e, 0);
+                    h >>= SHIFT;
+                }
+                _ => return None,
+            }
+        }
+    }
+}
+
 /// `PersistentHashMap.contains m k` (`m`, `k` borrowed).
 pub unsafe fn contains(ops: &KeyOps, m: *mut lean_object, k: *mut lean_object) -> bool {
     unsafe { find_core(ops, m, (ops.hash)(k) as usize, k).is_some() }
