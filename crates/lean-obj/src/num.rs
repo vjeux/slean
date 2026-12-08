@@ -206,3 +206,35 @@ impl std::fmt::Debug for Int {
         }
     }
 }
+
+impl std::fmt::Display for Nat {
+    /// Decimal digits (`Nat.repr`), big numbers included.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if let Some(n) = self.to_u64() {
+            return write!(f, "{n}");
+        }
+        // Base 10^18 limbs, least significant first.
+        let base = Nat::from_u64(1_000_000_000_000_000_000);
+        let mut limbs = Vec::new();
+        let mut n = self.clone();
+        while n.to_u64().is_none() {
+            limbs.push(n.modulo(&base).to_u64().unwrap_or_default());
+            n = n.div(&base);
+        }
+        write!(f, "{}", n.to_u64().unwrap_or_default())?;
+        for l in limbs.iter().rev() {
+            write!(f, "{l:018}")?;
+        }
+        Ok(())
+    }
+}
+
+impl std::fmt::Display for Int {
+    /// Decimal digits with a leading `-` for negatives (`Int.repr`).
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if self.cmp(&Int::from_i64(0)) == Ordering::Less {
+            write!(f, "-")?;
+        }
+        write!(f, "{}", self.nat_abs())
+    }
+}

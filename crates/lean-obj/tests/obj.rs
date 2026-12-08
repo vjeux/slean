@@ -111,3 +111,22 @@ fn ptr_maps_key_by_identity() {
     assert_eq!(m.get(&a), Some(&1));
     assert_eq!(m.get(&b), None);
 }
+
+#[test]
+fn numbers_print_in_decimal() {
+    use lean_obj::{Int, Nat};
+    assert_eq!(Nat::small(0).to_string(), "0");
+    assert_eq!(Nat::from_u64(u64::MAX).to_string(), "18446744073709551615");
+    let big = Nat::from_u64(u64::MAX).mul(&Nat::from_u64(u64::MAX));
+    assert_eq!(big.to_string(), "340282366920938463426481119284349108225");
+    let ten18 = Nat::from_u64(1_000_000_000_000_000_000);
+    assert_eq!(
+        ten18.mul(&ten18).to_string(),
+        "1000000000000000000000000000000000000"
+    );
+    assert_eq!(Int::from_i64(-42).to_string(), "-42");
+    assert_eq!(
+        Int::of_nat(&big).neg().to_string(),
+        "-340282366920938463426481119284349108225"
+    );
+}
