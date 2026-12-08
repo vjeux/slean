@@ -19,7 +19,13 @@ pub struct Entry {
 pub struct Env {
     entries: Vec<Entry>,
     map: FxHashMap<NameId, u32>,
+    /// The entry of each name below `dense.len()` (`u32::MAX`: none), indexed by name id:
+    /// a store's name ids are dense, so most lookups need no hashing.
+    dense: Vec<u32>,
 }
+
+/// The largest name id the dense index covers (larger and local ids use the map).
+const DENSE_NAMES: u32 = 1 << 26;
 
 impl Env {
     /// An empty environment.
@@ -40,6 +46,12 @@ impl Env {
     /// The constant named `n`, whatever its order.
     #[inline]
     pub fn get(&self, n: NameId) -> Option<&Entry> {
+        if let Some(&i) = self.dense.get(n.0 as usize) {
+            return (i != u32::MAX).then(|| &self.entries[i as usize]);
+        }
+        if n.0 < DENSE_NAMES {
+            return None;
+        }
         self.map.get(&n).map(|&i| &self.entries[i as usize])
     }
 
@@ -49,7 +61,14 @@ impl Env {
         if self.map.contains_key(&n) {
             return false;
         }
-        self.map.insert(n, self.entries.len() as u32);
+        let i = self.entries.len() as u32;
+        self.map.insert(n, i);
+        if n.0 < DENSE_NAMES {
+            if self.dense.len() <= n.0 as usize {
+                self.dense.resize(n.0 as usize + 1, u32::MAX);
+            }
+            self.dense[n.0 as usize] = i;
+        }
         self.entries.push(Entry { info, order });
         true
     }

@@ -243,6 +243,10 @@ pub(crate) struct Vk<'a> {
     memo: Vec<Memo>,
     /// The arguments of application values (`Tag::App`: `b` = start, `c` = count).
     spine: Vec<V>,
+    /// The big natural numbers of the session's values (`Tag::NatBig`: `a` indexes them),
+    /// hash-consed by value.
+    big_nats: Vec<num_bigint::BigUint>,
+    big_index: HashTable<u32>,
     /// Value ids with the high half of their hash.
     val_index: HashTable<(u32, u32)>,
     envs: Vec<EnvNode>,
@@ -371,6 +375,8 @@ impl<'a> Vk<'a> {
             vals: Vec::with_capacity(INITIAL_VALUES),
             memo: Vec::with_capacity(INITIAL_VALUES),
             spine: Vec::with_capacity(INITIAL_VALUES),
+            big_nats: Vec::new(),
+            big_index: HashTable::with_capacity(1 << 16),
             val_index: HashTable::with_capacity(INITIAL_VALUES),
             envs: Vec::with_capacity(INITIAL_VALUES / 2),
             frame_vals: Vec::with_capacity(INITIAL_VALUES),
@@ -450,6 +456,8 @@ impl<'a> Vk<'a> {
         self.vals.clear();
         self.memo.clear();
         self.spine.clear();
+        self.big_nats.clear();
+        self.big_index.clear();
         self.val_index.clear();
         self.envs.clear();
         self.frame_vals.clear();
@@ -642,8 +650,8 @@ impl<'a> Vk<'a> {
         if digits.len() <= 1 {
             return self.mk_nat_small(digits.next().unwrap_or(0));
         }
-        let id = self.st.intern_big_nat(v.clone());
-        self.intern(Node::new(Tag::NatBig, false, id.0, 0, 0, 0))
+        let id = self.intern_big(v, |v| v.clone());
+        self.intern(Node::new(Tag::NatBig, false, id, 0, 0, 0))
     }
 
     /// [`Vk::mk_nat`] of an owned number (no copy of a big one).
@@ -652,15 +660,60 @@ impl<'a> Vk<'a> {
         if digits.len() <= 1 {
             return self.mk_nat_small(digits.next().unwrap_or(0));
         }
-        if self.debug {
-            static MAX: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-            let bits = v.bits();
-            if bits > MAX.fetch_max(bits, std::sync::atomic::Ordering::Relaxed) {
-                eprintln!("big nat of {bits} bits");
+        let id = match self.find_big(&v) {
+            Some(i) => i,
+            None => self.push_big(v),
+        };
+        self.intern(Node::new(Tag::NatBig, false, id, 0, 0, 0))
+    }
+
+    /// The hash of a big number's digits.
+    fn big_hash(v: &num_bigint::BigUint) -> u64 {
+        const K: u64 = 0xf135_7aea_2e62_a9c5;
+        let mut x = 0x2545_f491_4f6c_dd1du64;
+        for d in v.iter_u64_digits() {
+            x = (x.rotate_left(26) ^ d).wrapping_mul(K);
+        }
+        x
+    }
+
+    /// The index of `v` in the session's big numbers, if it is there.
+    fn find_big(&self, v: &num_bigint::BigUint) -> Option<u32> {
+        let h = Self::big_hash(v);
+        let nats = &self.big_nats;
+        self.big_index.find(h, |&i| nats[i as usize] == *v).copied()
+    }
+
+    /// Adds `v` (not there yet) to the session's big numbers.
+    fn push_big(&mut self, v: num_bigint::BigUint) -> u32 {
+        let h = Self::big_hash(&v);
+        let i = self.big_nats.len() as u32;
+        self.big_nats.push(v);
+        let nats = &self.big_nats;
+        self.big_index
+            .insert_unique(h, i, |&j| Self::big_hash(&nats[j as usize]));
+        i
+    }
+
+    /// The index of `v` in the session's big numbers, added (made by `make`) if new.
+    fn intern_big(
+        &mut self,
+        v: &num_bigint::BigUint,
+        make: impl FnOnce(&num_bigint::BigUint) -> num_bigint::BigUint,
+    ) -> u32 {
+        match self.find_big(v) {
+            Some(i) => i,
+            None => {
+                let owned = make(v);
+                self.push_big(owned)
             }
         }
-        let id = self.st.intern_big_nat(v);
-        self.intern(Node::new(Tag::NatBig, false, id.0, 0, 0, 0))
+    }
+
+    /// The value of a `Tag::NatBig` value.
+    #[inline]
+    fn big(&self, i: u32) -> &num_bigint::BigUint {
+        &self.big_nats[i as usize]
     }
 
     fn mk_str(&mut self, s: StrId) -> V {
@@ -1276,7 +1329,7 @@ impl<'a> Vk<'a> {
         match n.tag {
             Tag::Sort => format!("Sort#{}", n.a),
             Tag::Nat => format!("{}", u64::from(n.a) | (u64::from(n.b) << 32)),
-            Tag::NatBig => format!("{}", self.st.nat(NatId(n.a))),
+            Tag::NatBig => format!("{}", self.big(n.a)),
             Tag::Str => format!("{:?}", self.st.str(StrId(n.a))),
             Tag::Pi | Tag::PiTyped => format!("(Π {} …)", self.pp(V(n.d), depth - 1)),
             Tag::Lam => "(fun …)".into(),

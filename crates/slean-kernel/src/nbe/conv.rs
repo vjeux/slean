@@ -621,7 +621,7 @@ impl Vk<'_> {
                 (x > 0).then(|| self.mk_nat_small(x - 1))
             }
             Tag::NatBig => {
-                let x = self.st.nat(NatId(n.a)).clone() - 1u32;
+                let x = self.big(n.a).clone() - 1u32;
                 Some(self.mk_nat(&x))
             }
             Tag::App if n.c == 1 && V(n.a) == self.w.nat_succ => Some(self.arg(v, 0)),

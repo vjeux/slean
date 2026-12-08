@@ -453,7 +453,7 @@ impl<'a> Vk<'a> {
         let n = self.node(v);
         match n.tag {
             Tag::Nat => Some(BigUint::from(u64::from(n.a) | (u64::from(n.b) << 32))),
-            Tag::NatBig => Some(self.st.nat(NatId(n.a)).clone()),
+            Tag::NatBig => Some(self.big(n.a).clone()),
             _ => None,
         }
     }
@@ -736,7 +736,7 @@ impl<'a> Vk<'a> {
     fn nat_ref(&self, v: V) -> std::borrow::Cow<'_, BigUint> {
         let n = self.node(v);
         match n.tag {
-            Tag::NatBig => std::borrow::Cow::Borrowed(self.st.nat(NatId(n.a))),
+            Tag::NatBig => std::borrow::Cow::Borrowed(self.big(n.a)),
             _ => std::borrow::Cow::Owned(self.nat_lit_ext_value(v)),
         }
     }

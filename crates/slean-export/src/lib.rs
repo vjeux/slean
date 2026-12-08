@@ -358,6 +358,8 @@ fn chunking(size: u64, threads: usize) -> (u64, usize) {
 /// Returns `None` when the file is anything else (or malformed), for the slow path to
 /// read or report it.
 fn read_fast(src: &dyn Source, size: u64, threads: usize) -> Option<Export> {
+    let times = std::env::var_os("SLEAN_READ_TIMES").is_some();
+    let t0 = std::time::Instant::now();
     let threads = threads.max(1);
     let (chunk_size, n_chunks) = chunking(size, threads);
     let store = Store::new();
@@ -406,6 +408,7 @@ fn read_fast(src: &dyn Source, size: u64, threads: usize) -> Option<Export> {
         return None;
     }
     // Names, levels and declarations, in file order.
+    let t1 = std::time::Instant::now();
     let mut load = Load::new(&store);
     load.dense_exprs = Some(n as u32);
     for c in chunks.iter_mut() {
@@ -418,6 +421,7 @@ fn read_fast(src: &dyn Source, size: u64, threads: usize) -> Option<Export> {
         load.line += c.lines;
     }
     // Translate the expressions' names, levels and literals.
+    let t2 = std::time::Instant::now();
     let ok = AtomicBool::new(true);
     let per = (n as u32).div_ceil(threads as u32).max(1);
     std::thread::scope(|s| {
@@ -435,8 +439,18 @@ fn read_fast(src: &dyn Source, size: u64, threads: usize) -> Option<Export> {
     if !ok.load(Ordering::Relaxed) {
         return None;
     }
+    let t3 = std::time::Instant::now();
     if store.bulk_finish_exprs(n as u32, threads).is_err() {
         return None;
+    }
+    if times {
+        eprintln!(
+            "read phases: parse {:.2?}, records {:.2?}, fix-up {:.2?}, store finish {:.2?}",
+            t1 - t0,
+            t2 - t1,
+            t3 - t2,
+            t3.elapsed()
+        );
     }
     let Load {
         decls, meta, line, ..
