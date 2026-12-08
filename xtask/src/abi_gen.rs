@@ -150,6 +150,44 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         return Ok(());
     }
+    if args.iter().any(|a| a == "--schedule") {
+        let search = vec![sysroot.join("lib").join("lean")];
+        let i = args.iter().position(|a| a == "--schedule").unwrap_or(0);
+        for m in &args[i + 1..] {
+            for s in lean_abi_gen::calls::init_schedule(&search, m)? {
+                match s {
+                    lean_abi_gen::calls::Step::Init(e) => println!(
+                        "init {}{} {}",
+                        if e.meta { "[meta] " } else { "" },
+                        e.decl,
+                        e.init_fn.map(|f| format!("<- {f}")).unwrap_or_default()
+                    ),
+                    lean_abi_gen::calls::Step::Constant { name, meta } => {
+                        println!("const {}{name}", if meta { "[meta] " } else { "" })
+                    }
+                }
+            }
+        }
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--print-ir") {
+        let search = vec![sysroot.join("lib").join("lean")];
+        let i = args.iter().position(|a| a == "--print-ir").unwrap_or(0);
+        let module = args.get(i + 1).ok_or("--print-ir <Module> <Decl>...")?;
+        let ir = lean_abi_gen::calls::module_ir(&search, module)?;
+        for name in &args[i + 2..] {
+            match ir.decls.iter().find(|d| &d.name().to_string() == name) {
+                Some(slean_ir::types::Decl::Fdecl { params, body, .. }) => {
+                    let mut s = String::new();
+                    slean_ir::format::write_body(&mut s, body, 2);
+                    println!("{name} ({} params):\n{s}", params.len());
+                }
+                Some(_) => println!("{name}: extern"),
+                None => println!("{name}: not in {module}'s IR"),
+            }
+        }
+        return Ok(());
+    }
     if args.iter().any(|a| a == "--sig") {
         let search = vec![sysroot.join("lib").join("lean")];
         let tdb = TypeDb::load(&search[0])?;
@@ -510,18 +548,29 @@ fn scan_symbols(args: &[String], sysroot: &std::path::Path) -> Result<(), String
 /// The calls a C module initializer makes for its init declarations, in order: the `res = f();`
 /// lines of function `fname` in `text` (Lean's generated C), without the imports' initializers
 /// (`res = <init>(builtin);`). `None` when `text` has no such function.
-fn c_init_calls<'a>(text: &'a str, fname: &str) -> Option<Vec<&'a str>> {
+fn c_init_calls(text: &str, fname: &str) -> Option<Vec<String>> {
     let header = format!("LEAN_EXPORT lean_object* {fname}(uint8_t builtin) {{");
     let start = text.find(&header)?;
     let body = &text[start..];
     let body = &body[..body.find("\n}\n").unwrap_or(body.len())];
-    Some(
-        body.lines()
-            .filter_map(|l| l.trim_start().strip_prefix("res = "))
-            .filter(|r| !r.ends_with("(builtin);"))
-            .filter_map(|r| r.split_once('(').map(|(f, _)| f))
-            .collect(),
-    )
+    let mut out = Vec::new();
+    for l in body.lines().map(str::trim_start) {
+        if let Some(r) = l.strip_prefix("res = ") {
+            // An init entry's call (not an import's initializer, which takes `builtin`).
+            if !r.ends_with("(builtin);")
+                && let Some((f, _)) = r.split_once('(')
+            {
+                out.push(f.to_string());
+            }
+        } else if let Some((g, rest)) = l.split_once(" = _init_")
+            && rest.ends_with("();")
+            && !g.contains(' ')
+        {
+            // An eager constant: `l_X = _init_l_X();`, marked `=`.
+            out.push(format!("={g}"));
+        }
+    }
+    Some(out)
 }
 
 /// `--check-init-order`: [`lean_abi_gen::calls::init_order`] against Lean's generated C.
@@ -540,9 +589,10 @@ fn check_init_order(args: &[String], sysroot: &std::path::Path) -> Result<(), St
         .to_vec();
     let env = slean_ir::fileenv::FileEnv::open_modules(&roots, &search)?;
     let (mut modules, mut entries, mut bad, mut no_c) = (0, 0, 0, 0);
+    let (mut set_diffs, mut constants, mut reordered) = (0, 0, 0);
     for m in env.module_infos() {
         let module = m.name.to_string();
-        let order = match lean_abi_gen::calls::init_order(&search, &module) {
+        let order = match lean_abi_gen::calls::init_schedule(&search, &module) {
             Ok(o) => o,
             Err(e) => {
                 println!("{module}: {e}");
@@ -563,11 +613,15 @@ fn check_init_order(args: &[String], sysroot: &std::path::Path) -> Result<(), St
         let comptime = module_init_fn_name(&m.name, None, IrPhases::Comptime);
         let all = module_init_fn_name(&m.name, None, IrPhases::All);
         let c_name = |f: &Name| env.export_name(f).unwrap_or_else(|| env.symbol_stem(f));
-        let expect = |keep: &dyn Fn(&lean_abi_gen::calls::InitEntry) -> bool| -> Vec<String> {
+        use lean_abi_gen::calls::Step;
+        let expect = |keep: &dyn Fn(&Step) -> bool| -> Vec<String> {
             order
                 .iter()
-                .filter(|e| keep(e))
-                .map(|e| c_name(e.init_fn.as_ref().unwrap_or(&e.decl)))
+                .filter(|s| keep(s))
+                .map(|s| match s {
+                    Step::Init(e) => c_name(e.init_fn.as_ref().unwrap_or(&e.decl)),
+                    Step::Constant { name, .. } => format!("={}", c_name(name)),
+                })
                 .collect()
         };
         // `emitInitFn`: a module-system module's runtime initializer runs its non-`meta`
@@ -575,11 +629,14 @@ fn check_init_order(args: &[String], sysroot: &std::path::Path) -> Result<(), St
         // `IO Unit` action); another module's single initializer runs all of them.
         let phases = match c_init_calls(&text, &runtime) {
             Some(calls) => vec![
-                ("runtime", calls, expect(&|e| !e.meta)),
+                ("runtime", calls, expect(&|s| !s.meta())),
                 (
                     "comptime",
                     c_init_calls(&text, &comptime).unwrap_or_default(),
-                    expect(&|e| e.meta && (!e.builtin || e.init_fn.is_some())),
+                    expect(&|s| match s {
+                        Step::Init(e) => e.meta && (!e.builtin || e.init_fn.is_some()),
+                        Step::Constant { meta, .. } => *meta,
+                    }),
                 ),
             ],
             None => match c_init_calls(&text, &all) {
@@ -595,24 +652,45 @@ fn check_init_order(args: &[String], sysroot: &std::path::Path) -> Result<(), St
         let mut differs = false;
         for (phase, calls, expected) in phases {
             entries += expected.len();
-            if expected
-                .iter()
-                .map(String::as_str)
-                .ne(calls.iter().copied())
-            {
-                differs = true;
-                let k = expected
-                    .iter()
-                    .zip(&calls)
-                    .position(|(a, b)| a != b)
-                    .unwrap_or(expected.len().min(calls.len()));
-                println!(
-                    "{module} ({phase}): {} entries, the C initializer makes {} calls; first difference at {k}: {:?} vs {:?}",
-                    expected.len(),
-                    calls.len(),
-                    expected.get(k),
-                    calls.get(k)
-                );
+            constants += calls.iter().filter(|c| c.starts_with('=')).count();
+            if expected != calls {
+                let mine: std::collections::BTreeSet<&String> =
+                    expected.iter().filter(|c| c.starts_with('=')).collect();
+                let theirs: std::collections::BTreeSet<&String> =
+                    calls.iter().filter(|c| c.starts_with('=')).collect();
+                let inits = |v: &[String]| -> Vec<String> {
+                    v.iter().filter(|c| !c.starts_with('=')).cloned().collect()
+                };
+                if mine != theirs {
+                    differs = true;
+                    set_diffs += 1;
+                    let extra: Vec<_> = mine.difference(&theirs).take(3).collect();
+                    let missing: Vec<_> = theirs.difference(&mine).take(3).collect();
+                    println!(
+                        "{module} ({phase}): constants differ: {} extra {extra:?}, {} missing {missing:?}",
+                        mine.difference(&theirs).count(),
+                        theirs.difference(&mine).count()
+                    );
+                } else if inits(&expected) != inits(&calls) {
+                    differs = true;
+                    println!("{module} ({phase}): the init entries' order differs");
+                } else {
+                    // The same steps, init entries in the same order: only independent steps
+                    // (constants a step does not read) are ordered differently.
+                    reordered += 1;
+                    if args.iter().any(|a| a == "--verbose") {
+                        let k = expected
+                            .iter()
+                            .zip(&calls)
+                            .position(|(a, b)| a != b)
+                            .unwrap_or(0);
+                        println!(
+                            "{module} ({phase}): independent steps reordered, first at {k}: {:?} vs {:?}",
+                            expected.get(k),
+                            calls.get(k)
+                        );
+                    }
+                }
             }
         }
         if differs {
@@ -620,7 +698,7 @@ fn check_init_order(args: &[String], sysroot: &std::path::Path) -> Result<(), St
         }
     }
     println!(
-        "init order: {modules} modules with C checked ({entries} entries), {bad} differ or fail, {no_c} without a C file"
+        "init schedule: {modules} modules with C checked ({entries} steps, {constants} eager constants in C); {bad} differ (init entries out of order or other constants; {set_diffs} phases with different constant sets); {reordered} phases order independent steps differently; {no_c} without a C file"
     );
     if bad > 0 {
         return Err(format!("{bad} modules differ"));

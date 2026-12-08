@@ -305,6 +305,300 @@ pub fn init_order(search_path: &[PathBuf], module: &str) -> Result<Vec<InitEntry
     Ok(out)
 }
 
+/// A step of a module's initializer (`emitInitFn` in `LCNF/EmitC.lean`).
+#[derive(Clone, Debug)]
+pub enum Step {
+    /// An init entry (`[builtin_init]`, `[init]`).
+    Init(InitEntry),
+    /// A nullary declaration the initializer computes (`l_X = _init_l_X()`): neither a closed
+    /// term (computed on first use) nor simple ground (static data) nor an init entry's global.
+    Constant { name: Name, meta: bool },
+}
+
+impl Step {
+    /// Whether a module-system module runs this step in its comptime initializer.
+    pub fn meta(&self) -> bool {
+        match self {
+            Step::Init(e) => e.meta,
+            Step::Constant { meta, .. } => *meta,
+        }
+    }
+}
+
+/// The steps of `module`'s initializers after its imports: its init entries ([`init_order`]) and
+/// the constants they compute, in Lean's order (`declOrderExt`, the compile order, which follows
+/// the source: steps are merged by source position, `Lean.declRangeExt`, a declaration without a
+/// range taking the position of the step before it).
+pub fn init_schedule(search_path: &[PathBuf], module: &str) -> Result<Vec<Step>, String> {
+    let entries = init_order(search_path, module)?;
+    let ir = module_ir(search_path, module)?;
+    let name = Name::from_dotted(module);
+    let olean = find_module_file(search_path, &name, "olean")
+        .ok_or_else(|| format!("module {module} not found"))?;
+    let img = Image::open_module(&olean).map_err(|e| format!("{}: {e}", olean.display()))?;
+    let md = ModuleData::read(&img, img.root()).map_err(|e| e.to_string())?;
+    let pos = decl_positions(&img, &md)?;
+    let mut d = Decoder::new();
+    let mut metas = FxHashSet::default();
+    for e in olean_entries(&img, &md, "Lean.metaExt")? {
+        metas.insert(d.name(e).map_err(|e| e.to_string())?);
+    }
+    let globals: FxHashSet<&Name> = entries.iter().map(|e| &e.decl).collect();
+    let ground = ground::simple_ground(&ir.decls);
+    // A closed term is `<decl>._closed_<n>`: its last component, after removing macro scopes that
+    // end the name (`f._closed_1._@.M._hyg.3`; a specialization's name can carry another
+    // declaration's macro scopes in its middle). A boxed constant of a closed term,
+    // `<decl>._closed_<n>._boxed_const_<m>`, is computed eagerly.
+    let closed = |n: &Name| {
+        let comps = n.comps();
+        let scoped_suffix = matches!(comps.last(), Some(slean_ir::name::Comp::Num(_)))
+            && comps
+                .iter()
+                .any(|c| matches!(c, slean_ir::name::Comp::Str(s) if &**s == "_hyg"));
+        let end = if scoped_suffix {
+            comps
+                .iter()
+                .rposition(|c| matches!(c, slean_ir::name::Comp::Str(s) if &**s == "_@"))
+                .unwrap_or(comps.len())
+        } else {
+            comps.len()
+        };
+        comps[..end]
+            .iter()
+            .filter_map(|c| match c {
+                slean_ir::name::Comp::Str(s) => Some(s.starts_with("_closed")),
+                slean_ir::name::Comp::Num(_) => None,
+            })
+            .next_back()
+            .unwrap_or(false)
+    };
+    let constants: Vec<&Name> = ir
+        .decls
+        .iter()
+        .filter_map(|d| match d {
+            Decl::Fdecl { name, params, .. } if params.is_empty() => Some(name),
+            _ => None,
+        })
+        .filter(|n| !closed(n) && !ground.contains(*n) && !globals.contains(*n))
+        .collect();
+    // Merge by position: a declaration's own range, else its init function's, else the nearest
+    // enclosing name's (an auxiliary `X._autoParam` sits at `X`), each also under its public name
+    // (`_private.<M>.0.X` is ranged as `X`).
+    let public = |n: &Name| -> Option<Name> {
+        let cs = n.comps();
+        if !matches!(cs.first(), Some(slean_ir::name::Comp::Str(s)) if &**s == "_private") {
+            return None;
+        }
+        let z = cs
+            .iter()
+            .position(|c| matches!(c, slean_ir::name::Comp::Num(_)))?;
+        let mut q = Name::anonymous();
+        for c in &cs[z + 1..] {
+            q = match c {
+                slean_ir::name::Comp::Str(s) => q.str(s),
+                slean_ir::name::Comp::Num(k) => q.num(*k),
+            };
+        }
+        Some(q)
+    };
+    let at = |n: &Name| -> Option<Position> {
+        pos.get(n)
+            .copied()
+            .or_else(|| public(n).and_then(|q| pos.get(&q).copied()))
+    };
+    let key_of = |n: &Name, f: Option<&Name>| -> Option<Position> {
+        if let Some(p) = at(n).or_else(|| f.and_then(at)) {
+            return Some(p);
+        }
+        let comps = n.comps();
+        (1..comps.len()).rev().find_map(|k| {
+            let mut p = Name::anonymous();
+            for c in &comps[..k] {
+                p = match c {
+                    slean_ir::name::Comp::Str(s) => p.str(s),
+                    slean_ir::name::Comp::Num(i) => p.num(*i),
+                };
+            }
+            at(&p)
+        })
+    };
+    let mut keyed: Vec<(Option<Position>, usize, Step)> = Vec::new();
+    for (i, e) in entries.into_iter().enumerate() {
+        keyed.push((key_of(&e.decl, e.init_fn.as_ref()), i, Step::Init(e)));
+    }
+    let base = keyed.len();
+    for (i, n) in constants.into_iter().enumerate() {
+        keyed.push((
+            key_of(n, None),
+            base + i,
+            Step::Constant {
+                name: n.clone(),
+                meta: metas.contains(n),
+            },
+        ));
+    }
+    // Init entries keep their (exact) order: each takes at least the key of the one before it
+    // (the start of the file for the first ones without a position), and the constants go to
+    // their positions among them.
+    let mut last: Position = (0, 0);
+    for k in keyed.iter_mut().take(base) {
+        let p = k.0.unwrap_or(last).max(last);
+        k.0 = Some(p);
+        last = p;
+    }
+    keyed.sort_by(|a, b| match (a.0, b.0) {
+        (Some(x), Some(y)) => x.cmp(&y).then_with(|| tie(&a.2, &b.2, a.1, b.1)),
+        (None, None) => a.1.cmp(&b.1),
+        (None, Some(_)) => std::cmp::Ordering::Greater,
+        (Some(_), None) => std::cmp::Ordering::Less,
+    });
+    let mut steps: Vec<Step> = keyed.into_iter().map(|(_, _, s)| s).collect();
+    order_by_dependencies(&mut steps, &ir.decls);
+    Ok(steps)
+}
+
+/// The order of two steps at the same source position: init entries in their own order; a
+/// constant before the constants whose names extend its name's prefix... more precisely, a
+/// declaration's children (`X.default`) before it (Lean compiles them first), and siblings in
+/// natural order (`X._boxed_const_2` before `X._boxed_const_10`: aux declarations are numbered as
+/// they are made).
+fn tie(a: &Step, b: &Step, ia: usize, ib: usize) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    let (Step::Constant { name: x, .. }, Step::Constant { name: y, .. }) = (a, b) else {
+        return ia.cmp(&ib);
+    };
+    let (xs, ys) = (x.comps(), y.comps());
+    let common = xs.iter().zip(ys).take_while(|(p, q)| p == q).count();
+    match (xs.len() == common, ys.len() == common) {
+        // `x` is a prefix of `y`: `y` is its child, first.
+        (true, false) => Ordering::Greater,
+        (false, true) => Ordering::Less,
+        _ => match (xs.get(common), ys.get(common)) {
+            (Some(p), Some(q)) => {
+                let s = |c: &slean_ir::name::Comp| match c {
+                    slean_ir::name::Comp::Str(s) => s.to_string(),
+                    slean_ir::name::Comp::Num(n) => n.to_string(),
+                };
+                natural(&s(p), &s(q)).then(ia.cmp(&ib))
+            }
+            _ => ia.cmp(&ib),
+        },
+    }
+}
+
+/// Compares strings with their digit runs as numbers (`_auto_2` < `_auto_10`).
+fn natural(a: &str, b: &str) -> std::cmp::Ordering {
+    let split = |s: &str| -> Vec<(String, u64)> {
+        let mut out = Vec::new();
+        let mut text = String::new();
+        let mut num: Option<u64> = None;
+        for c in s.chars() {
+            if let Some(d) = c.to_digit(10) {
+                num = Some(num.unwrap_or(0).saturating_mul(10).saturating_add(d as u64));
+            } else {
+                if let Some(n) = num.take() {
+                    out.push((std::mem::take(&mut text), n));
+                }
+                text.push(c);
+            }
+        }
+        out.push((text, num.unwrap_or(0)));
+        out
+    };
+    split(a).cmp(&split(b))
+}
+
+/// Moves each step after the steps it depends on: the constants its code references, directly or
+/// through declarations that are not steps (closed terms, computed on first use). Lean compiles a
+/// declaration after those it references, so its initializer runs them first.
+fn order_by_dependencies(steps: &mut Vec<Step>, decls: &[Decl]) {
+    use slean_ir::types::{Expr as IrExpr, Instr as IrInstr, Terminal as IrTerminal};
+    fn refs(b: &FnBody, out: &mut Vec<Name>) {
+        for i in &b.instrs {
+            match i {
+                IrInstr::Vdecl(_, _, IrExpr::Fap(f, _) | IrExpr::Pap(f, _)) => out.push(f.clone()),
+                IrInstr::Jdecl(_, _, v) => refs(v, out),
+                _ => {}
+            }
+        }
+        if let IrTerminal::Case { alts, .. } = &b.term {
+            for a in alts {
+                refs(a.body(), out);
+            }
+        }
+    }
+    let bodies: FxHashMap<&Name, &FnBody> = decls
+        .iter()
+        .filter_map(|d| match d {
+            Decl::Fdecl { name, body, .. } => Some((name, body)),
+            _ => None,
+        })
+        .collect();
+    let step_name = |s: &Step| -> Name {
+        match s {
+            Step::Init(e) => e.init_fn.clone().unwrap_or_else(|| e.decl.clone()),
+            Step::Constant { name, .. } => name.clone(),
+        }
+    };
+    let is_step: FxHashMap<Name, usize> = steps
+        .iter()
+        .enumerate()
+        .map(|(i, s)| (step_name(s), i))
+        .collect();
+    // The constants each step depends on, through declarations that are not steps. Init entries
+    // are never moved: their order is exact.
+    let deps: Vec<Vec<Name>> = steps
+        .iter()
+        .map(|s| {
+            let mut out = Vec::new();
+            let mut seen = FxHashSet::default();
+            let mut todo = vec![step_name(s)];
+            let me = step_name(s);
+            while let Some(n) = todo.pop() {
+                let Some(b) = bodies.get(&n) else { continue };
+                let mut rs = Vec::new();
+                refs(b, &mut rs);
+                for r in rs {
+                    if !seen.insert(r.clone()) || r == me {
+                        continue;
+                    }
+                    match is_step.get(&r).map(|&j| &steps[j]) {
+                        Some(Step::Constant { .. }) => out.push(r),
+                        Some(Step::Init(_)) => {}
+                        None => todo.push(r),
+                    }
+                }
+            }
+            out
+        })
+        .collect();
+    // A depth-first walk in the current order, emitting each step's dependencies first.
+    let mut done = FxHashSet::default();
+    let mut out = Vec::with_capacity(steps.len());
+    fn visit(
+        i: usize,
+        deps: &[Vec<Name>],
+        is_step: &FxHashMap<Name, usize>,
+        done: &mut FxHashSet<usize>,
+        out: &mut Vec<usize>,
+    ) {
+        if !done.insert(i) {
+            return;
+        }
+        for d in &deps[i] {
+            if let Some(&j) = is_step.get(d) {
+                visit(j, deps, is_step, done, out);
+            }
+        }
+        out.push(i);
+    }
+    for i in 0..steps.len() {
+        visit(i, &deps, &is_step, &mut done, &mut out);
+    }
+    let mut old: Vec<Option<Step>> = std::mem::take(steps).into_iter().map(Some).collect();
+    *steps = out.into_iter().filter_map(|i| old[i].take()).collect();
+}
+
 /// The modules of `roots`' import closure on `search_path` (each root a module whose `.olean` is
 /// on it), their IR read, and every cross-module symbol reference resolved.
 pub fn scan_symbols(roots: &[String], search_path: &[PathBuf]) -> Result<Inventory, String> {
@@ -915,6 +1209,7 @@ impl LayoutInventory {
 // ---------------------------------------------------------------------------------------------
 // Signature shapes, for the skeleton generator.
 
+pub mod ground;
 pub mod sig;
 pub mod skeleton;
 
