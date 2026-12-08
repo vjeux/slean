@@ -20,6 +20,7 @@
 pub mod abi;
 pub mod abstract_;
 pub mod compiled;
+pub mod containers;
 pub mod crosscheck;
 pub mod crosscheck_m;
 pub mod expr;

@@ -11,8 +11,6 @@ pub mod arith;
 pub mod cast_like;
 pub mod check_result;
 mod entry;
-mod std_array;
-mod std_hash;
 pub mod synth_instance;
 mod util;
 pub mod var_rename;

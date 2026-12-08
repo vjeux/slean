@@ -7,27 +7,9 @@
 //! `AssocList` is `nil` (`box 0`) or `cons key value tail` (constructor 1, three fields). A new key
 //! is consed at the head of its bucket; the bucket count is a power of two.
 
+use super::KeyOps;
+use crate::compiled::{build, take};
 use slean_rt::lean::*;
-
-/// How a specialization hashes and compares its keys (`Hashable`, `BEq`).
-pub struct KeyOps {
-    pub hash: unsafe fn(*mut lean_object) -> u64,
-    pub eq: unsafe fn(*mut lean_object, *mut lean_object) -> bool,
-}
-
-unsafe fn nat_hash(k: *mut lean_object) -> u64 {
-    unsafe { lean_uint64_of_nat(k) }
-}
-
-unsafe fn nat_eq(a: *mut lean_object, b: *mut lean_object) -> bool {
-    unsafe { lean_nat_dec_eq(a, b) != 0 }
-}
-
-/// `Nat` keys: `hash n = UInt64.ofNat n`, `==` is `Nat.decEq`.
-pub const NAT: KeyOps = KeyOps {
-    hash: nat_hash,
-    eq: nat_eq,
-};
 
 /// `mkIdx`: the bucket of `hash` (`scrambleHash`, then the low bits) in `buckets`.
 unsafe fn mk_idx(hash: u64, buckets: *mut lean_object) -> usize {
@@ -50,66 +32,6 @@ pub unsafe fn contains(ops: &KeyOps, k: *mut lean_object, mut l: *mut lean_objec
     }
 }
 
-/// A constructor cell to reuse (`reset`): `Some(o)` when `o` is exclusive; otherwise its fields
-/// get new references and `o` is released.
-pub(crate) unsafe fn reset(o: *mut lean_object, nfields: u32) -> Option<*mut lean_object> {
-    unsafe {
-        if lean_is_exclusive(o) {
-            Some(o)
-        } else {
-            for i in 0..nfields {
-                lean_inc(lean_ctor_get(o, i));
-            }
-            lean_dec(o);
-            None
-        }
-    }
-}
-
-/// `reuse`: `cell` (retagged `tag`) with its fields set to `fields`, or a new constructor `tag`.
-pub(crate) unsafe fn reuse(
-    cell: Option<*mut lean_object>,
-    tag: u32,
-    fields: &[*mut lean_object],
-) -> *mut lean_object {
-    unsafe {
-        let o = match cell {
-            Some(o) => {
-                lean_ctor_set_tag(o, tag as u8);
-                o
-            }
-            None => lean_alloc_ctor(tag, fields.len() as u32, 0),
-        };
-        for (i, &f) in fields.iter().enumerate() {
-            lean_ctor_set(o, i as u32, f);
-        }
-        o
-    }
-}
-
-/// `reset` after the fields were read with new references: an exclusive `o` is kept for reuse
-/// and its own references to the fields are released; otherwise `o` is released.
-pub(crate) unsafe fn reset_taken(o: *mut lean_object, nfields: u32) -> Option<*mut lean_object> {
-    unsafe {
-        if lean_is_exclusive(o) {
-            for i in (0..nfields).rev() {
-                lean_dec(lean_ctor_get(o, i));
-            }
-            Some(o)
-        } else {
-            lean_dec(o);
-            None
-        }
-    }
-}
-
-/// Frees a cell kept by [`reset`] that is not reused (`lean_del_object`).
-pub(crate) unsafe fn del(cell: Option<*mut lean_object>) {
-    if let Some(c) = cell {
-        unsafe { lean_del_object(c) };
-    }
-}
-
 /// `expand.go`'s fold: moves each cell of `node` (owned) to the head of its bucket in `target`.
 unsafe fn reinsert_all(
     ops: &KeyOps,
@@ -121,7 +43,7 @@ unsafe fn reinsert_all(
             let key = lean_ctor_get(node, 0);
             let value = lean_ctor_get(node, 1);
             let tail = lean_ctor_get(node, 2);
-            let cell = reset(node, 3);
+            let cell = take::<3>(node).0;
             let idx = mk_idx((ops.hash)(key), target);
             let b = lean_array_uget(target, idx);
             let cell = match cell {
@@ -129,7 +51,7 @@ unsafe fn reinsert_all(
                     lean_ctor_set(c, 2, b);
                     c
                 }
-                None => reuse(None, 1, &[key, value, b]),
+                None => build(None, 1, &[key, value, b]),
             };
             target = lean_array_uset(target, idx, cell);
             node = tail;
@@ -211,7 +133,7 @@ pub unsafe fn insert_if_new(
         lean_ctor_set(cons, 2, bkt);
         let buckets = lean_array_uset(buckets, idx, cons);
         let buckets = expand_if_necessary(ops, size2, buckets);
-        reuse(cell, 0, &[size2, buckets])
+        build(cell, 0, &[size2, buckets])
     }
 }
 
@@ -231,7 +153,7 @@ unsafe fn replace(
         let key = lean_ctor_get(l, 0);
         let value = lean_ctor_get(l, 1);
         let tail = lean_ctor_get(l, 2);
-        let cell = reset(l, 3);
+        let cell = take::<3>(l).0;
         if !(ops.eq)(key, k) {
             let tail = replace(ops, k, v, tail);
             match cell {
@@ -239,12 +161,12 @@ unsafe fn replace(
                     lean_ctor_set(c, 2, tail);
                     c
                 }
-                None => reuse(None, 1, &[key, value, tail]),
+                None => build(None, 1, &[key, value, tail]),
             }
         } else {
             lean_dec(value);
             lean_dec(key);
-            reuse(cell, 1, &[k, v, tail])
+            build(cell, 1, &[k, v, tail])
         }
     }
 }
@@ -259,7 +181,7 @@ pub unsafe fn insert(
     unsafe {
         let size = lean_ctor_get(m, 0);
         let buckets = lean_ctor_get(m, 1);
-        let cell = reset(m, 2);
+        let cell = take::<2>(m).0;
         let idx = mk_idx((ops.hash)(k), buckets);
         let bkt = lean_array_uget_borrowed(buckets, idx);
         if !contains(ops, k, bkt) {
@@ -272,7 +194,7 @@ pub unsafe fn insert(
             lean_ctor_set(cons, 2, bkt);
             let buckets = lean_array_uset(buckets, idx, cons);
             let buckets = expand_if_necessary(ops, size2, buckets);
-            reuse(cell, 0, &[size2, buckets])
+            build(cell, 0, &[size2, buckets])
         } else {
             lean_inc(bkt);
             let buckets = lean_array_uset(buckets, idx, lean_box(0));
@@ -283,7 +205,7 @@ pub unsafe fn insert(
                     lean_ctor_set(c, 1, buckets);
                     c
                 }
-                None => reuse(None, 0, &[size, buckets]),
+                None => build(None, 0, &[size, buckets]),
             }
         }
     }

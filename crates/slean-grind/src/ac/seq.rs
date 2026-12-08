@@ -12,8 +12,8 @@
 //! only for a result with the same number of fields, possibly retagged.
 
 use crate::entry::{boxed_obj, boxed_u8};
-use crate::std_hash::{del, reset, reset_taken, reuse};
 use slean_leanobj::compiled::O;
+use slean_leanobj::compiled::{build, free, take, take_some};
 use slean_leanobj::statics::{StaticClosure, SyncPtr};
 use slean_rt::lean::*;
 use std::ffi::c_void;
@@ -89,8 +89,8 @@ unsafe fn reverse_go(mut s: *mut lean_object, mut acc: *mut lean_object) -> *mut
                 return alloc2(CONS, x, acc);
             }
             let tail = field(s, 1);
-            let cell = reset(s, 2);
-            acc = reuse(cell, CONS, &[x, acc]);
+            let cell = take::<2>(s).0;
+            acc = build(cell, CONS, &[x, acc]);
             s = tail;
         }
     }
@@ -179,16 +179,16 @@ unsafe fn starts_with(mut s1: *mut lean_object, mut s2: *mut lean_object) -> *mu
                     lean_dec(x);
                     return lean_box(usize::from(eq));
                 }
-                let cell = reset(s2, 1);
+                let cell = take::<1>(s2).0;
                 let eq = nat_eq(x, field(s1, 0));
                 lean_dec(x);
                 if !eq {
-                    del(cell);
+                    free(cell);
                     return lean_box(0);
                 }
                 let s = field(s1, 1);
                 lean_inc_ref(s);
-                return reuse(cell, 2, &[s]);
+                return build(cell, 2, &[s]);
             }
             if tag(s1) == VAR {
                 lean_dec_ref(s2);
@@ -235,21 +235,21 @@ unsafe fn subseq_go(
             lean_inc_ref(tail);
             lean_inc_ref(s1);
             let r = starts_with(s2, s1);
-            let cell = reset_taken(s2, 2);
+            let cell = take_some(s2, [false; 2]).0;
             match tag(r) {
                 0 => {
-                    acc = reuse(cell, CONS, &[x, acc]);
+                    acc = build(cell, CONS, &[x, acc]);
                     s2 = tail;
                 }
                 1 => {
-                    del(cell);
+                    free(cell);
                     lean_dec_ref(tail);
                     lean_dec(x);
                     lean_dec_ref(s1);
                     return alloc1(3, reverse(acc));
                 }
                 _ => {
-                    del(cell);
+                    free(cell);
                     lean_dec_ref(tail);
                     lean_dec(x);
                     lean_dec_ref(s1);
@@ -292,8 +292,8 @@ unsafe fn subseq(s1: *mut lean_object, s2: *mut lean_object) -> *mut lean_object
                 lean_dec(x);
                 lean_dec_ref(s1);
                 let s = field(r, 0);
-                let cell = reset(r, 1);
-                reuse(cell, 2, &[s])
+                let cell = take::<1>(r).0;
+                build(cell, 2, &[s])
             }
         }
     }
@@ -310,7 +310,7 @@ unsafe fn subset_go(
             if tag(s1) == VAR {
                 let x = field(s1, 0);
                 if tag(s2) == VAR {
-                    let cell = reset(s1, 1);
+                    let cell = take::<1>(s1).0;
                     let y = field(s2, 0);
                     lean_inc(y);
                     lean_dec_ref(s2);
@@ -318,33 +318,33 @@ unsafe fn subset_go(
                     lean_dec(y);
                     lean_dec(x);
                     if !eq {
-                        del(cell);
+                        free(cell);
                         lean_dec_ref(acc);
                         return lean_box(0);
                     }
-                    return reuse(cell, 2, &[reverse(acc)]);
+                    return build(cell, 2, &[reverse(acc)]);
                 }
                 let y = field(s2, 0);
                 let tail2 = field(s2, 1);
-                let cell2 = reset(s2, 2);
+                let cell2 = take::<2>(s2).0;
                 if !nat_eq(x, y) {
                     if !nat_lt(x, y) {
-                        acc = reuse(cell2, CONS, &[y, acc]);
+                        acc = build(cell2, CONS, &[y, acc]);
                         s2 = tail2;
                         continue;
                     }
-                    del(cell2);
+                    free(cell2);
                     lean_dec_ref(tail2);
                     lean_dec(y);
                     lean_dec_ref(s1);
                     lean_dec_ref(acc);
                     return lean_box(0);
                 }
-                del(cell2);
+                free(cell2);
                 lean_dec(y);
-                let cell1 = reset_taken(s1, 1);
+                let cell1 = take_some(s1, [false; 1]).0;
                 let s = l_Lean_Grind_AC_Seq_concat(reverse(acc), tail2);
-                return reuse(cell1, 2, &[s]);
+                return build(cell1, 2, &[s]);
             }
             if tag(s2) == VAR {
                 lean_dec_ref(s2);
@@ -356,14 +356,14 @@ unsafe fn subset_go(
             let tail1 = field(s1, 1);
             let y = field(s2, 0);
             let tail2 = field(s2, 1);
-            let cell2 = reset(s2, 2);
+            let cell2 = take::<2>(s2).0;
             if !nat_eq(x, y) {
                 if !nat_lt(x, y) {
-                    acc = reuse(cell2, CONS, &[y, acc]);
+                    acc = build(cell2, CONS, &[y, acc]);
                     s2 = tail2;
                     continue;
                 }
-                del(cell2);
+                free(cell2);
                 lean_dec_ref(tail2);
                 lean_dec(y);
                 lean_dec_ref(s1);
@@ -371,7 +371,7 @@ unsafe fn subset_go(
                 return lean_box(0);
             }
             lean_inc_ref(tail1);
-            del(cell2);
+            free(cell2);
             lean_dec(y);
             lean_dec_ref(s1);
             s1 = tail1;
@@ -412,8 +412,8 @@ unsafe fn subset(mut s1: *mut lean_object, mut s2: *mut lean_object) -> *mut lea
                     return lean_box(0);
                 }
                 lean_dec(y);
-                let cell = reset_taken(s1, 1);
-                return reuse(cell, 2, &[tail2]);
+                let cell = take_some(s1, [false; 1]).0;
+                return build(cell, 2, &[tail2]);
             }
             if tag(s2) == VAR {
                 lean_dec_ref(s2);
@@ -538,8 +538,8 @@ unsafe fn to_seq_go(mut xs: *mut lean_object, mut acc: *mut lean_object) -> *mut
             }
             let head = field(xs, 0);
             let tail = field(xs, 1);
-            let cell = reset(xs, 2);
-            acc = reuse(cell, CONS, &[head, acc]);
+            let cell = take::<2>(xs).0;
+            acc = build(cell, CONS, &[head, acc]);
             xs = tail;
         }
     }
@@ -568,9 +568,9 @@ unsafe fn push(s: *mut lean_object, x: *mut lean_object) -> *mut lean_object {
             return alloc1(1, alloc1(VAR, x));
         }
         let v = field(s, 0);
-        let cell = reset(s, 1);
+        let cell = take::<1>(s).0;
         let c = alloc2(CONS, x, v);
-        reuse(cell, 1, &[c])
+        build(cell, 1, &[c])
     }
 }
 
@@ -581,8 +581,8 @@ unsafe fn rev(s: *mut lean_object) -> *mut lean_object {
             return s;
         }
         let v = field(s, 0);
-        let cell = reset(s, 1);
-        reuse(cell, 1, &[reverse(v)])
+        let cell = take::<1>(s).0;
+        build(cell, 1, &[reverse(v)])
     }
 }
 
@@ -593,8 +593,8 @@ unsafe fn app(s: *mut lean_object, s2: *mut lean_object) -> *mut lean_object {
             return alloc1(1, s2);
         }
         let v = field(s, 0);
-        let cell = reset(s, 1);
-        reuse(cell, 1, &[l_Lean_Grind_AC_Seq_concat(v, s2)])
+        let cell = take::<1>(s).0;
+        build(cell, 1, &[l_Lean_Grind_AC_Seq_concat(v, s2)])
     }
 }
 
@@ -612,12 +612,12 @@ unsafe fn mk_result(
         let v1 = field(r1, 0);
         let vc = field(c, 0);
         let v2 = field(r2, 0);
-        let cell = reset(r2, 1);
+        let cell = take::<1>(r2).0;
         lean_inc(vc);
         let p2 = alloc2(0, vc, v2);
         lean_inc(v1);
         let p1 = alloc2(0, v1, p2);
-        reuse(cell, 1, &[p1])
+        build(cell, 1, &[p1])
     }
 }
 
@@ -771,8 +771,8 @@ unsafe fn superpose_go(
                     }
                     let x = field(s1, 0);
                     let tail = field(s1, 1);
-                    let cell = reset(s1, 2);
-                    p = reuse(cell, CONS, &[x, p]);
+                    let cell = take::<2>(s1).0;
+                    p = build(cell, CONS, &[x, p]);
                     s1 = tail;
                 }
                 1 => {
@@ -782,11 +782,11 @@ unsafe fn superpose_go(
                 }
                 _ => {
                     let s = field(r, 0);
-                    let cell = reset(r, 1);
+                    let cell = take::<1>(r).0;
                     let pr = reverse(p);
                     let t = alloc2(0, s1, s);
                     let t = alloc2(0, pr, t);
-                    return reuse(cell, 1, &[t]);
+                    return build(cell, 1, &[t]);
                 }
             }
         }

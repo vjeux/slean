@@ -3,8 +3,9 @@
 //! into a `Std.HashSet Nat` (`FoundVars`), and renaming them densely (`VarRename`, a
 //! `Std.HashMap Nat Nat`), for grind's proof terms.
 
-use crate::std_array::{nat_lt, qsort};
-use crate::std_hash::{self, NAT};
+use slean_leanobj::compiled::{build, take};
+use slean_leanobj::containers::array::{nat_lt, qsort};
+use slean_leanobj::containers::{NAT, hash_map};
 use slean_leanobj::crosscheck::Shape;
 use slean_leanobj::port;
 use slean_leanobj::statics::{ObjOnce, StaticClosure, StaticCtor, SyncPtr};
@@ -118,7 +119,7 @@ pub unsafe extern "C" fn l_Lean_Meta_Grind_collectVar(
         "Lean.Meta.Grind.collectVar",
         Shape::Full,
         &[x, s],
-        || unsafe { std_hash::insert_if_new(&NAT, s, x, lean_box(0)) },
+        || unsafe { hash_map::insert_if_new(&NAT, s, x, lean_box(0)) },
         || unsafe { port::original::<FnObj2>(SYM)(x, s) },
     )
 }
@@ -298,7 +299,7 @@ pub unsafe extern "C" fn l_Lean_Meta_Grind_FoundVars_toArray(
         "Lean.Meta.Grind.FoundVars.toArray",
         Shape::Full,
         &[],
-        || unsafe { qsort(nat_lt, std_hash::keys(s)) },
+        || unsafe { qsort(nat_lt, hash_map::keys(s)) },
         || unsafe { port::original::<FnObj1>(SYM)(s) },
     )
 }
@@ -420,7 +421,7 @@ fn mk_var_rename(new2old: *mut lean_object) -> *mut lean_object {
             let old = lean_array_uget_borrowed(new2old, i);
             lean_inc(new);
             lean_inc(old);
-            let old2new = std_hash::insert(&NAT, old2new, old, new);
+            let old2new = hash_map::insert(&NAT, old2new, old, new);
             let new2 = lean_nat_add(new, lean_box(1));
             lean_dec(new);
             b = cell.unwrap_or_else(|| lean_alloc_ctor(0, 2, 0));
@@ -467,7 +468,7 @@ pub unsafe extern "C" fn l_Lean_Meta_Grind_mkVarRename___boxed(
 /// the solvers' `renameVars` compile it: `f` and `x` borrowed.
 pub(crate) unsafe fn rename(f: *mut lean_object, x: *mut lean_object) -> *mut lean_object {
     unsafe {
-        let r = std_hash::get_opt(&NAT, f, x);
+        let r = hash_map::get_opt(&NAT, f, x);
         if lean_is_scalar(r) {
             lean_unsigned_to_nat(0)
         } else {
@@ -504,7 +505,11 @@ pub(crate) unsafe fn rename_node(
         for (i, v) in vals.iter_mut().enumerate().take(fields.len()) {
             *v = lean_ctor_get(e, i as u32);
         }
-        let cell = std_hash::reset(e, fields.len() as u32);
+        let cell = match fields.len() {
+            1 => take::<1>(e).0,
+            2 => take::<2>(e).0,
+            _ => take::<3>(e).0,
+        };
         for (i, field) in fields.iter().enumerate() {
             match field {
                 Field::Keep => {}
@@ -516,7 +521,7 @@ pub(crate) unsafe fn rename_node(
                 Field::Rec => vals[i] = rec(vals[i], f),
             }
         }
-        std_hash::reuse(cell, tag, &vals[..fields.len()])
+        build(cell, tag, &vals[..fields.len()])
     }
 }
 
@@ -530,8 +535,8 @@ pub(crate) unsafe fn rename_var_node(
 ) -> *mut lean_object {
     unsafe {
         let x = lean_ctor_get(e, 0);
-        let cell = std_hash::reset(e, 1);
-        let r = std_hash::get_opt(&NAT, f, x);
+        let cell = take::<1>(e).0;
+        let r = hash_map::get_opt(&NAT, f, x);
         lean_dec(x);
         if lean_is_scalar(r) {
             if let Some(c) = cell {
@@ -542,7 +547,7 @@ pub(crate) unsafe fn rename_var_node(
         let v = lean_ctor_get(r, 0);
         lean_inc(v);
         lean_dec_ref_known(r, 1);
-        std_hash::reuse(cell, tag, &[v])
+        build(cell, tag, &[v])
     }
 }
 
