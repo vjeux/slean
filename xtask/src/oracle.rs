@@ -569,8 +569,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         std::fs::create_dir_all(&logs).map_err(|e| e.to_string())?;
         let passes = slean_oracle::gate::landing_gate_passes(&logs);
         let (_, reports) = run_passes("Landing gate: plain and check mode", "gate", passes)?;
-        // Check mode's per-item logs: a ported call charging more heartbeats than the original,
-        // or returning a different result, fails its item (spec 022 FR11, spec 004 FR2).
+        // Check mode's per-item logs: a call returning a different result fails its item (spec
+        // 004 FR2); a call charging more heartbeats is reported (spec 004 FR11: deferred).
         let (mut over_items, mut other_items, mut under, mut under_total, mut processes) =
             (0, 0, 0, 0i64, 0);
         let mut runs: Vec<(String, Vec<Status>)> = vec![];
@@ -593,13 +593,18 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                         }
                         status = Status::Fail;
                     }
+                    if let Some(report) = slean_oracle::gate::item_heartbeat_report(&c)
+                        && over_items <= a.details
+                    {
+                        println!("gate check: {}: {report}", x.id);
+                    }
                 }
                 statuses.push(status);
             }
             runs.push((label.clone(), statuses));
         }
         println!(
-            "check mode: {processes} checked process(es); {over_items} item(s) with calls charging more heartbeats than Lean, {other_items} with calls whose results differ; {under} call(s) charged fewer heartbeats (allowed, {under_total} in total); logs {}",
+            "check mode: {processes} checked process(es); {other_items} item(s) with calls whose results differ (failing); {over_items} with calls charging more heartbeats than Lean (reported: heartbeat parity is deferred); {under} call(s) charged fewer heartbeats (allowed, {under_total} in total); logs {}",
             logs.display()
         );
         if processes == 0 {

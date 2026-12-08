@@ -3,8 +3,8 @@
 //! function runs the original too and compares the results and, with
 //! `SLEAN_CHECK_HEARTBEATS=1`, the heartbeats). Check mode keeps the original's results, so it
 //! alone can hide a crash of the port; plain mode alone can't name the function that differs.
-//! A ported call may charge fewer heartbeats than the original, never more (spec 022 FR11,
-//! spec 001 FR5): an item where one did fails, listing the function, the call and both counts.
+//! A ported call charging more heartbeats than the original is reported (function, call, both
+//! counts), not failed: heartbeat parity is deferred until after the port (spec 001 FR5, DEC-6).
 
 use crate::corpus::Status;
 use crate::slean::{RUST_CHECK_ENV, RUST_CHECK_LOG_ENV};
@@ -88,21 +88,29 @@ pub fn read_item_check(text: &str) -> ItemCheck {
     c
 }
 
-/// Why an item fails in check mode, from its log (`None`: it doesn't).
+/// The heartbeat overcharges of an item's calls, for the report (`None`: none). Reported, not
+/// failing: heartbeat parity is deferred until after the port (spec 001 FR5 and DEC-6, spec
+/// 004 FR11).
+pub fn item_heartbeat_report(c: &ItemCheck) -> Option<String> {
+    if c.over.is_empty() {
+        return None;
+    }
+    Some(format!(
+        "{} call(s) charge more heartbeats than Lean (reported; heartbeat parity is deferred): {}",
+        c.over.len(),
+        c.over
+            .iter()
+            .take(5)
+            .map(|(f, call, e, a)| format!("{f} call {call}: Lean {e}, port {a} (+{})", a - e))
+            .collect::<Vec<_>>()
+            .join("; ")
+    ))
+}
+
+/// Why an item fails in check mode, from its log (`None`: it doesn't): a call whose result or
+/// state differs from the original's.
 pub fn item_check_failure(c: &ItemCheck) -> Option<String> {
     let mut why = vec![];
-    if !c.over.is_empty() {
-        why.push(format!(
-            "{} call(s) charge more heartbeats than Lean: {}",
-            c.over.len(),
-            c.over
-                .iter()
-                .take(5)
-                .map(|(f, call, e, a)| format!("{f} call {call}: Lean {e}, port {a} (+{})", a - e))
-                .collect::<Vec<_>>()
-                .join("; ")
-        ));
-    }
     if !c.other.is_empty() {
         why.push(format!(
             "{} call(s) whose results differ from the original's: {}",
@@ -197,11 +205,12 @@ mod tests {
         assert!(landing_gate_verdict(&run(ok.clone(), ok)[..1]).is_err());
     }
 
-    /// spec 022 FR11 (and spec 001 FR5): in check mode, a ported call charging more heartbeats
-    /// than the original fails the item, naming the function, the call and both counts; one
-    /// charging fewer is allowed and counted; a differing result fails.
+    /// spec 022 FR11 and spec 004 FR11: in check mode, a ported call charging more heartbeats
+    /// than the original is reported, naming the function, the call and both counts, but does
+    /// not fail the item while heartbeat parity is deferred; fewer are counted; a differing
+    /// result fails.
     #[test]
-    fn check_mode_fails_on_a_heartbeat_overcharge_only() {
+    fn check_mode_reports_heartbeat_overcharges_and_fails_on_results() {
         let log = r#"{"check": "all", "pid": 1}
 {"module": "Lean.Meta.Lets", "function": "f", "call": 7, "expected": "10 heartbeats", "actual": "11 heartbeats"}
 {"module": "Lean.Meta.Lets", "function": "g", "call": 2, "expected": "10 heartbeats", "actual": "4 heartbeats"}
@@ -213,10 +222,11 @@ mod tests {
             vec![("Lean.Meta.Lets.f".to_string(), "7".to_string(), 10, 11)]
         );
         assert_eq!((c.under, c.under_total), (1, 6));
-        let why = item_check_failure(&c).unwrap();
+        assert_eq!(item_check_failure(&c), None);
+        let report = item_heartbeat_report(&c).unwrap();
         assert!(
-            why.contains("Lean.Meta.Lets.f call 7: Lean 10, port 11 (+1)"),
-            "{why}"
+            report.contains("Lean.Meta.Lets.f call 7: Lean 10, port 11 (+1)"),
+            "{report}"
         );
         // Fewer only: passes.
         let c = read_item_check(
