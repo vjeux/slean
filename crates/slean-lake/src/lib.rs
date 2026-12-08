@@ -3,6 +3,7 @@
 //! objects; `cargo xtask slean` links the original under `slean_lean_<symbol>` for `SLEAN_RUST`
 //! and `SLEAN_RUST_CHECK` (slean-leanobj's `port`).
 
+pub mod build;
 pub mod util;
 
 /// Every entry point of the ported modules, referenced from `lake` so the linker keeps them:
@@ -10,5 +11,6 @@ pub mod util;
 pub fn entry_points() -> Vec<*const ()> {
     let mut v = util::casing::entry_points();
     v.extend(util::string::entry_points());
+    v.extend(build::trace_entry_points());
     v
 }
