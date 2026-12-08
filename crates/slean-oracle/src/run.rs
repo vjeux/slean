@@ -153,9 +153,16 @@ pub fn run(
             serial: i.serial,
         })
         .collect();
-    let results = pool::run(corpus.name(), jobs, ctx.jobs, |item| {
+    let mut results = pool::run(corpus.name(), jobs, ctx.jobs, |item| {
         corpus::check(ctx, item, sides.as_ref())
     });
+    // Heartbeat-only differences of listed tests don't block (spec 004 FR11).
+    crate::deferred::apply(
+        &crate::deferred::parse(crate::deferred::LIST),
+        corpus.name(),
+        &mut results,
+        &mut notes,
+    );
     ctx.save_file_hashes()?;
     Ok(Report {
         corpus: corpus.name().to_string(),

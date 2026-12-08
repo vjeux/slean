@@ -20,7 +20,7 @@ Ten agents push to one branch. These gates keep `main` building and compatible, 
 - **FR8 — Claims need evidence.** *(review)* A compatibility claim MUST cite an oracle run. A performance claim MUST cite same-machine before/after numbers in its commit message.
 - **FR9 — Regressions get tests.** *(review)* A bug fix MUST land with a test cited from a spec's Verification plan.
 - **FR10 — Specs are checked.** CI MUST run `cargo xtask spec-check`.
-- **FR11 — Heartbeat differences are reported (enforcement deferred).** The oracle MUST report, per file and in aggregate, the commands where slean charges more or less than the reference on reference-stable commands, and the share of exact commands. Until spec 001 FR5's heartbeat phase, these reports MUST NOT fail an item (spec 001 DEC-6). Commands that vary in the reference are compared with its observed range and reported.
+- **FR11 — Heartbeat differences are reported (enforcement deferred).** The oracle MUST report, per file and in aggregate, the commands where slean charges more or less than the reference on reference-stable commands, and the share of exact commands. Until spec 001 FR5's heartbeat phase, these reports MUST NOT fail an item (spec 001 DEC-6). Commands that vary in the reference are compared with its observed range and reported. A test whose only difference from the reference is a heartbeat count MUST be listed in `crates/slean-oracle/data/deferred-heartbeat.txt` and reported as deferred, not failed; a listed test failing for another reason still fails.
 - **FR12 — Pushes are of committed work.** `cargo xtask pre-push` MUST refuse while any tracked file has uncommitted changes, staged or not, and MUST then build the rebased tree, so that a commit that took a pre-staged index along with it (Dec 8: a staged `git mv` rode along with an unrelated fix and broke main) is refused before it reaches main.
 
 ## Verification plan
@@ -37,7 +37,7 @@ Ten agents push to one branch. These gates keep `main` building and compatible, 
 | FR8 | `review: commit messages of performance changes carry same-machine numbers` | review |
 | FR9 | `review: each fix's commit names the spec requirement its test protects` | review |
 | FR10 | `ci cargo xtask spec-check`; `spec_check_parses_a_spec`; `spec_check_rejects_what_the_rules_forbid` | CI, unit |
-| FR11 | `a_one_heartbeat_drift_on_a_stable_command_fails`; `stable_commands_exact_varying_within_range`; `oracle heartbeats` | unit, integration |
+| FR11 | `a_one_heartbeat_overcharge_on_a_stable_command_is_reported`; `stable_commands_exact_varying_within_range`; `deferred_heartbeat_items_do_not_block`; `oracle heartbeats` | unit, integration |
 | FR12 | `pre_push_refuses_a_staged_index`; `xtask pre-push` | unit, CI |
 
 ## Decision log
@@ -61,3 +61,7 @@ DEC-3 first required exact equality on stable commands; that is stricter than th
 ### DEC-5 — Heartbeat enforcement deferred
 
 vjeux, Dec 8: heartbeat parity is deferred until after the port (spec 001 DEC-6). FR11's gate reports and never fails. DEC-3 and DEC-4 are superseded. Dec 8, 2026.
+
+### DEC-6 — A tracked list of heartbeat-only differences
+
+With enforcement deferred (DEC-5), a test whose only difference from the reference is a heartbeat count must still not block a gate: such tests are listed in `crates/slean-oracle/data/deferred-heartbeat.txt` and reported as declined, "deferred: heartbeat", while their difference involves heartbeats or a timeout; a listed test failing otherwise still fails, and one that passes is reported for removal. Asked by the coordinator. Dec 8, 2026.

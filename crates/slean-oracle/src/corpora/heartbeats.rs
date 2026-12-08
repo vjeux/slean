@@ -11,8 +11,9 @@
 //! Some commands' heartbeats vary from run to run in the release itself (Lean charges some
 //! task work to the main thread depending on timing, even with `Elab.async` off), so each side
 //! runs every file [`RUNS`] times. On a command whose heartbeats are the same in every
-//! reference run, slean MUST NOT charge more in any run, or the file fails; charging less is
-//! allowed and reported, per file and in the aggregate (spec 004 FR11, spec 001 FR5). A command
+//! reference run, slean charging more in any run is reported as an overcharge; charging less is
+//! reported too, per file and in the aggregate. The corpus never fails: heartbeat parity is
+//! deferred until after the port (spec 004 FR11; spec 001 FR5, DEC-6). A command
 //! that varies in the reference is reported, not failed, when the ranges the two sides were
 //! seen in neither overlap nor lie within the larger spread of each other.
 //! Messages are compared when the reference's runs agree on them. Both sides run
@@ -277,8 +278,8 @@ fn compare(reference: &[Run], slean: &[Run]) -> Comparison {
             values.push(sc.heartbeats);
         }
         // The rule (spec 004 FR11, spec 001 FR5): on a command whose heartbeats are the same in
-        // every reference run, slean must not charge more in any run, or the item fails;
-        // charging less is allowed and reported. A command that varies in the reference (task
+        // every reference run, slean charging more in any run is an overcharge (reported:
+        // the corpus is report-only); charging less is reported. A command that varies in the reference (task
         // work charged to the main thread depending on timing) is only reported when slean's
         // range neither overlaps the reference's nor lies within the larger of the two spreads.
         let (slo, shi) = values
@@ -445,20 +446,22 @@ pub fn check(ctx: &Ctx, item: &Item, t: &HeartbeatsTask) -> Result<ItemResult, S
             rcmds.len()
         )
     };
-    // spec 004 FR11: a stable command's heartbeats must be exact, and commands and messages the
-    // same; the ratios per command and the exact share are reported either way.
+    // spec 004 FR11: report-only until heartbeat parity is taken up after the port (spec 001
+    // FR5, DEC-6): overcharges on reference-stable commands, other differences, undercharges,
+    // the ratios and the exact share are reported; the file never fails.
     let ratios = Ratios::of(&reference, &slean);
-    res.status = if problems.is_empty() {
-        Status::Pass
-    } else {
-        Status::Fail
-    };
+    res.status = Status::Pass;
     let n = problems.len();
     problems.truncate(4);
     let mut lines = vec![ratios.line(), variation];
+    if n > 0 {
+        lines.push(format!(
+            "{n} difference(s) reported (heartbeat parity is deferred until after the port):"
+        ));
+    }
     lines.extend(problems);
     if n > 4 {
-        lines.push(format!("… {} more failing command(s)", n - 4));
+        lines.push(format!("… {} more", n - 4));
     }
     // Charging less than Lean on a stable command is allowed, and reported (the aggregate sums
     // this line).
@@ -776,7 +779,7 @@ impl Corpus for Heartbeats {
         items.retain(|i| opts.selects(&i.id));
         let mut notes = vec![
             format!(
-                "every file runs {RUNS} times on each side: on a command whose heartbeats are the same in every reference run, slean must not charge more in any run, or the file fails (spec 004 FR11); charging less is allowed and reported; a command that varies in the reference is reported when slean's range lies apart from it"
+                "every file runs {RUNS} times on each side: report-only (heartbeat parity is deferred until after the port; spec 004 FR11): overcharges on commands whose heartbeats are the same in every reference run, undercharges, and commands varying in the reference whose slean range lies apart from it are reported, and no file fails"
             ),
             match load {
                 Some(l) => format!(
@@ -900,11 +903,12 @@ mod tests {
         );
     }
 
-    /// spec 004 FR11, the negative control: one heartbeat more on a command that is stable over
-    /// the reference's runs fails the item, in every slean run or in one of them; one heartbeat
+    /// spec 004 FR11, the controls: one heartbeat more on a command that is stable over
+    /// the reference's runs is reported as an overcharge, in every slean run or in one of them
+    /// (the corpus is report-only, so the file still passes); one heartbeat
     /// less passes and is reported; the exact value passes.
     #[test]
-    fn a_one_heartbeat_drift_on_a_stable_command_fails() {
+    fn a_one_heartbeat_overcharge_on_a_stable_command_is_reported() {
         let reference: Vec<Run> = (0..5)
             .map(|_| run_of("1 decl 6218\n2 decl 5987\n"))
             .collect();

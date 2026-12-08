@@ -16,6 +16,7 @@ pub mod cache;
 pub mod corpora;
 pub mod corpus;
 pub mod coverage;
+pub mod deferred;
 pub mod edits;
 pub mod export;
 pub mod fetch;

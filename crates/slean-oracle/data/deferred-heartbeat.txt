@@ -1,0 +1,9 @@
+# Tests deferred until heartbeat parity (spec 001 FR5 and DEC-6, spec 004 FR11): heartbeat
+# parity waits until after the port, so a test whose only difference from the reference is a
+# heartbeat count (a timeout reached at another count, a `count_heartbeats` figure) does not
+# block any gate. The oracle reports each listed item as declined, "deferred: heartbeat", while
+# its difference involves heartbeats or a timeout; a listed item that fails for another reason
+# still fails, and one that passes is reported for removal.
+#
+# One item per line: `<corpus> <item id>  # why`, for example
+#   lean-tests tests/elab/someTest.lean  # times out at 199,996 heartbeats instead of 200,000

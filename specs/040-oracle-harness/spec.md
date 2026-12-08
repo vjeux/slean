@@ -24,7 +24,7 @@ Every compatibility claim about slean goes through the oracle (`cargo xtask orac
 - **FR5 — Declarations by name and content.** Exports and declaration sets MUST be compared by name and content hash, independent of numbering and order, with unknown records rejected and the first differences located.
 - **FR6 — Kernel verdicts.** Kernel items MUST compare accept and reject verdicts with the expected outcome; a timeout or a decline never counts as agreement.
 - **FR7 — Results never stale.** A cached result MUST be reused only under a key covering every input (spec 004 FR4); results of runs that timed out MUST NOT be cached.
-- **FR8 — Lean's variation is measured, not guessed.** Where the reference's results vary between runs (heartbeats charged by timing-dependent task work), the oracle MUST run the reference several times, compare values stable over its runs exactly and varying ones against the observed range (spec 001 FR9, spec 004 FR11).
+- **FR8 — Lean's variation is measured, not guessed.** Where the reference's results vary between runs (heartbeats charged by timing-dependent task work), the oracle MUST run the reference several times and compare values stable over its runs exactly and varying ones against the observed range; for heartbeats the comparison is reported, not failed, until after the port (spec 004 FR11).
 - **FR9 — Isolated, bounded processes.** Each process MUST run in its own process group under a timeout that kills the whole group, with its output captured and its exit code, signal, wall and CPU time, peak memory and major page faults recorded.
 - **FR10 — Parallel, reported in order.** Items MUST run in parallel and be reported in the corpus's order, whatever order they finish in.
 - **FR11 — Reproducible edit sequences.** The edit corpus MUST generate the same edit sequences from the same seed and compare messages independently of progress output and of the order of concurrent messages.
@@ -45,7 +45,7 @@ Every compatibility claim about slean goes through the oracle (`cargo xtask orac
 | FR5 | `outputs_compare_by_name_and_hash`; `numbering_does_not_matter`; `unknown_records_are_errors`; `differences_are_located`; `inductive_blocks_become_declarations`; `names_are_escaped_when_needed` | unit |
 | FR6 | `kernel_verdicts`; `oracle arena` | unit, corpus |
 | FR7 | `cache_keys_cover_the_environment_and_the_harness_version`; `key_parts_are_length_prefixed` | unit |
-| FR8 | `stable_commands_exact_varying_within_range`; `a_one_heartbeat_drift_on_a_stable_command_fails`; `oracle heartbeats` | unit, integration |
+| FR8 | `stable_commands_exact_varying_within_range`; `a_one_heartbeat_overcharge_on_a_stable_command_is_reported`; `oracle heartbeats` | unit, integration |
 | FR9 | `exit_codes_and_timeouts`; `perf_output` | unit |
 | FR10 | `results_keep_the_input_order` | unit |
 | FR11 | `sequences_are_reproducible`; `messages_ignore_progress_and_order`; `oracle edits` | unit, integration |
@@ -68,3 +68,7 @@ Heartbeat counts vary between runs of the release on 57 of 187 sampled files (67
 ### DEC-3 — A check that did nothing fails
 
 An item counts for slean only if slean ran (trace files), a variant run fails when its log shows no success, an image pass fails when nothing was saved or hit, coverage fails when no test wrote coverage. Each came from a check that silently passed without exercising its subject. Dec 8, 2026.
+
+### DEC-4 — Heartbeat comparisons report-only
+
+Following spec 001 DEC-6 (heartbeat parity deferred until after the port, vjeux), FR8's comparisons still measure the reference's variation but only report heartbeat differences. Dec 8, 2026.
