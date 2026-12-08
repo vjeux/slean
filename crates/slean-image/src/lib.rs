@@ -237,7 +237,12 @@ pub struct Census {
 pub unsafe fn census(root: b_lean_obj_arg, deps: &[RegionView]) -> Census {
     unsafe {
         let mut c = Census::default();
-        let in_dep = |o: usize| deps.iter().any(|d| o >= d.begin && o < d.begin + d.size);
+        let mut deps = deps.to_vec();
+        deps.sort_by_key(|d| d.begin);
+        let in_dep = |o: usize| {
+            let i = deps.partition_point(|d| d.begin <= o);
+            i > 0 && o < deps[i - 1].begin + deps[i - 1].size
+        };
         let mut seen: std::collections::HashSet<usize> = std::collections::HashSet::new();
         let mut todo: Vec<*mut lean_object> = vec![root];
         while let Some(o) = todo.pop() {
@@ -454,9 +459,10 @@ pub unsafe extern "C" fn slean_import_image_load(
 ) -> lean_obj_res {
     unsafe {
         let found = (|| {
+            let dir = image_dir()?;
             let fp = import_fingerprint(imports, opts, trust_level, flags, module_names, regions)
                 .ok()?;
-            let path = import_image_path(&fp)?;
+            let path = dir.join(format!("{fp}.img"));
             let env = load_image(&path, &fp, dep_regions(regions))?;
             touch(&path);
             Some(env)
@@ -489,9 +495,10 @@ pub unsafe extern "C" fn slean_import_image_save(
 ) -> lean_obj_res {
     unsafe {
         let saved = (|| {
+            let dir = image_dir()?;
             let fp = import_fingerprint(imports, opts, trust_level, flags, module_names, regions)
                 .ok()?;
-            let path = import_image_path(&fp)?;
+            let path = dir.join(format!("{fp}.img"));
             if path.exists() {
                 return Some(());
             }
@@ -523,7 +530,7 @@ pub unsafe extern "C" fn slean_import_image_save(
 }
 
 /// `slean_import_image_load` and `_save`, for a binary that must keep them in its link (in place
-/// of the C defaults of lean-patches/0003).
+/// of the C defaults of lean-patches/0040).
 pub fn entry_points() -> [*const (); 2] {
     [
         slean_import_image_load as *const (),

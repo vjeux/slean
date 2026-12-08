@@ -66,7 +66,7 @@ pub fn compacted_region_entry_points() -> [*const (); 3] {
 }
 
 /// `slean_import_image_load` and `_save`: slean-image's heap image cache (runtime track, R3), in
-/// place of the C defaults of lean-patches/0003. A reference from code the binary runs keeps them
+/// place of the C defaults of lean-patches/0040. A reference from code the binary runs keeps them
 /// in the link.
 pub fn import_image_entry_points() -> [*const (); 2] {
     slean_image::entry_points()
