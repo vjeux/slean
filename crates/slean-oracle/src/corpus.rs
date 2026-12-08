@@ -1300,10 +1300,39 @@ struct CmdRun {
 }
 
 /// Lake's output with build times removed and its lines sorted: jobs finish in any order.
+/// The version of [`normalize_lake`], in the keys of cached Lake outputs (2: job indices).
+const LAKE_NORMALIZATION: u64 = 2;
+
 pub fn normalize_lake(text: &str) -> String {
-    let mut lines: Vec<String> = text.lines().map(strip_lake_time).collect();
+    let mut lines: Vec<String> = text
+        .lines()
+        .map(|l| strip_job_index(&strip_lake_time(l)))
+        .collect();
     lines.sort();
     lines.join("\n")
+}
+
+/// `✔ [3/5] Built X` → `✔ [?/5] Built X`: a job's index is its completion order, which parallel
+/// jobs make nondeterministic (the reference against itself differs there); the total is kept.
+/// Only job lines (a status glyph, then the index) are touched.
+fn strip_job_index(line: &str) -> String {
+    for glyph in ["✔", "⚠", "✖", "ℹ"] {
+        let Some(rest) = line.strip_prefix(glyph).and_then(|r| r.strip_prefix(" [")) else {
+            continue;
+        };
+        let Some((index, after)) = rest.split_once('/') else {
+            return line.to_string();
+        };
+        let Some((total, tail)) = after.split_once(']') else {
+            return line.to_string();
+        };
+        let digits = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit());
+        if digits(index) && digits(total) {
+            return format!("{glyph} [?/{total}]{tail}");
+        }
+        return line.to_string();
+    }
+    line.to_string()
 }
 
 /// `✔ [3/5] Built X (1.1s)` → `✔ [3/5] Built X`.
@@ -1403,7 +1432,11 @@ fn run_cmd_side(ctx: &Ctx, item: &Item, t: &CmdTask, slean_side: bool) -> Result
         .str(&item.id)
         .str(&t.dir.to_string_lossy())
         .u64(t.copy as u64)
-        .u64((t.output == OutputMode::Lake) as u64)
+        .u64(if t.output == OutputMode::Lake {
+            LAKE_NORMALIZATION
+        } else {
+            0
+        })
         .u64(t.timeout.as_secs());
     for p in &t.lean_path {
         k.str(&p.to_string_lossy());
@@ -1733,6 +1766,22 @@ mod tests {
         let b = "✔ [1/3] Built A (2.0s)\n✔ [2/3] Built B (95ms)\nBuild completed successfully (3 jobs).\n";
         assert_eq!(normalize_lake(a), normalize_lake(b));
         assert!(normalize_lake(a).contains("Build completed successfully (3 jobs)."));
+    }
+
+    #[test]
+    fn lake_job_indices_are_completion_order() {
+        // Parallel jobs finish in any order, and Lake numbers them as they finish.
+        let a = "✔ [1/3] Built B (1.2s)\n⚠ [2/3] Built A\nwarning: x\n";
+        let b = "⚠ [1/3] Built A\n✔ [2/3] Built B (95ms)\nwarning: x\n";
+        assert_eq!(normalize_lake(a), normalize_lake(b));
+        assert!(normalize_lake(a).contains("✔ [?/3] Built B"));
+        // Other lines keep their brackets, and the total still counts.
+        assert_eq!(strip_job_index("[1/3] other"), "[1/3] other");
+        assert_eq!(strip_job_index("✔ [x/3] Built B"), "✔ [x/3] Built B");
+        assert_ne!(
+            normalize_lake("✔ [1/3] Built B"),
+            normalize_lake("✔ [1/4] Built B")
+        );
     }
 
     #[test]
