@@ -256,3 +256,27 @@ fn nat_limbs_round_trip() {
         "18446744073709551615"
     );
 }
+
+/// spec 003 FR4: fixed-arity applications consume exactly their arguments and keep the closure.
+#[test]
+fn fixed_arity_applications() {
+    use lean_obj::closure::Closure;
+    let cat = Closure::from_fn(2, |args: Vec<Obj>| {
+        let a = LString::cast_ref(&args[0]).as_str().to_string();
+        let b = LString::cast_ref(&args[1]).as_str().to_string();
+        LString::new(&(a + &b)).into_obj()
+    });
+    let x = LString::new("x");
+    let r = cat.apply2(x.clone().into_obj(), LString::new("y").into_obj());
+    assert_eq!(LString::cast_ref(&r).as_str(), "xy");
+    assert!(
+        x.as_obj().is_exclusive(),
+        "the argument's reference was consumed, the caller's kept"
+    );
+    let partial = cat.apply1(LString::new("p").into_obj());
+    let partial = lean_obj::closure::Closure::from_obj(partial);
+    let r = partial.apply1(LString::new("q").into_obj());
+    assert_eq!(LString::cast_ref(&r).as_str(), "pq");
+    let r = cat.apply2(LString::new("a").into_obj(), LString::new("b").into_obj());
+    assert_eq!(LString::cast_ref(&r).as_str(), "ab");
+}

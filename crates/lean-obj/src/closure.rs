@@ -10,9 +10,10 @@
 use crate::monad::{AbiArgs, FromArgs, MonadHandle};
 use crate::obj::{Obj, Value};
 use slean_rt::lean::{
-    lean_alloc_closure, lean_alloc_external, lean_apply_m, lean_box, lean_closure_set,
-    lean_ctor_get, lean_ctor_set, lean_ctor_set_tag, lean_external_class, lean_get_external_data,
-    lean_inc, lean_object, lean_register_external_class,
+    lean_alloc_closure, lean_alloc_external, lean_apply_1, lean_apply_2, lean_apply_3,
+    lean_apply_4, lean_apply_m, lean_box, lean_closure_set, lean_ctor_get, lean_ctor_set,
+    lean_ctor_set_tag, lean_external_class, lean_get_external_data, lean_inc, lean_object,
+    lean_register_external_class,
 };
 use std::ffi::c_void;
 use std::sync::OnceLock;
@@ -218,6 +219,51 @@ impl Closure {
                 self.0.clone().into_raw(),
                 all.len() as u32,
                 all.as_mut_ptr(),
+            ))
+        }
+    }
+
+    /// `f a`, allocating no argument vector (`lean_apply_1`).
+    pub fn apply1(&self, a: Obj) -> Obj {
+        // SAFETY: `lean_apply_1` consumes the closure reference and the argument.
+        unsafe { Obj::from_raw(lean_apply_1(self.0.clone().into_raw(), a.into_raw())) }
+    }
+
+    /// `f a b` (`lean_apply_2`).
+    pub fn apply2(&self, a: Obj, b: Obj) -> Obj {
+        // SAFETY: `lean_apply_2` consumes the closure reference and the arguments.
+        unsafe {
+            Obj::from_raw(lean_apply_2(
+                self.0.clone().into_raw(),
+                a.into_raw(),
+                b.into_raw(),
+            ))
+        }
+    }
+
+    /// `f a b c` (`lean_apply_3`).
+    pub fn apply3(&self, a: Obj, b: Obj, c: Obj) -> Obj {
+        // SAFETY: `lean_apply_3` consumes the closure reference and the arguments.
+        unsafe {
+            Obj::from_raw(lean_apply_3(
+                self.0.clone().into_raw(),
+                a.into_raw(),
+                b.into_raw(),
+                c.into_raw(),
+            ))
+        }
+    }
+
+    /// `f a b c d` (`lean_apply_4`).
+    pub fn apply4(&self, a: Obj, b: Obj, c: Obj, d: Obj) -> Obj {
+        // SAFETY: `lean_apply_4` consumes the closure reference and the arguments.
+        unsafe {
+            Obj::from_raw(lean_apply_4(
+                self.0.clone().into_raw(),
+                a.into_raw(),
+                b.into_raw(),
+                c.into_raw(),
+                d.into_raw(),
             ))
         }
     }
