@@ -516,6 +516,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "slean-olean-abi"
+version = "0.0.0"
+dependencies = [
+ "libc",
+ "rustc-hash",
+ "slean-olean",
+ "slean-rt",
+ "slean-term",
+]
+
+[[package]]
 name = "slean-oracle"
 version = "0.0.0"
 dependencies = [

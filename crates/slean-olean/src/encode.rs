@@ -789,6 +789,11 @@ impl<T: Terms> ObjGraph for HybridGraph<'_, T> {
                     Node::Task(c) => Node::Task(lift(c)),
                     Node::Ref(c) => Node::Ref(lift(c)),
                     Node::Promise(c) => Node::Promise(lift(c)),
+                    Node::Closure { fun, arity, fixed } => Node::Closure {
+                        fun,
+                        arity,
+                        fixed: fixed.into_iter().map(lift).collect(),
+                    },
                 })
             }
             Hid::Enc(i) => Ok(match &self.enc.nodes[i as usize] {

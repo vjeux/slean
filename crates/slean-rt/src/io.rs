@@ -292,7 +292,8 @@ pub(crate) unsafe fn io_error_errno(fname: b_lean_obj_arg) -> lean_obj_res {
     unsafe { lean_io_result_mk_error(lean_decode_io_error(errno(), fname)) }
 }
 
-pub(crate) unsafe fn io_result_mk_error_str(msg: &str) -> lean_obj_res {
+/// An `IO` error result with a user error message (`io_result_mk_error` of Lean's `io.cpp`).
+pub unsafe fn io_result_mk_error_str(msg: &str) -> lean_obj_res {
     unsafe { lean_io_result_mk_error(lean_mk_io_user_error(crate::string::mk_string(msg))) }
 }
 

@@ -16,8 +16,8 @@
 use crate::error::{Result, corrupt};
 use crate::header::{HEADER_SIZE, Header};
 use crate::image::{
-    Image, Ptr, TAG_ARRAY, TAG_MAX_CTOR, TAG_MPZ, TAG_PROMISE, TAG_REF, TAG_SCALAR_ARRAY,
-    TAG_STRING, TAG_TASK, TAG_THUNK,
+    Image, Ptr, TAG_ARRAY, TAG_CLOSURE, TAG_MAX_CTOR, TAG_MPZ, TAG_PROMISE, TAG_REF,
+    TAG_SCALAR_ARRAY, TAG_STRING, TAG_TASK, TAG_THUNK,
 };
 use hashbrown::HashTable;
 use rustc_hash::{FxBuildHasher, FxHashMap};
@@ -46,6 +46,13 @@ pub enum Node<'a, Id> {
     Task(Child<Id>),
     Ref(Child<Id>),
     Promise(Child<Id>),
+    /// A closure (format v3 only): code pointer, arity and captured arguments. The code
+    /// pointer is stored as is; [`Compactor::closure_offsets`] records where.
+    Closure {
+        fun: u64,
+        arity: u16,
+        fixed: Vec<Child<Id>>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,6 +65,11 @@ pub enum Child<Id> {
 pub trait ObjGraph {
     type Id: Copy + Eq + Hash;
     fn node(&self, id: Self::Id) -> Result<Node<'_, Self::Id>>;
+    /// The address of an object that lives in an already-written region (a `depRegion`): it is
+    /// referenced by that address and not compacted again.
+    fn external(&self, _id: Self::Id) -> Option<u64> {
+        None
+    }
 }
 
 /// The compactor state for one chain: the buffer of all parts written so far, plus the
@@ -76,6 +88,11 @@ pub struct Compactor<Id> {
     /// identity, and its bytes hold a pointer to itself, so equal values never share).
     pub share_mpz: bool,
     mpz_values: FxHashMap<(bool, Vec<u64>), usize>,
+    /// Whether closures may be compacted (format v3).
+    pub allow_closures: bool,
+    /// Buffer offsets of the code pointers of the closures compacted since the last
+    /// [`Compactor::take_closure_offsets`].
+    closure_offsets: Vec<usize>,
 }
 
 impl<Id: Copy + Eq + Hash> Compactor<Id> {
@@ -91,10 +108,29 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
             stack: Vec::new(),
             share_mpz: false,
             mpz_values: FxHashMap::default(),
+            allow_closures: false,
+            closure_offsets: Vec::new(),
         }
     }
 
-    fn alloc(&mut self, sz: usize) -> usize {
+    /// The buffer of every part written so far (offset 0 is at address [`Compactor::base`]).
+    pub fn data(&self) -> &[u8] {
+        &self.buf
+    }
+
+    /// The address of offset 0 of the buffer.
+    pub fn base(&self) -> u64 {
+        self.base
+    }
+
+    /// The offsets of the code pointers of the closures compacted since the last call.
+    pub fn take_closure_offsets(&mut self) -> Vec<usize> {
+        std::mem::take(&mut self.closure_offsets)
+    }
+
+    /// Append `sz` zero bytes (rounded up to 8) and return their offset
+    /// (`object_compactor::alloc`).
+    pub fn alloc(&mut self, sz: usize) -> usize {
         let off = self.buf.len();
         self.buf.resize(off + sz.next_multiple_of(8), 0);
         off
@@ -168,6 +204,11 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
                 self.stack.pop();
                 continue;
             }
+            if !expanded && let Some(a) = g.external(id) {
+                self.obj_table.insert(id, a);
+                self.stack.pop();
+                continue;
+            }
             let node = g.node(id)?;
             if !expanded {
                 self.stack.last_mut().unwrap().1 = true;
@@ -178,7 +219,9 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
                 };
                 // Children in reverse so that field 0 is compacted first.
                 match &node {
-                    Node::Ctor { fields: cs, .. } | Node::Array(cs) => {
+                    Node::Ctor { fields: cs, .. }
+                    | Node::Array(cs)
+                    | Node::Closure { fixed: cs, .. } => {
                         for c in cs.iter().rev() {
                             push(c, &mut self.stack);
                         }
@@ -276,6 +319,31 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
                 if self.share_mpz {
                     self.mpz_values.insert((neg, limbs), off);
                 }
+                self.save(id, off);
+            }
+            Node::Closure { fun, arity, fixed } => {
+                if !self.allow_closures {
+                    return Err(corrupt(
+                        "Closures cannot be compacted (unless explicitly calling \
+                         `CompactedRegion.save (allowClosures := true)`). One possible cause of \
+                         this error is trying to store a function in a persistent environment \
+                         extension.",
+                    ));
+                }
+                let words: Vec<u64> = fixed.iter().map(|c| self.child_word::<G>(*c)).collect();
+                let size = 24 + 8 * words.len();
+                if size >= 1 << 16 {
+                    return Err(corrupt(format!("closure size {size}")));
+                }
+                let off = self.alloc(size);
+                self.header(off, size as u16, 0, TAG_CLOSURE);
+                self.put(off + 8, fun);
+                self.buf[off + 16..off + 18].copy_from_slice(&arity.to_le_bytes());
+                self.buf[off + 18..off + 20].copy_from_slice(&(words.len() as u16).to_le_bytes());
+                for (i, w) in words.iter().enumerate() {
+                    self.put(off + 24 + 8 * i, *w);
+                }
+                self.closure_offsets.push(off + 8);
                 self.save(id, off);
             }
             Node::Thunk(c) | Node::Task(c) | Node::Promise(c) | Node::Ref(c) => {
@@ -392,6 +460,14 @@ impl ObjGraph for ImageGraph<'_> {
             TAG_TASK => Node::Task(child(o.value()?)),
             TAG_REF => Node::Ref(child(o.value()?)),
             TAG_PROMISE => Node::Promise(child(o.value()?)),
+            TAG_CLOSURE => {
+                let (fun, arity, args) = o.closure()?;
+                Node::Closure {
+                    fun,
+                    arity,
+                    fixed: args.into_iter().map(child).collect(),
+                }
+            }
             t => return Err(corrupt(format!("cannot compact an object with tag {t}"))),
         })
     }

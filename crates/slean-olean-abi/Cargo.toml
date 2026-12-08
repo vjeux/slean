@@ -1,0 +1,19 @@
+[package]
+name = "slean-olean-abi"
+description = "Lean's compacted-region externs (lean_compacted_region_read/save/free) in Rust, on slean-olean's compactor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+slean-olean = { path = "../slean-olean" }
+# API only: allocation goes through whichever Lean runtime the binary links.
+slean-rt = { path = "../slean-rt" }
+libc = "0.2"
+rustc-hash = "2"
+
+[dev-dependencies]
+# Tests link slean-rt's own runtime.
+slean-rt = { path = "../slean-rt", features = ["abi"] }
+slean-term = { path = "../slean-term" }
