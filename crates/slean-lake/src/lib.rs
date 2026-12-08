@@ -4,6 +4,7 @@
 //! and `SLEAN_RUST_CHECK` (slean-leanobj's `port`).
 
 pub mod build;
+pub mod config;
 pub mod util;
 
 /// Every entry point of the ported modules, referenced from `lake` so the linker keeps them:
@@ -17,5 +18,6 @@ pub fn entry_points() -> Vec<*const ()> {
     v.extend(util::error::entry_points());
     v.extend(build::trace_entry_points());
     v.extend(build::key::entry_points());
+    v.extend(config::entry_points());
     v
 }
