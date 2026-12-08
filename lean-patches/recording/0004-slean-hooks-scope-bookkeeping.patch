@@ -43,10 +43,10 @@ index 7c2c06b..f01bc77 100644
      write env
  
 diff --git a/src/runtime/object.cpp b/src/runtime/object.cpp
-index 17f8fdd..1c0cd14 100644
+index 4190e23..3d4ead4 100644
 --- a/src/runtime/object.cpp
 +++ b/src/runtime/object.cpp
-@@ -3040,6 +3040,7 @@ struct slean_hooks {
+@@ -3050,6 +3050,7 @@ struct slean_hooks {
      obj_res (*keyed_end_expr)(b_obj_arg, b_obj_arg, uint8, obj_arg);
      obj_res (*command_output)(b_obj_arg, b_obj_arg, obj_arg);
      obj_res (*ext_entries)(b_obj_arg, obj_arg);
@@ -54,7 +54,7 @@ index 17f8fdd..1c0cd14 100644
  };
  static slean_hooks g_slean_hooks;
  extern "C" LEAN_EXPORT bool slean_hooks_register(slean_hooks const * h) {
-@@ -3102,5 +3103,8 @@ extern "C" LEAN_EXPORT obj_res slean_hook_command_output(b_obj_arg consts, b_obj
+@@ -3112,5 +3113,8 @@ extern "C" LEAN_EXPORT obj_res slean_hook_command_output(b_obj_arg consts, b_obj
  extern "C" LEAN_EXPORT obj_res slean_hook_ext_entries(b_obj_arg entries, obj_arg s) {
      return g_slean_hooks.ext_entries ? g_slean_hooks.ext_entries(entries, s) : s;
  }
@@ -64,10 +64,10 @@ index 17f8fdd..1c0cd14 100644
  
  }
 diff --git a/stage0/src/runtime/object.cpp b/stage0/src/runtime/object.cpp
-index ca2af40..87be769 100644
+index 5929603..e8a165d 100644
 --- a/stage0/src/runtime/object.cpp
 +++ b/stage0/src/runtime/object.cpp
-@@ -3033,6 +3033,7 @@ extern "C" LEAN_EXPORT obj_res l_Lean_Environment_sleanHookKeyedEndExpr___boxed(
+@@ -3036,6 +3036,7 @@ extern "C" LEAN_EXPORT obj_res l_Lean_Environment_sleanHookKeyedEndExpr___boxed(
  extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanHooksWantOutputs___boxed(obj_arg) { return lean_box(0); }
  extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanHookCommandOutput___boxed(obj_arg consts, obj_arg msgs, obj_arg s) { lean_dec(consts); lean_dec(msgs); return s; }
  extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanHookExtEntries___boxed(obj_arg entries, obj_arg s) { lean_dec(entries); return s; }

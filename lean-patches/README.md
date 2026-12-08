@@ -85,6 +85,18 @@ which differs from Lean after a synchronous task ran between two checks of one t
 example in `cargo xtask oracle heartbeats`, which elaborates with `Elab.async=false`). The patched
 Lean behaves like the release: nothing defines the weak symbol there.
 
+### 0070-slean-record-command-frames.patch
+
+For slean's incremental elaboration (INCREMENTAL.md 11; the build track): `doElab`
+(`Lean/Language/Lean.lean`) passes each command's syntax through `sleanRecordCommandBegin` and
+its final `Command.State` through `sleanRecordCommandEnd` (`@[extern]`, given the command's byte
+position, borrowed). The C defaults in `runtime/object.cpp` are identities; slean's link defines
+them in `slean-record`: with `SLEAN_RECORD_LOG=<file>` each command runs in a recording frame and
+its reads and writes are logged there, one JSON line per command (use `-DElab.async=false` until
+frames follow tasks); without it they are identities too. Allocation- and heartbeat-neutral (no
+module's allocation sites change). When the frontend ports `Lean.Language.Lean`, the calls move
+into its Rust and the patch goes.
+
 ## Recording set (`--recording`)
 
 ### recording/0001-slean-hooks.patch

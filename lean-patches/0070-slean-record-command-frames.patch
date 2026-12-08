@@ -1,0 +1,74 @@
+diff --git a/src/Lean/Language/Lean.lean b/src/Lean/Language/Lean.lean
+index 85743c0..cc0768c 100644
+--- a/src/Lean/Language/Lean.lean
++++ b/src/Lean/Language/Lean.lean
+@@ -364,6 +364,19 @@ register_builtin_option experimental.module : Bool := {
+   descr := "no-op, deprecated"
+ }
+ 
++/-!
++slean (lean-patches/0070): the frame of each command's elaboration, for slean's incremental
++elaboration. The C defaults are identities; slean's link defines them.
++-/
++
++/-- slean: the command at byte position `pos` starts. The identity on `stx`. -/
++@[extern "slean_record_command_begin"]
++opaque sleanRecordCommandBegin (pos : @& Nat) (stx : Syntax) : Syntax
++
++/-- slean: the command at byte position `pos` ended with state `s`. The identity on `s`. -/
++@[extern "slean_record_command_end"]
++opaque sleanRecordCommandEnd (pos : @& Nat) (s : Command.State) : Command.State
++
+ /--
+ Entry point of the Lean language processor.
+ 
+@@ -757,6 +770,7 @@ where
+       LeanProcessingM Command.State := do
+     let ctx ← read
+     let scope := cmdState.scopes.head!
++    let stx := sleanRecordCommandBegin beginPos.byteIdx stx
+     -- reset per-command state
+     let cmdStateRef ← IO.mkRef { cmdState with
+       messages := .empty, traceState := {}, snapshotTasks := #[], codeQualityEntryTasks := #[] }
+@@ -784,6 +798,7 @@ where
+         data     := output
+       }
+     let cmdState : Command.State := { cmdState with messages }
++    let cmdState := sleanRecordCommandEnd beginPos.byteIdx cmdState
+     -- definitely resolve eventually
+     snap.new.resolve <| .ofTyped { diagnostics := .empty : SnapshotLeaf }
+ 
+diff --git a/src/runtime/object.cpp b/src/runtime/object.cpp
+index 3b3b46e..7e6a74a 100644
+--- a/src/runtime/object.cpp
++++ b/src/runtime/object.cpp
+@@ -3017,5 +3017,15 @@ extern "C" LEAN_EXPORT obj_res slean_import_image_save(b_obj_arg, b_obj_arg, uin
+     return lean_io_result_mk_ok(lean_box(0));
+ }
+ 
++// slean's lean-patches/0070 (`sleanRecordCommandBegin`/`End` in `Lean/Language/Lean.lean`): the
++// frame of each command's elaboration. The identity; slean's link replaces these.
++extern "C" LEAN_EXPORT obj_res slean_record_command_begin(b_obj_arg, obj_arg stx) {
++    return stx;
++}
++
++extern "C" LEAN_EXPORT obj_res slean_record_command_end(b_obj_arg, obj_arg s) {
++    return s;
++}
++
+ 
+ }
+diff --git a/stage0/src/runtime/object.cpp b/stage0/src/runtime/object.cpp
+index 11cd3d8..80bba5a 100644
+--- a/stage0/src/runtime/object.cpp
++++ b/stage0/src/runtime/object.cpp
+@@ -3010,6 +3010,9 @@ extern "C" LEAN_EXPORT obj_res l_Lean_importConstMaps___boxed(obj_arg md, obj_ar
+ // lean-patches/0040: `Lean.importImageLoad` (`none`) and `Lean.importImageSave` (`false`).
+ extern "C" LEAN_EXPORT obj_res l_Lean_importImageLoad___boxed(obj_arg imports, obj_arg opts, obj_arg, obj_arg, obj_arg names, obj_arg regions) { lean_dec(imports); lean_dec(opts); lean_dec(names); lean_dec(regions); return lean_io_result_mk_ok(lean_box(0)); }
+ extern "C" LEAN_EXPORT obj_res l_Lean_importImageSave___boxed(obj_arg imports, obj_arg opts, obj_arg, obj_arg, obj_arg names, obj_arg regions, obj_arg env) { lean_dec(imports); lean_dec(opts); lean_dec(names); lean_dec(regions); lean_dec(env); return lean_io_result_mk_ok(lean_box(0)); }
++// lean-patches/0070: the command frame's boxed entry points, the identity.
++extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanRecordCommandBegin___boxed(obj_arg pos, obj_arg stx) { lean_dec(pos); return stx; }
++extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanRecordCommandEnd___boxed(obj_arg pos, obj_arg s) { lean_dec(pos); return s; }
+ 
+ 
+ }

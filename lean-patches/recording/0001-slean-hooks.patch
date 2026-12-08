@@ -365,14 +365,13 @@ index a9aa80b..da860ff 100644
      attrs
    else
 diff --git a/src/Lean/Language/Lean.lean b/src/Lean/Language/Lean.lean
-index 85743c0..7e0fea7 100644
+index cc0768c..49ff1f3 100644
 --- a/src/Lean/Language/Lean.lean
 +++ b/src/Lean/Language/Lean.lean
-@@ -364,6 +364,27 @@ register_builtin_option experimental.module : Bool := {
-   descr := "no-op, deprecated"
- }
- 
-+/-!
+@@ -376,6 +376,25 @@ opaque sleanRecordCommandBegin (pos : @& Nat) (stx : Syntax) : Syntax
+ /-- slean: the command at byte position `pos` ended with state `s`. The identity on `s`. -/
+ @[extern "slean_record_command_end"]
+ opaque sleanRecordCommandEnd (pos : @& Nat) (s : Command.State) : Command.State
 +slean command hooks (slean's `lean-patches/`; see `Environment.sleanHookConstInfo`): the start and
 +end of a command's elaboration, given the command's byte position.
 +-/
@@ -392,19 +391,18 @@ index 85743c0..7e0fea7 100644
 +@[extern "slean_hook_command_output"]
 +opaque sleanHookCommandOutput (consts : @& List (Name × ConstantInfo)) (msgs : @& List String)
 +    (s : Command.State) : Command.State
-+
+ 
  /--
  Entry point of the Lean language processor.
- 
-@@ -756,6 +777,7 @@ where
+@@ -769,6 +788,7 @@ where
        (snap : SnapshotBundle DynamicSnapshot) (cancelTk : IO.CancelToken) :
        LeanProcessingM Command.State := do
      let ctx ← read
 +    let stx := sleanHookCommandBegin beginPos.byteIdx stx
      let scope := cmdState.scopes.head!
+     let stx := sleanRecordCommandBegin beginPos.byteIdx stx
      -- reset per-command state
-     let cmdStateRef ← IO.mkRef { cmdState with
-@@ -775,6 +797,11 @@ where
+@@ -789,6 +809,11 @@ where
          EIO.toBaseIO do
            withLoggingExceptions act cmdCtx cmdStateRef
      let cmdState ← cmdStateRef.get
@@ -553,11 +551,11 @@ index 5824d0e..8b11a1c 100644
  
  /-- Caches a structure's resolution order. -/
 diff --git a/src/runtime/object.cpp b/src/runtime/object.cpp
-index 3b3b46e..abf8bfd 100644
+index 7e6a74a..8240037 100644
 --- a/src/runtime/object.cpp
 +++ b/src/runtime/object.cpp
-@@ -3017,5 +3017,86 @@ extern "C" LEAN_EXPORT obj_res slean_import_image_save(b_obj_arg, b_obj_arg, uin
-     return lean_io_result_mk_ok(lean_box(0));
+@@ -3027,5 +3027,86 @@ extern "C" LEAN_EXPORT obj_res slean_record_command_end(b_obj_arg, obj_arg s) {
+     return s;
  }
  
 +// slean read hooks (slean's `lean-patches/`, declared in `Lean/Environment.lean` and
@@ -644,12 +642,12 @@ index 3b3b46e..abf8bfd 100644
  
  }
 diff --git a/stage0/src/runtime/object.cpp b/stage0/src/runtime/object.cpp
-index 11cd3d8..d7dee07 100644
+index 80bba5a..5b10792 100644
 --- a/stage0/src/runtime/object.cpp
 +++ b/stage0/src/runtime/object.cpp
-@@ -3011,5 +3011,27 @@ extern "C" LEAN_EXPORT obj_res l_Lean_importConstMaps___boxed(obj_arg md, obj_ar
- extern "C" LEAN_EXPORT obj_res l_Lean_importImageLoad___boxed(obj_arg imports, obj_arg opts, obj_arg, obj_arg, obj_arg names, obj_arg regions) { lean_dec(imports); lean_dec(opts); lean_dec(names); lean_dec(regions); return lean_io_result_mk_ok(lean_box(0)); }
- extern "C" LEAN_EXPORT obj_res l_Lean_importImageSave___boxed(obj_arg imports, obj_arg opts, obj_arg, obj_arg, obj_arg names, obj_arg regions, obj_arg env) { lean_dec(imports); lean_dec(opts); lean_dec(names); lean_dec(regions); lean_dec(env); return lean_io_result_mk_ok(lean_box(0)); }
+@@ -3014,5 +3014,27 @@ extern "C" LEAN_EXPORT obj_res l_Lean_importImageSave___boxed(obj_arg imports, o
+ extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanRecordCommandBegin___boxed(obj_arg pos, obj_arg stx) { lean_dec(pos); return stx; }
+ extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanRecordCommandEnd___boxed(obj_arg pos, obj_arg s) { lean_dec(pos); return s; }
  
 +// slean's lean-patches: boxed versions of the read hooks declared in src/Lean (Environment.lean,
 +// Language/Lean.lean), for the stage0 interpreter, which runs stage1 code while building stage1,

@@ -421,6 +421,95 @@ impl<K: std::hash::Hash + Eq + Clone, O: Clone> ActionCache<K, O> {
     }
 }
 
+// ---- The command frames of lean-patches/0070 ---------------------------------------------------
+
+/// Where command recordings are logged (`SLEAN_RECORD_LOG`, one JSON line per command), which
+/// also turns recording on; `None` (the default) makes the command hooks identities.
+fn record_log() -> Option<&'static Mutex<std::fs::File>> {
+    static LOG: std::sync::OnceLock<Option<Mutex<std::fs::File>>> = std::sync::OnceLock::new();
+    LOG.get_or_init(|| {
+        let path = std::env::var_os("SLEAN_RECORD_LOG")?;
+        let f = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+            .ok()?;
+        Some(Mutex::new(f))
+    })
+    .as_ref()
+}
+
+/// One logged command: its byte position, its reads (with what they saw) and its writes.
+fn log_line(pos: usize, rec: &Recording) -> String {
+    let reads: Vec<String> = rec
+        .reads
+        .iter()
+        .map(|(r, fp)| format!("[\"{}\",\"{fp:032x}\"]", format!("{r:?}").replace('"', "'")))
+        .collect();
+    let writes: Vec<String> = rec
+        .writes
+        .iter()
+        .map(|w| format!("\"{}\"", format!("{w:?}").replace('"', "'")))
+        .collect();
+    format!(
+        "{{\"pos\":{pos},\"reads\":[{}],\"writes\":[{}]}}\n",
+        reads.join(","),
+        writes.join(",")
+    )
+}
+
+/// A Lean `Nat` argument's value when it is a scalar (`lean_box`), else 0.
+fn unbox_nat(o: *mut std::ffi::c_void) -> usize {
+    let v = o as usize;
+    if v & 1 == 1 { v >> 1 } else { 0 }
+}
+
+/// lean-patches/0070's `sleanRecordCommandBegin (pos : @& Nat) (stx : Syntax) : Syntax`: a
+/// command starts (a new frame when recording); the identity on `stx`.
+///
+/// # Safety
+/// Called by Lean's compiled `doElab`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn slean_record_command_begin(
+    _pos: *mut std::ffi::c_void,
+    stx: *mut std::ffi::c_void,
+) -> *mut std::ffi::c_void {
+    if record_log().is_some() {
+        push_frame();
+    }
+    stx
+}
+
+/// lean-patches/0070's `sleanRecordCommandEnd (pos : @& Nat) (s : Command.State)`: the command
+/// ended (its frame's recording is logged); the identity on `s`.
+///
+/// # Safety
+/// Called by Lean's compiled `doElab`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn slean_record_command_end(
+    pos: *mut std::ffi::c_void,
+    s: *mut std::ffi::c_void,
+) -> *mut std::ffi::c_void {
+    if let Some(log) = record_log()
+        && let Some(rec) = pop_frame()
+    {
+        use std::io::Write;
+        let _ = log
+            .lock()
+            .unwrap()
+            .write_all(log_line(unbox_nat(pos), &rec).as_bytes());
+    }
+    s
+}
+
+/// The command hooks, referenced from binaries so the linker keeps them.
+pub fn entry_points() -> [*const (); 2] {
+    [
+        slean_record_command_begin as *const (),
+        slean_record_command_end as *const (),
+    ]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -207,10 +207,10 @@ index fc8a5bf..a512d31 100644
            return name
    mkNewAuxLemma
 diff --git a/src/runtime/object.cpp b/src/runtime/object.cpp
-index 1c0cd14..00692a8 100644
+index 3d4ead4..ee7f1d7 100644
 --- a/src/runtime/object.cpp
 +++ b/src/runtime/object.cpp
-@@ -3041,6 +3041,7 @@ struct slean_hooks {
+@@ -3051,6 +3051,7 @@ struct slean_hooks {
      obj_res (*command_output)(b_obj_arg, b_obj_arg, obj_arg);
      obj_res (*ext_entries)(b_obj_arg, obj_arg);
      obj_res (*scoped_activate)(b_obj_arg, obj_arg);
@@ -218,7 +218,7 @@ index 1c0cd14..00692a8 100644
  };
  static slean_hooks g_slean_hooks;
  extern "C" LEAN_EXPORT bool slean_hooks_register(slean_hooks const * h) {
-@@ -3081,6 +3082,10 @@ extern "C" LEAN_EXPORT obj_res slean_hook_keyed_end(b_obj_arg ext, b_obj_arg key
+@@ -3091,6 +3092,10 @@ extern "C" LEAN_EXPORT obj_res slean_hook_keyed_end(b_obj_arg ext, b_obj_arg key
  extern "C" LEAN_EXPORT obj_res slean_hook_structural_begin(obj_arg env) {
      return g_slean_hooks.structural_begin ? g_slean_hooks.structural_begin(env) : env;
  }
@@ -229,7 +229,7 @@ index 1c0cd14..00692a8 100644
  extern "C" LEAN_EXPORT obj_res slean_hook_structural_end(obj_arg env) {
      return g_slean_hooks.structural_end ? g_slean_hooks.structural_end(env) : env;
  }
-@@ -3106,5 +3111,8 @@ extern "C" LEAN_EXPORT obj_res slean_hook_ext_entries(b_obj_arg entries, obj_arg
+@@ -3116,5 +3121,8 @@ extern "C" LEAN_EXPORT obj_res slean_hook_ext_entries(b_obj_arg entries, obj_arg
  extern "C" LEAN_EXPORT obj_res slean_hook_scoped_activate(b_obj_arg ns, obj_arg env) {
      return g_slean_hooks.scoped_activate ? g_slean_hooks.scoped_activate(ns, env) : env;
  }
@@ -239,10 +239,10 @@ index 1c0cd14..00692a8 100644
  
  }
 diff --git a/stage0/src/runtime/object.cpp b/stage0/src/runtime/object.cpp
-index 87be769..351285f 100644
+index e8a165d..2e75e87 100644
 --- a/stage0/src/runtime/object.cpp
 +++ b/stage0/src/runtime/object.cpp
-@@ -3034,6 +3034,9 @@ extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanHooksWantOutputs___boxe
+@@ -3037,6 +3037,9 @@ extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanHooksWantOutputs___boxe
  extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanHookCommandOutput___boxed(obj_arg consts, obj_arg msgs, obj_arg s) { lean_dec(consts); lean_dec(msgs); return s; }
  extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanHookExtEntries___boxed(obj_arg entries, obj_arg s) { lean_dec(entries); return s; }
  extern "C" LEAN_EXPORT obj_res l_Lean_Environment_sleanHookScopedActivate___boxed(obj_arg ns, obj_arg env) { lean_dec(ns); return env; }

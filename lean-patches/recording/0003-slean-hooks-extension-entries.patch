@@ -1,8 +1,8 @@
 diff --git a/src/Lean/Language/Lean.lean b/src/Lean/Language/Lean.lean
-index 7e0fea7..ce71ca6 100644
+index 49ff1f3..219c6ae 100644
 --- a/src/Lean/Language/Lean.lean
 +++ b/src/Lean/Language/Lean.lean
-@@ -384,6 +384,13 @@ produce the same: the local constants so far and the command's messages. The ide
+@@ -395,6 +395,13 @@ produce the same: the local constants so far and the command's messages. The ide
  @[extern "slean_hook_command_output"]
  opaque sleanHookCommandOutput (consts : @& List (Name × ConstantInfo)) (msgs : @& List String)
      (s : Command.State) : Command.State
@@ -16,7 +16,7 @@ index 7e0fea7..ce71ca6 100644
  
  /--
  Entry point of the Lean language processor.
-@@ -800,7 +807,11 @@ where
+@@ -812,7 +819,11 @@ where
      let cmdState := sleanHookCommandEnd beginPos.byteIdx cmdState
      let cmdState ← if sleanHooksWantOutputs () then do
          let msgs ← cmdState.messages.toList.mapM (·.toString)
@@ -30,10 +30,10 @@ index 7e0fea7..ce71ca6 100644
      let mut messages := cmdState.messages
      if !output.isEmpty then
 diff --git a/src/runtime/object.cpp b/src/runtime/object.cpp
-index abf8bfd..17f8fdd 100644
+index 8240037..4190e23 100644
 --- a/src/runtime/object.cpp
 +++ b/src/runtime/object.cpp
-@@ -3039,6 +3039,7 @@ struct slean_hooks {
+@@ -3049,6 +3049,7 @@ struct slean_hooks {
      obj_res (*lint_end)(obj_arg);
      obj_res (*keyed_end_expr)(b_obj_arg, b_obj_arg, uint8, obj_arg);
      obj_res (*command_output)(b_obj_arg, b_obj_arg, obj_arg);
@@ -41,7 +41,7 @@ index abf8bfd..17f8fdd 100644
  };
  static slean_hooks g_slean_hooks;
  extern "C" LEAN_EXPORT bool slean_hooks_register(slean_hooks const * h) {
-@@ -3098,5 +3099,8 @@ extern "C" LEAN_EXPORT uint8 slean_hooks_want_outputs(obj_arg) {
+@@ -3108,5 +3109,8 @@ extern "C" LEAN_EXPORT uint8 slean_hooks_want_outputs(obj_arg) {
  extern "C" LEAN_EXPORT obj_res slean_hook_command_output(b_obj_arg consts, b_obj_arg msgs, obj_arg s) {
      return g_slean_hooks.command_output ? g_slean_hooks.command_output(consts, msgs, s) : s;
  }
@@ -51,10 +51,10 @@ index abf8bfd..17f8fdd 100644
  
  }
 diff --git a/stage0/src/runtime/object.cpp b/stage0/src/runtime/object.cpp
-index d7dee07..ca2af40 100644
+index 5b10792..5929603 100644
 --- a/stage0/src/runtime/object.cpp
 +++ b/stage0/src/runtime/object.cpp
-@@ -3032,6 +3032,7 @@ extern "C" LEAN_EXPORT obj_res l_Lean_Elab_Command_sleanHookLintEnd___boxed(obj_
+@@ -3035,6 +3035,7 @@ extern "C" LEAN_EXPORT obj_res l_Lean_Elab_Command_sleanHookLintEnd___boxed(obj_
  extern "C" LEAN_EXPORT obj_res l_Lean_Environment_sleanHookKeyedEndExpr___boxed(obj_arg, obj_arg, obj_arg ext, obj_arg key, obj_arg, obj_arg r) { lean_dec(ext); lean_dec(key); return r; }
  extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanHooksWantOutputs___boxed(obj_arg) { return lean_box(0); }
  extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanHookCommandOutput___boxed(obj_arg consts, obj_arg msgs, obj_arg s) { lean_dec(consts); lean_dec(msgs); return s; }
