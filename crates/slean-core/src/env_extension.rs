@@ -904,13 +904,7 @@ unsafe extern "C" fn tag_add_imported_lam(as_: O) -> O {
 
 /// `addEntryFn := fun s n => s.insert n` (a `NameSet`: `TreeSet.insert` keeps a present element)
 unsafe extern "C" fn tag_add_entry_lam(s: O, n: O) -> O {
-    unsafe {
-        if tree_map::contains(crate::name::quick_cmp, s, n) {
-            lean_dec(n);
-            return s;
-        }
-        tree_map::insert(crate::name::quick_cmp, n, lean_box(0), s)
-    }
+    unsafe { l_Lean_NameSet_insert(s, n) }
 }
 
 /// `toArrayFn := fun es => es.toArray.qsort Name.quickLt`
@@ -962,7 +956,7 @@ unsafe extern "C" fn map_add_entry_lam(s: O, e: O) -> O {
         lean_inc(n);
         lean_inc(v);
         lean_dec(e);
-        tree_map::insert(crate::name::quick_cmp, n, v, s)
+        l_Lean_NameMap_insert___redArg(s, n, v)
     }
 }
 
@@ -991,7 +985,7 @@ unsafe extern "C" fn map_replay_lam(old_state: O, new_state: O, new_consts: O, s
             if let Some(a) = tree_map::get(crate::name::quick_cmp, new_state, n) {
                 lean_inc(n);
                 lean_inc(a);
-                st = tree_map::insert(crate::name::quick_cmp, n, a, st);
+                st = l_Lean_NameMap_insert___redArg(st, n, a);
             }
             c = lean_ctor_get(c, 1);
         }

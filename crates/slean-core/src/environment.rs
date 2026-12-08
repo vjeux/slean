@@ -1825,190 +1825,122 @@ pub fn entry_points_kernel() -> Vec<*const ()> {
 // ---------------------------------------------------------------------------------------------
 
 use lean_abi::lean::declaration::{
-    ConstantInfoView, Declaration, DefinitionSafety, DefinitionVal, ReducibilityHints,
-    ReducibilityHintsView, TheoremVal,
+    Declaration, DefinitionSafety, DefinitionVal, ReducibilityHints, TheoremVal,
 };
 use lean_abi::lean::expr::Expr;
 
 unsafe extern "C" {
-    fn l___private_Lean_Environment_0__Lean_EnvExtension_getStateUnsafe___redArg(
-        inst: O,
-        ext: O,
-        env: O,
-        async_mode: O,
-        async_decl: O,
-        gen_recorded: u8,
-    ) -> O;
-    fn l_Lean_EnvExtension_modifyState___redArg(
+    fn l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateCore(
+        sigma: O,
         ext: O,
         env: O,
         f: O,
         async_mode: O,
         async_decl: O,
         bump_gen: u8,
-        log: O,
     ) -> O;
+    fn l_Lean_Environment_logDeclChange(env: O, decl: O) -> O;
     static l_Lean_defHeightOverrideExt: O;
+    fn l_Lean_Environment_hasUnsafe(env: O, e: O) -> u8;
 }
 
-/// Every distinct subterm of `e` once (by address), parents before children.
-fn for_each_subterm(e: O, f: &mut impl FnMut(O) -> bool) {
-    let mut seen: std::collections::HashSet<usize> = std::collections::HashSet::new();
-    let mut stack = vec![e];
-    while let Some(x) = stack.pop() {
-        unsafe {
-            if lean_is_scalar(x) || !seen.insert(x as usize) {
-                continue;
-            }
-            if !f(x) {
-                return;
-            }
-            // Expr: bvar 0, fvar 1, mvar 2, sort 3, const 4, app 5, lam 6, forallE 7, letE 8,
-            // lit 9, mdata 10, proj 11.
-            let kids: &[u32] = match lean_ptr_tag(x) {
-                5 => &[1, 0],
-                6 | 7 => &[2, 1],
-                8 => &[3, 2, 1],
-                10 => &[1],
-                11 => &[2],
-                _ => &[],
-            };
-            for &i in kids {
-                stack.push(lean_ctor_get(x, i));
-            }
-        }
-    }
-}
-
-/// `Environment.hasUnsafe env e`: whether `e` mentions an unsafe constant (`e` borrowed).
+/// `Environment.hasUnsafe env e` (`e` borrowed): Lean's compiled code, since a Rust traversal
+/// does not allocate as `Expr.find?` does.
 pub fn has_unsafe(env: LeanEnvironment, e: &Expr) -> bool {
-    let env = ev::set_exporting(env, false);
-    let mut found = false;
-    for_each_subterm(e.as_raw(), &mut |x| unsafe {
-        if lean_ptr_tag(x) == 4 {
-            let c: Name = share(&*(&lean_ctor_get(x, 0) as *const O as *const Name));
-            if let Some(ci) = ev::find_async_q(env.clone(), c, false).get() {
-                if ev::is_unsafe(ci.clone()) {
-                    found = true;
-                    return false;
-                }
-            }
-        }
-        true
-    });
-    found
+    unsafe { l_Lean_Environment_hasUnsafe(env.into_raw(), e.as_raw()) != 0 }
 }
 
-/// `getMaxHeight env e`: the greatest height override or regular definition height among the
-/// constants `e` mentions.
-pub fn get_max_height(env: LeanEnvironment, e: Expr) -> u32 {
-    unsafe {
-        let ext = l_Lean_defHeightOverrideExt;
-        let overrides = l___private_Lean_Environment_0__Lean_EnvExtension_getStateUnsafe___redArg(
-            lean_box(1),
-            ext,
-            share::<Obj>(&env).into_raw(),
-            lean_ctor_get(ext, 2),
-            lean_box(0),
-            0,
-        );
-        let mut names: Vec<O> = Vec::new();
-        let mut seen: std::collections::HashSet<u128> = std::collections::HashSet::new();
-        for_each_subterm(e.as_raw(), &mut |x| {
-            if lean_ptr_tag(x) == 4 {
-                let n = lean_ctor_get(x, 0);
-                // distinct constants by name (`foldConsts` keeps a visited name set)
-                let h = slean_leanobj::fingerprint::name_fp(n);
-                if seen.insert(h) {
-                    names.push(n);
-                }
-            }
-            true
-        });
-        let mut max: u32 = 0;
-        for &n in &names {
-            if let Some(h) = tree_map::get(crate::name::quick_cmp, overrides, n) {
-                let h = lean_unbox(h) as u32;
-                if h > max {
-                    max = h;
-                }
-                continue;
-            }
-            lean_inc(n);
-            let Some(ci) = ev::find_async_q(env.clone(), Name::from_raw(n), false)
-                .get()
-                .cloned()
-            else {
-                continue;
-            };
-            if ci.kind() as u8 != 0 {
-                continue;
-            }
-            if let ConstantInfoView::DefnInfo { val } = ci.const_info().get().view() {
-                if let ReducibilityHintsView::Regular { a0: h } = val.hints().view() {
-                    if h > max {
-                        max = h;
-                    }
-                }
-            }
-        }
-        lean_dec(overrides);
-        drop(e);
-        max
-    }
+unsafe extern "C" {
+    fn l_Lean_NameMap_find_x3f___redArg(m: O, n: O) -> O;
+    fn l_Lean_Name_toStringWithToken___at___00Lean_Name_toString_spec__0(n: O, escape: u8) -> O;
 }
 
+static HEIGHT_MOD: slean_leanobj::statics::ObjOnce = slean_leanobj::statics::ObjOnce::new();
+static HEIGHT_DECL: slean_leanobj::statics::ObjOnce = slean_leanobj::statics::ObjOnce::new();
+static HEIGHT_MSG0: slean_leanobj::statics::ObjOnce = slean_leanobj::statics::ObjOnce::new();
+static HEIGHT_MSG1: slean_leanobj::statics::ObjOnce = slean_leanobj::statics::ObjOnce::new();
+
+unsafe extern "C-unwind" fn height_mod_init() -> O {
+    Str::new("Lean.Environment").into_raw()
+}
+unsafe extern "C-unwind" fn height_decl_init() -> O {
+    Str::new("Lean.setDefHeightOverride").into_raw()
+}
+unsafe extern "C-unwind" fn height_msg0_init() -> O {
+    Str::new("definition height override for `").into_raw()
+}
+unsafe extern "C-unwind" fn height_msg1_init() -> O {
+    Str::new("` is already set").into_raw()
+}
+
+/// `fun m => match m.find? declName with | some prev => if prev != height then panic! … else m
+/// | none => m.insert declName height` (the closure's `height` boxed), through Lean's compiled
+/// `NameMap` operations, so that it allocates as the original.
 unsafe extern "C" fn set_def_height_lam(decl_name: O, height: O, m: O) -> O {
     unsafe {
-        let h = lean_unbox(height) as u32;
-        match tree_map::get(crate::name::quick_cmp, m, decl_name) {
-            Some(prev) => {
-                if lean_unbox(prev) as u32 != h {
-                    let msg = format!(
-                        "definition height override for `{}` is already set",
-                        name_to_string(&*(&decl_name as *const O as *const Name))
-                    );
-                    let pm = l_mkPanicMessageWithDecl(
-                        Str::new("Lean.Environment").as_raw(),
-                        Str::new("Lean.setDefHeightOverride").as_raw(),
-                        lean_usize_to_nat(3335),
-                        lean_usize_to_nat(8),
-                        Str::new(&msg).as_raw(),
-                    );
-                    let r = lean_panic_fn_borrowed(m, pm);
-                    lean_dec(m);
-                    lean_dec(decl_name);
-                    return r;
-                }
-                lean_dec(decl_name);
-                m
-            }
-            None => tree_map::insert(crate::name::quick_cmp, decl_name, height, m),
+        let h = lean_unbox_uint32(height);
+        let found = l_Lean_NameMap_find_x3f___redArg(m, decl_name);
+        if lean_is_scalar(found) {
+            return l_Lean_NameMap_insert___redArg(m, decl_name, height);
         }
+        let prev = lean_unbox_uint32(lean_ctor_get(found, 0));
+        lean_dec(found);
+        if prev == h {
+            lean_dec(decl_name);
+            return m;
+        }
+        let s = l_Lean_Name_toStringWithToken___at___00Lean_Name_toString_spec__0(decl_name, 1);
+        let msg0: Obj = closed(&HEIGHT_MSG0, height_msg0_init);
+        let msg1: Obj = closed(&HEIGHT_MSG1, height_msg1_init);
+        let msg = lean_string_append(msg0.into_raw(), s);
+        lean_dec(s);
+        let msg = lean_string_append(msg, msg1.as_raw());
+        let module: Obj = closed(&HEIGHT_MOD, height_mod_init);
+        let decl: Obj = closed(&HEIGHT_DECL, height_decl_init);
+        let pm = l_mkPanicMessageWithDecl(
+            module.as_raw(),
+            decl.as_raw(),
+            lean_unsigned_to_nat(3335),
+            lean_unsigned_to_nat(8),
+            msg,
+        );
+        lean_dec(msg);
+        let r = lean_panic_fn_borrowed(m, pm);
+        lean_dec(m);
+        r
     }
 }
 
 /// `setDefHeightOverride env declName height`: a write-once height override.
 pub fn set_def_height_override(env: Obj, decl_name: Name, height: u32) -> Obj {
+    // As the compiled original, which inlines `EnvExtension.modifyState`: the closure, the logged
+    // change when the extension logs writes, then `modifyStateCore`.
     unsafe {
         let ext = l_Lean_defHeightOverrideExt;
-        lean_inc(ext);
-        lean_inc(decl_name.as_raw());
         let f = closure(
             set_def_height_lam as *const (),
             3,
             [cast(decl_name.clone()), Obj::boxed(height as usize)],
         );
-        let log = Obj::ctor(1, [cast(decl_name)], 0);
-        Obj::from_raw(l_Lean_EnvExtension_modifyState___redArg(
-            ext,
-            env.into_raw(),
-            f.into_raw(),
-            lean_ctor_get(ext, 2),
-            lean_box(0),
-            1,
-            log.into_raw(),
-        ))
+        let log_writes = lean_ctor_get_uint8(ext, (std::mem::size_of::<usize>() * 6) as u32) != 0;
+        let env = if log_writes {
+            l_Lean_Environment_logDeclChange(env.into_raw(), decl_name.into_raw())
+        } else {
+            drop(decl_name);
+            env.into_raw()
+        };
+        lean_inc(ext);
+        Obj::from_raw(
+            l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateCore(
+                lean_box(0),
+                ext,
+                env,
+                f.into_raw(),
+                lean_ctor_get(ext, 2),
+                lean_box(0),
+                1,
+            ),
+        )
     }
 }
 
@@ -2297,28 +2229,6 @@ pub fn inst_monad_env_of_monad_lift(lift: Obj, monad_env: Obj) -> Obj {
     Obj::ctor(0, [lifted, cast(m)], 0)
 }
 
-slean_leanobj::entry!(MODULE, "Lean.Environment.hasUnsafe",
-    fn l_Lean_Environment_hasUnsafe(env: O, e: O) -> u8, owned [env],
-    has_unsafe(own(env), bor(&e)) as u8);
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn l_Lean_Environment_hasUnsafe___boxed(env: O, e: O) -> O {
-    unsafe {
-        let r = l_Lean_Environment_hasUnsafe(env, e);
-        lean_dec(e);
-        lean_box(r as usize)
-    }
-}
-
-slean_leanobj::entry!(MODULE, "Lean.getMaxHeight",
-    fn l_Lean_getMaxHeight(env: O, e: O) -> u32, owned [env, e],
-    get_max_height(own(env), own(e)));
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn l_Lean_getMaxHeight___boxed(env: O, e: O) -> O {
-    unsafe { lean_box_uint32(l_Lean_getMaxHeight(env, e)) }
-}
-
 slean_leanobj::entry!(MODULE, "Lean.setDefHeightOverride",
     fn l_Lean_setDefHeightOverride(env: O, decl_name: O, height: u32) -> O, owned [env, decl_name], shape: DELTA,
     set_def_height_override(own(env), own(decl_name), height).into_raw());
@@ -2479,10 +2389,6 @@ pub unsafe extern "C" fn l_Lean_instMonadEnvOfMonadLift___redArg___lam__0(
 /// The entry points of the batch above.
 pub fn entry_points_helpers() -> Vec<*const ()> {
     vec![
-        l_Lean_Environment_hasUnsafe as *const (),
-        l_Lean_Environment_hasUnsafe___boxed as *const (),
-        l_Lean_getMaxHeight as *const (),
-        l_Lean_getMaxHeight___boxed as *const (),
         l_Lean_setDefHeightOverride as *const (),
         l_Lean_setDefHeightOverride___boxed as *const (),
         l_Lean_Environment_areRealizationsEnabledForConst as *const (),

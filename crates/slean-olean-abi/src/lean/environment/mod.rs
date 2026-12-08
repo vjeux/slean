@@ -27,6 +27,10 @@ pub(crate) const MODULE: &str = "Lean.Environment";
 pub const REQUIRED: usize = 392;
 
 slean_leanobj::forward! {
+    fn l_Lean_Environment_hasUnsafe(a0: *mut lean_object, a1: *mut lean_object) -> u8;
+    fn l_Lean_Environment_hasUnsafe___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
+    fn l_Lean_getMaxHeight(a0: *mut lean_object, a1: *mut lean_object) -> u32;
+    fn l_Lean_getMaxHeight___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
     fn l_Lean_Environment_AddConstAsyncResult_commitCheckEnv(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
     fn l_Lean_Environment_AddConstAsyncResult_commitCheckEnv___boxed(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object) -> *mut lean_object;
     fn l_Lean_Environment_AddConstAsyncResult_commitConst(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object) -> *mut lean_object;

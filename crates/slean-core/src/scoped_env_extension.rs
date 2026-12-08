@@ -16,7 +16,7 @@ use lean_abi::init::prelude::Name;
 use lean_abi::init::system::io_error::Error as IOError;
 use lean_abi::lean::environment::{
     AsyncMode, OLeanEntries, PersistentEnvExtension, PersistentEnvExtensionDescr,
-    PersistentEnvExtensionDescrCore, WriteLog,
+    PersistentEnvExtensionDescrCore,
 };
 use lean_abi::lean::scoped_env_extension as v;
 use lean_abi::lean_std::data::tree_set::basic::TreeSet;
@@ -50,12 +50,11 @@ fn name_set_contains(s: &TreeSet<Name>, n: &Name) -> bool {
 
 /// `s.insert n` on a `NameSet` (owned); `n` is not in `s`.
 fn name_set_insert(s: TreeSet<Name>, n: Name) -> TreeSet<Name> {
+    // Lean's compiled `NameSet.insert`: the twin does not yet allocate as it does.
     unsafe {
-        cast(Obj::from_raw(crate::std_data::tree_map::insert(
-            crate::name::quick_cmp,
-            n.into_raw(),
-            lean_box(0),
+        cast(Obj::from_raw(l_Lean_NameSet_insert(
             s.into_raw(),
+            n.into_raw(),
         )))
     }
 }
@@ -112,14 +111,6 @@ fn list_items<T: Handle>(l: &List<T>) -> Vec<&T> {
 
 unsafe extern "C" {
     // Lean.Environment
-    fn l_Lean_PersistentEnvExtension_addEntry___redArg(
-        ext: O,
-        env: O,
-        b: O,
-        async_mode: O,
-        async_decl: O,
-        log: O,
-    ) -> O;
     fn l_Lean_PersistentEnvExtension_getState___redArg(
         inst: O,
         ext: O,
@@ -128,23 +119,30 @@ unsafe extern "C" {
         async_decl: O,
         gen_recorded: u8,
     ) -> O;
-    fn l_Lean_PersistentEnvExtension_modifyState___redArg(
+    fn l_Lean_registerPersistentEnvExtensionUnsafe___redArg(descr: O) -> O;
+    fn l_Lean_Environment_logDeclChange(env: O, decl: O) -> O;
+    fn l___private_Lean_Environment_0__Lean_EnvExtension_panicUnloggedWrite(
+        sigma: O,
+        ext: O,
+        env: O,
+    ) -> O;
+    // The compiled original of this module's `ScopedEntries.insert` (linked under its
+    // `slean_lean_` name; called directly, so no symbol lookup runs at the first call).
+    fn slean_lean_l_Lean_ScopedEnvExtension_ScopedEntries_insert___redArg(m: O, ns: O, b: O) -> O;
+    fn l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateCore(
+        sigma: O,
         ext: O,
         env: O,
         f: O,
         async_mode: O,
         async_decl: O,
         bump_gen: u8,
-        log: O,
     ) -> O;
-    fn l_Lean_registerPersistentEnvExtensionUnsafe___redArg(descr: O) -> O;
-    fn l_Lean_Environment_logDeclChange(env: O, decl: O) -> O;
     fn l_Lean_instInhabitedPersistentEnvExtension___redArg() -> O;
     // Init
     fn l_Lean_Name_toString(n: O, escape: u8) -> O;
     fn l_mkPanicMessageWithDecl(module: O, decl: O, line: O, col: O, msg: O) -> O;
     fn l_panic___redArg(inst: O, msg: O) -> O;
-    fn l_ST_Prim_Ref_get___boxed(sigma: O, alpha: O, r: O, world: O) -> O;
 }
 
 /// `ext.ext.getState (asyncMode := asyncMode) (genRecorded := genRecorded) env` (`ext`,
@@ -164,42 +162,6 @@ fn pext_get_state(ext: &PExt, env: Obj, async_mode: &AsyncMode, gen_recorded: bo
     }
 }
 
-/// `ext.ext.modifyState (asyncMode := asyncMode) (bumpGen := bumpGen) (log := log) env f`.
-fn pext_modify_state(
-    ext: &PExt,
-    env: Obj,
-    f: Closure,
-    async_mode: &AsyncMode,
-    bump_gen: bool,
-    log: WriteLog,
-) -> Obj {
-    unsafe {
-        Obj::from_raw(l_Lean_PersistentEnvExtension_modifyState___redArg(
-            share::<Obj>(ext).into_raw(),
-            env.into_raw(),
-            f.into_raw(),
-            async_mode.as_raw(),
-            lean_box(0),
-            bump_gen as u8,
-            log.into_raw(),
-        ))
-    }
-}
-
-/// `ext.ext.addEntry (log := log) env e` (default `asyncMode`, the extension's own).
-fn pext_add_entry(ext: &PExt, env: Obj, e: Entry, log: WriteLog) -> Obj {
-    unsafe {
-        Obj::from_raw(l_Lean_PersistentEnvExtension_addEntry___redArg(
-            share::<Obj>(ext).into_raw(),
-            env.into_raw(),
-            e.into_raw(),
-            ext.to_env_extension().async_mode().as_raw(),
-            lean_box(0),
-            log.into_raw(),
-        ))
-    }
-}
-
 // ---------------------------------------------------------------------------------------------
 // The module (Lean/ScopedEnvExtension.lean, in its order)
 // ---------------------------------------------------------------------------------------------
@@ -214,12 +176,26 @@ pub fn note_scope_change(descr: Descr, s: State, b: Obj) -> State {
     if !tracks_scopes(&descr) {
         return s;
     }
-    let decls: Array<Name> = s.scope_changed_decls().clone();
-    let decls = match descr.entry_decl_q().get() {
-        Some(decl) => decls.push(cast(app1(decl, b))),
-        None => decls,
-    };
-    s.with_scope_changed(true).with_scope_changed_decls(decls)
+    // As the compiled original: `s` is reset and reused, and its declarations array is pushed in
+    // place when `s` was exclusive.
+    let decl: Option<Closure> = descr.entry_decl_q().get().cloned();
+    drop(descr);
+    unsafe {
+        let s = s.into_raw();
+        let delimits = lean_ctor_get_uint8(s, (3 * std::mem::size_of::<usize>()) as u32);
+        let ([state, active, decls], cell) = reset::<3>(s);
+        let decls = match decl {
+            Some(d) => lean_array_push(decls, lean_apply_1(d.into_raw(), b.into_raw())),
+            None => {
+                drop(b);
+                decls
+            }
+        };
+        let r = reuse(cell, 0, [state, active, decls], 2);
+        lean_ctor_set_uint8(r, (3 * std::mem::size_of::<usize>()) as u32, delimits);
+        lean_ctor_set_uint8(r, (3 * std::mem::size_of::<usize>() + 1) as u32, 1);
+        State::from_raw(r)
+    }
 }
 
 /// `instInhabitedDescr` (`[Inhabited α]`): `name := default`, the defaults of the function
@@ -255,7 +231,14 @@ pub fn mk_initial(descr: Descr) -> O {
 pub fn scoped_entries_insert(scoped_entries: ScopedEntries, ns: Name, b: Obj) -> ScopedEntries {
     unsafe {
         let m = scoped_entries.into_raw();
-        let bs = smap::find(&SMAP_OPS, m, ns.as_raw()).unwrap_or_else(empty_parray);
+        let bs = match smap::find(&SMAP_OPS, m, ns.as_raw()) {
+            Some(bs) => {
+                // Lean's `find?` allocates its `some`.
+                slean_leanobj::abi::add_heartbeats(1);
+                bs
+            }
+            None => empty_parray(),
+        };
         let bs = persistent_array::push(bs, b.into_raw());
         cast(Obj::from_raw(smap::insert(&SMAP_OPS, m, ns.into_raw(), bs)))
     }
@@ -315,57 +298,96 @@ pub fn add_imported_fn(descr: Descr, as_: &Array<Array<Entry>>, ctx: &Obj) -> O 
 
 /// `addEntryFn`
 pub fn add_entry_fn(descr: Descr, s: StateStack, e: Entry) -> StateStack {
-    let stack: List<State> = s.state_stack().clone();
-    let scoped_entries: ScopedEntries = s.scoped_entries().clone();
-    let new_entries: List<Entry> = s.new_entries().clone();
-    drop(s);
-    match e.view() {
-        v::EntryView::Global { a0: b } => {
-            let new_entries = List::cons(
-                Entry::global(app1(descr.to_o_lean_entry(), b.clone())),
-                new_entries,
-            );
-            let stack = List::from_vec(
-                list_items(&stack)
-                    .into_iter()
-                    .map(|st| {
-                        st.clone().with_state(app2(
-                            descr.add_entry(),
-                            st.state().clone(),
-                            b.clone(),
-                        ))
-                    })
-                    .collect(),
-            );
-            StateStack::mk(stack, scoped_entries, new_entries)
+    // As the compiled original: `s` and `e` are reset and reused, the stack is
+    // mapped as `List.mapTR` does (each cell and state reused when exclusive, then reversed),
+    // and the scoped entries are inserted by Lean's own `ScopedEntries.insert`.
+    unsafe {
+        let ([stack, scoped, new_entries], scell) = reset::<3>(s.into_raw());
+        let e = e.into_raw();
+        let descr = descr.into_raw();
+        let to_olean = lean_ctor_get(descr, 3);
+        lean_inc(to_olean);
+        if lean_ptr_tag(e) == 0 {
+            let ([b], ecell) = reset::<1>(e);
+            lean_inc(b);
+            let stack = map_states(descr, None, b, stack);
+            let ob = lean_apply_1(to_olean, b);
+            let g = reuse(ecell, 0, [ob], 0);
+            let ne = lean_alloc_ctor(1, 2, 0);
+            lean_ctor_set(ne, 0, g);
+            lean_ctor_set(ne, 1, new_entries);
+            lean_dec(descr);
+            StateStack::from_raw(reuse(scell, 0, [stack, scoped, ne], 0))
+        } else {
+            let ([ns, b], ecell) = reset::<2>(e);
+            lean_inc(b);
+            lean_inc(b);
+            let stack = map_states(descr, Some(ns), b, stack);
+            lean_inc(ns);
+            let scoped =
+                slean_lean_l_Lean_ScopedEnvExtension_ScopedEntries_insert___redArg(scoped, ns, b);
+            let ob = lean_apply_1(to_olean, b);
+            let g = reuse(ecell, 1, [ns, ob], 0);
+            let ne = lean_alloc_ctor(1, 2, 0);
+            lean_ctor_set(ne, 0, g);
+            lean_ctor_set(ne, 1, new_entries);
+            lean_dec(descr);
+            StateStack::from_raw(reuse(scell, 0, [stack, scoped, ne], 0))
         }
-        v::EntryView::Scoped { a0: ns, a1: b } => {
-            let scoped_entries = scoped_entries_insert(scoped_entries, ns.clone(), b.clone());
-            let new_entries = List::cons(
-                Entry::scoped(ns.clone(), app1(descr.to_o_lean_entry(), b.clone())),
-                new_entries,
-            );
-            let stack = List::from_vec(
-                list_items(&stack)
-                    .into_iter()
-                    .map(|st| {
-                        if name_set_contains(st.active_scopes(), ns) {
-                            let st = st.clone().with_state(app2(
-                                descr.add_entry(),
-                                st.state().clone(),
-                                b.clone(),
-                            ));
-                            note_scope_change(descr.clone(), st, b.clone())
-                        } else {
-                            st.clone()
-                        }
-                    })
-                    .collect(),
-            );
-            StateStack::mk(stack, scoped_entries, new_entries)
-        }
-        v::EntryView::_Phantom(_) => unreachable!(),
     }
+}
+
+/// `stateStack.map fun s => { s with state := descr.addEntry s.state b }` (global, `ns = None`), or
+/// the same through `noteScopeChange` on the states where `ns` is active (scoped), as `List.mapTR`
+/// runs it: each cell and state reset and reused, then `List.reverse` (Lean's). `descr` is
+/// borrowed; `b` and `l` are owned.
+unsafe fn map_states(descr: O, ns: Option<O>, b: O, l: O) -> O {
+    unsafe extern "C" {
+        fn l_List_reverse___redArg(l: O) -> O;
+    }
+    unsafe {
+        let off = 3 * std::mem::size_of::<usize>() as u32;
+        let add_entry = lean_ctor_get(descr, 4);
+        let mut acc = lean_box(0);
+        let mut l = l;
+        while !lean_is_scalar(l) {
+            let ([head, tail], cell) = reset::<2>(l);
+            let active = match ns {
+                None => true,
+                Some(ns) => tracks_name(lean_ctor_get(head, 1), ns),
+            };
+            let head = if active {
+                let delimits = lean_ctor_get_uint8(head, off);
+                let changed = lean_ctor_get_uint8(head, off + 1);
+                let ([st, act, decls], hcell) = reset::<3>(head);
+                lean_inc(add_entry);
+                lean_inc(b);
+                let st = lean_apply_2(add_entry, st, b);
+                let h = reuse(hcell, 0, [st, act, decls], 2);
+                lean_ctor_set_uint8(h, off, delimits);
+                lean_ctor_set_uint8(h, off + 1, changed);
+                if ns.is_some() {
+                    lean_inc(descr);
+                    lean_inc(b);
+                    note_scope_change(Descr::from_raw(descr), State::from_raw(h), Obj::from_raw(b))
+                        .into_raw()
+                } else {
+                    h
+                }
+            } else {
+                head
+            };
+            acc = reuse(cell, 1, [head, acc], 0);
+            l = tail;
+        }
+        lean_dec(b);
+        l_List_reverse___redArg(acc)
+    }
+}
+
+/// `activeScopes.contains ns` (both borrowed).
+unsafe fn tracks_name(active_scopes: O, ns: O) -> bool {
+    unsafe { crate::std_data::tree_map::contains(crate::name::quick_cmp, active_scopes, ns) }
 }
 
 /// `exportEntriesFn`: the new entries, oldest first, at each level `exportEntry?` keeps them.
@@ -472,6 +494,9 @@ fn modify_scopes(
     f: Closure,
     changed_decls: Array<Name>,
 ) -> Obj {
+    // As the compiled original, which inlines `PersistentEnvExtension.modifyState`: the
+    // `{ ps with state := f ps.state }` closure, then `modifyStateCore` directly.
+    let wrapper = closure(ps_state_lam as *const (), 2, [cast(f)]);
     let record = changed && tracks_scopes(ext.descr());
     let mut env = env;
     if record && ext.descr().log_writes() {
@@ -484,14 +509,41 @@ fn modify_scopes(
             };
         }
     }
-    pext_modify_state(
-        ext.ext(),
-        env,
-        f,
-        &AsyncMode::local(),
-        record,
-        WriteLog::unlogged(),
-    )
+    unsafe {
+        let to_env_ext = ext.ext().to_env_extension().clone();
+        Obj::from_raw(
+            l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateCore(
+                lean_box(0),
+                to_env_ext.into_raw(),
+                env.into_raw(),
+                wrapper.into_raw(),
+                lean_box(1),
+                lean_box(0),
+                record as u8,
+            ),
+        )
+    }
+}
+
+/// `fun ps => { ps with state := f ps.state }`, reusing `ps` when it is exclusive.
+unsafe extern "C" fn ps_state_lam(f: O, ps: O) -> O {
+    unsafe {
+        let imported = lean_ctor_get(ps, 0);
+        let state = lean_ctor_get(ps, 1);
+        if lean_is_exclusive(ps) {
+            let st = lean_apply_1(f, state);
+            lean_ctor_set(ps, 1, st);
+            return ps;
+        }
+        lean_inc(imported);
+        lean_inc(state);
+        lean_dec(ps);
+        let st = lean_apply_1(f, state);
+        let r = lean_alloc_ctor(0, 2, 0);
+        lean_ctor_set(r, 0, imported);
+        lean_ctor_set(r, 1, st);
+        r
+    }
 }
 
 /// `ScopedEnvExtension.pushScope`
@@ -514,14 +566,13 @@ pub fn pop_scope(ext: Ext, env: Obj) -> Obj {
     if rest.is_nil() {
         return env;
     }
-    let f = closure(set_stack_lam as *const (), 2, [rest.clone().0]);
-    modify_scopes(
-        &ext,
-        env,
-        top.scope_changed(),
-        f,
-        top.scope_changed_decls().clone(),
-    )
+    let rest = rest.clone();
+    let changed = top.scope_changed();
+    let decls = top.scope_changed_decls().clone();
+    // Released before the update, as in the compiled original.
+    drop(s);
+    let f = closure(set_stack_lam as *const (), 2, [rest.0]);
+    modify_scopes(&ext, env, changed, f, decls)
 }
 
 /// `ScopedEnvExtension.setDelimitsLocal`
@@ -546,50 +597,143 @@ fn set_delimits_local_go(n: usize, stack: &List<State>) -> List<State> {
     }
 }
 
-/// `ScopedEnvExtension.writeLog` (private): `.decl` of the entry's declaration.
-fn write_log(ext: &Ext, b: Obj) -> WriteLog {
-    WriteLog::decl(match ext.descr().entry_decl_q().get() {
-        Some(decl) => cast(app1(decl, b)),
-        None => anonymous(),
-    })
-}
-
 /// `ScopedEnvExtension.addEntry`
 pub fn add_entry(ext: Ext, env: Obj, b: Obj) -> Obj {
-    let log = write_log(&ext, b.clone());
-    pext_add_entry(ext.ext(), env, Entry::global(b), log)
+    let e = Entry::global(b.clone());
+    add_entry_inline(&ext, env, e, b)
 }
 
 /// `ScopedEnvExtension.addScopedEntry`
 pub fn add_scoped_entry(ext: Ext, env: Obj, namespace_name: Name, b: Obj) -> Obj {
-    let log = write_log(&ext, b.clone());
-    pext_add_entry(ext.ext(), env, Entry::scoped(namespace_name, b), log)
+    let e = Entry::scoped(namespace_name, b.clone());
+    add_entry_inline(&ext, env, e, b)
+}
+
+/// `ext.ext.addEntry (log := .decl (entryDecl? b)) env e` as the compiled originals inline it:
+/// the `{ s with state := addEntryFn s.state e }` closure, the declaration name, the logged
+/// change when the extension logs writes, then `modifyStateCore` directly.
+fn add_entry_inline(ext: &Ext, env: Obj, e: Entry, b: Obj) -> Obj {
+    let pext = ext.ext();
+    let to_env = pext.to_env_extension().clone();
+    let add_entry_fn: Obj = cast(pext.add_entry_fn().clone());
+    let async_mode: Obj = cast(to_env.async_mode().clone());
+    let log_writes = to_env.log_writes();
+    let f = closure(add_entry_lam as *const (), 3, [add_entry_fn, cast(e)]);
+    let decl_name: Obj = match ext.descr().entry_decl_q().get() {
+        Some(decl) => app1(decl, b),
+        None => {
+            drop(b);
+            cast(anonymous())
+        }
+    };
+    unsafe {
+        let env = if log_writes {
+            l_Lean_Environment_logDeclChange(env.into_raw(), decl_name.into_raw())
+        } else {
+            drop(decl_name);
+            env.into_raw()
+        };
+        Obj::from_raw(
+            l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateCore(
+                lean_box(0),
+                to_env.into_raw(),
+                env,
+                f.into_raw(),
+                async_mode.as_raw(),
+                lean_box(0),
+                1,
+            ),
+        )
+    }
+}
+
+/// `fun s => { s with state := addEntryFn s.state e }`, reusing `s` when it is exclusive.
+unsafe extern "C" fn add_entry_lam(add_entry_fn: O, e: O, s: O) -> O {
+    unsafe {
+        let imported = lean_ctor_get(s, 0);
+        let state = lean_ctor_get(s, 1);
+        if lean_is_exclusive(s) {
+            let st = lean_apply_2(add_entry_fn, state, e);
+            lean_ctor_set(s, 1, st);
+            return s;
+        }
+        lean_inc(imported);
+        lean_inc(state);
+        lean_dec(s);
+        let st = lean_apply_2(add_entry_fn, state, e);
+        let r = lean_alloc_ctor(0, 2, 0);
+        lean_ctor_set(r, 0, imported);
+        lean_ctor_set(r, 1, st);
+        r
+    }
 }
 
 /// `stateStackModify`: adds `b` to the top state and, through scopes that do not delimit local
 /// entries, to the states below.
 pub fn state_stack_modify(ext: Ext, states: List<State>, b: Obj) -> List<State> {
-    let Some((top, rest)) = states.view() else {
-        return states;
-    };
-    let descr = ext.descr();
-    let top = top
-        .clone()
-        .with_state(app2(descr.add_entry(), top.state().clone(), b.clone()));
-    let top = note_scope_change(descr.clone(), top, b.clone());
-    let bot = if top.delimits_local() {
-        rest.clone()
-    } else {
-        state_stack_modify(ext.clone(), rest.clone(), b)
-    };
-    List::cons(top, bot)
+    // As the compiled original: each cons cell and state is reset and reused, and the state
+    // moves into `addEntry` (in place when it was exclusive).
+    unsafe {
+        let st = states.into_raw();
+        if lean_is_scalar(st) {
+            return List::from_raw(st);
+        }
+        let descr: Descr = ext.descr().clone();
+        let ([head, tail], cell) = reset::<2>(st);
+        let add_entry = descr.add_entry().clone();
+        let off = 3 * std::mem::size_of::<usize>() as u32;
+        let delimits = lean_ctor_get_uint8(head, off);
+        let scope_changed = lean_ctor_get_uint8(head, off + 1);
+        let ([state, active, decls], hcell) = reset::<3>(head);
+        let state = lean_apply_2(add_entry.into_raw(), state, b.clone().into_raw());
+        let h = reuse(hcell, 0, [state, active, decls], 2);
+        lean_ctor_set_uint8(h, off, delimits);
+        lean_ctor_set_uint8(h, off + 1, scope_changed);
+        let top = note_scope_change(descr, State::from_raw(h), b.clone()).into_raw();
+        let bot = if lean_ctor_get_uint8(top, off) == 0 {
+            state_stack_modify(ext, List::from_raw(tail), b).into_raw()
+        } else {
+            tail
+        };
+        List::from_raw(reuse(cell, 1, [top, bot], 0))
+    }
 }
 
 /// `ScopedEnvExtension.addLocalEntry`
 pub fn add_local_entry(ext: Ext, env: Obj, b: Obj) -> Obj {
-    let log = write_log(&ext, b.clone());
-    let f = closure(add_local_lam as *const (), 3, [ext.clone().0, b]);
-    pext_modify_state(ext.ext(), env, f, &AsyncMode::local(), true, log)
+    // As the compiled original, which inlines `PersistentEnvExtension.modifyState` (`.local`):
+    // one closure over the extension state, the declaration name, the logged change, then
+    // `modifyStateCore`.
+    let decl: Option<Closure> = ext.descr().entry_decl_q().get().cloned();
+    let pext = ext.ext().clone();
+    let f = closure(add_local_lam as *const (), 3, [ext.0, b.clone()]);
+    let decl_name: Obj = match decl {
+        Some(d) => app1(&d, b),
+        None => {
+            drop(b);
+            cast(anonymous())
+        }
+    };
+    let to_env = pext.to_env_extension().clone();
+    unsafe {
+        let env = if to_env.log_writes() {
+            l_Lean_Environment_logDeclChange(env.into_raw(), decl_name.into_raw())
+        } else {
+            drop(decl_name);
+            env.into_raw()
+        };
+        Obj::from_raw(
+            l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateCore(
+                lean_box(0),
+                to_env.into_raw(),
+                env,
+                f.into_raw(),
+                lean_box(1),
+                lean_box(0),
+                1,
+            ),
+        )
+    }
 }
 
 /// `ScopedEnvExtension.addCore` (`kind`: `AttributeKind`, global 0, local 1, scoped 2).
@@ -638,147 +782,105 @@ pub fn get_state(
 
 /// `ScopedEnvExtension.activateScoped`
 pub fn activate_scoped(ext: Ext, env: Obj, namespace_name: Name) -> Obj {
+    // As the compiled original: the state is released before the update, so that
+    // `modifyStateCore` finds it as shared as Lean does; the top state is copied once, then each
+    // scoped entry updates that copy in place.
     let s = pext_get_state(ext.ext(), env.clone(), &AsyncMode::local(), false);
     let Some((top, stack)) = s.state_stack().view() else {
         return env;
     };
+    let (top, stack): (State, List<State>) = (top.clone(), stack.clone());
+    let scoped = s.scoped_entries().clone();
+    drop(s);
     if name_set_contains(top.active_scopes(), &namespace_name) {
         return env;
     }
     let active_scopes = name_set_insert(top.active_scopes().clone(), namespace_name.clone());
-    let bs = unsafe {
-        smap::find(
-            &SMAP_OPS,
-            s.scoped_entries().as_raw(),
-            namespace_name.as_raw(),
-        )
-    };
-    let has_bs = bs.is_some();
-    let descr = ext.descr();
-    let mut entries: Vec<Obj> = Vec::new();
-    if let Some(bs) = bs {
-        unsafe {
+    let bs = unsafe { smap::find(&SMAP_OPS, scoped.as_raw(), namespace_name.as_raw()) };
+    drop(scoped);
+    let descr = ext.descr().clone();
+    let off = 3 * std::mem::size_of::<usize>() as u32;
+    let (top, decls, has_bs) = match bs {
+        None => (top.with_active_scopes(active_scopes), empty_array(), false),
+        Some(bs) => unsafe {
+            let mut entries: Vec<O> = Vec::new();
             persistent_array::for_each(bs, &mut |b| {
                 lean_inc(b);
-                entries.push(Obj::from_raw(b))
+                entries.push(b)
             });
             lean_dec(bs);
-        }
-    }
-    let top = if has_bs {
-        let mut top = top
-            .clone()
-            .with_active_scopes(active_scopes)
-            .with_delimits_local(true);
-        for b in &entries {
-            top = top
-                .clone()
-                .with_state(app2(descr.add_entry(), top.state().clone(), b.clone()));
-            top = note_scope_change(descr.clone(), top, b.clone());
-        }
-        top
-    } else {
-        top.clone().with_active_scopes(active_scopes)
+            let mut t = top
+                .with_active_scopes(active_scopes)
+                .with_delimits_local(true)
+                .into_raw();
+            for &b in &entries {
+                let delimits = lean_ctor_get_uint8(t, off);
+                let changed = lean_ctor_get_uint8(t, off + 1);
+                let ([st, active, sdecls], cell) = reset::<3>(t);
+                lean_inc(b);
+                let st = lean_apply_2(descr.add_entry().clone().into_raw(), st, b);
+                let h = reuse(cell, 0, [st, active, sdecls], 2);
+                lean_ctor_set_uint8(h, off, delimits);
+                lean_ctor_set_uint8(h, off + 1, changed);
+                lean_inc(b);
+                t = note_scope_change(descr.clone(), State::from_raw(h), Obj::from_raw(b))
+                    .into_raw();
+            }
+            let decls: Array<Name> = match descr.entry_decl_q().get() {
+                Some(decl) => Array::from_vec(
+                    entries
+                        .iter()
+                        .map(|&b| {
+                            lean_inc(b);
+                            cast::<Name>(app1(decl, Obj::from_raw(b)))
+                        })
+                        .collect(),
+                ),
+                None => empty_array(),
+            };
+            for b in entries {
+                lean_dec(b);
+            }
+            (State::from_raw(t), decls, true)
+        },
     };
-    let decls = match (has_bs, descr.entry_decl_q().get()) {
-        (true, Some(decl)) => Array::from_vec(
-            entries
-                .iter()
-                .map(|b| cast::<Name>(app1(decl, b.clone())))
-                .collect(),
-        ),
-        _ => empty_array(),
-    };
-    let f = closure(
-        set_stack_lam as *const (),
-        2,
-        [List::cons(top, stack.clone()).0],
-    );
+    let f = closure(set_stack_lam as *const (), 2, [List::cons(top, stack).0]);
     modify_scopes(&ext, env, has_bs, f, decls)
 }
 
 /// `ScopedEnvExtension.modifyState`
 pub fn modify_state(ext: Ext, env: Obj, f: Obj) -> Obj {
-    let lam = closure(modify_state_lam as *const (), 3, [ext.clone().0, f]);
-    let pext = ext.ext();
-    pext_modify_state(
-        pext,
-        env,
-        lam,
-        pext.to_env_extension().async_mode(),
-        true,
-        WriteLog::missing(),
-    )
-}
-
-/// `Lean.pushScope`, `popScope`, `setDelimitsLocal` and `activateScoped`
-/// (`[Monad m] [MonadEnv m] [MonadLiftT (ST IO.RealWorld) m]`): `modifyEnv` with `op ext` for
-/// every registered scoped extension, in registration order. `op` is a Lean closure taking an
-/// extension and returning the environment update.
-fn for_each_scoped_ext(monad: Obj, monad_env: Obj, lift: Obj, op: Closure) -> Obj {
-    let r = unsafe {
-        lean_inc(l_Lean_scopedEnvExtensionsRef);
-        Obj::from_raw(l_Lean_scopedEnvExtensionsRef)
-    };
-    let get = closure(
-        l_ST_Prim_Ref_get___boxed as *const (),
-        4,
-        [Obj::boxed(0), Obj::boxed(0), r],
-    );
-    let lifted = app2(&cast(lift), Obj::boxed(0), get);
-    bind(
-        &monad.clone(),
-        lifted,
-        closure(ext_loop_start_lam as *const (), 4, [monad, monad_env, op.0]),
-    )
-}
-
-/// `Lean.pushScope`
-pub fn push_scope_m(monad: Obj, monad_env: Obj, lift: Obj) -> Obj {
-    for_each_scoped_ext(
-        monad,
-        monad_env,
-        lift,
-        closure(
-            l_Lean_ScopedEnvExtension_pushScope___redArg as *const (),
-            2,
-            [],
-        ),
-    )
-}
-
-/// `Lean.popScope`
-pub fn pop_scope_m(monad: Obj, monad_env: Obj, lift: Obj) -> Obj {
-    for_each_scoped_ext(
-        monad,
-        monad_env,
-        lift,
-        closure(
-            l_Lean_ScopedEnvExtension_popScope___redArg as *const (),
-            2,
-            [],
-        ),
-    )
-}
-
-/// `Lean.setDelimitsLocal`
-pub fn set_delimits_local_m(monad: Obj, monad_env: Obj, lift: Obj, depth: Obj) -> Obj {
-    for_each_scoped_ext(
-        monad,
-        monad_env,
-        lift,
-        closure(set_delimits_op_lam as *const (), 3, [depth]),
-    )
-}
-
-/// `Lean.activateScoped`
-pub fn activate_scoped_m(monad: Obj, monad_env: Obj, lift: Obj, namespace_name: Obj) -> Obj {
-    for_each_scoped_ext(
-        monad,
-        monad_env,
-        lift,
-        closure(activate_op_lam as *const (), 3, [namespace_name]),
-    )
+    // As the compiled original, which inlines `PersistentEnvExtension.modifyState`: one closure
+    // over the extension state, then `modifyStateCore`.
+    let descr: Obj = cast(ext.descr().clone());
+    let to_env = ext.ext().to_env_extension().clone();
+    drop(ext);
+    let async_mode: Obj = cast(to_env.async_mode().clone());
+    let lam = closure(modify_state_lam as *const (), 3, [f, descr]);
+    unsafe {
+        let env = if to_env.log_writes() {
+            let e = l___private_Lean_Environment_0__Lean_EnvExtension_panicUnloggedWrite(
+                lean_box(0),
+                to_env.clone().into_raw(),
+                env.as_raw(),
+            );
+            drop(env);
+            e
+        } else {
+            env.into_raw()
+        };
+        Obj::from_raw(
+            l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateCore(
+                lean_box(0),
+                to_env.into_raw(),
+                env,
+                lam.into_raw(),
+                async_mode.as_raw(),
+                lean_box(0),
+                1,
+            ),
+        )
+    }
 }
 
 /// `registerSimpleScopedEnvExtension`: `IO (SimpleScopedEnvExtension α σ)`.
@@ -940,37 +1042,50 @@ unsafe extern "C" fn set_delimits_lam(depth: O, s: O) -> O {
 }
 
 /// `addLocalEntry`'s update.
-unsafe extern "C" fn add_local_lam(ext: O, b: O, s: O) -> O {
-    let (ext, b, s): (Ext, Obj, StateStack) = unsafe {
-        (
-            Ext::from_raw(ext),
-            Obj::from_raw(b),
-            StateStack::from_raw(s),
-        )
-    };
-    let stack = state_stack_modify(ext, s.state_stack().clone(), b);
-    s.with_state_stack(stack).into_raw()
+/// `fun ps => { ps with state := { ps.state with stateStack := stateStackModify ext … b } }`,
+/// resetting and reusing `ps` and its state as the compiled original does.
+unsafe extern "C" fn add_local_lam(ext: O, b: O, ps: O) -> O {
+    unsafe {
+        let ([imported, state], cell) = reset::<2>(ps);
+        let ([stack, scoped, new_entries], scell) = reset::<3>(state);
+        let stack = state_stack_modify(Ext::from_raw(ext), List::from_raw(stack), Obj::from_raw(b));
+        let state = reuse(scell, 0, [stack.into_raw(), scoped, new_entries], 0);
+        reuse(cell, 0, [imported, state], 0)
+    }
 }
 
-/// `modifyState`'s update: `f` on the top state, which may now differ from the enclosing scope's.
-unsafe extern "C" fn modify_state_lam(ext: O, f: O, s: O) -> O {
-    let (ext, f, s): (Ext, Closure, StateStack) = unsafe {
-        (
-            Ext::from_raw(ext),
-            Closure::from_raw(f),
-            StateStack::from_raw(s),
-        )
-    };
-    let Some((top, stack)) = s.state_stack().view() else {
-        return s.into_raw();
-    };
-    let scope_changed = top.scope_changed() || tracks_scopes(ext.descr());
-    let top = top
-        .clone()
-        .with_state(app1(&f, top.state().clone()))
-        .with_scope_changed(scope_changed);
-    let stack = List::cons(top, stack.clone());
-    s.with_state_stack(stack).into_raw()
+/// `modifyState`'s update, over the extension state: `f` on the top state, which may now
+/// differ from the enclosing scope's; `ps`, its state, the stack's cell and the top state are
+/// reset and reused as in the compiled original.
+unsafe extern "C" fn modify_state_lam(f: O, descr: O, ps: O) -> O {
+    unsafe {
+        let state = lean_ctor_get(ps, 1);
+        if lean_is_scalar(lean_ctor_get(state, 0)) {
+            lean_dec(f);
+            lean_dec(descr);
+            return ps;
+        }
+        let ([imported, state], cell) = reset::<2>(ps);
+        let ([stack, scoped, new_entries], scell) = reset::<3>(state);
+        let ([head, tail], ccell) = reset::<2>(stack);
+        let off = 3 * std::mem::size_of::<usize>() as u32;
+        let delimits = lean_ctor_get_uint8(head, off);
+        let scope_changed = lean_ctor_get_uint8(head, off + 1);
+        let ([st, active, decls], hcell) = reset::<3>(head);
+        let changed = if scope_changed == 0 {
+            tracks_scopes(&Descr::from_raw(descr)) as u8
+        } else {
+            lean_dec(descr);
+            scope_changed
+        };
+        let st = lean_apply_1(f, st);
+        let h = reuse(hcell, 0, [st, active, decls], 2);
+        lean_ctor_set_uint8(h, off, delimits);
+        lean_ctor_set_uint8(h, off + 1, changed);
+        let stack = reuse(ccell, 1, [h, tail], 0);
+        let state = reuse(scell, 0, [stack, scoped, new_entries], 0);
+        reuse(cell, 0, [imported, state], 0)
+    }
 }
 
 /// `add`'s continuation after `getCurrNamespace`: `modifyEnv (ext.addCore · b kind ns)`.
@@ -1002,61 +1117,6 @@ unsafe extern "C" fn add_lam2(ext: O, b: O, kind: O, ns: O, env: O) -> O {
         )
         .into_raw()
     }
-}
-
-/// `fun ext env => ext.setDelimitsLocal env depth`
-unsafe extern "C" fn set_delimits_op_lam(depth: O, ext: O, env: O) -> O {
-    unsafe {
-        set_delimits_local(Ext::from_raw(ext), Obj::from_raw(env), Obj::from_raw(depth)).into_raw()
-    }
-}
-
-/// `fun ext env => ext.activateScoped env namespaceName`
-unsafe extern "C" fn activate_op_lam(ns: O, ext: O, env: O) -> O {
-    unsafe {
-        activate_scoped(Ext::from_raw(ext), Obj::from_raw(env), Name::from_raw(ns)).into_raw()
-    }
-}
-
-/// The loop over the registered extensions, once the array is read.
-unsafe extern "C" fn ext_loop_start_lam(monad: O, monad_env: O, op: O, exts: O) -> O {
-    unsafe {
-        ext_loop(
-            Obj::from_raw(monad),
-            Obj::from_raw(monad_env),
-            Closure::from_raw(op),
-            Array::from_raw(exts),
-            0,
-        )
-    }
-}
-
-unsafe extern "C" fn ext_loop_next_lam(monad: O, monad_env: O, op: O, exts: O, i: O, _u: O) -> O {
-    unsafe {
-        lean_dec(_u);
-        ext_loop(
-            Obj::from_raw(monad),
-            Obj::from_raw(monad_env),
-            Closure::from_raw(op),
-            Array::from_raw(exts),
-            lean_unbox(i),
-        )
-    }
-}
-
-/// `modifyEnv (op exts[i])`, then the rest; `pure ()` at the end.
-fn ext_loop(monad: Obj, monad_env: Obj, op: Closure, exts: Array<Obj>, i: usize) -> O {
-    let Some(ext) = exts.get(i) else {
-        return pure(&monad, Obj::boxed(0)).into_raw();
-    };
-    let update: Closure = cast(app1(&op, ext.clone()));
-    let step = modify_env(&monad_env, update);
-    let k = closure(
-        ext_loop_next_lam as *const (),
-        6,
-        [monad.clone(), monad_env, op.0, exts.0, Obj::boxed(i + 1)],
-    );
-    bind(&monad, step, k).into_raw()
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1679,40 +1739,19 @@ pub unsafe extern "C" fn l_Lean_ScopedEnvExtension_modifyState(
     unsafe { l_Lean_ScopedEnvExtension_modifyState___redArg(ext, env, f) }
 }
 
-slean_leanobj::entry!(MODULE, "Lean.pushScope",
-    fn l_Lean_pushScope___redArg(monad: O, menv: O, lift: O) -> O, unchecked,
-    push_scope_m(own(monad), own(menv), own(lift)).into_raw());
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn l_Lean_pushScope(_m: O, monad: O, menv: O, lift: O) -> O {
-    unsafe { l_Lean_pushScope___redArg(monad, menv, lift) }
-}
-
-slean_leanobj::entry!(MODULE, "Lean.popScope",
-    fn l_Lean_popScope___redArg(monad: O, menv: O, lift: O) -> O, unchecked,
-    pop_scope_m(own(monad), own(menv), own(lift)).into_raw());
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn l_Lean_popScope(_m: O, monad: O, menv: O, lift: O) -> O {
-    unsafe { l_Lean_popScope___redArg(monad, menv, lift) }
-}
-
-slean_leanobj::entry!(MODULE, "Lean.setDelimitsLocal",
-    fn l_Lean_setDelimitsLocal___redArg(monad: O, menv: O, lift: O, depth: O) -> O, unchecked,
-    set_delimits_local_m(own(monad), own(menv), own(lift), own(depth)).into_raw());
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn l_Lean_setDelimitsLocal(_m: O, monad: O, menv: O, lift: O, depth: O) -> O {
-    unsafe { l_Lean_setDelimitsLocal___redArg(monad, menv, lift, depth) }
-}
-
-slean_leanobj::entry!(MODULE, "Lean.activateScoped",
-    fn l_Lean_activateScoped___redArg(monad: O, menv: O, lift: O, ns: O) -> O, unchecked,
-    activate_scoped_m(own(monad), own(menv), own(lift), own(ns)).into_raw());
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn l_Lean_activateScoped(_m: O, monad: O, menv: O, lift: O, ns: O) -> O {
-    unsafe { l_Lean_activateScoped___redArg(monad, menv, lift, ns) }
+// `Lean.pushScope`, `popScope`, `setDelimitsLocal` and `activateScoped`, monad-generic loops over
+// every scoped extension, stay Lean's: their continuations allocate as `Array.forIn` does, which a
+// Rust loop did not match (one heartbeat more per extension). Each extension's own
+// update is the Rust port above.
+slean_leanobj::forward! {
+    fn l_Lean_pushScope___redArg(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object) -> *mut lean_object;
+    fn l_Lean_pushScope(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object) -> *mut lean_object;
+    fn l_Lean_popScope___redArg(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object) -> *mut lean_object;
+    fn l_Lean_popScope(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object) -> *mut lean_object;
+    fn l_Lean_setDelimitsLocal___redArg(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object) -> *mut lean_object;
+    fn l_Lean_setDelimitsLocal(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object, a4: *mut lean_object) -> *mut lean_object;
+    fn l_Lean_activateScoped___redArg(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object) -> *mut lean_object;
+    fn l_Lean_activateScoped(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object, a4: *mut lean_object) -> *mut lean_object;
 }
 
 slean_leanobj::entry!(MODULE, "Lean.registerSimpleScopedEnvExtension",
@@ -1784,7 +1823,7 @@ slean_leanobj::module_init! {
 
 /// Every entry point, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
-    vec![
+    let mut v = vec![
         l_Lean_ScopedEnvExtension_Entry_ctorIdx___impl as *const (),
         l_Lean_ScopedEnvExtension_Entry_ctorIdx___impl___boxed as *const (),
         l_Lean_ScopedEnvExtension_Entry_ctorElim___redArg as *const (),
@@ -1839,10 +1878,6 @@ pub fn entry_points() -> Vec<*const ()> {
         l_Lean_ScopedEnvExtension_getState___redArg___boxed as *const (),
         l_Lean_ScopedEnvExtension_activateScoped as *const (),
         l_Lean_ScopedEnvExtension_modifyState as *const (),
-        l_Lean_pushScope as *const (),
-        l_Lean_popScope as *const (),
-        l_Lean_setDelimitsLocal as *const (),
-        l_Lean_activateScoped as *const (),
         l_Lean_registerSimpleScopedEnvExtension as *const (),
         l_Lean_registerSimpleScopedEnvExtension___boxed as *const (),
         l_Lean_registerSimpleScopedEnvExtension___redArg___boxed as *const (),
@@ -1853,5 +1888,7 @@ pub fn entry_points() -> Vec<*const ()> {
         runtime_initialize_Lean_ScopedEnvExtension as *const (),
         meta_initialize_Lean_ScopedEnvExtension as *const (),
         initialize_Lean_ScopedEnvExtension as *const (),
-    ]
+    ];
+    v.extend(forwarders());
+    v
 }

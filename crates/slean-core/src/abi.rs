@@ -181,3 +181,63 @@ pub fn get_env(monad_env: &Obj) -> Obj {
 pub fn modify_env(monad_env: &Obj, f: lean_abi::Closure) -> Obj {
     unsafe { app1(monad_env.field::<lean_abi::Closure>(1), f) }
 }
+
+unsafe extern "C" {
+    /// `NameSet.insert` (Lean/Data/NameMap/Basic.lean), Lean's compiled code: the twin in
+    /// `std_data::tree_map` does not yet allocate as it does.
+    pub fn l_Lean_NameSet_insert(s: O, n: O) -> O;
+    /// `NameMap.insert` (Lean/Data/NameMap/Basic.lean), Lean's compiled code (see above).
+    pub fn l_Lean_NameMap_insert___redArg(m: O, n: O, a: O) -> O;
+}
+
+/// Lean's `reset` on a constructor `o` (owned) with `N` object fields: the fields, each now an
+/// owned reference, and `o`'s cell for reuse when `o` was exclusive (`None`: shared, so its
+/// fields were retained and `o` released; the caller allocates a new cell). With [`reuse`], this
+/// allocates exactly as Lean's compiled reset/reuse does.
+///
+/// # Safety
+/// `o` is a constructor object with at least `N` object fields.
+pub unsafe fn reset<const N: usize>(o: O) -> ([O; N], Option<O>) {
+    // SAFETY: the caller's contract; an exclusive `o` keeps its slots, which `reuse` overwrites
+    // without releasing (their references moved into the result).
+    unsafe {
+        let mut f = [std::ptr::null_mut(); N];
+        for (i, x) in f.iter_mut().enumerate() {
+            *x = lean_ctor_get(o, i as u32);
+        }
+        if lean_is_exclusive(o) {
+            (f, Some(o))
+        } else {
+            for &x in &f {
+                lean_inc(x);
+            }
+            lean_dec(o);
+            (f, None)
+        }
+    }
+}
+
+/// Lean's `reuse`: `cell` (from [`reset`]) with `fields` stored, or a new constructor with tag
+/// `tag`, `N` object fields and `scalar_sz` scalar bytes when there is no cell. The caller then
+/// sets every scalar field.
+///
+/// # Safety
+/// `cell` comes from [`reset`] of an object of this shape; `fields` are owned references.
+pub unsafe fn reuse<const N: usize>(
+    cell: Option<O>,
+    tag: u32,
+    fields: [O; N],
+    scalar_sz: u32,
+) -> O {
+    // SAFETY: the caller's contract; a new cell has room for the fields and scalars.
+    unsafe {
+        let c = match cell {
+            Some(c) => c,
+            None => lean_alloc_ctor(tag, N as u32, scalar_sz),
+        };
+        for (i, x) in fields.into_iter().enumerate() {
+            lean_ctor_set(c, i as u32, x);
+        }
+        c
+    }
+}
