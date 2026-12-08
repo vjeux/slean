@@ -957,7 +957,16 @@ pub fn finish(syntax: Fp, rec: &Recording) -> Fp {
     {
         let mut g = KEY_VERSIONS.lock().unwrap();
         let m = g.get_or_insert_with(HashMap::new);
-        for &(ext, key, value) in &rec.key_writes {
+        // Other commands see only the key's last value in this one: a key written twice (a
+        // declaration saved, then saved again after a pass) moves by its final value, so an
+        // intermediate value that differs (fresh ids before normalization) is not a dependency.
+        let mut last: Vec<(Fp, Fp, Fp)> = Vec::new();
+        for &(ext, key, value) in rec.key_writes.iter().rev() {
+            if !last.iter().any(|&(e, k, _)| e == ext && k == key) {
+                last.push((ext, key, value));
+            }
+        }
+        for &(ext, key, value) in last.iter().rev() {
             let v = m.get(&(ext, key)).copied().unwrap_or(0);
             m.insert((ext, key), mix(v, value, key));
         }
@@ -1185,11 +1194,22 @@ fn log_line(pos: usize, syntax: Fp, input: Fp, noop: usize, rec: &Recording) -> 
             format!("\"{}{how}{name}\"", format!("{w:?}").replace('"', "'"))
         })
         .collect();
+    let key_writes: Vec<String> = rec
+        .key_writes
+        .iter()
+        .map(|(e, k, v)| format!("[\"{e:032x}\",\"{k:032x}\",\"{v:032x}\"]"))
+        .collect();
     format!(
-        "{{\"pos\":{pos},\"syntax\":\"{syntax:032x}\",\"input\":\"{input:032x}\",\"added\":{},\"noop\":{noop},\"reads\":[{}],\"writes\":[{}]}}\n",
+        "{{\"pos\":{pos},\"syntax\":\"{syntax:032x}\",\"input\":\"{input:032x}\",\"added\":{},\"noop\":{noop},\"reads\":[{}],\"writes\":[{}],\"key_writes\":[{}],\"whole\":[{}]}}\n",
         rec.added.len(),
         reads.join(","),
-        writes.join(",")
+        writes.join(","),
+        key_writes.join(","),
+        rec.whole
+            .iter()
+            .map(|e| format!("\"{e:032x}\""))
+            .collect::<Vec<_>>()
+            .join(",")
     )
 }
 
