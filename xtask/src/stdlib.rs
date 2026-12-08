@@ -24,6 +24,10 @@ const PACKAGES: &[&str] = &["Lake", "LeanExport", "Lean", "Std", "Init"];
 /// `dlsym`, once from the plugin's copy).
 const SLEAN_PACKAGES: &[&str] = &["Lean", "Std", "Init"];
 
+/// Packages linked into slean's `lake` (`crates/slean-lake`), with `LakeMain`, whose C `main` is
+/// renamed `slean_lake_main` (`lake`'s own `main` is Rust's).
+const LAKE_PACKAGES: &[&str] = &["Lake", "LeanExport", "Lean", "Std", "Init"];
+
 /// Flags Lean's build uses for the generated C of its own libraries (see `leanc --print-cflags`
 /// and Lake's `-O3 -DNDEBUG` for release builds); `LEAN_EXPORTING` gives `LEAN_EXPORT` symbols
 /// default visibility, so the IR interpreter can find them with `dlsym`.
@@ -45,10 +49,12 @@ pub const USAGE: &str =
       Compile Lean's generated C for Init/Std/Lean/LeanExport/Lake, found in the lib/temp of
       a Lean stage-1 build directory (--lean-build, default target/lean4/build/release/stage1),
       against lean/lean.h in --include (default crates/slean-rt/include). Writes
-      lib/lib<Pkg>.a and link-args.txt (for SLEAN_LINK_ARGS) to --out (default target/slean).
+      lib/lib<Pkg>.a, link-args.txt (for SLEAN_LINK_ARGS) and lake-link-args.txt (for
+      SLEAN_LAKE_LINK_ARGS) to --out (default target/slean).
   slean [stdlib flags] [--toolchain-base DIR]
-      `stdlib`, then `cargo build --release -p slean-cli` linked with its output, then a
-      toolchain directory target/slean-toolchain (bin/lean = slean; the rest from
+      `stdlib`, then `cargo build --release -p slean-cli -p slean-lake` linked with its
+      output, then a toolchain directory target/slean-toolchain (bin/lean = slean, bin/lake =
+      slean's lake; the rest from
       --toolchain-base, default elan's v4.36.0 release if installed, else the Lean build)
       for `elan toolchain link slean target/slean-toolchain`.
 ";
@@ -105,11 +111,24 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     let root = util::repo_root();
     let slean = root.join("target/release/slean");
     eprintln!("slean: {}", slean.display());
+    // slean's `lake`: Lake's code linked like `slean`'s (crates/slean-lake).
+    let lake_link = link_file.with_file_name("lake-link-args.txt");
+    let status = Command::new(&cargo)
+        .current_dir(&root)
+        .args(["build", "--release", "-p", "slean-lake"])
+        .env("SLEAN_LAKE_LINK_ARGS", &lake_link)
+        .status()
+        .map_err(|e| e.to_string())?;
+    if !status.success() {
+        return Err("cargo build -p slean-lake failed".into());
+    }
+    let lake = root.join("target/release/lake");
+    eprintln!("lake: {}", lake.display());
     let base = match args.value("toolchain-base") {
         Some(d) => PathBuf::from(d),
         None => official_toolchain().unwrap_or(lean_build_dir(&args)?),
     };
-    let toolchain = assemble_toolchain(&slean, &base, &root.join("target/slean-toolchain"))?;
+    let toolchain = assemble_toolchain(&slean, &lake, &base, &root.join("target/slean-toolchain"))?;
     eprintln!(
         "toolchain: {} (`elan toolchain link slean {}`, then `lean +slean` / `lake +slean`)",
         toolchain.display(),
@@ -128,23 +147,30 @@ fn official_toolchain() -> Option<PathBuf> {
 }
 
 /// A Lean toolchain directory around `slean`: `bin/lean` is a copy of slean (Lean finds its
-/// library relative to the real path of its executable); the other executables (Lake, which
-/// runs the `lean` next to it, the bundled C compiler, ...) are hard links to those of `base`,
-/// and `lib` and `include` link to `base`'s. `base` is the official release when elan has it
+/// library relative to the real path of its executable) and `bin/lake` a copy of slean's `lake`;
+/// the other executables (the bundled C compiler, ...) are hard links to those of `base`, and
+/// `lib` and `include` link to `base`'s. `base` is the official release when elan has it
 /// (self-contained, with its own C toolchain), else the Lean build.
-fn assemble_toolchain(slean: &Path, base: &Path, dir: &Path) -> Result<PathBuf, String> {
+fn assemble_toolchain(
+    slean: &Path,
+    lake: &Path,
+    base: &Path,
+    dir: &Path,
+) -> Result<PathBuf, String> {
     let bin = dir.join("bin");
     std::fs::create_dir_all(&bin).map_err(|e| format!("{}: {e}", bin.display()))?;
     // Replace rather than overwrite in place: the old binary may be running.
-    let tmp = bin.join("lean.tmp");
-    std::fs::copy(slean, &tmp)
-        .map_err(|e| format!("{} -> {}: {e}", slean.display(), tmp.display()))?;
-    std::fs::rename(&tmp, bin.join("lean")).map_err(|e| e.to_string())?;
+    for (from, name) in [(slean, "lean"), (lake, "lake")] {
+        let tmp = bin.join(format!("{name}.tmp"));
+        std::fs::copy(from, &tmp)
+            .map_err(|e| format!("{} -> {}: {e}", from.display(), tmp.display()))?;
+        std::fs::rename(&tmp, bin.join(name)).map_err(|e| e.to_string())?;
+    }
     let entries =
         std::fs::read_dir(base.join("bin")).map_err(|e| format!("{}: {e}", base.display()))?;
     for entry in entries.flatten() {
         let name = entry.file_name();
-        if name == "lean" {
+        if name == "lean" || name == "lake" {
             continue;
         }
         let (from, to) = (entry.path(), bin.join(&name));
@@ -396,11 +422,42 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         started.elapsed().as_secs_f64()
     );
 
+    // `LakeMain`, Lake's driver, for slean's `lake`: its C `main` becomes `slean_lake_main`.
+    let lake_main_c = temp.join("LakeMain.c");
+    let lake_main_o = out.join("obj/LakeMain.o");
+    if !lake_main_c.exists() {
+        return Err(format!("{}: missing", lake_main_c.display()));
+    }
+    if force
+        || match (mtime(&lake_main_o), mtime(&lake_main_c)) {
+            (Some(o), Some(c)) => o < c || headers.is_some_and(|h| o < h),
+            _ => true,
+        }
+    {
+        let o = Command::new(&cc)
+            .args(&flags)
+            .arg("-Dmain=slean_lake_main")
+            .arg("-c")
+            .arg(&lake_main_c)
+            .arg("-o")
+            .arg(&lake_main_o)
+            .output()
+            .map_err(|e| format!("{cc}: {e}"))?;
+        if !o.status.success() {
+            return Err(format!(
+                "{}:\n{}",
+                lake_main_c.display(),
+                String::from_utf8_lossy(&o.stderr)
+            ));
+        }
+    }
+
     // One archive per package, rebuilt when any member changed. Objects defining `main` (the
     // `leanexport` driver in `LeanExport.c`) are left out: the archives are linked whole.
     let lib_dir = out.join("lib");
     std::fs::create_dir_all(&lib_dir).map_err(|e| e.to_string())?;
     let mut archives = Vec::new();
+    let mut lake_archives = Vec::new();
     for pkg in PACKAGES {
         let mut members: Vec<&Unit> = Vec::new();
         for u in units.iter().filter(|u| u.package == *pkg) {
@@ -437,7 +494,10 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
             }
         }
         if SLEAN_PACKAGES.contains(pkg) {
-            archives.push(lib);
+            archives.push(lib.clone());
+        }
+        if LAKE_PACKAGES.contains(pkg) {
+            lake_archives.push(lib);
         }
     }
 
@@ -466,14 +526,13 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     link.push("-Wl,--no-whole-archive".into());
     // Keep every replaced C++ original (`slean_cpp_<sym>`) for SLEAN_CROSSCHECK, even when
     // nothing else pulls its archive member into the link.
-    link.extend(
-        all_renamed
-            .iter()
-            .map(|s| format!("-Wl,--undefined=slean_cpp_{s}")),
-    );
-    link.push("-Wl,--start-group".into());
-    link.extend(cpp_libs);
-    link.push("-Wl,--end-group".into());
+    let mut tail: Vec<String> = all_renamed
+        .iter()
+        .map(|s| format!("-Wl,--undefined=slean_cpp_{s}"))
+        .collect();
+    tail.push("-Wl,--start-group".into());
+    tail.extend(cpp_libs);
+    tail.push("-Wl,--end-group".into());
     if !all_renamed.is_empty() {
         eprintln!(
             "stdlib: {} C++ definitions replaced by Rust: {}",
@@ -481,11 +540,23 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
             all_renamed.join(" ")
         );
     }
-    link.extend(system_ldflags(&lean_build, &cc)?);
-    link.push("-rdynamic".into());
+    tail.extend(system_ldflags(&lean_build, &cc)?);
+    tail.push("-rdynamic".into());
+    link.extend(tail.iter().cloned());
     let link_file = out.join("link-args.txt");
     std::fs::write(&link_file, link.join("\n") + "\n").map_err(|e| e.to_string())?;
     eprintln!("stdlib: wrote {}", link_file.display());
+    // The same for slean's `lake`: Lake and its driver in full, then what `slean` links.
+    let mut lake = vec![
+        lake_main_o.display().to_string(),
+        "-Wl,--whole-archive".to_string(),
+    ];
+    lake.extend(lake_archives.iter().map(|a| a.display().to_string()));
+    lake.push("-Wl,--no-whole-archive".into());
+    lake.extend(tail);
+    let lake_file = out.join("lake-link-args.txt");
+    std::fs::write(&lake_file, lake.join("\n") + "\n").map_err(|e| e.to_string())?;
+    eprintln!("stdlib: wrote {}", lake_file.display());
     Ok(link_file)
 }
 

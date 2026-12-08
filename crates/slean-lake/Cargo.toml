@@ -1,0 +1,14 @@
+[package]
+name = "slean-lake"
+description = "slean's `lake`: Lean's Lake on slean's runtime, replaced module by module by Rust"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "lake"
+path = "src/main.rs"
+
+[dependencies]
+slean-frontend = { path = "../slean-frontend" }

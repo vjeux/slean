@@ -1,0 +1,40 @@
+//! `lake`: Lean v4.36.0's Lake on slean's runtime.
+//!
+//! For now this is Lean's own Lake: its Lean code, compiled to C by Lean, linked with slean's
+//! runtime and IR interpreter (`cargo xtask slean` builds it into the toolchain's `bin/lake`).
+//! Lake's modules are then replaced one by one by Rust, starting from `slean-build`'s build
+//! engine, with Lake's own test suite as the bar.
+
+use std::ffi::{CString, c_char, c_int};
+
+#[cfg(slean_lake_linked)]
+unsafe extern "C" {
+    /// `main` of Lake's `LakeMain` module, renamed when `cargo xtask stdlib` compiles it.
+    fn slean_lake_main(argc: c_int, argv: *mut *mut c_char) -> c_int;
+}
+
+#[cfg(slean_lake_linked)]
+fn run(argc: c_int, argv: *mut *mut c_char) -> i32 {
+    // Keep slean-ir's interpreter entry points in the link: Lake evaluates lakefiles.
+    std::hint::black_box(slean_frontend::interpreter_entry_points());
+    // SAFETY: `argv` holds `argc` valid NUL-terminated strings followed by a null pointer and
+    // outlives the call, as `main`'s arguments would.
+    unsafe { slean_lake_main(argc, argv) }
+}
+
+#[cfg(not(slean_lake_linked))]
+fn run(_argc: c_int, _argv: *mut *mut c_char) -> i32 {
+    eprintln!("lake: built without Lake (build it with `cargo xtask slean`)");
+    1
+}
+
+fn main() {
+    use std::os::unix::ffi::OsStrExt;
+    let args: Vec<CString> = std::env::args_os()
+        .map(|a| CString::new(a.as_bytes()).expect("command-line argument contains a NUL byte"))
+        .collect();
+    let mut argv: Vec<*mut c_char> = args.iter().map(|a| a.as_ptr().cast_mut()).collect();
+    argv.push(std::ptr::null_mut());
+    let argc = c_int::try_from(args.len()).expect("too many arguments");
+    std::process::exit(run(argc, argv.as_mut_ptr()));
+}
