@@ -1,2 +1,236 @@
-//! Safe closures: `Closure::from_fn` (a `'static` `Fn` capturing no handle) and typed calls
-//! that pass the handle and the world: elaborator core's part, filled by them.
+//! Lean closures (SAFETY.md section 3, spec 003 FR7, spec 021 FR7-FR8): Rust functions as Lean
+//! closures, and typed calls of Lean closures.
+//!
+//! A Rust function becomes a Lean closure whose one fixed argument is an external object owning
+//! the boxed function. It must be `Fn + 'static`: Lean may apply a closure any number of times,
+//! re-entrantly (the function calls Lean, which applies the same closure) and after the call that
+//! made it. It cannot capture a monad handle (handles borrow); a monadic function gets a handle
+//! that the trampoline builds from the arguments Lean applies it to.
+
+use crate::monad::{AbiArgs, FromArgs, MonadHandle};
+use crate::obj::{Obj, Value};
+use slean_rt::lean::{
+    lean_alloc_closure, lean_alloc_external, lean_apply_m, lean_box, lean_closure_set,
+    lean_external_class, lean_get_external_data, lean_inc, lean_object,
+    lean_register_external_class,
+};
+use std::ffi::c_void;
+use std::sync::OnceLock;
+
+/// A Lean closure value: a function, or a monadic action awaiting its context arguments.
+#[repr(transparent)]
+#[derive(Clone)]
+pub struct Closure(Obj);
+
+impl crate::obj::sealed::Sealed for Closure {}
+impl Value for Closure {
+    fn from_obj(o: Obj) -> Self {
+        Closure(o)
+    }
+    fn as_obj(&self) -> &Obj {
+        &self.0
+    }
+    fn into_obj(self) -> Obj {
+        self.0
+    }
+}
+
+/// A family of monad handles over all lifetimes (`MetaM<'a>` for every `'a`), so that a closure
+/// trampoline can build one from its arguments.
+pub trait MonadFamily: 'static {
+    type Handle<'a>: MonadHandle + FromArgs<'a>;
+}
+
+type BoxedFn = Box<dyn Fn(Vec<Obj>) -> Obj>;
+
+fn class() -> *mut lean_external_class {
+    struct Class(*mut lean_external_class);
+    // SAFETY: the class is registered once and only read afterwards.
+    unsafe impl Send for Class {}
+    // SAFETY: as above.
+    unsafe impl Sync for Class {}
+    static CLASS: OnceLock<Class> = OnceLock::new();
+    unsafe extern "C-unwind" fn finalize(p: *mut c_void) {
+        // SAFETY: `p` came from `Box::into_raw` in `Closure::from_boxed`; the runtime finalizes
+        // each external object once.
+        drop(unsafe { Box::from_raw(p as *mut BoxedFn) });
+    }
+    unsafe extern "C-unwind" fn foreach(_: *mut c_void, _: *mut lean_object) {}
+    CLASS
+        .get_or_init(|| Class(lean_register_external_class(Some(finalize), Some(foreach))))
+        .0
+}
+
+/// Runs the boxed function of the closure's fixed argument `ext` on owned `args`.
+///
+/// # Safety
+/// `ext` is an owned reference to an external object made by [`Closure::from_boxed`]; each of
+/// `args` is an owned reference.
+unsafe fn invoke(ext: *mut lean_object, args: &[*mut lean_object]) -> *mut lean_object {
+    // SAFETY: the caller's contract; `ext` stays alive (we own a reference) while `f` runs.
+    unsafe {
+        let ext = Obj::from_raw(ext);
+        let f = &*(lean_get_external_data(ext.as_raw()) as *const BoxedFn);
+        let args: Vec<Obj> = args.iter().map(|&a| Obj::from_raw(a)).collect();
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(args)));
+        match r {
+            Ok(v) => v.into_raw(),
+            // Panics never unwind into C (spec 003 FR9).
+            Err(e) => abort_on_panic(e),
+        }
+    }
+}
+
+macro_rules! trampolines {
+    ($($name:ident($($a:ident),*);)*) => {$(
+        unsafe extern "C" fn $name(ext: *mut lean_object, $($a: *mut lean_object),*) -> *mut lean_object {
+            // SAFETY: Lean applies a closure of ours with its fixed external object and its
+            // arguments, all owned (the boxed calling convention).
+            unsafe { invoke(ext, &[$($a),*]) }
+        }
+    )*};
+}
+
+trampolines! {
+    tramp1(a1);
+    tramp2(a1, a2);
+    tramp3(a1, a2, a3);
+    tramp4(a1, a2, a3, a4);
+    tramp5(a1, a2, a3, a4, a5);
+    tramp6(a1, a2, a3, a4, a5, a6);
+    tramp7(a1, a2, a3, a4, a5, a6, a7);
+    tramp8(a1, a2, a3, a4, a5, a6, a7, a8);
+    tramp9(a1, a2, a3, a4, a5, a6, a7, a8, a9);
+    tramp10(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10);
+    tramp11(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11);
+    tramp12(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12);
+    tramp13(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13);
+    tramp14(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14);
+    tramp15(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15);
+}
+
+impl Closure {
+    fn from_boxed(arity: usize, f: BoxedFn) -> Closure {
+        let fun: *const c_void = match arity {
+            1 => tramp1 as *const _,
+            2 => tramp2 as *const _,
+            3 => tramp3 as *const _,
+            4 => tramp4 as *const _,
+            5 => tramp5 as *const _,
+            6 => tramp6 as *const _,
+            7 => tramp7 as *const _,
+            8 => tramp8 as *const _,
+            9 => tramp9 as *const _,
+            10 => tramp10 as *const _,
+            11 => tramp11 as *const _,
+            12 => tramp12 as *const _,
+            13 => tramp13 as *const _,
+            14 => tramp14 as *const _,
+            15 => tramp15 as *const _,
+            _ => panic!("Closure: arity {arity} (1 to 15 supported)"),
+        };
+        // SAFETY: a closure of `arity + 1` parameters whose first, fixed, is the external object
+        // owning `f`; the trampoline takes exactly `arity + 1` arguments.
+        unsafe {
+            let ext = lean_alloc_external(class(), Box::into_raw(Box::new(f)) as *mut c_void);
+            let c = lean_alloc_closure(fun as *mut c_void, (arity + 1) as u32, 1);
+            lean_closure_set(c, 0, ext);
+            Closure(Obj::from_raw(c))
+        }
+    }
+
+    /// A function of `arity` arguments; `f` gets them owned.
+    pub fn from_fn(arity: usize, f: impl Fn(Vec<Obj>) -> Obj + 'static) -> Closure {
+        Closure::from_boxed(arity, Box::new(f))
+    }
+
+    /// A monadic function of `arity` own arguments in the monad `M`: Lean applies it to them,
+    /// then `M`'s context arguments and the world. `f` gets a handle built from those and the own
+    /// arguments; its result becomes the action's (`Err` is the monad's exception).
+    pub fn from_monadic_fn<M: MonadFamily>(
+        arity: usize,
+        f: impl Fn(&mut M::Handle<'_>, Vec<Obj>) -> Result<Obj, Obj> + 'static,
+    ) -> Closure {
+        let n = <M::Handle<'static> as MonadHandle>::ARGS;
+        Closure::from_boxed(
+            arity + n + 1,
+            Box::new(move |mut args: Vec<Obj>| {
+                // The world token, then the context arguments, follow the own arguments.
+                let ctx: Vec<Obj> = args.split_off(arity);
+                let slots: Vec<*mut lean_object> = ctx[..n].iter().map(Obj::as_raw).collect();
+                // SAFETY: Lean applied the closure to `M`'s context arguments in compiled order;
+                // `ctx` keeps them alive while the handle is used.
+                let mut m = unsafe { <M::Handle<'_> as FromArgs<'_>>::from_args(&slots) };
+                let r = f(&mut m, args);
+                drop(m);
+                drop(ctx);
+                est_out(r)
+            }),
+        )
+    }
+
+    /// `f args` in a monad: the closure applied to the owned `args`, the handle's context
+    /// arguments and the world; the `EST.Out` decoded (`Err` is the monad's exception).
+    pub fn call<M: MonadHandle>(&self, m: &mut M, args: Vec<Obj>) -> Result<Obj, Obj> {
+        let mut a = AbiArgs::new();
+        m.push_args(&mut a);
+        let mut all: Vec<*mut lean_object> = args.into_iter().map(Obj::into_raw).collect();
+        for &p in a.as_slice() {
+            // SAFETY: the context arguments are borrowed by the handle; the application consumes
+            // its arguments, so each gets one more reference.
+            unsafe { lean_inc(p) };
+            all.push(p);
+        }
+        all.push(lean_box(0));
+        // SAFETY: `lean_apply_m` consumes the closure reference and the arguments; the closure
+        // is a monadic action of exactly these arguments, so the result is an `EST.Out`.
+        let r = unsafe {
+            Obj::from_raw(lean_apply_m(
+                self.0.clone().into_raw(),
+                all.len() as u32,
+                all.as_mut_ptr(),
+            ))
+        };
+        decode_est_out(r)
+    }
+
+    /// `f args`, a pure application (the arguments owned).
+    pub fn apply(&self, args: Vec<Obj>) -> Obj {
+        let mut all: Vec<*mut lean_object> = args.into_iter().map(Obj::into_raw).collect();
+        // SAFETY: `lean_apply_m` consumes the closure reference and the arguments.
+        unsafe {
+            Obj::from_raw(lean_apply_m(
+                self.0.clone().into_raw(),
+                all.len() as u32,
+                all.as_mut_ptr(),
+            ))
+        }
+    }
+}
+
+/// `EST.Out`: `ok [value]` (tag 0) or `error [exception]` (tag 1).
+pub(crate) fn est_out(r: Result<Obj, Obj>) -> Obj {
+    match r {
+        Ok(v) => Obj::new_ctor(0, [v], 0).finish(),
+        Err(e) => Obj::new_ctor(1, [e], 0).finish(),
+    }
+}
+
+/// Decodes an `EST.Out`.
+pub(crate) fn decode_est_out(r: Obj) -> Result<Obj, Obj> {
+    let c = r.ctor().expect("EST.Out: a constructor object");
+    let ok = c.tag() == 0;
+    let v = c.field(0).clone();
+    if ok { Ok(v) } else { Err(v) }
+}
+
+/// A panic reached the boundary to C: print it and abort (spec 003 FR9).
+fn abort_on_panic(e: Box<dyn std::any::Any + Send>) -> ! {
+    let msg = e
+        .downcast_ref::<&str>()
+        .map(|s| s.to_string())
+        .or_else(|| e.downcast_ref::<String>().cloned())
+        .unwrap_or_else(|| "a non-string panic payload".to_string());
+    eprintln!("slean: a Rust panic reached compiled Lean code through a closure: {msg}");
+    std::process::abort()
+}

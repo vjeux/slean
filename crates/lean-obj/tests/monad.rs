@@ -1,0 +1,153 @@
+//! Tests of the monad handles, state guards and closures (spec 021), on slean-rt alone.
+
+use lean_obj::closure::{Closure, MonadFamily};
+use lean_obj::monad::{FromArgs, Io, Layer};
+use lean_obj::{Obj, Value};
+use slean_rt::lean::{lean_object, lean_st_mk_ref};
+
+// Init is not linked: the runtime's panic path needs this symbol.
+#[unsafe(no_mangle)]
+pub extern "C" fn lean_io_eprintln(_s: *mut lean_object) -> *mut lean_object {
+    slean_rt::lean::lean_box(0)
+}
+
+type TestM<'a> = Layer<'a, Obj, Obj, Io<'a>>;
+
+struct TestFamily;
+impl MonadFamily for TestFamily {
+    type Handle<'a> = TestM<'a>;
+}
+
+fn state(v: usize) -> Obj {
+    Obj::new_ctor(0, [Obj::boxed(v)], 0).finish()
+}
+
+/// A context and a state cell holding `state v`, as raw pointers owned by the test.
+fn cell(v: usize) -> [*mut lean_object; 2] {
+    // SAFETY: `lean_st_mk_ref` takes the state's reference and returns an owned cell.
+    let r = unsafe { lean_st_mk_ref(lean_obj::ffi::into_raw(state(v))) };
+    [lean_obj::ffi::into_raw(Obj::boxed(0)), r]
+}
+
+fn release(slots: [*mut lean_object; 2]) {
+    for p in slots {
+        // SAFETY: the test owns one reference to each.
+        drop(unsafe { lean_obj::ffi::from_raw::<Obj>(p) });
+    }
+}
+
+fn field0(s: &Obj) -> usize {
+    s.ctor().unwrap().field(0).unbox().unwrap()
+}
+
+/// spec 021 FR2: a guard takes the state out, updates it in place, and puts it back.
+#[test]
+fn state_guard_updates_in_place() {
+    let slots = cell(1);
+    // SAFETY: a context and a state cell, alive until `release`.
+    let mut m: TestM<'_> = unsafe { FromArgs::from_args(&slots) };
+    let before = m.with_state(|s| s.addr());
+    {
+        let mut g = m.state();
+        g.update(|mut s| {
+            s.make_mut().unwrap().set(0, Obj::boxed(2));
+            s
+        });
+    }
+    assert_eq!(m.with_state(field0), 2);
+    assert_eq!(m.with_state(|s| s.addr()), before, "updated in place");
+    release(slots);
+}
+
+/// spec 021 FR2: a guard puts the state back when a panic unwinds through it.
+#[test]
+fn state_guard_puts_back_on_unwind() {
+    let slots = cell(7);
+    // SAFETY: as above.
+    let mut m: TestM<'_> = unsafe { FromArgs::from_args(&slots) };
+    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _g = m.state();
+        panic!("unwinding with the state taken");
+    }));
+    assert!(r.is_err());
+    assert_eq!(m.with_state(field0), 7);
+    release(slots);
+}
+
+/// spec 021 FR3: a borrowed read takes no reference, so the next guard still finds the state
+/// exclusive (an update in place, not a copy).
+#[test]
+fn borrowed_read_keeps_state_exclusive() {
+    let slots = cell(3);
+    // SAFETY: as above.
+    let mut m: TestM<'_> = unsafe { FromArgs::from_args(&slots) };
+    assert_eq!(m.with_state(field0), 3);
+    assert!(m.state().is_exclusive());
+    let copy = m.get_state();
+    assert!(!m.state().is_exclusive(), "a clone shares the state");
+    drop(copy);
+    release(slots);
+}
+
+/// spec 021 FR1: a nested context reborrows the handle, over the same state cell.
+#[test]
+fn with_ctx_shares_the_state_cell() {
+    let slots = cell(4);
+    // SAFETY: as above.
+    let mut m: TestM<'_> = unsafe { FromArgs::from_args(&slots) };
+    let ctx2 = Obj::boxed(9);
+    m.with_ctx(&ctx2, |m2| {
+        assert_eq!(m2.ctx().unbox(), Some(9));
+        m2.state().set(state(5));
+    });
+    assert_eq!(m.ctx().unbox(), Some(0));
+    assert_eq!(m.with_state(field0), 5);
+    release(slots);
+}
+
+/// spec 021 FR7: a monadic closure is applied to its arguments, the handle's context arguments
+/// and the world, and its `EST.Out` is decoded (a missing world would leave a partial
+/// application, not an `EST.Out`).
+#[test]
+fn closure_call_passes_the_world() {
+    let slots = cell(1);
+    // SAFETY: as above.
+    let mut m: TestM<'_> = unsafe { FromArgs::from_args(&slots) };
+    let f = Closure::from_monadic_fn::<TestFamily>(1, |m, args| {
+        let n = args[0].unbox().unwrap();
+        m.state().set(state(n));
+        if n == 0 {
+            Err(Obj::boxed(42))
+        } else {
+            Ok(Obj::boxed(n + 1))
+        }
+    });
+    assert_eq!(
+        f.call(&mut m, vec![Obj::boxed(5)]).unwrap().unbox(),
+        Some(6)
+    );
+    assert_eq!(m.with_state(field0), 5);
+    assert_eq!(
+        f.call(&mut m, vec![Obj::boxed(0)]).unwrap_err().unbox(),
+        Some(42)
+    );
+    release(slots);
+}
+
+/// spec 021 FR8: a Rust closure may be applied re-entrantly (it applies itself through the
+/// argument Lean passes it).
+#[test]
+fn closure_reentrant_application() {
+    let f = Closure::from_fn(2, |args| {
+        let n = args[0].unbox().unwrap();
+        if n == 0 {
+            Obj::boxed(100)
+        } else {
+            let me = Closure::from_obj(args[1].clone());
+            let r = me.apply(vec![Obj::boxed(n - 1), args[1].clone()]);
+            Obj::boxed(r.unbox().unwrap() + 1)
+        }
+    });
+    let r = f.apply(vec![Obj::boxed(5), f.clone().into_obj()]);
+    assert_eq!(r.unbox(), Some(105));
+}

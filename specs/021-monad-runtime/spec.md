@@ -30,14 +30,14 @@ Ported code runs in Lean's monads (`CoreM`, `MetaM`, `TermElabM`, `TacticM`) thr
 
 | Req | Verification | Level |
 |---|---|---|
-| FR1 | `ci check` (the borrow checker); TODO: a compile-fail test | unit |
-| FR2 | TODO: a compile-fail test (a call while a guard is alive) and a unit test of put-back on unwind | unit |
-| FR3 | TODO: a unit test that the borrowed read leaves the state exclusive | unit |
+| FR1 | `with_ctx_shares_the_state_cell`; `ci check` (the borrow checker) | unit, CI |
+| FR2 | `state_guard_updates_in_place`; `state_guard_puts_back_on_unwind`; `ci check` (the borrow checker rejects a call while a guard is alive) | unit, CI |
+| FR3 | `borrowed_read_keeps_state_exclusive` | unit |
 | FR4 | `oracle lean-tests`; `oracle tc-unifier-traces` | integration |
 | FR5 | `oracle slean-tests` (tests/lean/tactic/catch_flavours.lean); TODO: `xtask lint-exceptions` | integration, CI |
 | FR6 | `oracle slean-tests` (tests/lean/tactic/fallback.lean, recovery.lean); `oracle lean-tests` (tc_cache_check_hits_stale) | integration |
-| FR7 | TODO: a unit test applying a monadic Lean closure through `Closure::call` | unit |
-| FR8 | `ci check` (`Fn + 'static` bound); TODO: a re-entrancy test | unit |
+| FR7 | `closure_call_passes_the_world` | unit |
+| FR8 | `closure_reentrant_application`; `ci check` (the `Fn + 'static` bound) | unit, CI |
 | FR9 | `oracle tc-unifier-traces`; `oracle slean-tests` (tests/lean/tactic/messages_and_traces.lean) | integration |
 | FR10 | TODO: heartbeat comparison of thin wrappers under `SLEAN_CHECK_HEARTBEATS` | integration |
 
