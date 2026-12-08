@@ -41,6 +41,20 @@ Index values carry their module and position, so a lookup returns exactly what L
 
 128-bit, computed at build time (INCREMENTAL.md §6): per constant an `interface` hash (name, kind, universe parameters, type, and for exposed definitions the value and hints) and a `body` hash; per extension entry a structural hash of its object graph (tag, scalars, child hashes; one linear pass, since children precede parents in a compacted region); per index node a Merkle hash of its ordered values and children. Binder names, binder infos and mdata are included: they change elaboration.
 
+Serialization, version 1 (`fp::FP_VERSION`; `crates/slean-db/src/fp.rs`). A fingerprint is the first 16 bytes of BLAKE3, read little-endian, over bytes made of a domain tag, a kind byte, then fields: integers as `u64` little-endian, child fingerprints as 16 bytes, strings and byte strings length-prefixed (`u64`), natural numbers as their count of 64-bit limbs then the limbs (no leading zero limbs).
+
+| Tag | Kinds and fields |
+|---|---|
+| `N` name | 0 anonymous; 1 `str`: prefix, string; 2 `num`: prefix, number |
+| `L` level | 0 zero; 1 succ: l; 2 max: a, b; 3 imax: a, b; 4 param: name; 5 mvar: name |
+| `E` expression | 0 bvar: index; 1 fvar: id; 2 mvar: name; 3 sort: level; 4 const: name, count, levels; 5 app: f, a; 6 lam and 7 forall: binder name, binder info byte, type, body; 8 let: name, nonDep byte, type, value, body; 9 nat literal: limbs; 10 string literal: bytes; 11 mdata: map, expression; 12 proj: structure name, index, expression |
+| `M` metadata map | count, then per entry the key name and a value: 0 string, 1 bool, 2 name, 3 nat, 4 int (sign byte, magnitude), 5 syntax |
+| `S` syntax | 0 missing; 1 node: info, kind, count, children; 2 atom: info, string; 3 ident: info, raw substring, name, preresolved names |
+| `C` constant interface | kind (0 axiom … 7 recursor), name, universe parameters, type, then the kind's fields in `ConstantInfo` order, lists as count then names; a definition or opaque constant includes its value |
+| `B` constant body | the value of a definition, opaque constant or theorem |
+
+The database stores the fingerprint of every name, level and expression of its term store (by id), and the interface and body fingerprints of every constant record (each version: a `module` file's exported and private versions can differ, e.g. a theorem exported as an axiom). A theorem's proof is never part of an interface.
+
 ## Build store primitives (for the build track)
 
 slean-db also provides the storage of the build track's store (INCREMENTAL.md §8): a mapped append-only blob file and an action-cache file (an open-addressing index on 128-bit keys whose values are short entry lists), one writer and many readers under a file lock, crash-safe appends. The build track owns their schema.

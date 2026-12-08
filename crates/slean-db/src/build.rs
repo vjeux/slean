@@ -34,6 +34,7 @@ pub struct BuildStats {
     pub open_closure: Duration,
     pub decode_interfaces: Duration,
     pub freeze: Duration,
+    pub fingerprints: Duration,
     pub encode_proofs: Duration,
     pub assemble: Duration,
 }
@@ -375,15 +376,24 @@ pub fn build(search: &SearchPath, roots: &[ModName]) -> Result<(Vec<u8>, BuildSt
     let frozen = store.freeze();
     stats.freeze = t.elapsed();
 
+    let t = Instant::now();
+    let fps = crate::fp::OwnedFpTables::build(&frozen);
+    stats.fingerprints = t.elapsed();
+
     // Phase 2: proofs, each decoded into a worker's overlay on the frozen store and encoded as
     // the objects it adds.
     let t = Instant::now();
-    let blobs: Vec<Vec<Vec<u8>>> = closure
+    let blobs: Vec<Vec<(Vec<u8>, crate::fp::Fp)>> = closure
         .par_iter()
         .zip(&outs)
         .map_init(
-            || frozen.local(),
-            |local, (m, out)| -> Result<Vec<Vec<u8>>> {
+            || {
+                (
+                    frozen.local(),
+                    crate::fp::Fingerprinter::new(Some(fps.view())),
+                )
+            },
+            |(local, fper), (m, out)| -> Result<Vec<(Vec<u8>, crate::fp::Fp)>> {
                 let mut v = Vec::new();
                 for (_, proof, _) in &out.consts {
                     let Some(p) = proof else { continue };
@@ -392,7 +402,9 @@ pub fn build(search: &SearchPath, roots: &[ModName]) -> Result<(Vec<u8>, BuildSt
                         let mut dec = slean_olean::decode::Decoder::new(&m.image, &mut sink);
                         dec.expr(*p).map_err(|e| e.in_file(&m.path))?
                     };
-                    v.push(proof::encode(&*local, root));
+                    let fp = fper.expr(&*local, root);
+                    v.push((proof::encode(&*local, root), fp));
+                    fper.clear();
                     local.clear();
                 }
                 Ok(v)
@@ -415,6 +427,7 @@ pub fn build(search: &SearchPath, roots: &[ModName]) -> Result<(Vec<u8>, BuildSt
     let mut proof_offsets: Vec<u8> = Vec::new();
     let mut proofs: Vec<u8> = Vec::new();
     let mut nproofs = 0u32;
+    let mut const_fps: Vec<u8> = Vec::new();
     let counts = frozen.counts();
     let mut name_first = vec![0u32; counts.names as usize];
     let mut name_last = vec![NONE; counts.names as usize];
@@ -434,8 +447,10 @@ pub fn build(search: &SearchPath, roots: &[ModName]) -> Result<(Vec<u8>, BuildSt
         let consts_off = consts.len() as u32;
         let mut blob_iter = mod_blobs.iter();
         for (ci, proof, v) in &out.consts {
+            let mut proof_fp = None;
             let value = if proof.is_some() {
-                let blob = blob_iter.next().expect("one blob per proof");
+                let (blob, pf) = blob_iter.next().expect("one blob per proof");
+                proof_fp = Some(*pf);
                 proofs.extend_from_slice(blob);
                 format::put_u64(&mut proof_offsets, proofs.len() as u64);
                 nproofs += 1;
@@ -444,6 +459,14 @@ pub fn build(search: &SearchPath, roots: &[ModName]) -> Result<(Vec<u8>, BuildSt
                 ci.value().map_or(NONE, |e| e.0)
             };
             let rec = encode_const(ci, mi as u32, value, *v, &mut extra)?;
+            let (iface, body) = crate::fp::constant_fps(
+                ci,
+                |n| fps.names[n.0 as usize],
+                |e| fps.exprs[e.0 as usize],
+                proof_fp,
+            );
+            const_fps.extend_from_slice(&iface.to_le_bytes());
+            const_fps.extend_from_slice(&body.to_le_bytes());
             let idx = consts.len() as u32;
             let n = rec.name as usize;
             if name_first[n] == 0 {
@@ -621,6 +644,11 @@ pub fn build(search: &SearchPath, roots: &[ModName]) -> Result<(Vec<u8>, BuildSt
             (sec::SIMP_VALUES, format::records_bytes(&simp_tries.values)),
             (sec::SIMP_MODS, format::records_bytes(&simp_tries.mods)),
             (sec::SIMP_ROOTS, format::records_bytes(&simp_tries.roots)),
+            (sec::FP_NAMES, format::records_bytes(&fps.names)),
+            (sec::FP_LEVELS, format::records_bytes(&fps.levels)),
+            (sec::FP_EXPRS, format::records_bytes(&fps.exprs)),
+            (sec::FP_CONSTS, const_fps),
+            (sec::FP_META, crate::fp::FP_VERSION.to_le_bytes().to_vec()),
         ],
     );
     stats.assemble = t.elapsed();

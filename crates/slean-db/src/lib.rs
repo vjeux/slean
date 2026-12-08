@@ -6,6 +6,7 @@ pub mod build;
 pub mod dtree;
 pub mod error;
 pub mod format;
+pub mod fp;
 pub mod proof;
 
 pub use build::{BuildStats, build};
@@ -68,6 +69,7 @@ pub struct Db {
     roots: Range<usize>,
     inst: [Range<usize>; 9],
     simp: [Range<usize>; 9],
+    fp: [Range<usize>; 5],
 }
 
 impl Db {
@@ -134,6 +136,13 @@ impl Db {
                 find(sec::SIMP_VALUES)?,
                 find(sec::SIMP_MODS)?,
                 find(sec::SIMP_ROOTS)?,
+            ],
+            fp: [
+                find(sec::FP_NAMES)?,
+                find(sec::FP_LEVELS)?,
+                find(sec::FP_EXPRS)?,
+                find(sec::FP_CONSTS)?,
+                find(sec::FP_META)?,
             ],
             bytes,
         };
@@ -939,5 +948,28 @@ impl<'a> SimpIndex<'a> {
             }
         }
         Ok(())
+    }
+}
+
+impl Db {
+    /// The fingerprint serialization version the database was built with.
+    pub fn fp_version(&self) -> u32 {
+        let b = self.sec(&self.fp[4]);
+        u32::from_le_bytes(b[..4].try_into().unwrap())
+    }
+
+    /// Fingerprints of every name, level and expression of the term store, by id.
+    pub fn fp_tables(&self) -> fp::FpTables<'_> {
+        fp::FpTables {
+            names: format::records(self.sec(&self.fp[0])).unwrap_or(&[]),
+            levels: format::records(self.sec(&self.fp[1])).unwrap_or(&[]),
+            exprs: format::records(self.sec(&self.fp[2])).unwrap_or(&[]),
+        }
+    }
+
+    /// The interface and body fingerprints of constant record `c` (body 0: no body).
+    pub fn const_fps(&self, c: u32) -> (fp::Fp, fp::Fp) {
+        let v: &[u128] = format::records(self.sec(&self.fp[3])).unwrap_or(&[]);
+        (v[2 * c as usize], v[2 * c as usize + 1])
     }
 }

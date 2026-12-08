@@ -533,6 +533,7 @@ dependencies = [
 name = "slean-db"
 version = "0.0.0"
 dependencies = [
+ "blake3",
  "memmap2",
  "num-bigint",
  "rayon",

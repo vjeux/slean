@@ -593,7 +593,8 @@ impl ExprNode {
         }
     }
 
-    pub(crate) fn is_hole(&self) -> bool {
+    /// Whether this is an unused slot (ids are reserved in blocks, so a store may have some).
+    pub fn is_hole(&self) -> bool {
         self.kind == ExprKind::Hole
     }
 

@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+blake3 = { version = "1", features = ["pure"] }
 slean-term = { path = "../slean-term" }
 slean-olean = { path = "../slean-olean" }
 memmap2 = "0.9"

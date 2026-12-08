@@ -9,7 +9,7 @@
 use crate::error::{Error, Result};
 
 pub const MAGIC: &[u8; 8] = b"SLEANDB1";
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
 pub const HEADER_SIZE: usize = 4096;
 pub const ALIGN: usize = 4096;
 pub const NONE: u32 = u32::MAX;
@@ -63,6 +63,15 @@ pub mod sec {
     pub const SIMP_VALUES: u32 = 36;
     pub const SIMP_MODS: u32 = 37;
     pub const SIMP_ROOTS: u32 = 38;
+    /// 128-bit fingerprints (`u128`, little-endian) of every name, level and expression of the
+    /// term store, by id (0 for unused expression slots).
+    pub const FP_NAMES: u32 = 40;
+    pub const FP_LEVELS: u32 = 41;
+    pub const FP_EXPRS: u32 = 42;
+    /// Per constant record: interface fingerprint, then body fingerprint (`u128` each).
+    pub const FP_CONSTS: u32 = 43;
+    /// `u32`: the fingerprint serialization version (`fp::FP_VERSION`).
+    pub const FP_META: u32 = 44;
 }
 
 /// A module.
