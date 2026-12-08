@@ -30,7 +30,7 @@ with the type's name.
 - **FR5 — Functional updates.** `with_<field>` MUST update the object in place when it is the only reference and copy it otherwise, so that every other holder keeps its value.
 - **FR6 — No unsafe code.** lean-types MUST compile under `#![forbid(unsafe_code)]`; calls into compiled Lean it needs (computed-field constructors, globals) go through lean-glue, whose files are invocations of lean-obj's `import!`/`global!` only.
 - **FR7 — Computed fields.** Constructors of computed-field types MUST build through Lean's `<ctor>._override`, so that the cached data is Lean's.
-- **FR8 — Lean's hashes and equality.** *(not yet built)* `Hash` and `Eq` for handles MUST come from Lean's own `Hashable` and `BEq` instances, never chosen by hand.
+- **FR8 — Lean's hashes and equality.** `Hash` and `Eq` for handles MUST come from Lean's own `Hashable` and `BEq` instances, never chosen by hand: generated for every non-generic type with derived instances (`<ns>.instHashable<T>.hash` / `instBEq<T>.beq`, imported through lean-glue), written by hand for Name, Level and Expr from their definitions (cached hashes; `Name.beq`, `lean_level_eq`, `lean_expr_eqv`). Generic types and types with hand-written instances are not covered yet.
 - **FR9 — Reproducible.** *(review)* Regenerating with `cargo xtask abi-gen --safe` on a clean tree MUST change nothing.
 
 ## Verification plan
@@ -44,7 +44,7 @@ with the type's name.
 | FR5 | `structure_constructor_getters_and_updates`; `make_mut_copies_shared_objects` | unit |
 | FR6 | `review: lean-types builds with #![forbid(unsafe_code)]; the glue lint over lean-glue` | review |
 | FR7 | `review: generated computed-field constructors call lean_glue::overrides` | review |
-| FR8 | `review: not built yet` | review |
+| FR8 | `review: abi-gen --safe emits a HashEq impl per type with derived instances (45 at a057d62); lean-types' hash_eq.rs follows Init/Prelude.lean, Lean/Level.lean and Lean/Expr.lean` | review |
 | FR9 | `review: cargo xtask abi-gen --safe then git status shows no change` | review |
 
 ## Decision log
