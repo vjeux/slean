@@ -171,21 +171,24 @@ mod rt {
         }
     }
 
-    /// The value of the nullary function `f`, which has no native code (borrowed: values are
-    /// marked persistent, as compiled code's constants are), also stored into the calling code's
-    /// `cell` (`[initialized, value]`).
+    /// The value of the nullary function `f`, which has no native code (borrowed, as the
+    /// interpreter's constants are: IR increments a constant before any owned use), also stored
+    /// into the calling code's `cell` (`[initialized, value]`). The handle's cache holds a
+    /// reference of its own, so the value outlives the interpreter that computed it, and the value
+    /// is marked multi-threaded, since compiled code on any thread reads it through `cell`. It is
+    /// not marked persistent: that would wait for every task the value holds (`lean_task_get`),
+    /// a deadlock when one is still pending.
     pub unsafe extern "C-unwind" fn load(h: *const Handle, f: u32, cell: *mut u64) -> u64 {
         unsafe {
             let cached = (*h).consts.read().unwrap().get(&f).copied();
             let v = match cached {
                 Some(v) => v,
                 None => {
-                    // Marked while the interpreter, whose cache holds the value, is alive: a
-                    // fresh interpreter (on a thread without one) releases its cache on return.
                     let v = interp::with_interpreter(env(h), |i| {
                         let v = i.load_const(f);
                         if i.returns_obj(f) && !abi::lean_is_scalar(v as Obj) {
-                            abi::lean_mark_persistent(v as Obj);
+                            abi::lean_inc(v as Obj);
+                            abi::lean_mark_mt(v as Obj);
                         }
                         v
                     });
