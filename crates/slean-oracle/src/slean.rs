@@ -31,6 +31,10 @@ pub struct Slean {
     /// in `target/slean-toolchain/bin`): tests that run Lake then run it instead of the
     /// reference's.
     pub lake: Option<PathBuf>,
+    /// Whether the binary is slean (it knows `--slean-version`) and so records its runs in
+    /// `SLEAN_TRACE`. Another binary under test (a patched Lean build) does not: its tests
+    /// count as running it.
+    pub traces: bool,
 }
 
 /// Exit code of a declined run.
@@ -94,6 +98,12 @@ impl Slean {
             k.str(key).str(v);
         }
         Ok(Slean {
+            traces: std::process::Command::new(&bin)
+                .arg("--slean-version")
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status()
+                .is_ok_and(|s| s.success()),
             bin,
             id: k.finish(),
             env,

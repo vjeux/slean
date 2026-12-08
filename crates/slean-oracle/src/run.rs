@@ -98,13 +98,19 @@ pub fn run(
     eprintln!("oracle: preparing {}", corpus.name());
     let prepared = corpus.prepare(ctx, opts)?;
     let mut notes = prepared.notes;
-    if ctx.slean.is_some() {
+    if let Some(sl) = &ctx.slean {
         for (k, v) in crate::slean::inherited_slean_vars() {
             let note = format!(
                 "{k}={v} is set in the oracle's environment: slean runs with it, and its results are keyed by it (pass it with --slean-env to make that explicit)"
             );
             eprintln!("oracle: warning: {note}");
             notes.push(note);
+        }
+        if !sl.traces {
+            notes.push(format!(
+                "{} is not slean (it does not know --slean-version), so it records no SLEAN_TRACE: every test counts as running it",
+                sl.bin.display()
+            ));
         }
     }
     let items: Vec<corpus::Item> = prepared

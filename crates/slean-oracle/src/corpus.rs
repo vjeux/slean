@@ -999,7 +999,9 @@ fn run_script(
         .as_ref()
         .and_then(|p| std::fs::read(side.tree.join(p)).ok())
         .map(|b| String::from_utf8_lossy(&b).to_string());
-    let exercised = !side.is_slean || std::fs::metadata(&trace).is_ok_and(|m| m.len() > 0);
+    let traced = ctx.slean.as_ref().is_some_and(|s| s.traces);
+    let exercised =
+        !side.is_slean || !traced || std::fs::metadata(&trace).is_ok_and(|m| m.len() > 0);
     let _ = std::fs::remove_file(&trace);
     let full_log = String::from_utf8_lossy(&std::fs::read(&log).unwrap_or_default()).to_string();
     let declined = if side.is_slean {
@@ -1444,7 +1446,14 @@ fn run_cmd_side(ctx: &Ctx, item: &Item, t: &CmdTask, slean_side: bool) -> Result
         // A copy's own path differs between the sides.
         text.replace(&dir.to_string_lossy().to_string(), "<dir>")
     };
-    let exercised = |_: ()| !slean_side || std::fs::metadata(&trace).is_ok_and(|m| m.len() > 0);
+    // A step that runs `lean` itself runs the binary under test; otherwise (Lake, a compiled
+    // program) slean's trace must show that it ran, unless the binary does not trace (it is
+    // not slean).
+    let direct = matches!(t.step.program, Program::Tool(Tool::Lean));
+    let traced = ctx.slean.as_ref().is_some_and(|s| s.traces);
+    let exercised = |_: ()| {
+        !slean_side || direct || !traced || std::fs::metadata(&trace).is_ok_and(|m| m.len() > 0)
+    };
     let mut run = None;
     for (i, s) in t.setup.iter().enumerate() {
         let slog = log.with_extension(format!("setup{i}.log"));
