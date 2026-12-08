@@ -10,9 +10,12 @@
 //!
 //! Ports:
 //! - [`level_params`]: `Expr.instantiateLevelParams` (function hook, lean-patches/0050).
+//! - [`discr_tree`]: `Lean.Meta.DiscrTree.Types`.
 #![allow(clippy::missing_safety_doc)]
 
+pub mod discr_tree;
 pub mod heartbeat;
+pub mod lean;
 pub mod level_params;
 pub mod mode;
 pub mod ptrmap;
@@ -20,9 +23,16 @@ pub mod ptrmap;
 /// Every C symbol slean-meta exports, for binaries to reference so the linker keeps them (Lean's
 /// compiled code, which calls them, comes later on the link line).
 pub fn entry_points() -> &'static [*const ()] {
-    struct Syms([*const (); 1]);
-    // SAFETY: function addresses, never written.
+    struct Syms(Vec<*const ()>);
+    // SAFETY: function and static addresses, never written.
     unsafe impl Sync for Syms {}
-    static SYMS: Syms = Syms([level_params::slean_meta_instantiate_level_params as *const ()]);
-    &SYMS.0
+    unsafe impl Send for Syms {}
+    static SYMS: std::sync::OnceLock<Syms> = std::sync::OnceLock::new();
+    &SYMS
+        .get_or_init(|| {
+            let mut v = vec![level_params::slean_meta_instantiate_level_params as *const ()];
+            v.extend(discr_tree::entry_points());
+            Syms(v)
+        })
+        .0
 }
