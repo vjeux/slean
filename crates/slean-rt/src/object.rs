@@ -397,10 +397,51 @@ pub unsafe extern "C-unwind" fn lean_dec_ref_cold(mut o: *mut lean_object) {
 // ---------------------------------------------------------------------------------------------
 // Persistent and multi-threaded marks
 
+/// A work stack that stays on the C stack for small graphs (like Lean's `buffer<object*>`), so
+/// marking a small object graph allocates nothing.
+pub(crate) struct Todo {
+    inline: [*mut lean_object; 32],
+    len: usize,
+    spill: Vec<*mut lean_object>,
+}
+
+impl Todo {
+    #[inline(always)]
+    pub(crate) fn new(o: *mut lean_object) -> Todo {
+        let mut t = Todo {
+            inline: [core::ptr::null_mut(); 32],
+            len: 0,
+            spill: Vec::new(),
+        };
+        t.push(o);
+        t
+    }
+    #[inline(always)]
+    pub(crate) fn push(&mut self, o: *mut lean_object) {
+        if self.len < self.inline.len() {
+            self.inline[self.len] = o;
+            self.len += 1;
+        } else {
+            self.spill.push(o);
+        }
+    }
+    #[inline(always)]
+    pub(crate) fn pop(&mut self) -> Option<*mut lean_object> {
+        if let Some(o) = self.spill.pop() {
+            return Some(o);
+        }
+        if self.len == 0 {
+            return None;
+        }
+        self.len -= 1;
+        Some(self.inline[self.len])
+    }
+}
+
 /// Pushes the children of `o` (any object kind) on `todo`; `on_external` handles external objects.
 unsafe fn push_children(
     o: *mut lean_object,
-    todo: &mut Vec<*mut lean_object>,
+    todo: &mut Todo,
     on_external: unsafe extern "C-unwind" fn(lean_obj_arg) -> lean_obj_res,
 ) {
     unsafe {
@@ -465,7 +506,7 @@ unsafe extern "C-unwind" fn mark_persistent_fn(o: lean_obj_arg) -> lean_obj_res 
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_mark_persistent(o: *mut lean_object) {
-    let mut todo = vec![o];
+    let mut todo = Todo::new(o);
     while let Some(o) = todo.pop() {
         unsafe {
             if !lean_is_scalar(o) && lean_has_rc(o) {
@@ -496,7 +537,7 @@ pub unsafe extern "C-unwind" fn lean_mark_mt(o: *mut lean_object) {
         if lean_is_scalar(o) || !is_unshared(o) {
             return;
         }
-        let mut todo = vec![o];
+        let mut todo = Todo::new(o);
         while let Some(o) = todo.pop() {
             if !lean_is_scalar(o) && is_unshared(o) {
                 let rc = lean_internal_get_rc(o);

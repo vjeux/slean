@@ -96,6 +96,8 @@ const SEG_HEADER: usize = (core::mem::size_of::<Segment>() + 255) & !255;
 struct Heap {
     /// Head of each bin queue: the page allocations come from (`EMPTY_PAGE` when none).
     direct: [*mut Page; NBINS],
+    /// Last page of each bin queue (null when empty).
+    tail: [*mut Page; NBINS],
     /// Segments with free pages.
     segs_with_free: *mut Segment,
     /// Full pages that received frees from other threads (atomic stack).
@@ -130,6 +132,7 @@ const fn empty_page() -> *mut Page {
 
 static EMPTY_HEAP: SyncCell<Heap> = SyncCell(Heap {
     direct: [empty_page(); NBINS],
+    tail: [null_mut(); NBINS],
     segs_with_free: null_mut(),
     remote_pages: AtomicPtr::new(null_mut()),
     tid: 0,
@@ -227,6 +230,9 @@ unsafe fn os_alloc_segment() -> *mut Segment {
         if tail > 0 {
             libc::munmap((aligned + SEG_SIZE) as *mut libc::c_void, tail);
         }
+        // Transparent huge pages where the system leaves them to madvise (as mimalloc gets
+        // them): one fault per 2 MiB instead of per 4 KiB.
+        libc::madvise(aligned as *mut libc::c_void, SEG_SIZE, libc::MADV_HUGEPAGE);
         aligned as *mut Segment
     }
 }
@@ -314,6 +320,7 @@ unsafe fn queue_push_front(heap: *mut Heap, pg: *mut Page) {
         (*pg).prev = null_mut();
         if head == empty_page() {
             (*pg).next = null_mut();
+            (*heap).tail[bin] = pg;
         } else {
             (*pg).next = head;
             (*head).prev = pg;
@@ -325,19 +332,15 @@ unsafe fn queue_push_front(heap: *mut Heap, pg: *mut Page) {
 unsafe fn queue_push_back(heap: *mut Heap, pg: *mut Page) {
     unsafe {
         let bin = (*pg).bin as usize;
-        let head = (*heap).direct[bin];
+        let tail = (*heap).tail[bin];
         (*pg).next = null_mut();
-        if head == empty_page() {
-            (*pg).prev = null_mut();
+        (*pg).prev = tail;
+        if tail.is_null() {
             (*heap).direct[bin] = pg;
         } else {
-            let mut last = head;
-            while !(*last).next.is_null() {
-                last = (*last).next;
-            }
-            (*last).next = pg;
-            (*pg).prev = last;
+            (*tail).next = pg;
         }
+        (*heap).tail[bin] = pg;
     }
 }
 
@@ -353,7 +356,9 @@ unsafe fn queue_remove(heap: *mut Heap, pg: *mut Page) {
         } else {
             (*(*pg).prev).next = (*pg).next;
         }
-        if !(*pg).next.is_null() {
+        if (*pg).next.is_null() {
+            (*heap).tail[bin] = (*pg).prev;
+        } else {
             (*(*pg).next).prev = (*pg).prev;
         }
         (*pg).next = null_mut();
@@ -583,6 +588,7 @@ unsafe fn init_heap() -> *mut Heap {
             }
             h.write(Heap {
                 direct: [empty_page(); NBINS],
+                tail: [null_mut(); NBINS],
                 segs_with_free: null_mut(),
                 remote_pages: AtomicPtr::new(null_mut()),
                 tid,
