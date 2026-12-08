@@ -31,6 +31,8 @@ fn run(argc: c_int, argv: *mut *mut c_char) -> i32 {
     std::hint::black_box(slean_frontend::kernel_entry_points());
     // And the parser ports (Lake parses lakefiles).
     std::hint::black_box(slean_frontend::parser_entry_points());
+    // And the tactics track's ports (Lake elaborates lakefiles, whose tactics they run).
+    std::hint::black_box(slean_frontend::tactic_entry_points());
     // And Lake's own ports.
     std::hint::black_box(slean_lake::entry_points());
     // SAFETY: `argv` holds `argc` valid NUL-terminated strings followed by a null pointer and

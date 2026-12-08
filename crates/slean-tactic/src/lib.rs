@@ -2,4 +2,14 @@
 //! minus Simp and Grind), ported to Rust over lean-abi's views (PORT-DESIGN.md; owner: tactics).
 //! One Rust file per Lean file, one function per definition, same names and order.
 
+pub mod generic;
+pub mod meta;
 pub mod runtime;
+pub mod selftest;
+
+/// Every entry point of every port, referenced from the binary so the linker keeps them.
+pub fn entry_points() -> Vec<*const ()> {
+    let mut v = meta::tactic::repeat::entry_points();
+    v.extend(selftest::entry_points());
+    v
+}

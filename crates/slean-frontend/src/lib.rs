@@ -44,6 +44,7 @@ fn run(argc: c_int, argv: *mut *mut c_char) -> Option<i32> {
     std::hint::black_box(kernel_entry_points());
     std::hint::black_box(legacy_entry_points());
     std::hint::black_box(parser_entry_points());
+    std::hint::black_box(tactic_entry_points());
     // SAFETY: `argv` holds `argc` valid NUL-terminated strings followed by a null pointer and
     // outlives the call, as `main`'s arguments would.
     Some(unsafe { lean_main(argc, argv) })
@@ -84,6 +85,12 @@ pub fn meta_entry_points() -> &'static [*const ()] {
 /// A reference from code the binary runs keeps them in the link.
 pub fn parser_entry_points() -> Vec<*const ()> {
     slean_parser::entry_points()
+}
+
+/// The tactics track's ports (slean-tactic: `Lean.Elab.Tactic.*`, `Lean.Meta.Tactic.*`, deriving
+/// handlers), which `lake` links too. A reference from code the binary runs keeps them in the link.
+pub fn tactic_entry_points() -> Vec<*const ()> {
+    slean_tactic::entry_points()
 }
 
 /// The kernel track's ports: the kernel the elaborator calls (slean-kernel-lean: `lean_add_decl`,

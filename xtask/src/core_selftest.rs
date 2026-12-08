@@ -25,6 +25,18 @@ pub fn run_abi(_args: impl Iterator<Item = String>) -> Result<(), String> {
     run_dir(Path::new("crates/lean-abi/tests/lean"))
 }
 
+pub const TACTIC_USAGE: &str = "  tactic-selftest
+      Run slean-tactic's differential tests (crates/slean-tactic/tests/lean/*.lean) with
+      target/slean-toolchain/bin/lean --run: the generic symbols of ported modules, which Lean
+      code reaches only through `@[extern]` entry points, against the compiled originals.
+";
+
+/// `cargo xtask tactic-selftest`: slean-tactic's ports of generic code against Lean's compiled
+/// code.
+pub fn run_tactic(_args: impl Iterator<Item = String>) -> Result<(), String> {
+    run_dir(Path::new("crates/slean-tactic/tests/lean"))
+}
+
 /// Runs each `.lean` file of `dir` with the slean toolchain's `lean --run`; each must exit 0.
 pub fn run_dir(dir: &Path) -> Result<(), String> {
     let lean = Path::new("target/slean-toolchain/bin/lean");

@@ -23,10 +23,11 @@
 use lean_abi::init::prelude::{Name, Syntax};
 use lean_abi::lean::elab::tactic::basic::Context;
 use lean_abi::lean::elab::term::term_elab_m::{TacticSavedState, TacticState, TermSavedState};
-use lean_abi::lean::exception::{Exception, ExceptionView};
+use lean_abi::lean::exception::Exception;
 use lean_abi::lean::expr::MVarId;
 use lean_abi::monad::{CoreM, MetaM, StateRef, TacticM, TacticResult, TermM};
 use lean_abi::{Closure, Handle, List, Obj};
+use slean_core::exception::ExceptionExt;
 use slean_rt::lean::*;
 
 /// `ST.Ref` cells: read as an owned value, written whole (never borrowed across a call into Lean).
@@ -55,8 +56,6 @@ impl<S: Handle> Cell<S> for StateRef<S> {
 }
 
 unsafe extern "C" {
-    fn l_Lean_Exception_isInterrupt(e: *mut lean_object) -> u8;
-    fn l_Lean_Exception_isRuntime(e: *mut lean_object) -> u8;
     fn l_Lean_Elab_isAbortTacticException(e: *mut lean_object) -> u8;
     fn l_Lean_Elab_Term_saveState(
         ctx: *mut lean_object,
@@ -78,24 +77,9 @@ unsafe extern "C" {
     ) -> *mut lean_object;
 }
 
-/// `Exception.isInterrupt`.
-pub fn is_interrupt(e: &Exception) -> bool {
-    unsafe { l_Lean_Exception_isInterrupt(e.as_raw()) != 0 }
-}
-
-/// `Exception.isRuntime`: a resource limit (heartbeats, recursion depth).
-pub fn is_runtime(e: &Exception) -> bool {
-    unsafe { l_Lean_Exception_isRuntime(e.clone().into_raw()) != 0 }
-}
-
 /// `isAbortTacticException`.
 pub fn is_abort_tactic(e: &Exception) -> bool {
     unsafe { l_Lean_Elab_isAbortTacticException(e.as_raw()) != 0 }
-}
-
-/// Whether `e` is an internal exception (`Exception.internal`).
-pub fn is_internal(e: &Exception) -> bool {
-    matches!(e.view(), ExceptionView::Internal { .. })
 }
 
 /// `TermElabM`'s `saveState` and `SavedState.restore`, run by Lean's own code until elaborator
@@ -218,6 +202,11 @@ pub trait TacticOps<'a>: Copy {
     ) -> TacticResult<T>;
     /// `observing? x` with `TacticM`'s backtracking: `none` (and the state before `x`) when `x`
     /// fails.
+    ///
+    /// Deliberate deviation, results-equal: Lean saves twice (in `observing?` and in the restoring
+    /// `try ... catch` it runs `x` under) and restores twice on failure, both times to the same
+    /// state; this saves and restores once, so it charges fewer heartbeats than Lean, never more
+    /// (PORT-DESIGN.md: heartbeats never exceed Lean's). Do not "fix" it into two saves.
     fn observing<T>(
         self,
         x: impl FnOnce(TacticM<'a>) -> TacticResult<T>,
@@ -335,7 +324,7 @@ impl<'a> TacticOps<'a> for TacticM<'a> {
         h: impl FnOnce(TacticM<'a>, Exception) -> TacticResult<T>,
     ) -> TacticResult<T> {
         match x(self) {
-            Err(e) if !is_interrupt(&e) && !is_runtime(&e) => h(self, e),
+            Err(e) if !e.is_interrupt() && !e.is_runtime() => h(self, e),
             r => r,
         }
     }
@@ -358,7 +347,7 @@ impl<'a> TacticOps<'a> for TacticM<'a> {
         h: impl FnOnce(TacticM<'a>, Exception) -> TacticResult<T>,
     ) -> TacticResult<T> {
         match x(self) {
-            Err(e) if !is_interrupt(&e) => h(self, e),
+            Err(e) if !e.is_interrupt() => h(self, e),
             r => r,
         }
     }
@@ -385,9 +374,6 @@ impl<'a> TacticOps<'a> for TacticM<'a> {
         self,
         x: impl FnOnce(TacticM<'a>) -> TacticResult<T>,
     ) -> TacticResult<Option<T>> {
-        // `observing?` saves, then runs `x` under the restoring `try ... catch` (which saves and
-        // restores once more) and restores its own save in the handler: both restores bring back
-        // the same state, so one is done.
         let s = self.save_state()?;
         self.try_catch(
             |t| x(t).map(Some),

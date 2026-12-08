@@ -936,6 +936,7 @@ dependencies = [
  "slean-parser",
  "slean-rt",
  "slean-sym",
+ "slean-tactic",
 ]
 
 [[package]]
@@ -1144,6 +1145,8 @@ name = "slean-tactic"
 version = "0.0.0"
 dependencies = [
  "lean-abi",
+ "slean-core",
+ "slean-leanobj",
  "slean-rt",
 ]
 
