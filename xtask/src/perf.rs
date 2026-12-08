@@ -203,21 +203,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     ctx.save_file_hashes()?;
     let dir = repo_root().join("perf");
     let results = dir.join("results");
-    let mut history: Vec<PerfReport> = vec![];
-    if let Ok(entries) = std::fs::read_dir(&results) {
-        for e in entries.flatten() {
-            if e.path().extension().is_some_and(|x| x == "json") {
-                let text = std::fs::read(e.path()).map_err(|e| e.to_string())?;
-                history.push(
-                    serde_json::from_slice(&text)
-                        .map_err(|err| format!("{}: {err}", e.path().display()))?,
-                );
-            }
-        }
-    }
-    history.push(report.clone());
-    history.sort_by(|x, y| x.date.cmp(&y.date));
-    let page = perf::table(&history);
+    let page = page(Some(&report))?;
     if a.no_write {
         println!("{page}");
         return Ok(());
@@ -243,4 +229,27 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         dir.join("README.md").display()
     );
     Ok(())
+}
+
+/// The scoreboard page (perf/README.md): the committed results (plus `new`, not yet written),
+/// then the repository's spec coverage and unsafe code (`crate::scoreboard`).
+pub fn page(new: Option<&PerfReport>) -> Result<String, String> {
+    let results = repo_root().join("perf").join("results");
+    let mut history: Vec<PerfReport> = vec![];
+    if let Ok(entries) = std::fs::read_dir(&results) {
+        for e in entries.flatten() {
+            if e.path().extension().is_some_and(|x| x == "json") {
+                let text = std::fs::read(e.path()).map_err(|e| e.to_string())?;
+                history.push(
+                    serde_json::from_slice(&text)
+                        .map_err(|err| format!("{}: {err}", e.path().display()))?,
+                );
+            }
+        }
+    }
+    if let Some(r) = new {
+        history.push(r.clone());
+    }
+    history.sort_by(|x, y| x.date.cmp(&y.date));
+    Ok(perf::table(&history) + &crate::scoreboard::sections()?)
 }

@@ -467,6 +467,16 @@ Lean's implementation replaced by Rust: 1079 of 210446 code lines (0.51%), 24 of
 
 Partial ports, counted above as not replaced: Lean.Environment (186 of 392 entry points)
 
+Time per landed batch, as the porters report it in `porting/batches.tsv` (10 batches): writing, verifying (checks and gates), debugging the ported code, and debugging the infrastructure (harness, build, generated code, other tracks).
+
+| agent | batches | Lean lines | writing | verifying | debugging (porting) | debugging (infrastructure) | hours | Lean lines per hour |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|
+| elaborator-core | 3 | 678 | 1.2 h (46%) | 0.7 h (27%) | 0.6 h (23%) | 0.1 h (4%) | 2.5 | 266 |
+| kernel | 2 | 689 | 1.2 h (38%) | 0.9 h (29%) | 0.2 h (6%) | 0.9 h (27%) | 3.2 | 213 |
+| olean/db | 4 | 1184 | 1.0 h (33%) | 1.4 h (45%) | 0.1 h (5%) | 0.5 h (17%) | 3.1 | 384 |
+| tactics | 1 | 35 | 0.3 h (35%) | 0.4 h (50%) | 0.0 h (0%) | 0.1 h (15%) | 0.8 | 44 |
+| all | 10 | 2586 | 3.7 h (38%) | 3.4 h (35%) | 0.9 h (10%) | 1.6 h (17%) | 9.7 | 268 |
+
 ## History
 
 | date | commit | corpora | items compared | instructions (geometric mean of ratios) | wall time (geometric mean of ratios) | ported |
@@ -475,3 +485,71 @@ Partial ports, counted above as not replaced: Lean.Environment (186 of 392 entry
 | 2026-12-08T12:43:37Z | `0d31c3e0f780` | mathlib | 1 | 0.475 | 0.037 | 0.03% |
 | 2026-12-08T15:10:45Z | `0edc24260e0d` | lean-core, arena, lean-bench | 294 | 0.093 | 0.362 | 0.51% |
 | 2026-12-08T16:15:01Z | `0edc24260e0d-dirty` | mathlib | 1 | 0.121 | 0.009 | 0.51% |
+
+## Specs
+
+`cargo xtask spec-check` (specs/README.md): requirements per spec, how many a test, command, corpus or CI step verifies, how many only a review covers, how many are still open, and the code's `spec NNN FR<n>` citations.
+
+| spec | status | owner | requirements | verified | review only | open | citations |
+|---|---|---|--:|--:|--:|--:|--:|
+| 001-compatibility | Active | coordinator, oracle | 10 | 10 | 0 | 0 | 12 |
+| 002-port-structure | Active | coordinator, frontend, IR | 8 | 6 | 2 | 0 | 0 |
+| 003-memory-safety | Draft | frontend (core API), every crate owner | 11 | 3 | 0 | 8 | 17 |
+| 004-gates | Active | oracle | 11 | 9 | 2 | 0 | 23 |
+| 005-benchmarks | Active | oracle | 8 | 6 | 2 | 0 | 11 |
+| 013-exact-kernel | Active | kernel | 8 | 7 | 1 | 0 | 5 |
+| 014-fast-kernel | Active | kernel perf | 7 | 7 | 0 | 0 | 2 |
+| 015-interpreter-jit-aot | Draft | IR | 6 | 3 | 0 | 3 | 0 |
+| 016-generator-glue | Draft | IR | 8 | 6 | 1 | 1 | 7 |
+| 020-type-classes | Draft | elaborator core | 8 | 6 | 0 | 2 | 0 |
+| 021-monad-runtime | Draft | elaborator core | 10 | 9 | 0 | 1 | 21 |
+| 022-tactic-framework | Draft | tactics | 12 | 9 | 0 | 3 | 4 |
+| 025-grind-sym | Draft | kernel | 9 | 7 | 1 | 1 | 3 |
+| 026-views | Draft | frontend | 9 | 5 | 1 | 3 | 4 |
+| 030-incremental-build | Draft | build | 9 | 7 | 0 | 2 | 14 |
+| 031-lake | Active | build | 13 | 13 | 0 | 0 | 15 |
+| 040-oracle-harness | Active | oracle | 16 | 16 | 0 | 0 | 1 |
+| **all** | | | **163** | **129** | **10** | **24** | **139** |
+
+## Unsafe code
+
+`cargo xtask unsafe-report` per crate (SAFETY.md, spec 003): `unsafe` blocks against the crate's budget (the blocks it may hold), and its `unsafe fn`s. Tier 1 holds hand-written `unsafe` with a SAFETY comment on each block; a pending budget may only go down (to tier 1 once audited, or to `forbid` at zero); tier 3 is `#![forbid(unsafe_code)]`. `cargo xtask unsafe-report --check` enforces the budgets in CI and pre-push.
+
+| crate | tier | unsafe blocks | unsafe fns | budget | under budget by |
+|---|---|--:|--:|--:|--:|
+| lean-abi | pending | 48751 | 30052 | 48751 | 0 |
+| lean-abi-gen | pending | 26 | 2 | 26 | 0 |
+| lean-glue | 2 (glue) | 0 | 0 | — | — |
+| lean-obj | 1 | 68 | 17 | 68 | 0 |
+| lean-types | 3 (forbid) | 0 | 0 | 0 | 0 |
+| slean-build | pending | 1 | 0 | 1 | 0 |
+| slean-cli | pending | 4 | 4 | 4 | 0 |
+| slean-core | pending | 763 | 499 | 763 | 0 |
+| slean-coverage | pending | 9 | 3 | 9 | 0 |
+| slean-db | pending | 5 | 0 | 5 | 0 |
+| slean-elab | pending | 33 | 18 | 33 | 0 |
+| slean-export | pending | 3 | 0 | 3 | 0 |
+| slean-frontend | pending | 94 | 29 | 94 | 0 |
+| slean-grind | pending | 231 | 183 | 231 | 0 |
+| slean-hooks | pending | 46 | 33 | 46 | 0 |
+| slean-image | pending | 12 | 11 | 12 | 0 |
+| slean-ir | pending | 178 | 95 | 178 | 0 |
+| slean-kernel | 1 | 6 | 0 | 6 | 0 |
+| slean-kernel-lean | pending | 176 | 25 | 176 | 0 |
+| slean-lake | pending | 362 | 300 | 362 | 0 |
+| slean-leanobj | pending | 265 | 151 | 265 | 0 |
+| slean-linter | 3 (forbid) | 0 | 0 | 0 | 0 |
+| slean-meta | pending | 324 | 50 | 324 | 0 |
+| slean-olean | pending | 16 | 0 | 16 | 0 |
+| slean-olean-abi | pending | 217 | 178 | 217 | 0 |
+| slean-oracle | pending | 9 | 0 | 9 | 0 |
+| slean-parser | pending | 263 | 173 | 328 | 65 |
+| slean-pp | 3 (forbid) | 0 | 0 | 0 | 0 |
+| slean-record | pending | 30 | 19 | 30 | 0 |
+| slean-rt | pending | 1045 | 953 | 1045 | 0 |
+| slean-server | 3 (forbid) | 0 | 0 | 0 | 0 |
+| slean-simp | 3 (forbid) | 0 | 0 | 0 | 0 |
+| slean-sym | pending | 187 | 30 | 187 | 0 |
+| slean-tactic | pending | 24 | 3 | 24 | 0 |
+| slean-term | 1 | 38 | 6 | 38 | 0 |
+| **all** | | **53186** | **32834** | | |

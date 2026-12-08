@@ -24,6 +24,7 @@ mod port_skeleton;
 mod porting;
 mod prepush;
 mod rt;
+mod scoreboard;
 mod specs;
 mod stdlib;
 mod symbols;
@@ -56,6 +57,7 @@ fn usage() -> String {
         prepush::USAGE,
         images_aot_check::USAGE,
         bench_summary::USAGE,
+        scoreboard::USAGE,
         specs::USAGE,
         downstream::USAGE,
         interfaces::USAGE,
@@ -106,6 +108,7 @@ fn main() {
         Some("pre-push") => prepush::run(args),
         Some("images-aot-check") => images_aot_check::run(args),
         Some("bench-summary") => bench_summary::run(args),
+        Some("scoreboard") => scoreboard::run(args),
         Some("spec-check") => specs::run(args),
         Some("lint-exceptions") => lint_exceptions::run(args),
         Some("downstream-api") => downstream::run(args),

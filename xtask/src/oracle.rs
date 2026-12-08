@@ -563,30 +563,54 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs())
             .unwrap_or(0);
-        let log = work
+        let logs = work
             .join("checks")
-            .join(format!("{}-gate-{nonce}.jsonl", corpus.name()));
-        std::fs::create_dir_all(log.parent().unwrap()).map_err(|e| e.to_string())?;
-        let passes = slean_oracle::gate::landing_gate_passes(&log)
-            .into_iter()
-            .map(|(label, extra)| (label, extra, None))
-            .collect();
+            .join(format!("{}-gate-{nonce}", corpus.name()));
+        std::fs::create_dir_all(&logs).map_err(|e| e.to_string())?;
+        let passes = slean_oracle::gate::landing_gate_passes(&logs);
         let (_, reports) = run_passes("Landing gate: plain and check mode", "gate", passes)?;
-        let runs: Vec<(String, Vec<Status>)> = reports
-            .iter()
-            .map(|(l, r)| (l.clone(), r.results.iter().map(|x| x.status).collect()))
-            .collect();
-        let check = slean_oracle::porting::read_check_log(&log)?;
-        let mismatches: usize = check.mismatches.iter().map(|m| m.2).sum();
-        println!(
-            "check mode: {} checked process(es), {mismatches} mismatching call(s) (log {})",
-            check.processes,
-            log.display()
-        );
-        for m in check.mismatches.iter().take(a.details) {
-            println!("check mode: {}.{} ({} calls): {}", m.0, m.1, m.2, m.3);
+        // Check mode's per-item logs: a ported call charging more heartbeats than the original,
+        // or returning a different result, fails its item (spec 022 FR11, spec 004 FR2).
+        let (mut over_items, mut other_items, mut under, mut under_total, mut processes) =
+            (0, 0, 0, 0i64, 0);
+        let mut runs: Vec<(String, Vec<Status>)> = vec![];
+        for (label, r) in &reports {
+            let mut statuses = vec![];
+            for x in &r.results {
+                let mut status = x.status;
+                if label == "check" {
+                    let log = logs.join(format!("{}.log", slean_oracle::coverage::item_key(&x.id)));
+                    let text = std::fs::read_to_string(&log).unwrap_or_default();
+                    let c = slean_oracle::gate::read_item_check(&text);
+                    processes += c.processes;
+                    under += c.under;
+                    under_total += c.under_total;
+                    over_items += (!c.over.is_empty()) as usize;
+                    other_items += (!c.other.is_empty()) as usize;
+                    if let Some(why) = slean_oracle::gate::item_check_failure(&c) {
+                        if over_items + other_items <= a.details {
+                            println!("gate check: {}: {why} (log {})", x.id, log.display());
+                        }
+                        status = Status::Fail;
+                    }
+                }
+                statuses.push(status);
+            }
+            runs.push((label.clone(), statuses));
         }
-        return slean_oracle::gate::landing_gate_verdict(&runs, mismatches)
+        println!(
+            "check mode: {processes} checked process(es); {over_items} item(s) with calls charging more heartbeats than Lean, {other_items} with calls whose results differ; {under} call(s) charged fewer heartbeats (allowed, {under_total} in total); logs {}",
+            logs.display()
+        );
+        if processes == 0 {
+            // A check that did nothing: the corpus's items don't pass the per-item log variable
+            // to slean (spec 040 DEC-3).
+            return Err(format!(
+                "landing gate: check mode logged no checked process in {}: this corpus's items don't support per-item check logs",
+                logs.display()
+            ));
+        }
+        return slean_oracle::gate::landing_gate_verdict(&runs)
             .map_err(|e| format!("landing gate: {e}"));
     }
     if a.corpus == "coverage" {

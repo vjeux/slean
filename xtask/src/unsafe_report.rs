@@ -222,13 +222,13 @@ fn part(path: &Path) -> &'static str {
 /// Tier-1 crates outside the object core (SAFETY.md, spec 003 FR2), with their budgets: the
 /// `unsafe` blocks each may hold. Their `unsafe` is region and arena reads, allocation and
 /// mapped files. Raising a budget is a reviewed change.
-const TIER1_BUDGETS: &[(&str, usize)] =
+pub(crate) const TIER1_BUDGETS: &[(&str, usize)] =
     &[("slean-kernel", 6), ("slean-term", 38), ("lean-obj", 74)];
 
 /// Crates with `unsafe` not yet audited to the tier-1 standard (no SAFETY comment required yet),
 /// and the porting crates migrating onto lean-types: budgets that may only go down (spec 003 FR2,
 /// FR1). A crate leaves this list for TIER1_BUDGETS once audited, or for FORBID once at zero.
-const PENDING_BUDGETS: &[(&str, usize)] = &[
+pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
     ("slean-rt", 1045),
     ("slean-ir", 178),
     ("slean-kernel-lean", 176),
@@ -259,7 +259,7 @@ const PENDING_BUDGETS: &[(&str, usize)] = &[
 ];
 
 /// Tier-3 crates: their lib.rs MUST say `#![forbid(unsafe_code)]` (spec 003 FR1).
-const FORBID: &[&str] = &[
+pub(crate) const FORBID: &[&str] = &[
     "lean-types",
     "slean-simp",
     "slean-pp",
@@ -268,7 +268,7 @@ const FORBID: &[&str] = &[
 ];
 
 /// Tier-2 glue crates: files of lean-obj macro invocations only (spec 003 FR3).
-const GLUE: &[&str] = &["lean-glue", "lean-calls"];
+pub(crate) const GLUE: &[&str] = &["lean-glue", "lean-calls"];
 
 /// The lines (1-based) of `unsafe` blocks and `unsafe impl`s in `text` with no `SAFETY:`
 /// comment (or `# Safety` doc) on their line or in the 8 lines before.
