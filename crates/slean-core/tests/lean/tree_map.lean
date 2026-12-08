@@ -12,6 +12,9 @@ opaque SleanCore.nameMapInsert {α : Type} : NameMap α → Name → α → Name
 @[extern "l_SleanCore_nameMapFind"]
 opaque SleanCore.nameMapFind {α : Type} : @& NameMap α → @& Name → Option α
 
+@[extern "l_SleanCore_nameMapErase"]
+opaque SleanCore.nameMapErase {α : Type} : NameMap α → @& Name → NameMap α
+
 partial def shape : Impl Name (fun _ => Nat) → String
   | .leaf => "."
   | .inner sz k v l r => s!"({sz} {k}={v} {shape l} {shape r})"
@@ -34,6 +37,7 @@ def keys (seed n : Nat) : Array Name := Id.run do
 def main : IO UInt32 := do
   let mut checked := 0
   let mut bad := 0
+  let mut erased := 0
   for seed in [0:200] do
     let ks := keys seed (seed % 120 + 1)
     let mut lean : NameMap Nat := {}
@@ -48,5 +52,14 @@ def main : IO UInt32 := do
     for k in ks do
       if lean.find? k != SleanCore.nameMapFind rust k then
         bad := bad + 1
-  IO.println s!"tree_map: {checked} insertions, {bad} differences"
+    -- Erase every other key (and some absent ones), comparing after each step.
+    for h : i in [0:ks.size] do
+      if i % 2 == 0 || i % 7 == 3 then
+        lean := lean.erase ks[i]
+        rust := SleanCore.nameMapErase rust ks[i]
+        erased := erased + 1
+        if shape (tree lean) != shape (tree rust) then
+          bad := bad + 1
+          if bad ≤ 3 then IO.println s!"erase seed {seed} step {i}: {shape (tree lean)} vs {shape (tree rust)}"
+  IO.println s!"tree_map: {checked} insertions, {erased} erasures, {bad} differences"
   return if bad == 0 then 0 else 1

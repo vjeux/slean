@@ -205,6 +205,76 @@ pub unsafe fn insert(cmp: Cmp, k: Obj, v: Obj, t: Obj) -> Obj {
     }
 }
 
+/// `minView!`: the smallest binding of `l ++ ⟨k, v⟩ ++ r` and the tree without it (all owned).
+unsafe fn min_view(k: Obj, v: Obj, l: Obj, r: Obj) -> (Obj, Obj, Obj) {
+    unsafe {
+        if is_leaf(l) {
+            return (k, v, r);
+        }
+        let (_, k2, v2, l2, r2) = take(l);
+        let (dk, dv, dt) = min_view(k2, v2, l2, r2);
+        (dk, dv, balance_r(k, v, dt, r))
+    }
+}
+
+/// `maxView!`: the largest binding of `l ++ ⟨k, v⟩ ++ r` and the tree without it (all owned).
+unsafe fn max_view(k: Obj, v: Obj, l: Obj, r: Obj) -> (Obj, Obj, Obj) {
+    unsafe {
+        if is_leaf(r) {
+            return (k, v, l);
+        }
+        let (_, k2, v2, l2, r2) = take(r);
+        let (dk, dv, dt) = max_view(k2, v2, l2, r2);
+        (dk, dv, balance_l(k, v, l, dt))
+    }
+}
+
+/// `glue!`: the tree `l ++ r` (owned).
+unsafe fn glue(l: Obj, r: Obj) -> Obj {
+    unsafe {
+        if is_leaf(l) {
+            return r;
+        }
+        if is_leaf(r) {
+            return l;
+        }
+        if size(l) < size(r) {
+            let (_, k, v, rl, rr) = take(r);
+            let (dk, dv, dt) = min_view(k, v, rl, rr);
+            balance_l(dk, dv, l, dt)
+        } else {
+            let (_, k, v, ll, lr) = take(l);
+            let (dk, dv, dt) = max_view(k, v, ll, lr);
+            balance_r(dk, dv, dt, r)
+        }
+    }
+}
+
+/// `Impl.erase k t` (`TreeMap.erase t k`): `k` borrowed, `t` owned.
+pub unsafe fn erase(cmp: Cmp, k: Obj, t: Obj) -> Obj {
+    unsafe {
+        if is_leaf(t) {
+            return t;
+        }
+        match cmp(k, lean_ctor_get(t, 1)) {
+            Ordering::Less => {
+                let (_, k2, v2, l, r) = take(t);
+                balance_r(k2, v2, erase(cmp, k, l), r)
+            }
+            Ordering::Greater => {
+                let (_, k2, v2, l, r) = take(t);
+                balance_l(k2, v2, l, erase(cmp, k, r))
+            }
+            Ordering::Equal => {
+                let (_, k2, v2, l, r) = take(t);
+                lean_dec(k2);
+                lean_dec(v2);
+                glue(l, r)
+            }
+        }
+    }
+}
+
 /// `Impl.get? t k` (`TreeMap.get?`): the value of a key equal to `k` (all borrowed).
 pub unsafe fn get(cmp: Cmp, mut t: Obj, k: Obj) -> Option<Obj> {
     unsafe {

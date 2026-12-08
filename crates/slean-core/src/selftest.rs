@@ -34,5 +34,12 @@ pub fn entry_points() -> Vec<*const ()> {
     vec![
         l_SleanCore_nameMapInsert as *const (),
         l_SleanCore_nameMapFind as *const (),
+        l_SleanCore_nameMapErase as *const (),
     ]
+}
+
+/// `fun (t : NameMap α) (k : Name) => t.erase k` in Rust (`t` owned, `k` borrowed).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanCore_nameMapErase(_alpha: Obj, t: Obj, k: Obj) -> Obj {
+    unsafe { tree_map::erase(crate::name::quick_cmp, k, t) }
 }
