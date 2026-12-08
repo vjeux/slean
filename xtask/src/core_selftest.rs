@@ -34,21 +34,34 @@ pub const TACTIC_USAGE: &str = "  tactic-selftest
 /// `cargo xtask tactic-selftest`: slean-tactic's ports of generic code against Lean's compiled
 /// code.
 pub fn run_tactic(_args: impl Iterator<Item = String>) -> Result<(), String> {
-    // The differential tests compare each port, called through its probe, with Lean's compiled
-    // original: `SLEAN_RUST=none` keeps the swapped-in ports out of Lean's side.
-    run_dir_with(
-        Path::new("crates/slean-tactic/tests/lean"),
-        &[("SLEAN_RUST", "none")],
-    )
+    run_dir(Path::new("crates/slean-tactic/tests/lean"))
 }
 
-/// Runs each `.lean` file of `dir` with the slean toolchain's `lean --run`; each must exit 0.
+/// The runs a test file asks for: one per `-- env: KEY=VALUE ...` line, in that environment; a
+/// file without one runs once. A differential test whose Lean side calls a swapped-in port's
+/// Lean name runs with `SLEAN_RUST=none` (that side is then the compiled original, while its
+/// probes call the port directly) and with the ports on (that side is the generated entry).
+fn file_runs(text: &str) -> Vec<Vec<(String, String)>> {
+    let runs: Vec<Vec<(String, String)>> = text
+        .lines()
+        .filter_map(|l| l.strip_prefix("-- env:"))
+        .map(|l| {
+            l.split_whitespace()
+                .filter_map(|kv| kv.split_once('='))
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect()
+        })
+        .collect();
+    if runs.is_empty() {
+        vec![Vec::new()]
+    } else {
+        runs
+    }
+}
+
+/// Runs each `.lean` file of `dir` with the slean toolchain's `lean --run`, once per `-- env:`
+/// line; each run must exit 0.
 pub fn run_dir(dir: &Path) -> Result<(), String> {
-    run_dir_with(dir, &[])
-}
-
-/// [`run_dir`] with extra environment variables.
-pub fn run_dir_with(dir: &Path, envs: &[(&str, &str)]) -> Result<(), String> {
     let lean = Path::new("target/slean-toolchain/bin/lean");
     if !lean.exists() {
         return Err(
@@ -64,23 +77,28 @@ pub fn run_dir_with(dir: &Path, envs: &[(&str, &str)]) -> Result<(), String> {
     files.sort();
     let mut failed = Vec::new();
     for f in &files {
-        let out = Command::new(lean.canonicalize().map_err(|e| e.to_string())?)
-            .arg("--run")
-            .arg(f.file_name().unwrap())
-            .current_dir(dir)
-            .env("LEAN_PATH", Path::new(&root).join("lib").join("lean"))
-            .envs(envs.iter().copied())
-            .output()
-            .map_err(|e| format!("{}: {e}", f.display()))?;
-        let text = String::from_utf8_lossy(&out.stdout);
-        println!(
-            "{}: {}",
-            f.display(),
-            text.trim_end().lines().last().unwrap_or("")
-        );
-        if !out.status.success() {
-            print!("{text}{}", String::from_utf8_lossy(&out.stderr));
-            failed.push(f.display().to_string());
+        let source = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
+        for envs in file_runs(&source) {
+            let out = Command::new(lean.canonicalize().map_err(|e| e.to_string())?)
+                .arg("--run")
+                .arg(f.file_name().unwrap())
+                .current_dir(dir)
+                .env("LEAN_PATH", Path::new(&root).join("lib").join("lean"))
+                .envs(envs.iter().map(|(k, v)| (k, v)))
+                .output()
+                .map_err(|e| format!("{}: {e}", f.display()))?;
+            let label: Vec<String> = envs.iter().map(|(k, v)| format!("{k}={v}")).collect();
+            let name = if label.is_empty() {
+                f.display().to_string()
+            } else {
+                format!("{} [{}]", f.display(), label.join(" "))
+            };
+            let text = String::from_utf8_lossy(&out.stdout);
+            println!("{name}: {}", text.trim_end().lines().last().unwrap_or(""));
+            if !out.status.success() {
+                print!("{text}{}", String::from_utf8_lossy(&out.stderr));
+                failed.push(name);
+            }
         }
     }
     if failed.is_empty() {

@@ -28,7 +28,7 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::MVarId;
 use lean_types::monad::TacticM;
 
-pub mod glue;
+use slean_meta::term_rt::TermOps;
 
 /// The result of a `TacticM` computation.
 pub type TacticResult<T> = Result<T, Exception>;
@@ -132,12 +132,12 @@ impl<'a> TacticOps for TacticM<'a> {
     }
 
     fn save_state(&mut self) -> TacticResult<TacticSavedState> {
-        let term = glue::term_save_state(self.inner_mut())?;
+        let term = self.inner_mut().save_state()?;
         Ok(TacticSavedState::mk(term, self.get_state()))
     }
 
     fn restore(&mut self, s: &TacticSavedState, restore_info: bool) -> TacticResult<()> {
-        glue::term_restore(self.inner_mut(), s.term().clone(), restore_info)?;
+        TermOps::restore(self.inner_mut(), s.term(), restore_info)?;
         self.state().set(s.tactic().clone());
         Ok(())
     }

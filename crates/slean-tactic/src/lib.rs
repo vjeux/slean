@@ -13,7 +13,7 @@ pub mod selftest;
 
 /// Every entry point of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
-    let mut v = meta::tactic::repeat::glue::entry_points();
+    let mut v = exports::entry_points();
     v.extend(selftest::entry_points());
     v.extend(selftest::tactic_probes());
     v.extend(selftest::lets_probes());
@@ -34,6 +34,7 @@ pub fn init_ports() {
         meta::tactic::assert::init();
         meta::tactic::replace::init();
         meta::tactic::lets::init();
+        meta::tactic::repeat::init();
     });
 }
 

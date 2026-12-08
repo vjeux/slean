@@ -8,3 +8,6 @@ Lean.MVarId.liftLetsLocalDecl = meta::tactic::lets::mvar_lift_lets_local_decl
 Lean.MVarId.letToHave = meta::tactic::lets::mvar_let_to_have
 Lean.MVarId.letToHaveLocalDecl = meta::tactic::lets::mvar_let_to_have_local_decl
 _private.Lean.Meta.Tactic.Lets.0.Lean.Meta.extractLetsImp = meta::tactic::lets::extract_lets_imp
+Lean.Meta.repeat'Core = meta::tactic::repeat::repeat_core_export (unchecked)
+Lean.Meta.repeat' = meta::tactic::repeat::repeat_export (unchecked)
+Lean.Meta.repeat1' = meta::tactic::repeat::repeat1_export (unchecked)

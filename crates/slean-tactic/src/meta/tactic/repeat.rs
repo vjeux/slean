@@ -9,26 +9,54 @@
 //! direct-style form for Rust callers comes with the first of their ports.
 //!
 //! The three calls into compiled generic code (`MVarId.isAssigned`, `observing?`, `throwError`)
-//! are in [`glue`] until typed calls (`import!`) replace them.
-
-pub mod glue;
+//! go through lean-calls at the caller's dictionaries; the entries are generated `export!`
+//! (`ports.txt`, `(unchecked)`: dictionary forms are checked by the differential test instead,
+//! spec 022 DEC-1).
 
 use crate::generic::Monad;
+use lean_calls::lean::exception::throw_error;
+use lean_calls::lean::metavar_context::is_assigned as mvar_is_assigned;
+use lean_calls::lean::util::monad_backtrack::observing_q;
 use lean_obj::closure::Closure;
-use lean_obj::{LArray, Nat, Obj, Value};
+use lean_obj::{LArray, LeanStatic, Nat, Obj, Value};
 use lean_types::containers::ListView;
+use lean_types::init::prelude::MonadExcept;
+use lean_types::lean::exception::MonadError;
 use lean_types::lean::expr::MVarId;
+use lean_types::lean::message::MessageData;
+use lean_types::lean::metavar_context::MonadMCtx;
+use lean_types::lean::util::monad_backtrack::MonadBacktrack;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
+
+/// Lean's closed term ``m!"`repeat1'` made no progress"``.
+static NO_PROGRESS: LeanStatic<MessageData> = LeanStatic::new();
+
+/// The module's closed terms, built once at initialization.
+pub fn init() {
+    NO_PROGRESS.set(crate::calls::string_to_message_data(
+        "`repeat1'` made no progress",
+    ));
+}
 
 /// The dictionaries `repeat'Core` takes, in its order (`MonadExcept`'s and `MonadBacktrack`'s are
 /// only passed on to `observing?`).
 #[derive(Clone)]
 pub struct Dicts {
     pub monad: Monad,
-    pub except: Obj,
-    pub backtrack: Obj,
-    pub mctx: Obj,
+    pub except: MonadExcept<Obj>,
+    pub backtrack: MonadBacktrack<Obj>,
+    pub mctx: MonadMCtx<Obj>,
+}
+
+/// `g.isAssigned : m Bool`.
+fn is_assigned(d: &Dicts, g: &MVarId) -> Obj {
+    mvar_is_assigned::<Obj>(d.monad.0.clone(), d.mctx.clone(), g.clone())
+}
+
+/// `observing? x : m (Option α)`.
+fn observing(d: &Dicts, x: Obj) -> Obj {
+    observing_q::<Obj>(d.monad.0.clone(), d.backtrack.clone(), d.except.clone(), x)
 }
 
 fn pair(a: Obj, b: Obj) -> Obj {
@@ -72,7 +100,7 @@ fn go(
             };
         }
     };
-    let assigned = glue::is_assigned(&d, &g);
+    let assigned = is_assigned(&d, &g);
     let d2 = d.clone();
     d.monad.bind(assigned, move |assigned| {
         let (d, f, n, goals, stk, acc, g) = (
@@ -93,7 +121,7 @@ fn go(
             return d.monad.pure(pair(boxed_bool(p), acc.into_obj()));
         }
         let n = n.sub(&Nat::small(1));
-        let attempt = glue::observing(
+        let attempt = observing(
             &d,
             Closure::from_obj(f.clone()).apply(vec![g.clone().into_obj()]),
         );
@@ -126,7 +154,7 @@ fn filter_unassigned(d: Dicts, acc: LArray<MVarId>, i: usize, out: LArray<MVarId
     };
     let unassigned = d
         .monad
-        .map(glue::is_assigned(&d, &g), |b| boxed_bool(!is_true(&b)));
+        .map(is_assigned(&d, &g), |b| boxed_bool(!is_true(&b)));
     let d2 = d.clone();
     let step = d.monad.bind(unassigned, move |keep| {
         let out = if is_true(&keep) {
@@ -176,7 +204,13 @@ pub fn repeat_generic(d: Dicts, f: Obj, goals: List<MVarId>, max_iters: Nat) -> 
 
 /// `repeat1' f goals maxIters`: `repeat'Core`, failing with "`repeat1'` made no progress" when
 /// `f` never succeeded.
-pub fn repeat1_generic(d: Dicts, error: Obj, f: Obj, goals: List<MVarId>, max_iters: Nat) -> Obj {
+pub fn repeat1_generic(
+    d: Dicts,
+    error: MonadError<Obj>,
+    f: Obj,
+    goals: List<MVarId>,
+    max_iters: Nat,
+) -> Obj {
     let core = repeat_core_generic(d.clone(), f, goals, max_iters);
     let d2 = d.clone();
     d.monad.bind(core, move |r| {
@@ -184,7 +218,69 @@ pub fn repeat1_generic(d: Dicts, error: Obj, f: Obj, goals: List<MVarId>, max_it
         if is_true(r.fst()) {
             d2.monad.pure(r.snd().clone())
         } else {
-            glue::throw_error(&d2, &error, glue::no_progress_message())
+            throw_error::<Obj>(d2.monad.0.clone(), error.clone(), NO_PROGRESS.get().clone())
         }
     })
+}
+
+// The generated entries' signatures (ports.txt; the erased type arguments are not passed on).
+
+/// `repeat'Core` for compiled callers.
+pub fn repeat_core_export(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    except: MonadExcept<Obj>,
+    backtrack: MonadBacktrack<Obj>,
+    mctx: MonadMCtx<Obj>,
+    f: Obj,
+    goals: List<MVarId>,
+    max_iters: Nat,
+) -> Obj {
+    let d = Dicts {
+        monad: Monad(monad),
+        except,
+        backtrack,
+        mctx,
+    };
+    repeat_core_generic(d, f, goals, max_iters)
+}
+
+/// `repeat'` for compiled callers.
+pub fn repeat_export(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    except: MonadExcept<Obj>,
+    backtrack: MonadBacktrack<Obj>,
+    mctx: MonadMCtx<Obj>,
+    f: Obj,
+    goals: List<MVarId>,
+    max_iters: Nat,
+) -> Obj {
+    let d = Dicts {
+        monad: Monad(monad),
+        except,
+        backtrack,
+        mctx,
+    };
+    repeat_generic(d, f, goals, max_iters)
+}
+
+/// `repeat1'` for compiled callers (its closed term built first: the init hook is not wired yet).
+#[allow(clippy::too_many_arguments)]
+pub fn repeat1_export(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    error: MonadError<Obj>,
+    except: MonadExcept<Obj>,
+    backtrack: MonadBacktrack<Obj>,
+    mctx: MonadMCtx<Obj>,
+    f: Obj,
+    goals: List<MVarId>,
+    max_iters: Nat,
+) -> Obj {
+    crate::init_ports();
+    let d = Dicts {
+        monad: Monad(monad),
+        except,
+        backtrack,
+        mctx,
+    };
+    repeat1_generic(d, error, f, goals, max_iters)
 }

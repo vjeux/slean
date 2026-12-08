@@ -87,7 +87,7 @@ Lean.Parser
 # A borrowed closure parameter (`replaceImpl (f? : @& (Expr → Option Expr))`); spec 016 FR11.
 Lean.Util.ReplaceExpr
 # The tactics track's ports (slean-tactic: Lean.Meta.Tactic.Lets, Util, Clear, Rename, Assumption,
-# FVarSubst, Intro, Revert, Assert, Replace, Apply, Constructor):
+# FVarSubst, Intro, Revert, Assert, Replace, Apply, Constructor, Repeat):
 Lean.Meta.Sorry
 Lean.Meta.Check
 Lean.Meta.MatchUtil
@@ -97,3 +97,4 @@ Lean.Data.KVMap
 Lean.Meta.Tactic.Apply
 Lean.Meta.CollectMVars
 Init.Data.ToString.Name
+Lean.Util.MonadBacktrack

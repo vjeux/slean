@@ -65,40 +65,68 @@ lean_obj::export! {
     globals [l_Lean_Meta_ExtractLets_instInhabitedState, l_Lean_Meta_ExtractLets_instInhabitedState_default];
     scalar_globals [];
     port "Lean.Meta.liftLets" = crate::meta::tactic::lets::lift_lets {
-        fn l_Lean_Meta_liftLets(x0: lean_types::lean::expr::Expr, x1: lean_types::init::meta_types::LiftLetsConfig, x2: slot, x3: slot, x4: slot, x5: slot, x6: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        fn l_Lean_Meta_liftLets(x0: lean_types::lean::expr::Expr, x1: lean_types::init::meta_types::LiftLetsConfig, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_liftLets___boxed;
     }
     port "Lean.MVarId.extractLets" = crate::meta::tactic::lets::mvar_extract_lets {
-        fn l_Lean_MVarId_extractLets(x0: lean_types::lean::expr::MVarId, x1: lean_types::List<lean_types::init::prelude::Name>, x2: lean_types::init::meta_types::ExtractLetsConfig, x3: slot, x4: slot, x5: slot, x6: slot, x7: void) -> eio lean_types::Prod<lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::FVarId>, lean_types::List<lean_types::init::prelude::Name>>, lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_>;
+        fn l_Lean_MVarId_extractLets(x0: lean_types::lean::expr::MVarId, x1: lean_types::List<lean_types::init::prelude::Name>, x2: lean_types::init::meta_types::ExtractLetsConfig, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Prod<lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::FVarId>, lean_types::List<lean_types::init::prelude::Name>>, lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_MVarId_extractLets___boxed;
     }
     port "Lean.MVarId.extractLetsLocalDecl" = crate::meta::tactic::lets::mvar_extract_lets_local_decl {
-        fn l_Lean_MVarId_extractLetsLocalDecl(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::FVarId, x2: lean_types::List<lean_types::init::prelude::Name>, x3: lean_types::init::meta_types::ExtractLetsConfig, x4: slot, x5: slot, x6: slot, x7: slot, x8: void) -> eio lean_types::Prod<lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::FVarId>, lean_types::List<lean_types::init::prelude::Name>>, lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_>;
+        fn l_Lean_MVarId_extractLetsLocalDecl(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::FVarId, x2: lean_types::List<lean_types::init::prelude::Name>, x3: lean_types::init::meta_types::ExtractLetsConfig, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::Prod<lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::FVarId>, lean_types::List<lean_types::init::prelude::Name>>, lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_MVarId_extractLetsLocalDecl___boxed;
     }
     port "Lean.MVarId.liftLets" = crate::meta::tactic::lets::mvar_lift_lets {
-        fn l_Lean_MVarId_liftLets(x0: lean_types::lean::expr::MVarId, x1: lean_types::init::meta_types::LiftLetsConfig, x2: slot, x3: slot, x4: slot, x5: slot, x6: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
+        fn l_Lean_MVarId_liftLets(x0: lean_types::lean::expr::MVarId, x1: lean_types::init::meta_types::LiftLetsConfig, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
         boxed l_Lean_MVarId_liftLets___boxed;
     }
     port "Lean.MVarId.liftLetsLocalDecl" = crate::meta::tactic::lets::mvar_lift_lets_local_decl {
-        fn l_Lean_MVarId_liftLetsLocalDecl(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::FVarId, x2: lean_types::init::meta_types::LiftLetsConfig, x3: slot, x4: slot, x5: slot, x6: slot, x7: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
+        fn l_Lean_MVarId_liftLetsLocalDecl(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::FVarId, x2: lean_types::init::meta_types::LiftLetsConfig, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
         boxed l_Lean_MVarId_liftLetsLocalDecl___boxed;
     }
     port "Lean.MVarId.letToHave" = crate::meta::tactic::lets::mvar_let_to_have {
-        fn l_Lean_MVarId_letToHave(x0: lean_types::lean::expr::MVarId, x1: bool, x2: slot, x3: slot, x4: slot, x5: slot, x6: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
+        fn l_Lean_MVarId_letToHave(x0: lean_types::lean::expr::MVarId, x1: bool, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
         boxed l_Lean_MVarId_letToHave___boxed;
     }
     port "Lean.MVarId.letToHaveLocalDecl" = crate::meta::tactic::lets::mvar_let_to_have_local_decl {
-        fn l_Lean_MVarId_letToHaveLocalDecl(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::FVarId, x2: bool, x3: slot, x4: slot, x5: slot, x6: slot, x7: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
+        fn l_Lean_MVarId_letToHaveLocalDecl(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::FVarId, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_>;
         boxed l_Lean_MVarId_letToHaveLocalDecl___boxed;
     }
     port "_private.Lean.Meta.Tactic.Lets.0.Lean.Meta.extractLetsImp" = crate::meta::tactic::lets::extract_lets_imp {
-        fn l___private_Lean_Meta_Tactic_Lets_0__Lean_Meta_extractLetsImp(x0: _ O, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_types::List<lean_types::init::prelude::Name>, x3: lean_obj::Obj, x4: &lean_types::init::meta_types::ExtractLetsConfig, x5: slot, x6: slot, x7: slot, x8: slot, x9: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        fn l___private_Lean_Meta_Tactic_Lets_0__Lean_Meta_extractLetsImp(x0: _ O, x1: lean_obj::LArray<lean_types::lean::expr::Expr>, x2: lean_types::List<lean_types::init::prelude::Name>, x3: lean_obj::Obj, x4: &lean_types::init::meta_types::ExtractLetsConfig, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Meta_Tactic_Lets_0__Lean_Meta_extractLetsImp___boxed;
         red_arg l___private_Lean_Meta_Tactic_Lets_0__Lean_Meta_extractLetsImp___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void) boxed l___private_Lean_Meta_Tactic_Lets_0__Lean_Meta_extractLetsImp___redArg___boxed;
     }
 }
 
 lean_obj::export! {
-    entry_points [lean_meta_tactic_lets];
+    module lean_meta_tactic_repeat = "Lean.Meta.Tactic.Repeat";
+    initializers runtime_initialize_Lean_Meta_Tactic_Repeat, meta_initialize_Lean_Meta_Tactic_Repeat, initialize_Lean_Meta_Tactic_Repeat;
+    imports [
+        Lean_Meta_Basic: runtime_initialize_Lean_Meta_Basic, initialize_Lean_Meta_Basic;
+        Init_Data_Nat_Internal_Linear: runtime_initialize_Init_Data_Nat_Internal_Linear, initialize_Init_Data_Nat_Internal_Linear;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Init_Omega] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Meta.repeat'Core" = crate::meta::tactic::repeat::repeat_core_export unchecked {
+        fn l_Lean_Meta_repeat_x27Core(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::init::prelude::MonadExcept<lean_obj::Obj>, x5: lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj>, x6: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>, x7: lean_obj::Obj, x8: lean_types::List<lean_types::lean::expr::MVarId>, x9: lean_obj::Nat) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_repeat_x27Core___redArg(x3, x4, x5, x6, x7, x8, x9);
+    }
+    port "Lean.Meta.repeat'" = crate::meta::tactic::repeat::repeat_export unchecked {
+        fn l_Lean_Meta_repeat_x27(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::init::prelude::MonadExcept<lean_obj::Obj>, x5: lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj>, x6: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>, x7: lean_obj::Obj, x8: lean_types::List<lean_types::lean::expr::MVarId>, x9: lean_obj::Nat) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_repeat_x27___redArg(x3, x4, x5, x6, x7, x8, x9);
+    }
+    port "Lean.Meta.repeat1'" = crate::meta::tactic::repeat::repeat1_export unchecked {
+        fn l_Lean_Meta_repeat1_x27(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_types::lean::exception::MonadError<lean_obj::Obj>, x5: lean_types::init::prelude::MonadExcept<lean_obj::Obj>, x6: lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj>, x7: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>, x8: lean_obj::Obj, x9: lean_types::List<lean_types::lean::expr::MVarId>, x10: lean_obj::Nat) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_repeat1_x27___redArg(x3, x4, x5, x6, x7, x8, x9, x10);
+    }
+}
+
+lean_obj::export! {
+    entry_points [lean_meta_tactic_lets, lean_meta_tactic_repeat];
 }

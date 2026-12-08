@@ -1,4 +1,6 @@
 import Lean
+-- env: SLEAN_RUST=none
+-- env: SLEAN_RUST=all
 /-!
 Differential test of the safe port of `Lean.Meta.Tactic.Lets` (crates/slean-tactic/src/meta/
 tactic/lets.rs). Each `SleanTactic` declaration is a Rust entry point (crates/slean-tactic/src/
