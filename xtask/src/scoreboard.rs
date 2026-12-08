@@ -14,7 +14,7 @@ pub const USAGE: &str = "  scoreboard [--print]
 
 /// Runs this xtask binary with `args` in the repository root and returns its stdout.
 fn xtask_stdout(args: &[&str]) -> Result<String, String> {
-    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let exe = slean_oracle::process::self_exe().map_err(|e| e.to_string())?;
     let out = std::process::Command::new(exe)
         .args(args)
         .current_dir(repo_root())
@@ -198,12 +198,24 @@ fn rust_files_of(module: &str, files: &[(String, String)]) -> Vec<String> {
 pub fn pilots_section() -> Result<String, String> {
     let root = repo_root();
     let text = std::fs::read_to_string(root.join("porting/pilots.tsv")).unwrap_or_default();
-    let pilots: Vec<(String, String)> = text
+    // `kind<TAB>module[<TAB>rust files, comma-separated]`: without files, the Rust files whose
+    // header names the module's Lean source.
+    let pilots: Vec<(String, String, Vec<String>)> = text
         .lines()
         .filter(|l| !l.starts_with('#') && !l.trim().is_empty() && !l.starts_with("kind\t"))
         .filter_map(|l| {
-            let (k, m) = l.split_once('\t')?;
-            Some((k.trim().to_string(), m.trim().to_string()))
+            let mut cols = l.split('\t');
+            let (k, m) = (cols.next()?, cols.next()?);
+            let files = cols
+                .next()
+                .map(|f| {
+                    f.split(',')
+                        .map(|x| x.trim().to_string())
+                        .filter(|x| !x.is_empty())
+                        .collect()
+                })
+                .unwrap_or_default();
+            Some((k.trim().to_string(), m.trim().to_string(), files))
         })
         .collect();
     if pilots.is_empty() {
@@ -236,8 +248,16 @@ pub fn pilots_section() -> Result<String, String> {
     let mut s = String::from(
         "## Pilots\n\nThe pilots of PORT-DESIGN.md section 6 and spec 002 DEC-7, ported on the safe API (spec 003) before porting at scale (`porting/pilots.tsv`): the Rust files whose header names the Lean source, their `unsafe` count (0 on the safe API), and the rate from `porting/batches.tsv`.\n\n| pilot | Lean module | owner | on main | Rust files | unsafe | Lean lines | hours | Lean lines per hour |\n|---|---|---|---|---|--:|--:|--:|--:|\n",
     );
-    for (kind, module) in &pilots {
-        let rs = rust_files_of(module, &files);
+    for (kind, module, explicit) in &pilots {
+        let rs = if explicit.is_empty() {
+            rust_files_of(module, &files)
+        } else {
+            explicit
+                .iter()
+                .filter(|f| root.join(f).is_file())
+                .cloned()
+                .collect()
+        };
         let unsafe_n: usize = rs
             .iter()
             .map(|f| unsafe_count(&std::fs::read_to_string(root.join(f)).unwrap_or_default()))

@@ -39,16 +39,22 @@ fn hits() -> &'static [AtomicU8] {
 /// Called by the instrumented code's constructors with the bounds of a guard array.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn __sanitizer_cov_trace_pc_guard_init(start: *mut u32, stop: *mut u32) {
+    // SAFETY: the compiler's constructor passes the bounds of this module's guard array, a
+    // valid `[u32]` from `start` (inclusive) to `stop` (exclusive); `start != stop` here.
     if start == stop || unsafe { *start } != 0 {
         return;
     }
+    // SAFETY: both pointers bound the same array (see above).
     let n = unsafe { stop.offset_from(start) } as u32;
     let first = GUARDS.fetch_add(n, Ordering::Relaxed) + 1;
     for i in 0..n {
         let idx = first + i;
+        // SAFETY: `i < n`, so `start + i` is inside the guard array.
         unsafe { *start.add(i as usize) = if (idx as usize) < MAX_GUARDS { idx } else { 0 } };
     }
     if !REGISTERED.swap(true, Ordering::Relaxed) {
+        // SAFETY: registers a plain `extern "C" fn()` with no arguments, as atexit requires;
+        // it runs at most once (REGISTERED).
         unsafe { libc::atexit(dump) };
     }
 }
@@ -72,23 +78,40 @@ pub unsafe extern "C" fn __sanitizer_cov_pcs_init(begin: *const usize, end: *con
 /// Called by the instrumented code with its guard.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn __sanitizer_cov_trace_pc_guard(guard: *mut u32) {
+    // SAFETY: the instrumented function passes a pointer to its own guard, an element of an
+    // array numbered by `__sanitizer_cov_trace_pc_guard_init`.
     let idx = unsafe { *guard };
     if idx == 0 {
         return;
     }
+    // SAFETY: as above; zeroing makes later calls return at once.
     unsafe { *guard = 0 };
     hits()[idx as usize].store(1, Ordering::Relaxed);
 }
 
-/// The executable's load address (its symbol table's offsets are relative to it).
+/// The executable's load address (its symbol table's offsets are relative to it): the start of
+/// its first mapping at file offset 0 in `/proc/self/maps`.
 fn load_base() -> usize {
-    let mut info: libc::Dl_info = unsafe { std::mem::zeroed() };
-    let f: extern "C" fn() = dump;
-    if unsafe { libc::dladdr(f as *const libc::c_void, &mut info) } != 0 {
-        info.dli_fbase as usize
-    } else {
-        0
+    let Ok(exe) = std::env::current_exe() else {
+        return 0;
+    };
+    let exe = exe.to_string_lossy().to_string();
+    let maps = std::fs::read_to_string("/proc/self/maps").unwrap_or_default();
+    for line in maps.lines() {
+        // `start-end perms offset dev inode path`
+        let mut f = line.split_whitespace();
+        let (Some(range), Some(_), Some(offset), Some(_), Some(_), Some(path)) =
+            (f.next(), f.next(), f.next(), f.next(), f.next(), f.next())
+        else {
+            continue;
+        };
+        if path == exe && usize::from_str_radix(offset, 16) == Ok(0) {
+            if let Some((start, _)) = range.split_once('-') {
+                return usize::from_str_radix(start, 16).unwrap_or(0);
+            }
+        }
     }
+    0
 }
 
 extern "C" fn dump() {
@@ -104,6 +127,8 @@ extern "C" fn dump() {
     }
     let base = load_base();
     // Guard i (from 1) ↔ table entry i - 1, a pair (address, flags).
+    // SAFETY: `__sanitizer_cov_pcs_init` received the bounds of the compiler-emitted table of
+    // `usize` pairs, which lives in the executable's read-only data for the process's lifetime.
     let table = unsafe {
         std::slice::from_raw_parts(begin as *const usize, (end - begin) / size_of::<usize>())
     };

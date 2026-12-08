@@ -467,15 +467,15 @@ Lean's implementation replaced by Rust: 1079 of 210446 code lines (0.51%), 24 of
 
 Partial ports, counted above as not replaced: Lean.Environment (186 of 392 entry points)
 
-Time per landed batch, as the porters report it in `porting/batches.tsv` (11 batches): writing, verifying (checks and gates), debugging the ported code, and debugging the infrastructure (harness, build, generated code, other tracks).
+Time per landed batch, as the porters report it in `porting/batches.tsv` (12 batches): writing, verifying (checks and gates), debugging the ported code, and debugging the infrastructure (harness, build, generated code, other tracks).
 
 | agent | batches | Lean lines | writing | verifying | debugging (porting) | debugging (infrastructure) | hours | Lean lines per hour |
 |---|--:|--:|--:|--:|--:|--:|--:|--:|
 | elaborator-core | 3 | 678 | 1.2 h (46%) | 0.7 h (27%) | 0.6 h (23%) | 0.1 h (4%) | 2.5 | 266 |
-| kernel | 2 | 689 | 1.2 h (38%) | 0.9 h (29%) | 0.2 h (6%) | 0.9 h (27%) | 3.2 | 213 |
+| kernel | 3 | 910 | 1.5 h (40%) | 1.2 h (31%) | 0.2 h (5%) | 0.9 h (24%) | 3.7 | 243 |
 | olean/db | 4 | 1184 | 1.0 h (33%) | 1.4 h (45%) | 0.1 h (5%) | 0.5 h (17%) | 3.1 | 384 |
 | tactics | 2 | 70 | 0.5 h (31%) | 1.0 h (61%) | 0.0 h (0%) | 0.1 h (8%) | 1.6 | 45 |
-| all | 11 | 2621 | 3.9 h (37%) | 4.0 h (38%) | 0.9 h (9%) | 1.6 h (15%) | 10.4 | 252 |
+| all | 12 | 2842 | 4.2 h (38%) | 4.2 h (38%) | 0.9 h (9%) | 1.6 h (15%) | 10.9 | 260 |
 
 ## History
 
@@ -492,11 +492,11 @@ The pilots of PORT-DESIGN.md section 6 and spec 002 DEC-7, ported on the safe AP
 
 | pilot | Lean module | owner | on main | Rust files | unsafe | Lean lines | hours | Lean lines per hour |
 |---|---|---|---|---|--:|--:|--:|--:|
-| type classes (riskiest semantics) | Lean.Meta.SynthInstance | elaborator core | yes | `crates/slean-meta/src/synth_instance.rs`, `crates/slean-meta/src/synth_instance_entry.rs` | 141 | 645 | 2.3 | 277 |
+| type classes (riskiest semantics) | Lean.Meta.SynthInstance | elaborator core | yes | `crates/slean-meta/src/synth_instance.rs`, `crates/slean-meta/src/synth_instance_entry.rs`, `crates/slean-meta/src/synth_instance_rt.rs` | 141 | 645 | 2.3 | 277 |
 | monad-generic | Lean.Elab.InfoTree.Main | frontend | no | — | — | — | — | — |
 | monad-generic (tactics) | Lean.Meta.Tactic.Repeat | tactics | yes | `crates/slean-tactic/src/meta/tactic/repeat.rs` | 0 | 35 | 1.6 | 23 |
 | monad-generic (tactics) | Lean.Meta.Tactic.Lets | tactics | no | — | — | — | — | — |
-| extension table | Lean.ScopedEnvExtension | olean/db | yes | `crates/slean-core/src/scoped_env_extension.rs`, `crates/slean-olean/src/ext.rs` | 178 | 362 | 1.2 | 294 |
+| extension table | Lean.ScopedEnvExtension | olean/db | yes | `crates/slean-core/src/scoped_env_extension.rs` | 180 | 362 | 1.2 | 294 |
 | parser grammar (generated) | Lean.Parser.Level | runtime | no | — | — | — | — | — |
 | grind solver | Lean.Meta.Tactic.Grind.Arith.Cutsat.DvdCnstr | kernel | no | — | — | — | — | — |
 
@@ -508,7 +508,7 @@ The pilots of PORT-DESIGN.md section 6 and spec 002 DEC-7, ported on the safe AP
 |---|---|---|--:|--:|--:|--:|--:|
 | 001-compatibility | Active | coordinator, oracle | 10 | 10 | 0 | 0 | 14 |
 | 002-port-structure | Active | coordinator, frontend, IR | 8 | 6 | 2 | 0 | 1 |
-| 003-memory-safety | Draft | frontend (core API), every crate owner | 11 | 5 | 0 | 6 | 23 |
+| 003-memory-safety | Draft | frontend (core API), every crate owner | 12 | 8 | 0 | 4 | 31 |
 | 004-gates | Active | oracle | 12 | 10 | 2 | 0 | 29 |
 | 005-benchmarks | Active | oracle | 8 | 6 | 2 | 0 | 11 |
 | 006-project-rules | Active | coordinator | 8 | 0 | 8 | 0 | 0 |
@@ -518,20 +518,20 @@ The pilots of PORT-DESIGN.md section 6 and spec 002 DEC-7, ported on the safe AP
 | 013-exact-kernel | Active | kernel | 8 | 7 | 1 | 0 | 5 |
 | 014-fast-kernel | Active | kernel perf | 7 | 7 | 0 | 0 | 2 |
 | 015-interpreter-jit-aot | Draft | IR | 6 | 3 | 0 | 3 | 0 |
-| 016-generator-glue | Draft | IR | 10 | 8 | 1 | 1 | 13 |
-| 017-olean-environment | Active | olean/db | 6 | 6 | 0 | 0 | 12 |
+| 016-generator-glue | Draft | IR | 10 | 8 | 1 | 1 | 15 |
+| 017-olean-environment | Active | olean/db | 7 | 7 | 0 | 0 | 14 |
 | 018-database | Active | olean/db | 7 | 7 | 0 | 0 | 8 |
-| 020-type-classes | Draft | elaborator core | 8 | 6 | 0 | 2 | 0 |
-| 021-monad-runtime | Draft | elaborator core | 10 | 9 | 0 | 1 | 28 |
+| 020-type-classes | Draft | elaborator core | 8 | 7 | 0 | 1 | 0 |
+| 021-monad-runtime | Draft | elaborator core | 10 | 10 | 0 | 0 | 28 |
 | 022-tactic-framework | Draft | tactics | 11 | 9 | 0 | 2 | 7 |
 | 023-elaborator | Draft | frontend | 5 | 3 | 2 | 0 | 0 |
-| 024-parser | Draft | runtime | 7 | 1 | 1 | 5 | 0 |
+| 024-parser | Draft | runtime | 8 | 2 | 1 | 5 | 1 |
 | 025-grind-sym | Draft | kernel | 9 | 7 | 1 | 1 | 3 |
 | 026-views | Draft | frontend | 9 | 5 | 1 | 3 | 56 |
 | 030-incremental-build | Draft | build | 9 | 7 | 0 | 2 | 16 |
 | 031-lake | Active | build | 15 | 15 | 0 | 0 | 25 |
-| 040-oracle-harness | Active | oracle | 16 | 16 | 0 | 0 | 1 |
-| **all** | | | **222** | **171** | **25** | **26** | **287** |
+| 040-oracle-harness | Active | oracle | 16 | 16 | 0 | 0 | 2 |
+| **all** | | | **225** | **178** | **25** | **22** | **301** |
 
 ## Unsafe code
 
@@ -548,8 +548,8 @@ The pilots of PORT-DESIGN.md section 6 and spec 002 DEC-7, ported on the safe AP
 | lean-types | 3 (forbid) | 0 | 0 | 0 | 0 |
 | slean-build | pending | 1 | 0 | 1 | 0 |
 | slean-cli | pending | 4 | 4 | 4 | 0 |
-| slean-core | pending | 761 | 499 | 763 | 2 |
-| slean-coverage | pending | 9 | 3 | 9 | 0 |
+| slean-core | pending | 762 | 499 | 763 | 1 |
+| slean-coverage | pending | 7 | 3 | 9 | 2 |
 | slean-db | pending | 5 | 0 | 5 | 0 |
 | slean-elab | pending | 33 | 18 | 33 | 0 |
 | slean-export | pending | 3 | 0 | 3 | 0 |
@@ -566,14 +566,14 @@ The pilots of PORT-DESIGN.md section 6 and spec 002 DEC-7, ported on the safe AP
 | slean-meta | pending | 324 | 50 | 324 | 0 |
 | slean-olean | pending | 16 | 0 | 16 | 0 |
 | slean-olean-abi | pending | 217 | 178 | 217 | 0 |
-| slean-oracle | pending | 9 | 0 | 9 | 0 |
-| slean-parser | pending | 263 | 173 | 328 | 65 |
+| slean-oracle | 3 (forbid) | 0 | 0 | 0 | 0 |
+| slean-parser | pending | 264 | 173 | 328 | 64 |
 | slean-pp | 3 (forbid) | 0 | 0 | 0 | 0 |
 | slean-record | pending | 30 | 19 | 30 | 0 |
 | slean-rt | pending | 1045 | 953 | 1045 | 0 |
 | slean-server | 3 (forbid) | 0 | 0 | 0 | 0 |
 | slean-simp | 3 (forbid) | 0 | 0 | 0 | 0 |
-| slean-sym | pending | 187 | 30 | 187 | 0 |
+| slean-sym | pending | 169 | 30 | 187 | 18 |
 | slean-tactic | pending | 11 | 4 | 11 | 0 |
 | slean-term | 1 | 38 | 6 | 38 | 0 |
-| **all** | | **53185** | **32841** | | |
+| **all** | | **53158** | **32841** | | |

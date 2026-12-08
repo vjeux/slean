@@ -50,6 +50,21 @@ pub fn install_signal_handlers() {
 /// The first argument that makes a binary act as the exec helper.
 pub const EXEC_HELPER: &str = "__slean-oracle-exec";
 
+/// This process's executable, to start again as a helper or subcommand. When the file was
+/// replaced while running (a rebuild during a long run), Linux names it `<path> (deleted)`:
+/// the new file at `<path>` is used then.
+pub fn self_exe() -> std::io::Result<PathBuf> {
+    let exe = std::env::current_exe()?;
+    let s = exe.to_string_lossy();
+    if let Some(original) = s.strip_suffix(" (deleted)") {
+        let p = PathBuf::from(original);
+        if p.is_file() {
+            return Ok(p);
+        }
+    }
+    Ok(exe)
+}
+
 /// Acts as the exec helper when the process was started as one (call it first in `main`, while
 /// the process has a single thread): applies `--stack BYTES` (RLIMIT_STACK) and `--hosts FILE`
 /// (a private user and mount namespace with FILE bound on /etc/hosts), then `exec`s the
@@ -329,7 +344,7 @@ fn run_with(spec: &Spec, out: File, err: File, perf_file: &Path) -> Result<Outco
     // A stack limit or a private /etc/hosts: the exec helper applies them in the child, then
     // runs the program (outside `perf stat`, so that its instructions aren't counted).
     let mut cmd = if spec.stack_limit.is_some() || spec.hosts_file.is_some() {
-        let exe = std::env::current_exe().map_err(|e| format!("the oracle's binary: {e}"))?;
+        let exe = self_exe().map_err(|e| format!("the oracle's binary: {e}"))?;
         let mut helper: Vec<OsString> = vec![EXEC_HELPER.into()];
         if let Some(limit) = spec.stack_limit {
             helper.push("--stack".into());

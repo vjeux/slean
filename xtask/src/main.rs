@@ -1,6 +1,7 @@
 //! Development tasks: `cargo xtask <task>`. All slean tooling lives here, in Rust.
 
 mod abi_gen;
+mod batch_check;
 mod bench_summary;
 mod c_scan;
 mod callgrind;
@@ -58,6 +59,7 @@ fn usage() -> String {
         prepush::USAGE,
         images_aot_check::USAGE,
         grammar_gen::USAGE,
+        batch_check::USAGE,
         bench_summary::USAGE,
         scoreboard::USAGE,
         specs::USAGE,
@@ -113,6 +115,7 @@ fn main() {
         Some("pre-push") => prepush::run(args),
         Some("images-aot-check") => images_aot_check::run(args),
         Some("grammar-gen") => grammar_gen::run(args),
+        Some("batch-check") => batch_check::run(args),
         Some("bench-summary") => bench_summary::run(args),
         Some("scoreboard") => scoreboard::run(args),
         Some("spec-check") => specs::run(args),
