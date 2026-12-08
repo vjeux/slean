@@ -8,3 +8,14 @@ repository.workspace = true
 
 [dependencies]
 blake3 = { version = "1", features = ["pure"] }
+# `keyed`: keyed recording for ports on the safe API (off for slean-hooks, which records the
+# reference Lean).
+lean-obj = { path = "../lean-obj", optional = true }
+lean-types = { path = "../lean-types", optional = true }
+
+[features]
+keyed = ["dep:lean-obj", "dep:lean-types"]
+
+[dev-dependencies]
+# The database's own name fingerprints, for `name_parts_fp`'s test.
+slean-db = { path = "../slean-db" }

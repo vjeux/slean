@@ -18,6 +18,56 @@ use std::sync::{Arc, Mutex};
 /// A 128-bit fingerprint (BLAKE3-128 for anything persisted or shared; see INCREMENTAL.md 6).
 pub type Fp = u128;
 
+/// A component of a `Name`.
+pub enum NamePart<'a> {
+    Str(&'a [u8]),
+    Num(u64),
+}
+
+/// The fingerprint of the `Name` with these components, root first, as slean-db's database
+/// computes it (DATABASE.md, tag `N`: 0 anonymous; 1 `str`: prefix, string; 2 `num`: prefix,
+/// number as a `u64`): the key every keyed read and write of a declaration uses.
+pub fn name_parts_fp(parts: &[NamePart<'_>]) -> Fp {
+    let mut fp = fp_bytes(b"N\0");
+    let hints = hints_enabled();
+    let mut text = String::new();
+    for p in parts {
+        if hints && !text.is_empty() {
+            text.push('.');
+        }
+        let mut b = Vec::with_capacity(64);
+        match p {
+            NamePart::Str(s) => {
+                if hints {
+                    text.push_str(&String::from_utf8_lossy(s));
+                }
+                b.extend_from_slice(b"N\x01");
+                b.extend_from_slice(&fp.to_le_bytes());
+                b.extend_from_slice(&(s.len() as u64).to_le_bytes());
+                b.extend_from_slice(s);
+            }
+            NamePart::Num(v) => {
+                if hints {
+                    text.push_str(&v.to_string());
+                }
+                b.extend_from_slice(b"N\x02");
+                b.extend_from_slice(&fp.to_le_bytes());
+                b.extend_from_slice(&v.to_le_bytes());
+            }
+        }
+        fp = fp_bytes(&b);
+    }
+    if hints {
+        hint(fp, text);
+    }
+    fp
+}
+
+/// Keyed recording over lean-types handles, for ports on the safe API.
+#[cfg(feature = "keyed")]
+#[forbid(unsafe_code)]
+pub mod keyed;
+
 /// BLAKE3-128 of `bytes`: the first 16 bytes of the BLAKE3 hash, little-endian.
 pub fn fp_bytes(bytes: &[u8]) -> Fp {
     let h = blake3::hash(bytes);
@@ -1344,6 +1394,27 @@ mod tests {
     use super::*;
     use std::cell::RefCell;
     use std::collections::HashMap;
+
+    /// spec 030 FR10: a keyed read or write names a declaration by the database's fingerprint of
+    /// its name, the one slean-leanobj's raw `name_fp` and every other recorder use (`keyed`'s
+    /// `name_fp` gives these components from a lean-types `Name`).
+    #[test]
+    fn name_keys_are_the_databases() {
+        use slean_db::fp;
+        assert_eq!(name_parts_fp(&[]), fp::name_anonymous());
+        let n = [NamePart::Str(b"Lean"), NamePart::Str(b"Environment")];
+        assert_eq!(name_parts_fp(&n), fp::name_dotted("Lean.Environment"));
+        let u = [NamePart::Str(b"Mathlib"), NamePart::Str("αβ.γ".as_bytes())];
+        assert_eq!(
+            name_parts_fp(&u),
+            fp::name_str(fp::name_str(fp::name_anonymous(), "Mathlib"), "αβ.γ")
+        );
+        let k = [NamePart::Str(b"_private"), NamePart::Num(7)];
+        assert_eq!(
+            name_parts_fp(&k),
+            fp::name_num(fp::name_str(fp::name_anonymous(), "_private"), 7)
+        );
+    }
 
     /// A toy environment: constants with interface and body fingerprints, read through a
     /// recording accessor as the frontend's choke points will.

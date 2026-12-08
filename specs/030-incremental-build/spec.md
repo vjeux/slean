@@ -26,6 +26,7 @@ After an edit, slean re-elaborates only the commands the edit can affect. Each c
 - **FR7 — Cut-off on unread changes.** A trace MUST stay valid when only state it did not read changed.
 - **FR8 — Recording off changes nothing.** Without `SLEAN_RECORD_LOG`, the command frames MUST leave elaboration's results and heartbeats unchanged.
 - **FR9 — Precision on a proof edit.** On `Mathlib/Order/Basic.lean`'s `Ne.lt_of_le` proof edit, the recording SHOULD reuse every command but the edited one.
+- **FR10 — Keys are the database's name fingerprints.** A keyed read or write MUST name its declaration by the database's fingerprint of the name (DATABASE.md), whether a raw port or a port on the safe API records it (`slean_record::keyed`), so that the reads and writes of one key meet.
 
 ## Verification plan
 
@@ -40,6 +41,7 @@ After an edit, slean re-elaborates only the commands the edit can affect. Each c
 | FR7 | `verifying_traces_cut_off_on_unread_changes` | unit |
 | FR8 | `oracle heartbeats`; `oracle lean-tests` | integration |
 | FR9 | TODO: an oracle corpus that records the file before and after the edit and runs `slean-record-report` (by hand on main: 269 of 275 reused; 274 with keyed compiler phase extensions, a patch held until SAFETY.md's export glue) | corpus |
+| FR10 | `name_keys_are_the_databases`; `name_fps_match_the_database` | unit |
 
 ## Decision log
 
