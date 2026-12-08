@@ -649,16 +649,25 @@ impl TypeDb {
             impls.push_str(&i);
         }
         if let Some(c) = ctors.iter().find(|c| !c.computed.is_empty()) {
-            for (ident, place) in &c.computed {
+            for (i, (ident, place)) in c.computed.iter().enumerate() {
                 if let (Some(t), Some(r)) = (
                     computed_fty(place),
                     read(&computed_ty(place), place, c.num_objs, g),
                 ) {
                     let _ = writeln!(decls, "    fn {ident}(&self) -> {t};");
-                    let _ = writeln!(
-                        impls,
-                        "    fn {ident}(&self) -> {t} {{\n        let c = self.obj().ctor().expect(\"{rust_name}: a constructor\");\n        {r}\n    }}"
-                    );
+                    if is_scalar(&computed_ty(place)) && ctors.iter().any(|k| k.fields.is_empty()) {
+                        // A nullary constructor is a boxed scalar: Lean's accessor answers for it.
+                        let sym = &c.computed_syms[i];
+                        let _ = writeln!(
+                            impls,
+                            "    fn {ident}(&self) -> {t} {{\n        match self.obj().ctor() {{\n            Some(c) => {r},\n            None => lean_glue::overrides::{sym}(self.obj()),\n        }}\n    }}"
+                        );
+                    } else {
+                        let _ = writeln!(
+                            impls,
+                            "    fn {ident}(&self) -> {t} {{\n        let c = self.obj().ctor().expect(\"{rust_name}: a constructor\");\n        {r}\n    }}"
+                        );
+                    }
                 }
             }
         }
@@ -874,9 +883,30 @@ impl TypeDb {
                 continue;
             }
             let g = self.type_params(&logical);
+            let mut accessors_done = false;
             for c in &ind.ctors {
-                if let Some(l) = override_glue(&self.ctor_view(&logical, c, &g)) {
+                let view = self.ctor_view(&logical, c, &g);
+                if let Some(l) = override_glue(&view) {
                     out.push(l);
+                }
+                // The computed fields' accessors (`<T>.<field>._override`, borrowed), once per type.
+                let nullary = ind
+                    .ctors
+                    .iter()
+                    .any(|k| self.ctor_view(&logical, k, &g).fields.is_empty());
+                if nullary && !accessors_done && !view.computed.is_empty() {
+                    accessors_done = true;
+                    for (i, (_, place)) in view.computed.iter().enumerate() {
+                        if let (true, Some(t)) =
+                            (is_scalar(&computed_ty(place)), computed_fty(place))
+                        {
+                            let sym = &view.computed_syms[i];
+                            out.push((
+                                false,
+                                format!("    /// `{sym}`: a computed field's accessor\n    pub fn {sym}(x: &lean_obj::Obj) -> {t} = \"{sym}\";\n"),
+                            ));
+                        }
+                    }
                 }
             }
         }

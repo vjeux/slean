@@ -29,6 +29,8 @@ lean_obj::import! {
     pub fn l_Lean_Expr_proj___override(type_name: lean_obj::Obj, idx: lean_obj::Obj, r#struct: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_proj___override";
     /// `Lean.Level.succ._override`
     pub fn l_Lean_Level_succ___override(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Level_succ___override";
+    /// `l_Lean_Level_data___override`: a computed field's accessor
+    pub fn l_Lean_Level_data___override(x: &lean_obj::Obj) -> u64 = "l_Lean_Level_data___override";
     /// `Lean.Level.max._override`
     pub fn l_Lean_Level_max___override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Level_max___override";
     /// `Lean.Level.imax._override`
@@ -39,6 +41,8 @@ lean_obj::import! {
     pub fn l_Lean_Level_mvar___override(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Level_mvar___override";
     /// `Lean.Name.str._override`
     pub fn l_Lean_Name_str___override(pre: lean_obj::Obj, str: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_str___override";
+    /// `l_Lean_Name_hash___override`: a computed field's accessor
+    pub fn l_Lean_Name_hash___override(x: &lean_obj::Obj) -> u64 = "l_Lean_Name_hash___override";
     /// `Lean.Name.num._override`
     pub fn l_Lean_Name_num___override(pre: lean_obj::Obj, i: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_num___override";
     /// `Std.Tactic.BVDecide.BVExpr.var._override`

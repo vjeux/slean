@@ -132,8 +132,10 @@ impl LevelApi for Level {
         ))
     }
     fn data(&self) -> u64 {
-        let c = self.obj().ctor().expect("Level: a constructor");
-        c.u64(0)
+        match self.obj().ctor() {
+            Some(c) => c.u64(0),
+            None => lean_glue::overrides::l_Lean_Level_data___override(self.obj()),
+        }
     }
 }
 

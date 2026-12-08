@@ -44,6 +44,9 @@ pub(crate) struct CtorView {
     pub(crate) computed: Vec<(String, Field)>,
     /// `<ctor>._override`'s C symbol for computed-field types.
     pub(crate) override_sym: Option<String>,
+    /// The C symbols of the computed fields' accessors (`<T>.<field>._override`), which also
+    /// answer for the boxed nullary constructors.
+    pub(crate) computed_syms: Vec<String>,
 }
 
 /// Why a type got no view.
@@ -302,6 +305,16 @@ impl TypeDb {
             all.len()
         };
         let ncomputed = all.len().saturating_sub(nlogical);
+        let type_name = logical_name
+            .rsplit_once('.')
+            .map_or(logical_name, |(t, _)| t);
+        let computed_syms: Vec<String> = all[..ncomputed]
+            .iter()
+            .map(|(n, _)| {
+                slean_ir::name::Name::from_dotted(&format!("{type_name}.{n}._override"))
+                    .mangle("l_")
+            })
+            .collect();
         let computed: Vec<(String, Field)> = all[..ncomputed]
             .iter()
             .enumerate()
@@ -363,6 +376,7 @@ impl TypeDb {
             override_sym: is_impl.then(|| {
                 slean_ir::name::Name::from_dotted(&format!("{logical_name}._override")).mangle("l_")
             }),
+            computed_syms,
         }
     }
 

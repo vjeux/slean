@@ -36,3 +36,22 @@ fn nullary_overrides_are_globals_and_the_others_functions() {
         "Level.succ is a function"
     );
 }
+
+/// spec 026 FR7: the computed fields of a type with boxed nullary constructors (Name.anonymous,
+/// Level.zero) are read through Lean's accessor `<T>.<field>._override`, which answers for the
+/// boxed scalar; types without nullary constructors (Expr) read the stored field and import no
+/// accessor.
+#[test]
+fn computed_fields_of_boxed_constructors_use_lean_accessors() {
+    let sysroot =
+        std::env::var_os("LEAN_SYSROOT").expect("LEAN_SYSROOT names the Lean v4.36.0 toolchain");
+    let lib = std::path::Path::new(&sysroot).join("lib").join("lean");
+    let tdb = TypeDb::load(&lib).expect("the toolchain's .olean files load");
+    let lines = tdb.override_glue_lines(&|m: &str| {
+        m == "Init.Prelude" || m == "Lean.Level" || m == "Lean.Expr"
+    });
+    let has = |sym: &str| lines.iter().any(|(_, l)| l.contains(&format!("\"{sym}\"")));
+    assert!(has("l_Lean_Name_hash___override"));
+    assert!(has("l_Lean_Level_data___override"));
+    assert!(!has("l_Lean_Expr_data___override"));
+}

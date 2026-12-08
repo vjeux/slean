@@ -2594,8 +2594,10 @@ impl NameApi for Name {
         ))
     }
     fn hash(&self) -> u64 {
-        let c = self.obj().ctor().expect("Name: a constructor");
-        c.u64(0)
+        match self.obj().ctor() {
+            Some(c) => c.u64(0),
+            None => lean_glue::overrides::l_Lean_Name_hash___override(self.obj()),
+        }
     }
 }
 
