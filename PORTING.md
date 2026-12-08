@@ -198,6 +198,66 @@ From [`porting/downstream-api.json`](porting/downstream-api.json) (`cargo xtask 
 | runtime | 292 | 1328 | 1331 |
 | build | 174 | 1198 | 353 |
 | IR | 41 | 63 | 77 |
+
+By area (`cargo xtask downstream-summary`; areas by defining module; data = inductive types, constructors, recursors and structure projections, from the toolchain's .olean files; *value refs only* = mentioned in downstream types and values but never called from downstream compiled code):
+
+| area | decls | data | functions | theorems | not found | value refs only | IR refs |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| CoreM/options/logging/MessageData/Format | 378 | 141 | 236 | 1 | 0 | 210 | 168 |
+| Elab.Command | 267 | 169 | 98 | 0 | 0 | 198 | 69 |
+| Elab.Tactic | 114 | 21 | 93 | 0 | 0 | 36 | 78 |
+| Elab.Term | 324 | 117 | 207 | 0 | 0 | 150 | 174 |
+| Environment/ConstantInfo/extensions/attributes | 523 | 241 | 282 | 0 | 0 | 320 | 203 |
+| Lake | 48 | 17 | 31 | 0 | 0 | 36 | 12 |
+| Meta: DiscrTree | 48 | 13 | 35 | 0 | 0 | 27 | 21 |
+| Meta: Match | 30 | 20 | 10 | 0 | 0 | 21 | 9 |
+| Meta: mvars/telescopes/MetaM | 418 | 126 | 291 | 1 | 0 | 192 | 226 |
+| Meta: other | 162 | 55 | 107 | 0 | 0 | 69 | 93 |
+| Meta: tactic API | 169 | 53 | 116 | 0 | 0 | 67 | 102 |
+| Meta: type classes | 19 | 3 | 16 | 0 | 0 | 3 | 16 |
+| Meta: unifier/whnf/inferType | 31 | 6 | 25 | 0 | 0 | 8 | 23 |
+| Parser/syntax/quotation | 245 | 50 | 195 | 0 | 0 | 88 | 157 |
+| PrettyPrinter/delab | 115 | 22 | 93 | 0 | 0 | 38 | 77 |
+| Server/Widget | 126 | 49 | 77 | 0 | 0 | 80 | 46 |
+| Simp (incl. simprocs) | 236 | 100 | 136 | 0 | 0 | 153 | 83 |
+| core data (Expr/Name/Level/Syntax/...) | 856 | 202 | 652 | 2 | 0 | 436 | 420 |
+| other | 261 | 102 | 159 | 0 | 0 | 159 | 102 |
+| total | 4370 | 1507 | 2859 | 4 | 0 | 2291 | 2079 |
+
+The 30 most referenced (*downstream declarations*: per library the larger of its value and IR counts, a lower bound of their union, summed over the libraries):
+
+| # | declaration | downstream declarations | IR refs | value refs |
+|--:|---|--:|--:|--:|
+| 1 | `Lean.Expr` | 6358 | 0 | 6358 |
+| 2 | `Lean.Level` | 4624 | 0 | 4624 |
+| 3 | `Lean.stringToMessageData` | 4580 | 4580 | 0 |
+| 4 | `Lean.Meta.MetaM` | 4097 | 0 | 4097 |
+| 5 | `Lean.Expr.const` | 3635 | 0 | 3635 |
+| 6 | `Lean.Expr.app` | 3395 | 0 | 3395 |
+| 7 | `Lean.Expr.sort` | 3390 | 0 | 3390 |
+| 8 | `Lean.Core.CoreM` | 3333 | 0 | 3333 |
+| 9 | `Lean.throwError` | 3157 | 3157 | 827 |
+| 10 | `Lean.Level.succ` | 3120 | 0 | 3120 |
+| 11 | `Lean.Expr.const._override` | 3090 | 3090 | 0 |
+| 12 | `Lean.Meta.State` | 3046 | 0 | 3046 |
+| 13 | `Lean.Meta.Context` | 3035 | 0 | 3035 |
+| 14 | `Lean.Meta.instMonadMetaM` | 2833 | 135 | 2833 |
+| 15 | `Lean.Expr.app._override` | 2713 | 2713 | 0 |
+| 16 | `Lean.MVarId` | 2298 | 0 | 2298 |
+| 17 | `Lean.Core.instMonadCoreM` | 1997 | 150 | 1997 |
+| 18 | `Lean.Exception` | 1959 | 0 | 1959 |
+| 19 | `Lean.Elab.throwUnsupportedSyntax` | 1663 | 1663 | 469 |
+| 20 | `Lean.Level.zero` | 1625 | 0 | 1625 |
+| 21 | `Lean.instantiateMVars` | 1481 | 1481 | 450 |
+| 22 | `Lean.FVarId` | 1424 | 0 | 1424 |
+| 23 | `Lean.instMonadExceptOfExceptionCoreM` | 1377 | 48 | 1377 |
+| 24 | `Lean.MessageData` | 1266 | 0 | 1266 |
+| 25 | `Lean.ToMessageData.toMessageData` | 1243 | 0 | 1243 |
+| 26 | `Lean.Core.instMonadQuotationCoreM` | 1222 | 24 | 1222 |
+| 27 | `Lean.instToMessageDataString` | 1209 | 0 | 1209 |
+| 28 | `Lean.addMessageContextFull` | 1135 | 1135 | 5 |
+| 29 | `Lean.MessageData.ofFormat` | 1132 | 1132 | 228 |
+| 30 | `Lean.MonadError.mk` | 1119 | 0 | 1119 |
 | oracle | 21 | 147 | 54 |
 | kernel | 5 | 18 | 3 |
 

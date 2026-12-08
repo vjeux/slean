@@ -3,6 +3,7 @@
 mod c_scan;
 mod callgrind;
 mod downstream;
+mod downstream_summary;
 mod elab_prof;
 mod externs;
 mod interfaces;
@@ -46,6 +47,7 @@ fn usage() -> String {
         kbench::USAGE,
         kbench::BUILD_USAGE,
         callgrind::USAGE,
+        downstream_summary::USAGE,
         port_skeleton::USAGE,
         ir::USAGE,
         elab_prof::USAGE,
@@ -82,6 +84,7 @@ fn main() {
         Some("porting") => porting::run(args),
         Some("downstream-api") => downstream::run(args),
         Some("interfaces") => interfaces::run(args),
+        Some("downstream-summary") => downstream_summary::run(args),
         Some("port-skeleton") => port_skeleton::run(args),
         Some("elab-prof") => elab_prof::run(args),
         Some("kbench") => kbench::run(args),
