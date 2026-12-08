@@ -6,7 +6,7 @@ use crate::meta::tactic::util::{check_not_assigned, get_type, throw_tactic_ex};
 use lean_obj::LeanStatic;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprApi, FVarId, MVarId};
-use slean_meta::basic_rt::{LocalDeclExt, MetaM, MetaOps};
+use slean_meta::basic::{LocalDeclExt, MetaM, MetaOps};
 use slean_meta::imports::MetaResult;
 
 static NAME_ASSUMPTION: LeanStatic<Name> = LeanStatic::new();

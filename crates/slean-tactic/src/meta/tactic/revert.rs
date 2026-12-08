@@ -10,7 +10,7 @@ use lean_types::lean::expr::{Expr, ExprApi, ExprView, FVarId, MVarId};
 use lean_types::lean::local_context::{LocalDecl, LocalDeclKind, LocalDeclView};
 use lean_types::lean::metavar_context::MetavarKind;
 use slean_core::m;
-use slean_meta::basic_rt::{LocalDeclExt, MetaM, MetaOps};
+use slean_meta::basic::{LocalDeclExt, MetaM, MetaOps};
 use slean_meta::imports::MetaResult;
 
 static NAME_REVERT: LeanStatic<Name> = LeanStatic::new();

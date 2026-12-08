@@ -3,6 +3,8 @@
 //! owner: tactics).
 //! One Rust file per Lean file, one function per definition, same names and order.
 
+#![forbid(unsafe_code)]
+
 pub mod calls;
 pub mod expr_util;
 pub mod generic;
@@ -14,9 +16,7 @@ pub mod selftest;
 /// Every entry point of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
     let mut v = exports::entry_points();
-    v.extend(selftest::entry_points());
-    v.extend(selftest::tactic_probes());
-    v.extend(selftest::lets_probes());
+    v.extend(selftest::probes());
     v
 }
 
@@ -35,6 +35,8 @@ pub fn init_ports() {
         meta::tactic::replace::init();
         meta::tactic::lets::init();
         meta::tactic::repeat::init();
+        meta::tactic::apply::init();
+        meta::tactic::constructor::init();
     });
 }
 

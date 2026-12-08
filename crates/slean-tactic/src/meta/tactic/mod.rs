@@ -1,8 +1,10 @@
 //! `Lean.Meta.Tactic.*` (minus Simp, Grind and the bv_decide SAT side).
 
+pub mod apply;
 pub mod assert;
 pub mod assumption;
 pub mod clear;
+pub mod constructor;
 pub mod fvar_subst;
 pub mod intro;
 pub mod lets;

@@ -22,7 +22,7 @@ use lean_types::lean::message::MessageData;
 use lean_types::lean::metavar_context::{LocalInstance, MetavarContext, MetavarKind};
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
-use slean_meta::basic_rt::{MetaM, MetaOps};
+use slean_meta::basic::{MetaM, MetaOps};
 use slean_meta::imports::MetaResult;
 
 fn larray<T: Value + Clone>(xs: &[T]) -> LArray<T> {
@@ -302,7 +302,8 @@ pub fn replace_fvar_id(e: &Expr, fvar: &FVarId, v: &Expr) -> Expr {
 
 /// `synthInstance type`.
 pub fn synth_instance(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<Expr> {
-    slean_meta::synth_instance_rt::synth_instance(m, ty, None)
+    // Through the compiled symbol: elaborator core's port when it is swapped in.
+    lean_calls::lean::meta::synth_instance::meta_synth_instance(m, ty, lean_types::Option::none())
 }
 
 /// `mkAppM constName args`.

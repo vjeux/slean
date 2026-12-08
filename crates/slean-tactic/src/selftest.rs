@@ -1,127 +1,99 @@
-//! Differential tests' entry points (`cargo xtask tactic-selftest`,
-//! crates/slean-tactic/tests/lean/*.lean): `@[extern]` declarations of `namespace SleanTactic`
-//! reach a port's generic symbol and, side by side, the original compiled code it replaced
-//! (`slean_lean_<symbol>`, renamed by `cargo xtask slean` and found at run time). Generic symbols
-//! need this: Lean code calling `Lean.Meta.repeat'` directly gets a specialized copy at its call
-//! site, never the generic code (the specializer copies any callee given a higher-order argument).
-//!
-//! spec 022 FR10: generic code through dictionaries (crates/slean-tactic/tests/lean/repeat.lean).
+//! The differential tests' entry points (crates/slean-tactic/tests/lean): each `@[extern
+//! "l_SleanTactic_*"]` declaration there is a `native` `export!` entry here, running a port or a
+//! runtime operation on the handle the entry builds; the test compares it with Lean's compiled
+//! counterpart. No `unsafe`: the entries are `export!`'s generated glue.
 
-use slean_rt::lean::lean_object;
+use crate::meta::tactic::{apply as apply_port, constructor as ctor_port, lets};
+use crate::runtime::{TacticOps, TacticResult};
+use lean_obj::closure::Closure;
+use lean_obj::{Nat, Obj};
+use lean_types::init::meta::defs::ApplyConfig;
+use lean_types::init::meta_types::{ExtractLetsConfig, LiftLetsConfig};
+use lean_types::init::prelude::{Name, Syntax};
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::{Expr, FVarId, MVarId};
+use lean_types::monad::{MetaM, TacticM};
+use lean_types::prelude::*;
+use lean_types::{List, Option as LOption, Prod};
 
-type O = *mut lean_object;
+type MetaResult<T> = Result<T, Exception>;
 
-unsafe extern "C" {
-    fn l_Lean_Meta_repeat_x27Core(
-        m: O,
-        e: O,
-        s: O,
-        monad: O,
-        except: O,
-        backtrack: O,
-        mctx: O,
-        f: O,
-        goals: O,
-        max_iters: O,
-    ) -> O;
-    fn l_Lean_Meta_repeat_x27(
-        m: O,
-        e: O,
-        s: O,
-        monad: O,
-        except: O,
-        backtrack: O,
-        mctx: O,
-        f: O,
-        goals: O,
-        max_iters: O,
-    ) -> O;
-    fn l_Lean_Meta_repeat1_x27(
-        m: O,
-        e: O,
-        s: O,
-        monad: O,
-        error: O,
-        except: O,
-        backtrack: O,
-        mctx: O,
-        f: O,
-        goals: O,
-        max_iters: O,
-    ) -> O;
+fn unit() -> Obj {
+    Obj::boxed(0)
 }
 
-macro_rules! pair {
-    ($port:ident, $orig:ident, $target:ident, ($($a:ident),*)) => {
-        /// The port's generic symbol (the original's when the port is disabled).
-        #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $port($($a: O),*) -> O {
-            unsafe { $target($($a),*) }
-        }
-        /// Lean's compiled generic code.
-        #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $orig($($a: O),*) -> O {
-            static ORIGINAL: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-            type F = unsafe extern "C" fn($($crate::selftest::__o!($a)),*) -> O;
-            unsafe {
-                slean_leanobj::port::original_cached::<F>(&ORIGINAL, stringify!($target))($($a),*)
-            }
-        }
-    };
+/// A `Bool` the test passes as a `Nat` (0 or 1).
+fn flag(n: &Nat) -> bool {
+    n.to_small() == Some(1)
 }
 
-macro_rules! __o {
-    ($a:ident) => {
-        O
-    };
+// ---------------------------------------------------------------------------------------------
+// Repeat (tests/lean/repeat.lean): the generic ports on the caller's dictionaries; the test's
+// `Orig` declarations bind the generic symbols themselves (the compiled original under
+// `SLEAN_RUST=none`, the generated entries otherwise). spec 022 FR10.
+
+lean_obj::export! {
+    native fn l_SleanTactic_repeatCore(_m: _ O, _e: _ O, _s: _ O, monad: lean_types::init::prelude::Monad<lean_obj::Obj>, except: lean_types::init::prelude::MonadExcept<lean_obj::Obj>, backtrack: lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj>, mctx: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>, f: lean_obj::Obj, goals: lean_types::List<lean_types::lean::expr::MVarId>, max_iters: lean_obj::Nat) -> lean_obj::Obj = crate::meta::tactic::repeat::repeat_core_export;
+    native fn l_SleanTactic_repeat(_m: _ O, _e: _ O, _s: _ O, monad: lean_types::init::prelude::Monad<lean_obj::Obj>, except: lean_types::init::prelude::MonadExcept<lean_obj::Obj>, backtrack: lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj>, mctx: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>, f: lean_obj::Obj, goals: lean_types::List<lean_types::lean::expr::MVarId>, max_iters: lean_obj::Nat) -> lean_obj::Obj = crate::meta::tactic::repeat::repeat_export;
+    native fn l_SleanTactic_repeat1(_m: _ O, _e: _ O, _s: _ O, monad: lean_types::init::prelude::Monad<lean_obj::Obj>, error: lean_types::lean::exception::MonadError<lean_obj::Obj>, except: lean_types::init::prelude::MonadExcept<lean_obj::Obj>, backtrack: lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj>, mctx: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>, f: lean_obj::Obj, goals: lean_types::List<lean_types::lean::expr::MVarId>, max_iters: lean_obj::Nat) -> lean_obj::Obj = crate::meta::tactic::repeat::repeat1_export;
 }
-pub(crate) use __o;
 
-pair!(
-    l_SleanTactic_repeatCore,
-    l_SleanTactic_repeatCoreOrig,
-    l_Lean_Meta_repeat_x27Core,
-    (m, e, s, monad, except, backtrack, mctx, f, goals, max_iters)
-);
-pair!(
-    l_SleanTactic_repeat,
-    l_SleanTactic_repeatOrig,
-    l_Lean_Meta_repeat_x27,
-    (m, e, s, monad, except, backtrack, mctx, f, goals, max_iters)
-);
-pair!(
-    l_SleanTactic_repeat1,
-    l_SleanTactic_repeat1Orig,
-    l_Lean_Meta_repeat1_x27,
-    (
-        m, e, s, monad, error, except, backtrack, mctx, f, goals, max_iters
-    )
-);
+use lean_calls::lean::meta::tactic::repeat as repeat_calls;
+use lean_types::init::prelude::{Monad, MonadExcept};
+use lean_types::lean::exception::MonadError;
+use lean_types::lean::metavar_context::MonadMCtx;
+use lean_types::lean::util::monad_backtrack::MonadBacktrack;
 
-/// The entry points, referenced from the binary so the linker keeps them.
-pub fn entry_points() -> Vec<*const ()> {
-    vec![
-        l_SleanTactic_repeatCore as *const (),
-        l_SleanTactic_repeatCoreOrig as *const (),
-        l_SleanTactic_repeat as *const (),
-        l_SleanTactic_repeatOrig as *const (),
-        l_SleanTactic_repeat1 as *const (),
-        l_SleanTactic_repeat1Orig as *const (),
-    ]
+/// `repeat'Core` through its generic symbol (the compiled original or the generated entry).
+pub fn repeat_core_orig(
+    monad: Monad<Obj>,
+    except: MonadExcept<Obj>,
+    backtrack: MonadBacktrack<Obj>,
+    mctx: MonadMCtx<Obj>,
+    f: Obj,
+    goals: List<MVarId>,
+    max_iters: Nat,
+) -> Obj {
+    repeat_calls::repeat_prime_core::<Obj>(monad, except, backtrack, mctx, f, goals, max_iters)
+}
+
+/// `repeat'` through its generic symbol.
+pub fn repeat_orig(
+    monad: Monad<Obj>,
+    except: MonadExcept<Obj>,
+    backtrack: MonadBacktrack<Obj>,
+    mctx: MonadMCtx<Obj>,
+    f: Obj,
+    goals: List<MVarId>,
+    max_iters: Nat,
+) -> Obj {
+    repeat_calls::repeat_prime::<Obj>(monad, except, backtrack, mctx, f, goals, max_iters)
+}
+
+/// `repeat1'` through its generic symbol.
+#[allow(clippy::too_many_arguments)]
+pub fn repeat1_orig(
+    monad: Monad<Obj>,
+    error: MonadError<Obj>,
+    except: MonadExcept<Obj>,
+    backtrack: MonadBacktrack<Obj>,
+    mctx: MonadMCtx<Obj>,
+    f: Obj,
+    goals: List<MVarId>,
+    max_iters: Nat,
+) -> Obj {
+    repeat_calls::repeat1_prime::<Obj>(monad, error, except, backtrack, mctx, f, goals, max_iters)
+}
+
+lean_obj::export! {
+    native fn l_SleanTactic_repeatCoreOrig(_m: _ O, _e: _ O, _s: _ O, monad: lean_types::init::prelude::Monad<lean_obj::Obj>, except: lean_types::init::prelude::MonadExcept<lean_obj::Obj>, backtrack: lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj>, mctx: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>, f: lean_obj::Obj, goals: lean_types::List<lean_types::lean::expr::MVarId>, max_iters: lean_obj::Nat) -> lean_obj::Obj = crate::selftest::repeat_core_orig;
+    native fn l_SleanTactic_repeatOrig(_m: _ O, _e: _ O, _s: _ O, monad: lean_types::init::prelude::Monad<lean_obj::Obj>, except: lean_types::init::prelude::MonadExcept<lean_obj::Obj>, backtrack: lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj>, mctx: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>, f: lean_obj::Obj, goals: lean_types::List<lean_types::lean::expr::MVarId>, max_iters: lean_obj::Nat) -> lean_obj::Obj = crate::selftest::repeat_orig;
+    native fn l_SleanTactic_repeat1Orig(_m: _ O, _e: _ O, _s: _ O, monad: lean_types::init::prelude::Monad<lean_obj::Obj>, error: lean_types::lean::exception::MonadError<lean_obj::Obj>, except: lean_types::init::prelude::MonadExcept<lean_obj::Obj>, backtrack: lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj>, mctx: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj>, f: lean_obj::Obj, goals: lean_types::List<lean_types::lean::expr::MVarId>, max_iters: lean_obj::Nat) -> lean_obj::Obj = crate::selftest::repeat1_orig;
 }
 
 // ---------------------------------------------------------------------------------------------
 // The `TacticM` layer (crates/slean-tactic/src/runtime.rs) side by side with Lean's own
-// combinators (crates/slean-tactic/tests/lean/tactic_ops.lean). spec 022 FR6, FR7.
-
-use crate::runtime::{TacticOps, TacticResult};
-use lean_obj::closure::{Closure, est_out};
-use lean_obj::ffi::{from_raw, into_raw};
-use lean_obj::monad::FromArgs;
-use lean_obj::{Obj, Value};
-use lean_types::lean::exception::Exception;
-use lean_types::monad::TacticM;
-use lean_types::prelude::*;
+// combinators (tests/lean/tactic_ops.lean). spec 022 FR6, FR7.
 
 /// Runs a `TacticM Unit` action (a closure awaiting the handle's slots and the world).
 fn run(t: &mut TacticM<'_>, x: &Closure) -> TacticResult<()> {
@@ -135,208 +107,330 @@ fn handle(t: &mut TacticM<'_>, h: &Closure, e: Exception) -> TacticResult<()> {
         .map_err(Exception::from_obj)
 }
 
-fn unit() -> Obj {
-    Obj::boxed(0)
-}
-
-/// A `TacticM` entry point called by compiled Lean: own arguments (objects owned, scalars as C
-/// types), then the handle's eight slots, borrowed; the result is an `EST.Out`.
-macro_rules! tactic_probe {
-    ($name:ident($($a:ident: $ty:ty),*) |$t:ident| $body:expr) => {
-        #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $name(
-            $($a: $ty,)*
-            s0: O, s1: O, s2: O, s3: O, s4: O, s5: O, s6: O, s7: O,
-        ) -> O {
-            let slots = [s0, s1, s2, s3, s4, s5, s6, s7];
-            let mut handle = handle_from::<TacticM<'_>>(&slots);
-            let $t = &mut handle;
-            let r: TacticResult<Obj> = $body;
-            into_raw(est_out(r.map_err(Exception::into_obj)))
-        }
-    };
-}
-
-/// The handle over the slots a probe's compiled caller passed.
-fn handle_from<'a, H: FromArgs<'a>>(slots: &'a [O]) -> H {
-    // SAFETY: the probes are called only by compiled Lean (their `@[extern]` declarations in
-    // crates/slean-tactic/tests/lean), which passes the monad's slots borrowed, in compiled
-    // order, alive during the call.
-    unsafe { H::from_args(slots) }
-}
-/// An owned object argument.
-fn own<T: Value>(p: O) -> T {
-    // SAFETY: compiled Lean passes the probes' object arguments owned.
-    unsafe { from_raw(p) }
-}
-
-tactic_probe!(l_SleanTactic_observing(x: O) |t| {
-    let x: Closure = own(x);
+pub fn observing(t: &mut TacticM<'_>, x: Closure) -> TacticResult<Obj> {
     t.observing(|t| run(t, &x))
-        .map(|o| lean_types::Option::<Obj>::from_option(o.map(|()| unit())).into_obj())
-});
+        .map(|o| LOption::<Obj>::from_option(o.map(|()| unit())).into_obj())
+}
 
-tactic_probe!(l_SleanTactic_tryCatchRestore(x: O, h: O) |t| {
-    let (x, h): (Closure, Closure) = (own(x), own(h));
-    t.try_catch_restore(|t| run(t, &x), |t, e| handle(t, &h, e)).map(|()| unit())
-});
-
-tactic_probe!(l_SleanTactic_tryCatch(x: O, h: O) |t| {
-    let (x, h): (Closure, Closure) = (own(x), own(h));
-    lean_obj::except::try_catch(t, |t| run(t, &x), |t, e| handle(t, &h, e)).map(|()| unit())
-});
-
-tactic_probe!(l_SleanTactic_tryCatchRuntime(x: O, h: O) |t| {
-    let (x, h): (Closure, Closure) = (own(x), own(h));
-    lean_obj::except::try_catch_runtime(t, |t| run(t, &x), |t, e| handle(t, &h, e))
+pub fn try_catch_restore(t: &mut TacticM<'_>, x: Closure, h: Closure) -> TacticResult<Obj> {
+    t.try_catch_restore(|t| run(t, &x), |t, e| handle(t, &h, e))
         .map(|()| unit())
-});
+}
 
-tactic_probe!(l_SleanTactic_orElse(x: O, y: O) |t| {
-    let (x, y): (Closure, Closure) = (own(x), own(y));
+pub fn try_catch(t: &mut TacticM<'_>, x: Closure, h: Closure) -> TacticResult<Obj> {
+    lean_obj::except::try_catch(t, |t| run(t, &x), |t, e| handle(t, &h, e)).map(|()| unit())
+}
+
+pub fn try_catch_runtime(t: &mut TacticM<'_>, x: Closure, h: Closure) -> TacticResult<Obj> {
+    lean_obj::except::try_catch_runtime(t, |t| run(t, &x), |t, e| handle(t, &h, e)).map(|()| unit())
+}
+
+pub fn or_else(t: &mut TacticM<'_>, x: Closure, y: Closure) -> TacticResult<Obj> {
     t.or_else(|t| run(t, &x), |t| run(t, &y)).map(|()| unit())
-});
+}
 
-// `restoreInfo` comes as a `Nat` (0 or 1), not a `Bool`: the interpreter that runs the test file
-// calls an `@[extern]` symbol with its arguments boxed, and a `uint8_t` parameter would receive
-// `box(b)`. Objects arrive the same either way.
-tactic_probe!(l_SleanTactic_saveRestore(x: O, restore_info: O) |t| {
-    let x: Closure = own(x);
-    let restore_info = own::<lean_obj::Nat>(restore_info).to_small() == Some(1);
-    (|| {
-        let s = t.save_state()?;
-        run(t, &x)?;
-        t.restore(&s, restore_info)
-    })()
-    .map(|()| unit())
-});
-
-tactic_probe!(l_SleanTactic_withoutRecover(x: O) |t| {
-    let x: Closure = own(x);
-    t.without_recover(|t| run(t, &x)).map(|()| unit())
-});
-
-tactic_probe!(l_SleanTactic_withElaborator(n: O, x: O) |t| {
-    let (n, x): (lean_types::init::prelude::Name, Closure) = (own(n), own(x));
-    t.with_elaborator(n, |t| run(t, &x)).map(|()| unit())
-});
-
-tactic_probe!(l_SleanTactic_recover() | t | Ok(Obj::boxed(t.recover() as usize)));
-
-tactic_probe!(l_SleanTactic_elaborator() | t | Ok(t.elaborator().clone().into_obj()));
-
-tactic_probe!(l_SleanTactic_getGoals() | t | Ok(t.get_goals().into_obj()));
-
-tactic_probe!(l_SleanTactic_setGoals(gs: O) |t| {
-    t.set_goals(own(gs));
+pub fn save_restore(t: &mut TacticM<'_>, x: Closure, restore_info: Nat) -> TacticResult<Obj> {
+    let s = t.save_state()?;
+    run(t, &x)?;
+    t.restore(&s, flag(&restore_info))?;
     Ok(unit())
-});
+}
 
-tactic_probe!(
-    l_SleanTactic_reverseGoals() | t | {
-        t.modify_goals(|gs| {
-            let mut v: Vec<_> = gs.iter().cloned().collect();
-            v.reverse();
-            lean_types::List::from_vec(v)
-        });
-        Ok(unit())
-    }
-);
+pub fn without_recover(t: &mut TacticM<'_>, x: Closure) -> TacticResult<Obj> {
+    t.without_recover(|t| run(t, &x)).map(|()| unit())
+}
 
-tactic_probe!(l_SleanTactic_callTactic(f: O, stx: O) |t| {
-    let f: Closure = own(f);
-    t.call_tactic(&f, own(stx)).map(|()| unit())
-});
+pub fn with_elaborator(t: &mut TacticM<'_>, n: Name, x: Closure) -> TacticResult<Obj> {
+    t.with_elaborator(n, |t| run(t, &x)).map(|()| unit())
+}
 
-/// The `TacticM` probes, referenced from the binary so the linker keeps them.
-pub fn tactic_probes() -> Vec<*const ()> {
-    vec![
-        l_SleanTactic_observing as *const (),
-        l_SleanTactic_tryCatchRestore as *const (),
-        l_SleanTactic_tryCatch as *const (),
-        l_SleanTactic_tryCatchRuntime as *const (),
-        l_SleanTactic_orElse as *const (),
-        l_SleanTactic_saveRestore as *const (),
-        l_SleanTactic_withoutRecover as *const (),
-        l_SleanTactic_withElaborator as *const (),
-        l_SleanTactic_recover as *const (),
-        l_SleanTactic_elaborator as *const (),
-        l_SleanTactic_getGoals as *const (),
-        l_SleanTactic_setGoals as *const (),
-        l_SleanTactic_reverseGoals as *const (),
-        l_SleanTactic_callTactic as *const (),
-    ]
+pub fn recover(t: &mut TacticM<'_>) -> TacticResult<Obj> {
+    Ok(Obj::boxed(t.recover() as usize))
+}
+
+pub fn elaborator(t: &mut TacticM<'_>) -> TacticResult<Obj> {
+    Ok(t.elaborator().clone().into_obj())
+}
+
+pub fn get_goals(t: &mut TacticM<'_>) -> TacticResult<Obj> {
+    Ok(t.get_goals().into_obj())
+}
+
+pub fn set_goals(t: &mut TacticM<'_>, gs: List<MVarId>) -> TacticResult<Obj> {
+    t.set_goals(gs);
+    Ok(unit())
+}
+
+pub fn reverse_goals(t: &mut TacticM<'_>) -> TacticResult<Obj> {
+    t.modify_goals(|gs| {
+        let mut v: Vec<_> = gs.iter().cloned().collect();
+        v.reverse();
+        List::from_vec(v)
+    });
+    Ok(unit())
+}
+
+pub fn call_tactic(t: &mut TacticM<'_>, f: Closure, stx: Syntax) -> TacticResult<Obj> {
+    t.call_tactic(&f, stx).map(|()| unit())
+}
+
+lean_obj::export! {
+    native fn l_SleanTactic_observing(x: lean_obj::closure::Closure, s0: slot, s1: slot, s2: slot, s3: slot, s4: slot, s5: slot, s6: slot, s7: slot, w: void) -> eio lean_obj::Obj via lean_types::monad::TacticM<'_> = crate::selftest::observing boxed l_SleanTactic_observing___boxed;
+    native fn l_SleanTactic_tryCatchRestore(x: lean_obj::closure::Closure, h: lean_obj::closure::Closure, s0: slot, s1: slot, s2: slot, s3: slot, s4: slot, s5: slot, s6: slot, s7: slot, w: void) -> eio lean_obj::Obj via lean_types::monad::TacticM<'_> = crate::selftest::try_catch_restore boxed l_SleanTactic_tryCatchRestore___boxed;
+    native fn l_SleanTactic_tryCatch(x: lean_obj::closure::Closure, h: lean_obj::closure::Closure, s0: slot, s1: slot, s2: slot, s3: slot, s4: slot, s5: slot, s6: slot, s7: slot, w: void) -> eio lean_obj::Obj via lean_types::monad::TacticM<'_> = crate::selftest::try_catch boxed l_SleanTactic_tryCatch___boxed;
+    native fn l_SleanTactic_tryCatchRuntime(x: lean_obj::closure::Closure, h: lean_obj::closure::Closure, s0: slot, s1: slot, s2: slot, s3: slot, s4: slot, s5: slot, s6: slot, s7: slot, w: void) -> eio lean_obj::Obj via lean_types::monad::TacticM<'_> = crate::selftest::try_catch_runtime boxed l_SleanTactic_tryCatchRuntime___boxed;
+    native fn l_SleanTactic_orElse(x: lean_obj::closure::Closure, y: lean_obj::closure::Closure, s0: slot, s1: slot, s2: slot, s3: slot, s4: slot, s5: slot, s6: slot, s7: slot, w: void) -> eio lean_obj::Obj via lean_types::monad::TacticM<'_> = crate::selftest::or_else boxed l_SleanTactic_orElse___boxed;
+    native fn l_SleanTactic_saveRestore(x: lean_obj::closure::Closure, restore_info: lean_obj::Nat, s0: slot, s1: slot, s2: slot, s3: slot, s4: slot, s5: slot, s6: slot, s7: slot, w: void) -> eio lean_obj::Obj via lean_types::monad::TacticM<'_> = crate::selftest::save_restore boxed l_SleanTactic_saveRestore___boxed;
+    native fn l_SleanTactic_withoutRecover(x: lean_obj::closure::Closure, s0: slot, s1: slot, s2: slot, s3: slot, s4: slot, s5: slot, s6: slot, s7: slot, w: void) -> eio lean_obj::Obj via lean_types::monad::TacticM<'_> = crate::selftest::without_recover boxed l_SleanTactic_withoutRecover___boxed;
+    native fn l_SleanTactic_withElaborator(n: lean_types::init::prelude::Name, x: lean_obj::closure::Closure, s0: slot, s1: slot, s2: slot, s3: slot, s4: slot, s5: slot, s6: slot, s7: slot, w: void) -> eio lean_obj::Obj via lean_types::monad::TacticM<'_> = crate::selftest::with_elaborator boxed l_SleanTactic_withElaborator___boxed;
+    native fn l_SleanTactic_recover(s0: slot, s1: slot, s2: slot, s3: slot, s4: slot, s5: slot, s6: slot, s7: slot, w: void) -> eio lean_obj::Obj via lean_types::monad::TacticM<'_> = crate::selftest::recover boxed l_SleanTactic_recover___boxed;
+    native fn l_SleanTactic_elaborator(s0: slot, s1: slot, s2: slot, s3: slot, s4: slot, s5: slot, s6: slot, s7: slot, w: void) -> eio lean_obj::Obj via lean_types::monad::TacticM<'_> = crate::selftest::elaborator boxed l_SleanTactic_elaborator___boxed;
+    native fn l_SleanTactic_getGoals(s0: slot, s1: slot, s2: slot, s3: slot, s4: slot, s5: slot, s6: slot, s7: slot, w: void) -> eio lean_obj::Obj via lean_types::monad::TacticM<'_> = crate::selftest::get_goals boxed l_SleanTactic_getGoals___boxed;
+    native fn l_SleanTactic_setGoals(gs: lean_types::List<lean_types::lean::expr::MVarId>, s0: slot, s1: slot, s2: slot, s3: slot, s4: slot, s5: slot, s6: slot, s7: slot, w: void) -> eio lean_obj::Obj via lean_types::monad::TacticM<'_> = crate::selftest::set_goals boxed l_SleanTactic_setGoals___boxed;
+    native fn l_SleanTactic_reverseGoals(s0: slot, s1: slot, s2: slot, s3: slot, s4: slot, s5: slot, s6: slot, s7: slot, w: void) -> eio lean_obj::Obj via lean_types::monad::TacticM<'_> = crate::selftest::reverse_goals boxed l_SleanTactic_reverseGoals___boxed;
+    native fn l_SleanTactic_callTactic(f: lean_obj::closure::Closure, stx: lean_types::init::prelude::Syntax, s0: slot, s1: slot, s2: slot, s3: slot, s4: slot, s5: slot, s6: slot, s7: slot, w: void) -> eio lean_obj::Obj via lean_types::monad::TacticM<'_> = crate::selftest::call_tactic boxed l_SleanTactic_callTactic___boxed;
 }
 
 // ---------------------------------------------------------------------------------------------
-// The Lets port (crates/slean-tactic/src/meta/tactic/lets.rs) side by side with Lean's
-// `Lean.Meta.Tactic.Lets` (crates/slean-tactic/tests/lean/lets_ops.lean), until `export!` swaps
-// the port in for Lean's own callers.
+// Lets (tests/lean/lets_ops.lean): the exported port functions themselves.
 
-use crate::meta::tactic::lets;
-
-use lean_types::lean::expr::Expr;
-use lean_types::monad::MetaM;
-
-/// A `MetaM` entry point called by compiled Lean: own arguments (objects owned), then the
-/// handle's four slots, borrowed; the result is an `EST.Out`.
-macro_rules! meta_probe {
-    ($name:ident($($a:ident: $ty:ty),*) |$m:ident| $body:expr) => {
-        #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $name($($a: $ty,)* s0: O, s1: O, s2: O, s3: O) -> O {
-            crate::init_ports();
-            let slots = [s0, s1, s2, s3];
-            let mut handle = handle_from::<MetaM<'_>>(&slots);
-            let $m = &mut handle;
-            let r: TacticResult<Obj> = $body;
-            into_raw(est_out(r.map_err(Exception::into_obj)))
-        }
-    };
+pub fn extract_lets(
+    m: &mut MetaM<'_>,
+    g: MVarId,
+    names: List<Name>,
+    cfg: ExtractLetsConfig,
+) -> MetaResult<Prod<Prod<lean_obj::LArray<FVarId>, List<Name>>, MVarId>> {
+    lets::mvar_extract_lets(m, g, names, cfg)
 }
 
-/// A `Bool` passed as a `Nat` (see `l_SleanTactic_saveRestore`).
-fn flag(p: O) -> bool {
-    own::<lean_obj::Nat>(p).to_small() == Some(1)
+pub fn extract_lets_local_decl(
+    m: &mut MetaM<'_>,
+    g: MVarId,
+    fvar: FVarId,
+    names: List<Name>,
+    cfg: ExtractLetsConfig,
+) -> MetaResult<Prod<Prod<lean_obj::LArray<FVarId>, List<Name>>, MVarId>> {
+    lets::mvar_extract_lets_local_decl(m, g, fvar, names, cfg)
 }
 
-meta_probe!(l_SleanTactic_extractLets(g: O, names: O, cfg: O) |m| {
-    lets::mvar_extract_lets(m, own(g), own(names), own(cfg)).map(Value::into_obj)
-});
+pub fn lift_lets(m: &mut MetaM<'_>, g: MVarId, cfg: LiftLetsConfig) -> MetaResult<MVarId> {
+    lets::mvar_lift_lets(m, g, cfg)
+}
 
-meta_probe!(l_SleanTactic_extractLetsLocalDecl(g: O, fvar: O, names: O, cfg: O) |m| {
-    lets::mvar_extract_lets_local_decl(m, own(g), own(fvar), own(names), own(cfg))
-        .map(Value::into_obj)
-});
+pub fn lift_lets_local_decl(
+    m: &mut MetaM<'_>,
+    g: MVarId,
+    fvar: FVarId,
+    cfg: LiftLetsConfig,
+) -> MetaResult<MVarId> {
+    lets::mvar_lift_lets_local_decl(m, g, fvar, cfg)
+}
 
-meta_probe!(l_SleanTactic_liftLets(g: O, cfg: O) |m| {
-    lets::mvar_lift_lets(m, own(g), own(cfg)).map(Value::into_obj)
-});
+pub fn meta_lift_lets(m: &mut MetaM<'_>, e: Expr, cfg: LiftLetsConfig) -> MetaResult<Expr> {
+    lets::lift_lets(m, e, cfg)
+}
 
-meta_probe!(l_SleanTactic_liftLetsLocalDecl(g: O, fvar: O, cfg: O) |m| {
-    lets::mvar_lift_lets_local_decl(m, own(g), own(fvar), own(cfg)).map(Value::into_obj)
-});
+pub fn let_to_have(m: &mut MetaM<'_>, g: MVarId, fail: Nat) -> MetaResult<MVarId> {
+    lets::mvar_let_to_have(m, g, flag(&fail))
+}
 
-meta_probe!(l_SleanTactic_metaLiftLets(e: O, cfg: O) |m| {
-    lets::lift_lets(m, own::<Expr>(e), own(cfg)).map(Value::into_obj)
-});
+pub fn let_to_have_local_decl(
+    m: &mut MetaM<'_>,
+    g: MVarId,
+    fvar: FVarId,
+    fail: Nat,
+) -> MetaResult<MVarId> {
+    lets::mvar_let_to_have_local_decl(m, g, fvar, flag(&fail))
+}
 
-meta_probe!(l_SleanTactic_letToHave(g: O, fail: O) |m| {
-    lets::mvar_let_to_have(m, own(g), flag(fail)).map(Value::into_obj)
-});
+lean_obj::export! {
+    native fn l_SleanTactic_extractLets(g: lean_types::lean::expr::MVarId, names: lean_types::List<lean_types::init::prelude::Name>, cfg: lean_types::init::meta_types::ExtractLetsConfig, s0: slot, s1: slot, s2: slot, s3: slot, w: void) -> eio lean_types::Prod<lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::FVarId>, lean_types::List<lean_types::init::prelude::Name>>, lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_> = crate::selftest::extract_lets boxed l_SleanTactic_extractLets___boxed;
+    native fn l_SleanTactic_extractLetsLocalDecl(g: lean_types::lean::expr::MVarId, fvar: lean_types::lean::expr::FVarId, names: lean_types::List<lean_types::init::prelude::Name>, cfg: lean_types::init::meta_types::ExtractLetsConfig, s0: slot, s1: slot, s2: slot, s3: slot, w: void) -> eio lean_types::Prod<lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::FVarId>, lean_types::List<lean_types::init::prelude::Name>>, lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_> = crate::selftest::extract_lets_local_decl boxed l_SleanTactic_extractLetsLocalDecl___boxed;
+    native fn l_SleanTactic_liftLets(g: lean_types::lean::expr::MVarId, cfg: lean_types::init::meta_types::LiftLetsConfig, s0: slot, s1: slot, s2: slot, s3: slot, w: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_> = crate::selftest::lift_lets boxed l_SleanTactic_liftLets___boxed;
+    native fn l_SleanTactic_liftLetsLocalDecl(g: lean_types::lean::expr::MVarId, fvar: lean_types::lean::expr::FVarId, cfg: lean_types::init::meta_types::LiftLetsConfig, s0: slot, s1: slot, s2: slot, s3: slot, w: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_> = crate::selftest::lift_lets_local_decl boxed l_SleanTactic_liftLetsLocalDecl___boxed;
+    native fn l_SleanTactic_metaLiftLets(e: lean_types::lean::expr::Expr, cfg: lean_types::init::meta_types::LiftLetsConfig, s0: slot, s1: slot, s2: slot, s3: slot, w: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_> = crate::selftest::meta_lift_lets boxed l_SleanTactic_metaLiftLets___boxed;
+    native fn l_SleanTactic_letToHave(g: lean_types::lean::expr::MVarId, fail: lean_obj::Nat, s0: slot, s1: slot, s2: slot, s3: slot, w: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_> = crate::selftest::let_to_have boxed l_SleanTactic_letToHave___boxed;
+    native fn l_SleanTactic_letToHaveLocalDecl(g: lean_types::lean::expr::MVarId, fvar: lean_types::lean::expr::FVarId, fail: lean_obj::Nat, s0: slot, s1: slot, s2: slot, s3: slot, w: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_> = crate::selftest::let_to_have_local_decl boxed l_SleanTactic_letToHaveLocalDecl___boxed;
+}
 
-meta_probe!(l_SleanTactic_letToHaveLocalDecl(g: O, fvar: O, fail: O) |m| {
-    lets::mvar_let_to_have_local_decl(m, own(g), own(fvar), flag(fail)).map(Value::into_obj)
-});
+// ---------------------------------------------------------------------------------------------
+// Apply and Constructor (tests/lean/apply_ops.lean).
 
-/// The Lets probes, referenced from the binary so the linker keeps them.
-pub fn lets_probes() -> Vec<*const ()> {
+pub fn apply(m: &mut MetaM<'_>, g: MVarId, e: Expr, cfg: ApplyConfig) -> MetaResult<List<MVarId>> {
+    crate::init_ports();
+    apply_port::apply(m, &g, e, &cfg, None)
+}
+
+pub fn apply_const(
+    m: &mut MetaM<'_>,
+    g: MVarId,
+    c: Name,
+    cfg: ApplyConfig,
+) -> MetaResult<List<MVarId>> {
+    crate::init_ports();
+    apply_port::apply_const(m, &g, &c, &cfg)
+}
+
+pub fn apply_n(
+    m: &mut MetaM<'_>,
+    g: MVarId,
+    e: Expr,
+    n: Nat,
+    approx: Nat,
+) -> MetaResult<List<MVarId>> {
+    crate::init_ports();
+    let n = n.to_small().expect("a small count");
+    apply_port::apply_n(m, &g, e, n, flag(&approx))
+}
+
+pub fn split_and(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<List<MVarId>> {
+    crate::init_ports();
+    apply_port::split_and(m, &g)
+}
+
+pub fn exfalso(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<MVarId> {
+    crate::init_ports();
+    apply_port::exfalso(m, &g)
+}
+
+pub fn nth_constructor(
+    m: &mut MetaM<'_>,
+    name: Name,
+    idx: Nat,
+    expected: LOption<Nat>,
+    g: MVarId,
+) -> MetaResult<List<MVarId>> {
+    crate::init_ports();
+    let idx = idx.to_small().expect("a small index");
+    let expected = expected.get().map(|n| n.to_small().expect("a small count"));
+    apply_port::nth_constructor(m, &name, idx, expected, &g)
+}
+
+pub fn iff_of_eq(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<MVarId> {
+    crate::init_ports();
+    apply_port::iff_of_eq(m, &g)
+}
+
+pub fn propext(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<MVarId> {
+    crate::init_ports();
+    apply_port::propext(m, &g)
+}
+
+pub fn proof_irrel_heq(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<Obj> {
+    crate::init_ports();
+    apply_port::proof_irrel_heq(m, &g).map(|b| Obj::boxed(b as usize))
+}
+
+pub fn subsingleton_elim(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<Obj> {
+    crate::init_ports();
+    apply_port::subsingleton_elim(m, &g).map(|b| Obj::boxed(b as usize))
+}
+
+pub fn constructor_core(
+    m: &mut MetaM<'_>,
+    g: MVarId,
+    cfg: ApplyConfig,
+    find_all: Nat,
+) -> MetaResult<Prod<List<MVarId>, lean_obj::LArray<Name>>> {
+    crate::init_ports();
+    let (gs, ctors) = ctor_port::constructor_core(m, &g, &cfg, flag(&find_all))?;
+    Ok(Prod::new(gs, lean_obj::LArray::from_vec(ctors)))
+}
+
+pub fn exists_intro(m: &mut MetaM<'_>, g: MVarId, w: Expr) -> MetaResult<MVarId> {
+    crate::init_ports();
+    ctor_port::exists_intro(m, &g, w)
+}
+
+lean_obj::export! {
+    native fn l_SleanTactic_apply(g: lean_types::lean::expr::MVarId, e: lean_types::lean::expr::Expr, cfg: lean_types::init::meta::defs::ApplyConfig, s0: slot, s1: slot, s2: slot, s3: slot, w: void) -> eio lean_types::List<lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_> = crate::selftest::apply boxed l_SleanTactic_apply___boxed;
+    native fn l_SleanTactic_applyConst(g: lean_types::lean::expr::MVarId, c: lean_types::init::prelude::Name, cfg: lean_types::init::meta::defs::ApplyConfig, s0: slot, s1: slot, s2: slot, s3: slot, w: void) -> eio lean_types::List<lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_> = crate::selftest::apply_const boxed l_SleanTactic_applyConst___boxed;
+    native fn l_SleanTactic_applyN(g: lean_types::lean::expr::MVarId, e: lean_types::lean::expr::Expr, n: lean_obj::Nat, approx: lean_obj::Nat, s0: slot, s1: slot, s2: slot, s3: slot, w: void) -> eio lean_types::List<lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_> = crate::selftest::apply_n boxed l_SleanTactic_applyN___boxed;
+    native fn l_SleanTactic_splitAnd(g: lean_types::lean::expr::MVarId, s0: slot, s1: slot, s2: slot, s3: slot, w: void) -> eio lean_types::List<lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_> = crate::selftest::split_and boxed l_SleanTactic_splitAnd___boxed;
+    native fn l_SleanTactic_exfalso(g: lean_types::lean::expr::MVarId, s0: slot, s1: slot, s2: slot, s3: slot, w: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_> = crate::selftest::exfalso boxed l_SleanTactic_exfalso___boxed;
+    native fn l_SleanTactic_nthConstructor(name: lean_types::init::prelude::Name, idx: lean_obj::Nat, expected: lean_types::Option<lean_obj::Nat>, g: lean_types::lean::expr::MVarId, s0: slot, s1: slot, s2: slot, s3: slot, w: void) -> eio lean_types::List<lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_> = crate::selftest::nth_constructor boxed l_SleanTactic_nthConstructor___boxed;
+    native fn l_SleanTactic_iffOfEq(g: lean_types::lean::expr::MVarId, s0: slot, s1: slot, s2: slot, s3: slot, w: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_> = crate::selftest::iff_of_eq boxed l_SleanTactic_iffOfEq___boxed;
+    native fn l_SleanTactic_propext(g: lean_types::lean::expr::MVarId, s0: slot, s1: slot, s2: slot, s3: slot, w: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_> = crate::selftest::propext boxed l_SleanTactic_propext___boxed;
+    native fn l_SleanTactic_proofIrrelHeq(g: lean_types::lean::expr::MVarId, s0: slot, s1: slot, s2: slot, s3: slot, w: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_> = crate::selftest::proof_irrel_heq boxed l_SleanTactic_proofIrrelHeq___boxed;
+    native fn l_SleanTactic_subsingletonElim(g: lean_types::lean::expr::MVarId, s0: slot, s1: slot, s2: slot, s3: slot, w: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_> = crate::selftest::subsingleton_elim boxed l_SleanTactic_subsingletonElim___boxed;
+    native fn l_SleanTactic_constructorCore(g: lean_types::lean::expr::MVarId, cfg: lean_types::init::meta::defs::ApplyConfig, find_all: lean_obj::Nat, s0: slot, s1: slot, s2: slot, s3: slot, w: void) -> eio lean_types::Prod<lean_types::List<lean_types::lean::expr::MVarId>, lean_obj::LArray<lean_types::init::prelude::Name>> via lean_types::monad::MetaM<'_> = crate::selftest::constructor_core boxed l_SleanTactic_constructorCore___boxed;
+    native fn l_SleanTactic_existsIntro(g: lean_types::lean::expr::MVarId, wit: lean_types::lean::expr::Expr, s0: slot, s1: slot, s2: slot, s3: slot, w: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_> = crate::selftest::exists_intro boxed l_SleanTactic_existsIntro___boxed;
+}
+
+/// The entries, referenced from the binary so the linker keeps them.
+pub fn probes() -> Vec<*const ()> {
     vec![
+        l_SleanTactic_repeatCore as *const (),
+        l_SleanTactic_repeat as *const (),
+        l_SleanTactic_repeat1 as *const (),
+        l_SleanTactic_repeatCoreOrig as *const (),
+        l_SleanTactic_repeatOrig as *const (),
+        l_SleanTactic_repeat1Orig as *const (),
+        l_SleanTactic_observing as *const (),
+        l_SleanTactic_observing___boxed as *const (),
+        l_SleanTactic_tryCatchRestore as *const (),
+        l_SleanTactic_tryCatchRestore___boxed as *const (),
+        l_SleanTactic_tryCatch as *const (),
+        l_SleanTactic_tryCatch___boxed as *const (),
+        l_SleanTactic_tryCatchRuntime as *const (),
+        l_SleanTactic_tryCatchRuntime___boxed as *const (),
+        l_SleanTactic_orElse as *const (),
+        l_SleanTactic_orElse___boxed as *const (),
+        l_SleanTactic_saveRestore as *const (),
+        l_SleanTactic_saveRestore___boxed as *const (),
+        l_SleanTactic_withoutRecover as *const (),
+        l_SleanTactic_withoutRecover___boxed as *const (),
+        l_SleanTactic_withElaborator as *const (),
+        l_SleanTactic_withElaborator___boxed as *const (),
+        l_SleanTactic_recover as *const (),
+        l_SleanTactic_recover___boxed as *const (),
+        l_SleanTactic_elaborator as *const (),
+        l_SleanTactic_elaborator___boxed as *const (),
+        l_SleanTactic_getGoals as *const (),
+        l_SleanTactic_getGoals___boxed as *const (),
+        l_SleanTactic_setGoals as *const (),
+        l_SleanTactic_setGoals___boxed as *const (),
+        l_SleanTactic_reverseGoals as *const (),
+        l_SleanTactic_reverseGoals___boxed as *const (),
+        l_SleanTactic_callTactic as *const (),
+        l_SleanTactic_callTactic___boxed as *const (),
         l_SleanTactic_extractLets as *const (),
+        l_SleanTactic_extractLets___boxed as *const (),
         l_SleanTactic_extractLetsLocalDecl as *const (),
+        l_SleanTactic_extractLetsLocalDecl___boxed as *const (),
         l_SleanTactic_liftLets as *const (),
+        l_SleanTactic_liftLets___boxed as *const (),
         l_SleanTactic_liftLetsLocalDecl as *const (),
+        l_SleanTactic_liftLetsLocalDecl___boxed as *const (),
         l_SleanTactic_metaLiftLets as *const (),
+        l_SleanTactic_metaLiftLets___boxed as *const (),
         l_SleanTactic_letToHave as *const (),
+        l_SleanTactic_letToHave___boxed as *const (),
         l_SleanTactic_letToHaveLocalDecl as *const (),
+        l_SleanTactic_letToHaveLocalDecl___boxed as *const (),
+        l_SleanTactic_apply as *const (),
+        l_SleanTactic_apply___boxed as *const (),
+        l_SleanTactic_applyConst as *const (),
+        l_SleanTactic_applyConst___boxed as *const (),
+        l_SleanTactic_applyN as *const (),
+        l_SleanTactic_applyN___boxed as *const (),
+        l_SleanTactic_splitAnd as *const (),
+        l_SleanTactic_splitAnd___boxed as *const (),
+        l_SleanTactic_exfalso as *const (),
+        l_SleanTactic_exfalso___boxed as *const (),
+        l_SleanTactic_nthConstructor as *const (),
+        l_SleanTactic_nthConstructor___boxed as *const (),
+        l_SleanTactic_iffOfEq as *const (),
+        l_SleanTactic_iffOfEq___boxed as *const (),
+        l_SleanTactic_propext as *const (),
+        l_SleanTactic_propext___boxed as *const (),
+        l_SleanTactic_proofIrrelHeq as *const (),
+        l_SleanTactic_proofIrrelHeq___boxed as *const (),
+        l_SleanTactic_subsingletonElim as *const (),
+        l_SleanTactic_subsingletonElim___boxed as *const (),
+        l_SleanTactic_constructorCore as *const (),
+        l_SleanTactic_constructorCore___boxed as *const (),
+        l_SleanTactic_existsIntro as *const (),
+        l_SleanTactic_existsIntro___boxed as *const (),
     ]
 }

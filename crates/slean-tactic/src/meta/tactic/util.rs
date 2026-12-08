@@ -18,7 +18,7 @@ use lean_types::prelude::*;
 use slean_core::m;
 use slean_core::rt::core_m::CoreOps;
 use slean_core::rt::trace::TraceM;
-use slean_meta::basic_rt::{LocalDeclExt, MetaM, MetaOps};
+use slean_meta::basic::{LocalDeclExt, MetaM, MetaOps};
 use slean_meta::imports::MetaResult;
 
 static NAME_ADMIT: LeanStatic<Name> = LeanStatic::new();

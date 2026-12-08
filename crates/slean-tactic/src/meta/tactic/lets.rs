@@ -33,7 +33,7 @@ use lean_types::lean::local_context::{LocalDecl, LocalDeclKind, LocalDeclView};
 use lean_types::lean::message::MessageData;
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
-use slean_meta::basic_rt::{MetaM, MetaOps};
+use slean_meta::basic::{MetaM, MetaOps};
 use slean_meta::imports::MetaResult;
 
 // ---------------------------------------------------------------------------------------------

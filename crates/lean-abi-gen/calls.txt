@@ -99,3 +99,4 @@ Lean.Meta.Tactic.Apply
 Lean.Meta.CollectMVars
 Init.Data.ToString.Name
 Lean.Util.MonadBacktrack
+Lean.Meta.Tactic.Repeat

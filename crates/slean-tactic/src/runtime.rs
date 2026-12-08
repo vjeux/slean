@@ -28,7 +28,7 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::MVarId;
 use lean_types::monad::TacticM;
 
-use slean_meta::term_rt::TermOps;
+use slean_meta::term::TermOps;
 
 /// The result of a `TacticM` computation.
 pub type TacticResult<T> = Result<T, Exception>;

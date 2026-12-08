@@ -15,7 +15,7 @@ use lean_types::lean::local_context::LocalContext;
 use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::prelude::*;
 use slean_core::m;
-use slean_meta::basic_rt::{MetaM, MetaOps};
+use slean_meta::basic::{MetaM, MetaOps};
 use slean_meta::imports::MetaResult;
 
 static NAME_INTRO_N: LeanStatic<Name> = LeanStatic::new();

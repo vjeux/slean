@@ -6,7 +6,7 @@ use lean_obj::{LArray, LeanStatic};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{ExprView, FVarId, MVarId};
 use lean_types::lean::metavar_context::MetavarKind;
-use slean_meta::basic_rt::{MetaM, MetaOps};
+use slean_meta::basic::{MetaM, MetaOps};
 use slean_meta::imports::MetaResult;
 
 static NAME_RENAME: LeanStatic<Name> = LeanStatic::new();

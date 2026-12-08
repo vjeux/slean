@@ -19,7 +19,7 @@ use lean_types::lean::message::MessageData;
 use lean_types::prelude::*;
 use slean_core::m;
 use slean_core::rt::message::indent_expr;
-use slean_meta::basic_rt::{LocalDeclExt, MetaM, MetaOps};
+use slean_meta::basic::{LocalDeclExt, MetaM, MetaOps};
 use slean_meta::imports::MetaResult;
 
 static NAME_REPLACE_TARGET: LeanStatic<Name> = LeanStatic::new();
