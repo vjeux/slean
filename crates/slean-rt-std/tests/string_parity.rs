@@ -176,3 +176,30 @@ fn operations_match_the_runtime() {
         );
     }
 }
+
+/// spec 010 FR11: `String.set` of an ASCII character over an ASCII one writes in place when the
+/// string is exclusive, as the runtime does, and copies a shared one.
+#[test]
+fn set_writes_in_place_when_exclusive() {
+    let l = LString::new("hello");
+    let p = as_raw(&l);
+    let r = s::utf8_set(l, &Nat::small(1), 'a' as u32);
+    assert_eq!(as_raw(&r), p, "in place");
+    assert_eq!(r.as_bytes(), b"hallo");
+    let shared = r.clone();
+    let r2 = s::utf8_set(r, &Nat::small(0), 'c' as u32);
+    assert_ne!(as_raw(&r2), as_raw(&shared), "a shared string is copied");
+    assert_eq!(
+        (r2.as_bytes(), shared.as_bytes()),
+        (&b"callo"[..], &b"hallo"[..])
+    );
+    // the runtime agrees on both
+    let l = LString::new("hello");
+    let p = lean_obj::ffi::into_raw(l);
+    // SAFETY: an owned exclusive string, then an owned result.
+    unsafe {
+        let q = lean_string_utf8_set(p, as_raw(&Nat::small(1)), 'a' as u32);
+        assert_eq!(q, p);
+        lean_dec(q);
+    }
+}

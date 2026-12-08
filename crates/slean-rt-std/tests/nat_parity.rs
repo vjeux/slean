@@ -163,3 +163,158 @@ fn nat_entries_match_the_runtime() {
         );
     }
 }
+
+fn ints() -> Vec<lean_obj::Int> {
+    use lean_obj::Int;
+    let mut v: Vec<Int> = [
+        0i64,
+        1,
+        -1,
+        2,
+        -7,
+        i32::MAX as i64,
+        i32::MIN as i64,
+        i32::MAX as i64 + 1,
+        i32::MIN as i64 - 1,
+        i64::MAX,
+        i64::MIN,
+    ]
+    .iter()
+    .map(|&x| Int::from_i64(x))
+    .collect();
+    for (neg, mag) in [
+        (false, vec![0, 1]),
+        (true, vec![0, 1]),
+        (true, vec![u64::MAX, u64::MAX]),
+        (false, vec![5, 6, 7]),
+        (true, vec![9, 8, 7, 6, 5]),
+    ] {
+        v.push(Int::from_parts(neg, &mag));
+    }
+    v
+}
+
+/// `a` and the runtime's owned result `raw` are the same integer, both boxed or both big.
+fn same_int(a: &lean_obj::Int, raw: *mut lean_object) -> bool {
+    // SAFETY: `raw` is an owned Int the runtime returned.
+    let b: lean_obj::Int = unsafe { from_raw(raw) };
+    a.to_i64() == b.to_i64() && a.parts() == b.parts()
+}
+
+/// spec 010 FR2: the safe `Int` entries give the C entries' results, boxed where they box.
+#[test]
+fn int_entries_match_the_runtime() {
+    let vs = ints();
+    for a in &vs {
+        let ar = as_raw(a);
+        // SAFETY: borrowed integers; owned results.
+        unsafe {
+            if a.parts().is_some() {
+                assert!(
+                    same_int(&n::int_big_neg(a), lean_int_big_neg(ar)),
+                    "neg {a:?}"
+                );
+                assert_eq!(
+                    n::int_big_nonneg(a),
+                    lean_int_big_nonneg(ar),
+                    "nonneg {a:?}"
+                );
+                assert_eq!(
+                    n::int64_of_big_int(a),
+                    lean_int64_of_big_int(ar),
+                    "int64_of {a:?}"
+                );
+                if n::int_big_nonneg(a) {
+                    lean_inc(ar);
+                    assert!(
+                        same(&n::big_int_to_nat(a), lean_big_int_to_nat(ar)),
+                        "toNat {a:?}"
+                    );
+                }
+            }
+            for b in &vs {
+                if a.parts().is_none() && b.parts().is_none() {
+                    continue;
+                }
+                let br = as_raw(b);
+                assert!(
+                    same_int(&n::int_big_add(a, b), lean_int_big_add(ar, br)),
+                    "add {a:?} {b:?}"
+                );
+                assert!(
+                    same_int(&n::int_big_sub(a, b), lean_int_big_sub(ar, br)),
+                    "sub {a:?} {b:?}"
+                );
+                assert!(
+                    same_int(&n::int_big_mul(a, b), lean_int_big_mul(ar, br)),
+                    "mul {a:?} {b:?}"
+                );
+                assert!(
+                    same_int(&n::int_big_div(a, b), lean_int_big_div(ar, br)),
+                    "div {a:?} {b:?}"
+                );
+                assert!(
+                    same_int(&n::int_big_ediv(a, b), lean_int_big_ediv(ar, br)),
+                    "ediv {a:?} {b:?}"
+                );
+                let (r, want) = (n::int_big_mod(a, b), lean_int_big_mod(ar, br));
+                assert_eq!(as_raw(&r) == ar, want == ar, "mod identity {a:?} {b:?}");
+                assert!(same_int(&r, want), "mod {a:?} {b:?}");
+                let (r, want) = (n::int_big_emod(a, b), lean_int_big_emod(ar, br));
+                assert_eq!(as_raw(&r) == ar, want == ar, "emod identity {a:?} {b:?}");
+                assert!(same_int(&r, want), "emod {a:?} {b:?}");
+                assert_eq!(
+                    n::int_big_eq(a, b),
+                    lean_int_big_eq(ar, br),
+                    "eq {a:?} {b:?}"
+                );
+                assert_eq!(
+                    n::int_big_le(a, b),
+                    lean_int_big_le(ar, br),
+                    "le {a:?} {b:?}"
+                );
+                assert_eq!(
+                    n::int_big_lt(a, b),
+                    lean_int_big_lt(ar, br),
+                    "lt {a:?} {b:?}"
+                );
+            }
+        }
+    }
+    for x in [
+        LEAN_MAX_SMALL_INT as i64 + 1,
+        i64::MAX,
+        LEAN_MIN_SMALL_INT as i64 - 1,
+        i64::MIN,
+    ] {
+        // SAFETY: an owned result.
+        assert!(
+            same_int(&n::big_int64_to_int(x), unsafe { lean_big_int64_to_int(x) }),
+            "int64 {x}"
+        );
+    }
+    for x in [LEAN_MAX_SMALL_INT as usize + 1, usize::MAX] {
+        // SAFETY: an owned result.
+        assert!(
+            same_int(&n::big_size_t_to_int(x), unsafe {
+                lean_big_size_t_to_int(x)
+            }),
+            "size_t {x}"
+        );
+    }
+    for a in values().iter().filter(|a| a.limbs().is_some()) {
+        // SAFETY: a borrowed number.
+        unsafe {
+            assert_eq!(
+                n::uint64_of_big_nat(a),
+                lean_uint64_of_big_nat(as_raw(a)),
+                "uint64_of {a:?}"
+            );
+            assert_eq!(
+                n::usize_of_big_nat(a),
+                lean_usize_of_big_nat(as_raw(a)),
+                "usize_of {a:?}"
+            );
+        }
+    }
+}

@@ -5,7 +5,7 @@
 //! position that is past the end, inside a character or too big for a `usize` is handled exactly
 //! as Lean's runtime handles it.
 
-use lean_obj::{LByteArray, LString, Nat};
+use lean_obj::{LByteArray, LString, Nat, Value};
 
 /// `lean_char_default_value`: `'A'`, the character an invalid position reads as.
 pub const CHAR_DEFAULT: u32 = 'A' as u32;
@@ -297,6 +297,18 @@ pub fn utf8_set(s: LString, i: &Nat, c: u32) -> LString {
     let b = s.as_bytes();
     if i >= b.len() || !is_utf8_first_byte(b[i]) {
         return s;
+    }
+    if b[i] < 128 && c < 128 {
+        // in place when exclusive
+        return s.set_ascii_byte(i, c as u8);
+    }
+    if !s.as_obj().is_exclusive()
+        && s.is_marked_linear()
+        && std::env::var_os("LEAN_ABORT_ON_NONLINEAR").is_some()
+    {
+        slean_rt::object::internal_panic(
+            b"string marked by `String.markLinear` was used non-linearly",
+        );
     }
     let old = utf8_width(b[i]).min(b.len() - i);
     let mut buf = [0u8; 4];
