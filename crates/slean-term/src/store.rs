@@ -1,0 +1,874 @@
+//! The concurrent [`Store`], its per-thread [`Builder`]s and its immutable form
+//! [`Frozen`].
+
+use crate::chunked::Chunked;
+use crate::hash::lean_string_hash;
+use crate::ids::*;
+use crate::mdata::{self, KVMap, SyntaxNode};
+use crate::node::*;
+use crate::terms::{Env, Terms, TermsMut, big_nat_hash, levels_hash_flags};
+use hashbrown::HashTable;
+use num_bigint::BigUint;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Mutex, MutexGuard};
+
+pub(crate) const K_NAME: usize = 0;
+pub(crate) const K_STR: usize = 1;
+pub(crate) const K_LEVEL: usize = 2;
+pub(crate) const K_LIST: usize = 3;
+pub(crate) const K_EXPR: usize = 4;
+pub(crate) const K_NAT: usize = 5;
+pub(crate) const K_MDATA: usize = 6;
+pub(crate) const K_SYNTAX: usize = 7;
+pub(crate) const KINDS: usize = 8;
+
+const SHARD_BITS: u32 = 8;
+const SHARDS: usize = 1 << SHARD_BITS;
+
+/// Ids reserved by a builder at a time, per kind.
+const BLOCK: [u32; KINDS] = [256, 256, 64, 16, 1024, 4, 4, 4];
+
+#[inline(always)]
+pub(crate) fn shard_of(hash: u64) -> usize {
+    ((hash >> 32) as usize) & (SHARDS - 1)
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct StrEntry {
+    pub(crate) ptr: *const u8,
+    pub(crate) len: u32,
+    pub(crate) hash: u64,
+}
+
+impl Default for StrEntry {
+    fn default() -> Self {
+        StrEntry {
+            ptr: std::ptr::null(),
+            len: 0,
+            hash: 0,
+        }
+    }
+}
+
+impl StrEntry {
+    #[inline(always)]
+    pub(crate) fn as_str(&self) -> &str {
+        if self.ptr.is_null() {
+            return "";
+        }
+        // SAFETY: points to a leaked `Box<str>` of `len` bytes owned by the store.
+        unsafe {
+            std::str::from_utf8_unchecked(std::slice::from_raw_parts(self.ptr, self.len as usize))
+        }
+    }
+
+    pub(crate) fn new(s: &str) -> StrEntry {
+        let b: Box<str> = s.into();
+        let len = b.len() as u32;
+        StrEntry {
+            ptr: Box::into_raw(b) as *const u8,
+            len,
+            hash: lean_string_hash(s),
+        }
+    }
+
+    /// # Safety
+    /// The entry must own its allocation and must not be used afterwards.
+    pub(crate) unsafe fn free(&self) {
+        if !self.ptr.is_null() {
+            let s = std::ptr::slice_from_raw_parts_mut(self.ptr as *mut u8, self.len as usize);
+            // SAFETY: created by `Box::<str>::into_raw` in `new`.
+            drop(unsafe { Box::from_raw(s as *mut str) });
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct ListEntry {
+    pub(crate) ptr: *const LevelId,
+    pub(crate) len: u32,
+    pub(crate) flags: u8,
+    pub(crate) hash: u64,
+}
+
+impl Default for ListEntry {
+    fn default() -> Self {
+        ListEntry {
+            ptr: std::ptr::null(),
+            len: 0,
+            flags: 0,
+            hash: 0,
+        }
+    }
+}
+
+impl ListEntry {
+    #[inline(always)]
+    pub(crate) fn as_slice(&self) -> &[LevelId] {
+        if self.ptr.is_null() {
+            return &[];
+        }
+        // SAFETY: points to a leaked `Box<[LevelId]>` of `len` entries.
+        unsafe { std::slice::from_raw_parts(self.ptr, self.len as usize) }
+    }
+
+    pub(crate) fn new(ls: &[LevelId], hash: u64, flags: u8) -> ListEntry {
+        let b: Box<[LevelId]> = ls.into();
+        let len = b.len() as u32;
+        ListEntry {
+            ptr: Box::into_raw(b) as *const LevelId,
+            len,
+            flags,
+            hash,
+        }
+    }
+
+    /// # Safety
+    /// The entry must own its allocation and must not be used afterwards.
+    pub(crate) unsafe fn free(&self) {
+        if !self.ptr.is_null() {
+            let s = std::ptr::slice_from_raw_parts_mut(self.ptr as *mut LevelId, self.len as usize);
+            // SAFETY: created by `Box::<[LevelId]>::into_raw` in `new`.
+            drop(unsafe { Box::from_raw(s) });
+        }
+    }
+}
+
+pub(crate) struct BoxEntry<T> {
+    pub(crate) ptr: *const T,
+    pub(crate) hash: u64,
+}
+
+impl<T> Clone for BoxEntry<T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl<T> Copy for BoxEntry<T> {}
+
+impl<T> Default for BoxEntry<T> {
+    fn default() -> Self {
+        BoxEntry {
+            ptr: std::ptr::null(),
+            hash: 0,
+        }
+    }
+}
+
+impl<T> BoxEntry<T> {
+    pub(crate) fn new(v: T, hash: u64) -> Self {
+        BoxEntry {
+            ptr: Box::into_raw(Box::new(v)),
+            hash,
+        }
+    }
+
+    #[inline(always)]
+    pub(crate) fn get(&self) -> &T {
+        // SAFETY: points to a leaked `Box<T>` owned by the store.
+        unsafe { &*self.ptr }
+    }
+
+    /// # Safety
+    /// The entry must own its allocation and must not be used afterwards.
+    pub(crate) unsafe fn free(&self) {
+        if !self.ptr.is_null() {
+            // SAFETY: created by `Box::into_raw` in `new`.
+            drop(unsafe { Box::from_raw(self.ptr as *mut T) });
+        }
+    }
+}
+
+/// An entry that caches its own hash.
+pub(crate) trait Hashed {
+    fn stored_hash(&self) -> u64;
+}
+
+impl Hashed for NameNode {
+    fn stored_hash(&self) -> u64 {
+        self.hash
+    }
+}
+impl Hashed for LevelNode {
+    fn stored_hash(&self) -> u64 {
+        self.hash
+    }
+}
+impl Hashed for ExprNode {
+    fn stored_hash(&self) -> u64 {
+        self.hash
+    }
+}
+impl Hashed for StrEntry {
+    fn stored_hash(&self) -> u64 {
+        self.hash
+    }
+}
+impl Hashed for ListEntry {
+    fn stored_hash(&self) -> u64 {
+        self.hash
+    }
+}
+impl<T> Hashed for BoxEntry<T> {
+    fn stored_hash(&self) -> u64 {
+        self.hash
+    }
+}
+
+/// The arrays of a store, shared by [`Store`] and [`Frozen`].
+pub(crate) struct Data {
+    pub(crate) names: Chunked<NameNode>,
+    pub(crate) strs: Chunked<StrEntry>,
+    pub(crate) levels: Chunked<LevelNode>,
+    pub(crate) lists: Chunked<ListEntry>,
+    pub(crate) exprs: Chunked<ExprNode>,
+    pub(crate) nats: Chunked<BoxEntry<BigUint>>,
+    pub(crate) mdatas: Chunked<BoxEntry<KVMap>>,
+    pub(crate) syntaxes: Chunked<BoxEntry<SyntaxNode>>,
+    /// Ids reserved so far, per kind.
+    pub(crate) next: [AtomicU32; KINDS],
+}
+
+// SAFETY: the raw pointers in the entries point to heap objects owned by the store;
+// they are only freed when the store is dropped.
+unsafe impl Send for Data {}
+unsafe impl Sync for Data {}
+
+impl Data {
+    fn new() -> Data {
+        Data {
+            names: Chunked::new(),
+            strs: Chunked::new(),
+            levels: Chunked::new(),
+            lists: Chunked::new(),
+            exprs: Chunked::new(),
+            nats: Chunked::new(),
+            mdatas: Chunked::new(),
+            syntaxes: Chunked::new(),
+            next: Default::default(),
+        }
+    }
+
+    pub(crate) fn len(&self, kind: usize) -> u32 {
+        self.next[kind].load(Ordering::Acquire)
+    }
+}
+
+impl Drop for Data {
+    fn drop(&mut self) {
+        // SAFETY: the store owns every entry and nothing can use them any more.
+        let n = self.len(K_STR);
+        self.strs.for_each_slot(n, |_, e| unsafe { e.free() });
+        let n = self.len(K_LIST);
+        self.lists.for_each_slot(n, |_, e| unsafe { e.free() });
+        let n = self.len(K_NAT);
+        self.nats.for_each_slot(n, |_, e| unsafe { e.free() });
+        let n = self.len(K_MDATA);
+        self.mdatas.for_each_slot(n, |_, e| unsafe { e.free() });
+        let n = self.len(K_SYNTAX);
+        self.syntaxes.for_each_slot(n, |_, e| unsafe { e.free() });
+    }
+}
+
+impl Terms for Data {
+    #[inline(always)]
+    fn expr(&self, e: ExprId) -> &ExprNode {
+        self.exprs.get(e.0)
+    }
+    #[inline(always)]
+    fn level(&self, l: LevelId) -> &LevelNode {
+        self.levels.get(l.0)
+    }
+    #[inline(always)]
+    fn name(&self, n: NameId) -> &NameNode {
+        self.names.get(n.0)
+    }
+    #[inline(always)]
+    fn str(&self, s: StrId) -> &str {
+        self.strs.get(s.0).as_str()
+    }
+    #[inline(always)]
+    fn levels(&self, ls: LevelsId) -> &[LevelId] {
+        self.lists.get(ls.0).as_slice()
+    }
+    #[inline(always)]
+    fn nat(&self, n: NatId) -> &BigUint {
+        self.nats.get(n.0).get()
+    }
+    #[inline(always)]
+    fn mdata(&self, m: MDataId) -> &KVMap {
+        self.mdatas.get(m.0).get()
+    }
+    #[inline(always)]
+    fn syntax(&self, s: SyntaxId) -> &SyntaxNode {
+        self.syntaxes.get(s.0).get()
+    }
+    #[inline(always)]
+    fn str_hash(&self, s: StrId) -> u64 {
+        self.strs.get(s.0).hash
+    }
+    #[inline(always)]
+    fn levels_info(&self, ls: LevelsId) -> (u64, u8) {
+        let e = self.lists.get(ls.0);
+        (e.hash, e.flags)
+    }
+    #[inline(always)]
+    fn nat_hash(&self, n: NatId) -> u64 {
+        self.nats.get(n.0).hash
+    }
+    #[inline(always)]
+    fn mdata_hash(&self, m: MDataId) -> u64 {
+        self.mdatas.get(m.0).hash
+    }
+    #[inline(always)]
+    fn syntax_hash(&self, s: SyntaxId) -> u64 {
+        self.syntaxes.get(s.0).hash
+    }
+}
+
+/// A shard of a concurrent hash index, on its own cache line.
+#[repr(align(64))]
+struct Shard(Mutex<HashTable<u32>>);
+
+impl Shard {
+    fn lock(&self) -> MutexGuard<'_, HashTable<u32>> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+fn new_shards() -> Box<[Shard]> {
+    (0..SHARDS)
+        .map(|_| Shard(Mutex::new(HashTable::new())))
+        .collect()
+}
+
+/// A concurrent, append-only store of interned names, levels and expressions.
+///
+/// All interning goes through [`Builder`]s (one per thread, see [`Store::builder`]);
+/// reads go through the [`Terms`] trait and never take a lock. Ids are stable for the
+/// life of the store. When no more objects will be added, [`Store::freeze`] turns the
+/// store into a [`Frozen`] one whose lookups take no locks, the base of per-worker
+/// [`crate::Local`] overlays.
+pub struct Store {
+    pub(crate) data: Data,
+    index: [Box<[Shard]>; KINDS],
+}
+
+impl Default for Store {
+    fn default() -> Self {
+        Store::new()
+    }
+}
+
+impl Store {
+    /// A store holding only `Name.anonymous`, `Level.zero`, the empty string and the
+    /// empty level list.
+    pub fn new() -> Store {
+        let store = Store {
+            data: Data::new(),
+            index: std::array::from_fn(|_| new_shards()),
+        };
+        let d = &store.data;
+        d.names.write(0, NameNode::ANONYMOUS);
+        d.strs.write(0, StrEntry::new(""));
+        d.levels.write(0, LevelNode::ZERO);
+        let (h, f) = levels_hash_flags(d, &[]);
+        d.lists.write(0, ListEntry::new(&[], h, f));
+        for k in [K_NAME, K_STR, K_LEVEL, K_LIST] {
+            d.next[k].store(1, Ordering::Release);
+        }
+        let ins = |kind: usize, hash: u64| {
+            store.index[kind][shard_of(hash)]
+                .lock()
+                .insert_unique(hash, 0, |_| hash);
+        };
+        ins(K_NAME, d.names.get(0).hash);
+        ins(K_STR, d.strs.get(0).hash);
+        ins(K_LEVEL, d.levels.get(0).hash);
+        ins(K_LIST, h);
+        store
+    }
+
+    /// A handle for interning from the current thread.
+    pub fn builder(&self) -> Builder<'_> {
+        Builder {
+            store: self,
+            blocks: Default::default(),
+        }
+    }
+
+    /// The number of expression ids reserved so far (an upper bound on the ids in use;
+    /// some slots below it may be unused).
+    pub fn expr_capacity(&self) -> u32 {
+        self.data.len(K_EXPR)
+    }
+
+    /// Makes the store immutable: lookups no longer take locks.
+    pub fn freeze(self) -> Frozen {
+        let Store { data, index } = self;
+        let index = index.map(|shards| {
+            shards
+                .into_vec()
+                .into_iter()
+                .map(|s| s.0.into_inner().unwrap_or_else(|e| e.into_inner()))
+                .collect::<Box<[_]>>()
+        });
+        Frozen { data, index }
+    }
+
+    #[inline]
+    fn intern<T: Copy + Hashed>(
+        &self,
+        kind: usize,
+        table: &Chunked<T>,
+        block: &mut Block,
+        hash: u64,
+        eq: impl Fn(&T) -> bool,
+        make: impl FnOnce() -> T,
+    ) -> u32 {
+        let mut t = self.index[kind][shard_of(hash)].lock();
+        if let Some(&id) = t.find(hash, |&id| eq(table.get(id))) {
+            return id;
+        }
+        let id = block.alloc(&self.data.next[kind], BLOCK[kind]);
+        table.write(id, make());
+        t.insert_unique(hash, id, |&id| table.get(id).stored_hash());
+        id
+    }
+}
+
+impl Terms for Store {
+    #[inline(always)]
+    fn expr(&self, e: ExprId) -> &ExprNode {
+        self.data.expr(e)
+    }
+    #[inline(always)]
+    fn level(&self, l: LevelId) -> &LevelNode {
+        self.data.level(l)
+    }
+    #[inline(always)]
+    fn name(&self, n: NameId) -> &NameNode {
+        self.data.name(n)
+    }
+    #[inline(always)]
+    fn str(&self, s: StrId) -> &str {
+        self.data.str(s)
+    }
+    #[inline(always)]
+    fn levels(&self, ls: LevelsId) -> &[LevelId] {
+        self.data.levels(ls)
+    }
+    #[inline(always)]
+    fn nat(&self, n: NatId) -> &BigUint {
+        self.data.nat(n)
+    }
+    #[inline(always)]
+    fn mdata(&self, m: MDataId) -> &KVMap {
+        self.data.mdata(m)
+    }
+    #[inline(always)]
+    fn syntax(&self, s: SyntaxId) -> &SyntaxNode {
+        self.data.syntax(s)
+    }
+    #[inline(always)]
+    fn str_hash(&self, s: StrId) -> u64 {
+        self.data.str_hash(s)
+    }
+    #[inline(always)]
+    fn levels_info(&self, ls: LevelsId) -> (u64, u8) {
+        self.data.levels_info(ls)
+    }
+    #[inline(always)]
+    fn nat_hash(&self, n: NatId) -> u64 {
+        self.data.nat_hash(n)
+    }
+    #[inline(always)]
+    fn mdata_hash(&self, m: MDataId) -> u64 {
+        self.data.mdata_hash(m)
+    }
+    #[inline(always)]
+    fn syntax_hash(&self, s: SyntaxId) -> u64 {
+        self.data.syntax_hash(s)
+    }
+}
+
+#[derive(Default, Clone, Copy)]
+struct Block {
+    next: u32,
+    end: u32,
+}
+
+impl Block {
+    #[inline(always)]
+    fn alloc(&mut self, counter: &AtomicU32, size: u32) -> u32 {
+        if self.next == self.end {
+            let start = counter.fetch_add(size, Ordering::AcqRel);
+            assert!(
+                u64::from(start) + u64::from(size) < u64::from(LOCAL_BIT),
+                "slean-term store is full"
+            );
+            self.next = start;
+            self.end = start + size;
+        }
+        let id = self.next;
+        self.next += 1;
+        id
+    }
+}
+
+/// A per-thread interning handle on a [`Store`]. Cheap to create; holds a few blocks
+/// of reserved ids.
+pub struct Builder<'s> {
+    store: &'s Store,
+    blocks: [Block; KINDS],
+}
+
+impl<'s> Builder<'s> {
+    /// The store this builder interns into.
+    pub fn store(&self) -> &'s Store {
+        self.store
+    }
+}
+
+impl Terms for Builder<'_> {
+    #[inline(always)]
+    fn expr(&self, e: ExprId) -> &ExprNode {
+        self.store.data.expr(e)
+    }
+    #[inline(always)]
+    fn level(&self, l: LevelId) -> &LevelNode {
+        self.store.data.level(l)
+    }
+    #[inline(always)]
+    fn name(&self, n: NameId) -> &NameNode {
+        self.store.data.name(n)
+    }
+    #[inline(always)]
+    fn str(&self, s: StrId) -> &str {
+        self.store.data.str(s)
+    }
+    #[inline(always)]
+    fn levels(&self, ls: LevelsId) -> &[LevelId] {
+        self.store.data.levels(ls)
+    }
+    #[inline(always)]
+    fn nat(&self, n: NatId) -> &BigUint {
+        self.store.data.nat(n)
+    }
+    #[inline(always)]
+    fn mdata(&self, m: MDataId) -> &KVMap {
+        self.store.data.mdata(m)
+    }
+    #[inline(always)]
+    fn syntax(&self, s: SyntaxId) -> &SyntaxNode {
+        self.store.data.syntax(s)
+    }
+    #[inline(always)]
+    fn str_hash(&self, s: StrId) -> u64 {
+        self.store.data.str_hash(s)
+    }
+    #[inline(always)]
+    fn levels_info(&self, ls: LevelsId) -> (u64, u8) {
+        self.store.data.levels_info(ls)
+    }
+    #[inline(always)]
+    fn nat_hash(&self, n: NatId) -> u64 {
+        self.store.data.nat_hash(n)
+    }
+    #[inline(always)]
+    fn mdata_hash(&self, m: MDataId) -> u64 {
+        self.store.data.mdata_hash(m)
+    }
+    #[inline(always)]
+    fn syntax_hash(&self, s: SyntaxId) -> u64 {
+        self.store.data.syntax_hash(s)
+    }
+}
+
+impl TermsMut for Builder<'_> {
+    fn intern_str(&mut self, s: &str) -> StrId {
+        let hash = lean_string_hash(s);
+        let d = &self.store.data;
+        StrId(self.store.intern(
+            K_STR,
+            &d.strs,
+            &mut self.blocks[K_STR],
+            hash,
+            |e| e.as_str() == s,
+            || StrEntry::new(s),
+        ))
+    }
+
+    fn intern_name(&mut self, v: NameView) -> NameId {
+        let d = &self.store.data;
+        let node = match v {
+            NameView::Anonymous => return NameId::ANONYMOUS,
+            NameView::Str(p, s) => NameNode {
+                kind: NAME_STR,
+                prefix: p.0,
+                payload: u64::from(s.0),
+                hash: crate::hash::name_str_hash(d.name(p).hash, d.str_hash(s)),
+            },
+            NameView::Num(p, n) => NameNode {
+                kind: NAME_NUM,
+                prefix: p.0,
+                payload: n,
+                hash: crate::hash::name_num_hash(d.name(p).hash, n),
+            },
+        };
+        NameId(self.store.intern(
+            K_NAME,
+            &d.names,
+            &mut self.blocks[K_NAME],
+            node.hash,
+            |e| e.same(&node),
+            || node,
+        ))
+    }
+
+    fn intern_level(&mut self, v: LevelView) -> LevelId {
+        let d = &self.store.data;
+        let node = LevelNode::build(
+            v,
+            |l| {
+                let n = d.level(l);
+                (n.hash, n.flags)
+            },
+            |n| d.name(n).hash,
+        );
+        LevelId(self.store.intern(
+            K_LEVEL,
+            &d.levels,
+            &mut self.blocks[K_LEVEL],
+            node.hash,
+            |e| e.same(&node),
+            || node,
+        ))
+    }
+
+    fn intern_levels(&mut self, ls: &[LevelId]) -> LevelsId {
+        let d = &self.store.data;
+        let (hash, flags) = levels_hash_flags(d, ls);
+        LevelsId(self.store.intern(
+            K_LIST,
+            &d.lists,
+            &mut self.blocks[K_LIST],
+            hash,
+            |e| e.as_slice() == ls,
+            || ListEntry::new(ls, hash, flags),
+        ))
+    }
+
+    fn intern_expr(&mut self, v: ExprView) -> ExprId {
+        let d = &self.store.data;
+        let node = ExprNode::build(v, &Env(d));
+        ExprId(self.store.intern(
+            K_EXPR,
+            &d.exprs,
+            &mut self.blocks[K_EXPR],
+            node.hash,
+            |e| e.same(&node),
+            || node,
+        ))
+    }
+
+    fn intern_big_nat(&mut self, n: BigUint) -> NatId {
+        let d = &self.store.data;
+        let hash = big_nat_hash(&n);
+        let mut owned = Some(n);
+        let probe = owned.as_ref().expect("value").clone();
+        NatId(self.store.intern(
+            K_NAT,
+            &d.nats,
+            &mut self.blocks[K_NAT],
+            hash,
+            |e| *e.get() == probe,
+            || BoxEntry::new(owned.take().expect("value"), hash),
+        ))
+    }
+
+    fn intern_mdata(&mut self, m: KVMap) -> MDataId {
+        let d = &self.store.data;
+        let hash = mdata::kvmap_hash(&m, &Env(d));
+        let probe = m.clone();
+        MDataId(self.store.intern(
+            K_MDATA,
+            &d.mdatas,
+            &mut self.blocks[K_MDATA],
+            hash,
+            |e| *e.get() == probe,
+            || BoxEntry::new(m, hash),
+        ))
+    }
+
+    fn intern_syntax(&mut self, s: SyntaxNode) -> SyntaxId {
+        let d = &self.store.data;
+        let hash = mdata::syntax_hash(&s, &Env(d));
+        let probe = s.clone();
+        SyntaxId(self.store.intern(
+            K_SYNTAX,
+            &d.syntaxes,
+            &mut self.blocks[K_SYNTAX],
+            hash,
+            |e| *e.get() == probe,
+            || BoxEntry::new(s, hash),
+        ))
+    }
+}
+
+/// An immutable store: every read and lookup is lock-free, and the store can be shared
+/// by any number of threads, each with its own [`crate::Local`] overlay.
+pub struct Frozen {
+    pub(crate) data: Data,
+    index: [Box<[HashTable<u32>]>; KINDS],
+}
+
+impl Frozen {
+    /// A fresh per-worker overlay on this store.
+    pub fn local(&self) -> crate::Local<'_> {
+        crate::Local::new(self)
+    }
+
+    /// The number of expression ids in use (some slots below it may be unused).
+    pub fn expr_capacity(&self) -> u32 {
+        self.data.len(K_EXPR)
+    }
+
+    /// Calls `f` on every expression, in id order.
+    pub fn for_each_expr(&self, mut f: impl FnMut(ExprId, &ExprNode)) {
+        self.data
+            .exprs
+            .for_each_slot(self.data.len(K_EXPR), |i, n| {
+                if !n.is_hole() {
+                    f(ExprId(i), n)
+                }
+            });
+    }
+
+    /// Calls `f` on every name, in id order.
+    pub fn for_each_name(&self, mut f: impl FnMut(NameId, &NameNode)) {
+        self.data
+            .names
+            .for_each_slot(self.data.len(K_NAME), |i, n| {
+                if !n.is_hole() {
+                    f(NameId(i), n)
+                }
+            });
+    }
+
+    #[inline]
+    fn find<T: Copy>(
+        &self,
+        kind: usize,
+        table: &Chunked<T>,
+        hash: u64,
+        eq: impl Fn(&T) -> bool,
+    ) -> Option<u32> {
+        self.index[kind][shard_of(hash)]
+            .find(hash, |&id| eq(table.get(id)))
+            .copied()
+    }
+
+    #[inline]
+    pub(crate) fn find_expr(&self, node: &ExprNode) -> Option<ExprId> {
+        self.find(K_EXPR, &self.data.exprs, node.hash, |e| e.same(node))
+            .map(ExprId)
+    }
+
+    #[inline]
+    pub(crate) fn find_level(&self, node: &LevelNode) -> Option<LevelId> {
+        self.find(K_LEVEL, &self.data.levels, node.hash, |e| e.same(node))
+            .map(LevelId)
+    }
+
+    #[inline]
+    pub(crate) fn find_name(&self, node: &NameNode) -> Option<NameId> {
+        self.find(K_NAME, &self.data.names, node.hash, |e| e.same(node))
+            .map(NameId)
+    }
+
+    #[inline]
+    pub(crate) fn find_str(&self, s: &str, hash: u64) -> Option<StrId> {
+        self.find(K_STR, &self.data.strs, hash, |e| e.as_str() == s)
+            .map(StrId)
+    }
+
+    #[inline]
+    pub(crate) fn find_levels(&self, ls: &[LevelId], hash: u64) -> Option<LevelsId> {
+        self.find(K_LIST, &self.data.lists, hash, |e| e.as_slice() == ls)
+            .map(LevelsId)
+    }
+
+    #[inline]
+    pub(crate) fn find_nat(&self, n: &BigUint, hash: u64) -> Option<NatId> {
+        self.find(K_NAT, &self.data.nats, hash, |e| e.get() == n)
+            .map(NatId)
+    }
+
+    #[inline]
+    pub(crate) fn find_mdata(&self, m: &KVMap, hash: u64) -> Option<MDataId> {
+        self.find(K_MDATA, &self.data.mdatas, hash, |e| e.get() == m)
+            .map(MDataId)
+    }
+
+    #[inline]
+    pub(crate) fn find_syntax(&self, s: &SyntaxNode, hash: u64) -> Option<SyntaxId> {
+        self.find(K_SYNTAX, &self.data.syntaxes, hash, |e| e.get() == s)
+            .map(SyntaxId)
+    }
+}
+
+impl Terms for Frozen {
+    #[inline(always)]
+    fn expr(&self, e: ExprId) -> &ExprNode {
+        self.data.expr(e)
+    }
+    #[inline(always)]
+    fn level(&self, l: LevelId) -> &LevelNode {
+        self.data.level(l)
+    }
+    #[inline(always)]
+    fn name(&self, n: NameId) -> &NameNode {
+        self.data.name(n)
+    }
+    #[inline(always)]
+    fn str(&self, s: StrId) -> &str {
+        self.data.str(s)
+    }
+    #[inline(always)]
+    fn levels(&self, ls: LevelsId) -> &[LevelId] {
+        self.data.levels(ls)
+    }
+    #[inline(always)]
+    fn nat(&self, n: NatId) -> &BigUint {
+        self.data.nat(n)
+    }
+    #[inline(always)]
+    fn mdata(&self, m: MDataId) -> &KVMap {
+        self.data.mdata(m)
+    }
+    #[inline(always)]
+    fn syntax(&self, s: SyntaxId) -> &SyntaxNode {
+        self.data.syntax(s)
+    }
+    #[inline(always)]
+    fn str_hash(&self, s: StrId) -> u64 {
+        self.data.str_hash(s)
+    }
+    #[inline(always)]
+    fn levels_info(&self, ls: LevelsId) -> (u64, u8) {
+        self.data.levels_info(ls)
+    }
+    #[inline(always)]
+    fn nat_hash(&self, n: NatId) -> u64 {
+        self.data.nat_hash(n)
+    }
+    #[inline(always)]
+    fn mdata_hash(&self, m: MDataId) -> u64 {
+        self.data.mdata_hash(m)
+    }
+    #[inline(always)]
+    fn syntax_hash(&self, s: SyntaxId) -> u64 {
+        self.data.syntax_hash(s)
+    }
+}
