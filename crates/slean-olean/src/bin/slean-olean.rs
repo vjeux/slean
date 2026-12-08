@@ -35,6 +35,7 @@ fn main() -> ExitCode {
         Some("recompact") => cmd_recompact(&args[1..]),
         Some("diff-constants") => cmd_diff_constants(&args[1..]),
         Some("diff-objects") => cmd_diff_objects(&args[1..]),
+        Some("stats") => cmd_stats(&args[1..]),
         _ => {
             eprintln!("usage: slean-olean header|objects|module|decls|bench|recompact ...");
             return ExitCode::from(2);
@@ -456,5 +457,112 @@ fn cmd_diff_objects(args: &[String]) -> Result<()> {
             addr += a.aligned_size().max(b.aligned_size()) as u64;
         }
     }
+    Ok(())
+}
+
+/// Statistics for the database design: decode a closure's constants into separate stores for
+/// interfaces (types, non-theorem values) and proofs (theorem values), and count what is
+/// shared.
+fn cmd_stats(args: &[String]) -> Result<()> {
+    use slean_olean::closure::{SearchPath, mod_name, open_closure};
+    let roots: Vec<_> = args
+        .iter()
+        .find_map(|a| a.strip_prefix("--roots="))
+        .unwrap_or("Init")
+        .split(',')
+        .map(mod_name)
+        .collect();
+    let search = SearchPath::new(
+        args.iter()
+            .filter(|a| !a.starts_with("--"))
+            .map(std::path::PathBuf::from)
+            .collect(),
+    );
+    let t0 = Instant::now();
+    let closure = open_closure(&search, &roots)?;
+    println!("closure: {} modules in {:.2?}", closure.len(), t0.elapsed());
+    let iface = Store::new();
+    let proofs = Store::new();
+    let all = Store::new();
+    let t1 = Instant::now();
+    let counts: Vec<(usize, usize, usize, usize, usize)> = closure
+        .par_iter()
+        .map_init(
+            || (iface.builder(), proofs.builder(), all.builder()),
+            |(bi, bp, ba), m| -> Result<(usize, usize, usize, usize, usize)> {
+                let md = &m.data;
+                let mut si = TermsSink(bi);
+                let mut di = Decoder::new(&m.image, &mut si);
+                let mut thms = 0;
+                for &c in &md.constants {
+                    let o = m.image.obj(c)?;
+                    if o.tag() == slean_olean::decode::tag::THM {
+                        // Interface of a theorem: its statement only.
+                        thms += 1;
+                        let v = m.image.obj(o.field(0)?)?;
+                        let cv = m.image.obj(v.field(0)?)?;
+                        di.expr(cv.field(2)?)?;
+                    } else {
+                        let ci: ConstantInfo<_, _> = di.constant(c)?;
+                        std::hint::black_box(&ci);
+                    }
+                }
+                drop(di);
+                // Proof store: only theorem values.
+                let mut sp = TermsSink(bp);
+                let mut dp = Decoder::new(&m.image, &mut sp);
+                for &c in &md.constants {
+                    let o = m.image.obj(c)?;
+                    if o.tag() == slean_olean::decode::tag::THM {
+                        let v = m.image.obj(o.field(0)?)?;
+                        dp.expr(v.field(1)?)?;
+                    }
+                }
+                drop(dp);
+                let mut sa = TermsSink(ba);
+                let mut da = Decoder::new(&m.image, &mut sa);
+                for &c in &md.constants {
+                    da.constant(c)?;
+                }
+                // Exported part: how many constants, how many differ from the private ones.
+                let public = ModuleData::read(&m.image, m.image.parts()[0].root())?;
+                let same = public
+                    .constants
+                    .iter()
+                    .filter(|p| md.constants.contains(p))
+                    .count();
+                Ok((
+                    md.constants.len(),
+                    thms,
+                    public.constants.len(),
+                    same,
+                    md.entries.len(),
+                ))
+            },
+        )
+        .collect::<Result<_>>()?;
+    let sum =
+        |f: fn(&(usize, usize, usize, usize, usize)) -> usize| counts.iter().map(f).sum::<usize>();
+    println!(
+        "decoded in {:.2?}: {} constants ({} theorems); exported parts: {} constants, {} identical objects to the private ones",
+        t1.elapsed(),
+        sum(|c| c.0),
+        sum(|c| c.1),
+        sum(|c| c.2),
+        sum(|c| c.3)
+    );
+    let count = |s: Store| {
+        let f = s.freeze();
+        let (mut e, mut n) = (0usize, 0usize);
+        f.for_each_expr(|_, _| e += 1);
+        f.for_each_name(|_, _| n += 1);
+        (e, n)
+    };
+    let (ei, ni) = count(iface);
+    let (ep, np) = count(proofs);
+    let (ea, na) = count(all);
+    println!("interface store (types, and values of non-theorems): {ei} exprs, {ni} names");
+    println!("proof store (theorem values only): {ep} exprs, {np} names");
+    println!("one store for everything: {ea} exprs, {na} names");
     Ok(())
 }
