@@ -14,3 +14,4 @@ path = "src/main.rs"
 slean-frontend = { path = "../slean-frontend" }
 slean-export = { path = "../slean-export" }
 slean-kernel = { path = "../slean-kernel" }
+slean-build = { path = "../slean-build" }

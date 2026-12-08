@@ -1,0 +1,9 @@
+//! Lake compatibility: configuration, workspaces, module headers, traces and builds that are
+//! bit-for-bit compatible with Lake v4.36.0 (`src/lake` in the Lean repository).
+
+pub mod build;
+pub mod config;
+pub mod hash;
+pub mod header;
+pub mod trace;
+pub mod workspace;
