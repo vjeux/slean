@@ -98,7 +98,7 @@ pub fn check_decl(tc: &mut Checker<'_>, decls: &[ExportDecl], k: usize) -> R<()>
         ExportDecl::Constant(c) => {
             let mut block = Vec::new();
             if let ConstantInfo::Defn(d) = c
-                && d.safety == DefinitionSafety::Unsafe
+                && d.safety != DefinitionSafety::Safe
             {
                 for &n in &d.all {
                     if n != d.cval.name

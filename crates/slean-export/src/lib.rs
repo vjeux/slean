@@ -16,6 +16,7 @@ mod parse;
 use parse::{Arenas, CVal, Comp, DRec, ERec, LRec, Rec};
 use slean_term::decl::*;
 use slean_term::*;
+use slean_term::{ExprKind, RawExpr};
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::fs::File;
@@ -140,6 +141,87 @@ struct Chunk {
     lines: u64,
     /// A parse error at the given line of the chunk; records before it are valid.
     err: Option<(u64, String)>,
+    /// Fast path: expression records placed in the store (not kept in `recs`).
+    n_exprs: u64,
+    /// Fast path: the largest expression id placed, plus one.
+    expr_end: u64,
+    /// Fast path: a record the fast path cannot place (the slow path must run).
+    fallback: bool,
+}
+
+/// Where the fast path writes expression records while parsing.
+#[derive(Clone, Copy)]
+struct Placer<'s> {
+    store: &'s Store,
+    /// This chunk's index (literal and level-list references are chunk-relative
+    /// until the fix-up pass).
+    chunk: u32,
+    /// Ids at or beyond this bound are not dense: use the slow path.
+    id_bound: u64,
+}
+
+/// Writes an expression record at its export id, with export ids for names and levels
+/// and chunk-relative references for level lists and literals (see `fix_up`).
+fn place(p: Placer<'_>, id: u64, e: ERec, chunk: &mut Chunk) {
+    if id >= p.id_bound {
+        chunk.fallback = true;
+        return;
+    }
+    let small = |v: u64| u32::try_from(v).ok().filter(|&x| x < slean_term::LOCAL_BIT);
+    let mut ok = true;
+    let mut c32 = |v: u64| match small(v) {
+        Some(x) => x,
+        None => {
+            ok = false;
+            0
+        }
+    };
+    let (kind, bits, a, b, c, d) = match e {
+        ERec::BVar(i) => (ExprKind::BVar, 0, c32(i), 0, 0, 0),
+        ERec::Sort(l) => (ExprKind::Sort, 0, c32(l), 0, 0, 0),
+        ERec::Const(n, us) => (ExprKind::Const, 0, c32(n), p.chunk, us.start, us.len),
+        ERec::App(f, x) => (ExprKind::App, 0, c32(f), c32(x), 0, 0),
+        ERec::Lam(n, t, bd, bi) => (ExprKind::Lam, bi as u8, c32(n), c32(t), c32(bd), 0),
+        ERec::Pi(n, t, bd, bi) => (ExprKind::Pi, bi as u8, c32(n), c32(t), c32(bd), 0),
+        ERec::Let(n, t, v, bd, nd) => (
+            ExprKind::Let,
+            if nd { 4 } else { 0 },
+            c32(n),
+            c32(t),
+            c32(v),
+            c32(bd),
+        ),
+        ERec::Proj(s, i, x) => (ExprKind::Proj, 0, c32(s), c32(i), c32(x), 0),
+        ERec::NatSmall(v) => (ExprKind::NatLit, 0, v as u32, (v >> 32) as u32, 0, 0),
+        ERec::NatBig(s) => (ExprKind::NatLit, 8, p.chunk, s.start, s.len, 0),
+        ERec::Str(s) => (ExprKind::StrLit, 0, p.chunk, s.start, s.len, 0),
+        ERec::MData(_) => {
+            chunk.fallback = true;
+            return;
+        }
+    };
+    if !ok {
+        chunk.fallback = true;
+        return;
+    }
+    // SAFETY: the store is in bulk mode for expressions; each id is written once by
+    // the thread parsing its line (a duplicate id leaves a hole that the fast path
+    // detects), and nothing reads expressions before the fix-up pass.
+    unsafe {
+        p.store.bulk_write_expr(
+            id as u32,
+            RawExpr {
+                kind,
+                bits,
+                a,
+                b,
+                c,
+                d,
+            },
+        );
+    }
+    chunk.n_exprs += 1;
+    chunk.expr_end = chunk.expr_end.max(id + 1);
 }
 
 fn io_err(e: std::io::Error) -> String {
@@ -164,12 +246,21 @@ fn read_range(src: &dyn Source, buf: &mut Vec<u8>, off: u64, n: usize) -> Result
     Ok(got)
 }
 
-fn parse_chunk(src: &dyn Source, size: u64, start: u64, end: u64) -> Chunk {
+fn parse_chunk(
+    src: &dyn Source,
+    size: u64,
+    start: u64,
+    end: u64,
+    placer: Option<Placer<'_>>,
+) -> Chunk {
     let mut chunk = Chunk {
         recs: Vec::new(),
         ar: Arenas::default(),
         lines: 0,
         err: None,
+        n_exprs: 0,
+        expr_end: 0,
+        fallback: false,
     };
     let read_start = start.saturating_sub(1);
     let mut buf = Vec::new();
@@ -208,6 +299,9 @@ fn parse_chunk(src: &dyn Source, size: u64, start: u64, end: u64) -> Chunk {
         chunk.lines += 1;
         if !line.iter().all(|c| c.is_ascii_whitespace()) {
             match parse::parse_line(line, &mut chunk.ar) {
+                Ok(Rec::Expr { id, e }) if placer.is_some() => {
+                    place(placer.expect("checked"), id, e, &mut chunk);
+                }
                 Ok(r) => chunk.recs.push(r),
                 Err(e) => {
                     chunk.err = Some((chunk.lines - 1, format!("{} (at byte {})", e.msg, e.at)));
@@ -229,9 +323,183 @@ fn memchr(c: u8, s: &[u8], from: usize) -> Option<usize> {
 }
 
 fn read_source(src: &dyn Source, size: u64, threads: usize) -> Result<Export, ExportError> {
-    let threads = threads.max(1);
+    if let Some(e) = read_fast(src, size, threads) {
+        return Ok(e);
+    }
+    read_slow(src, size, threads)
+}
+
+fn chunking(size: u64, threads: usize) -> (u64, usize) {
     let chunk_size: u64 = (size / (threads as u64 * 16)).clamp(1 << 20, 16 << 20);
-    let n_chunks = size.div_ceil(chunk_size).max(1) as usize;
+    (chunk_size, size.div_ceil(chunk_size).max(1) as usize)
+}
+
+/// The fast path, for files whose expressions are numbered densely from 0 in file
+/// order with no duplicates (what lean4export writes): expressions are written in
+/// parallel straight into the store at their export ids while parsing, names and
+/// levels are interned in order, a parallel pass translates the names, levels and
+/// literals of the expressions, and the store computes hashes and its index in bulk.
+/// Returns `None` when the file is anything else (or malformed), for the slow path to
+/// read or report it.
+fn read_fast(src: &dyn Source, size: u64, threads: usize) -> Option<Export> {
+    let threads = threads.max(1);
+    let (chunk_size, n_chunks) = chunking(size, threads);
+    let store = Store::new();
+    let id_bound = (size / 4).min(u64::from(LOCAL_BIT) - 1) + 1;
+    let next = AtomicUsize::new(0);
+    let bail = AtomicBool::new(false);
+    let parsed: std::sync::Mutex<Vec<(usize, Chunk)>> =
+        std::sync::Mutex::new(Vec::with_capacity(n_chunks));
+    std::thread::scope(|s| {
+        for _ in 0..threads {
+            let (next, bail, parsed, store) = (&next, &bail, &parsed, &store);
+            s.spawn(move || {
+                loop {
+                    let k = next.fetch_add(1, Ordering::Relaxed);
+                    if k >= n_chunks || bail.load(Ordering::Relaxed) {
+                        break;
+                    }
+                    let start = k as u64 * chunk_size;
+                    let end = (start + chunk_size).min(size);
+                    let placer = Placer {
+                        store,
+                        chunk: k as u32,
+                        id_bound,
+                    };
+                    let c = parse_chunk(src, size, start, end, Some(placer));
+                    if c.fallback || c.err.is_some() {
+                        bail.store(true, Ordering::Relaxed);
+                    }
+                    parsed
+                        .lock()
+                        .unwrap_or_else(|p| p.into_inner())
+                        .push((k, c));
+                }
+            });
+        }
+    });
+    if bail.load(Ordering::Relaxed) {
+        return None;
+    }
+    let mut parsed = parsed.into_inner().unwrap_or_else(|p| p.into_inner());
+    parsed.sort_by_key(|(k, _)| *k);
+    let mut chunks: Vec<Chunk> = parsed.into_iter().map(|(_, c)| c).collect();
+    let n: u64 = chunks.iter().map(|c| c.n_exprs).sum();
+    let end = chunks.iter().map(|c| c.expr_end).max().unwrap_or(0);
+    if end != n || n >= u64::from(LOCAL_BIT) {
+        return None;
+    }
+    // Names, levels and declarations, in file order.
+    let mut load = Load::new(&store);
+    load.dense_exprs = Some(n as u32);
+    for c in chunks.iter_mut() {
+        let recs = std::mem::take(&mut c.recs);
+        for r in recs {
+            if load.record(r, &c.ar).is_err() {
+                return None;
+            }
+        }
+        load.line += c.lines;
+    }
+    // Translate the expressions' names, levels and literals.
+    let ok = AtomicBool::new(true);
+    let per = (n as u32).div_ceil(threads as u32).max(1);
+    std::thread::scope(|s| {
+        for t in 0..threads as u32 {
+            let (load, chunks, store, ok) = (&load, &chunks, &store, &ok);
+            s.spawn(move || {
+                let start = t * per;
+                let stop = (start + per).min(n as u32);
+                if start < stop && !fix_up(store, load, chunks, start, stop) {
+                    ok.store(false, Ordering::Relaxed);
+                }
+            });
+        }
+    });
+    if !ok.load(Ordering::Relaxed) {
+        return None;
+    }
+    if store.bulk_finish_exprs(n as u32, threads).is_err() {
+        return None;
+    }
+    let Load {
+        decls, meta, line, ..
+    } = load;
+    Some(Export {
+        store: store.freeze(),
+        meta,
+        decls,
+        lines: line,
+    })
+}
+
+/// Translates expressions `start..stop` from export ids and chunk-relative
+/// references to store ids. False if a reference is undefined.
+fn fix_up(store: &Store, load: &Load<'_>, chunks: &[Chunk], start: u32, stop: u32) -> bool {
+    let mut b = store.builder();
+    let mut lv: Vec<LevelId> = Vec::new();
+    for id in start..stop {
+        // SAFETY: bulk mode; this thread owns ids `start..stop` during the pass.
+        let mut r = unsafe { store.bulk_read_expr(id) };
+        let name = |x: u32| load.names.get(u64::from(x));
+        match r.kind {
+            ExprKind::Sort => match load.levels.get(u64::from(r.a)) {
+                Some(l) => r.a = l,
+                None => return false,
+            },
+            ExprKind::Const => {
+                let Some(nm) = name(r.a) else { return false };
+                let Some(c) = chunks.get(r.b as usize) else {
+                    return false;
+                };
+                lv.clear();
+                for &u in &c.ar.nums[r.c as usize..(r.c + r.d) as usize] {
+                    match load.levels.get(u) {
+                        Some(l) => lv.push(LevelId(l)),
+                        None => return false,
+                    }
+                }
+                r.a = nm;
+                r.b = b.intern_levels(&lv).0;
+                r.c = 0;
+                r.d = 0;
+            }
+            ExprKind::Lam | ExprKind::Pi | ExprKind::Let | ExprKind::Proj => match name(r.a) {
+                Some(nm) => r.a = nm,
+                None => return false,
+            },
+            ExprKind::NatLit if r.bits & 8 != 0 => {
+                let Some(c) = chunks.get(r.a as usize) else {
+                    return false;
+                };
+                let digits = &c.ar.text[r.b as usize..(r.b + r.c) as usize];
+                let Some(v) = BigUint::parse_bytes(digits.as_bytes(), 10) else {
+                    return false;
+                };
+                r.a = b.intern_big_nat(v).0;
+                r.b = 0;
+                r.c = 0;
+            }
+            ExprKind::StrLit => {
+                let Some(c) = chunks.get(r.a as usize) else {
+                    return false;
+                };
+                let s = &c.ar.text[r.b as usize..(r.b + r.c) as usize];
+                r.a = b.intern_str(s).0;
+                r.b = 0;
+                r.c = 0;
+            }
+            _ => {}
+        }
+        // SAFETY: as above.
+        unsafe { store.bulk_write_expr(id, r) };
+    }
+    true
+}
+
+fn read_slow(src: &dyn Source, size: u64, threads: usize) -> Result<Export, ExportError> {
+    let threads = threads.max(1);
+    let (chunk_size, n_chunks) = chunking(size, threads);
     let store = Store::new();
     let mut load = Load::new(&store);
     let next = AtomicUsize::new(0);
@@ -250,7 +518,7 @@ fn read_source(src: &dyn Source, size: u64, threads: usize) -> Result<Export, Ex
                     }
                     let start = k as u64 * chunk_size;
                     let end = (start + chunk_size).min(size);
-                    let c = parse_chunk(src, size, start, end);
+                    let c = parse_chunk(src, size, start, end, None);
                     if tx.send((k, c)).is_err() {
                         break;
                     }
@@ -347,6 +615,8 @@ struct Load<'s> {
     /// Lines consumed so far.
     line: u64,
     lvl_scratch: Vec<LevelId>,
+    /// Fast path: expressions are numbered densely, export id = store id, below this.
+    dense_exprs: Option<u32>,
 }
 
 impl<'s> Load<'s> {
@@ -364,6 +634,7 @@ impl<'s> Load<'s> {
             meta: None,
             line: 0,
             lvl_scratch: Vec::new(),
+            dense_exprs: None,
         }
     }
 
@@ -374,6 +645,7 @@ impl<'s> Load<'s> {
             ar,
             lines,
             err: chunk_err,
+            ..
         } = c;
         for (i, r) in recs.into_iter().enumerate() {
             // Line numbers are only exact up to blank lines; they serve error messages.
@@ -406,6 +678,13 @@ impl<'s> Load<'s> {
 
     #[inline]
     fn expr(&self, id: u64) -> Result<ExprId, String> {
+        if let Some(n) = self.dense_exprs {
+            return if id < u64::from(n) {
+                Ok(ExprId(id as u32))
+            } else {
+                Err(format!("reference to undefined expression {id}"))
+            };
+        }
         self.exprs
             .get(id)
             .map(ExprId)

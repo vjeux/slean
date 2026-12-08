@@ -335,10 +335,10 @@ impl Terms for Data {
 
 /// A shard of a concurrent hash index, on its own cache line.
 #[repr(align(64))]
-struct Shard(Mutex<HashTable<u32>>);
+pub(crate) struct Shard(Mutex<HashTable<u32>>);
 
 impl Shard {
-    fn lock(&self) -> MutexGuard<'_, HashTable<u32>> {
+    pub(crate) fn lock(&self) -> MutexGuard<'_, HashTable<u32>> {
         self.0.lock().unwrap_or_else(|e| e.into_inner())
     }
 }
@@ -358,7 +358,7 @@ fn new_shards() -> Box<[Shard]> {
 /// [`crate::Local`] overlays.
 pub struct Store {
     pub(crate) data: Data,
-    index: [Box<[Shard]>; KINDS],
+    pub(crate) index: [Box<[Shard]>; KINDS],
 }
 
 impl Default for Store {

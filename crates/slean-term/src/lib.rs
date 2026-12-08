@@ -38,6 +38,7 @@
 
 #![warn(missing_docs)]
 
+mod bulk;
 mod chunked;
 pub mod decl;
 pub mod hash;
@@ -49,6 +50,7 @@ mod node;
 mod store;
 mod terms;
 
+pub use bulk::RawExpr;
 pub use ids::*;
 pub use local::Local;
 pub use mapped::{Backing, TermCounts};

@@ -48,10 +48,14 @@ impl Checker<'_> {
                 self.check_constant_val(&a.cval)
             }
             ConstantInfo::Defn(d) => {
-                if d.safety == DefinitionSafety::Unsafe {
-                    self.begin_declaration(None, DefinitionSafety::Unsafe);
+                if d.safety != DefinitionSafety::Safe {
+                    // Lean adds unsafe and partial definitions with `add_mutual`: the
+                    // headers are checked, the whole block is added, then the values are
+                    // checked in the block's safety mode (a partial `_unsafe_rec` may call
+                    // itself).
+                    self.begin_declaration(None, d.safety);
                     self.check_constant_val(&d.cval)?;
-                    // Unsafe definitions may be recursive: the value sees the constant.
+
                     self.overlay.clear();
                     self.overlay
                         .insert(d.cval.name, std::rc::Rc::new(c.clone()));
