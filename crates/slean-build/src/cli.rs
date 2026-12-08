@@ -21,6 +21,7 @@ options:
   --dry-run         compute every module's trace and compare it with its `.trace` file,
                     without building or writing anything
   -v, --verbose     print every module's depHash
+  --hash-file <file>...  print Lake's content hash of each file, as in its `.hash` files
   -h, --help        this message";
 
 fn default_jobs() -> usize {
@@ -56,6 +57,17 @@ pub fn main(args: &[String]) -> i32 {
                 None => return usage_error("-j expects a number"),
             },
             "-H" | "--rehash" => opts.rehash = true,
+            "--hash-file" => {
+                // Lake's content hash of a file, as in its `.hash` files (for comparing
+                // artifacts with another build's).
+                for f in it.by_ref() {
+                    match std::fs::read(f) {
+                        Ok(b) => println!("{} {f}", crate::lake::hash::Hash::of_bytes(&b)),
+                        Err(e) => return fail(&format!("{f}: {e}")),
+                    }
+                }
+                return 0;
+            }
             "--no-build" => opts.no_build = true,
             "--dry-run" => opts.dry_run = true,
             "-v" | "--verbose" => opts.verbose = true,
