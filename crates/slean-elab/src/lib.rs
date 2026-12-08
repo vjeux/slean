@@ -8,6 +8,7 @@
 
 pub mod error_utils;
 pub mod error_utils_safe;
+pub mod info_tree_main;
 pub mod legacy;
 pub mod rec_app_syntax;
 

@@ -11,6 +11,7 @@ lean-abi = { path = "../lean-abi" }
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
 lean-calls = { path = "../lean-calls" }
+lean-glue = { path = "../lean-glue" }
 slean-leanobj = { path = "../slean-leanobj" }
 slean-rt = { path = "../slean-rt" }
 
