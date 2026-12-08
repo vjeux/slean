@@ -1,0 +1,680 @@
+//! Edit replay (the incremental build track's B2 gate): random sequences of source edits on a
+//! Lake project, each followed by an incremental build and a clean build of the same sources in
+//! the same directory, whose outputs must be identical: every file of `.lake/build` byte for
+//! byte (`.olean` parts, `.ilean`, `.ir`, C, hashes; not Lake's `.trace` and `.log.json`
+//! files, which record times) and the build's messages (without Lake's progress lines and
+//! build times). The slean side builds with `slean build`, the reference side with Lake, whose
+//! own incremental builds are the positive control.
+//!
+//! Edits: add a declaration, edit its proof, edit its statement, delete it, use it from an
+//! importing module, insert blank lines (every later position moves), add an `open`, add an
+//! instance, reverse the imports of a file, rename a module (and its imports everywhere).
+
+use crate::corpus::{Ctx, Item, ItemResult, Mode, Status};
+use crate::fetch;
+use crate::process::{self, Exit, Spec, Usage};
+use crate::slean;
+use crate::toolchain;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+#[derive(Clone, Debug)]
+pub struct EditsTask {
+    /// The Lake project (its sources are copied; `.lake` is not).
+    pub project: PathBuf,
+    /// The Lean library directory of the modules edited, relative to the project, and its
+    /// module prefix (`LakeParallel` for `LakeParallel/A3.lean` = `LakeParallel.A3`).
+    pub library: String,
+    pub kind: EditsKind,
+    pub timeout: Duration,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum EditsKind {
+    /// `steps` random edits from `seed`, each followed by an incremental and a clean build.
+    Replay { seed: u64, steps: usize },
+    /// Two clean builds, with one thread and with the default number, compared.
+    Determinism,
+}
+
+/// A small deterministic generator (xorshift64*), so that a sequence is reproduced exactly from
+/// its seed.
+struct Rng(u64);
+
+impl Rng {
+    fn new(seed: u64) -> Rng {
+        Rng(seed.wrapping_mul(0x9E3779B97F4A7C15) | 1)
+    }
+
+    fn next(&mut self) -> u64 {
+        let mut x = self.0;
+        x ^= x >> 12;
+        x ^= x << 25;
+        x ^= x >> 27;
+        self.0 = x;
+        x.wrapping_mul(0x2545F4914F6CDD1D)
+    }
+
+    fn below(&mut self, n: usize) -> usize {
+        (self.next() % n.max(1) as u64) as usize
+    }
+}
+
+/// The edit sequence's own declarations, to edit and delete them later.
+#[derive(Default)]
+struct State {
+    /// Added theorems: name → module.
+    added: BTreeMap<String, String>,
+    counter: usize,
+}
+
+/// The modules of the library: module name → file (relative to the project).
+fn modules(dir: &Path, library: &str) -> Result<BTreeMap<String, PathBuf>, String> {
+    let mut files = vec![];
+    fetch::files_under(dir, Path::new(library), &[".lake"], &mut files)?;
+    let mut out = BTreeMap::new();
+    for f in files {
+        if f.extension().is_some_and(|e| e == "lean") {
+            let m = f.with_extension("").to_string_lossy().replace('/', ".");
+            out.insert(m, f);
+        }
+    }
+    Ok(out)
+}
+
+fn imports_of(text: &str) -> Vec<String> {
+    text.lines()
+        .filter_map(|l| l.trim().strip_prefix("import "))
+        .map(|m| m.trim().to_string())
+        .collect()
+}
+
+/// The index of the first line after the header (imports, `module`, `prelude`).
+fn after_header(lines: &[&str]) -> usize {
+    let mut k = 0;
+    for (i, l) in lines.iter().enumerate() {
+        let t = l.trim();
+        if t.starts_with("import ")
+            || t.starts_with("public import ")
+            || t == "module"
+            || t == "prelude"
+        {
+            k = i + 1;
+        }
+    }
+    k
+}
+
+/// Applies one random edit to the project in `dir` and describes it.
+fn edit(dir: &Path, library: &str, rng: &mut Rng, st: &mut State) -> Result<String, String> {
+    let mods = modules(dir, library)?;
+    let names: Vec<&String> = mods.keys().collect();
+    if names.is_empty() {
+        return Err(format!("no modules under {library}/"));
+    }
+    let read = |m: &str| -> Result<String, String> {
+        let p = dir.join(&mods[m]);
+        std::fs::read_to_string(&p).map_err(|e| format!("{}: {e}", p.display()))
+    };
+    let write = |m: &str, text: &str| -> Result<(), String> {
+        let p = dir.join(&mods[m]);
+        std::fs::write(&p, text).map_err(|e| format!("{}: {e}", p.display()))
+    };
+    // Kinds that need an added declaration fall back to adding one.
+    let kind = rng.below(11);
+    let has_added = !st.added.is_empty();
+    match (kind, has_added) {
+        (1, true) | (2, true) | (3, true) | (4, true) => {
+            let keys: Vec<String> = st.added.keys().cloned().collect();
+            let name = keys[rng.below(keys.len())].clone();
+            let module = st.added[&name].clone();
+            let text = read(&module)?;
+            let line = text
+                .lines()
+                .find(|l| l.starts_with(&format!("theorem {name} ")))
+                .ok_or_else(|| format!("{name} vanished from {module}"))?
+                .to_string();
+            match kind {
+                1 => {
+                    let new = if line.contains(":= trivial") {
+                        line.replace(":= trivial", ":= True.intro")
+                    } else {
+                        line.replace(":= True.intro", ":= trivial")
+                    };
+                    write(&module, &text.replace(&line, &new))?;
+                    Ok(format!("edit the proof of {name} in {module}"))
+                }
+                2 => {
+                    let new = format!("theorem {name} : True ∧ True := ⟨trivial, trivial⟩");
+                    write(&module, &text.replace(&line, &new))?;
+                    Ok(format!("edit the statement of {name} in {module}"))
+                }
+                3 => {
+                    write(&module, &text.replace(&format!("{line}\n"), ""))?;
+                    st.added.remove(&name);
+                    Ok(format!("delete {name} from {module}"))
+                }
+                _ => {
+                    // Use it from a module that imports its module (directly).
+                    let users: Vec<&String> = names
+                        .iter()
+                        .copied()
+                        .filter(|m| read(m).is_ok_and(|t| imports_of(&t).contains(&module)))
+                        .collect();
+                    if users.is_empty() {
+                        return Ok(format!(
+                            "(no module imports {module}; nothing to use {name} from)"
+                        ));
+                    }
+                    let user = users[rng.below(users.len())].clone();
+                    st.counter += 1;
+                    let use_name = format!("slean_use_{}", st.counter);
+                    let mut t = read(&user)?;
+                    if !t.ends_with('\n') {
+                        t.push('\n');
+                    }
+                    // Reads the theorem whatever its statement became; breaks when it is deleted.
+                    t.push_str(&format!(
+                        "theorem {use_name} : True := by\n  have := @{name}\n  trivial\n"
+                    ));
+                    write(&user, &t)?;
+                    Ok(format!("use {name} from {user} ({use_name})"))
+                }
+            }
+        }
+        (5, _) => {
+            let m = names[rng.below(names.len())].clone();
+            let text = read(&m)?;
+            let lines: Vec<&str> = text.lines().collect();
+            let k = after_header(&lines);
+            let mut out: Vec<String> = lines.iter().map(|s| s.to_string()).collect();
+            for _ in 0..3 {
+                out.insert(k, String::new());
+            }
+            write(&m, &(out.join("\n") + "\n"))?;
+            Ok(format!("insert 3 blank lines after the header of {m}"))
+        }
+        (6, _) => {
+            let m = names[rng.below(names.len())].clone();
+            let text = read(&m)?;
+            let lines: Vec<&str> = text.lines().collect();
+            let k = after_header(&lines);
+            let mut out: Vec<String> = lines.iter().map(|s| s.to_string()).collect();
+            out.insert(k, "open Nat".to_string());
+            write(&m, &(out.join("\n") + "\n"))?;
+            Ok(format!("add `open Nat` to {m}"))
+        }
+        (7, _) => {
+            let m = names[rng.below(names.len())].clone();
+            st.counter += 1;
+            let mut t = read(&m)?;
+            if !t.ends_with('\n') {
+                t.push('\n');
+            }
+            t.push_str(&format!(
+                "instance slean_inst_{} : Inhabited Nat := ⟨{}⟩\n",
+                st.counter, st.counter
+            ));
+            write(&m, &t)?;
+            Ok(format!("add an Inhabited Nat instance to {m}"))
+        }
+        (8, _) => {
+            let with_imports: Vec<&String> = names
+                .iter()
+                .copied()
+                .filter(|m| read(m).is_ok_and(|t| imports_of(&t).len() >= 2))
+                .collect();
+            if with_imports.is_empty() {
+                return Ok("(no module has two imports to reorder)".into());
+            }
+            let m = with_imports[rng.below(with_imports.len())].clone();
+            let text = read(&m)?;
+            let lines: Vec<&str> = text.lines().collect();
+            let idx: Vec<usize> = (0..lines.len())
+                .filter(|&i| lines[i].trim().starts_with("import "))
+                .collect();
+            let mut out: Vec<String> = lines.iter().map(|s| s.to_string()).collect();
+            let rev: Vec<String> = idx.iter().rev().map(|&i| lines[i].to_string()).collect();
+            for (j, &i) in idx.iter().enumerate() {
+                out[i] = rev[j].clone();
+            }
+            write(&m, &(out.join("\n") + "\n"))?;
+            Ok(format!("reverse the imports of {m}"))
+        }
+        (9, _) => {
+            // Rename a module that is not the library's root, and every import of it.
+            let candidates: Vec<&String> = names
+                .iter()
+                .copied()
+                .filter(|m| m.as_str() != library && m.contains('.'))
+                .collect();
+            if candidates.is_empty() {
+                return Ok("(no module to rename)".into());
+            }
+            let old = candidates[rng.below(candidates.len())].clone();
+            st.counter += 1;
+            let new = format!("{old}R{}", st.counter);
+            let old_path = dir.join(&mods[&old]);
+            let new_path =
+                old_path.with_file_name(format!("{}.lean", new.rsplit('.').next().unwrap()));
+            std::fs::rename(&old_path, &new_path).map_err(|e| e.to_string())?;
+            for f in modules(dir, library)?.into_values() {
+                let p = dir.join(&f);
+                let t = std::fs::read_to_string(&p).map_err(|e| e.to_string())?;
+                let lines: Vec<String> = t
+                    .lines()
+                    .map(|l| {
+                        if l.trim() == format!("import {old}") {
+                            l.replace(&old, &new)
+                        } else {
+                            l.to_string()
+                        }
+                    })
+                    .collect();
+                let nt = lines.join("\n") + if t.ends_with('\n') { "\n" } else { "" };
+                if nt != t {
+                    std::fs::write(&p, nt).map_err(|e| e.to_string())?;
+                }
+            }
+            for v in st.added.values_mut() {
+                if *v == old {
+                    *v = new.clone();
+                }
+            }
+            Ok(format!("rename {old} to {new}"))
+        }
+        (10, _) => {
+            // The shift test: a blank line and a command with no effect before every
+            // declaration of a module, so that every position moves by a different amount.
+            let m = names[rng.below(names.len())].clone();
+            let text = read(&m)?;
+            let starts = [
+                "theorem ",
+                "def ",
+                "lemma ",
+                "instance ",
+                "example ",
+                "abbrev ",
+                "structure ",
+                "inductive ",
+                "class ",
+            ];
+            let mut out = String::new();
+            let mut n = 0;
+            for l in text.lines() {
+                if starts.iter().any(|s| l.starts_with(s)) {
+                    out.push_str("\nsection\nend\n");
+                    n += 1;
+                }
+                out.push_str(l);
+                out.push('\n');
+            }
+            write(&m, &out)?;
+            Ok(format!("shift the {n} declarations of {m}"))
+        }
+        _ => {
+            let m = names[rng.below(names.len())].clone();
+            st.counter += 1;
+            let name = format!("slean_edit_{}", st.counter);
+            let mut t = read(&m)?;
+            if !t.ends_with('\n') {
+                t.push('\n');
+            }
+            t.push_str(&format!("theorem {name} : True := trivial\n"));
+            write(&m, &t)?;
+            st.added.insert(name.clone(), m.clone());
+            Ok(format!("add {name} to {m}"))
+        }
+    }
+}
+
+/// Whether a line is `slean build`'s closing summary (`42 modules: 38 up to date, 4 built, 0
+/// failed (13.193 s, …)`), which reports times and counts of work done, not messages.
+fn slean_build_summary(l: &str) -> bool {
+    let Some((n, rest)) = l.split_once(" modules: ") else {
+        return false;
+    };
+    n.chars().all(|c| c.is_ascii_digit())
+        && rest.contains(" up to date, ")
+        && rest.contains(" built, ")
+        && rest.contains(" failed (")
+}
+
+/// The messages of a build log: Lake's progress lines, `slean build`'s summary and build times
+/// dropped, sorted.
+pub fn build_messages(log: &str) -> Vec<String> {
+    let mut out: Vec<String> = log
+        .lines()
+        .map(|l| l.trim_end())
+        .filter(|l| {
+            !(l.starts_with('✔')
+                || l.starts_with('⚠')
+                || l.starts_with('✖')
+                || l.starts_with('⣿')
+                || l.starts_with("Build completed")
+                || l.starts_with("Some required targets logged failures")
+                || slean_build_summary(l)
+                || l.trim().is_empty())
+        })
+        .map(|l| l.to_string())
+        .collect();
+    out.sort();
+    out
+}
+
+/// The files of a build directory that must be equal, with their contents' hashes.
+fn artifacts(dir: &Path) -> Result<BTreeMap<PathBuf, crate::hash::H>, String> {
+    let mut files = vec![];
+    if dir.is_dir() {
+        fetch::files_under(dir, Path::new(""), &[], &mut files)?;
+    }
+    let mut out = BTreeMap::new();
+    for f in files {
+        let name = f.to_string_lossy();
+        if name.ends_with(".trace") || name.ends_with(".log.json") {
+            continue;
+        }
+        out.insert(f.clone(), crate::hash::file(&dir.join(&f))?);
+    }
+    Ok(out)
+}
+
+/// What differs between an incremental and a clean build. Files only in the incremental build
+/// are left over from earlier builds (outputs of a module since renamed, or of a module that
+/// no longer builds): Lake does not delete them either, so they are counted, not compared.
+fn differences(
+    inc: &BTreeMap<PathBuf, crate::hash::H>,
+    clean: &BTreeMap<PathBuf, crate::hash::H>,
+) -> (Vec<String>, usize) {
+    let mut out = vec![];
+    let mut stale = 0;
+    for (k, a) in inc {
+        match clean.get(k) {
+            Some(b) if a == b => {}
+            Some(_) => out.push(format!("{} differs", k.display())),
+            None => stale += 1,
+        }
+    }
+    for k in clean.keys() {
+        if !inc.contains_key(k) {
+            out.push(format!("{} only in the clean build", k.display()));
+        }
+    }
+    (out, stale)
+}
+
+struct Outcome {
+    ok: bool,
+    detail: String,
+    declined: Option<String>,
+    usage: Usage,
+}
+
+/// Compares two builds of the same sources in the same directory: their exit codes, messages
+/// and `.lake/build` contents (`left_dir` holds the first build's moved build directory).
+fn compare_builds(
+    names: (&str, &str),
+    left: (Exit, &str, &Path),
+    right: (Exit, &str, &Path),
+) -> Result<(Vec<String>, usize), String> {
+    let mut problems = vec![];
+    if left.0 != right.0 {
+        problems.push(format!(
+            "the {} build ends with {}, the {} build with {}",
+            names.0, left.0, names.1, right.0
+        ));
+    }
+    let (ml, mr) = (build_messages(left.1), build_messages(right.1));
+    if ml != mr {
+        problems.push(format!(
+            "messages differ (- {}, + {}):\n{}",
+            names.0,
+            names.1,
+            crate::normalize::line_diff(&ml.join("\n"), &mr.join("\n"), 30)
+        ));
+    }
+    let (diffs, stale) = differences(&artifacts(left.2)?, &artifacts(right.2)?);
+    if !diffs.is_empty() {
+        let mut d = diffs;
+        if d.len() > 15 {
+            let n = d.len() - 15;
+            d.truncate(15);
+            d.push(format!("… and {n} more"));
+        }
+        problems.push(format!("build outputs differ: {}", d.join("; ")));
+    }
+    Ok((problems, stale))
+}
+
+fn run_sequence(
+    ctx: &Ctx,
+    item: &Item,
+    t: &EditsTask,
+    slean_side: bool,
+) -> Result<Outcome, String> {
+    let side = if slean_side { "slean" } else { "reference" };
+    let safe: String = item
+        .id
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+        .collect();
+    let dir = ctx.work.join("edits").join(side).join(safe);
+    fetch::remove_tree(&dir)?;
+    fetch::copy_tree(&t.project, &dir, &[".lake"])?;
+    let logs = ctx
+        .logs
+        .join("edits")
+        .join(side)
+        .join(item.id.replace('/', "_"));
+    std::fs::create_dir_all(&logs).map_err(|e| e.to_string())?;
+    // A project without a manifest gets one first (Lake writes it, with two info messages, on
+    // the first build of a fresh copy: workspace setup, not build output).
+    if !dir.join("lake-manifest.json").exists() {
+        process::run_checked(
+            &ctx.reference
+                .spec("lake", &dir)
+                .arg("update")
+                .timeout(Duration::from_secs(600)),
+            &logs.join("lake-update.log"),
+            "lake update (writing the manifest)",
+        )?;
+    }
+    // `threads`: one thread for every Lean process (and for Lake's own jobs), or the default.
+    let build_spec = |one_thread: bool| -> Spec {
+        let spec = match (&ctx.slean, slean_side) {
+            (Some(sl), true) => {
+                let s = toolchain::clean_env(Spec::new(&sl.bin, &dir))
+                    .arg("build")
+                    .env("PATH", ctx.reference.path_var());
+                if one_thread { s.arg("-j").arg("1") } else { s }
+            }
+            _ => ctx.reference.spec("lake", &dir).arg("build"),
+        };
+        let spec = if one_thread {
+            spec.env("LEAN_NUM_THREADS", "1")
+        } else {
+            spec
+        };
+        spec.timeout(t.timeout)
+    };
+    let mut total = Usage {
+        wall_s: 0.0,
+        user_s: 0.0,
+        sys_s: 0.0,
+        max_rss_kb: 0,
+        major_faults: 0,
+        instructions: None,
+    };
+    let mut build = |name: &str, one_thread: bool| -> Result<(Exit, String), String> {
+        let log = logs.join(format!("{name}.log"));
+        let o = process::run(&build_spec(one_thread), &log)?;
+        total.wall_s += o.usage.wall_s;
+        total.user_s += o.usage.user_s;
+        total.sys_s += o.usage.sys_s;
+        total.max_rss_kb = total.max_rss_kb.max(o.usage.max_rss_kb);
+        let text = String::from_utf8_lossy(&std::fs::read(&log).unwrap_or_default()).to_string();
+        Ok((o.exit, text))
+    };
+    let build_dir = dir.join(".lake").join("build");
+    let aside = dir.join(".lake").join("build-first");
+    let fail = |detail: String, total: Usage| Outcome {
+        ok: false,
+        detail,
+        declined: None,
+        usage: total,
+    };
+    let (exit0, log0) = build("0-initial", matches!(t.kind, EditsKind::Determinism))?;
+    if let Some(reason) = crate::corpus::decline_marker(&log0) {
+        return Ok(Outcome {
+            ok: false,
+            detail: String::new(),
+            declined: Some(reason),
+            usage: total,
+        });
+    }
+    if exit0 == Exit::Timeout {
+        return Ok(fail("the first build timed out".into(), total));
+    }
+    let (seed, steps) = match t.kind {
+        EditsKind::Determinism => {
+            fetch::remove_tree(&aside)?;
+            if build_dir.exists() {
+                std::fs::rename(&build_dir, &aside).map_err(|e| e.to_string())?;
+            }
+            let (exit1, log1) = build("1-default-threads", false)?;
+            let (problems, _) = compare_builds(
+                ("one-thread", "default-threads"),
+                (exit0, &log0, &aside),
+                (exit1, &log1, &build_dir),
+            )?;
+            return Ok(if problems.is_empty() {
+                Outcome {
+                    ok: true,
+                    detail: "two clean builds (one thread, default threads) are identical".into(),
+                    declined: None,
+                    usage: total,
+                }
+            } else {
+                fail(slean::truncate(&problems.join("\n"), 3000), total)
+            });
+        }
+        EditsKind::Replay { seed, steps } => (seed, steps),
+    };
+    let mut rng = Rng::new(seed);
+    let mut st = State::default();
+    let mut done: Vec<String> = vec![];
+    // The most files left over from earlier builds seen after any step.
+    let mut stale_total = 0;
+    for step in 1..=steps {
+        let what = edit(&dir, &t.library, &mut rng, &mut st)?;
+        done.push(what);
+        let (inc_exit, inc_log) = build(&format!("{step}-incremental"), false)?;
+        fetch::remove_tree(&aside)?;
+        if build_dir.exists() {
+            std::fs::rename(&build_dir, &aside).map_err(|e| e.to_string())?;
+        }
+        let (clean_exit, clean_log) = build(&format!("{step}-clean"), false)?;
+        let (problems, stale) = compare_builds(
+            ("incremental", "clean"),
+            (inc_exit, &inc_log, &aside),
+            (clean_exit, &clean_log, &build_dir),
+        )?;
+        stale_total = stale_total.max(stale);
+        // Continue from the incremental build's state.
+        fetch::remove_tree(&build_dir)?;
+        if aside.exists() {
+            std::fs::rename(&aside, &build_dir).map_err(|e| e.to_string())?;
+        }
+        if !problems.is_empty() {
+            return Ok(fail(
+                format!(
+                    "after step {step} of: {}\n{}",
+                    done.iter()
+                        .enumerate()
+                        .map(|(i, d)| format!("{}. {d}", i + 1))
+                        .collect::<Vec<_>>()
+                        .join("; "),
+                    slean::truncate(&problems.join("\n"), 3000)
+                ),
+                total,
+            ));
+        }
+    }
+    Ok(Outcome {
+        ok: true,
+        detail: format!(
+            "{steps} steps: {}{}",
+            done.join("; "),
+            if stale_total > 0 {
+                format!(" (up to {stale_total} files left over from earlier builds, not compared)")
+            } else {
+                String::new()
+            }
+        ),
+        declined: None,
+        usage: total,
+    })
+}
+
+/// Runs the sequence with Lake (the positive control) and with `slean build`.
+pub fn check(ctx: &Ctx, item: &Item, t: &EditsTask) -> Result<ItemResult, String> {
+    let r = run_sequence(ctx, item, t, false)?;
+    let mut res = ItemResult {
+        id: item.id.clone(),
+        mode: Mode::Edits,
+        status: Status::NotRun,
+        detail: String::new(),
+        decline_reason: None,
+        reference_ok: Some(r.ok),
+        reference_detail: if r.ok {
+            String::new()
+        } else {
+            r.detail.clone()
+        },
+        reference_verdict: None,
+        reference_usage: Some(r.usage),
+        slean_usage: None,
+    };
+    if ctx.slean.is_none() {
+        return Ok(res);
+    }
+    let s = run_sequence(ctx, item, t, true)?;
+    res.slean_usage = Some(s.usage);
+    res.status = if let Some(reason) = s.declined {
+        res.decline_reason = Some(reason);
+        Status::Declined
+    } else if s.ok {
+        Status::Pass
+    } else {
+        res.detail = s.detail;
+        Status::Fail
+    };
+    Ok(res)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn messages_ignore_progress_and_order() {
+        let a = "✔ [1/2] Built A (1.0s)\nwarning: ./A.lean:1:0: x\n⚠ [2/2] Replayed B\nwarning: ./B.lean:2:0: y\nBuild completed successfully (2 jobs).\n";
+        let b = "warning: ./B.lean:2:0: y\n✔ [2/2] Built B (3.1s)\nwarning: ./A.lean:1:0: x\nBuild completed successfully (2 jobs).\n";
+        assert_eq!(build_messages(a), build_messages(b));
+        let c = "warning: ./A.lean:1:0: x\nwarning: ./B.lean:2:0: y\n42 modules: 38 up to date, 4 built, 0 failed (13.193 s, 0.082 s loading the workspace)\n";
+        assert_eq!(build_messages(a), build_messages(c));
+        assert!(!slean_build_summary(
+            "x modules: 1 up to date, 2 built, 0 failed (1 s)"
+        ));
+    }
+
+    #[test]
+    fn sequences_are_reproducible() {
+        let (mut a, mut b) = (Rng::new(7), Rng::new(7));
+        for _ in 0..10 {
+            assert_eq!(a.next(), b.next());
+        }
+        assert_ne!(Rng::new(7).next(), Rng::new(8).next());
+    }
+}

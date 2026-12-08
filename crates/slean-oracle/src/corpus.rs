@@ -32,6 +32,9 @@ pub enum Mode {
     /// Declarations of the `.olean` files slean writes (slean as `lean`, then the reference's
     /// `leanexport`), compared with those of the reference's.
     Oleans,
+    /// Incremental builds after edits against clean builds (`slean build`; Lake on the
+    /// reference side).
+    Edits,
 }
 
 impl Mode {
@@ -41,6 +44,7 @@ impl Mode {
             Mode::Elab => "elab",
             Mode::Decls => "decls",
             Mode::Oleans => "oleans",
+            Mode::Edits => "edits",
         }
     }
 
@@ -50,8 +54,11 @@ impl Mode {
             "elab" => Mode::Elab,
             "decls" => Mode::Decls,
             "oleans" => Mode::Oleans,
+            "edits" => Mode::Edits,
             _ => {
-                return Err(format!("unknown mode {s:?} (kernel, elab, decls, oleans)"));
+                return Err(format!(
+                    "unknown mode {s:?} (kernel, elab, decls, oleans, edits)"
+                ));
             }
         })
     }
@@ -115,6 +122,7 @@ pub enum Task {
     Decls(DeclsTask),
     Cmd(CmdTask),
     Oleans(OleansTask),
+    Edits(crate::edits::EditsTask),
 }
 
 /// Builds a program with the toolchain whose `bin` directory is given (`.olean` files written
@@ -210,6 +218,7 @@ impl Item {
             Task::Script(_) | Task::Cmd(_) => Mode::Elab,
             Task::Decls(_) => Mode::Decls,
             Task::Oleans(_) => Mode::Oleans,
+            Task::Edits(_) => Mode::Edits,
         }
     }
 }
@@ -1529,6 +1538,7 @@ pub fn check(ctx: &Ctx, item: &Item, sides: Option<&ScriptSides>) -> ItemResult 
         Task::Decls(t) => check_decls(ctx, item, t),
         Task::Cmd(t) => check_cmd(ctx, item, t),
         Task::Oleans(t) => check_oleans(ctx, item, t),
+        Task::Edits(t) => crate::edits::check(ctx, item, t),
     };
     r.unwrap_or_else(|e| ItemResult {
         id: item.id.clone(),

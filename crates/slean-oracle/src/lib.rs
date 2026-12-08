@@ -14,6 +14,7 @@
 pub mod cache;
 pub mod corpora;
 pub mod corpus;
+pub mod edits;
 pub mod export;
 pub mod fetch;
 pub mod hash;

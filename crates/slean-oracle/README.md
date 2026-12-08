@@ -4,7 +4,7 @@ Every compatibility claim in slean is checked against the reference Lean, the of
 Lean v4.36.0 release, with one command:
 
 ```
-cargo xtask oracle <corpus> [--mode kernel|elab|decls] [--filter S] [--slean BIN]
+cargo xtask oracle <corpus> [--mode kernel|elab|decls|oleans|edits] [--filter S] [--slean BIN]
 ```
 
 It runs the reference and slean on every item of the corpus, on all cores, and prints a table
@@ -17,8 +17,13 @@ any.
 Results are cached under the hash of everything they depend on (the reference toolchain or the
 slean binary, and every input file), so a second run only checks what changed. The work
 directory (sources, exports, caches, logs) is `$SLEAN_ORACLE_DIR`, or `~/.cache/slean-oracle`.
-Commands that download (git, Mathlib's cache) need the proxy variables on the command line on
-machines behind a proxy.
+Commands that download (git, Mathlib's cache, a curl built from source when the machine's is
+too old for Lake's tests) need the proxy variables on the command line on machines behind a
+proxy.
+
+`cargo xtask oracle diff <a.ndjson> <b.ndjson>` compares any two exports declaration by
+declaration and exits 1 if they differ. `cargo xtask perf` measures speed on the same items
+(see [`src/perf.rs`](src/perf.rs) and the results in [`perf/`](../../perf)).
 
 ## Corpora
 
@@ -26,25 +31,40 @@ machines behind a proxy.
 
 | Corpus | Items | Modes |
 |---|---|---|
-| `lean-tests` | Lean v4.36.0's own test suite (`tests/`, `doc/examples`), run by its own scripts: elab, elab_fail, elab_bench, compile, compile_bench, docparse, server, server_interactive, misc, misc_dir, pkg, and Lake's tests | elab |
-| `arena` | the Lean Kernel Arena's tests, exports built like the arena's `lka.py` does; `--full` adds the real-world projects (Mathlib, cslib, …) | kernel |
+| `lean-tests` | Lean v4.36.0's own test suite (`tests/`, `doc/examples`), run by its own scripts: elab, elab_fail, elab_bench, compile, compile_bench, docparse, server, server_interactive, misc, misc_dir, pkg, and Lake's tests. The reference passes all 4565. | elab |
+| `arena` | the Lean Kernel Arena's tests, exports built like the arena's `lka.py` does; `--full` adds the real-world projects (Mathlib, cslib, …). The reference's verdicts equal those of the arena's own `official` checker on all 272 default tests. | kernel |
 | `lean-core` | the toolchain's own library (Init, Std, Lean, Lake, …) exported with `leanexport` | kernel, decls |
-| `lean-bench` | the programs of [lean-bench](https://github.com/vjeux/lean-bench) | elab, kernel, decls |
+| `lean-bench` | the programs of [lean-bench](https://github.com/vjeux/lean-bench), with its Mathlib v4.36.0 project | elab, kernel, decls, oleans |
+| `mathlib` | Mathlib v4.36.0 from its cache: the export of the whole library | kernel, decls |
+| `edits` | edit replay on Lake projects (lean-bench's 42-module `LakeParallel`) | edits |
 
 ## Modes
 
 - **kernel**: `slean check <export.ndjson>` must give the expected verdict (exit code 0
   accepts, 1 rejects, 2 declines). The reference kernel (`leanchecker --from-export`) runs too,
-  unless `--no-reference-kernel`.
+  unless `--no-reference-kernel`; its verdicts are reported in the arena's terms.
 - **elab**: the program under test is run by both sides and must behave the same. For Lean's
-  test suite, slean runs as `lean`: a toolchain directory whose `bin/lean` is the slean binary
-  (the rest links to the reference toolchain) is placed first on `PATH`, and the test passes
-  when Lean's own script accepts slean's output. When the reference itself fails a test in this
-  environment (network, the release's directory layout), slean passes when it fails the same
+  test suite, slean runs as `lean`: a toolchain directory whose `bin/` holds the slean binary
+  as `lean` (and hard links to the reference's other programs, `lib/` linked to the
+  reference's) is placed first on `PATH`, and the test passes when Lean's own script accepts
+  slean's output. Where the reference fails a test, slean passes only by failing it the same
   way.
 - **decls**: `slean export <modules> [-- <constants>]` (like the toolchain's `leanexport`,
   modules found through `LEAN_PATH`) must produce the same declarations as the reference
   export, compared declaration by declaration through structural hashes.
+- **oleans**: the program is compiled by slean (as `lean`, or `lake build` with slean as
+  `lean`), the constants of the `.olean` files it wrote are exported with the reference's
+  `leanexport`, and the declarations must equal those of the reference's own build. With the
+  reference `lean` passed as `--slean`, every item passes (the positive control).
+- **edits**: random sequences of edits (add, edit, use and delete a declaration; edit its
+  statement; insert blank lines; shift every declaration of a module; add an `open` or an
+  instance; reverse a file's imports; rename a module), each followed by an incremental build
+  and a clean build in the same directory: exit codes, messages and every file of
+  `.lake/build` (except Lake's `.trace` and `.log.json` files) must be equal. Also two clean
+  builds with one thread and with the default number. slean builds with `slean build`, the
+  reference side with Lake (whose results are the positive control). Files left in
+  `.lake/build` by earlier builds (a renamed module's outputs) are counted, not compared: Lake
+  leaves them too.
 
 ## What slean must do for the oracle
 

@@ -1,6 +1,7 @@
 //! The corpora the oracle knows.
 
 pub mod arena;
+pub mod edits;
 pub mod lean_bench;
 pub mod lean_core;
 pub mod lean_tests;
@@ -56,6 +57,7 @@ pub trait Corpus {
 pub fn all() -> Vec<Box<dyn Corpus>> {
     vec![
         Box::new(arena::Arena),
+        Box::new(edits::Edits),
         Box::new(lean_bench::LeanBench),
         Box::new(lean_core::LeanCore),
         Box::new(lean_tests::LeanTests),
