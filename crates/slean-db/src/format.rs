@@ -72,6 +72,14 @@ pub mod sec {
     pub const FP_CONSTS: u32 = 43;
     /// `u32`: the fingerprint serialization version (`fp::FP_VERSION`).
     pub const FP_META: u32 = 44;
+    /// Extension names (`NameId`, `u32`), in order of first appearance.
+    pub const EXT_NAMES: u32 = 45;
+    /// Per module: first [`super::ExtArrayRec`] and count (`u32` pairs).
+    pub const EXT_MODS: u32 = 46;
+    /// [`super::ExtArrayRec`] per module and extension with entries (the module's private part).
+    pub const EXT_ARRAYS: u32 = 47;
+    /// Fingerprint of every entry (`u128`), array by array.
+    pub const EXT_FPS: u32 = 48;
 }
 
 /// A module.
@@ -353,3 +361,18 @@ pub struct SimpRec {
 
 const _: () = assert!(std::mem::size_of::<SimpSetRec>() == 32);
 const _: () = assert!(std::mem::size_of::<SimpRec>() == 48);
+
+/// One module's entries of one extension: their fingerprints are
+/// `EXT_FPS[first..first + count]`; `hash` is `fp::ext_entries_fp` of them.
+#[derive(Clone, Copy, Debug, Default)]
+#[repr(C)]
+pub struct ExtArrayRec {
+    pub module: u32,
+    /// Index into `EXT_NAMES`.
+    pub ext: u32,
+    pub first: u32,
+    pub count: u32,
+    pub hash: u128,
+}
+
+const _: () = assert!(std::mem::size_of::<ExtArrayRec>() == 32);

@@ -29,6 +29,7 @@ pub struct BuildStats {
     pub instances: usize,
     pub simp_sets: usize,
     pub simp_entries: usize,
+    pub ext_entries: usize,
     pub term_bytes: usize,
     pub total_bytes: usize,
     pub open_closure: Duration,
@@ -54,6 +55,8 @@ struct ModOut {
     simps: Vec<(NameId, Vec<(SimpRec, Vec<KeyRec>, Vec<u32>)>)>,
     /// Extensions with an entry that is not a `SimpEntry` in this module.
     not_simp: Vec<NameId>,
+    /// Per extension with entries: the fingerprint of every entry.
+    ext_fps: Vec<(NameId, Vec<crate::fp::Fp>)>,
 }
 
 fn simp_rec<T: TermsMut>(
@@ -342,6 +345,18 @@ pub fn build(search: &SearchPath, roots: &[ModName]) -> Result<(Vec<u8>, BuildSt
                         not_simp.push(ext);
                     }
                 }
+                // Fingerprints of every entry of every extension.
+                let mut ext_fps = Vec::new();
+                let mut memo = FxHashMap::default();
+                for &(ename, arr) in &m.data.entries {
+                    let ext = dec.name(ename)?;
+                    let fps = img
+                        .array(arr)?
+                        .map(|p| crate::fp::object_fp(img, p, &mut memo))
+                        .collect::<Result<Vec<_>>>()
+                        .map_err(|e| Error::Corrupt(format!("{}: {e}", m.path.display())))?;
+                    ext_fps.push((ext, fps));
+                }
                 drop(dec);
                 let mut name = NameId::ANONYMOUS;
                 for c in &m.name {
@@ -366,6 +381,7 @@ pub fn build(search: &SearchPath, roots: &[ModName]) -> Result<(Vec<u8>, BuildSt
                     defaults,
                     simps,
                     not_simp,
+                    ext_fps,
                 })
             },
         )
@@ -594,6 +610,33 @@ pub fn build(search: &SearchPath, roots: &[ModName]) -> Result<(Vec<u8>, BuildSt
     }
     stats.simp_sets = simp_sets.len();
     stats.simp_entries = simp_recs.len();
+
+    // Extension entry fingerprints.
+    let mut ext_names: Vec<u32> = Vec::new();
+    let mut ext_index: FxHashMap<NameId, u32> = FxHashMap::default();
+    let mut ext_mods: Vec<u32> = Vec::new();
+    let mut ext_arrays: Vec<format::ExtArrayRec> = Vec::new();
+    let mut ext_fps: Vec<crate::fp::Fp> = Vec::new();
+    for (mi, out) in outs.iter().enumerate() {
+        let first = ext_arrays.len() as u32;
+        for (n, efps) in &out.ext_fps {
+            let ei = *ext_index.entry(*n).or_insert_with(|| {
+                ext_names.push(n.0);
+                (ext_names.len() - 1) as u32
+            });
+            ext_arrays.push(format::ExtArrayRec {
+                module: mi as u32,
+                ext: ei,
+                first: ext_fps.len() as u32,
+                count: efps.len() as u32,
+                hash: crate::fp::ext_entries_fp(fps.names[n.0 as usize], efps),
+            });
+            ext_fps.extend_from_slice(efps);
+        }
+        ext_mods.push(first);
+        ext_mods.push(ext_arrays.len() as u32 - first);
+    }
+    stats.ext_entries = ext_fps.len();
     let terms = frozen.to_bytes();
     stats.term_bytes = terms.len();
     stats.constants = consts.len();
@@ -649,6 +692,10 @@ pub fn build(search: &SearchPath, roots: &[ModName]) -> Result<(Vec<u8>, BuildSt
             (sec::FP_EXPRS, format::records_bytes(&fps.exprs)),
             (sec::FP_CONSTS, const_fps),
             (sec::FP_META, crate::fp::FP_VERSION.to_le_bytes().to_vec()),
+            (sec::EXT_NAMES, format::records_bytes(&ext_names)),
+            (sec::EXT_MODS, format::records_bytes(&ext_mods)),
+            (sec::EXT_ARRAYS, format::records_bytes(&ext_arrays)),
+            (sec::EXT_FPS, format::records_bytes(&ext_fps)),
         ],
     );
     stats.assemble = t.elapsed();

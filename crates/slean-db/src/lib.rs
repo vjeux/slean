@@ -70,6 +70,7 @@ pub struct Db {
     inst: [Range<usize>; 9],
     simp: [Range<usize>; 9],
     fp: [Range<usize>; 5],
+    ext: [Range<usize>; 4],
 }
 
 impl Db {
@@ -143,6 +144,12 @@ impl Db {
                 find(sec::FP_EXPRS)?,
                 find(sec::FP_CONSTS)?,
                 find(sec::FP_META)?,
+            ],
+            ext: [
+                find(sec::EXT_NAMES)?,
+                find(sec::EXT_MODS)?,
+                find(sec::EXT_ARRAYS)?,
+                find(sec::EXT_FPS)?,
             ],
             bytes,
         };
@@ -971,5 +978,30 @@ impl Db {
     pub fn const_fps(&self, c: u32) -> (fp::Fp, fp::Fp) {
         let v: &[u128] = format::records(self.sec(&self.fp[3])).unwrap_or(&[]);
         (v[2 * c as usize], v[2 * c as usize + 1])
+    }
+}
+
+impl Db {
+    /// The extensions with entries in module `m` (its private part), with their entry
+    /// fingerprints.
+    pub fn ext_arrays(&self, m: u32) -> &[format::ExtArrayRec] {
+        let mods = self.u32s(&self.ext[1]);
+        let arrays: &[format::ExtArrayRec] = format::records(self.sec(&self.ext[2])).unwrap_or(&[]);
+        let (first, n) = (
+            mods[2 * m as usize] as usize,
+            mods[2 * m as usize + 1] as usize,
+        );
+        &arrays[first..first + n]
+    }
+
+    /// The name of extension `i` of `ExtArrayRec::ext`.
+    pub fn ext_name(&self, i: u32) -> NameId {
+        NameId(self.u32s(&self.ext[0])[i as usize])
+    }
+
+    /// The fingerprints of the entries of an extension array, in order.
+    pub fn ext_entry_fps(&self, a: &format::ExtArrayRec) -> &[fp::Fp] {
+        let v: &[u128] = format::records(self.sec(&self.ext[3])).unwrap_or(&[]);
+        &v[a.first as usize..(a.first + a.count) as usize]
     }
 }

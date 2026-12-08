@@ -819,3 +819,91 @@ pub fn constant_fps(
     let body = body.map_or(0, |v| Buf::new(b"B").fp(v).finish());
     (b.finish(), body)
 }
+
+/// The fingerprint of an `.olean` object graph rooted at `p`, without typed decoders: per object
+/// its kind, tag and fields (scalar bytes as stored, children by fingerprint; a boxed scalar by
+/// its value). `memo` caches objects by address within one image.
+pub fn object_fp(
+    img: &slean_olean::Image,
+    p: slean_olean::Ptr,
+    memo: &mut FxHashMap<u64, Fp>,
+) -> crate::Result<Fp> {
+    use slean_olean::image::*;
+    let leaf = |p: slean_olean::Ptr| -> Option<Fp> {
+        p.unbox().map(|v| Buf::new(b"O").u8(0).u64(v).finish())
+    };
+    if let Some(f) = leaf(p) {
+        return Ok(f);
+    }
+    let mut stack = vec![p];
+    while let Some(&q) = stack.last() {
+        if memo.contains_key(&q.0) {
+            stack.pop();
+            continue;
+        }
+        let o = img
+            .obj(q)
+            .map_err(|e| crate::Error::Corrupt(e.to_string()))?;
+        let kids = o.children();
+        let mut pending = false;
+        for &c in &kids {
+            if c.unbox().is_none() && !memo.contains_key(&c.0) {
+                stack.push(c);
+                pending = true;
+            }
+        }
+        if pending {
+            continue;
+        }
+        stack.pop();
+        let kid = |c: slean_olean::Ptr| leaf(c).unwrap_or_else(|| memo[&c.0]);
+        let corrupt = |e: slean_olean::Error| crate::Error::Corrupt(e.to_string());
+        let mut b = Buf::new(b"O");
+        match o.tag() {
+            0..=TAG_MAX_CTOR => {
+                b.u8(1).u8(o.tag()).u64(kids.len() as u64);
+                for &c in &kids {
+                    b.fp(kid(c));
+                }
+                b.bytes(o.scalars());
+            }
+            TAG_ARRAY => {
+                b.u8(2).u64(kids.len() as u64);
+                for &c in &kids {
+                    b.fp(kid(c));
+                }
+            }
+            TAG_SCALAR_ARRAY => {
+                let (elem, bytes) = o.sarray().map_err(corrupt)?;
+                b.u8(3).u64(elem as u64).bytes(bytes);
+            }
+            TAG_STRING => {
+                b.u8(4).bytes(o.str().map_err(corrupt)?.as_bytes());
+            }
+            TAG_MPZ => {
+                let (neg, limbs) = o.mpz_limbs().map_err(corrupt)?;
+                b.u8(5).u8(u8::from(neg)).nat_limbs(&limbs);
+            }
+            TAG_THUNK | TAG_TASK | TAG_REF => {
+                b.u8(6).u8(o.tag()).fp(kid(kids[0]));
+            }
+            t => {
+                return Err(crate::Error::Corrupt(format!(
+                    "no fingerprint for an object of tag {t} at {q:?}"
+                )));
+            }
+        }
+        memo.insert(q.0, b.finish());
+    }
+    Ok(memo[&p.0])
+}
+
+/// The fingerprint of one module's entries of one extension, in order.
+pub fn ext_entries_fp(ext: Fp, entries: &[Fp]) -> Fp {
+    let mut b = Buf::new(b"X");
+    b.fp(ext).u64(entries.len() as u64);
+    for &e in entries {
+        b.fp(e);
+    }
+    b.finish()
+}

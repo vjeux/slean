@@ -151,3 +151,37 @@ fn database_constant_fingerprints_are_content_hashes() {
     }
     assert!(compared > 4000, "only {compared} constants compared");
 }
+
+/// Extension entry fingerprints depend only on the entries: a module's arrays get the same
+/// fingerprints in two databases of different closures, and distinct entries differ.
+#[test]
+fn extension_entry_fingerprints_are_content_hashes() {
+    use slean_db::{Db, build};
+    let search = SearchPath::new(vec![lib()]);
+    let small = Db::from_vec(build(&search, &[mod_name("Init.Prelude")]).unwrap().0).unwrap();
+    let big = Db::from_vec(build(&search, &[mod_name("Init.Core")]).unwrap().0).unwrap();
+    let m_small = small.module_index("Init.Prelude").unwrap();
+    let m_big = big.module_index("Init.Prelude").unwrap();
+    let (a, b) = (small.ext_arrays(m_small), big.ext_arrays(m_big));
+    assert!(a.len() > 10, "only {} extensions with entries", a.len());
+    assert_eq!(a.len(), b.len());
+    let mut entries = 0;
+    for (x, y) in a.iter().zip(b) {
+        assert_eq!(
+            small.terms().name_to_string(small.ext_name(x.ext)),
+            big.terms().name_to_string(big.ext_name(y.ext))
+        );
+        assert_eq!(x.hash, y.hash);
+        assert_eq!(small.ext_entry_fps(x), big.ext_entry_fps(y));
+        entries += x.count;
+    }
+    assert!(entries > 1000);
+    // Declaration-keyed extensions hold distinct entries.
+    let decl_ranges = a
+        .iter()
+        .find(|x| small.terms().name_to_string(small.ext_name(x.ext)) == "Lean.declRangeExt")
+        .expect("declRangeExt entries");
+    let fps = small.ext_entry_fps(decl_ranges);
+    let distinct: rustc_hash::FxHashSet<u128> = fps.iter().copied().collect();
+    assert_eq!(distinct.len(), fps.len());
+}
