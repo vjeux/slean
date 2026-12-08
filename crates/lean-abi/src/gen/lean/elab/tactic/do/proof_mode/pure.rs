@@ -265,3 +265,9 @@ pub mod init {
         }
     }
 }
+
+/// The registrations by position in initialization order.
+pub mod registrations {
+    pub use super::init::reg_l___private_Lean_Elab_Tactic_Do_ProofMode_Pure_0__Lean_Elab_Tactic_Do_ProofMode_elabMPure___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMPure__1 as reg_0;
+    pub use super::init::reg_l___private_Lean_Elab_Tactic_Do_ProofMode_Pure_0__Lean_Elab_Tactic_Do_ProofMode_elabMPureIntro___regBuiltin_Lean_Elab_Tactic_Do_ProofMode_elabMPureIntro__1 as reg_1;
+}

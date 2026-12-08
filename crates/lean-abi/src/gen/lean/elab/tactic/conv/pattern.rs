@@ -359,3 +359,9 @@ pub mod init {
         }
     }
 }
+
+/// The registrations by position in initialization order.
+pub mod registrations {
+    pub use super::init::reg_l___private_Lean_Elab_Tactic_Conv_Pattern_0__Lean_Elab_Tactic_Conv_evalPattern___regBuiltin_Lean_Elab_Tactic_Conv_evalPattern__1 as reg_0;
+    pub use super::init::reg_l___private_Lean_Elab_Tactic_Conv_Pattern_0__Lean_Elab_Tactic_Conv_evalPattern___regBuiltin_Lean_Elab_Tactic_Conv_evalPattern_declRange__3 as reg_1;
+}

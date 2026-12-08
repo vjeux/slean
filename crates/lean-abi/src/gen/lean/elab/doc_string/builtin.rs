@@ -5165,6 +5165,82 @@ pub mod init {
         }
     }
 }
+
+/// The registrations by position in initialization order.
+pub mod registrations {
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_assert___regBuiltin_Lean_Doc_assert__3 as reg_48;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_assert___regBuiltin_Lean_Doc_assert_getArgs_declRange__7 as reg_50;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_assert___regBuiltin_Lean_Doc_assert_getArgs_docString__5 as reg_49;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_assert_x27___regBuiltin_Lean_Doc_assert_x27__3 as reg_45;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_assert_x27___regBuiltin_Lean_Doc_assert_x27_getArgs_declRange__7 as reg_47;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_assert_x27___regBuiltin_Lean_Doc_assert_x27_getArgs_docString__5 as reg_46;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_attr___regBuiltin_Lean_Doc_attr__3 as reg_12;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_attr___regBuiltin_Lean_Doc_attr_getArgs_declRange__7 as reg_14;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_attr___regBuiltin_Lean_Doc_attr_getArgs_docString__5 as reg_13;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_conv___regBuiltin_Lean_Doc_conv__3 as reg_9;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_conv___regBuiltin_Lean_Doc_conv_getArgs_declRange__7 as reg_11;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_conv___regBuiltin_Lean_Doc_conv_getArgs_docString__5 as reg_10;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_given___regBuiltin_Lean_Doc_given__3 as reg_21;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_given___regBuiltin_Lean_Doc_given_getArgs_declRange__7 as reg_23;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_given___regBuiltin_Lean_Doc_given_getArgs_docString__5 as reg_22;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_givenInstance___regBuiltin_Lean_Doc_givenInstance__3 as reg_24;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_givenInstance___regBuiltin_Lean_Doc_givenInstance_getArgs_declRange__7 as reg_26;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_givenInstance___regBuiltin_Lean_Doc_givenInstance_getArgs_docString__5 as reg_25;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_lean___regBuiltin_Lean_Doc_lean__3 as reg_27;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_lean___regBuiltin_Lean_Doc_lean_getArgs_declRange__7 as reg_29;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_lean___regBuiltin_Lean_Doc_lean_getArgs_docString__5 as reg_28;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_leanRole___regBuiltin_Lean_Doc_lean__3 as reg_36;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_leanRole___regBuiltin_Lean_Doc_leanRole_getArgs_declRange__7 as reg_38;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_leanRole___regBuiltin_Lean_Doc_leanRole_getArgs_docString__5 as reg_37;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_leanTerm___regBuiltin_Lean_Doc_leanTerm__3 as reg_39;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_leanTerm___regBuiltin_Lean_Doc_leanTerm_getArgs_declRange__7 as reg_41;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_leanTerm___regBuiltin_Lean_Doc_leanTerm_getArgs_docString__5 as reg_40;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_lit___regBuiltin_Lean_Doc_lit__3 as reg_33;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_lit___regBuiltin_Lean_Doc_lit_getArgs_declRange__7 as reg_35;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_lit___regBuiltin_Lean_Doc_lit_getArgs_docString__5 as reg_34;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_manual___regBuiltin_Lean_Doc_manual__3 as reg_57;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_manual___regBuiltin_Lean_Doc_manual_getArgs_declRange__7 as reg_59;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_manual___regBuiltin_Lean_Doc_manual_getArgs_docString__5 as reg_58;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_module___regBuiltin_Lean_Doc_module__3 as reg_3;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_module___regBuiltin_Lean_Doc_module_getArgs_declRange__7 as reg_5;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_module___regBuiltin_Lean_Doc_module_getArgs_docString__5 as reg_4;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_name___regBuiltin_Lean_Doc_name__3 as reg_0;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_name___regBuiltin_Lean_Doc_name_getArgs_declRange__7 as reg_2;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_name___regBuiltin_Lean_Doc_name_getArgs_docString__5 as reg_1;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_open___regBuiltin_Lean_Doc_open__3 as reg_51;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_open___regBuiltin_Lean_Doc_open_getArgs_declRange__7 as reg_53;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_open___regBuiltin_Lean_Doc_open_getArgs_docString__5 as reg_52;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_option___regBuiltin_Lean_Doc_option__3 as reg_42;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_option___regBuiltin_Lean_Doc_option_getArgs_declRange__7 as reg_44;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_option___regBuiltin_Lean_Doc_option_getArgs_docString__5 as reg_43;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_output___regBuiltin_Lean_Doc_output__3 as reg_30;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_output___regBuiltin_Lean_Doc_output_getArgs_declRange__7 as reg_32;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_output___regBuiltin_Lean_Doc_output_getArgs_docString__5 as reg_31;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_set__option___regBuiltin_Lean_Doc_set__option__3 as reg_54;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_set__option___regBuiltin_Lean_Doc_set__option_getArgs_declRange__7 as reg_56;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_set__option___regBuiltin_Lean_Doc_set__option_getArgs_docString__5 as reg_55;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_suggestAttr___regBuiltin_Lean_Doc_suggestAttr__1 as reg_67;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_suggestCat___regBuiltin_Lean_Doc_suggestCat__1 as reg_69;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_suggestConvTactic___regBuiltin_Lean_Doc_suggestConvTactic__1 as reg_66;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_suggestGiven___regBuiltin_Lean_Doc_suggestGiven__1 as reg_61;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_suggestLean___regBuiltin_Lean_Doc_suggestLean__1 as reg_62;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_suggestLeanBlock___regBuiltin_Lean_Doc_suggestLeanBlock__1 as reg_64;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_suggestLeanTermBlock___regBuiltin_Lean_Doc_suggestLeanTermBlock__1 as reg_63;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_suggestModule___regBuiltin_Lean_Doc_suggestModule__1 as reg_71;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_suggestName___regBuiltin_Lean_Doc_suggestName__1 as reg_60;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_suggestOption___regBuiltin_Lean_Doc_suggestOption__1 as reg_68;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_suggestSyntax___regBuiltin_Lean_Doc_suggestSyntax__1 as reg_70;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_suggestTactic___regBuiltin_Lean_Doc_suggestTactic__1 as reg_65;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_syntax___regBuiltin_Lean_Doc_syntax__3 as reg_18;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_syntax___regBuiltin_Lean_Doc_syntax_getArgs_declRange__7 as reg_20;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_syntax___regBuiltin_Lean_Doc_syntax_getArgs_docString__5 as reg_19;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_syntaxCat___regBuiltin_Lean_Doc_syntaxCat__3 as reg_15;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_syntaxCat___regBuiltin_Lean_Doc_syntaxCat_getArgs_declRange__7 as reg_17;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_syntaxCat___regBuiltin_Lean_Doc_syntaxCat_getArgs_docString__5 as reg_16;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_tactic___regBuiltin_Lean_Doc_tactic__3 as reg_6;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_tactic___regBuiltin_Lean_Doc_tactic_getArgs_declRange__7 as reg_8;
+    pub use super::init::reg_l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_tactic___regBuiltin_Lean_Doc_tactic_getArgs_docString__5 as reg_7;
+}
 pub mod keywords;
 pub mod parsing;
 pub mod postponed;

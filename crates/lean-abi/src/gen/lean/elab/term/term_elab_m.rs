@@ -4864,3 +4864,14 @@ pub mod init {
         }
     }
 }
+
+/// The registrations by position in initialization order.
+pub mod registrations {
+    pub use super::init::reg_l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_elabFixedTermElab___regBuiltin_Lean_Elab_Term_elabFixedTermElab__1 as reg_6;
+    pub use super::init::reg_l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_termElabAttribute___regBuiltin_Lean_Elab_Term_termElabAttribute_declRange__3 as reg_1;
+    pub use super::init::reg_l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_termElabAttribute___regBuiltin_Lean_Elab_Term_termElabAttribute_docString__1 as reg_0;
+    pub use super::init::reg_l___private_Lean_Elab_Term_TermElabM_0__Lean_Parser_Term_elabToSyntax___regBuiltin_Lean_Parser_Term_elabToSyntax__1 as reg_2;
+    pub use super::init::reg_l___private_Lean_Elab_Term_TermElabM_0__Lean_Parser_Term_elabToSyntax___regBuiltin_Lean_Parser_Term_elabToSyntax_docString__3 as reg_3;
+    pub use super::init::reg_l___private_Lean_Elab_Term_TermElabM_0__Lean_Parser_Term_elabToSyntax___regBuiltin_Lean_Parser_Term_elabToSyntax_formatter__7 as reg_4;
+    pub use super::init::reg_l___private_Lean_Elab_Term_TermElabM_0__Lean_Parser_Term_elabToSyntax___regBuiltin_Lean_Parser_Term_elabToSyntax_parenthesizer__11 as reg_5;
+}

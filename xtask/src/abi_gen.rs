@@ -900,7 +900,16 @@ fn registration_code(
         if let Some((n, why)) = r.unsupported.first() {
             return Err(format!("{m}: {n} not translated: {why}"));
         }
-        out.insert(m.clone(), (r.code, r.translated.len()));
+        // Positional names for the registrations (`registrations::reg_<k>`, in initialization
+        // order), which ports written before the by-symbol names use.
+        let mut code = r.code;
+        if !r.reg_fns.is_empty() {
+            code.push_str("}\n\n/// The registrations by position in initialization order.\npub mod registrations {\n");
+            for (k, f) in r.reg_fns.iter().enumerate() {
+                code.push_str(&format!("    pub use super::init::{f} as reg_{k};\n"));
+            }
+        }
+        out.insert(m.clone(), (code, r.translated.len()));
     }
     Ok(out)
 }
