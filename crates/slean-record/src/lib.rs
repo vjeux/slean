@@ -150,6 +150,13 @@ impl Frame {
     }
 }
 
+/// Whether a frame is current on this thread: callers check it before computing a read's key
+/// and fingerprint, so that recording costs one thread-local load and a branch when it is off.
+#[inline]
+pub fn active() -> bool {
+    CURRENT.with(|c| !c.borrow().is_empty())
+}
+
 /// Runs `f` in a new frame and returns its result with what it read. Frames nest: the reads of
 /// an inner query belong to the inner frame only; the outer query records the inner query's
 /// result instead (as a read of that query's output, by the engine).
@@ -409,6 +416,18 @@ mod tests {
         );
         // Outside a frame nothing is recorded.
         env.find(1, ConstPart::Interface);
+    }
+
+    #[test]
+    fn active_only_inside_a_frame() {
+        assert!(!active());
+        let ((), _) = recording(|| {
+            assert!(active());
+            let (inner, _) = recording(active);
+            assert!(inner);
+            assert!(active());
+        });
+        assert!(!active());
     }
 
     #[test]
