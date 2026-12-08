@@ -15,6 +15,7 @@ mod layout_fields;
 mod lean_build;
 mod lean_patches;
 mod lean_scan;
+mod lint_exceptions;
 mod oracle;
 mod parsers_gen;
 mod perf;
@@ -42,6 +43,7 @@ fn usage() -> String {
     let tasks = [
         lean_build::USAGE,
         lean_patches::USAGE,
+        lint_exceptions::USAGE,
         lean_patches::PORT_SIGS_USAGE,
         lean_patches::DECL_SIGS_USAGE,
         stdlib::USAGE,
@@ -102,6 +104,7 @@ fn main() {
         Some("porting") => porting::run(args),
         Some("pre-push") => prepush::run(args),
         Some("spec-check") => specs::run(args),
+        Some("lint-exceptions") => lint_exceptions::run(args),
         Some("downstream-api") => downstream::run(args),
         Some("interfaces") => interfaces::run(args),
         Some("abi-gen") => abi_gen::run(args),

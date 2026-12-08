@@ -151,3 +151,21 @@ fn closure_reentrant_application() {
     let r = f.apply(vec![Obj::boxed(5), f.clone().into_obj()]);
     assert_eq!(r.unbox(), Some(105));
 }
+
+/// spec 021 FR10: decoding an exclusive `EST.Out` keeps its cell for the next encoded result, as
+/// Lean's reset/reuse does, so a decode-then-encode boundary allocates no new cell.
+#[test]
+fn est_out_reuses_the_decoded_cell() {
+    use lean_obj::closure::{decode_est_out, est_out};
+    let out = est_out(Ok(Obj::boxed(1)));
+    let addr = out.addr();
+    assert_eq!(decode_est_out(out).unwrap().unbox(), Some(1));
+    let again = est_out(Err(Obj::boxed(2)));
+    assert_eq!(again.addr(), addr, "the decoded cell is reused");
+    assert_eq!(again.tag(), Some(1));
+    // A shared result is read without taking its cell.
+    let shared = est_out(Ok(Obj::boxed(3)));
+    let keep = shared.clone();
+    assert_eq!(decode_est_out(shared).unwrap().unbox(), Some(3));
+    assert_eq!(keep.ctor().unwrap().field(0).unbox(), Some(3));
+}

@@ -11,8 +11,8 @@ use crate::monad::{AbiArgs, FromArgs, MonadHandle};
 use crate::obj::{Obj, Value};
 use slean_rt::lean::{
     lean_alloc_closure, lean_alloc_external, lean_apply_m, lean_box, lean_closure_set,
-    lean_external_class, lean_get_external_data, lean_inc, lean_object,
-    lean_register_external_class,
+    lean_ctor_get, lean_ctor_set, lean_ctor_set_tag, lean_external_class, lean_get_external_data,
+    lean_inc, lean_object, lean_register_external_class,
 };
 use std::ffi::c_void;
 use std::sync::OnceLock;
@@ -208,22 +208,59 @@ impl Closure {
     }
 }
 
-/// `EST.Out`: `ok [value]` (tag 0) or `error [exception]` (tag 1).
-pub(crate) fn est_out(r: Result<Obj, Obj>) -> Obj {
-    match r {
-        Ok(v) => Obj::new_ctor(0, [v], 0).finish(),
-        Err(e) => Obj::new_ctor(1, [e], 0).finish(),
+thread_local! {
+    /// An `EST.Out` cell a decoded result left behind, for the next encoded one: compiled Lean
+    /// reuses a consumed result's cell for the one it returns (reset/reuse), so a boundary that
+    /// decodes and then encodes allocates no more than Lean does (spec 021 FR10).
+    static SPARE: std::cell::Cell<Option<Obj>> = const { std::cell::Cell::new(None) };
+}
+
+/// Encodes a monadic result as an `EST.Out` (`ok [value]`, tag 0, or `error [exception]`,
+/// tag 1), in the cell a previous [`decode_est_out`] left behind when there is one.
+pub fn est_out(r: Result<Obj, Obj>) -> Obj {
+    let (tag, v) = match r {
+        Ok(v) => (0, v),
+        Err(e) => (1, e),
+    };
+    match SPARE.with(|s| s.take()) {
+        Some(cell) => {
+            // SAFETY: the spare is an exclusive one-field constructor object whose field was
+            // taken out (it holds a boxed scalar): set the tag and the field.
+            unsafe {
+                let p = cell.into_raw();
+                lean_ctor_set_tag(p, tag);
+                lean_ctor_set(p, 0, v.into_raw());
+                Obj::from_raw(p)
+            }
+        }
+        None => Obj::new_ctor(tag, [v], 0).finish(),
     }
 }
 
-/// Decodes an `EST.Out`.
-pub(crate) fn decode_est_out(r: Obj) -> Result<Obj, Obj> {
+/// Decodes an `EST.Out`; an exclusive cell is kept for the next [`est_out`] on this thread.
+pub fn decode_est_out(r: Obj) -> Result<Obj, Obj> {
     let c = r.ctor().expect("EST.Out: a constructor object");
+    assert!(
+        c.has_shape(1, 0) && c.tag() <= 1,
+        "EST.Out: ok or error with one field"
+    );
     let ok = c.tag() == 0;
-    let v = c.field(0).clone();
+    let v = if r.is_exclusive() {
+        // SAFETY: an exclusive `EST.Out`: its field's reference moves to us and the slot gets a
+        // boxed scalar, so the cell stays a valid object until it is reused or dropped.
+        let v = unsafe {
+            let p = r.as_raw();
+            let v = Obj::from_raw(lean_ctor_get(p, 0));
+            lean_ctor_set(p, 0, lean_box(0));
+            v
+        };
+        SPARE.with(|s| s.set(Some(r)));
+        v
+    } else {
+        c.field(0).clone()
+    };
     if ok { Ok(v) } else { Err(v) }
 }
-
 /// A panic reached the boundary to C: print it and abort (spec 003 FR9).
 fn abort_on_panic(e: Box<dyn std::any::Any + Send>) -> ! {
     let msg = e
