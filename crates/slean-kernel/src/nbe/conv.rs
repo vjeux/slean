@@ -94,6 +94,9 @@ pub(super) const SEEN_SLOTS: usize = 1 << 10;
 /// Entries of the table of failed top-level comparisons (direct-mapped).
 pub(super) const SAME_FAIL_SLOTS: usize = 1 << 14;
 
+/// Steps a comparison of two closures of different terms may take ([`Vk::same_term`]).
+const TERM_FUEL: u32 = 1 << 9;
+
 /// Steps of [`Vk::same`] before it gives up.
 const SAME_FUEL: u32 = 1 << 12;
 
@@ -286,14 +289,30 @@ impl Vk<'_> {
                         return true;
                     }
                     // Different terms: equal when they denote the same term after
-                    // substitution (what Lean's `==` sees on instantiated terms).
+                    // substitution (what Lean's `==` sees on instantiated terms), shown
+                    // within a small budget: a deep comparison of different terms is
+                    // the expensive kind, and comparing the closures' bodies under one
+                    // local (def_eq_binding) usually decides it faster. A pair of
+                    // closures found different stays different (values never change).
+                    let fslot =
+                        (mix2(u64::from(a.0), u64::from(b.0)) as usize) & (SAME_FAIL_SLOTS - 1);
+                    if self.same_fail[fslot].get() == (a.0, b.0) {
+                        return false;
+                    }
+                    let mut sub_fuel = (*fuel).min(TERM_FUEL);
+                    let before = sub_fuel;
                     let side = |n: &Node| Side {
                         e: ExprId(n.a),
                         env: EnvId(n.b),
                         sub: Sub(n.c),
                         base: 0,
                     };
-                    return self.same_term(side(&na), side(&nb), 0, fuel);
+                    let r = self.same_term(side(&na), side(&nb), 0, &mut sub_fuel);
+                    *fuel -= before - sub_fuel;
+                    if !r {
+                        self.same_fail[fslot].set((a.0, b.0));
+                    }
+                    return r;
                 }
                 if na.tag != Tag::Lam && !self.same(V(na.d), V(nb.d), fuel) {
                     return false;
