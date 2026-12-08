@@ -94,12 +94,9 @@ pub(crate) struct Stats {
     pub def_eq_misses: u64,
     pub unfolds: u64,
     pub sessions: u64,
-    /// Structural comparisons from `quick`, those that succeeded, and the steps of
-    /// successful and failed ones.
-    pub same_calls: u64,
-    pub same_hits: u64,
-    pub same_steps_ok: u64,
-    pub same_steps_fail: u64,
+    /// Instantiations of closures, and those answered by the instantiation cache.
+    pub insts: u64,
+    pub inst_hits: u64,
     /// Evaluations and misses by term kind (`ExprKind` order).
     pub evals_by_kind: [u64; 16],
     pub misses_by_kind: [u64; 16],
@@ -128,10 +125,8 @@ impl Stats {
         self.def_eq_misses += o.def_eq_misses;
         self.unfolds += o.unfolds;
         self.sessions += o.sessions;
-        self.same_calls += o.same_calls;
-        self.same_hits += o.same_hits;
-        self.same_steps_ok += o.same_steps_ok;
-        self.same_steps_fail += o.same_steps_fail;
+        self.insts += o.insts;
+        self.inst_hits += o.inst_hits;
         for (a, b) in self.evals_by_kind.iter_mut().zip(&o.evals_by_kind) {
             *a += b;
         }
@@ -294,20 +289,6 @@ pub(crate) struct Vk<'a> {
     support_cache: Vec<(u32, u64)>,
     /// Trimmed environments by environment and support ([`Vk::trim`]), direct-mapped.
     trim_cache: Vec<(u32, u64, u32)>,
-    /// Scratch for [`Vk::same`]: value pairs and term pairs visited, direct-mapped and
-    /// stamped by comparison (`same_stamp`).
-    same_seen: Box<[std::cell::Cell<(u32, u32, u32)>]>,
-    same_seen_terms: Box<[std::cell::Cell<conv::SeenTerm>]>,
-    same_stamp: std::cell::Cell<u32>,
-    /// Pairs of values a top-level structural comparison failed on, direct-mapped
-    /// (`u32::MAX`: empty).
-    same_fail: Box<[std::cell::Cell<(u32, u32)>]>,
-    /// Pairs of closures of different terms a structural comparison showed equal,
-    /// direct-mapped like `same_fail`.
-    same_ok: Box<[std::cell::Cell<(u32, u32)>]>,
-    /// Steps of successful and failed top-level comparisons (statistics).
-    #[cfg_attr(not(feature = "nbe-stats"), allow(dead_code))]
-    same_steps: std::cell::Cell<(u64, u64)>,
     /// Same-head applications whose arguments were found different (lazy delta).
     deq_fail: rustc_hash::FxHashSet<(u32, u32)>,
     const_ty: FxHashMap<(NameId, LevelsId), V>,
@@ -412,20 +393,6 @@ impl<'a> Vk<'a> {
             support_memo: FxHashMap::default(),
             support_cache: vec![(u32::MAX, 0); SUPPORT_CACHE],
             trim_cache: vec![(u32::MAX, 0, 0); TRIM_CACHE],
-            same_seen: (0..conv::SEEN_SLOTS)
-                .map(|_| std::cell::Cell::new((0, 0, 0)))
-                .collect(),
-            same_steps: Default::default(),
-            same_seen_terms: (0..conv::SEEN_SLOTS)
-                .map(|_| std::cell::Cell::new(conv::SeenTerm::EMPTY))
-                .collect(),
-            same_stamp: std::cell::Cell::new(0),
-            same_fail: (0..conv::SAME_FAIL_SLOTS)
-                .map(|_| std::cell::Cell::new((u32::MAX, u32::MAX)))
-                .collect(),
-            same_ok: (0..conv::SAME_FAIL_SLOTS)
-                .map(|_| std::cell::Cell::new((u32::MAX, u32::MAX)))
-                .collect(),
             deq_fail: Default::default(),
             const_ty: FxHashMap::default(),
             delta: FxHashMap::default(),
@@ -510,12 +477,6 @@ impl<'a> Vk<'a> {
         self.infer_memo[1].clear();
         self.deq_memo.clear();
         self.deq_fail.clear();
-        for c in self.same_fail.iter() {
-            c.set((u32::MAX, u32::MAX));
-        }
-        for c in self.same_ok.iter() {
-            c.set((u32::MAX, u32::MAX));
-        }
         for e in self.trim_cache.iter_mut() {
             e.0 = u32::MAX;
         }

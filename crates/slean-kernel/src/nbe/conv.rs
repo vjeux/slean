@@ -43,70 +43,21 @@ fn pair(a: V, b: V) -> (u32, u32) {
     if a.0 <= b.0 { (a.0, b.0) } else { (b.0, a.0) }
 }
 
-/// One side of [`Vk::same_term`]: a term in an environment and substitution, under `base`
-/// binders of its own.
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub(super) struct Side {
-    e: ExprId,
-    env: EnvId,
-    sub: Sub,
-    base: u32,
-}
-
-impl Side {
-    #[inline]
-    fn at(self, e: ExprId) -> Side {
-        Side { e, ..self }
-    }
-}
-
-/// An entry of the visited table of term pairs ([`Vk::first_visit_terms`]).
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) struct SeenTerm {
-    stamp: u32,
-    a: Side,
-    b: Side,
-    depth: u32,
-}
-
-impl SeenTerm {
-    pub(super) const EMPTY: SeenTerm = SeenTerm {
-        stamp: 0,
-        a: Side {
-            e: ExprId(0),
-            env: EnvId(0),
-            sub: Sub(0),
-            base: 0,
-        },
-        b: Side {
-            e: ExprId(0),
-            env: EnvId(0),
-            sub: Sub(0),
-            base: 0,
-        },
-        depth: 0,
-    };
-}
-
-/// Entries of each visited table of [`Vk::same`] (direct-mapped, stamped per comparison).
-pub(super) const SEEN_SLOTS: usize = 1 << 10;
-
-/// Entries of the table of failed top-level comparisons (direct-mapped).
-pub(super) const SAME_FAIL_SLOTS: usize = 1 << 14;
-
-/// Steps a comparison of two closures of different terms may take ([`Vk::same_term`]).
-const TERM_FUEL: u32 = 1 << 9;
-
-/// Steps of [`Vk::same`] before it gives up.
-const SAME_FUEL: u32 = 1 << 12;
-
-/// Steps of a comparison before [`Vk::same`] records the pairs it visits (a DAG shared
-/// below a small comparison costs at most this many repeated steps).
-const SEEN_AFTER: u32 = 64;
-
 /// Steps for comparing the arguments of two applications of the same abbreviation or
 /// opaque constant before unfolding them.
 const ABBREV_PROBE: u64 = 1024;
+
+/// Forms lazy delta keeps from the side it unfolds, to meet the other side on a shared
+/// head (nano-lean's `met_past`).
+const PAST: usize = 4;
+
+/// Steps for comparing the arguments of a form lazy delta unfolded through with the other
+/// side, when it lands on the same head.
+const PAST_PROBE: u64 = 1 << 10;
+
+/// The forms one lazy delta run unfolded through, with the side each came from
+/// (`true`: the right).
+type Past = smallvec::SmallVec<[(bool, V); PAST]>;
 
 impl Vk<'_> {
     /// Definitional equality.
@@ -138,30 +89,11 @@ impl Vk<'_> {
         if let Some(&true) = self.deq_memo.get(&pair(t, s)) {
             return Ok(Some(true));
         }
-        // A structural comparison first, for values other than closures (two closures go
-        // to `def_eq_binding`, which compares their bodies under one local anyway).
-        let closure = |g: Tag| matches!(g, Tag::Lam | Tag::Pi | Tag::PiTyped);
-        let (nt, ns) = (self.node(t), self.node(s));
-        let worth = match (nt.tag, ns.tag) {
-            (a, b) if closure(a) && closure(b) => false,
-            // Applications: only of the same head and arity.
-            (Tag::App, Tag::App) => nt.a == ns.a && nt.c == ns.c,
-            (Tag::App, _) | (_, Tag::App) => false,
-            _ => true,
-        };
-        let same = worth && self.same_top(t, s);
-        stat!(self.same_calls);
-        if same {
-            stat!(self.same_hits);
-        }
-        #[cfg(feature = "nbe-stats")]
-        {
-            (self.stats.same_steps_ok, self.stats.same_steps_fail) = self.same_steps.get();
-        }
-        if same {
-            self.deq_memo.insert(pair(t, s), true);
-            return Ok(Some(true));
-        }
+        // No structural comparison of the two values (Lean's `==` with its equivalence
+        // manager): applications go to lazy delta, which compares the arguments of a
+        // common definition and meets the forms it unfolded through ([`Vk::met_past`]),
+        // and to `def_eq_app`, whose argument comparisons are remembered; two closures go
+        // to `def_eq_binding`.
         let (nt, ns) = (self.node(t), self.node(s));
         let binder = |g: Tag| matches!(g, Tag::Pi | Tag::PiTyped);
         let lit = |g: Tag| matches!(g, Tag::Nat | Tag::NatBig | Tag::Str);
@@ -174,396 +106,9 @@ impl Vk<'_> {
         })
     }
 
-    /// [`Vk::same`] from the top: a fresh budget and a fresh set of visited pairs (a new
-    /// stamp: entries of earlier comparisons no longer count). A pair that failed stays
-    /// failed (values do not change), so failures are remembered, lossily.
-    fn same_top(&self, t: V, s: V) -> bool {
-        let fslot = (mix2(u64::from(t.0), u64::from(s.0)) as usize) & (SAME_FAIL_SLOTS - 1);
-        if self.same_fail[fslot].get() == (t.0, s.0) {
-            return false;
-        }
-        let stamp = self.same_stamp.get().wrapping_add(1);
-        if stamp == 0 {
-            // The stamp wrapped: forget every entry.
-            for c in self.same_seen.iter() {
-                c.set((0, 0, 0));
-            }
-            for c in self.same_seen_terms.iter() {
-                c.set(SeenTerm::EMPTY);
-            }
-            self.same_stamp.set(1);
-        } else {
-            self.same_stamp.set(stamp);
-        }
-        let mut fuel = SAME_FUEL;
-        let r = self.same(t, s, &mut fuel);
-        if !r {
-            self.same_fail[fslot].set((t.0, s.0));
-        }
-        #[cfg(feature = "nbe-stats")]
-        {
-            let steps = u64::from(SAME_FUEL - fuel);
-            let st = &self.same_steps;
-            st.set((
-                st.get().0 + steps * u64::from(r),
-                st.get().1 + steps * u64::from(!r),
-            ));
-        }
-        r
-    }
-
-    /// Records a pair of compound values as visited; false if it was visited before (in a
-    /// DAG, a pair met again was compared successfully, or the comparison would have
-    /// stopped). The table is direct-mapped and keeps full keys: it can forget a visit
-    /// (the pair is compared again) but never claims one that did not happen.
-    #[inline]
-    fn first_visit(&self, a: V, b: V) -> bool {
-        let stamp = self.same_stamp.get();
-        let slot = (mix2(u64::from(a.0), u64::from(b.0)) as usize) & (SEEN_SLOTS - 1);
-        let c = &self.same_seen[slot];
-        if c.get() == (stamp, a.0, b.0) {
-            return false;
-        }
-        c.set((stamp, a.0, b.0));
-        true
-    }
-
-    /// [`Vk::first_visit`] for pairs of terms in environments, at a binder depth.
-    #[inline]
-    fn first_visit_terms(&self, a: Side, b: Side, depth: u32) -> bool {
-        let stamp = self.same_stamp.get();
-        let h = mix2(
-            u64::from(a.e.0) | (u64::from(b.e.0) << 32),
-            u64::from(a.env.0) ^ (u64::from(b.env.0) << 32) ^ u64::from(depth) << 20,
-        );
-        let slot = (h as usize) & (SEEN_SLOTS - 1);
-        let key = SeenTerm { stamp, a, b, depth };
-        let c = &self.same_seen_terms[slot];
-        if c.get() == key {
-            return false;
-        }
-        c.set(key);
-        true
-    }
-
-    /// Bounded structural equality of values: equal up to the parts of closure
-    /// environments their terms do not read (Lean's `==` on the terms they denote). False
-    /// means "not shown".
-    fn same(&self, a: V, b: V, fuel: &mut u32) -> bool {
-        if a == b {
-            return true;
-        }
-        if *fuel == 0 {
-            return false;
-        }
-        *fuel -= 1;
-        let (na, nb) = (self.node(a), self.node(b));
-        if na.tag != nb.tag {
-            return false;
-        }
-        if !matches!(
-            na.tag,
-            Tag::App | Tag::Lam | Tag::Pi | Tag::PiTyped | Tag::Proj
-        ) {
-            return false;
-        }
-        if SAME_FUEL - *fuel > SEEN_AFTER && !self.first_visit(a, b) {
-            return true;
-        }
-        match na.tag {
-            Tag::App => {
-                if na.a != nb.a && !self.same(V(na.a), V(nb.a), fuel) || na.c != nb.c {
-                    return false;
-                }
-                (0..na.c).all(|i| {
-                    let (x, y) = (
-                        self.spine[(na.b + i) as usize],
-                        self.spine[(nb.b + i) as usize],
-                    );
-                    self.same(x, y, fuel)
-                })
-            }
-            Tag::Lam | Tag::Pi | Tag::PiTyped => {
-                if na.a != nb.a || na.c != nb.c {
-                    if self.deq_memo.get(&pair(a, b)) == Some(&true) {
-                        return true;
-                    }
-                    // Different terms: equal when they denote the same term after
-                    // substitution (what Lean's `==` sees on instantiated terms), shown
-                    // within a small budget: a deep comparison of different terms is
-                    // the expensive kind, and comparing the closures' bodies under one
-                    // local (def_eq_binding) usually decides it faster. A pair of
-                    // closures found different stays different (values never change).
-                    let fslot =
-                        (mix2(u64::from(a.0), u64::from(b.0)) as usize) & (SAME_FAIL_SLOTS - 1);
-                    if self.same_fail[fslot].get() == (a.0, b.0) {
-                        return false;
-                    }
-                    if self.same_ok[fslot].get() == (a.0, b.0) {
-                        return true;
-                    }
-                    let mut sub_fuel = (*fuel).min(TERM_FUEL);
-                    let before = sub_fuel;
-                    let side = |n: &Node| Side {
-                        e: ExprId(n.a),
-                        env: EnvId(n.b),
-                        sub: Sub(n.c),
-                        base: 0,
-                    };
-                    let r = self.same_term(side(&na), side(&nb), 0, &mut sub_fuel);
-                    *fuel -= before - sub_fuel;
-                    if r {
-                        self.same_ok[fslot].set((a.0, b.0));
-                    } else {
-                        self.same_fail[fslot].set((a.0, b.0));
-                    }
-                    return r;
-                }
-                if na.tag != Tag::Lam && !self.same(V(na.d), V(nb.d), fuel) {
-                    return false;
-                }
-                let k = self.ex(ExprId(na.a)).loose_bvar_range();
-                self.same_env(EnvId(na.b), EnvId(nb.b), k, fuel)
-            }
-            Tag::Proj => na.a == nb.a && na.b == nb.b && self.same(V(na.c), V(nb.c), fuel),
-            _ => false,
-        }
-    }
-
-    /// Whether two environments hold the same values in their first `k` slots.
-    fn same_env(&self, a: EnvId, b: EnvId, k: u32, fuel: &mut u32) -> bool {
-        let (mut ca, mut cb) = ((a, 0), (b, 0));
-        for _ in 0..k {
-            if ca == cb {
-                return true;
-            }
-            match (self.env_next(ca), self.env_next(cb)) {
-                (Some((x, na)), Some((y, nb))) => {
-                    if !self.same(x, y, fuel) {
-                        return false;
-                    }
-                    ca = na;
-                    cb = nb;
-                }
-                _ => return false,
-            }
-        }
-        true
-    }
-
-    /// Bounded structural equality of two terms in their environments, after
-    /// substitution: Lean's `==` on the instantiated terms, without building them. `depth`
-    /// binders have been crossed in both terms; each side also sits under `base` binders of
-    /// its own that the other side does not have (a reference to one is "not equal").
-    /// False means "not shown".
-    fn same_term(&self, a: Side, b: Side, depth: u32, fuel: &mut u32) -> bool {
-        if *fuel == 0 {
-            return false;
-        }
-        *fuel -= 1;
-        let (a, b) = (self.strip_mdata(a), self.strip_mdata(b));
-        let (n1, n2) = (self.ex(a.e), self.ex(b.e));
-        if a.e == b.e && a.sub == b.sub && a.base == 0 && b.base == 0 {
-            let k = n1.loose_bvar_range().saturating_sub(depth);
-            return k == 0 || self.same_env(a.env, b.env, k, fuel);
-        }
-        if SAME_FUEL - *fuel > SEEN_AFTER && !self.first_visit_terms(a, b, depth) {
-            return true;
-        }
-        match (n1.view(), n2.view()) {
-            (ExprView::BVar(i), ExprView::BVar(j)) if i < depth || j < depth => i == j,
-            (ExprView::BVar(i), _) => match self.side_var(a, i, depth) {
-                Some(v) => self.same_val_term(v, b, depth, fuel),
-                None => false,
-            },
-            (_, ExprView::BVar(j)) => match self.side_var(b, j, depth) {
-                Some(w) => self.same_val_term(w, a, depth, fuel),
-                None => false,
-            },
-            (ExprView::App(f1, x1), ExprView::App(f2, x2)) => {
-                self.same_term(a.at(f1), b.at(f2), depth, fuel)
-                    && self.same_term(a.at(x1), b.at(x2), depth, fuel)
-            }
-            (ExprView::Lam(_, t1, b1, _), ExprView::Lam(_, t2, b2, _))
-            | (ExprView::Pi(_, t1, b1, _), ExprView::Pi(_, t2, b2, _)) => {
-                self.same_term(a.at(t1), b.at(t2), depth, fuel)
-                    && self.same_term(a.at(b1), b.at(b2), depth + 1, fuel)
-            }
-            (ExprView::Let(_, t1, v1, b1, d1), ExprView::Let(_, t2, v2, b2, d2)) => {
-                d1 == d2
-                    && self.same_term(a.at(t1), b.at(t2), depth, fuel)
-                    && self.same_term(a.at(v1), b.at(v2), depth, fuel)
-                    && self.same_term(a.at(b1), b.at(b2), depth + 1, fuel)
-            }
-            (ExprView::Const(c1, l1), ExprView::Const(c2, l2)) => {
-                c1 == c2 && self.same_levels_sub((l1, a.sub), (l2, b.sub))
-            }
-            (ExprView::Sort(l1), ExprView::Sort(l2)) => {
-                self.same_level_sub((l1, a.sub), (l2, b.sub))
-            }
-            (ExprView::Proj(s1, i1, x1), ExprView::Proj(s2, i2, x2)) => {
-                s1 == s2 && i1 == i2 && self.same_term(a.at(x1), b.at(x2), depth, fuel)
-            }
-            (v1 @ (ExprView::NatSmall(_) | ExprView::NatBig(_) | ExprView::Str(_)), v2) => v1 == v2,
-            _ => false,
-        }
-    }
-
-    /// The value a bound variable of a side denotes at `depth`, or None for a variable bound
-    /// by one of the side's own binders.
-    fn side_var(&self, s: Side, i: u32, depth: u32) -> Option<V> {
-        let k = i.checked_sub(depth + s.base)?;
-        self.env_get(s.env, k).ok()
-    }
-
-    fn strip_mdata(&self, mut s: Side) -> Side {
-        while let ExprView::MData(_, x) = self.ex(s.e).view() {
-            s.e = x;
-        }
-        s
-    }
-
-    /// Whether the application of `head` to `args` is the instantiation of the term of side
-    /// `t` (already shifted past its binders, as in [`Vk::same_val_term`]): the term's
-    /// application spine is matched from its last argument, and a variable must denote the
-    /// same application.
-    fn same_spine_term(&self, head: V, args: &[V], t: Side, fuel: &mut u32) -> bool {
-        let Some((&last, rest)) = args.split_last() else {
-            return self.same_val_term(head, t, 0, fuel);
-        };
-        if *fuel == 0 {
-            return false;
-        }
-        *fuel -= 1;
-        let t = self.strip_mdata(t);
-        match self.ex(t.e).view() {
-            ExprView::App(f, x) => {
-                self.same_val_term(last, t.at(x), 0, fuel)
-                    && self.same_spine_term(head, rest, t.at(f), fuel)
-            }
-            ExprView::BVar(j) => match self.side_var(t, j, 0) {
-                Some(w) => {
-                    let wn = self.node(w);
-                    wn.tag == Tag::App
-                        && wn.c as usize == args.len()
-                        && (wn.a == head.0 || self.same(V(wn.a), head, fuel))
-                        && (0..wn.c).all(|i| {
-                            let x = self.spine[(wn.b + i) as usize];
-                            self.same(x, args[i as usize], fuel)
-                        })
-                }
-                None => false,
-            },
-            _ => false,
-        }
-    }
-
-    /// Whether value `v` is the instantiation of the term of side `t` at `depth` (the
-    /// value lives outside those binders, so the term must not use them).
-    fn same_val_term(&self, v: V, t: Side, depth: u32, fuel: &mut u32) -> bool {
-        if *fuel == 0 {
-            return false;
-        }
-        *fuel -= 1;
-        let t = self.strip_mdata(t);
-        let n = self.ex(t.e);
-        let t = Side {
-            base: t.base + depth,
-            ..t
-        };
-        let nv = self.node(v);
-        match n.view() {
-            ExprView::BVar(j) => match self.side_var(t, j, 0) {
-                Some(w) => self.same(v, w, fuel),
-                None => false,
-            },
-            ExprView::Lam(..) | ExprView::Pi(..) => {
-                let lam = matches!(n.view(), ExprView::Lam(..));
-                matches!(nv.tag, Tag::Lam | Tag::Pi)
-                    && (nv.tag == Tag::Lam) == lam
-                    && self.same_term(
-                        Side {
-                            e: ExprId(nv.a),
-                            env: EnvId(nv.b),
-                            sub: Sub(nv.c),
-                            base: 0,
-                        },
-                        t,
-                        0,
-                        fuel,
-                    )
-            }
-            ExprView::App(..) => {
-                nv.tag == Tag::App && self.same_spine_term(V(nv.a), self.spine_of(v), t, fuel)
-            }
-            ExprView::Const(c, ls) => {
-                nv.tag == Tag::Const
-                    && nv.a == c.0
-                    && self.same_levels_sub((LevelsId(nv.b), Sub::ID), (ls, t.sub))
-            }
-            ExprView::Sort(l) => {
-                nv.tag == Tag::Sort && self.same_level_sub((LevelId(nv.a), Sub::ID), (l, t.sub))
-            }
-            ExprView::Proj(sn, i, x) => {
-                nv.tag == Tag::Proj
-                    && nv.a == sn.0
-                    && nv.b == i
-                    && self.same_val_term(V(nv.c), t.at(x), 0, fuel)
-            }
-            ExprView::NatSmall(x) => self.nat_small(v) == Some(x),
-            _ => false,
-        }
-    }
-
-    /// Whether two level lists are equal after their substitutions (read-only: a list not
-    /// already substituted in this session is "not shown" unless both substitutions agree).
-    fn same_levels_sub(&self, (l1, s1): (LevelsId, Sub), (l2, s2): (LevelsId, Sub)) -> bool {
-        if s1 == s2 && l1 == l2 {
-            return true;
-        }
-        let a = self.st.levels(l1);
-        let b = self.st.levels(l2);
-        a.len() == b.len()
-            && a.iter()
-                .zip(b)
-                .all(|(&x, &y)| self.same_level_sub((x, s1), (y, s2)))
-    }
-
-    fn same_level_sub(&self, (l1, s1): (LevelId, Sub), (l2, s2): (LevelId, Sub)) -> bool {
-        let x = self.subst_level_ro(s1, l1);
-        let y = self.subst_level_ro(s2, l2);
-        matches!((x, y), (Some(x), Some(y)) if x == y)
-    }
-
-    /// A level after a substitution, if it is known without making new levels.
-    fn subst_level_ro(&self, sub: Sub, l: LevelId) -> Option<LevelId> {
-        if sub == Sub::ID || !self.st.level(l).has_param() {
-            return Some(l);
-        }
-        if let Some(&r) = self.sub_level.get(&(sub.0, l)) {
-            return Some(r);
-        }
-        // A parameter maps to its value directly.
-        if let LevelView::Param(p) = self.st.level_view(l) {
-            let e = self.subs[sub.0 as usize];
-            let ps = self.st.levels(e.params);
-            let vs = self.st.levels(e.values);
-            for (&q, &v) in ps.iter().zip(vs) {
-                if self.st.level_view(q) == LevelView::Param(p) {
-                    return Some(v);
-                }
-            }
-            return Some(l);
-        }
-        None
-    }
-
     /// Both sides are lambdas, or both are `Pi`s: domains, then bodies under a shared
     /// free variable.
     fn def_eq_binding(&mut self, mut t: V, mut s: V) -> R<bool> {
-        // No structural comparison of the closures first: comparing their bodies under
-        // one local reaches equal values quickly (they are hash-consed), and a structural
-        // comparison of different closures is the expensive kind (mathlib-kernel-grh).
         let lam = self.tag(t) == Tag::Lam;
         let mut opened: smallvec::SmallVec<[V; 8]> = smallvec::SmallVec::new();
         let r = loop {
@@ -738,18 +283,56 @@ impl Vk<'_> {
         }
     }
 
-    fn lazy_delta_step(&mut self, t_n: &mut V, s_n: &mut V) -> R<Status> {
+    fn lazy_delta_step(&mut self, t_n: &mut V, s_n: &mut V, past: &mut Past) -> R<Status> {
         if self.debug {
             self.debug_pairs.push((*t_n, *s_n));
         }
-        let r = self.lazy_delta_step_in(t_n, s_n);
+        let r = self.lazy_delta_step_in(t_n, s_n, past);
         if self.debug {
             self.debug_pairs.pop();
         }
         r
     }
 
-    fn lazy_delta_step_in(&mut self, t_n: &mut V, s_n: &mut V) -> R<Status> {
+    /// Remembers `v`, a side about to be unfolded, for [`Vk::met_past`]: only an
+    /// application of a regular definition (the ones whose arguments Lean compares).
+    fn remember(&self, past: &mut Past, right: bool, v: V, h: ReducibilityHints) {
+        if past.len() < PAST
+            && matches!(h, ReducibilityHints::Regular(_))
+            && self.const_head(v).is_some_and(|(_, _, k)| k > 0)
+        {
+            past.push((right, v));
+        }
+    }
+
+    /// A side that lands on the head of a form the other side unfolded through meets that
+    /// earlier form, which reduces to the other side, so equal arguments there settle the
+    /// comparison (compared within a budget, and remembered when they differ).
+    #[cold]
+    #[inline(never)]
+    fn met_past(&mut self, t: V, s: V, past: &Past) -> R<bool> {
+        for &(right, p) in past.iter() {
+            let cur = if right { t } else { s };
+            if let (Some((a, la, ka)), Some((b, lb, kb))) =
+                (self.const_head(cur), self.const_head(p))
+                && a == b
+                && ka == kb
+                && self.levels_equiv(la, lb)
+            {
+                let key = pair(cur, p);
+                if self.deq_fail.contains(&key) {
+                    continue;
+                }
+                if self.probe(PAST_PROBE, |k| k.def_eq_args(cur, p))? == Some(true) {
+                    return Ok(true);
+                }
+                self.deq_fail.insert(key);
+            }
+        }
+        Ok(false)
+    }
+
+    fn lazy_delta_step_in(&mut self, t_n: &mut V, s_n: &mut V, past: &mut Past) -> R<Status> {
         if crate::trace_delta() {
             let h = |c: &Self, v: V| {
                 let (hd, k) = c.head(v);
@@ -777,6 +360,9 @@ impl Vk<'_> {
         }
         let ht = self.delta_info(*t_n).map(|(_, h)| h);
         let hs = self.delta_info(*s_n).map(|(_, h)| h);
+        if !past.is_empty() && self.met_past(*t_n, *s_n, past)? {
+            return Ok(Status::Equal);
+        }
         match (ht, hs) {
             (None, None) => return Ok(Status::Unknown),
             (Some(_), None) => {
@@ -796,8 +382,10 @@ impl Vk<'_> {
             (Some(ht), Some(hs)) => {
                 let c = compare_hints(ht, hs);
                 if c < 0 {
+                    self.remember(past, false, *t_n, ht);
                     *t_n = self.unfold_cheap(*t_n)?;
                 } else if c > 0 {
+                    self.remember(past, true, *s_n, hs);
                     *s_n = self.unfold_cheap(*s_n)?;
                 } else {
                     // Lean compares the arguments of a common head first only for regular
@@ -845,6 +433,7 @@ impl Vk<'_> {
 
     /// `lazy_delta_reduction`; updates both sides even when it returns `None`.
     fn lazy_delta(&mut self, t_n: &mut V, s_n: &mut V) -> R<Option<bool>> {
+        let mut past = Past::new();
         loop {
             if let Some(r) = self.def_eq_offset(*t_n, *s_n)? {
                 return Ok(Some(r));
@@ -863,7 +452,7 @@ impl Vk<'_> {
                     return Ok(Some(self.def_eq_core(*t_n, sv)?));
                 }
             }
-            match self.lazy_delta_step(t_n, s_n)? {
+            match self.lazy_delta_step(t_n, s_n, &mut past)? {
                 Status::Continue => {}
                 Status::Unknown => return Ok(None),
                 Status::Equal => return Ok(Some(true)),
@@ -874,8 +463,9 @@ impl Vk<'_> {
 
     /// `lazy_delta_proj_reduction`: `t.i =?= s.i` by unfolding the structures lazily.
     fn lazy_delta_proj(&mut self, mut t_n: V, mut s_n: V, sname: NameId, idx: u32) -> R<bool> {
+        let mut past = Past::new();
         loop {
-            match self.lazy_delta_step(&mut t_n, &mut s_n)? {
+            match self.lazy_delta_step(&mut t_n, &mut s_n, &mut past)? {
                 Status::Continue => {}
                 Status::Equal => return Ok(true),
                 Status::Unknown | Status::Diff => {

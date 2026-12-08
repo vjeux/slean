@@ -210,9 +210,11 @@ impl Vk<'_> {
     /// The closure of a `Lam`, `Pi` or `PiTyped` value applied to `x`: its body's value (for
     /// `PiTyped`, the type of the lambda's body).
     pub(super) fn inst(&mut self, clo: V, x: V) -> R<V> {
+        stat!(self.insts);
         let slot = (mix2(u64::from(clo.0), u64::from(x.0)) as usize) & (INST_CACHE - 1);
         let c = self.inst_cache[slot];
         if c.0 == clo.0 && c.1 == x.0 {
+            stat!(self.inst_hits);
             return Ok(V(c.2));
         }
         let n = self.node(clo);
