@@ -3,7 +3,7 @@
 //! into a `Std.HashSet Nat` (`FoundVars`), and renaming them densely (`VarRename`, a
 //! `Std.HashMap Nat Nat`), for grind's proof terms.
 
-use slean_leanobj::compiled::{build, take};
+use slean_leanobj::compiled::{O, build, take};
 use slean_leanobj::containers::array::{nat_lt, qsort};
 use slean_leanobj::containers::{NAT, hash_map};
 use slean_leanobj::crosscheck::Shape;
@@ -266,6 +266,9 @@ pub unsafe extern "C" fn l_Lean_Meta_Grind_collectMapVars(
         || unsafe { port::original::<FnObj7>(SYM)(alpha, expr, beq, hashable, m, k, s) },
     )
 }
+
+slean_leanobj::entry!(MODULE, "Lean.Meta.Grind.collectMapVars._redArg",
+    fn l_Lean_Meta_Grind_collectMapVars___redArg(m: O, k: O, s: O) -> O, owned [m, k, s], collect_map_vars(m, k, s));
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn l_Lean_Meta_Grind_collectMapVars___boxed(

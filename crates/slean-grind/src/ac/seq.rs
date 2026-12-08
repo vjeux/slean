@@ -867,72 +867,29 @@ slean_leanobj::entry!(MODULE, "Lean.Grind.AC.Seq.endsWithVar", fn l_Lean_Grind_A
 );
 boxed_u8!(l_Lean_Grind_AC_Seq_endsWithVar___boxed, l_Lean_Grind_AC_Seq_endsWithVar, (s, x), dec: [x, s]);
 
-/// `SubseqResult.ctorElim` with the erased arguments removed: the fields of `t` (owned) passed to
-/// `k` (owned), or `k` itself for a constructor without fields.
-unsafe fn subseq_result_elim(t: *mut lean_object, k: *mut lean_object) -> *mut lean_object {
-    unsafe {
-        match tag(t) {
-            2 | 3 => {
-                let s = field(t, 0);
-                lean_inc_ref(s);
-                lean_dec_ref(t);
-                lean_apply_1(k, s)
-            }
-            4 => {
-                let p = field(t, 0);
-                lean_inc_ref(p);
-                let s = field(t, 1);
-                lean_inc_ref(s);
-                lean_dec_ref(t);
-                lean_apply_2(k, p, s)
-            }
-            _ => {
-                lean_dec(t);
-                k
-            }
-        }
-    }
+// The compiler-made eliminators of `SubseqResult` and `SubsetResult` (fields per constructor).
+slean_leanobj::ctor_elims! {
+    fields: [0, 0, 1, 1, 2];
+    ctor_idx: l_Lean_Grind_AC_SubseqResult_ctorIdx___impl, l_Lean_Grind_AC_SubseqResult_ctorIdx___impl___boxed;
+    ctor_elim: l_Lean_Grind_AC_SubseqResult_ctorElim___redArg, l_Lean_Grind_AC_SubseqResult_ctorElim, l_Lean_Grind_AC_SubseqResult_ctorElim___boxed;
+    elims: [
+        l_Lean_Grind_AC_SubseqResult_false_elim___redArg, l_Lean_Grind_AC_SubseqResult_false_elim;
+        l_Lean_Grind_AC_SubseqResult_exact_elim___redArg, l_Lean_Grind_AC_SubseqResult_exact_elim;
+        l_Lean_Grind_AC_SubseqResult_prefix_elim___redArg, l_Lean_Grind_AC_SubseqResult_prefix_elim;
+        l_Lean_Grind_AC_SubseqResult_suffix_elim___redArg, l_Lean_Grind_AC_SubseqResult_suffix_elim;
+        l_Lean_Grind_AC_SubseqResult_middle_elim___redArg, l_Lean_Grind_AC_SubseqResult_middle_elim;
+    ];
 }
-
-/// `SubsetResult.ctorElim` with the erased arguments removed (`t`, `k` owned).
-unsafe fn subset_result_elim(t: *mut lean_object, k: *mut lean_object) -> *mut lean_object {
-    unsafe {
-        if tag(t) == 2 {
-            let s = field(t, 0);
-            lean_inc_ref(s);
-            lean_dec_ref(t);
-            lean_apply_1(k, s)
-        } else {
-            lean_dec(t);
-            k
-        }
-    }
+slean_leanobj::ctor_elims! {
+    fields: [0, 0, 1];
+    ctor_idx: l_Lean_Grind_AC_SubsetResult_ctorIdx___impl, l_Lean_Grind_AC_SubsetResult_ctorIdx___impl___boxed;
+    ctor_elim: l_Lean_Grind_AC_SubsetResult_ctorElim___redArg, l_Lean_Grind_AC_SubsetResult_ctorElim, l_Lean_Grind_AC_SubsetResult_ctorElim___boxed;
+    elims: [
+        l_Lean_Grind_AC_SubsetResult_false_elim___redArg, l_Lean_Grind_AC_SubsetResult_false_elim;
+        l_Lean_Grind_AC_SubsetResult_exact_elim___redArg, l_Lean_Grind_AC_SubsetResult_exact_elim;
+        l_Lean_Grind_AC_SubsetResult_strict_elim___redArg, l_Lean_Grind_AC_SubsetResult_strict_elim;
+    ];
 }
-
-slean_leanobj::entry!(MODULE, "Lean.Grind.AC.SubseqResult.ctorElim", fn l_Lean_Grind_AC_SubseqResult_ctorElim(motive: O, idx: O, t: O, h: O, k: O) -> O, owned [t, k], subseq_result_elim(t, k)
-);
-boxed_obj!(
-    l_Lean_Grind_AC_SubseqResult_ctorElim___boxed,
-    l_Lean_Grind_AC_SubseqResult_ctorElim,
-    (motive, idx, t, h, k),
-    dec: [idx]
-);
-slean_leanobj::entry!(MODULE, "Lean.Grind.AC.SubseqResult.false.elim", fn l_Lean_Grind_AC_SubseqResult_false_elim(motive: O, t: O, h: O, k: O) -> O, owned [t, k], subseq_result_elim(t, k));
-slean_leanobj::entry!(MODULE, "Lean.Grind.AC.SubseqResult.exact.elim", fn l_Lean_Grind_AC_SubseqResult_exact_elim(motive: O, t: O, h: O, k: O) -> O, owned [t, k], subseq_result_elim(t, k));
-slean_leanobj::entry!(MODULE, "Lean.Grind.AC.SubseqResult.prefix.elim", fn l_Lean_Grind_AC_SubseqResult_prefix_elim(motive: O, t: O, h: O, k: O) -> O, owned [t, k], subseq_result_elim(t, k));
-slean_leanobj::entry!(MODULE, "Lean.Grind.AC.SubseqResult.suffix.elim", fn l_Lean_Grind_AC_SubseqResult_suffix_elim(motive: O, t: O, h: O, k: O) -> O, owned [t, k], subseq_result_elim(t, k));
-slean_leanobj::entry!(MODULE, "Lean.Grind.AC.SubseqResult.middle.elim", fn l_Lean_Grind_AC_SubseqResult_middle_elim(motive: O, t: O, h: O, k: O) -> O, owned [t, k], subseq_result_elim(t, k));
-slean_leanobj::entry!(MODULE, "Lean.Grind.AC.SubsetResult.ctorElim", fn l_Lean_Grind_AC_SubsetResult_ctorElim(motive: O, idx: O, t: O, h: O, k: O) -> O, owned [t, k], subset_result_elim(t, k)
-);
-boxed_obj!(
-    l_Lean_Grind_AC_SubsetResult_ctorElim___boxed,
-    l_Lean_Grind_AC_SubsetResult_ctorElim,
-    (motive, idx, t, h, k),
-    dec: [idx]
-);
-slean_leanobj::entry!(MODULE, "Lean.Grind.AC.SubsetResult.false.elim", fn l_Lean_Grind_AC_SubsetResult_false_elim(motive: O, t: O, h: O, k: O) -> O, owned [t, k], subset_result_elim(t, k));
-slean_leanobj::entry!(MODULE, "Lean.Grind.AC.SubsetResult.exact.elim", fn l_Lean_Grind_AC_SubsetResult_exact_elim(motive: O, t: O, h: O, k: O) -> O, owned [t, k], subset_result_elim(t, k));
-slean_leanobj::entry!(MODULE, "Lean.Grind.AC.SubsetResult.strict.elim", fn l_Lean_Grind_AC_SubsetResult_strict_elim(motive: O, t: O, h: O, k: O) -> O, owned [t, k], subset_result_elim(t, k));
 
 /// `instOrdSeq` and `instAppendSeq` (`compare := Seq.compare`, `append := Seq.concat`).
 static ORD: StaticClosure =
@@ -1004,6 +961,20 @@ pub fn entry_points() -> Vec<*const ()> {
         l_Lean_Grind_AC_Seq_lastVar___boxed as *const (),
         l_Lean_Grind_AC_Seq_endsWithVar as *const (),
         l_Lean_Grind_AC_Seq_endsWithVar___boxed as *const (),
+        l_Lean_Grind_AC_SubseqResult_ctorIdx___impl as *const (),
+        l_Lean_Grind_AC_SubseqResult_ctorIdx___impl___boxed as *const (),
+        l_Lean_Grind_AC_SubseqResult_ctorElim___redArg as *const (),
+        l_Lean_Grind_AC_SubseqResult_false_elim___redArg as *const (),
+        l_Lean_Grind_AC_SubseqResult_exact_elim___redArg as *const (),
+        l_Lean_Grind_AC_SubseqResult_prefix_elim___redArg as *const (),
+        l_Lean_Grind_AC_SubseqResult_suffix_elim___redArg as *const (),
+        l_Lean_Grind_AC_SubseqResult_middle_elim___redArg as *const (),
+        l_Lean_Grind_AC_SubsetResult_ctorIdx___impl as *const (),
+        l_Lean_Grind_AC_SubsetResult_ctorIdx___impl___boxed as *const (),
+        l_Lean_Grind_AC_SubsetResult_ctorElim___redArg as *const (),
+        l_Lean_Grind_AC_SubsetResult_false_elim___redArg as *const (),
+        l_Lean_Grind_AC_SubsetResult_exact_elim___redArg as *const (),
+        l_Lean_Grind_AC_SubsetResult_strict_elim___redArg as *const (),
         l_Lean_Grind_AC_SubseqResult_ctorElim as *const (),
         l_Lean_Grind_AC_SubseqResult_ctorElim___boxed as *const (),
         l_Lean_Grind_AC_SubseqResult_false_elim as *const (),

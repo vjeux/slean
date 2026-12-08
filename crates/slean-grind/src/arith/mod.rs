@@ -3,3 +3,4 @@
 pub mod cutsat;
 pub mod linear;
 pub mod types;
+pub mod util;

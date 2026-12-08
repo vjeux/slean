@@ -38,6 +38,7 @@ unsafe extern "C" {
     fn l_instInhabitedOfMonad___redArg(m: O, d: O) -> O;
     fn l_mkPanicMessageWithDecl(m: O, d: O, line: O, col: O, msg: O) -> O;
     fn l_panic___redArg(inst: O, msg: O) -> O;
+    fn l_WellFounded_opaqueFix_u2083___redArg(f: O, a: O, b: O, c: O) -> O;
     fn l_Lean_Name_beq___boxed(a: O, b: O) -> O;
     fn l_Lean_Name_hash___override___boxed(n: O) -> O;
 }
@@ -399,6 +400,89 @@ unsafe fn array_find(s: O, origin: O) -> O {
     }
 }
 
+/// `TheoremsArray.retrieve?`'s loop body, a closure over the array's size, `default` and `sym` that
+/// `WellFounded.opaqueFix₃` calls with `next`, `acc` (the theorems so far and the array) and `G`, the
+/// rest of the loop: `retrieve?` on the collection at `next`, appending its theorems.
+unsafe extern "C" fn retrieve_step_boxed(
+    size: O,
+    default: O,
+    sym: O,
+    next: O,
+    acc: O,
+    _h: O,
+    g: O,
+) -> O {
+    unsafe {
+        let r = retrieve_step(size, default, sym, next, acc, g);
+        lean_dec(next);
+        lean_dec_ref(default);
+        lean_dec(size);
+        r
+    }
+}
+
+/// `size`, `default`, `next` borrowed; `sym`, `acc`, `g` owned.
+unsafe fn retrieve_step(size: O, default: O, sym: O, next: O, acc: O, g: O) -> O {
+    unsafe {
+        if lean_nat_dec_lt(next, size) == 0 {
+            lean_dec_ref(g);
+            lean_dec(sym);
+            return acc;
+        }
+        let (acc_cell, [thms, arr]) = take::<2>(acc);
+        let t = lean_array_get(default, arr, next);
+        let (t_cell, [smap, origins, erased, omap]) = take::<4>(t);
+        let (name_beq, name_hash) = (NAME_BEQ.get(), NAME_HASH.get());
+        lean_inc(sym);
+        let found = l_Lean_PersistentHashMap_find_x3f___redArg(name_beq, name_hash, smap, sym);
+        let acc = if lean_is_scalar(found) {
+            slean_leanobj::compiled::free(t_cell);
+            lean_dec_ref(omap);
+            lean_dec_ref(erased);
+            lean_dec_ref(origins);
+            lean_dec_ref(smap);
+            lean_dec(sym);
+            build(acc_cell, 0, &[thms, arr])
+        } else {
+            let v = lean_ctor_get(found, 0);
+            lean_inc(v);
+            lean_dec_ref(found);
+            let smap = l_Lean_PersistentHashMap_erase___redArg(name_beq, name_hash, smap, sym);
+            let t = build(t_cell, 0, &[smap, origins, erased, omap]);
+            let thms = l_List_appendTR___redArg(thms, v);
+            let arr = lean_array_set(arr, next, t);
+            build(acc_cell, 0, &[thms, arr])
+        };
+        let next = lean_nat_add(next, lean_unsigned_to_nat(1));
+        lean_apply_4(g, next, acc, lean_box(0), lean_box(0))
+    }
+}
+
+/// `TheoremsArray.retrieve? s sym` (both owned): the theorems of `sym` in every collection, which
+/// drop it, or `none` when there are none.
+unsafe fn array_retrieve(s: O, sym: O) -> O {
+    unsafe {
+        let size = lean_array_get_size(s);
+        let default = DEFAULT_THEOREMS_C.get(default_theorems_c);
+        let f = lean_alloc_closure(retrieve_step_boxed as *mut c_void, 7, 3);
+        lean_closure_set(f, 0, size);
+        lean_closure_set(f, 1, default);
+        lean_closure_set(f, 2, sym);
+        let acc = build(None, 0, &[lean_box(0), s]);
+        let r =
+            l_WellFounded_opaqueFix_u2083___redArg(f, lean_unsigned_to_nat(0), acc, lean_box(0));
+        let (cell, [thms, arr]) = take::<2>(r);
+        if l_List_isEmpty___redArg(thms) == 0 {
+            let pair = build(cell, 0, &[thms, arr]);
+            return build(None, 1, &[pair]);
+        }
+        slean_leanobj::compiled::free(cell);
+        lean_dec(arr);
+        lean_dec(thms);
+        lean_box(0)
+    }
+}
+
 /// `Origin.ctorElim` with the erased arguments removed (`t`, `k` owned).
 unsafe fn origin_elim(t: O, k: O) -> O {
     unsafe {
@@ -480,6 +564,10 @@ slean_leanobj::entry!(MODULE, "Lean.Meta.Grind.instInhabitedTheorems",
 slean_leanobj::entry!(MODULE, "Lean.Meta.Grind.TheoremsArray.insert",
     fn l_Lean_Meta_Grind_TheoremsArray_insert(alpha: O, inst: O, s: O, thm: O) -> O, owned [inst, s, thm],
     array_insert(inst, s, thm));
+slean_leanobj::entry!(MODULE, "Lean.Meta.Grind.TheoremsArray.retrieve?",
+    fn l_Lean_Meta_Grind_TheoremsArray_retrieve_x3f(alpha: O, s: O, sym: O) -> O, owned [s, sym], array_retrieve(s, sym));
+slean_leanobj::entry!(MODULE, "Lean.Meta.Grind.TheoremsArray.retrieve?._redArg",
+    fn l_Lean_Meta_Grind_TheoremsArray_retrieve_x3f___redArg(s: O, sym: O) -> O, owned [s, sym], array_retrieve(s, sym));
 slean_leanobj::entry!(MODULE, "Lean.Meta.Grind.TheoremsArray.isErased._redArg",
     fn l_Lean_Meta_Grind_TheoremsArray_isErased___redArg(s: O, origin: O) -> u8, owned [],
     u8::from(array_is_erased(s, origin)));
@@ -559,8 +647,6 @@ slean_leanobj::forward! {
     fn l_Lean_Meta_Grind_Origin_pp(a0: *mut lean_object) -> *mut lean_object;
     fn l_Lean_Meta_Grind_instReprOrigin_repr(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
     fn l_Lean_Meta_Grind_instReprOrigin_repr___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_Meta_Grind_TheoremsArray_retrieve_x3f(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_Meta_Grind_TheoremsArray_retrieve_x3f___redArg(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
     fn l_Lean_Meta_Grind_Theorems_eraseDecl(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object, a4: *mut lean_object, a5: *mut lean_object, a6: *mut lean_object) -> *mut lean_object;
     fn l_Lean_Meta_Grind_Theorems_eraseDecl___boxed(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object, a4: *mut lean_object, a5: *mut lean_object, a6: *mut lean_object, a7: *mut lean_object) -> *mut lean_object;
     fn l_Lean_Meta_Grind_Theorems_eraseDecl___redArg(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object, a4: *mut lean_object, a5: *mut lean_object) -> *mut lean_object;
@@ -568,6 +654,9 @@ slean_leanobj::forward! {
     fn l_Lean_Meta_Grind_getProofForDecl___boxed(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object, a4: *mut lean_object, a5: *mut lean_object) -> *mut lean_object;
     fn l_Lean_Meta_Grind_getProofWithFreshMVarLevels(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object, a4: *mut lean_object, a5: *mut lean_object, a6: *mut lean_object) -> *mut lean_object;
     fn l_Lean_Meta_Grind_getProofWithFreshMVarLevels___boxed(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object, a4: *mut lean_object, a5: *mut lean_object, a6: *mut lean_object, a7: *mut lean_object) -> *mut lean_object;
+    fn l_Lean_Meta_Grind_getProofWithFreshMVarLevels___redArg(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object, a4: *mut lean_object, a5: *mut lean_object) -> *mut lean_object;
+    fn l_Lean_Meta_Grind_getProofWithFreshMVarLevels___redArg___boxed(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object, a4: *mut lean_object, a5: *mut lean_object, a6: *mut lean_object) -> *mut lean_object;
+    fn l_Lean_Meta_Grind_Theorems_eraseDecl___redArg___boxed(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object, a4: *mut lean_object, a5: *mut lean_object, a6: *mut lean_object) -> *mut lean_object;
 }
 
 /// `instReprOrigin` (the original's static closure, until `Repr` is ported).
@@ -644,6 +733,8 @@ pub fn entry_points() -> Vec<*const ()> {
         l_Lean_Meta_Grind_instInhabitedTheorems_default as *const (),
         l_Lean_Meta_Grind_instInhabitedTheorems as *const (),
         l_Lean_Meta_Grind_TheoremsArray_insert as *const (),
+        l_Lean_Meta_Grind_TheoremsArray_retrieve_x3f as *const (),
+        l_Lean_Meta_Grind_TheoremsArray_retrieve_x3f___redArg as *const (),
         l_Lean_Meta_Grind_TheoremsArray_isErased___redArg as *const (),
         l_Lean_Meta_Grind_TheoremsArray_isErased as *const (),
         l_Lean_Meta_Grind_TheoremsArray_isErased___boxed as *const (),
@@ -690,7 +781,7 @@ pub fn entry_points() -> Vec<*const ()> {
 }
 
 /// The symbols this port must define (`cargo xtask port-sigs --required`).
-pub const REQUIRED: usize = 56;
+pub const REQUIRED: usize = 80;
 
 /// Real Rust entry points over required ones, for `slean --slean-ported`: the forwarded functions
 /// and the `Repr` instance (the original's static closure) are not Rust yet.

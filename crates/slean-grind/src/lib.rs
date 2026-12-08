@@ -10,6 +10,7 @@ pub mod ac;
 pub mod arith;
 pub mod cast_like;
 pub mod check_result;
+pub mod ematch_theorem_ptr;
 mod entry;
 pub mod synth_instance;
 pub mod theorems;
@@ -31,6 +32,8 @@ pub fn entry_points() -> Vec<*const ()> {
     v.extend(arith::linear::var_rename::entry_points());
     v.extend(arith::linear::to_expr::entry_points());
     v.extend(theorems::entry_points());
+    v.extend(arith::util::entry_points());
+    v.extend(ematch_theorem_ptr::entry_points());
     v
 }
 

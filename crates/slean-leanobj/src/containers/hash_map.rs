@@ -137,6 +137,83 @@ pub unsafe fn insert_if_new(
     }
 }
 
+unsafe fn u64_hash(k: *mut lean_object) -> u64 {
+    unsafe { lean_unbox_uint64(k) }
+}
+
+unsafe fn u64_eq(a: *mut lean_object, b: *mut lean_object) -> bool {
+    unsafe { lean_unbox_uint64(a) == lean_unbox_uint64(b) }
+}
+
+/// `UInt64` keys, boxed in the buckets (`hash a = a`). Probes take the key unboxed
+/// ([`contains_u64`], [`insert_if_new_u64`]), as the specializations do.
+pub const U64: KeyOps = KeyOps {
+    hash: u64_hash,
+    eq: u64_eq,
+};
+
+/// `AssocList.contains a l` for `UInt64` keys (`l` borrowed).
+unsafe fn contains_u64_list(a: u64, mut l: *mut lean_object) -> bool {
+    unsafe {
+        while !lean_is_scalar(l) {
+            if lean_unbox_uint64(lean_ctor_get(l, 0)) == a {
+                return true;
+            }
+            l = lean_ctor_get(l, 2);
+        }
+        false
+    }
+}
+
+/// `Raw₀.contains m a` for `UInt64` keys (`m` borrowed).
+pub unsafe fn contains_u64(m: *mut lean_object, a: u64) -> bool {
+    unsafe {
+        let buckets = lean_ctor_get(m, 1);
+        let idx = mk_idx(a, buckets);
+        contains_u64_list(a, lean_array_uget_borrowed(buckets, idx))
+    }
+}
+
+/// `Raw₀.insertIfNew m a v` for `UInt64` keys (`m`, `v` owned): the key is boxed only when it is
+/// inserted.
+pub unsafe fn insert_if_new_u64(
+    m: *mut lean_object,
+    a: u64,
+    v: *mut lean_object,
+) -> *mut lean_object {
+    unsafe {
+        let size = lean_ctor_get(m, 0);
+        let buckets = lean_ctor_get(m, 1);
+        let idx = mk_idx(a, buckets);
+        let bkt = lean_array_uget_borrowed(buckets, idx);
+        if contains_u64_list(a, bkt) {
+            lean_dec(v);
+            return m;
+        }
+        lean_inc_ref(buckets);
+        lean_inc(size);
+        let cell = if lean_is_exclusive(m) {
+            lean_dec(lean_ctor_get(m, 1));
+            lean_dec(lean_ctor_get(m, 0));
+            Some(m)
+        } else {
+            lean_dec(m);
+            None
+        };
+        let size2 = lean_nat_add(size, lean_box(1));
+        lean_dec(size);
+        let key = lean_box_uint64(a);
+        lean_inc(bkt);
+        let cons = lean_alloc_ctor(1, 3, 0);
+        lean_ctor_set(cons, 0, key);
+        lean_ctor_set(cons, 1, v);
+        lean_ctor_set(cons, 2, bkt);
+        let buckets = lean_array_uset(buckets, idx, cons);
+        let buckets = expand_if_necessary(&U64, size2, buckets);
+        build(cell, 0, &[size2, buckets])
+    }
+}
+
 /// `AssocList.replace k v l`: all owned; `l` contains `k`.
 unsafe fn replace(
     ops: &KeyOps,
