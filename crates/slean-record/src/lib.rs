@@ -440,7 +440,7 @@ fn record_log() -> Option<&'static Mutex<std::fs::File>> {
 }
 
 /// One logged command: its byte position, its reads (with what they saw) and its writes.
-fn log_line(pos: usize, rec: &Recording) -> String {
+fn log_line(pos: usize, syntax: Fp, rec: &Recording) -> String {
     let reads: Vec<String> = rec
         .reads
         .iter()
@@ -452,7 +452,7 @@ fn log_line(pos: usize, rec: &Recording) -> String {
         .map(|w| format!("\"{}\"", format!("{w:?}").replace('"', "'")))
         .collect();
     format!(
-        "{{\"pos\":{pos},\"reads\":[{}],\"writes\":[{}]}}\n",
+        "{{\"pos\":{pos},\"syntax\":\"{syntax:032x}\",\"reads\":[{}],\"writes\":[{}]}}\n",
         reads.join(","),
         writes.join(",")
     )
@@ -462,6 +462,74 @@ fn log_line(pos: usize, rec: &Recording) -> String {
 fn unbox_nat(o: *mut std::ffi::c_void) -> usize {
     let v = o as usize;
     if v & 1 == 1 { v >> 1 } else { 0 }
+}
+
+/// A fingerprint of a command's `Syntax` without its source positions (`SourceInfo` is
+/// skipped), so a command can be matched across edits that move it. Reads Lean's object layout
+/// (lean.h, v4.36): an 8-byte header (`m_rc`, `m_cs_sz`, `m_other` = field count, `m_tag`), then
+/// the fields; `Syntax` is `missing` (scalar), `node info kind args` (1), `atom info val` (2),
+/// `ident info rawVal val preresolved` (3); a `Name` caches its hash after its two fields;
+/// arrays (tag 246) hold their size at 8 and elements from 24; strings (249) their byte size at
+/// 8 and bytes from 32.
+///
+/// # Safety
+/// `stx` must be a valid `Lean.Syntax`.
+pub unsafe fn syntax_fp(stx: *mut std::ffi::c_void) -> Fp {
+    unsafe fn tag(o: *const u8) -> u8 {
+        unsafe { *o.add(7) }
+    }
+    unsafe fn field(o: *const u8, i: usize) -> *const u8 {
+        unsafe { *(o.add(8 + 8 * i) as *const *const u8) }
+    }
+    unsafe fn name_hash(n: *const u8) -> u64 {
+        if (n as usize) & 1 == 1 {
+            1723
+        } else {
+            unsafe { *(n.add(8 + 16) as *const u64) }
+        }
+    }
+    unsafe fn string(s: *const u8) -> &'static [u8] {
+        unsafe {
+            let size = *(s.add(8) as *const usize);
+            std::slice::from_raw_parts(s.add(32), size.saturating_sub(1))
+        }
+    }
+    unsafe fn walk(o: *const u8, out: &mut Vec<u8>) {
+        unsafe {
+            if (o as usize) & 1 == 1 {
+                out.push(0);
+                return;
+            }
+            let t = tag(o);
+            out.push(t);
+            match t {
+                1 => {
+                    out.extend_from_slice(&name_hash(field(o, 1)).to_le_bytes());
+                    let args = field(o, 2);
+                    let n = *(args.add(8) as *const usize);
+                    out.extend_from_slice(&(n as u64).to_le_bytes());
+                    for i in 0..n {
+                        walk(*(args.add(24 + 8 * i) as *const *const u8), out);
+                    }
+                }
+                2 => {
+                    let s = string(field(o, 1));
+                    out.extend_from_slice(&(s.len() as u64).to_le_bytes());
+                    out.extend_from_slice(s);
+                }
+                3 => out.extend_from_slice(&name_hash(field(o, 2)).to_le_bytes()),
+                _ => {}
+            }
+        }
+    }
+    let mut out = Vec::new();
+    unsafe { walk(stx as *const u8, &mut out) };
+    fp_bytes(&out)
+}
+
+thread_local! {
+    /// The syntax fingerprints of the commands whose frames are open on this thread.
+    static COMMANDS: RefCell<Vec<Fp>> = const { RefCell::new(Vec::new()) };
 }
 
 /// lean-patches/0070's `sleanRecordCommandBegin (pos : @& Nat) (stx : Syntax) : Syntax`: a
@@ -475,6 +543,7 @@ pub unsafe extern "C" fn slean_record_command_begin(
     stx: *mut std::ffi::c_void,
 ) -> *mut std::ffi::c_void {
     if record_log().is_some() {
+        COMMANDS.with(|c| c.borrow_mut().push(unsafe { syntax_fp(stx) }));
         push_frame();
     }
     stx
@@ -494,10 +563,11 @@ pub unsafe extern "C" fn slean_record_command_end(
         && let Some(rec) = pop_frame()
     {
         use std::io::Write;
+        let syntax = COMMANDS.with(|c| c.borrow_mut().pop()).unwrap_or(0);
         let _ = log
             .lock()
             .unwrap()
-            .write_all(log_line(unbox_nat(pos), &rec).as_bytes());
+            .write_all(log_line(unbox_nat(pos), syntax, &rec).as_bytes());
     }
     s
 }
