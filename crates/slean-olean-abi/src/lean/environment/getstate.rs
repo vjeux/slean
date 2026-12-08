@@ -9,6 +9,28 @@ use slean_rt::lean::*;
 
 /// `EnvExtension` fields: idx, mkInitial, asyncMode, replay?, name, genIdx?; then `logWrites`.
 const GEN_IDX: u32 = 5;
+const NAME: u32 = 4;
+
+/// Records a read of the `EnvExtension`'s state for incremental elaboration (INCREMENTAL.md 11),
+/// keyed by the extension's name: a single branch when no frame is current.
+#[inline]
+pub(super) unsafe fn record_read(env_ext: Obj) {
+    if slean_record::active() {
+        slean_record::record_ext(unsafe {
+            slean_leanobj::fingerprint::name_fp(lean_ctor_get(env_ext, NAME))
+        });
+    }
+}
+
+/// Records a write of the `EnvExtension`'s state (every write path, delegated ones included).
+#[inline]
+pub(super) unsafe fn record_write(env_ext: Obj) {
+    if slean_record::recording_enabled() {
+        slean_record::write_ext(unsafe {
+            slean_leanobj::fingerprint::name_fp(lean_ctor_get(env_ext, NAME))
+        });
+    }
+}
 
 type GetStateUnsafe = unsafe extern "C" fn(Obj, Obj, Obj, Obj, Obj, u8) -> Obj;
 
@@ -20,6 +42,7 @@ entry!(addr "Lean.EnvExtension.getState"; fn l___private_Lean_Environment_0__Lea
     async_decl: Obj,
     gen_recorded: u8,
 ) owned [env, async_decl] {
+    record_read(ext);
     let scalars = lean_ctor_scalar_cptr(env);
     let recording = *scalars.add(1) != 0;
     let forbidden = recording && if lean_is_scalar(lean_ctor_get(ext, GEN_IDX)) {
@@ -66,6 +89,7 @@ entry!(addr "Lean.PersistentEnvExtension.getState"; fn l_Lean_PersistentEnvExten
     async_decl: Obj,
     gen_recorded: u8,
 ) owned [inst, env, async_decl] {
+    record_read(lean_ctor_get(ext, 0));
     // `(ext.toEnvExtension.getState env).state`
     let default = l_Lean_instInhabitedPersistentEnvExtensionState___redArg(inst);
     let s = l___private_Lean_Environment_0__Lean_EnvExtension_getStateUnsafe___redArg(

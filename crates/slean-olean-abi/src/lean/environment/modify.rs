@@ -138,7 +138,7 @@ unsafe fn modify_state_core(
     }
 }
 
-entry!(diff_if "Lean.EnvExtension.modifyStateCore", env, { local_write(ext, env, async_mode, bump_gen) }; fn l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateCore(
+entry!(diff_if "Lean.EnvExtension.modifyStateCore", env, { super::getstate::record_write(ext); local_write(ext, env, async_mode, bump_gen) }; fn l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateCore(
     _sigma: Obj,
     ext: Obj,
     env: Obj,
@@ -180,7 +180,7 @@ unsafe fn log_write(ext: Obj, env: Obj, log: Obj) -> Option<Obj> {
 
 type ModifyState = unsafe extern "C" fn(Obj, Obj, Obj, Obj, Obj, Obj, u8, Obj) -> Obj;
 
-entry!(diff_if "Lean.EnvExtension.modifyState", env, { !write_panics(ext, log) && local_write(ext, env, async_mode, bump_gen) }; fn l_Lean_EnvExtension_modifyState(
+entry!(diff_if "Lean.EnvExtension.modifyState", env, { super::getstate::record_write(ext); !write_panics(ext, log) && local_write(ext, env, async_mode, bump_gen) }; fn l_Lean_EnvExtension_modifyState(
     sigma: Obj,
     ext: Obj,
     env: Obj,
@@ -236,7 +236,7 @@ unsafe extern "C" fn const_state(s: Obj, old: Obj) -> Obj {
 
 type SetState = unsafe extern "C" fn(Obj, Obj, Obj, Obj, Obj, Obj) -> Obj;
 
-entry!(diff_if "Lean.EnvExtension.setState", env, { !write_panics(ext, log) && local_write(ext, env, async_mode, 1) }; fn l_Lean_EnvExtension_setState(
+entry!(diff_if "Lean.EnvExtension.setState", env, { super::getstate::record_write(ext); !write_panics(ext, log) && local_write(ext, env, async_mode, 1) }; fn l_Lean_EnvExtension_setState(
     sigma: Obj,
     ext: Obj,
     env: Obj,
@@ -330,7 +330,7 @@ unsafe fn to_env_extension(ext: Obj) -> Obj {
 
 type AddEntry = unsafe extern "C" fn(Obj, Obj, Obj, Obj, Obj, Obj, Obj, Obj, Obj) -> Obj;
 
-entry!(diff_if "Lean.PersistentEnvExtension.addEntry", env, { !unlogged_write_panics(ext, log) && local_write(lean_ctor_get(ext, 0), env, async_mode, 1) }; fn l_Lean_PersistentEnvExtension_addEntry(
+entry!(diff_if "Lean.PersistentEnvExtension.addEntry", env, { super::getstate::record_write(lean_ctor_get(ext, 0)); !unlogged_write_panics(ext, log) && local_write(lean_ctor_get(ext, 0), env, async_mode, 1) }; fn l_Lean_PersistentEnvExtension_addEntry(
     alpha: Obj,
     beta: Obj,
     sigma: Obj,
@@ -379,7 +379,7 @@ pub unsafe extern "C" fn l_Lean_PersistentEnvExtension_addEntry___boxed(
 
 type PSetState = unsafe extern "C" fn(Obj, Obj, Obj, Obj, Obj, Obj, Obj) -> Obj;
 
-entry!(diff_if "Lean.PersistentEnvExtension.setState", env, { !unlogged_write_panics(ext, log) && local_write(lean_ctor_get(ext, 0), env, lean_ctor_get(lean_ctor_get(ext, 0), 2), 1) }; fn l_Lean_PersistentEnvExtension_setState(
+entry!(diff_if "Lean.PersistentEnvExtension.setState", env, { super::getstate::record_write(lean_ctor_get(ext, 0)); !unlogged_write_panics(ext, log) && local_write(lean_ctor_get(ext, 0), env, lean_ctor_get(lean_ctor_get(ext, 0), 2), 1) }; fn l_Lean_PersistentEnvExtension_setState(
     alpha: Obj,
     beta: Obj,
     sigma: Obj,
@@ -404,7 +404,7 @@ entry!(diff_if "Lean.PersistentEnvExtension.setState", env, { !unlogged_write_pa
 
 type PModifyState = unsafe extern "C" fn(Obj, Obj, Obj, Obj, Obj, Obj, Obj, Obj, u8, Obj) -> Obj;
 
-entry!(diff_if "Lean.PersistentEnvExtension.modifyState", env, { !unlogged_write_panics(ext, log) && local_write(lean_ctor_get(ext, 0), env, async_mode, bump_gen) }; fn l_Lean_PersistentEnvExtension_modifyState(
+entry!(diff_if "Lean.PersistentEnvExtension.modifyState", env, { super::getstate::record_write(lean_ctor_get(ext, 0)); !unlogged_write_panics(ext, log) && local_write(lean_ctor_get(ext, 0), env, async_mode, bump_gen) }; fn l_Lean_PersistentEnvExtension_modifyState(
     alpha: Obj,
     beta: Obj,
     sigma: Obj,
