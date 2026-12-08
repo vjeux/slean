@@ -97,6 +97,9 @@ pub struct Spec {
     pub stack_limit: Option<u64>,
     /// Count instructions with `perf stat -e instructions:u`.
     pub perf: bool,
+    /// Run with this file as `/etc/hosts`: in a new user namespace (with the same user id) and
+    /// mount namespace, where it is bind-mounted over `/etc/hosts`.
+    pub hosts_file: Option<PathBuf>,
 }
 
 impl Spec {
@@ -109,6 +112,7 @@ impl Spec {
             timeout: Duration::from_secs(3600),
             stack_limit: None,
             perf: false,
+            hosts_file: None,
         }
     }
 
@@ -215,6 +219,63 @@ fn run_with(spec: &Spec, out: File, err: File, perf_file: &Path) -> Result<Outco
                 };
                 if libc::setrlimit(libc::RLIMIT_STACK, &rl) != 0 {
                     return Err(std::io::Error::last_os_error());
+                }
+                Ok(())
+            });
+        }
+    }
+    if let Some(hosts) = &spec.hosts_file {
+        use std::os::unix::ffi::OsStrExt;
+        let hosts = std::ffi::CString::new(hosts.as_os_str().as_bytes())
+            .map_err(|_| "a hosts file path with a NUL byte".to_string())?;
+        // SAFETY: getuid/getgid cannot fail.
+        let (uid, gid) = unsafe { (libc::getuid(), libc::getgid()) };
+        // Prepared before fork: the child only makes system calls.
+        let uid_map = format!("{uid} {uid} 1");
+        let gid_map = format!("{gid} {gid} 1");
+        // SAFETY: the closure only calls async-signal-safe functions (unshare, open, write,
+        // close, mount) on memory allocated before the fork.
+        unsafe {
+            cmd.pre_exec(move || {
+                let fail = || Err(std::io::Error::last_os_error());
+                if libc::unshare(libc::CLONE_NEWUSER | libc::CLONE_NEWNS) != 0 {
+                    return fail();
+                }
+                for (path, text) in [
+                    (c"/proc/self/setgroups", "deny"),
+                    (c"/proc/self/uid_map", uid_map.as_str()),
+                    (c"/proc/self/gid_map", gid_map.as_str()),
+                ] {
+                    let fd = libc::open(path.as_ptr(), libc::O_WRONLY);
+                    if fd < 0 {
+                        return fail();
+                    }
+                    let n = libc::write(fd, text.as_ptr().cast(), text.len());
+                    libc::close(fd);
+                    if n != text.len() as isize {
+                        return fail();
+                    }
+                }
+                let none = std::ptr::null();
+                if libc::mount(
+                    none,
+                    c"/".as_ptr(),
+                    none,
+                    libc::MS_REC | libc::MS_PRIVATE,
+                    none.cast(),
+                ) != 0
+                {
+                    return fail();
+                }
+                if libc::mount(
+                    hosts.as_ptr(),
+                    c"/etc/hosts".as_ptr(),
+                    none,
+                    libc::MS_BIND,
+                    none.cast(),
+                ) != 0
+                {
+                    return fail();
                 }
                 Ok(())
             });

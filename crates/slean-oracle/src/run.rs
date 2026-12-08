@@ -36,27 +36,37 @@ fn make_tree(tree: &ScriptTree, dest: &Path) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-fn make_sides(ctx: &Ctx, corpus: &str, tree: &ScriptTree) -> Result<ScriptSides, String> {
+fn make_sides(
+    ctx: &Ctx,
+    corpus: &str,
+    tree: &ScriptTree,
+    notes: &mut Vec<String>,
+) -> Result<ScriptSides, String> {
+    let tools = crate::tools::prepare(ctx)?;
+    notes.extend(tools.notes.iter().cloned());
     let runs = ctx.work.join("runs").join(corpus);
     let ref_tree = runs.join("reference");
     make_tree(tree, &ref_tree)?;
+    let ref_tc = corpus::test_toolchain(ctx, None, tree.toolchain_src.as_deref())?;
     let reference = ScriptSide {
-        vars: lean_tests::test_vars(&ref_tree, &tree.src, &ctx.reference.dir),
+        vars: lean_tests::test_vars(&ref_tree, &tree.src, &ref_tc),
         tree: ref_tree,
-        bin: ctx.reference.dir.join("bin"),
+        bin: ref_tc.join("bin"),
+        tools_bin: tools.bin.clone(),
         id: ctx.reference_id,
         is_slean: false,
     };
     let slean = match &ctx.slean {
         None => None,
         Some(sl) => {
-            let tc = ctx.slean_toolchain()?;
+            let tc = corpus::test_toolchain(ctx, Some(sl), tree.toolchain_src.as_deref())?;
             let slean_tree = runs.join("slean");
             make_tree(tree, &slean_tree)?;
             Some(ScriptSide {
                 vars: lean_tests::test_vars(&slean_tree, &tree.src, &tc),
                 tree: slean_tree,
                 bin: tc.join("bin"),
+                tools_bin: tools.bin.clone(),
                 id: KeyBuilder::new("slean-side")
                     .hash(sl.id)
                     .hash(ctx.reference_id)
@@ -87,6 +97,7 @@ pub fn run(
         .unwrap_or(0);
     eprintln!("oracle: preparing {}", corpus.name());
     let prepared = corpus.prepare(ctx, opts)?;
+    let mut notes = prepared.notes;
     let items: Vec<corpus::Item> = prepared
         .items
         .into_iter()
@@ -94,7 +105,7 @@ pub fn run(
         .collect();
     let has_scripts = items.iter().any(|i| i.mode() == Mode::Elab);
     let sides = match (&prepared.script_tree, has_scripts) {
-        (Some(tree), true) => Some(make_sides(ctx, corpus.name(), tree)?),
+        (Some(tree), true) => Some(make_sides(ctx, corpus.name(), tree, &mut notes)?),
         _ => None,
     };
     eprintln!(
@@ -123,7 +134,7 @@ pub fn run(
             .slean
             .as_ref()
             .map(|s| format!("{} ({})", s.bin.display(), &s.id.hex()[..12])),
-        notes: prepared.notes,
+        notes,
         results,
     })
 }

@@ -140,7 +140,7 @@ impl Report {
         if !ref_none.is_empty() {
             let _ = writeln!(
                 s,
-                "\nThe reference gives no verdict on {} item(s) that accept either:",
+                "\nThe reference kernel gives no verdict on {} item(s) whose expected outcome is either:",
                 ref_none.len()
             );
             for r in ref_none.iter().take(details) {

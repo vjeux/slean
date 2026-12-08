@@ -132,10 +132,29 @@ impl Reference {
     }
 }
 
-/// Removes the Lean-related variables of the oracle's environment from a command.
+/// Removes the Lean-related variables of the oracle's environment from a command. When the
+/// oracle runs behind a proxy (for downloads), loopback addresses are exempted from it, so that
+/// tests that talk to a local server reach it directly, as on a machine without a proxy.
 pub fn clean_env(mut spec: Spec) -> Spec {
     for v in LEAN_VARS {
         spec = spec.env_remove(*v);
+    }
+    let proxied = ["http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY"]
+        .iter()
+        .any(|v| std::env::var_os(v).is_some_and(|x| !x.is_empty()));
+    if proxied {
+        let mut no_proxy = std::env::var("no_proxy")
+            .or_else(|_| std::env::var("NO_PROXY"))
+            .unwrap_or_default();
+        for host in ["localhost", "127.0.0.1", "::1"] {
+            if !no_proxy.split(',').any(|h| h.trim() == host) {
+                if !no_proxy.is_empty() {
+                    no_proxy.push(',');
+                }
+                no_proxy.push_str(host);
+            }
+        }
+        spec = spec.env("no_proxy", &no_proxy).env("NO_PROXY", &no_proxy);
     }
     spec
 }

@@ -4,6 +4,7 @@ pub mod arena;
 pub mod lean_bench;
 pub mod lean_core;
 pub mod lean_tests;
+pub mod mathlib;
 
 use crate::corpus::{Ctx, Item};
 use std::path::PathBuf;
@@ -35,6 +36,8 @@ pub struct ScriptTree {
     pub copy: Vec<&'static str>,
     /// Subdirectories linked for each side (read only).
     pub link: Vec<&'static str>,
+    /// The sources the test toolchains show as `src/lean` (see `corpus::test_toolchain`).
+    pub toolchain_src: Option<PathBuf>,
 }
 
 pub struct Prepared {
@@ -56,6 +59,7 @@ pub fn all() -> Vec<Box<dyn Corpus>> {
         Box::new(lean_bench::LeanBench),
         Box::new(lean_core::LeanCore),
         Box::new(lean_tests::LeanTests),
+        Box::new(mathlib::Mathlib),
     ]
 }
 

@@ -24,3 +24,4 @@ pub mod report;
 pub mod run;
 pub mod slean;
 pub mod toolchain;
+pub mod tools;

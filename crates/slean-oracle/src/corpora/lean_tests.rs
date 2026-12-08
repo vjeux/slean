@@ -119,6 +119,13 @@ impl Corpus for LeanTests {
                 }
                 let produced = Path::new(pile).join(format!("{name}.out.produced"));
                 let serial = dir.join(format!("{name}.serial")).exists();
+                // Names the test resolves through public DNS, which this machine's resolver
+                // does not answer for (it returns no PTR record for 8.8.8.8).
+                let hosts = if id == "tests/elab/async_dns.lean" {
+                    vec![("8.8.8.8".to_string(), "dns.google".to_string())]
+                } else {
+                    vec![]
+                };
                 items.push(Item {
                     id,
                     task: Task::Script(ScriptTask {
@@ -129,6 +136,7 @@ impl Corpus for LeanTests {
                         inputs,
                         produced: Some(produced),
                         timeout: TEST_TIMEOUT,
+                        hosts,
                     }),
                     cost: if pile.contains("bench") { 30.0 } else { 3.0 },
                     serial,
@@ -203,6 +211,7 @@ impl Corpus for LeanTests {
                     inputs,
                     produced: None,
                     timeout: TEST_TIMEOUT,
+                    hosts: vec![],
                 }),
                 cost: 60.0,
                 serial: false,
@@ -223,6 +232,7 @@ impl Corpus for LeanTests {
         Ok(Prepared {
             items,
             script_tree: Some(ScriptTree {
+                toolchain_src: Some(root.join("src")),
                 src: root,
                 copy: vec!["tests", "doc", "script"],
                 // tests/elab/parsePrelude.lean reads ../../src/Init/Prelude.lean.

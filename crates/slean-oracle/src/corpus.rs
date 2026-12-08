@@ -84,6 +84,10 @@ pub struct ScriptTask {
     /// The output the script captured (relative to the tree), compared between the sides.
     pub produced: Option<PathBuf>,
     pub timeout: Duration,
+    /// Host names the test needs to resolve that this machine's resolver cannot (public DNS):
+    /// `(address, name)` lines added to a private `/etc/hosts` for the test (see
+    /// [`process::Spec::hosts_file`]).
+    pub hosts: Vec<(String, String)>,
 }
 
 #[derive(Clone, Debug)]
@@ -216,6 +220,10 @@ pub struct ItemResult {
     pub reference_ok: Option<bool>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub reference_detail: String,
+    /// The reference kernel's verdict on a kernel item, in the arena's words (`accepted`,
+    /// `rejected`, `declined`, `timeout`, `error`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference_verdict: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reference_usage: Option<Usage>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -376,6 +384,19 @@ enum Verdict {
     Error,
 }
 
+impl Verdict {
+    /// The arena's `status` for the verdict.
+    fn arena_status(self) -> &'static str {
+        match self {
+            Verdict::Accepted => "accepted",
+            Verdict::Rejected => "rejected",
+            Verdict::Declined => "declined",
+            Verdict::Timeout => "timeout",
+            Verdict::Error => "error",
+        }
+    }
+}
+
 fn verdict(exit: Exit) -> Verdict {
     match exit {
         Exit::Code(0) => Verdict::Accepted,
@@ -435,6 +456,7 @@ fn check_kernel(ctx: &Ctx, item: &Item, t: &KernelTask) -> Result<ItemResult, St
         decline_reason: None,
         reference_ok: None,
         reference_detail: String::new(),
+        reference_verdict: None,
         reference_usage: None,
         slean_usage: None,
     };
@@ -460,13 +482,17 @@ fn check_kernel(ctx: &Ctx, item: &Item, t: &KernelTask) -> Result<ItemResult, St
         )?;
         let v = verdict(r.exit);
         res.reference_usage = Some(r.usage);
+        res.reference_verdict = Some(v.arena_status().to_string());
         match matches(t.expected, v) {
             Some(true) => res.reference_ok = Some(true),
             None if t.expected == Outcome::Either => {
-                // No verdict where the arena accepts either: the official kernel is known not
-                // to terminate on some of these corner cases (their descriptions say which).
+                // No verdict where either verdict is correct: the arena records this as status
+                // `timeout` (or `error`) with correctness `error`, as it does for its official
+                // checker on the `*-no-whnf` corner cases, whose descriptions say the official
+                // kernel does not terminate on them.
                 res.reference_detail = format!(
-                    "the reference kernel gives no verdict ({}); either verdict is accepted here",
+                    "the reference kernel: status {} ({}), correctness `error` in the arena's scoring; either verdict would be correct",
+                    v.arena_status(),
                     r.exit
                 );
             }
@@ -541,9 +567,11 @@ fn check_kernel(ctx: &Ctx, item: &Item, t: &KernelTask) -> Result<ItemResult, St
 pub struct ScriptSide {
     /// Copy of the tree the scripts run in (and may write to).
     pub tree: PathBuf,
-    /// The `bin` directory placed first on `PATH`: the reference toolchain's, or that of a
-    /// toolchain directory whose `lean` is slean (see [`slean_toolchain`]).
+    /// The `bin` directory placed first on `PATH`: that of a test toolchain whose `lean` is the
+    /// reference's or slean (see [`test_toolchain`]).
     pub bin: PathBuf,
+    /// Tools supplied for the tests, next on `PATH` (see [`crate::tools`]).
+    pub tools_bin: PathBuf,
     /// Identity of the side (reference toolchain, or slean binary and reference toolchain).
     pub id: H,
     pub is_slean: bool,
@@ -561,15 +589,47 @@ struct ScriptRun {
     log: String,
     /// slean ran during the test (always true on the reference side).
     exercised: bool,
+    /// The reason of a `slean: unsupported:` line anywhere in the output or the whole log.
+    #[serde(default)]
+    declined: Option<String>,
 }
 
-/// A toolchain directory for slean's side of Lean's test suite: the reference toolchain
-/// with `bin/lean` replaced by the slean binary (which accepts `lean`'s command line), so
-/// that scripts and Lake run slean wherever they run `lean`. `lake`, `leanc` and
-/// `leanmake` are copied rather than linked, because they find `lean` next to their own
-/// path.
-pub fn slean_toolchain(ctx: &Ctx, sl: &Slean) -> Result<PathBuf, String> {
-    let dir = ctx.work.join("slean-toolchain").join(sl.id.hex());
+/// The reason given on the first line that holds `slean: unsupported:` (anywhere in the line:
+/// Lake and scripts may prefix what they relay).
+pub fn decline_marker(text: &str) -> Option<String> {
+    const MARK: &str = "slean: unsupported:";
+    text.lines()
+        .find_map(|l| l.find(MARK).map(|i| l[i + MARK.len()..].trim().to_string()))
+}
+
+/// A toolchain directory for running Lean's tools in tests: the reference toolchain's files
+/// (linked), with
+/// - `bin/lean` the reference's own executable, or the slean binary (which accepts `lean`'s
+///   command line) so that scripts and Lake run slean wherever they run `lean`; a hard link
+///   (or a copy), not a symbolic link, because Lean finds its sysroot from the resolved path of
+///   its executable, which must be this directory's `bin/lean`;
+/// - every other file of `bin` hard-linked (or copied), not symbolically linked, because
+///   programs find their siblings (`lake` finds `lean`) next to their own path;
+/// - with `src`, `src/lean` the lean4 checkout's `src/` (sources at the same tag): the layout
+///   of Lean's build tree that its test suite assumes (the language server tests normalize
+///   source paths that resolve to `…/src/Lean/…`, while the release keeps them in
+///   `src/lean/Lean/…`).
+pub fn test_toolchain(
+    ctx: &Ctx,
+    slean: Option<&Slean>,
+    src: Option<&Path>,
+) -> Result<PathBuf, String> {
+    let mut k = KeyBuilder::new("test-toolchain");
+    k.u64(3).str(&ctx.reference.dir.to_string_lossy());
+    match slean {
+        Some(sl) => k.str("slean").hash(sl.id),
+        None => k.str("reference"),
+    };
+    k.str(
+        &src.map(|p| p.to_string_lossy().to_string())
+            .unwrap_or_default(),
+    );
+    let dir = ctx.work.join("toolchains").join(&k.finish().hex()[..16]);
     if dir.join(".ready").is_file() {
         return Ok(dir);
     }
@@ -579,29 +639,38 @@ pub fn slean_toolchain(ctx: &Ctx, sl: &Slean) -> Result<PathBuf, String> {
     let ref_dir = &ctx.reference.dir;
     for e in std::fs::read_dir(ref_dir).map_err(|e| e.to_string())? {
         let e = e.map_err(|e| e.to_string())?;
-        if e.file_name() != "bin" {
-            std::os::unix::fs::symlink(e.path(), dir.join(e.file_name()))
-                .map_err(|e| e.to_string())?;
+        let name = e.file_name();
+        if name == "bin" || (name == "src" && src.is_some()) {
+            continue;
         }
+        std::os::unix::fs::symlink(e.path(), dir.join(&name)).map_err(|e| e.to_string())?;
+    }
+    if let Some(src) = src {
+        std::fs::create_dir_all(dir.join("src")).map_err(|e| e.to_string())?;
+        std::os::unix::fs::symlink(src, dir.join("src").join("lean")).map_err(|e| e.to_string())?;
     }
     for e in std::fs::read_dir(ref_dir.join("bin")).map_err(|e| e.to_string())? {
         let e = e.map_err(|e| e.to_string())?;
         let name = e.file_name();
         let to = bin.join(&name);
-        if name == "lean" {
-            // A hard link (or a copy), not a symbolic link: Lean finds its sysroot from the
-            // resolved path of its executable, which must be this directory's `bin/lean`.
-            if std::fs::hard_link(&sl.bin, &to).is_err() {
-                std::fs::copy(&sl.bin, &to).map_err(|e| format!("{}: {e}", to.display()))?;
-            }
-        } else if name == "lake" || name == "leanc" || name == "leanmake" {
-            std::fs::copy(e.path(), &to).map_err(|e| format!("{}: {e}", to.display()))?;
-        } else {
-            std::os::unix::fs::symlink(e.path(), &to).map_err(|e| e.to_string())?;
+        let from = match (&slean, name == "lean") {
+            (Some(sl), true) => sl.bin.clone(),
+            _ => e.path(),
+        };
+        // Hard links (or copies): a program that finds its siblings from its own path must
+        // find this directory's, and tests that copy `bin` elsewhere (pkg/lean-beam) must get
+        // files, not links back to the reference toolchain.
+        if std::fs::hard_link(&from, &to).is_err() {
+            std::fs::copy(&from, &to).map_err(|e| format!("{}: {e}", to.display()))?;
         }
     }
     std::fs::write(dir.join(".ready"), "").map_err(|e| e.to_string())?;
     Ok(dir)
+}
+
+/// The toolchain directory whose `lean` is slean, for commands outside Lean's test suite.
+pub fn slean_toolchain(ctx: &Ctx, sl: &Slean) -> Result<PathBuf, String> {
+    test_toolchain(ctx, Some(sl), None)
 }
 
 fn script_key(
@@ -612,13 +681,25 @@ fn script_key(
 ) -> Result<String, String> {
     let mut k = KeyBuilder::new("script");
     // Bump when the way scripts run changes (tree layout, variables).
-    k.u64(3);
+    k.u64(6);
     k.hash(side.id);
     match &t.kind {
         ScriptKind::Pile { pile, file } => k.str("pile").str(&pile.to_string_lossy()).str(file),
         ScriptKind::Dir { dir } => k.str("dir").str(&dir.to_string_lossy()),
         ScriptKind::Lake { dir } => k.str("lake").str(&dir.to_string_lossy()),
     };
+    for (addr, name) in &t.hosts {
+        k.str(addr).str(name);
+    }
+    // The supplied tools are part of the environment.
+    for tool in ["python3", "curl"] {
+        let p = side.tools_bin.join(tool);
+        k.str(tool).str(
+            &std::fs::read_link(&p)
+                .map(|t| t.to_string_lossy().to_string())
+                .unwrap_or_default(),
+        );
+    }
     for i in &t.inputs {
         k.str(&i.to_string_lossy());
         let p = src_tree.join(i);
@@ -648,8 +729,11 @@ fn run_script(
         return Ok(r);
     }
     let with_env = side.tree.join("tests").join("with_oracle_env.sh");
-    // The side's toolchain first, then elan (some tests need it), then the oracle's PATH.
+    // The side's toolchain first, then the supplied tools, then elan (some tests need it), then
+    // the oracle's PATH.
     let mut path = std::ffi::OsString::from(&side.bin);
+    path.push(":");
+    path.push(&side.tools_bin);
     let elan_bin = toolchain::elan_home().join("bin");
     if elan_bin.is_dir() {
         path.push(":");
@@ -700,6 +784,23 @@ fn run_script(
         let _ = std::fs::remove_file(&trace);
         spec = spec.env("SLEAN_TRACE", &trace);
     }
+    if !t.hosts.is_empty() {
+        // The machine's /etc/hosts plus the names the test needs.
+        let mut hosts = std::fs::read_to_string("/etc/hosts").unwrap_or_default();
+        if !hosts.ends_with('\n') && !hosts.is_empty() {
+            hosts.push('\n');
+        }
+        for (addr, name) in &t.hosts {
+            hosts.push_str(&format!("{addr} {name}\n"));
+        }
+        let file = ctx
+            .work
+            .join("tmp")
+            .join("hosts")
+            .join(format!("{key}.hosts"));
+        crate::cache::write_atomic(&file, hosts.as_bytes())?;
+        spec.hosts_file = Some(file);
+    }
     let log = ctx.log(ns, &item.id);
     std::fs::create_dir_all(log.parent().unwrap()).map_err(|e| e.to_string())?;
     let o = process::run(&spec, &log)?;
@@ -710,12 +811,19 @@ fn run_script(
         .map(|b| String::from_utf8_lossy(&b).to_string());
     let exercised = !side.is_slean || std::fs::metadata(&trace).is_ok_and(|m| m.len() > 0);
     let _ = std::fs::remove_file(&trace);
+    let full_log = String::from_utf8_lossy(&std::fs::read(&log).unwrap_or_default()).to_string();
+    let declined = if side.is_slean {
+        decline_marker(produced.as_deref().unwrap_or("")).or_else(|| decline_marker(&full_log))
+    } else {
+        None
+    };
     let r = ScriptRun {
         exit: o.exit,
         usage: o.usage,
         produced,
         log: read_tail(&log, 6000),
         exercised,
+        declined,
     };
     if r.exit != Exit::Timeout {
         ctx.cache.put(ns, &key, &r)?;
@@ -740,6 +848,7 @@ fn check_script(
         decline_reason: None,
         reference_ok: Some(r.exit == Exit::Code(0)),
         reference_detail: String::new(),
+        reference_verdict: None,
         reference_usage: Some(r.usage),
         slean_usage: None,
     };
@@ -755,15 +864,9 @@ fn check_script(
     };
     let s = run_script(ctx, side, item, t, src_tree)?;
     res.slean_usage = Some(s.usage);
-    let text = format!("{}\n{}", s.produced.as_deref().unwrap_or(""), s.log);
-    let declined = text.lines().find_map(|l| {
-        l.trim()
-            .strip_prefix("slean: unsupported:")
-            .map(|r| r.trim().to_string())
-    });
     res.status = if s.exit == Exit::Timeout {
         Status::Timeout
-    } else if let Some(reason) = declined {
+    } else if let Some(reason) = s.declined.clone() {
         res.decline_reason = Some(reason);
         Status::Declined
     } else if !s.exercised {
@@ -830,6 +933,7 @@ fn check_decls(ctx: &Ctx, item: &Item, t: &DeclsTask) -> Result<ItemResult, Stri
         decline_reason: None,
         reference_ok: Some(true),
         reference_detail: String::new(),
+        reference_verdict: None,
         reference_usage: None,
         slean_usage: None,
     };
@@ -1185,6 +1289,7 @@ fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> 
         decline_reason: None,
         reference_ok: Some(ref_ok),
         reference_detail: String::new(),
+        reference_verdict: None,
         reference_usage: Some(r.usage),
         slean_usage: None,
     };
@@ -1207,11 +1312,7 @@ fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> 
     }
     let s = run_cmd_side(ctx, item, t, true)?;
     res.slean_usage = Some(s.usage);
-    let declined = s.output.lines().find_map(|l| {
-        l.trim()
-            .strip_prefix("slean: unsupported:")
-            .map(|r| r.trim().to_string())
-    });
+    let declined = decline_marker(&s.output);
     res.status = if s.exit == Exit::Timeout {
         Status::Timeout
     } else if let Some(reason) = declined {
@@ -1278,6 +1379,7 @@ pub fn check(ctx: &Ctx, item: &Item, sides: Option<&ScriptSides>) -> ItemResult 
         decline_reason: None,
         reference_ok: None,
         reference_detail: String::new(),
+        reference_verdict: None,
         reference_usage: None,
         slean_usage: None,
     })
