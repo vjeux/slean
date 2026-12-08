@@ -40,6 +40,12 @@ pub fn entry_points() -> Vec<*const ()> {
         l_SleanCore_namePHashMapInsert as *const (),
         l_SleanCore_namePHashMapErase as *const (),
         l_SleanCore_namePHashMapFind as *const (),
+        l_SleanCore_nameSMapInsert as *const (),
+        l_SleanCore_nameSMapSwitch as *const (),
+        l_SleanCore_nameSMapFind as *const (),
+        l_SleanCore_nameSMapFindPrime as *const (),
+        l_SleanCore_nameSMapContains as *const (),
+        l_SleanCore_nameSMapContains___boxed as *const (),
     ]
 }
 
@@ -88,4 +94,61 @@ pub unsafe extern "C" fn l_SleanCore_namePHashMapErase(_alpha: Obj, m: Obj, k: O
 pub unsafe extern "C" fn l_SleanCore_namePHashMapFind(_alpha: Obj, m: Obj, k: Obj) -> Obj {
     use crate::data::persistent_hash_map as p;
     unsafe { p::find(&p::NAME, m, k) }
+}
+
+/// `SMap Name α` operations for the tests.
+static SMAP_NAME: crate::data::smap::SMapOps = crate::data::smap::SMapOps {
+    key: &crate::data::persistent_hash_map::NAME,
+    shape: crate::data::persistent_hash_map::REUSE,
+    empty: &PHASH_EMPTY,
+};
+
+/// `Option` of an owned value.
+unsafe fn option(v: Option<Obj>) -> Obj {
+    unsafe {
+        match v {
+            Some(v) => {
+                let s = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(s, 0, v);
+                s
+            }
+            None => lean_box(0),
+        }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanCore_nameSMapInsert(_alpha: Obj, m: Obj, k: Obj, v: Obj) -> Obj {
+    unsafe { crate::data::smap::insert(&SMAP_NAME, m, k, v) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanCore_nameSMapSwitch(_alpha: Obj, m: Obj) -> Obj {
+    unsafe { crate::data::smap::switch(m) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanCore_nameSMapFind(_alpha: Obj, m: Obj, k: Obj) -> Obj {
+    unsafe { option(crate::data::smap::find(&SMAP_NAME, m, k)) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanCore_nameSMapFindPrime(_alpha: Obj, m: Obj, k: Obj) -> Obj {
+    unsafe { option(crate::data::smap::find_prime(&SMAP_NAME, m, k)) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanCore_nameSMapContains(_alpha: Obj, m: Obj, k: Obj) -> u8 {
+    unsafe { crate::data::smap::contains(&SMAP_NAME, m, k) as u8 }
+}
+
+/// The boxed form the interpreter calls (it passes every argument owned and expects an object).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanCore_nameSMapContains___boxed(alpha: Obj, m: Obj, k: Obj) -> Obj {
+    unsafe {
+        let r = l_SleanCore_nameSMapContains(alpha, m, k);
+        lean_dec(m);
+        lean_dec(k);
+        lean_box(r as usize)
+    }
 }
