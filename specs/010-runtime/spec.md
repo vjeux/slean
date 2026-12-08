@@ -6,7 +6,7 @@
 
 ## Intent
 
-`slean-rt` is Lean v4.36.0's runtime (`src/runtime`) in Rust: objects and reference counting, the allocator, closures, thunks, tasks, bignums, strings, arrays and IO. It is binary-compatible with Lean's `lean.h`, so the C that Lean's compiler generates (Lean's own library, Mathlib's native code, plugins) links against it, and C and Rust share one heap. Compiled Lean code can't tell the difference: arithmetic, printing and allocation behave as in Lean, down to the heartbeats a computation counts (spec 001 FR5).
+`slean-rt` is Lean v4.36.0's runtime (`src/runtime`) in Rust: objects and reference counting, the allocator, closures, thunks, tasks, bignums, strings, arrays and IO. It is binary-compatible with Lean's `lean.h`, so the C that Lean's compiler generates (Lean's own library, Mathlib's native code, plugins) links against it, and C and Rust share one heap. Compiled Lean code can't tell the difference: arithmetic, printing and allocation behave as in Lean, and heartbeats follow spec 001 FR5. [plan.md](plan.md) moves everything but SAFETY.md's tier-1 core (allocator, headers, layouts, closure application, thunks, tasks, libuv edges) onto the safe API.
 
 The runtime also has a debug mode (`cargo xtask slean --memcheck`) that turns memory errors into reports. Memory errors are use-after-free, double frees and writes after free, in Lean objects and in Rust's own heap blocks. This is the check spec 003 FR10 runs on every landed batch.
 
