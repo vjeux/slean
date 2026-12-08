@@ -19,10 +19,10 @@ slean resolves type class instances in Rust (`Lean.Meta.SynthInstance`, crates/s
 - **FR2 — Answer order.** Instances MUST be tried in Lean's order: the discrimination-tree candidates sorted stably by priority, the last-declared first among equals, local instances before global ones, erased and non-exported instances skipped as Lean skips them; generator, consumer and resume stacks MUST be processed in Lean's order.
 - **FR3 — Traces node for node.** With `trace.Meta.synthInstance` (and its sub-classes `.instances`, `.apply`, `.tryResolve`, `.answer`, `.resume`, `.cache`, `.newAnswer`) or `trace.Meta.synthPending`, slean MUST print the same trace tree as Lean: the same nodes, nesting, messages, success markers and collapsed state.
 - **FR4 — Profiler category.** Time spent in `synthInstance?` MUST be accounted under Lean's profiler category "typeclass inference", with the query's head constant as the declaration, as `profileitM` does.
-- **FR5 — `MVarId`-keyed maps use Lean's hash.** Maps keyed by `MVarId` (the metavariable context's assignments, its instance-typed metavariables) MUST be read and written with the derived `Hashable MVarId` (`mixHash 0 name.hash`), so that entries written by compiled Lean are found by Rust and the reverse. (Regression of Dec 8: `Name.hash` was used, which flipped tests/elab/9077 and hashmap-implicits.)
+- **FR5 — `MVarId`-keyed maps use Lean's hash.** Maps keyed by `MVarId` (the metavariable context's assignments, its instance-typed metavariables) MUST be read and written with the derived `Hashable MVarId` (`mixHash 0 name.hash`), so that entries written by compiled Lean are found by Rust and the reverse.
 - **FR6 — Cache semantics.** The type class cache MUST behave as Lean's: the transient and persistent tiers, keys normalized by free-variable renaming (`SynthNorm`), recorded option and environment dependencies, invalidation when the environment is rolled back, and `debug.synthInstance.checkCacheHits`.
 - **FR7 — Limits.** `synthInstance.maxHeartbeats`, `synthInstance.maxSize`, `maxSynthPendingDepth` and the maximum recursion depth MUST stop a search where Lean's stops it, with Lean's messages.
-- **FR8 — No extra heartbeats.** A query SHOULD NOT charge more heartbeats than Lean's for the same work (PORT-DESIGN.md: never more than Lean; exact where a test asserts a timeout).
+- **FR8 — Heartbeats.** A query's heartbeats MUST follow spec 001 FR5 (DEC-4): its allocations through Lean's allocator charge as in Lean, and every step of the search loop goes through `checkSystem`, so `synthInstance.maxHeartbeats` stops a runaway search.
 
 ## Verification plan
 
@@ -35,7 +35,7 @@ slean resolves type class instances in Rust (`Lean.Meta.SynthInstance`, crates/s
 | FR5 | `mvar_id_hash_of_anonymous`; `oracle slean-tests` (tests/lean/tc/instance_typed_mvars.lean); `oracle lean-tests` (9077, hashmap-implicits) | unit, integration |
 | FR6 | `oracle lean-tests` (the tc_cache* tests) | integration |
 | FR7 | `oracle lean-tests` | integration |
-| FR8 | TODO: per-query heartbeat comparison under `SLEAN_CHECK_HEARTBEATS` | integration |
+| FR8 | `oracle heartbeats`; `oracle lean-tests` (the `synthInstance.maxHeartbeats` tests) | integration |
 
 ## Decision log
 
@@ -45,7 +45,7 @@ The generator and consumer stacks, the table of entries, waiters and answers nev
 
 ### DEC-2 — Faithful first, then the optimization pass
 
-The first port is line for line and measured performance-neutral (Mathlib 40-module sample: instructions x0.9995; typeclass-grh: instructions equal). Algorithmic changes (cached candidate lists, a persistent cross-file cache) come in a separate pass, each held to FR1–FR7. 2026-12-08.
+The port is line for line, and performance-neutral as measured (Mathlib 40-module sample: instructions x0.9995; typeclass-grh: instructions equal). Algorithmic changes (cached candidate lists, a persistent cross-file cache) come in a separate pass, each held to FR1–FR7. 2026-12-08.
 
 ## Open questions
 

@@ -6,7 +6,9 @@ pub use lean_obj::monad::StateGuard;
 pub use lean_obj::{LArray, LString, Lean, Nat, Obj, Value};
 pub use lean_types::exception::ExceptionExt;
 pub use lean_types::init::data::format::basic::Format;
-pub use lean_types::init::prelude::{Name, NameView, Syntax, SyntaxView};
+pub use lean_types::init::prelude::{
+    Name, NameView, SourceInfo, SourceInfoView, Syntax, SyntaxView,
+};
 pub use lean_types::lean::core_m::{
     Cache as CoreCache, Cold as CoreContextCold, Context as CoreContext, State as CoreState,
 };
@@ -28,15 +30,8 @@ pub use lean_types::{Boxed, List, Prod};
 
 /// `Expr.Data`'s fields (Lean/Expr.lean): the cached hash, depth and flags.
 pub trait ExprExt {
-    /// `e.hash` (the low 32 bits of the cached data).
-    fn hash32(&self) -> u64;
-    fn has_fvar(&self) -> bool;
-    fn has_expr_mvar(&self) -> bool;
-    fn has_level_mvar(&self) -> bool;
     /// `e.hasMVar`: an expression or a level metavariable.
     fn has_mvar(&self) -> bool;
-    fn has_level_param(&self) -> bool;
-    fn loose_bvar_range(&self) -> u32;
     /// `e.getAppFn`.
     fn get_app_fn(&self) -> &Expr;
     /// `e.getAppNumArgs`.
@@ -56,26 +51,8 @@ pub trait ExprExt {
 }
 
 impl ExprExt for Expr {
-    fn hash32(&self) -> u64 {
-        self.data() & 0xffff_ffff
-    }
-    fn has_fvar(&self) -> bool {
-        (self.data() >> 40) & 1 == 1
-    }
-    fn has_expr_mvar(&self) -> bool {
-        (self.data() >> 41) & 1 == 1
-    }
-    fn has_level_mvar(&self) -> bool {
-        (self.data() >> 42) & 1 == 1
-    }
     fn has_mvar(&self) -> bool {
         (self.data() >> 41) & 3 != 0
-    }
-    fn has_level_param(&self) -> bool {
-        (self.data() >> 43) & 1 == 1
-    }
-    fn loose_bvar_range(&self) -> u32 {
-        (self.data() >> 44) as u32
     }
     fn get_app_fn(&self) -> &Expr {
         let mut e = self;
@@ -147,5 +124,64 @@ impl LevelExt for Level {
     }
     fn has_param(&self) -> bool {
         (self.data() >> 33) & 1 == 1
+    }
+}
+
+/// Lean's pointer-preserving updates (`Expr.updateApp!` and friends, `Level.updateSucc!` and
+/// friends): the same object when every component is pointer-equal to the old one.
+pub trait ExprUpdate {
+    fn update_app(&self, f: Expr, a: Expr) -> Expr;
+    fn update_const(&self, us: List<Level>) -> Expr;
+    fn update_sort(&self, u: Level) -> Expr;
+    fn update_mdata(&self, b: Expr) -> Expr;
+    fn update_proj(&self, b: Expr) -> Expr;
+    fn update_forall(&self, d: Expr, b: Expr) -> Expr;
+    fn update_lambda(&self, d: Expr, b: Expr) -> Expr;
+    fn update_let(&self, t: Expr, v: Expr, b: Expr) -> Expr;
+}
+
+impl ExprUpdate for Expr {
+    fn update_app(&self, f: Expr, a: Expr) -> Expr {
+        lean_calls::lean::expr::update_app_bang_impl(self, f, a)
+    }
+    fn update_const(&self, us: List<Level>) -> Expr {
+        lean_calls::lean::expr::update_const_bang_impl(self.clone(), us)
+    }
+    fn update_sort(&self, u: Level) -> Expr {
+        lean_calls::lean::expr::update_sort_bang_impl(self, u)
+    }
+    fn update_mdata(&self, b: Expr) -> Expr {
+        lean_calls::lean::expr::update_m_data_bang_impl(self.clone(), b)
+    }
+    fn update_proj(&self, b: Expr) -> Expr {
+        lean_calls::lean::expr::update_proj_bang_impl(self.clone(), b)
+    }
+    fn update_forall(&self, d: Expr, b: Expr) -> Expr {
+        lean_calls::lean::expr::update_forall_e_bang(self.clone(), d, b)
+    }
+    fn update_lambda(&self, d: Expr, b: Expr) -> Expr {
+        lean_calls::lean::expr::update_lambda_e_bang(self.clone(), d, b)
+    }
+    fn update_let(&self, t: Expr, v: Expr, b: Expr) -> Expr {
+        lean_calls::lean::expr::update_let_e_bang(self.clone(), t, v, b)
+    }
+}
+
+/// `Level.updateSucc!`, `Level.updateMax!`, `Level.updateIMax!`.
+pub trait LevelUpdate {
+    fn update_succ(&self, v: Level) -> Level;
+    fn update_max(&self, a: Level, b: Level) -> Level;
+    fn update_imax(&self, a: Level, b: Level) -> Level;
+}
+
+impl LevelUpdate for Level {
+    fn update_succ(&self, v: Level) -> Level {
+        lean_calls::lean::level::update_succ_bang_impl(self, v)
+    }
+    fn update_max(&self, a: Level, b: Level) -> Level {
+        lean_calls::lean::level::update_max_bang_impl(self, a, b)
+    }
+    fn update_imax(&self, a: Level, b: Level) -> Level {
+        lean_calls::lean::level::update_i_max_bang_impl(self, a, b)
     }
 }

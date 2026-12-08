@@ -24,7 +24,7 @@ Ported code runs in Lean's monads (`CoreM`, `MetaM`, `TermElabM`, `TacticM`) thr
 - **FR7 — Calls pass the world.** Applying a Lean closure that is a monadic action MUST pass its arguments, the handle's context arguments in compiled order, and the world token.
 - **FR8 — Re-entrant closures.** A Rust closure given to Lean MUST be `Fn + 'static`, capture no handle, and get a handle built from the arguments Lean applies it to (spec 003 FR7).
 - **FR9 — `m!` and traces as Lean builds them.** `m!` MUST compose `MessageData` exactly as Lean's `m!` (left-associative, string literals as text chunks); `withTraceNode` MUST follow Lean's semantics (the `hasTrace` fast path, profiler thresholds, restoring traces when disabled, the node added under `withRef`).
-- **FR10 — No extra heartbeats at the boundary.** Crossing between Rust and compiled Lean SHOULD NOT allocate more than Lean's compiled code does: results reuse the incoming `EST.Out` cell when it is exclusive, and state updates take the value out exclusively (`modifyGet`) instead of cloning it.
+- **FR10 — Heartbeats at the boundary.** Heartbeats MUST follow spec 001 FR5 (DEC-4). A result crossing the boundary reuses the incoming `EST.Out` cell when it is exclusive, as compiled Lean's reset/reuse does, and a constant that Rust code builds once (a trace class's or an option's name) is built outside the heartbeat budget (`lean_obj::LeanLazy`), as Lean builds its closed terms at initialization.
 
 ## Verification plan
 
@@ -39,14 +39,14 @@ Ported code runs in Lean's monads (`CoreM`, `MetaM`, `TermElabM`, `TacticM`) thr
 | FR7 | `closure_call_passes_the_world` | unit |
 | FR8 | `closure_reentrant_application`; `ci check` (the `Fn + 'static` bound) | unit, CI |
 | FR9 | `oracle tc-unifier-traces`; `oracle slean-tests` (tests/lean/tactic/messages_and_traces.lean) | integration |
-| FR10 | `est_out_reuses_the_decoded_cell`; `lean_lazy_is_heartbeat_neutral`; TODO: heartbeat comparison of thin wrappers (IR's abi-selftest) | unit, integration |
+| FR10 | `est_out_reuses_the_decoded_cell`; `lean_lazy_is_heartbeat_neutral` | unit |
 
 ## Decision log
 
 ### DEC-1 — Handles are generic over the generated context types
 
-The handles live in the tier-1 core (`lean-obj`), which the generated views depend on, so they are generic over the context and state types; lean-abi names the concrete monads (`MetaM<'a>`). Considered: handles inside lean-abi; rejected, because lean-abi is tier 3 (`forbid(unsafe_code)`) and the guard needs the core's one `unsafe` take/put. 2026-12-08.
+The handles live in the tier-1 core (`lean-obj`), which the generated views depend on, so they are generic over the context and state types; lean-types names the concrete monads (`lean_types::monad::MetaM<'a>`). Considered: handles inside lean-types; rejected, because lean-types is tier 3 (`forbid(unsafe_code)`) and the guard needs the core's one `unsafe` take/put. 2026-12-08.
 
 ### DEC-2 — `&mut` handles instead of `Copy` handles
 
-Copy handles (the first runtime, fb10023) left "never hold a state cell's contents across a call into Lean" to convention; a copy captured in a closure could break it. With `&mut` handles and guards the compiler enforces it (SAFETY.md). 2026-12-08.
+With `Copy` handles, "never hold a state cell's contents across a call into Lean" would be a convention, and a copy captured in a closure could break it. With `&mut` handles and guards the compiler enforces it (SAFETY.md). 2026-12-08.

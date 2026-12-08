@@ -130,9 +130,9 @@ impl<'a> CoreOps<'a> for CoreM<'a> {
         k: impl FnOnce(&mut CoreM<'_>) -> R,
     ) -> R {
         let options = f(self.options().clone());
-        let flags = lean::option_flags_of_options(options.clone());
+        let flags = lean::option_flags_of_options(&options);
         let diag = flags & OPTION_FLAG_DIAG != 0;
-        if lean::kernel_is_diagnostics_enabled(self.env()) != diag {
+        if lean::kernel_is_diagnostics_enabled(&self.env()) != diag {
             self.modify_env(|env| lean::kernel_enable_diag(env, diag));
         }
         let (name, default) = lean::max_rec_depth_option();

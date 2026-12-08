@@ -7,6 +7,7 @@
 use crate::imports::{self as lean, MetaConfig, MetaContext, MetaResult, MetaSavedState};
 use lean_obj::except::try_catch;
 use lean_obj::monad::MonadHandle;
+use lean_types::lean::data::l_option::LOptionView as LeanLOptionView;
 use slean_core::rt::core_m::{CoreM, CoreOps};
 use slean_core::rt::views::*;
 
@@ -283,8 +284,6 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
     fn modify_mctx(&mut self, f: impl FnOnce(MetavarContext) -> MetavarContext) {
         self.state().update(|s| {
             let mctx = s.mctx().clone();
-            // The state's reference goes first, so `f` holds the context exclusively.
-            let s = s.with_mctx(lean::metavar_context_placeholder());
             s.with_mctx(f(mctx))
         });
     }
@@ -362,7 +361,6 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
             self.with_state(|s| (s.mctx().clone(), s.postponed().clone()));
         self.state().update(|s| {
             let m = s.mctx().clone();
-            let s = s.with_mctx(lean::metavar_context_placeholder());
             s.with_mctx(lean::metavar_context_inc_depth(m, allow_level_assignments))
                 .with_postponed(slean_core::rt::imports::persistent_array_empty())
         });
@@ -415,8 +413,8 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
         }
         let mut out = None;
         self.state().update(|s| {
+            // `instantiateMVarsCore (← getMCtx) e`, then `modifyMCtx fun _ => mctx`.
             let mctx = s.mctx().clone();
-            let s = s.with_mctx(lean::metavar_context_placeholder());
             let r = lean::instantiate_mvars_core(mctx, e);
             let (e, mctx) = (r.fst().clone(), r.snd().clone());
             out = Some(e);
@@ -454,11 +452,11 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
     }
     fn is_class_quick_const(&mut self, n: &Name) -> MetaResult<LOption<Name>> {
         let r = lean::is_class_quick_const_q(self, n.clone())?;
-        // `LOption`: `none` (0), `some a` (tag 1), `undef` (2).
-        Ok(match r.unbox() {
-            Some(0) => LOption::None,
-            Some(_) => LOption::Undef,
-            None => LOption::Some(Name::cast_ref(r.ctor().expect("LOption.some").field(0)).clone()),
+        Ok(match r.view() {
+            LeanLOptionView::None => LOption::None,
+            LeanLOptionView::Undef => LOption::Undef,
+            LeanLOptionView::Some { a0 } => LOption::Some(a0.clone()),
+            _ => unreachable!("LOption: none, some or undef"),
         })
     }
     fn is_class_quick(&mut self, ty: &Expr) -> MetaResult<LOption<Name>> {
@@ -674,9 +672,7 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
             }
             if let Some(class_name) = self.is_class(decl.type_().clone())? {
                 let id = decl.fvar_id();
-                let present = insts.iter().any(|li| {
-                    slean_core::rt::imports::name_eq(li.fvar().fvar_id().name(), id.name())
-                });
+                let present = insts.iter().any(|li| li.fvar().fvar_id() == id);
                 if !present {
                     insts = insts.push(LocalInstance::mk(class_name, Expr::fvar(id.clone())));
                 }

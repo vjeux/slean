@@ -17,8 +17,8 @@ crate::static_name! {
 
 /// What a traced monad adds to `CoreM`: its `addMessageContext`.
 pub trait TraceM<'a> {
-    fn core(&self) -> &CoreM<'a>;
-    fn core_mut(&mut self) -> &mut CoreM<'a>;
+    fn trace_core(&self) -> &CoreM<'a>;
+    fn trace_core_mut(&mut self) -> &mut CoreM<'a>;
     /// `addMessageContext msg`.
     fn add_message_context(&mut self, msg: MessageData) -> CoreResult<MessageData>;
 }
@@ -35,10 +35,10 @@ pub fn with_context(
 }
 
 impl<'a> TraceM<'a> for CoreM<'a> {
-    fn core(&self) -> &CoreM<'a> {
+    fn trace_core(&self) -> &CoreM<'a> {
         self
     }
-    fn core_mut(&mut self) -> &mut CoreM<'a> {
+    fn trace_core_mut(&mut self) -> &mut CoreM<'a> {
         self
     }
     /// `addMessageContextPartial`: the environment and options, empty contexts.
@@ -59,7 +59,7 @@ pub fn is_tracing_enabled_for(c: &CoreM<'_>, cls: &Name) -> bool {
     if !opts.has_trace() {
         return false;
     }
-    lean::is_trace_class_enabled(opts.clone(), cls.clone())
+    lean::is_trace_class_enabled(c.ctx(), cls.clone())
 }
 
 /// `modifyTraces f`: the trace array taken out of the state (exclusive when nothing else holds
@@ -104,11 +104,11 @@ fn trace_data(
 
 /// `addTrace cls msg`.
 pub fn add_trace<'a>(m: &mut impl TraceM<'a>, cls: &Name, msg: MessageData) -> CoreResult<()> {
-    let r = m.core().ref_();
+    let r = m.trace_core().ref_();
     let msg = m.add_message_context(msg)?;
     let data = trace_data(cls, false, "", None, (0.0, 0.0));
     let elem = TraceElem::mk(r, MessageData::trace(data, msg, LArray::new()));
-    modify_traces(m.core_mut(), |t| lean::persistent_array_push(t, elem));
+    modify_traces(m.trace_core_mut(), |t| lean::persistent_array_push(t, elem));
     Ok(())
 }
 
@@ -118,7 +118,7 @@ pub fn trace<'a>(
     cls: &Name,
     msg: impl FnOnce() -> MessageData,
 ) -> CoreResult<()> {
-    if is_tracing_enabled_for(m.core(), cls) {
+    if is_tracing_enabled_for(m.trace_core(), cls) {
         add_trace(m, cls, msg())?;
     }
     Ok(())
@@ -179,27 +179,29 @@ pub fn with_trace_node<'a, M: TraceM<'a>, T>(
     collapsed: bool,
     tag: &str,
 ) -> CoreResult<T> {
-    let opts = m.core().options().clone();
+    let opts = m.trace_core().options().clone();
     if !opts.has_trace() {
         return k(m);
     }
-    let cls_enabled = is_tracing_enabled_for(m.core(), cls);
+    let cls_enabled = is_tracing_enabled_for(m.trace_core(), cls);
     let profiler = get_bool(&opts, TRACE_PROFILER.get(), false);
     if !(cls_enabled || profiler) {
         return k(m);
     }
     // `getResetTraces`.
-    let old = traces(m.core());
-    modify_traces(m.core_mut(), |_| lean::persistent_array_empty());
+    let old = traces(m.trace_core());
+    modify_traces(m.trace_core_mut(), |_| lean::persistent_array_empty());
     let start = now(&opts);
     let res = k(m);
     let stop = now(&opts);
     let above = profiler && stop - start > threshold(&opts);
     if !(cls_enabled || above) {
-        modify_traces(m.core_mut(), |t| lean::persistent_array_append(old, &t));
+        modify_traces(m.trace_core_mut(), |t| {
+            lean::persistent_array_append(old, &t)
+        });
         return res;
     }
-    let r = m.core().ref_();
+    let r = m.trace_core().ref_();
     // A failing message builder gives Lean's fallback message (`try msg res catch _ => ...`,
     // with Lean's catch rule).
     let message = lean_obj::except::try_catch(
@@ -214,14 +216,14 @@ pub fn with_trace_node<'a, M: TraceM<'a>, T>(
     let times = if profiler { (start, stop) } else { (0.0, 0.0) };
     let data = trace_data(cls, collapsed, tag, Some(result(&res)), times);
     // `addTraceNode oldTraces data ref msg`, under `withRef ref`.
-    let children = lean::persistent_array_to_array(&traces(m.core()));
+    let children = lean::persistent_array_to_array(&traces(m.trace_core()));
     let mut msgs = LArray::new();
     for e in children.iter() {
         msgs = msgs.push(e.msg().clone());
     }
     let node = m.add_message_context(MessageData::trace(data, message, msgs))?;
-    let r2 = lean::replace_ref(&r, m.core().ctx().r#ref());
-    modify_traces(m.core_mut(), |_| {
+    let r2 = lean::replace_ref(&r, m.trace_core().ctx().r#ref());
+    modify_traces(m.trace_core_mut(), |_| {
         lean::persistent_array_push(old, TraceElem::mk(r2, node))
     });
     res
@@ -257,10 +259,10 @@ pub fn is_uncatchable(e: &Exception) -> bool {
 }
 
 impl<'a> TraceM<'a> for lean_types::monad::MetaM<'a> {
-    fn core(&self) -> &CoreM<'a> {
+    fn trace_core(&self) -> &CoreM<'a> {
         self.inner()
     }
-    fn core_mut(&mut self) -> &mut CoreM<'a> {
+    fn trace_core_mut(&mut self) -> &mut CoreM<'a> {
         self.inner_mut()
     }
     /// `addMessageContextFull`: environment, metavariable context, local context, options.

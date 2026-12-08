@@ -29,6 +29,7 @@ pub mod mode;
 pub mod ptrmap;
 pub mod synth_instance;
 pub mod synth_instance_entry;
+pub mod synth_instance_rt;
 pub mod term;
 pub mod term_rt;
 
