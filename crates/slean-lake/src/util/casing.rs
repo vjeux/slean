@@ -4,23 +4,16 @@
 //! Lake code never runs under a heartbeat budget, so the port follows the Lean source rather
 //! than the compiled code's allocations, and its cross-check compares results and sharing only.
 
+use slean_leanobj::crosscheck::Shape;
 use slean_leanobj::port;
-use slean_meta::lean::{self as l, Fn1, FnInit, InitFlags};
-use slean_meta::original;
 use slean_rt::lean::*;
 
 const MODULE: &str = "Lake.Util.Casing";
 
+type Fn1 = unsafe extern "C" fn(*mut lean_object) -> *mut lean_object;
+
 unsafe extern "C" {
     fn l_Lean_Name_str___override(p: *mut lean_object, s: *mut lean_object) -> *mut lean_object;
-    fn runtime_initialize_Init_Data_String_Basic(builtin: u8) -> *mut lean_object;
-    fn runtime_initialize_Init_Data_String_Modify(builtin: u8) -> *mut lean_object;
-    fn runtime_initialize_Init_Data_String_Search(builtin: u8) -> *mut lean_object;
-    fn runtime_initialize_Init_Data_Iterators_Consumers_Collect(builtin: u8) -> *mut lean_object;
-    fn initialize_Init_Data_String_Basic(builtin: u8) -> *mut lean_object;
-    fn initialize_Init_Data_String_Modify(builtin: u8) -> *mut lean_object;
-    fn initialize_Init_Data_String_Search(builtin: u8) -> *mut lean_object;
-    fn initialize_Init_Data_Iterators_Consumers_Collect(builtin: u8) -> *mut lean_object;
 }
 
 /// `toUpperCamelCaseString` on UTF-8: the parts between `_` and `-` (empty ones included), each
@@ -73,15 +66,17 @@ unsafe fn upper_camel_case_name(n: *mut lean_object) -> *mut lean_object {
 /// Called by Lean with an owned `String`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn l_Lake_toUpperCamelCaseString(s: *mut lean_object) -> *mut lean_object {
+    const SYM: &str = "l_Lake_toUpperCamelCaseString";
     if !port::enabled(MODULE) {
-        return unsafe { original!(Fn1, "l_Lake_toUpperCamelCaseString")(s) };
+        return unsafe { port::original::<Fn1>(SYM)(s) };
     }
-    l::object(
+    port::object(
         MODULE,
         "Lake.toUpperCamelCaseString",
+        Shape::Full,
         &[s],
         || unsafe { upper_camel_case_string(s) },
-        || unsafe { original!(Fn1, "l_Lake_toUpperCamelCaseString")(s) },
+        || unsafe { port::original::<Fn1>(SYM)(s) },
     )
 }
 
@@ -91,75 +86,36 @@ pub unsafe extern "C" fn l_Lake_toUpperCamelCaseString(s: *mut lean_object) -> *
 /// Called by Lean with an owned `Name`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn l_Lake_toUpperCamelCase(n: *mut lean_object) -> *mut lean_object {
+    const SYM: &str = "l_Lake_toUpperCamelCase";
     if !port::enabled(MODULE) {
-        return unsafe { original!(Fn1, "l_Lake_toUpperCamelCase")(n) };
+        return unsafe { port::original::<Fn1>(SYM)(n) };
     }
-    l::object(
+    port::object(
         MODULE,
         "Lake.toUpperCamelCase",
+        Shape::Full,
         &[n],
         || unsafe { upper_camel_case_name(n) },
-        || unsafe { original!(Fn1, "l_Lake_toUpperCamelCase")(n) },
+        || unsafe { port::original::<Fn1>(SYM)(n) },
     )
 }
 
-static INIT: InitFlags = InitFlags::new();
-
-/// # Safety
-/// Lean's module initializer protocol.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn runtime_initialize_Lake_Util_Casing(builtin: u8) -> *mut lean_object {
-    unsafe {
-        if !port::enabled(MODULE) {
-            return original!(FnInit, "runtime_initialize_Lake_Util_Casing")(builtin);
-        }
-        if l::once(&INIT.runtime) {
-            return l::io_ok_unit();
-        }
+slean_leanobj::module_init! {
+    module: MODULE,
+    names: runtime_initialize_Lake_Util_Casing, meta_initialize_Lake_Util_Casing, initialize_Lake_Util_Casing;
+    imports: [
+        Init_Data_String_Basic: runtime_initialize_Init_Data_String_Basic, initialize_Init_Data_String_Basic,
+        Init_Data_String_Modify: runtime_initialize_Init_Data_String_Modify, initialize_Init_Data_String_Modify,
+        Init_Data_String_Search: runtime_initialize_Init_Data_String_Search, initialize_Init_Data_String_Search,
+        Init_Data_Iterators_Consumers_Collect: runtime_initialize_Init_Data_Iterators_Consumers_Collect, initialize_Init_Data_Iterators_Consumers_Collect,
+    ];
+    globals: [];
+    aliases: [];
+    runtime: |_| {
         port::without_heartbeat_budget(MODULE);
-        lean_initialize_runtime_module();
-        l::run_inits(&[
-            &|| runtime_initialize_Init_Data_String_Basic(builtin),
-            &|| runtime_initialize_Init_Data_String_Modify(builtin),
-            &|| runtime_initialize_Init_Data_String_Search(builtin),
-            &|| runtime_initialize_Init_Data_Iterators_Consumers_Collect(builtin),
-        ])
-    }
-}
-
-/// # Safety
-/// Lean's module initializer protocol.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn meta_initialize_Lake_Util_Casing(builtin: u8) -> *mut lean_object {
-    unsafe {
-        if !port::enabled(MODULE) {
-            return original!(FnInit, "meta_initialize_Lake_Util_Casing")(builtin);
-        }
-        l::once(&INIT.meta);
-        l::io_ok_unit()
-    }
-}
-
-/// # Safety
-/// Lean's module initializer protocol.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn initialize_Lake_Util_Casing(builtin: u8) -> *mut lean_object {
-    unsafe {
-        if !port::enabled(MODULE) {
-            return original!(FnInit, "initialize_Lake_Util_Casing")(builtin);
-        }
-        if l::once(&INIT.all) {
-            return l::io_ok_unit();
-        }
-        l::run_inits(&[
-            &|| initialize_Init_Data_String_Basic(builtin),
-            &|| initialize_Init_Data_String_Modify(builtin),
-            &|| initialize_Init_Data_String_Search(builtin),
-            &|| initialize_Init_Data_Iterators_Consumers_Collect(builtin),
-            &|| runtime_initialize_Lake_Util_Casing(builtin),
-            &|| meta_initialize_Lake_Util_Casing(builtin),
-        ])
-    }
+        None
+    };
+    meta: |_| None;
 }
 
 /// Every entry point, referenced from the binary so the linker keeps them.

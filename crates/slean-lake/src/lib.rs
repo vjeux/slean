@@ -8,5 +8,7 @@ pub mod util;
 /// Every entry point of the ported modules, referenced from `lake` so the linker keeps them:
 /// the interpreter finds them by name.
 pub fn entry_points() -> Vec<*const ()> {
-    util::casing::entry_points()
+    let mut v = util::casing::entry_points();
+    v.extend(util::string::entry_points());
+    v
 }
