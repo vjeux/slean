@@ -517,23 +517,31 @@ impl Jit {
         self.m()
             .define_function(func, &mut ctx)
             .map_err(|e| format!("{name}: {e:?}"))?;
-        // Just in time, unwind information is registered once the code has its address, so that
-        // interpreter errors (Rust panics) unwind through compiled frames; object files carry it
-        // in their `.eh_frame`.
-        if let Backend::Jit { module, unwind, .. } = &mut self.backend {
-            let info = ctx
-                .compiled_code()
-                .map(|c| c.create_unwind_info(module.isa()))
-                .transpose()
-                .map_err(|e| format!("{name}: {e:?}"))?
-                .flatten();
-            if let Some(cranelift_codegen::isa::unwind::UnwindInfo::SystemV(info)) = info {
-                unwind.push((func, info));
-            }
-        }
+        self.record_unwind(func, &ctx)
+            .map_err(|e| format!("{name}: {e}"))?;
         self.m().clear_context(&mut ctx);
         self.ctx = ctx;
         self.fctx = fctx;
+        Ok(())
+    }
+
+    /// Keeps the unwind information of `func`, just defined from `ctx`, so that interpreter
+    /// errors (Rust panics) and C++ exceptions unwind through compiled frames: just in time it is
+    /// registered once the code has its address; object files carry it in their `.eh_frame`.
+    fn record_unwind(&mut self, func: FuncId, ctx: &Context) -> Result<(), String> {
+        let info = ctx
+            .compiled_code()
+            .map(|c| c.create_unwind_info(self.m_ref().isa()))
+            .transpose()
+            .map_err(|e| format!("{e:?}"))?
+            .flatten();
+        let Some(cranelift_codegen::isa::unwind::UnwindInfo::SystemV(info)) = info else {
+            return Ok(());
+        };
+        match &mut self.backend {
+            Backend::Jit { unwind, .. } => unwind.push((func, info)),
+            Backend::Aot(u) => u.unwind.push((func, info)),
+        }
         Ok(())
     }
 

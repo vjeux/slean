@@ -38,6 +38,8 @@ pub struct Unit {
     data: HashMap<String, DataId>,
     /// Read-only C strings (literals), by contents.
     cstrings: HashMap<String, DataId>,
+    /// Unwind information of the functions defined.
+    pub(super) unwind: Vec<(FuncId, cranelift_codegen::isa::unwind::systemv::UnwindInfo)>,
 }
 
 /// A constant (nullary declaration) defined by this module.
@@ -326,7 +328,8 @@ pub fn compile_module(
     let isa = super::host_isa(true)?;
     let mut builder = ObjectBuilder::new(isa, info.name.to_string(), default_libcall_names())
         .map_err(|e| e.to_string())?;
-    builder.unwind_info(true);
+    // The `.eh_frame` is written by `write_eh_frame`, with PC-relative function addresses.
+    builder.unwind_info(false);
     let module = ObjectModule::new(builder);
     let jit_env: Arc<dyn JitEnv> = env.clone();
     let mut jit = Jit {
@@ -336,6 +339,7 @@ pub fn compile_module(
             consts: HashMap::new(),
             data: HashMap::new(),
             cstrings: HashMap::new(),
+            unwind: Vec::new(),
         })),
         fctx: FunctionBuilderContext::new(),
         env: jit_env,
@@ -419,13 +423,117 @@ pub fn compile_module(
     let Backend::Aot(unit) = jit.backend else {
         unreachable!()
     };
-    let bytes = unit
-        .module
-        .finish()
-        .emit()
-        .map_err(|e| format!("{}: {e}", info.name))?;
+    let unit = *unit;
+    let cie = unit.module.isa().create_systemv_cie();
+    let unwind = unit.unwind;
+    let mut product = unit.module.finish();
+    if let Some(cie) = cie {
+        write_eh_frame(&mut product, cie, &unwind).map_err(|e| format!("{}: {e}", info.name))?;
+    }
+    let bytes = product.emit().map_err(|e| format!("{}: {e}", info.name))?;
     std::fs::write(out, bytes).map_err(|e| format!("{}: {e}", out.display()))?;
     Ok(stats)
+}
+
+/// The `.eh_frame` contents and the relocations gimli records while writing them.
+struct EhFrameSection {
+    writer: cranelift_codegen::gimli::write::EndianVec<cranelift_codegen::gimli::RunTimeEndian>,
+    relocations: Vec<cranelift_codegen::gimli::write::Relocation>,
+}
+
+impl cranelift_codegen::gimli::write::RelocateWriter for EhFrameSection {
+    type Writer =
+        cranelift_codegen::gimli::write::EndianVec<cranelift_codegen::gimli::RunTimeEndian>;
+
+    fn writer(&self) -> &Self::Writer {
+        &self.writer
+    }
+
+    fn writer_mut(&mut self) -> &mut Self::Writer {
+        &mut self.writer
+    }
+
+    fn relocate(&mut self, r: cranelift_codegen::gimli::write::Relocation) {
+        self.relocations.push(r);
+    }
+}
+
+/// Adds an `.eh_frame` section describing `funcs` to `product`, with PC-relative function
+/// addresses (`DW_EH_PE_pcrel | DW_EH_PE_sdata4`, as C compilers emit them): the linker resolves
+/// them, and the shared library has no relocations to apply to the section at load time.
+fn write_eh_frame(
+    product: &mut cranelift_object::ObjectProduct,
+    mut cie: cranelift_codegen::gimli::write::CommonInformationEntry,
+    funcs: &[(FuncId, cranelift_codegen::isa::unwind::systemv::UnwindInfo)],
+) -> Result<(), String> {
+    use cranelift_codegen::gimli::constants::{DW_EH_PE_pcrel, DW_EH_PE_sdata4, DwEhPe};
+    use cranelift_codegen::gimli::write::{Address, EhFrame, EndianVec, FrameTable};
+    use cranelift_object::object::write::{Relocation, StandardSection};
+    use cranelift_object::object::{RelocationEncoding, RelocationFlags, RelocationKind};
+    if funcs.is_empty() {
+        return Ok(());
+    }
+    cie.fde_address_encoding = DwEhPe(DW_EH_PE_pcrel.0 | DW_EH_PE_sdata4.0);
+    let mut table = FrameTable::default();
+    let cie_id = table.add_cie(cie);
+    let mut symbols = Vec::new();
+    for (func, info) in funcs {
+        let Some((sym, _)) = product.functions[*func] else {
+            continue;
+        };
+        let address = Address::Symbol {
+            symbol: symbols.len(),
+            addend: 0,
+        };
+        symbols.push(sym);
+        table.add_fde(cie_id, info.to_fde(address));
+    }
+    let mut eh = EhFrame(EhFrameSection {
+        writer: EndianVec::new(cranelift_codegen::gimli::RunTimeEndian::Little),
+        relocations: Vec::new(),
+    });
+    table.write_eh_frame(&mut eh).map_err(|e| e.to_string())?;
+    let EhFrame(EhFrameSection {
+        writer,
+        relocations,
+    }) = eh;
+    let section = product.object.section_id(StandardSection::EhFrame);
+    product
+        .object
+        .append_section_data(section, &writer.into_vec(), 8);
+    for r in relocations {
+        let cranelift_codegen::gimli::write::RelocationTarget::Symbol(i) = r.target else {
+            continue;
+        };
+        let kind = if r.eh_pe.map(|p| p.application()) == Some(DW_EH_PE_pcrel) {
+            RelocationKind::Relative
+        } else {
+            RelocationKind::Absolute
+        };
+        // Against the function's section, as C compilers do: a function symbol may be
+        // preempted in a shared library, so the linker refuses PC-relative references to it.
+        let (symbol, offset) = product
+            .object
+            .symbol_section_and_offset(symbols[i])
+            .ok_or_else(|| "a function symbol without a section".to_string())?;
+        product
+            .object
+            .add_relocation(
+                section,
+                Relocation {
+                    offset: r.offset as u64,
+                    symbol,
+                    addend: r.addend + offset as i64,
+                    flags: RelocationFlags::Generic {
+                        kind,
+                        encoding: RelocationEncoding::Generic,
+                        size: r.size * 8,
+                    },
+                },
+            )
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
 
 /// A module initialization function under construction.
@@ -658,6 +766,8 @@ fn init_fn(
     jit.m()
         .define_function(func, &mut ctx)
         .map_err(|e| format!("{sym}: {e:?}"))?;
+    jit.record_unwind(func, &ctx)?;
+
     jit.m().clear_context(&mut ctx);
     jit.ctx = ctx;
     jit.fctx = fctx;
@@ -744,6 +854,8 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
     jit.m()
         .define_function(func, &mut ctx)
         .map_err(|e| format!("{sym}: {e:?}"))?;
+    jit.record_unwind(func, &ctx)?;
+
     jit.m().clear_context(&mut ctx);
     jit.ctx = ctx;
     jit.fctx = fctx;
