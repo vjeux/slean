@@ -2,7 +2,7 @@
 
 use std::alloc::{self, Layout};
 use std::ptr;
-use std::sync::atomic::{AtomicPtr, Ordering};
+use std::sync::atomic::{AtomicPtr, AtomicUsize, Ordering};
 
 /// log2 of the entries per chunk.
 pub(crate) const CHUNK_BITS: u32 = 16;
@@ -22,6 +22,10 @@ pub(crate) struct Chunked<T: Copy> {
     chunks: Box<[AtomicPtr<T>]>,
     /// The chunks point into memory owned elsewhere (a mapped file): never freed here.
     mapped: bool,
+    /// Null, or one zeroed block holding the first `region_chunks` chunks
+    /// ([`Chunked::reserve_contiguous`]), freed as one block.
+    region: AtomicPtr<T>,
+    region_chunks: AtomicUsize,
 }
 
 // SAFETY: entries are plain data; concurrent access to distinct slots is coordinated
@@ -36,6 +40,8 @@ impl<T: Copy> Chunked<T> {
         Chunked {
             chunks: v.into_boxed_slice(),
             mapped: false,
+            region: AtomicPtr::new(ptr::null_mut()),
+            region_chunks: AtomicUsize::new(0),
         }
     }
 
@@ -55,11 +61,98 @@ impl<T: Copy> Chunked<T> {
         Chunked {
             chunks: v.into_boxed_slice(),
             mapped: true,
+            region: AtomicPtr::new(ptr::null_mut()),
+            region_chunks: AtomicUsize::new(0),
         }
     }
 
     fn layout() -> Layout {
         Layout::array::<T>(CHUNK).expect("chunk layout")
+    }
+
+    /// The base pointers of the allocated chunks, in order, up to the last allocated one
+    /// (null where a chunk below it is missing). For readers of an array that will not
+    /// change any more: they can index the copy without synchronization.
+    pub(crate) fn chunk_ptrs(&self) -> Box<[*const T]> {
+        let mut v: Vec<*const T> = self
+            .chunks
+            .iter()
+            .map(|c| c.load(Ordering::Acquire).cast_const())
+            .collect();
+        while v.last().is_some_and(|p| p.is_null()) {
+            v.pop();
+        }
+        v.into_boxed_slice()
+    }
+
+    /// Allocates one zeroed block for the chunks holding the first `n` entries (rounded
+    /// up to whole chunks) and installs it for each of those chunks not allocated yet, so
+    /// that the entries below `n` can be contiguous ([`Chunked::contiguous`]). Entries
+    /// at or above `n`, and chunks allocated before, keep the usual per-chunk growth. At
+    /// most once per array (later calls, and a block the allocator refuses, do
+    /// nothing); not for mapped arrays. The zeroed block's pages are only touched when
+    /// written, so an over-estimate of `n` costs address space, not memory.
+    pub(crate) fn reserve_contiguous(&self, n: u32) {
+        if self.mapped || n == 0 || !self.region.load(Ordering::Acquire).is_null() {
+            return;
+        }
+        // A power-of-two number of entries, so that a reader can mask any id into it.
+        let k = (n as usize)
+            .next_power_of_two()
+            .div_ceil(CHUNK)
+            .min(MAX_CHUNKS);
+        let Ok(layout) = Layout::array::<T>(k * CHUNK) else {
+            return;
+        };
+        // SAFETY: the layout has a nonzero size.
+        let base = unsafe { alloc::alloc_zeroed(layout) } as *mut T;
+        if base.is_null() {
+            return;
+        }
+        if self
+            .region
+            .compare_exchange(ptr::null_mut(), base, Ordering::AcqRel, Ordering::Acquire)
+            .is_err()
+        {
+            // SAFETY: allocated above with this layout.
+            unsafe { alloc::dealloc(base as *mut u8, layout) };
+            return;
+        }
+        self.region_chunks.store(k, Ordering::Release);
+        for (i, cell) in self.chunks.iter().take(k).enumerate() {
+            // A chunk allocated already stays where it is (outside the block).
+            let _ = cell.compare_exchange(
+                ptr::null_mut(),
+                base.wrapping_add(i * CHUNK),
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            );
+        }
+    }
+
+    /// The reserved block and its number of entries (a power of two, a multiple of the
+    /// chunk length), if every chunk holding an entry below `len` is the block's own
+    /// chunk (the block then holds the entries below `len` first; all its entries are
+    /// initialized, zeroed where never written).
+    pub(crate) fn contiguous(&self, len: u32) -> Option<(*const T, usize)> {
+        let base = self.region.load(Ordering::Acquire);
+        let k = self.region_chunks.load(Ordering::Acquire);
+        let need = (len as usize).div_ceil(CHUNK);
+        if base.is_null() || need > k {
+            return None;
+        }
+        self.chunks[..need]
+            .iter()
+            .enumerate()
+            .all(|(i, c)| c.load(Ordering::Acquire) == base.wrapping_add(i * CHUNK))
+            .then_some((base.cast_const(), k * CHUNK))
+    }
+
+    /// Whether `p` is a chunk inside the reserved block.
+    fn in_region(&self, p: *const T) -> bool {
+        let base = self.region.load(Ordering::Acquire).cast_const();
+        let k = self.region_chunks.load(Ordering::Acquire);
+        !base.is_null() && p >= base && p < base.wrapping_add(k * CHUNK)
     }
 
     /// The entry `i`, which must have been written.
@@ -150,10 +243,76 @@ impl<T: Copy> Drop for Chunked<T> {
         }
         for c in self.chunks.iter() {
             let p = c.load(Ordering::Acquire);
-            if !p.is_null() {
+            if !p.is_null() && !self.in_region(p) {
                 // SAFETY: allocated by `slot` with this layout.
                 unsafe { alloc::dealloc(p as *mut u8, Self::layout()) };
             }
         }
+        let base = self.region.load(Ordering::Acquire);
+        if !base.is_null() {
+            let k = self.region_chunks.load(Ordering::Acquire);
+            let layout = Layout::array::<T>(k * CHUNK).expect("region layout");
+            // SAFETY: allocated by `reserve_contiguous` with this layout.
+            unsafe { alloc::dealloc(base as *mut u8, layout) };
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn region_all_inside() {
+        let a: Chunked<u64> = Chunked::new();
+        a.reserve_contiguous(3 * CHUNK as u32 + 5);
+        for i in 0..(3 * CHUNK as u32 + 5) {
+            a.write(i, u64::from(i) * 3);
+        }
+        let (base, cap) = a.contiguous(3 * CHUNK as u32 + 5).expect("contiguous");
+        assert_eq!(cap, 4 * CHUNK);
+        for i in [0u32, 1, CHUNK as u32, 3 * CHUNK as u32 + 4] {
+            // SAFETY: below the reserved length.
+            assert_eq!(unsafe { *base.add(i as usize) }, u64::from(i) * 3);
+            assert_eq!(*a.get(i), u64::from(i) * 3);
+        }
+        // A second reservation does nothing.
+        a.reserve_contiguous(10 * CHUNK as u32);
+        assert_eq!(a.contiguous(3 * CHUNK as u32 + 5), Some((base, cap)));
+        drop(a);
+    }
+
+    #[test]
+    fn region_with_chunks_outside() {
+        let a: Chunked<u64> = Chunked::new();
+        // A chunk allocated before the reservation stays outside it.
+        a.write(CHUNK as u32 + 1, 7);
+        a.reserve_contiguous(2 * CHUNK as u32);
+        // Beyond the reservation: the usual per-chunk growth.
+        a.write(5 * CHUNK as u32, 9);
+        a.write(3, 1);
+        assert_eq!(*a.get(CHUNK as u32 + 1), 7);
+        assert_eq!(*a.get(5 * CHUNK as u32), 9);
+        assert_eq!(*a.get(3), 1);
+        assert_eq!(a.contiguous(2 * CHUNK as u32), None);
+        assert!(a.contiguous(CHUNK as u32).is_some());
+        assert_eq!(a.contiguous(6 * CHUNK as u32), None);
+        drop(a);
+    }
+
+    #[test]
+    fn region_short_estimate() {
+        let a: Chunked<u64> = Chunked::new();
+        a.reserve_contiguous(1);
+        for i in 0..(2 * CHUNK as u32) {
+            a.write(i, u64::from(i));
+        }
+        assert!(a.contiguous(CHUNK as u32).is_some());
+        assert_eq!(a.contiguous(CHUNK as u32 + 1), None);
+        assert_eq!(
+            *a.get(2 * CHUNK as u32 - 1),
+            u64::from(2 * CHUNK as u32 - 1)
+        );
+        drop(a);
     }
 }

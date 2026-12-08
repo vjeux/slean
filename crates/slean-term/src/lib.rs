@@ -60,7 +60,7 @@ pub use node::{
     LEVEL_HAS_MVAR, LEVEL_HAS_PARAM, LevelKind, LevelNode, LevelView, NameNode, NameView,
 };
 pub use num_bigint::BigUint;
-pub use store::{Builder, Frozen, Store};
+pub use store::{Builder, ExprTable, Frozen, Store};
 pub use terms::{Terms, TermsMut, nat_from_limbs};
 
 #[cfg(test)]

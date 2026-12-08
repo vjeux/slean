@@ -4,12 +4,14 @@
 
 use std::collections::HashMap;
 
-pub const USAGE: &str = "  callgrind-top FILE [--top N] [--filter TEXT] [--callers TEXT]
+pub const USAGE: &str =
+    "  callgrind-top FILE [--top N] [--filter TEXT] [--callers TEXT] [--lines TEXT]
       The functions of a callgrind profile (valgrind --tool=callgrind
       --compress-strings=no --compress-pos=no) by self instructions, with their
       inclusive instructions (a recursive function's inclusive count includes its
       recursion). --filter keeps the functions whose name contains TEXT; --callers
-      lists who calls the functions whose name contains TEXT, by inclusive cost.
+      lists who calls the functions whose name contains TEXT, by inclusive cost;
+      --lines lists their self instructions by source line (inlined code included).
 ";
 
 pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -17,6 +19,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut top = 40usize;
     let mut filter = None;
     let mut callers_of = None;
+    let mut lines_of = None;
     while let Some(a) = args.next() {
         match a.as_str() {
             "--top" => {
@@ -25,6 +28,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
             }
             "--filter" => filter = Some(args.next().ok_or("--filter needs a text")?),
             "--callers" => callers_of = Some(args.next().ok_or("--callers needs a text")?),
+            "--lines" => lines_of = Some(args.next().ok_or("--lines needs a text")?),
             s if s.starts_with('-') => return Err(format!("unknown option {s}\n{USAGE}")),
             s => file = Some(s.to_string()),
         }
@@ -42,7 +46,18 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut callee = String::new();
     let mut after_call = false;
     let mut total = 0u64;
+    // Self cost by source line of the functions `--lines` names.
+    let mut cur_file = String::new();
+    let mut line_costs: HashMap<(String, u64), u64> = HashMap::new();
     for line in text.lines() {
+        if let Some(f) = line
+            .strip_prefix("fl=")
+            .or_else(|| line.strip_prefix("fi="))
+            .or_else(|| line.strip_prefix("fe="))
+        {
+            cur_file = f.to_string();
+            continue;
+        }
         if let Some(name) = line.strip_prefix("fn=") {
             current = name.to_string();
             after_call = false;
@@ -73,6 +88,17 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         else {
             continue;
         };
+        if let Some(target) = &lines_of
+            && !after_call
+            && current.contains(target.as_str())
+        {
+            let ln: u64 = line
+                .split_ascii_whitespace()
+                .next()
+                .and_then(|c| c.parse().ok())
+                .unwrap_or(0);
+            *line_costs.entry((cur_file.clone(), ln)).or_default() += cost;
+        }
         let e = costs.entry(current.clone()).or_default();
         if after_call {
             e.1 += cost;
@@ -95,6 +121,21 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         println!("callers of *{target}*, by inclusive instructions of the calls:");
         for ((caller, callee), &c) in rows.into_iter().take(top) {
             println!("{:>9.3}G  {caller}  ->  {callee}", c as f64 / 1e9);
+        }
+        return Ok(());
+    }
+    if let Some(target) = lines_of {
+        let mut rows: Vec<(&(String, u64), &u64)> = line_costs.iter().collect();
+        rows.sort_by(|a, b| b.1.cmp(a.1));
+        let sum: u64 = line_costs.values().sum();
+        println!(
+            "self instructions of *{target}* by source line ({:.3} G):",
+            sum as f64 / 1e9
+        );
+        for ((f, ln), &c) in rows.into_iter().take(top) {
+            let short = f.rsplit('/').take(2).collect::<Vec<_>>();
+            let short: Vec<&str> = short.into_iter().rev().collect();
+            println!("{:>9.3}G  {}:{ln}", c as f64 / 1e9, short.join("/"));
         }
         return Ok(());
     }

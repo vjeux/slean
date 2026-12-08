@@ -429,6 +429,15 @@ impl Store {
         store
     }
 
+    /// Reserves one contiguous block for the expressions with ids below `n`, so that the
+    /// frozen store's [`crate::Frozen::expr_table`] can index them directly. Call it
+    /// before creating expressions. `n` may over-estimate: the block's untouched pages
+    /// cost no memory. Ids at or above it, and expressions created before the call, go to
+    /// the usual chunks (and `expr_table` then falls back to the per-chunk table).
+    pub fn reserve_exprs(&self, n: u32) {
+        self.data.exprs.reserve_contiguous(n.min(LOCAL_BIT));
+    }
+
     /// A handle for interning from the current thread.
     pub fn builder(&self) -> Builder<'_> {
         Builder {
@@ -769,6 +778,45 @@ pub struct Frozen {
     pub(crate) backing: Option<crate::mapped::Backing>,
 }
 
+/// The expressions of a [`Frozen`] store by id, read without synchronization
+/// ([`Frozen::expr_table`]): directly in the store's contiguous block when every
+/// expression is in it ([`Store::bulk_reserve_exprs`]), else through a copy of the
+/// chunk pointers. Per thread: it is neither `Send` nor `Sync`.
+pub struct ExprTable<'a> {
+    /// Null, or the store's contiguous block: a power-of-two number of entries, all
+    /// the store's expressions first, then zeroed (unused) slots.
+    flat: *const ExprNode,
+    /// The block's length minus one.
+    mask: u32,
+    chunks: Box<[*const ExprNode]>,
+    _store: std::marker::PhantomData<&'a Frozen>,
+}
+
+impl<'a> ExprTable<'a> {
+    /// The expression `e`, which must be an expression of the store (as for
+    /// [`Terms::expr`]; an id of a [`crate::Local`] overlay panics or, with a
+    /// contiguous block, reads some slot of the block).
+    #[inline(always)]
+    pub fn get(&self, e: ExprId) -> &'a ExprNode {
+        if !self.flat.is_null() {
+            // SAFETY: masked into the block, whose entries are all initialized (zeroed
+            // when unused) and which lives, unchanged, as long as the store.
+            return unsafe { &*self.flat.add((e.0 & self.mask) as usize) };
+        }
+        self.get_chunked(e)
+    }
+
+    #[inline(always)]
+    fn get_chunked(&self, e: ExprId) -> &'a ExprNode {
+        let c = self.chunks[(e.0 >> crate::chunked::CHUNK_BITS) as usize];
+        debug_assert!(!c.is_null(), "read of an unallocated expression {}", e.0);
+        // SAFETY: the chunk of an id the store handed out is allocated (as in
+        // `Chunked::get`), and a frozen store's chunks live, unchanged, as long as the
+        // store, which `'a` borrows.
+        unsafe { &*c.add((e.0 as usize) & (crate::chunked::CHUNK_LEN - 1)) }
+    }
+}
+
 /// How a frozen store finds existing nodes: the sharded tables of the store it came from, or
 /// open-addressing tables in a mapped file.
 pub(crate) enum FrozenIndex {
@@ -781,6 +829,27 @@ impl Frozen {
     /// A fresh per-worker overlay on this store.
     pub fn local(&self) -> crate::Local<'_> {
         crate::Local::new(self)
+    }
+
+    /// Unsynchronized read access to this store's expressions, for hot readers (the NbE
+    /// kernel): a frozen store never changes, so a copy of its chunk pointers can be
+    /// indexed directly, without the atomic loads of [`Terms::expr`].
+    pub fn expr_table(&self) -> ExprTable<'_> {
+        let len = self.data.len(K_EXPR);
+        match self.data.exprs.contiguous(len) {
+            Some((flat, cap)) => ExprTable {
+                flat,
+                mask: (cap - 1) as u32,
+                chunks: Box::new([]),
+                _store: std::marker::PhantomData,
+            },
+            None => ExprTable {
+                flat: std::ptr::null(),
+                mask: 0,
+                chunks: self.data.exprs.chunk_ptrs(),
+                _store: std::marker::PhantomData,
+            },
+        }
     }
 
     /// The number of expression ids in use (some slots below it may be unused).

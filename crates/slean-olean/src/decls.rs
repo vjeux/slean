@@ -227,6 +227,15 @@ struct Unit {
 pub fn closure_decls(closure: &[ClosureModule]) -> Result<ClosureDecls> {
     // Every private constant of every module, values and proofs included.
     let store = Store::new();
+    // An expression object of an image takes at least 24 bytes, so a sixteenth of the
+    // images' bytes over-estimates the expressions: one contiguous block for them, which
+    // the NbE kernel indexes directly (slean-term's `Frozen::expr_table`).
+    let bytes: usize = closure
+        .iter()
+        .flat_map(|m| m.image.parts())
+        .map(|p| p.len())
+        .sum();
+    store.reserve_exprs(u32::try_from(bytes / 16).unwrap_or(u32::MAX));
     let decoded: Vec<Vec<CI>> = closure
         .par_iter()
         .map_init(

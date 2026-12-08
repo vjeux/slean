@@ -232,6 +232,8 @@ fn spread(h: u32) -> u64 {
 /// One worker of the evaluation-based checker.
 pub(crate) struct Vk<'a> {
     base: &'a Frozen,
+    /// `base`'s expressions, read without synchronization.
+    exprs: ExprTable<'a>,
     /// Levels, level lists and big numerals made by the checker.
     st: Local<'a>,
     env: &'a Env,
@@ -373,6 +375,7 @@ impl<'a> Vk<'a> {
         let names = Names::new(&mut st);
         let mut vk = Vk {
             base,
+            exprs: base.expr_table(),
             st,
             env,
             limit: u32::MAX,
@@ -570,7 +573,7 @@ impl<'a> Vk<'a> {
 
     #[inline(always)]
     fn ex(&self, e: ExprId) -> &'a ExprNode {
-        self.base.expr(e)
+        self.exprs.get(e)
     }
 
     /// The constant named `n`, if visible.

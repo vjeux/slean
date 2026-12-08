@@ -363,6 +363,9 @@ fn read_fast(src: &dyn Source, size: u64, threads: usize) -> Option<Export> {
     let threads = threads.max(1);
     let (chunk_size, n_chunks) = chunking(size, threads);
     let store = Store::new();
+    // The shortest expression line (`{"bvar":0,"ie":5}` and a newline) has 18 bytes:
+    // an over-estimate of the expression count, for one contiguous block.
+    store.reserve_exprs((size / 18).min(u64::from(LOCAL_BIT) - 1) as u32 + 1);
     let id_bound = (size / 4).min(u64::from(LOCAL_BIT) - 1) + 1;
     let next = AtomicUsize::new(0);
     let bail = AtomicBool::new(false);
