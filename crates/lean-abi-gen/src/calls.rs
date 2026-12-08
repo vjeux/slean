@@ -976,3 +976,91 @@ pub fn signature_stats(
     }
     Ok(out)
 }
+
+/// Suffixes of the auxiliary definitions the elaborator and compiler generate (recursors,
+/// matchers, structural recursion and equation machinery): never translated by hand.
+const AUX_SUFFIXES: &[&str] = &[
+    "casesOn",
+    "recOn",
+    "brecOn",
+    "binductionOn",
+    "below",
+    "ibelow",
+    "noConfusion",
+    "noConfusionType",
+    "ctorIdx",
+    "sizeOf_spec",
+    "_unsafe_rec",
+    "_sunfold",
+    "_cstage1",
+    "_cstage2",
+];
+
+/// Per module of `modules`, its computationally relevant definitions that have no compiled
+/// symbol (`@[inline]`, `@[macro_inline]`, reducible instances, `abbrev`s, noncomputable
+/// definitions): a port must translate them before their callers (PORT-DESIGN.md §3). Type
+/// formers and the elaborator's auxiliary definitions (recursors, matchers, ...) are left out.
+pub fn without_symbol(
+    search_path: &[PathBuf],
+    tdb: &crate::types::TypeDb,
+    modules: &[String],
+) -> Result<BTreeMap<String, Vec<String>>, String> {
+    use slean_db::format::kind;
+    use slean_term::{ExprId, ExprView, NameId, Terms};
+    let t = tdb.db.terms();
+    let wanted: FxHashSet<&str> = modules.iter().map(String::as_str).collect();
+    let mut by_module: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for r in tdb.db.consts() {
+        if r.kind != kind::DEFN && r.kind != kind::OPAQUE {
+            continue;
+        }
+        let module = tdb.db.module_name(r.module);
+        if !wanted.contains(module.as_str()) {
+            continue;
+        }
+        let name = tdb.name(NameId(r.name));
+        let last = name.rsplit('.').next().unwrap_or(&name);
+        if AUX_SUFFIXES.contains(&last)
+            || last.starts_with("match_")
+            || last.starts_with("proof_")
+            || last.starts_with("unsafe_impl")
+            || last.starts_with('_')
+            || name.contains("._@.")
+            || name
+                .split('.')
+                .any(|c| c == "brecOn" || c.starts_with("brecOn_"))
+        {
+            continue;
+        }
+        // A structure's projection (`S.field`): ports read fields through the views.
+        if let Some((s, field)) = name.rsplit_once('.')
+            && let Some(ind) = tdb.inductive(s)
+            && ind.ctors.len() == 1
+            && ctor_field_names(tdb, &ind.ctors[0], ind.num_params)
+                .iter()
+                .any(|f| f == field)
+        {
+            continue;
+        }
+        // A type former's type ends in a sort.
+        let mut e = ExprId(r.ty);
+        while let ExprView::Pi(_, _, body, _) = t.expr_view(e) {
+            e = body;
+        }
+        if matches!(t.expr_view(e), ExprView::Sort(_)) {
+            continue;
+        }
+        by_module.entry(module).or_default().push(name);
+    }
+    for (m, names) in by_module.iter_mut() {
+        let ir: FxHashSet<String> = module_ir(search_path, m)?
+            .decls
+            .iter()
+            .map(|d| d.name().to_string())
+            .collect();
+        names.retain(|n| !ir.contains(n));
+        names.sort();
+    }
+    by_module.retain(|_, v| !v.is_empty());
+    Ok(by_module)
+}

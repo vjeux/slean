@@ -1,0 +1,80 @@
+import Lean
+/-!
+Runtime test of lean-abi's generated forwarders (`cargo xtask abi-gen --skeletons`): each
+`SleanAbi` declaration is a Rust function (crates/lean-abi/src/selftest.rs) calling one forwarder of
+a compiled Lean function, and must return what that function returns, exceptions included. It
+covers `MetaM` and `CoreM` functions through the monad handles (owned and boxed results, `Option`
+results, the exception path), and plain functions with borrowed parameters, scalar parameters and
+scalar results.
+-/
+open Lean Meta
+
+namespace SleanAbi
+@[extern "l_SleanAbi_getLevel"] opaque getLevel : Expr → MetaM Level
+@[extern "l_SleanAbi_isProp"] opaque isProp : Expr → MetaM Bool
+@[extern "l_SleanAbi_isType"] opaque isType : Expr → MetaM Bool
+@[extern "l_SleanAbi_typeFormerTypeLevel"] opaque typeFormerTypeLevel : Expr → MetaM (Option Level)
+@[extern "l_SleanAbi_instantiateTypeLevelParams"]
+opaque instantiateTypeLevelParams : ConstantVal → List Level → CoreM Expr
+@[extern "l_SleanAbi_getMaxHeartbeats"] opaque getMaxHeartbeats : @& Options → Nat
+@[extern "l_SleanAbi_typeFormerTypeLevelQuick"] opaque typeFormerTypeLevelQuick : @& Expr → Option Level
+@[extern "l_SleanAbi_ofOptions"] opaque ofOptions : @& Options → OptionFlags
+@[extern "l_SleanAbi_smartUnfolding"] opaque smartUnfolding : OptionFlags → Bool
+@[extern "l_SleanAbi_isMaxHeartbeat"] opaque isMaxHeartbeat : Exception → Bool
+end SleanAbi
+
+/-- `rust` and `lean` return the same value, or throw exceptions with the same message. -/
+def same {α} [BEq α] [ToString α] (what : String) (rust lean : MetaM α) : MetaM Bool := do
+  let run (x : MetaM α) : MetaM (Except String α) := do
+    try return .ok (← x) catch e => return .error (← e.toMessageData.toString)
+  match (← run rust), (← run lean) with
+  | .ok a, .ok b =>
+    if a == b then return true
+    IO.println s!"{what}: {a} vs {b}"; return false
+  | .error a, .error b =>
+    if a == b then return true
+    IO.println s!"{what}: exception {a} vs {b}"; return false
+  | .ok a, .error b => IO.println s!"{what}: {a} vs exception {b}"; return false
+  | .error a, .ok b => IO.println s!"{what}: exception {a} vs {b}"; return false
+
+def check (what : String) (ok : Bool) : IO Bool := do
+  unless ok do IO.println s!"{what}: differs"
+  return ok
+
+def exprs : List Expr := [
+  mkConst ``Nat, mkSort .zero, mkSort .one, mkConst ``True, mkConst ``Nat.zero,
+  mkApp (mkConst ``List [.zero]) (mkConst ``Nat), mkConst ``List [.zero],
+  .forallE `x (mkConst ``Nat) (mkSort .zero) .default,
+  .forallE `p (mkSort .zero) (.bvar 0) .default]
+
+def tests : MetaM Bool := do
+  let mut ok := true
+  for e in exprs do
+    ok := (← same s!"getLevel {e}" (SleanAbi.getLevel e) (getLevel e)) && ok
+    ok := (← same s!"isProp {e}" (SleanAbi.isProp e) (isProp e)) && ok
+    ok := (← same s!"isType {e}" (SleanAbi.isType e) (isType e)) && ok
+    ok := (← same s!"typeFormerTypeLevel {e}" (SleanAbi.typeFormerTypeLevel e)
+      (typeFormerTypeLevel e)) && ok
+    ok := (← check s!"typeFormerTypeLevelQuick {e}"
+      (SleanAbi.typeFormerTypeLevelQuick e == typeFormerTypeLevelQuick e)) && ok
+  let c := (← getConstInfo ``List.map).toConstantVal
+  for us in [[Level.zero, Level.one], [Level.one, Level.zero], []] do
+    ok := (← same s!"instantiateTypeLevelParams {us}" (SleanAbi.instantiateTypeLevelParams c us)
+      (Core.instantiateTypeLevelParams c us)) && ok
+  for opts in [{}, ({} : Options).set `maxHeartbeats (1234 : Nat),
+      ({} : Options).setBool `smartUnfolding false] do
+    ok := (← check s!"getMaxHeartbeats {opts}"
+      (SleanAbi.getMaxHeartbeats opts == Core.getMaxHeartbeats opts)) && ok
+    ok := (← check s!"ofOptions {opts}" (SleanAbi.ofOptions opts == OptionFlags.ofOptions opts)) && ok
+    let f := OptionFlags.ofOptions opts
+    ok := (← check s!"smartUnfolding {opts}" (SleanAbi.smartUnfolding f == f.smartUnfolding)) && ok
+  for ex in [Exception.error .missing "x", Exception.internal ⟨0⟩] do
+    ok := (← check "isMaxHeartbeat" (SleanAbi.isMaxHeartbeat ex == ex.isMaxHeartbeat)) && ok
+  return ok
+
+def main : IO UInt32 := do
+  initSearchPath (← findSysroot)
+  let env ← importModules #[{ module := `Lean }] {}
+  let (ok, _) ← (MetaM.run' tests).toIO { fileName := "<abi-selftest>", fileMap := default } { env }
+  IO.println (if ok then "ok" else "FAILED")
+  return if ok then 0 else 1

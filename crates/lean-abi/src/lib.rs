@@ -19,6 +19,7 @@
 pub mod containers;
 pub mod monad;
 pub mod obj;
+pub mod selftest;
 
 #[allow(
     clippy::all,

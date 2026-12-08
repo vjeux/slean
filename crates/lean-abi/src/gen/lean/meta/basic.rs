@@ -1642,3 +1642,9634 @@ impl RealizeValueResult {
         RealizeValueResult(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
     }
 }
+
+// The module's compiled definitions, typed (lean-abi-gen's calls).
+/// `Lean.Meta.isDefEqStuckExceptionId` (compiled: `l_Lean_Meta_isDefEqStuckExceptionId`)
+pub fn is_def_eq_stuck_exception_id() -> crate::lean::internal_exception_id::InternalExceptionId {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_isDefEqStuckExceptionId"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::lean::internal_exception_id::InternalExceptionId as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.exposeRelevantUniverses` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_exposeRelevantUniverses`)
+pub fn expose_relevant_universes(
+    e0: &crate::lean::expr::Expr,
+    p1: crate::Closure,
+) -> crate::lean::expr::Expr {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_exposeRelevantUniverses"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(e0), crate::Handle::into_raw(p1)) };
+    unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.recordSynthPendingFailure` (compiled: `l_Lean_Meta_recordSynthPendingFailure`)
+pub fn record_synth_pending_failure(
+    m: crate::monad::MetaM<'_>,
+    r_type0: crate::lean::expr::Expr,
+) -> Result<crate::Unit, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_recordSynthPendingFailure"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(r_type0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::Unit, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.ppExpr` (compiled: `l_Lean_Meta_ppExpr`)
+pub fn pp_expr(
+    m: crate::monad::MetaM<'_>,
+    e0: crate::lean::expr::Expr,
+) -> Result<crate::init::data::format::basic::Format, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_ppExpr"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::init::data::format::basic::Format,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `Lean.Meta.lambdaLetTelescope` (compiled: `l_Lean_Meta_lambdaLetTelescope`)
+pub fn lambda_let_telescope<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    e4: crate::lean::expr::Expr,
+    k5: crate::Closure,
+    cleanup_annotations6: bool,
+    preserve_nondep_let7: bool,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_lambdaLetTelescope"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: u8,
+            x7: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(e4),
+            crate::Handle::into_raw(k5),
+            cleanup_annotations6 as u8,
+            preserve_nondep_let7 as u8,
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.withReplaceFVarId` (compiled: `l_Lean_Meta_withReplaceFVarId`)
+pub fn with_replace_f_var_id<T0: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+    fvar_id1: crate::lean::expr::FVarId,
+    e2: crate::lean::expr::Expr,
+    a3: crate::Obj,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withReplaceFVarId"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(fvar_id1),
+            crate::Handle::into_raw(e2),
+            crate::Handle::into_raw(a3),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.MVarId.withContext` (compiled: `l_Lean_MVarId_withContext`)
+pub fn with_context<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    mvar_id4: crate::lean::expr::MVarId,
+    a5: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MVarId_withContext"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(mvar_id4),
+            crate::Handle::into_raw(a5),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.forallTelescopeImp` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_forallTelescopeImp`)
+pub fn forall_telescope_imp<T0: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+    r_type1: crate::lean::expr::Expr,
+    k2: crate::Closure,
+    cleanup_annotations3: bool,
+    whnf_type4: bool,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_forallTelescopeImp"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: u8,
+            x4: u8,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+            x8: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(r_type1),
+            crate::Handle::into_raw(k2),
+            cleanup_annotations3 as u8,
+            whnf_type4 as u8,
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.throwIsDefEqStuck` (compiled: `l_Lean_Meta_throwIsDefEqStuck`)
+pub fn throw_is_def_eq_stuck<T0: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_throwIsDefEqStuck"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.Context.configKey` (compiled: `l_Lean_Meta_Context_configKey`)
+pub fn config_key(c0: &crate::lean::meta::basic::Context) -> u64 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_Context_configKey"]
+        fn f(x0: *mut crate::lean_object) -> u64;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(c0)) };
+    r
+}
+
+/// `Lean.Meta.ProjReductionKind.no.elim` (compiled: `l_Lean_Meta_ProjReductionKind_no_elim`)
+pub fn no_elim<T0: crate::Handle>(t1: crate::lean::meta::basic::ProjReductionKind, no3: &T0) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_ProjReductionKind_no_elim"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: u8,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            t1 as u8,
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::as_raw(no3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.isLevelDefEqAux` (compiled: `lean_is_level_def_eq`)
+pub fn is_level_def_eq_aux(
+    m: crate::monad::MetaM<'_>,
+    a0: crate::lean::level::Level,
+    a1: crate::lean::level::Level,
+) -> Result<bool, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "lean_is_level_def_eq"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(a0),
+            crate::Handle::into_raw(a1),
+            crate::Handle::into_raw(m.ctx.clone()),
+            crate::Handle::into_raw(m.st.clone()),
+            crate::Handle::into_raw(m.core.ctx.clone()),
+            crate::Handle::into_raw(m.core.st.clone()),
+        )
+    };
+    unsafe { crate::monad::eio::<_, crate::lean::exception::Exception>(r) }
+        .map(|b: crate::Boxed<bool>| b.get())
+}
+
+/// `Lean.Meta.mkFreshLevelMVar` (compiled: `l_Lean_Meta_mkFreshLevelMVar`)
+pub fn mk_fresh_level_m_var(
+    m: crate::monad::MetaM<'_>,
+) -> Result<crate::lean::level::Level, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_mkFreshLevelMVar"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::level::Level, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.withZetaDeltaSet` (compiled: `l_Lean_Meta_withZetaDeltaSet`)
+pub fn with_zeta_delta_set<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    s4: crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId>,
+    a5: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withZetaDeltaSet"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(s4),
+            crate::Handle::into_raw(a5),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.orelseMergeErrors` (compiled: `l_Lean_Meta_orelseMergeErrors`)
+pub fn orelse_merge_errors<T0: crate::Handle>(
+    inst2: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst3: crate::init::prelude::Monad<T0>,
+    x4: T0,
+    y5: T0,
+    merge_ref6: crate::Closure,
+    merge_msg7: crate::Closure,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_orelseMergeErrors"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(inst3),
+            crate::Handle::into_raw(x4),
+            crate::Handle::into_raw(y5),
+            crate::Handle::into_raw(merge_ref6),
+            crate::Handle::into_raw(merge_msg7),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.instInhabitedExprConfigCacheKey.default` (compiled: `l_Lean_Meta_instInhabitedExprConfigCacheKey_default`)
+pub fn inst_inhabited_expr_config_cache_key_default() -> crate::lean::meta::basic::ExprConfigCacheKey
+{
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instInhabitedExprConfigCacheKey_default"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::lean::meta::basic::ExprConfigCacheKey as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.instInhabitedState.default` (compiled: `l_Lean_Meta_instInhabitedState_default`)
+pub fn inst_inhabited_state_default() -> crate::lean::meta::basic::State {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instInhabitedState_default"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::lean::meta::basic::State as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.instantiateLambdaWithParamInfos` (compiled: `l_Lean_Meta_instantiateLambdaWithParamInfos`)
+pub fn instantiate_lambda_with_param_infos(
+    m: crate::monad::MetaM<'_>,
+    e0: crate::lean::expr::Expr,
+    args1: &crate::Array<crate::lean::expr::Expr>,
+    cleanup_annotations2: bool,
+) -> Result<
+    crate::Prod<crate::Array<crate::lean::meta::basic::ExprParamInfo>, crate::lean::expr::Expr>,
+    crate::lean::exception::Exception,
+> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instantiateLambdaWithParamInfos"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: u8,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::as_raw(args1),
+            cleanup_annotations2 as u8,
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::Prod<
+                crate::Array<crate::lean::meta::basic::ExprParamInfo>,
+                crate::lean::expr::Expr,
+            >,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.withLetDeclImp` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_withLetDeclImp`)
+pub fn with_let_decl_imp<T0: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+    n1: crate::init::prelude::Name,
+    r_type2: crate::lean::expr::Expr,
+    val3: crate::lean::expr::Expr,
+    k4: crate::Closure,
+    nondep5: bool,
+    kind6: crate::lean::local_context::LocalDeclKind,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_withLetDeclImp"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: u8,
+            x6: u8,
+            x7: *mut crate::lean_object,
+            x8: *mut crate::lean_object,
+            x9: *mut crate::lean_object,
+            x10: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(n1),
+            crate::Handle::into_raw(r_type2),
+            crate::Handle::into_raw(val3),
+            crate::Handle::into_raw(k4),
+            nondep5 as u8,
+            kind6 as u8,
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.whnfI` (compiled: `l_Lean_Meta_whnfI`)
+pub fn whnf_i(
+    m: crate::monad::MetaM<'_>,
+    e0: crate::lean::expr::Expr,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_whnfI"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.mkFreshExprMVarAt` (compiled: `l_Lean_Meta_mkFreshExprMVarAt`)
+pub fn mk_fresh_expr_m_var_at(
+    m: crate::monad::MetaM<'_>,
+    lctx0: crate::lean::local_context::LocalContext,
+    local_insts1: crate::Array<crate::lean::metavar_context::LocalInstance>,
+    r_type2: crate::lean::expr::Expr,
+    kind3: crate::lean::metavar_context::MetavarKind,
+    user_name4: crate::init::prelude::Name,
+    num_scope_args5: crate::Nat,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_mkFreshExprMVarAt"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: u8,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+            x8: *mut crate::lean_object,
+            x9: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(lctx0),
+            crate::Handle::into_raw(local_insts1),
+            crate::Handle::into_raw(r_type2),
+            kind3 as u8,
+            crate::Handle::into_raw(user_name4),
+            crate::Handle::into_raw(num_scope_args5),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.instInhabitedState` (compiled: `l_Lean_Meta_instInhabitedState`)
+pub fn inst_inhabited_state() -> crate::init::prelude::Inhabited<crate::lean::meta::basic::State> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instInhabitedState"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::prelude::Inhabited<crate::lean::meta::basic::State> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.Meta.whnf` (compiled: `lean_whnf`)
+pub fn whnf(
+    m: crate::monad::MetaM<'_>,
+    a0: crate::lean::expr::Expr,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "lean_whnf"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(a0),
+            crate::Handle::into_raw(m.ctx.clone()),
+            crate::Handle::into_raw(m.st.clone()),
+            crate::Handle::into_raw(m.core.ctx.clone()),
+            crate::Handle::into_raw(m.core.st.clone()),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.Config.toConfigWithKey` (compiled: `l_Lean_Meta_Config_toConfigWithKey`)
+pub fn to_config_with_key(
+    c0: crate::lean::meta::basic::Config,
+) -> crate::lean::meta::basic::ConfigWithKey {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_Config_toConfigWithKey"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(c0)) };
+    unsafe { <crate::lean::meta::basic::ConfigWithKey as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.withConfig` (compiled: `l_Lean_Meta_withConfig`)
+pub fn with_config<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    f4: crate::Closure,
+    a5: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withConfig"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(f4),
+            crate::Handle::into_raw(a5),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.modifyDiag` (compiled: `l_Lean_Meta_modifyDiag`)
+pub fn modify_diag(
+    m: crate::monad::MetaM<'_>,
+    f0: crate::Closure,
+) -> Result<crate::Unit, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_modifyDiag"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(f0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::Unit, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.ConfigWithKey.withCanUnfoldAtMatcherPred` (compiled: `l_Lean_Meta_ConfigWithKey_withCanUnfoldAtMatcherPred`)
+pub fn config_with_key_with_can_unfold_at_matcher_pred(
+    c0: crate::lean::meta::basic::ConfigWithKey,
+) -> crate::lean::meta::basic::ConfigWithKey {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_ConfigWithKey_withCanUnfoldAtMatcherPred"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(c0)) };
+    unsafe { <crate::lean::meta::basic::ConfigWithKey as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.instBEqInfoCacheKey` (compiled: `l_Lean_Meta_instBEqInfoCacheKey`)
+pub fn inst_b_eq_info_cache_key()
+-> crate::init::prelude::BEq<crate::lean::meta::basic::InfoCacheKey> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instBEqInfoCacheKey"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::prelude::BEq<crate::lean::meta::basic::InfoCacheKey> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.Meta.instInhabitedCache.default` (compiled: `l_Lean_Meta_instInhabitedCache_default`)
+pub fn inst_inhabited_cache_default() -> crate::lean::meta::basic::Cache {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instInhabitedCache_default"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::lean::meta::basic::Cache as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.isExprDefEq` (compiled: `l_Lean_Meta_isExprDefEq`)
+pub fn is_expr_def_eq(
+    m: crate::monad::MetaM<'_>,
+    t0: crate::lean::expr::Expr,
+    s1: crate::lean::expr::Expr,
+) -> Result<bool, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_isExprDefEq"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(t0),
+            crate::Handle::into_raw(s1),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<_, crate::lean::exception::Exception>(r) }
+        .map(|b: crate::Boxed<bool>| b.get())
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.withNewLocalInstancesImp` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_withNewLocalInstancesImp`)
+pub fn with_new_local_instances_imp<T0: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+    fvars1: crate::Array<crate::lean::expr::Expr>,
+    i2: crate::Nat,
+    k3: crate::Obj,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_withNewLocalInstancesImp"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(fvars1),
+            crate::Handle::into_raw(i2),
+            crate::Handle::into_raw(k3),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.getConfigWithKey` (compiled: `l_Lean_Meta_getConfigWithKey`)
+pub fn get_config_with_key(
+    m: crate::monad::MetaM<'_>,
+) -> Result<crate::lean::meta::basic::ConfigWithKey, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_getConfigWithKey"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::lean::meta::basic::ConfigWithKey,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `Lean.Meta.EtaStructMode.toUInt64` (compiled: `l_Lean_Meta_EtaStructMode_toUInt64`)
+pub fn eta_struct_mode_to_u_int64(a0: crate::init::meta_types::EtaStructMode) -> u64 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_EtaStructMode_toUInt64"]
+        fn f(x0: u8) -> u64;
+    }
+    let r = unsafe { f(a0 as u8) };
+    r
+}
+
+/// `Lean.Meta.instHashableDefEqCacheKey` (compiled: `l_Lean_Meta_instHashableDefEqCacheKey`)
+pub fn inst_hashable_def_eq_cache_key()
+-> crate::init::prelude::Hashable<crate::lean::meta::basic::DefEqCacheKey> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instHashableDefEqCacheKey"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::prelude::Hashable<crate::lean::meta::basic::DefEqCacheKey> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.Meta.forallMetaTelescope` (compiled: `l_Lean_Meta_forallMetaTelescope`)
+pub fn forall_meta_telescope(
+    m: crate::monad::MetaM<'_>,
+    e0: crate::lean::expr::Expr,
+    kind1: crate::lean::metavar_context::MetavarKind,
+) -> Result<
+    crate::Prod<
+        crate::Array<crate::lean::expr::Expr>,
+        crate::Prod<
+            crate::Array<crate::Boxed<crate::lean::expr::BinderInfo>>,
+            crate::lean::expr::Expr,
+        >,
+    >,
+    crate::lean::exception::Exception,
+> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_forallMetaTelescope"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: u8,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            kind1 as u8,
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::Prod<
+                crate::Array<crate::lean::expr::Expr>,
+                crate::Prod<
+                    crate::Array<crate::Boxed<crate::lean::expr::BinderInfo>>,
+                    crate::lean::expr::Expr,
+                >,
+            >,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `Lean.Meta.ConfigWithKey.setTransparency` (compiled: `l_Lean_Meta_ConfigWithKey_setTransparency`)
+pub fn config_with_key_set_transparency(
+    transparency0: crate::init::meta_types::TransparencyMode,
+    c1: crate::lean::meta::basic::ConfigWithKey,
+) -> crate::lean::meta::basic::ConfigWithKey {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_ConfigWithKey_setTransparency"]
+        fn f(x0: u8, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(transparency0 as u8, crate::Handle::into_raw(c1)) };
+    unsafe { <crate::lean::meta::basic::ConfigWithKey as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeValueResult` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_instTypeNameRealizeValueResult`)
+pub fn inst_type_name_realize_value_result()
+-> crate::init::dynamic::TypeName<crate::lean::meta::basic::RealizeValueResult> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_instTypeNameRealizeValueResult"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::dynamic::TypeName<crate::lean::meta::basic::RealizeValueResult> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.Meta.instBEqSynthInstanceCacheKey.beq` (compiled: `l_Lean_Meta_instBEqSynthInstanceCacheKey_beq`)
+pub fn inst_b_eq_synth_instance_cache_key_beq(
+    x0: &crate::lean::meta::basic::SynthInstanceCacheKey,
+    x1: &crate::lean::meta::basic::SynthInstanceCacheKey,
+) -> bool {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instBEqSynthInstanceCacheKey_beq"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> u8;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(x0), crate::Handle::as_raw(x1)) };
+    r != 0
+}
+
+/// `Lean.Meta.approxDefEq` (compiled: `l_Lean_Meta_approxDefEq`)
+pub fn approx_def_eq<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    a4: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_approxDefEq"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(a4),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeConstantResult` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_instTypeNameRealizeConstantResult`)
+pub fn inst_type_name_realize_constant_result()
+-> crate::init::dynamic::TypeName<crate::lean::meta::basic::RealizeConstantResult> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_instTypeNameRealizeConstantResult"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::dynamic::TypeName<crate::lean::meta::basic::RealizeConstantResult> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.Meta.instInhabitedConfigWithKey._private_1` (compiled: `l_Lean_Meta_instInhabitedConfigWithKey___private__1`)
+pub fn inst_inhabited_config_with_key__private_1() -> crate::lean::meta::basic::ConfigWithKey {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instInhabitedConfigWithKey___private__1"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::lean::meta::basic::ConfigWithKey as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.instMonadLCtxMetaM` (compiled: `l_Lean_Meta_instMonadLCtxMetaM`)
+pub fn inst_monad_l_ctx_meta_m() -> crate::lean::local_context::MonadLCtx<crate::Obj> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instMonadLCtxMetaM"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::lean::local_context::MonadLCtx<crate::Obj> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MVarId.findDecl?` (compiled: `l_Lean_MVarId_findDecl_x3f`)
+pub fn m_var_id_find_decl_q(
+    m: crate::monad::MetaM<'_>,
+    mvar_id0: &crate::lean::expr::MVarId,
+) -> Result<
+    crate::Option<crate::lean::metavar_context::MetavarDecl>,
+    crate::lean::exception::Exception,
+> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MVarId_findDecl_x3f"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(mvar_id0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::Option<crate::lean::metavar_context::MetavarDecl>,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.getDefInfoTemp` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_getDefInfoTemp`)
+pub fn get_def_info_temp(
+    m: crate::monad::MetaM<'_>,
+    info0: crate::lean::declaration::ConstantInfo,
+) -> Result<crate::Option<crate::lean::declaration::ConstantInfo>, crate::lean::exception::Exception>
+{
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_getDefInfoTemp"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(info0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::Option<crate::lean::declaration::ConstantInfo>,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `Lean.Meta.forallTelescope` (compiled: `l_Lean_Meta_forallTelescope`)
+pub fn forall_telescope<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    r_type4: crate::lean::expr::Expr,
+    k5: crate::Closure,
+    cleanup_annotations6: bool,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_forallTelescope"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(r_type4),
+            crate::Handle::into_raw(k5),
+            cleanup_annotations6 as u8,
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.FVarId.throwUnknown` (compiled: `l_Lean_FVarId_throwUnknown`)
+pub fn throw_unknown<T0: crate::Handle>(
+    m: crate::monad::CoreM<'_>,
+    fvar_id1: crate::lean::expr::FVarId,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_FVarId_throwUnknown"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(fvar_id1),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.instTypeNameFunInfo` (compiled: `l_Lean_Meta_instTypeNameFunInfo`)
+pub fn inst_type_name_fun_info() -> crate::init::dynamic::TypeName<crate::lean::meta::basic::FunInfo>
+{
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instTypeNameFunInfo"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::dynamic::TypeName<crate::lean::meta::basic::FunInfo> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.Meta.recordUnfold` (compiled: `l_Lean_Meta_recordUnfold`)
+pub fn record_unfold(
+    m: crate::monad::MetaM<'_>,
+    decl_name0: crate::init::prelude::Name,
+) -> Result<crate::Unit, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_recordUnfold"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(decl_name0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::Unit, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.FVarId.isLetVar` (compiled: `l_Lean_FVarId_isLetVar`)
+pub fn is_let_var(
+    m: crate::monad::MetaM<'_>,
+    fvar_id0: crate::lean::expr::FVarId,
+    allow_nondep1: bool,
+) -> Result<bool, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_FVarId_isLetVar"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: u8,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(fvar_id0),
+            allow_nondep1 as u8,
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<_, crate::lean::exception::Exception>(r) }
+        .map(|b: crate::Boxed<bool>| b.get())
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.mkFreshExprMVarCore` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_mkFreshExprMVarCore`)
+pub fn mk_fresh_expr_m_var_core(
+    m: crate::monad::MetaM<'_>,
+    r_type0: crate::lean::expr::Expr,
+    kind1: crate::lean::metavar_context::MetavarKind,
+    user_name2: crate::init::prelude::Name,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_mkFreshExprMVarCore"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: u8,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(r_type0),
+            kind1 as u8,
+            crate::Handle::into_raw(user_name2),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.mkInfoCacheKey` (compiled: `l_Lean_Meta_mkInfoCacheKey`)
+pub fn mk_info_cache_key(
+    m: crate::monad::MetaM<'_>,
+    expr0: crate::lean::expr::Expr,
+    nargs_1: crate::Option<crate::Nat>,
+) -> Result<crate::lean::meta::basic::InfoCacheKey, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_mkInfoCacheKey"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(expr0),
+            crate::Handle::into_raw(nargs_1),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<crate::lean::meta::basic::InfoCacheKey, crate::lean::exception::Exception>(
+            r,
+        )
+    }
+}
+
+/// `Lean.MVarId.isReadOnly` (compiled: `l_Lean_MVarId_isReadOnly`)
+pub fn m_var_id_is_read_only(
+    m: crate::monad::MetaM<'_>,
+    mvar_id0: crate::lean::expr::MVarId,
+) -> Result<bool, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MVarId_isReadOnly"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(mvar_id0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<_, crate::lean::exception::Exception>(r) }
+        .map(|b: crate::Boxed<bool>| b.get())
+}
+
+/// `Lean.LMVarId.getLevel` (compiled: `l_Lean_LMVarId_getLevel`)
+pub fn get_level(
+    m: crate::monad::MetaM<'_>,
+    mvar_id0: crate::lean::level::LevelMVarId,
+) -> Result<crate::Nat, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LMVarId_getLevel"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(mvar_id0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::Nat, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.CanUnfoldPredicateConfig.atMatcher` (compiled: `l_Lean_Meta_CanUnfoldPredicateConfig_atMatcher`)
+pub fn at_matcher() -> bool {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_CanUnfoldPredicateConfig_atMatcher"]
+        fn f() -> u8;
+    }
+    let r = unsafe { f() };
+    r != 0
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.isClassExpensive?` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_isClassExpensive_x3f`)
+pub fn is_class_expensive_q(
+    m: crate::monad::MetaM<'_>,
+    r_type0: crate::lean::expr::Expr,
+) -> Result<crate::Option<crate::init::prelude::Name>, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_isClassExpensive_x3f"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(r_type0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::Option<crate::init::prelude::Name>,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `Lean.Meta.instInhabitedDefEqCacheKey` (compiled: `l_Lean_Meta_instInhabitedDefEqCacheKey`)
+pub fn inst_inhabited_def_eq_cache_key()
+-> crate::init::prelude::Inhabited<crate::lean::meta::basic::DefEqCacheKey> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instInhabitedDefEqCacheKey"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::prelude::Inhabited<crate::lean::meta::basic::DefEqCacheKey> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.Meta.normalizeLevel` (compiled: `l_Lean_Meta_normalizeLevel`)
+pub fn normalize_level(
+    m: crate::monad::MetaM<'_>,
+    u0: crate::lean::level::Level,
+) -> Result<crate::lean::level::Level, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_normalizeLevel"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(u0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::level::Level, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.instInhabitedPersistentSynthInstanceCache.default` (compiled: `l_Lean_Meta_instInhabitedPersistentSynthInstanceCache_default`)
+pub fn inst_inhabited_persistent_synth_instance_cache_default()
+-> crate::lean::meta::basic::PersistentSynthInstanceCache {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instInhabitedPersistentSynthInstanceCache_default"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::lean::meta::basic::PersistentSynthInstanceCache as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.Meta.resetCache` (compiled: `l_Lean_Meta_resetCache`)
+pub fn reset_cache(
+    m: crate::monad::MetaM<'_>,
+) -> Result<crate::Unit, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_resetCache"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::Unit, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.SynthInstanceCache.rollBack` (compiled: `l_Lean_Meta_SynthInstanceCache_rollBack`)
+pub fn roll_back(
+    c0: crate::lean::data::persistent_hash_map::PersistentHashMap<
+        crate::lean::meta::basic::SynthInstanceCacheKey,
+        crate::List<crate::lean::meta::basic::SynthInstanceCacheEntry>,
+    >,
+    env1: crate::lean::environment::LeanEnvironment,
+) -> crate::lean::data::persistent_hash_map::PersistentHashMap<
+    crate::lean::meta::basic::SynthInstanceCacheKey,
+    crate::List<crate::lean::meta::basic::SynthInstanceCacheEntry>,
+> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_SynthInstanceCache_rollBack"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(c0), crate::Handle::into_raw(env1)) };
+    unsafe {
+        <crate::lean::data::persistent_hash_map::PersistentHashMap<
+            crate::lean::meta::basic::SynthInstanceCacheKey,
+            crate::List<crate::lean::meta::basic::SynthInstanceCacheEntry>,
+        > as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.Meta.isDefEqNoConstantApprox` (compiled: `l_Lean_Meta_isDefEqNoConstantApprox`)
+pub fn is_def_eq_no_constant_approx(
+    m: crate::monad::MetaM<'_>,
+    t0: crate::lean::expr::Expr,
+    s1: crate::lean::expr::Expr,
+) -> Result<bool, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_isDefEqNoConstantApprox"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(t0),
+            crate::Handle::into_raw(s1),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<_, crate::lean::exception::Exception>(r) }
+        .map(|b: crate::Boxed<bool>| b.get())
+}
+
+/// `Lean.Meta.withAssignableSyntheticOpaque` (compiled: `l_Lean_Meta_withAssignableSyntheticOpaque`)
+pub fn with_assignable_synthetic_opaque<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    x4: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withAssignableSyntheticOpaque"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(x4),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.synthPending` (compiled: `lean_synth_pending`)
+pub fn synth_pending(
+    m: crate::monad::MetaM<'_>,
+    a0: crate::lean::expr::MVarId,
+) -> Result<bool, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "lean_synth_pending"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(a0),
+            crate::Handle::into_raw(m.ctx.clone()),
+            crate::Handle::into_raw(m.st.clone()),
+            crate::Handle::into_raw(m.core.ctx.clone()),
+            crate::Handle::into_raw(m.core.st.clone()),
+        )
+    };
+    unsafe { crate::monad::eio::<_, crate::lean::exception::Exception>(r) }
+        .map(|b: crate::Boxed<bool>| b.get())
+}
+
+/// `Lean.Meta.instBEqDefEqCacheKey` (compiled: `l_Lean_Meta_instBEqDefEqCacheKey`)
+pub fn inst_b_eq_def_eq_cache_key()
+-> crate::init::prelude::BEq<crate::lean::meta::basic::DefEqCacheKey> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instBEqDefEqCacheKey"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::prelude::BEq<crate::lean::meta::basic::DefEqCacheKey> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.Meta.instInhabitedProjReductionKind` (compiled: `l_Lean_Meta_instInhabitedProjReductionKind`)
+pub fn inst_inhabited_proj_reduction_kind() -> u8 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instInhabitedProjReductionKind"]
+        fn f() -> u8;
+    }
+    let r = unsafe { f() };
+    r
+}
+
+/// `Lean.MVarId.getKind` (compiled: `l_Lean_MVarId_getKind`)
+pub fn get_kind(
+    m: crate::monad::MetaM<'_>,
+    mvar_id0: crate::lean::expr::MVarId,
+) -> Result<crate::lean::metavar_context::MetavarKind, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MVarId_getKind"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(mvar_id0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<_, crate::lean::exception::Exception>(r) }
+        .map(|b: crate::Boxed<u8>| crate::lean::metavar_context::MetavarKind::from_repr(b.get()))
+}
+
+/// `Lean.Meta.isLevelDefEq` (compiled: `l_Lean_Meta_isLevelDefEq`)
+pub fn is_level_def_eq(
+    m: crate::monad::MetaM<'_>,
+    u0: crate::lean::level::Level,
+    v1: crate::lean::level::Level,
+) -> Result<bool, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_isLevelDefEq"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(u0),
+            crate::Handle::into_raw(v1),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<_, crate::lean::exception::Exception>(r) }
+        .map(|b: crate::Boxed<bool>| b.get())
+}
+
+/// `Lean.Meta.lambdaMetaTelescope` (compiled: `l_Lean_Meta_lambdaMetaTelescope`)
+pub fn lambda_meta_telescope(
+    m: crate::monad::MetaM<'_>,
+    e0: &crate::lean::expr::Expr,
+    max_m_vars_1: &crate::Option<crate::Nat>,
+) -> Result<
+    crate::Prod<
+        crate::Array<crate::lean::expr::Expr>,
+        crate::Prod<
+            crate::Array<crate::Boxed<crate::lean::expr::BinderInfo>>,
+            crate::lean::expr::Expr,
+        >,
+    >,
+    crate::lean::exception::Exception,
+> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_lambdaMetaTelescope"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(e0),
+            crate::Handle::as_raw(max_m_vars_1),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::Prod<
+                crate::Array<crate::lean::expr::Expr>,
+                crate::Prod<
+                    crate::Array<crate::Boxed<crate::lean::expr::BinderInfo>>,
+                    crate::lean::expr::Expr,
+                >,
+            >,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `Lean.Meta.mapLetDecl` (compiled: `l_Lean_Meta_mapLetDecl`)
+pub fn map_let_decl<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    inst3: crate::init::prelude::MonadLiftT<crate::Obj, T0>,
+    name4: crate::init::prelude::Name,
+    r_type5: crate::lean::expr::Expr,
+    val6: crate::lean::expr::Expr,
+    k7: crate::Closure,
+    nondep8: bool,
+    kind9: crate::lean::local_context::LocalDeclKind,
+    used_let_only10: bool,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_mapLetDecl"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+            x8: u8,
+            x9: u8,
+            x10: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(inst3),
+            crate::Handle::into_raw(name4),
+            crate::Handle::into_raw(r_type5),
+            crate::Handle::into_raw(val6),
+            crate::Handle::into_raw(k7),
+            nondep8 as u8,
+            kind9 as u8,
+            used_let_only10 as u8,
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.ProjReductionKind.ofNat` (compiled: `l_Lean_Meta_ProjReductionKind_ofNat`)
+pub fn of_nat(x0: &crate::Nat) -> crate::lean::meta::basic::ProjReductionKind {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_ProjReductionKind_ofNat"]
+        fn f(x0: *mut crate::lean_object) -> u8;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(x0)) };
+    crate::lean::meta::basic::ProjReductionKind::from_repr(r)
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.withNewLocalInstanceImp` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_withNewLocalInstanceImp`)
+pub fn with_new_local_instance_imp<T0: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+    class_name1: crate::init::prelude::Name,
+    fvar2: crate::lean::expr::Expr,
+    k3: crate::Obj,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_withNewLocalInstanceImp"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(class_name1),
+            crate::Handle::into_raw(fvar2),
+            crate::Handle::into_raw(k3),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.MVarId.setKind` (compiled: `l_Lean_MVarId_setKind`)
+pub fn set_kind(
+    m: crate::monad::MetaM<'_>,
+    mvar_id0: crate::lean::expr::MVarId,
+    kind1: crate::lean::metavar_context::MetavarKind,
+) -> Result<crate::Unit, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MVarId_setKind"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: u8,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(mvar_id0),
+            kind1 as u8,
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::Unit, crate::lean::exception::Exception>(r) }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.withLocalDecls.loop` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_withLocalDecls_loop`)
+pub fn with_local_decls_r_loop<T0: crate::Handle, T3: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    decl_infos4: crate::Array<
+        crate::Prod<
+            crate::init::prelude::Name,
+            crate::Prod<crate::Boxed<crate::lean::expr::BinderInfo>, crate::Closure>,
+        >,
+    >,
+    k5: crate::Closure,
+    kind6: crate::lean::local_context::LocalDeclKind,
+    inst7: &crate::init::prelude::Inhabited<T3>,
+    acc8: crate::Array<crate::lean::expr::Expr>,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_withLocalDecls_loop"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: u8,
+            x7: *mut crate::lean_object,
+            x8: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(decl_infos4),
+            crate::Handle::into_raw(k5),
+            kind6 as u8,
+            crate::Handle::as_raw(inst7),
+            crate::Handle::into_raw(acc8),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.savingCacheImpl` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_savingCacheImpl`)
+pub fn saving_cache_impl<T0: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+    x1: crate::Obj,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_savingCacheImpl"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(x1),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.instBEqInfoCacheKey.beq` (compiled: `l_Lean_Meta_instBEqInfoCacheKey_beq`)
+pub fn inst_b_eq_info_cache_key_beq(
+    x0: &crate::lean::meta::basic::InfoCacheKey,
+    x1: &crate::lean::meta::basic::InfoCacheKey,
+) -> bool {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instBEqInfoCacheKey_beq"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> u8;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(x0), crate::Handle::as_raw(x1)) };
+    r != 0
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.withLocalContextImp` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_withLocalContextImp`)
+pub fn with_local_context_imp<T0: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+    lctx1: crate::lean::local_context::LocalContext,
+    local_insts2: crate::Array<crate::lean::metavar_context::LocalInstance>,
+    x3: crate::Obj,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_withLocalContextImp"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(lctx1),
+            crate::Handle::into_raw(local_insts2),
+            crate::Handle::into_raw(x3),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.forallTelescopeReducingAuxAux` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_forallTelescopeReducingAuxAux`)
+pub fn forall_telescope_reducing_aux_aux<T0: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+    reducing1: bool,
+    max_f_vars_2: crate::Option<crate::Nat>,
+    r_type3: crate::lean::expr::Expr,
+    k4: crate::Closure,
+    cleanup_annotations5: bool,
+    whnf_type_if_reducing6: bool,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_forallTelescopeReducingAuxAux"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: u8,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: u8,
+            x6: u8,
+            x7: *mut crate::lean_object,
+            x8: *mut crate::lean_object,
+            x9: *mut crate::lean_object,
+            x10: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            reducing1 as u8,
+            crate::Handle::into_raw(max_f_vars_2),
+            crate::Handle::into_raw(r_type3),
+            crate::Handle::into_raw(k4),
+            cleanup_annotations5 as u8,
+            whnf_type_if_reducing6 as u8,
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.instHashableSynthInstanceCacheKey.hash` (compiled: `l_Lean_Meta_instHashableSynthInstanceCacheKey_hash`)
+pub fn hash(x0: &crate::lean::meta::basic::SynthInstanceCacheKey) -> u64 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instHashableSynthInstanceCacheKey_hash"]
+        fn f(x0: *mut crate::lean_object) -> u64;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(x0)) };
+    r
+}
+
+/// `Lean.Meta.withIncSynthPending` (compiled: `l_Lean_Meta_withIncSynthPending`)
+pub fn with_inc_synth_pending<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    a4: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withIncSynthPending"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(a4),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.withPrimedNames` (compiled: `l_Lean_Meta_withPrimedNames`)
+pub fn with_primed_names<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    xs4: crate::Array<crate::lean::expr::Expr>,
+    k5: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withPrimedNames"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(xs4),
+            crate::Handle::into_raw(k5),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.isDefEqD` (compiled: `l_Lean_Meta_isDefEqD`)
+pub fn is_def_eq_d(
+    m: crate::monad::MetaM<'_>,
+    t0: crate::lean::expr::Expr,
+    s1: crate::lean::expr::Expr,
+) -> Result<bool, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_isDefEqD"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(t0),
+            crate::Handle::into_raw(s1),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<_, crate::lean::exception::Exception>(r) }
+        .map(|b: crate::Boxed<bool>| b.get())
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.lambdaMetaTelescope.process` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_lambdaMetaTelescope_process`)
+pub fn lambda_meta_telescope_process(
+    m: crate::monad::MetaM<'_>,
+    max_m_vars_0: &crate::Option<crate::Nat>,
+    mvars1: crate::Array<crate::lean::expr::Expr>,
+    bis2: crate::Array<crate::Boxed<crate::lean::expr::BinderInfo>>,
+    j3: &crate::Nat,
+    r_type4: &crate::lean::expr::Expr,
+) -> Result<
+    crate::Prod<
+        crate::Array<crate::lean::expr::Expr>,
+        crate::Prod<
+            crate::Array<crate::Boxed<crate::lean::expr::BinderInfo>>,
+            crate::lean::expr::Expr,
+        >,
+    >,
+    crate::lean::exception::Exception,
+> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_lambdaMetaTelescope_process"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+            x8: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(max_m_vars_0),
+            crate::Handle::into_raw(mvars1),
+            crate::Handle::into_raw(bis2),
+            crate::Handle::as_raw(j3),
+            crate::Handle::as_raw(r_type4),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::Prod<
+                crate::Array<crate::lean::expr::Expr>,
+                crate::Prod<
+                    crate::Array<crate::Boxed<crate::lean::expr::BinderInfo>>,
+                    crate::lean::expr::Expr,
+                >,
+            >,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `Lean.Meta.lambdaTelescope` (compiled: `l_Lean_Meta_lambdaTelescope`)
+pub fn lambda_telescope<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    e4: crate::lean::expr::Expr,
+    k5: crate::Closure,
+    cleanup_annotations6: bool,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_lambdaTelescope"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(e4),
+            crate::Handle::into_raw(k5),
+            cleanup_annotations6 as u8,
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.withFreshCache` (compiled: `l_Lean_Meta_withFreshCache`)
+pub fn with_fresh_cache<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    a4: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withFreshCache"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(a4),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.resetSynthInstanceCache` (compiled: `l_Lean_Meta_resetSynthInstanceCache`)
+pub fn reset_synth_instance_cache(
+    m: crate::monad::MetaM<'_>,
+) -> Result<crate::Unit, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_resetSynthInstanceCache"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::Unit, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.getFVarFromUserName` (compiled: `l_Lean_Meta_getFVarFromUserName`)
+pub fn get_f_var_from_user_name(
+    m: crate::monad::MetaM<'_>,
+    user_name0: crate::init::prelude::Name,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_getFVarFromUserName"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(user_name0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.getNumPostponed` (compiled: `l_Lean_Meta_getNumPostponed`)
+pub fn get_num_postponed(
+    m: crate::monad::MetaM<'_>,
+) -> Result<crate::Nat, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_getNumPostponed"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::Nat, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.withLocalDecls` (compiled: `l_Lean_Meta_withLocalDecls`)
+pub fn with_local_decls<T0: crate::Handle, T3: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    inst4: &crate::init::prelude::Inhabited<T3>,
+    decl_infos5: crate::Array<
+        crate::Prod<
+            crate::init::prelude::Name,
+            crate::Prod<crate::Boxed<crate::lean::expr::BinderInfo>, crate::Closure>,
+        >,
+    >,
+    k6: crate::Closure,
+    kind7: crate::lean::local_context::LocalDeclKind,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withLocalDecls"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::as_raw(inst4),
+            crate::Handle::into_raw(decl_infos5),
+            crate::Handle::into_raw(k6),
+            kind7 as u8,
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.mapLetTelescope` (compiled: `l_Lean_Meta_mapLetTelescope`)
+pub fn map_let_telescope<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    inst3: crate::init::prelude::MonadLiftT<crate::Obj, T0>,
+    e4: crate::lean::expr::Expr,
+    k5: crate::Closure,
+    cleanup_annotations6: bool,
+    preserve_nondep_let7: bool,
+    nondep_let_only8: bool,
+    used_let_only9: bool,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_mapLetTelescope"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: u8,
+            x7: u8,
+            x8: u8,
+            x9: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(inst3),
+            crate::Handle::into_raw(e4),
+            crate::Handle::into_raw(k5),
+            cleanup_annotations6 as u8,
+            preserve_nondep_let7 as u8,
+            nondep_let_only8 as u8,
+            used_let_only9 as u8,
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.instHashableDefEqCacheKey._private_1` (compiled: `l_Lean_Meta_instHashableDefEqCacheKey___private__1`)
+pub fn inst_hashable_def_eq_cache_key__private_1(
+    x0: &crate::lean::meta::basic::DefEqCacheKey,
+) -> u64 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instHashableDefEqCacheKey___private__1"]
+        fn f(x0: *mut crate::lean_object) -> u64;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(x0)) };
+    r
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.approxDefEqImp` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_approxDefEqImp`)
+pub fn approx_def_eq_imp<T0: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+    x1: crate::Obj,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_approxDefEqImp"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(x1),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.modifyInferTypeCache` (compiled: `l_Lean_Meta_modifyInferTypeCache`)
+pub fn modify_infer_type_cache(
+    m: crate::monad::MetaM<'_>,
+    f0: crate::Closure,
+) -> Result<crate::Unit, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_modifyInferTypeCache"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(f0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::Unit, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.isInductivePredicateVal` (compiled: `l_Lean_Meta_isInductivePredicateVal`)
+pub fn is_inductive_predicate_val(
+    m: crate::monad::MetaM<'_>,
+    ind_val0: crate::lean::declaration::InductiveVal,
+) -> Result<bool, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_isInductivePredicateVal"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(ind_val0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<_, crate::lean::exception::Exception>(r) }
+        .map(|b: crate::Boxed<bool>| b.get())
+}
+
+/// `Lean.Meta.withLocalDeclD` (compiled: `l_Lean_Meta_withLocalDeclD`)
+pub fn with_local_decl_d<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    name4: crate::init::prelude::Name,
+    r_type5: crate::lean::expr::Expr,
+    k6: crate::Closure,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withLocalDeclD"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(name4),
+            crate::Handle::into_raw(r_type5),
+            crate::Handle::into_raw(k6),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.FVarId.findDecl?` (compiled: `l_Lean_FVarId_findDecl_x3f`)
+pub fn f_var_id_find_decl_q(
+    m: crate::monad::MetaM<'_>,
+    fvar_id0: crate::lean::expr::FVarId,
+) -> Result<crate::Option<crate::lean::local_context::LocalDecl>, crate::lean::exception::Exception>
+{
+    unsafe extern "C" {
+        #[link_name = "l_Lean_FVarId_findDecl_x3f"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(fvar_id0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::Option<crate::lean::local_context::LocalDecl>,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `Lean.Meta.getZetaDeltaFVarIds` (compiled: `l_Lean_Meta_getZetaDeltaFVarIds`)
+pub fn get_zeta_delta_f_var_ids(
+    m: crate::monad::MetaM<'_>,
+) -> Result<
+    crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId>,
+    crate::lean::exception::Exception,
+> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_getZetaDeltaFVarIds"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId>,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.withNewLocalInstancesImpAux` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_withNewLocalInstancesImpAux`)
+pub fn with_new_local_instances_imp_aux<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    fvars4: crate::Array<crate::lean::expr::Expr>,
+    j5: crate::Nat,
+    a6: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_withNewLocalInstancesImpAux"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(fvars4),
+            crate::Handle::into_raw(j5),
+            crate::Handle::into_raw(a6),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.withLocalDeclNoLocalInstanceUpdate` (compiled: `l_Lean_Meta_withLocalDeclNoLocalInstanceUpdate`)
+pub fn with_local_decl_no_local_instance_update<T0: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+    name1: crate::init::prelude::Name,
+    bi2: crate::lean::expr::BinderInfo,
+    r_type3: crate::lean::expr::Expr,
+    x4: crate::Closure,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withLocalDeclNoLocalInstanceUpdate"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: u8,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+            x8: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(name1),
+            bi2 as u8,
+            crate::Handle::into_raw(r_type3),
+            crate::Handle::into_raw(x4),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.instInhabitedAbstractMVarsResult.default` (compiled: `l_Lean_Meta_instInhabitedAbstractMVarsResult_default`)
+pub fn inst_inhabited_abstract_m_vars_result_default()
+-> crate::lean::meta::basic::AbstractMVarsResult {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instInhabitedAbstractMVarsResult_default"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::lean::meta::basic::AbstractMVarsResult as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.whnfAtMostI` (compiled: `l_Lean_Meta_whnfAtMostI`)
+pub fn whnf_at_most_i(
+    m: crate::monad::MetaM<'_>,
+    e0: crate::lean::expr::Expr,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_whnfAtMostI"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.forallTelescopeReducingImp` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_forallTelescopeReducingImp`)
+pub fn forall_telescope_reducing_imp<T0: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+    r_type1: crate::lean::expr::Expr,
+    k2: crate::Closure,
+    cleanup_annotations3: bool,
+    whnf_type4: bool,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_forallTelescopeReducingImp"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: u8,
+            x4: u8,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+            x8: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(r_type1),
+            crate::Handle::into_raw(k2),
+            cleanup_annotations3 as u8,
+            whnf_type4 as u8,
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.map3MetaM` (compiled: `l_Lean_Meta_map3MetaM`)
+pub fn map3_meta_m<T0: crate::Handle>(
+    inst4: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst5: crate::init::prelude::Monad<T0>,
+    f6: crate::Closure,
+    k8: crate::Closure,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_map3MetaM"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+            x8: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst4),
+            crate::Handle::into_raw(inst5),
+            crate::Handle::into_raw(f6),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(k8),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.FVarId.getBinderInfo` (compiled: `l_Lean_FVarId_getBinderInfo`)
+pub fn get_binder_info(
+    m: crate::monad::MetaM<'_>,
+    fvar_id0: crate::lean::expr::FVarId,
+) -> Result<crate::lean::expr::BinderInfo, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_FVarId_getBinderInfo"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(fvar_id0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<_, crate::lean::exception::Exception>(r) }
+        .map(|b: crate::Boxed<u8>| crate::lean::expr::BinderInfo::from_repr(b.get()))
+}
+
+/// `Lean.Meta.prependError` (compiled: `l_Lean_Meta_prependError`)
+pub fn prepend_error<T0: crate::Handle>(
+    inst2: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst3: crate::init::prelude::Monad<T0>,
+    msg4: crate::lean::message::MessageData,
+    x5: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_prependError"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(inst3),
+            crate::Handle::into_raw(msg4),
+            crate::Handle::into_raw(x5),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.getLocalDeclFromUserName` (compiled: `l_Lean_Meta_getLocalDeclFromUserName`)
+pub fn get_local_decl_from_user_name(
+    m: crate::monad::MetaM<'_>,
+    user_name0: crate::init::prelude::Name,
+) -> Result<crate::lean::local_context::LocalDecl, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_getLocalDeclFromUserName"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(user_name0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<crate::lean::local_context::LocalDecl, crate::lean::exception::Exception>(
+            r,
+        )
+    }
+}
+
+/// `Lean.Meta.mkFreshLevelMVars` (compiled: `l_Lean_Meta_mkFreshLevelMVars`)
+pub fn mk_fresh_level_m_vars(
+    m: crate::monad::MetaM<'_>,
+    num0: crate::Nat,
+) -> Result<crate::List<crate::lean::level::Level>, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_mkFreshLevelMVars"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(num0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<crate::List<crate::lean::level::Level>, crate::lean::exception::Exception>(
+            r,
+        )
+    }
+}
+
+/// `Lean.Meta.withRestoreOrSaveFull` (compiled: `l_Lean_Meta_withRestoreOrSaveFull`)
+pub fn with_restore_or_save_full<T0: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+    reusable_result_1: crate::Option<crate::Prod<T0, crate::lean::meta::basic::SavedState>>,
+    act2: crate::Obj,
+) -> Result<crate::Prod<T0, crate::lean::meta::basic::SavedState>, crate::lean::exception::Exception>
+{
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withRestoreOrSaveFull"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(reusable_result_1),
+            crate::Handle::into_raw(act2),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::Prod<T0, crate::lean::meta::basic::SavedState>,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `Lean.Meta.recordDefEqHeuristic` (compiled: `l_Lean_Meta_recordDefEqHeuristic`)
+pub fn record_def_eq_heuristic(
+    m: crate::monad::MetaM<'_>,
+    decl_name0: crate::init::prelude::Name,
+) -> Result<crate::Unit, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_recordDefEqHeuristic"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(decl_name0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::Unit, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Expr.replaceFVarsM` (compiled: `l_Lean_Expr_replaceFVarsM`)
+pub fn replace_f_vars_m(
+    m: crate::monad::MetaM<'_>,
+    e0: crate::lean::expr::Expr,
+    fvars1: &crate::Array<crate::lean::expr::Expr>,
+    vs2: &crate::Array<crate::lean::expr::Expr>,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Expr_replaceFVarsM"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::as_raw(fvars1),
+            crate::Handle::as_raw(vs2),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.realizeValue` (compiled: `l_Lean_Meta_realizeValue`)
+pub fn realize_value<T0: crate::Handle, T1: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+    inst2: crate::init::prelude::BEq<T0>,
+    inst3: crate::init::prelude::Hashable<T0>,
+    inst4: crate::init::dynamic::TypeName<T0>,
+    inst5: crate::init::dynamic::TypeName<T1>,
+    for_const6: crate::init::prelude::Name,
+    key7: T0,
+    realize8: crate::Obj,
+) -> Result<T1, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_realizeValue"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+            x8: *mut crate::lean_object,
+            x9: *mut crate::lean_object,
+            x10: *mut crate::lean_object,
+            x11: *mut crate::lean_object,
+            x12: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(inst3),
+            crate::Handle::into_raw(inst4),
+            crate::Handle::into_raw(inst5),
+            crate::Handle::into_raw(for_const6),
+            crate::Handle::into_raw(key7),
+            crate::Handle::into_raw(realize8),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T1, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.lambdaBoundedTelescope` (compiled: `l_Lean_Meta_lambdaBoundedTelescope`)
+pub fn lambda_bounded_telescope<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    e4: crate::lean::expr::Expr,
+    max_f_vars5: crate::Nat,
+    k6: crate::Closure,
+    cleanup_annotations7: bool,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_lambdaBoundedTelescope"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(e4),
+            crate::Handle::into_raw(max_f_vars5),
+            crate::Handle::into_raw(k6),
+            cleanup_annotations7 as u8,
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.withResetZetaDeltaFVarIds` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_withResetZetaDeltaFVarIds`)
+pub fn with_reset_zeta_delta_f_var_ids<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    a4: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_withResetZetaDeltaFVarIds"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(a4),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MVarId.checkedAssign` (compiled: `lean_checked_assign`)
+pub fn checked_assign(
+    m: crate::monad::MetaM<'_>,
+    mvar_id0: crate::lean::expr::MVarId,
+    val1: crate::lean::expr::Expr,
+) -> Result<bool, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "lean_checked_assign"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(mvar_id0),
+            crate::Handle::into_raw(val1),
+            crate::Handle::into_raw(m.ctx.clone()),
+            crate::Handle::into_raw(m.st.clone()),
+            crate::Handle::into_raw(m.core.ctx.clone()),
+            crate::Handle::into_raw(m.core.st.clone()),
+        )
+    };
+    unsafe { crate::monad::eio::<_, crate::lean::exception::Exception>(r) }
+        .map(|b: crate::Boxed<bool>| b.get())
+}
+
+/// `Lean.Meta.ProjReductionKind.yesWithDeltaI.elim` (compiled: `l_Lean_Meta_ProjReductionKind_yesWithDeltaI_elim`)
+pub fn yes_with_delta_i_elim<T0: crate::Handle>(
+    t1: crate::lean::meta::basic::ProjReductionKind,
+    yes_with_delta_i3: &T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_ProjReductionKind_yesWithDeltaI_elim"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: u8,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            t1 as u8,
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::as_raw(yes_with_delta_i3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.processPostponedStep` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_processPostponedStep`)
+pub fn process_postponed_step(
+    m: crate::monad::MetaM<'_>,
+    exception_on_failure0: bool,
+) -> Result<bool, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_processPostponedStep"]
+        fn f(
+            x0: u8,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            exception_on_failure0 as u8,
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<_, crate::lean::exception::Exception>(r) }
+        .map(|b: crate::Boxed<bool>| b.get())
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.Context.setTransparency` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_Context_setTransparency`)
+pub fn context_set_transparency(
+    ctx0: crate::lean::meta::basic::Context,
+    transparency1: crate::init::meta_types::TransparencyMode,
+) -> crate::lean::meta::basic::Context {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_Context_setTransparency"]
+        fn f(x0: *mut crate::lean_object, x1: u8) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(ctx0), transparency1 as u8) };
+    unsafe { <crate::lean::meta::basic::Context as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.withAuxDeclImp` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_withAuxDeclImp`)
+pub fn with_aux_decl_imp<T0: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+    short_decl_name1: crate::init::prelude::Name,
+    r_type2: crate::lean::expr::Expr,
+    decl_name3: crate::init::prelude::Name,
+    k4: crate::Closure,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_withAuxDeclImp"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+            x8: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(short_decl_name1),
+            crate::Handle::into_raw(r_type2),
+            crate::Handle::into_raw(decl_name3),
+            crate::Handle::into_raw(k4),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.instInhabitedInfoCacheKey` (compiled: `l_Lean_Meta_instInhabitedInfoCacheKey`)
+pub fn inst_inhabited_info_cache_key()
+-> crate::init::prelude::Inhabited<crate::lean::meta::basic::InfoCacheKey> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instInhabitedInfoCacheKey"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::prelude::Inhabited<crate::lean::meta::basic::InfoCacheKey> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.Meta.shouldReduceReducibleOnly` (compiled: `l_Lean_Meta_shouldReduceReducibleOnly`)
+pub fn should_reduce_reducible_only(
+    m: crate::monad::MetaM<'_>,
+) -> Result<bool, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_shouldReduceReducibleOnly"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<_, crate::lean::exception::Exception>(r) }
+        .map(|b: crate::Boxed<bool>| b.get())
+}
+
+/// `Lean.Meta.isExprDefEqAux` (compiled: `lean_is_expr_def_eq`)
+pub fn is_expr_def_eq_aux(
+    m: crate::monad::MetaM<'_>,
+    a0: crate::lean::expr::Expr,
+    a1: crate::lean::expr::Expr,
+) -> Result<bool, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "lean_is_expr_def_eq"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(a0),
+            crate::Handle::into_raw(a1),
+            crate::Handle::into_raw(m.ctx.clone()),
+            crate::Handle::into_raw(m.st.clone()),
+            crate::Handle::into_raw(m.core.ctx.clone()),
+            crate::Handle::into_raw(m.core.st.clone()),
+        )
+    };
+    unsafe { crate::monad::eio::<_, crate::lean::exception::Exception>(r) }
+        .map(|b: crate::Boxed<bool>| b.get())
+}
+
+/// `Lean.Meta.instInhabitedExprParamInfo.default` (compiled: `l_Lean_Meta_instInhabitedExprParamInfo_default`)
+pub fn inst_inhabited_expr_param_info_default() -> crate::lean::meta::basic::ExprParamInfo {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instInhabitedExprParamInfo_default"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::lean::meta::basic::ExprParamInfo as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.isClassQuickConst?` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_isClassQuickConst_x3f`)
+pub fn is_class_quick_const_q(
+    m: crate::monad::MetaM<'_>,
+    const_name0: crate::init::prelude::Name,
+) -> Result<
+    crate::lean::data::l_option::LOption<crate::init::prelude::Name>,
+    crate::lean::exception::Exception,
+> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_isClassQuickConst_x3f"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(const_name0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::lean::data::l_option::LOption<crate::init::prelude::Name>,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `Lean.Meta.instInhabitedAbstractMVarsResult` (compiled: `l_Lean_Meta_instInhabitedAbstractMVarsResult`)
+pub fn inst_inhabited_abstract_m_vars_result()
+-> crate::init::prelude::Inhabited<crate::lean::meta::basic::AbstractMVarsResult> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instInhabitedAbstractMVarsResult"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::prelude::Inhabited<crate::lean::meta::basic::AbstractMVarsResult> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.Meta.ParamInfo.isImplicit` (compiled: `l_Lean_Meta_ParamInfo_isImplicit`)
+pub fn is_implicit(p0: &crate::lean::meta::basic::ParamInfo) -> bool {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_ParamInfo_isImplicit"]
+        fn f(x0: *mut crate::lean_object) -> u8;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(p0)) };
+    r != 0
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.forallMetaTelescopeReducingAux` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_forallMetaTelescopeReducingAux`)
+pub fn forall_meta_telescope_reducing_aux(
+    m: crate::monad::MetaM<'_>,
+    e0: crate::lean::expr::Expr,
+    reducing1: bool,
+    max_m_vars_2: crate::Option<crate::Nat>,
+    kind3: crate::lean::metavar_context::MetavarKind,
+) -> Result<
+    crate::Prod<
+        crate::Array<crate::lean::expr::Expr>,
+        crate::Prod<
+            crate::Array<crate::Boxed<crate::lean::expr::BinderInfo>>,
+            crate::lean::expr::Expr,
+        >,
+    >,
+    crate::lean::exception::Exception,
+> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_forallMetaTelescopeReducingAux"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: u8,
+            x2: *mut crate::lean_object,
+            x3: u8,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            reducing1 as u8,
+            crate::Handle::into_raw(max_m_vars_2),
+            kind3 as u8,
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::Prod<
+                crate::Array<crate::lean::expr::Expr>,
+                crate::Prod<
+                    crate::Array<crate::Boxed<crate::lean::expr::BinderInfo>>,
+                    crate::lean::expr::Expr,
+                >,
+            >,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `Lean.Meta.mapForallTelescope'` (compiled: `l_Lean_Meta_mapForallTelescope_x27`)
+pub fn map_forall_telescope_prime(
+    m: crate::monad::MetaM<'_>,
+    f0: crate::Closure,
+    forall_term1: crate::lean::expr::Expr,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_mapForallTelescope_x27"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(f0),
+            crate::Handle::into_raw(forall_term1),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.mkLevelStuckErrorMessage` (compiled: `l_Lean_Meta_mkLevelStuckErrorMessage`)
+pub fn mk_level_stuck_error_message(
+    m: crate::monad::MetaM<'_>,
+    entry0: crate::lean::meta::basic::PostponedEntry,
+) -> Result<crate::lean::message::MessageData, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_mkLevelStuckErrorMessage"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(entry0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<crate::lean::message::MessageData, crate::lean::exception::Exception>(r)
+    }
+}
+
+/// `Lean.Meta.withErasedFVars` (compiled: `l_Lean_Meta_withErasedFVars`)
+pub fn with_erased_f_vars<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    inst4: crate::lean::local_context::MonadLCtx<T0>,
+    inst5: crate::init::prelude::MonadLiftT<crate::Obj, T0>,
+    fvar_ids6: crate::Array<crate::lean::expr::FVarId>,
+    k7: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withErasedFVars"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst4),
+            crate::Handle::into_raw(inst5),
+            crate::Handle::into_raw(fvar_ids6),
+            crate::Handle::into_raw(k7),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MVarId.setUserName` (compiled: `l_Lean_MVarId_setUserName`)
+pub fn set_user_name(
+    m: crate::monad::MetaM<'_>,
+    mvar_id0: crate::lean::expr::MVarId,
+    new_user_name1: crate::init::prelude::Name,
+) -> Result<crate::Unit, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MVarId_setUserName"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(mvar_id0),
+            crate::Handle::into_raw(new_user_name1),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::Unit, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.SavedState.restore` (compiled: `l_Lean_Meta_SavedState_restore`)
+pub fn restore(
+    m: crate::monad::MetaM<'_>,
+    b0: crate::lean::meta::basic::SavedState,
+) -> Result<crate::Unit, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_SavedState_restore"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(b0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::Unit, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Expr.abstractM` (compiled: `l_Lean_Expr_abstractM`)
+pub fn abstract_m(
+    m: crate::monad::MetaM<'_>,
+    e0: crate::lean::expr::Expr,
+    xs1: &crate::Array<crate::lean::expr::Expr>,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Expr_abstractM"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::as_raw(xs1),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.withMVarContextImp` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_withMVarContextImp`)
+pub fn with_m_var_context_imp<T0: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+    mvar_id1: crate::lean::expr::MVarId,
+    x2: crate::Obj,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_withMVarContextImp"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(mvar_id1),
+            crate::Handle::into_raw(x2),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.isDefEqGuarded` (compiled: `l_Lean_Meta_isDefEqGuarded`)
+pub fn is_def_eq_guarded(
+    m: crate::monad::MetaM<'_>,
+    t0: crate::lean::expr::Expr,
+    s1: crate::lean::expr::Expr,
+) -> Result<bool, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_isDefEqGuarded"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(t0),
+            crate::Handle::into_raw(s1),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<_, crate::lean::exception::Exception>(r) }
+        .map(|b: crate::Boxed<bool>| b.get())
+}
+
+/// `Lean.Meta.instReprCanUnfoldPredicateConfig` (compiled: `l_Lean_Meta_instReprCanUnfoldPredicateConfig`)
+pub fn inst_repr_can_unfold_predicate_config() -> crate::init::data::repr::Repr<crate::Boxed<bool>>
+{
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instReprCanUnfoldPredicateConfig"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::init::data::repr::Repr<crate::Boxed<bool>> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.instInhabitedPostponedEntry` (compiled: `l_Lean_Meta_instInhabitedPostponedEntry`)
+pub fn inst_inhabited_postponed_entry()
+-> crate::init::prelude::Inhabited<crate::lean::meta::basic::PostponedEntry> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instInhabitedPostponedEntry"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::prelude::Inhabited<crate::lean::meta::basic::PostponedEntry> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.Meta.isInductivePredicate` (compiled: `l_Lean_Meta_isInductivePredicate`)
+pub fn is_inductive_predicate(
+    m: crate::monad::MetaM<'_>,
+    decl_name0: crate::init::prelude::Name,
+) -> Result<bool, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_isInductivePredicate"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(decl_name0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<_, crate::lean::exception::Exception>(r) }
+        .map(|b: crate::Boxed<bool>| b.get())
+}
+
+/// `Lean.Meta.withLocalDeclsDND` (compiled: `l_Lean_Meta_withLocalDeclsDND`)
+pub fn with_local_decls_dnd<T0: crate::Handle, T3: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    inst4: &crate::init::prelude::Inhabited<T3>,
+    decl_infos5: crate::Array<crate::Prod<crate::init::prelude::Name, crate::lean::expr::Expr>>,
+    k6: crate::Closure,
+    kind7: crate::lean::local_context::LocalDeclKind,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withLocalDeclsDND"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::as_raw(inst4),
+            crate::Handle::into_raw(decl_infos5),
+            crate::Handle::into_raw(k6),
+            kind7 as u8,
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.processPostponed.loop` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_processPostponed_loop`)
+pub fn process_postponed_r_loop(
+    m: crate::monad::MetaM<'_>,
+    may_postpone0: bool,
+    exception_on_failure1: bool,
+) -> Result<bool, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_processPostponed_loop"]
+        fn f(
+            x0: u8,
+            x1: u8,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            may_postpone0 as u8,
+            exception_on_failure1 as u8,
+            crate::Handle::into_raw(m.ctx.clone()),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<_, crate::lean::exception::Exception>(r) }
+        .map(|b: crate::Boxed<bool>| b.get())
+}
+
+/// `Lean.FVarId.getDecl` (compiled: `l_Lean_FVarId_getDecl`)
+pub fn f_var_id_get_decl(
+    m: crate::monad::MetaM<'_>,
+    fvar_id0: crate::lean::expr::FVarId,
+) -> Result<crate::lean::local_context::LocalDecl, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_FVarId_getDecl"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(fvar_id0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<crate::lean::local_context::LocalDecl, crate::lean::exception::Exception>(
+            r,
+        )
+    }
+}
+
+/// `Lean.Meta.withReducibleAndInstances` (compiled: `l_Lean_Meta_withReducibleAndInstances`)
+pub fn with_reducible_and_instances<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    x4: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withReducibleAndInstances"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(x4),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.instReprProjReductionKind` (compiled: `l_Lean_Meta_instReprProjReductionKind`)
+pub fn inst_repr_proj_reduction_kind()
+-> crate::init::data::repr::Repr<crate::Boxed<crate::lean::meta::basic::ProjReductionKind>> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instReprProjReductionKind"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::data::repr::Repr<crate::Boxed<crate::lean::meta::basic::ProjReductionKind>> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.Meta.liftMetaM` (compiled: `l_Lean_Meta_liftMetaM`)
+pub fn lift_meta_m<T0: crate::Handle>(
+    inst2: crate::init::prelude::MonadLiftT<crate::Obj, T0>,
+    x3: crate::Obj,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_liftMetaM"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(x3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.withTrackingZetaDelta` (compiled: `l_Lean_Meta_withTrackingZetaDelta`)
+pub fn with_tracking_zeta_delta<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    a4: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withTrackingZetaDelta"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(a4),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.whnfForall` (compiled: `l_Lean_Meta_whnfForall`)
+pub fn whnf_forall(
+    m: crate::monad::MetaM<'_>,
+    e0: crate::lean::expr::Expr,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_whnfForall"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.withAtLeastTransparency` (compiled: `l_Lean_Meta_withAtLeastTransparency`)
+pub fn with_at_least_transparency<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    mode4: crate::init::meta_types::TransparencyMode,
+    a5: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withAtLeastTransparency"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: u8,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            mode4 as u8,
+            crate::Handle::into_raw(a5),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.recordUnfoldAxiom` (compiled: `l_Lean_Meta_recordUnfoldAxiom`)
+pub fn record_unfold_axiom(
+    m: crate::monad::MetaM<'_>,
+    decl_name0: crate::init::prelude::Name,
+) -> Result<crate::Unit, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_recordUnfoldAxiom"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(decl_name0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::Unit, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.withNewBinderInfos` (compiled: `l_Lean_Meta_withNewBinderInfos`)
+pub fn with_new_binder_infos<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    bs4: crate::Array<
+        crate::Prod<crate::lean::expr::FVarId, crate::Boxed<crate::lean::expr::BinderInfo>>,
+    >,
+    k5: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withNewBinderInfos"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(bs4),
+            crate::Handle::into_raw(k5),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.instInhabitedExprParamInfo` (compiled: `l_Lean_Meta_instInhabitedExprParamInfo`)
+pub fn inst_inhabited_expr_param_info()
+-> crate::init::prelude::Inhabited<crate::lean::meta::basic::ExprParamInfo> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instInhabitedExprParamInfo"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::prelude::Inhabited<crate::lean::meta::basic::ExprParamInfo> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.Meta.instHashableInfoCacheKey._private_1` (compiled: `l_Lean_Meta_instHashableInfoCacheKey___private__1`)
+pub fn inst_hashable_info_cache_key__private_1(x0: &crate::lean::meta::basic::InfoCacheKey) -> u64 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instHashableInfoCacheKey___private__1"]
+        fn f(x0: *mut crate::lean_object) -> u64;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(x0)) };
+    r
+}
+
+/// `Lean.Meta.instInhabitedConfig.default` (compiled: `l_Lean_Meta_instInhabitedConfig_default`)
+pub fn inst_inhabited_config_default() -> crate::lean::meta::basic::Config {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instInhabitedConfig_default"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::lean::meta::basic::Config as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.withConfigWithKey` (compiled: `l_Lean_Meta_withConfigWithKey`)
+pub fn with_config_with_key<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    c4: crate::lean::meta::basic::ConfigWithKey,
+    a5: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withConfigWithKey"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(c4),
+            crate::Handle::into_raw(a5),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.instBEqSynthInstanceCacheKey` (compiled: `l_Lean_Meta_instBEqSynthInstanceCacheKey`)
+pub fn inst_b_eq_synth_instance_cache_key()
+-> crate::init::prelude::BEq<crate::lean::meta::basic::SynthInstanceCacheKey> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instBEqSynthInstanceCacheKey"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::prelude::BEq<crate::lean::meta::basic::SynthInstanceCacheKey> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.Meta.ProjReductionKind.ctorElim` (compiled: `l_Lean_Meta_ProjReductionKind_ctorElim`)
+pub fn ctor_elim<T0: crate::Handle>(
+    ctor_idx1: &crate::Nat,
+    t2: crate::lean::meta::basic::ProjReductionKind,
+    k4: &crate::Obj,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_ProjReductionKind_ctorElim"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: u8,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::as_raw(ctor_idx1),
+            t2 as u8,
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::as_raw(k4),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.withAuxDecl` (compiled: `l_Lean_Meta_withAuxDecl`)
+pub fn with_aux_decl<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    short_decl_name4: crate::init::prelude::Name,
+    r_type5: crate::lean::expr::Expr,
+    decl_name6: crate::init::prelude::Name,
+    k7: crate::Closure,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withAuxDecl"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(short_decl_name4),
+            crate::Handle::into_raw(r_type5),
+            crate::Handle::into_raw(decl_name6),
+            crate::Handle::into_raw(k7),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.collectForwardDeps` (compiled: `l_Lean_Meta_collectForwardDeps`)
+pub fn collect_forward_deps(
+    m: crate::monad::MetaM<'_>,
+    to_revert0: crate::Array<crate::lean::expr::Expr>,
+    preserve_order1: bool,
+    generalize_nondep_let2: bool,
+) -> Result<crate::Array<crate::lean::expr::Expr>, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_collectForwardDeps"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: u8,
+            x2: u8,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(to_revert0),
+            preserve_order1 as u8,
+            generalize_nondep_let2 as u8,
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<crate::Array<crate::lean::expr::Expr>, crate::lean::exception::Exception>(
+            r,
+        )
+    }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.mkFreshExprMVarWithIdCore` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_mkFreshExprMVarWithIdCore`)
+pub fn mk_fresh_expr_m_var_with_id_core(
+    m: crate::monad::MetaM<'_>,
+    mvar_id0: crate::lean::expr::MVarId,
+    r_type1: crate::lean::expr::Expr,
+    kind2: crate::lean::metavar_context::MetavarKind,
+    user_name3: crate::init::prelude::Name,
+    num_scope_args4: crate::Nat,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_mkFreshExprMVarWithIdCore"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: u8,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+            x8: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(mvar_id0),
+            crate::Handle::into_raw(r_type1),
+            kind2 as u8,
+            crate::Handle::into_raw(user_name3),
+            crate::Handle::into_raw(num_scope_args4),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.withLCtx'` (compiled: `l_Lean_Meta_withLCtx_x27`)
+pub fn with_l_ctx_prime<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    lctx4: crate::lean::local_context::LocalContext,
+    a5: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withLCtx_x27"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(lctx4),
+            crate::Handle::into_raw(a5),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.instDecidableEqProjReductionKind` (compiled: `l_Lean_Meta_instDecidableEqProjReductionKind`)
+pub fn inst_decidable_eq_proj_reduction_kind(
+    a0: crate::lean::meta::basic::ProjReductionKind,
+    b1: crate::lean::meta::basic::ProjReductionKind,
+) -> bool {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instDecidableEqProjReductionKind"]
+        fn f(x0: u8, x1: u8) -> u8;
+    }
+    let r = unsafe { f(a0 as u8, b1 as u8) };
+    r != 0
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Environment.synthCache.unsafe_1` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Environment_synthCache_unsafe__1`)
+pub fn synth_cache_unsafe_1(
+    v0: &crate::init::core::NonScalar,
+) -> crate::lean::meta::basic::PersistentSynthInstanceCache {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Environment_synthCache_unsafe__1"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(v0)) };
+    unsafe {
+        <crate::lean::meta::basic::PersistentSynthInstanceCache as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.Meta.withLocalInstances` (compiled: `l_Lean_Meta_withLocalInstances`)
+pub fn with_local_instances<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    decls4: crate::List<crate::lean::local_context::LocalDecl>,
+    a5: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withLocalInstances"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(decls4),
+            crate::Handle::into_raw(a5),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.mapLetDeclZeta` (compiled: `l_Lean_Meta_mapLetDeclZeta`)
+pub fn map_let_decl_zeta<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    inst3: crate::init::prelude::MonadLiftT<crate::Obj, T0>,
+    name4: crate::init::prelude::Name,
+    r_type5: crate::lean::expr::Expr,
+    rhs6: crate::lean::expr::Expr,
+    k7: crate::Closure,
+    nondep8: bool,
+    kind9: crate::lean::local_context::LocalDeclKind,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_mapLetDeclZeta"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+            x8: u8,
+            x9: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(inst3),
+            crate::Handle::into_raw(name4),
+            crate::Handle::into_raw(r_type5),
+            crate::Handle::into_raw(rhs6),
+            crate::Handle::into_raw(k7),
+            nondep8 as u8,
+            kind9 as u8,
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.setSynthNormMemo` (compiled: `l_Lean_MetavarContext_setSynthNormMemo`)
+pub fn set_synth_norm_memo(
+    mctx0: crate::lean::metavar_context::MetavarContext,
+    memo1: crate::lean::meta::basic::SynthNormClosureMemo,
+) -> crate::lean::metavar_context::MetavarContext {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_setSynthNormMemo"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(mctx0),
+            crate::Handle::into_raw(memo1),
+        )
+    };
+    unsafe { <crate::lean::metavar_context::MetavarContext as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.getTransparency` (compiled: `l_Lean_Meta_getTransparency`)
+pub fn get_transparency(
+    m: crate::monad::MetaM<'_>,
+) -> Result<crate::init::meta_types::TransparencyMode, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_getTransparency"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<_, crate::lean::exception::Exception>(r) }
+        .map(|b: crate::Boxed<u8>| crate::init::meta_types::TransparencyMode::from_repr(b.get()))
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.lambdaTelescopeImp.process` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_lambdaTelescopeImp_process`)
+pub fn lambda_telescope_imp_process<T0: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+    preserve_nondep_let1: bool,
+    nondep_let_only2: bool,
+    max_f_vars_3: &crate::Option<crate::Nat>,
+    k4: crate::Closure,
+    cleanup_annotations5: bool,
+    consume_lambda6: bool,
+    consume_let7: bool,
+    lctx8: crate::lean::local_context::LocalContext,
+    fvars9: crate::Array<crate::lean::expr::Expr>,
+    e10: crate::lean::expr::Expr,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_lambdaTelescopeImp_process"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: u8,
+            x2: u8,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: u8,
+            x6: u8,
+            x7: u8,
+            x8: *mut crate::lean_object,
+            x9: *mut crate::lean_object,
+            x10: *mut crate::lean_object,
+            x11: *mut crate::lean_object,
+            x12: *mut crate::lean_object,
+            x13: *mut crate::lean_object,
+            x14: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            preserve_nondep_let1 as u8,
+            nondep_let_only2 as u8,
+            crate::Handle::as_raw(max_f_vars_3),
+            crate::Handle::into_raw(k4),
+            cleanup_annotations5 as u8,
+            consume_lambda6 as u8,
+            consume_let7 as u8,
+            crate::Handle::into_raw(lctx8),
+            crate::Handle::into_raw(fvars9),
+            crate::Handle::into_raw(e10),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.letBoundedTelescope` (compiled: `l_Lean_Meta_letBoundedTelescope`)
+pub fn let_bounded_telescope<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    e4: crate::lean::expr::Expr,
+    max_f_vars_5: crate::Option<crate::Nat>,
+    k6: crate::Closure,
+    cleanup_annotations7: bool,
+    preserve_nondep_let8: bool,
+    nondep_let_only9: bool,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_letBoundedTelescope"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: u8,
+            x8: u8,
+            x9: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(e4),
+            crate::Handle::into_raw(max_f_vars_5),
+            crate::Handle::into_raw(k6),
+            cleanup_annotations7 as u8,
+            preserve_nondep_let8 as u8,
+            nondep_let_only9 as u8,
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.CanUnfoldPredicateConfig.default` (compiled: `l_Lean_Meta_CanUnfoldPredicateConfig_default`)
+pub fn can_unfold_predicate_config_default() -> bool {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_CanUnfoldPredicateConfig_default"]
+        fn f() -> u8;
+    }
+    let r = unsafe { f() };
+    r != 0
+}
+
+/// `Lean.Meta.getPPContext` (compiled: `l_Lean_Meta_getPPContext`)
+pub fn get_pp_context(
+    m: crate::monad::MetaM<'_>,
+) -> Result<crate::lean::data::pp_context::PPContext, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_getPPContext"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::lean::data::pp_context::PPContext,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `Lean.Meta.whnfD` (compiled: `l_Lean_Meta_whnfD`)
+pub fn whnf_d(
+    m: crate::monad::MetaM<'_>,
+    e0: crate::lean::expr::Expr,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_whnfD"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.withExistingLocalDeclsImp` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_withExistingLocalDeclsImp`)
+pub fn with_existing_local_decls_imp<T0: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+    decls1: crate::List<crate::lean::local_context::LocalDecl>,
+    k2: crate::Obj,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_withExistingLocalDeclsImp"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(decls1),
+            crate::Handle::into_raw(k2),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.FVarId.getType` (compiled: `l_Lean_FVarId_getType`)
+pub fn get_type(
+    m: crate::monad::MetaM<'_>,
+    fvar_id0: crate::lean::expr::FVarId,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_FVarId_getType"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(fvar_id0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.LMVarId.isReadOnly` (compiled: `l_Lean_LMVarId_isReadOnly`)
+pub fn lm_var_id_is_read_only(
+    m: crate::monad::MetaM<'_>,
+    mvar_id0: crate::lean::level::LevelMVarId,
+) -> Result<bool, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LMVarId_isReadOnly"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(mvar_id0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<_, crate::lean::exception::Exception>(r) }
+        .map(|b: crate::Boxed<bool>| b.get())
+}
+
+/// `Lean.Meta.withLCtx` (compiled: `l_Lean_Meta_withLCtx`)
+pub fn with_l_ctx<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    lctx4: crate::lean::local_context::LocalContext,
+    local_insts5: crate::Array<crate::lean::metavar_context::LocalInstance>,
+    a6: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withLCtx"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(lctx4),
+            crate::Handle::into_raw(local_insts5),
+            crate::Handle::into_raw(a6),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.synthNormMemo?` (compiled: `l_Lean_MetavarContext_synthNormMemo_x3f`)
+pub fn synth_norm_memo_q(
+    mctx0: &crate::lean::metavar_context::MetavarContext,
+) -> crate::Option<crate::lean::meta::basic::SynthNormClosureMemo> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_synthNormMemo_x3f"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(mctx0)) };
+    unsafe {
+        <crate::Option<crate::lean::meta::basic::SynthNormClosureMemo> as crate::Handle>::from_raw(
+            r,
+        )
+    }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.lambdaTelescopeImp` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_lambdaTelescopeImp`)
+pub fn lambda_telescope_imp<T0: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+    e1: crate::lean::expr::Expr,
+    consume_lambda2: bool,
+    consume_let3: bool,
+    preserve_nondep_let4: bool,
+    nondep_let_only5: bool,
+    max_f_vars_6: &crate::Option<crate::Nat>,
+    k7: crate::Closure,
+    cleanup_annotations8: bool,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_lambdaTelescopeImp"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: u8,
+            x3: u8,
+            x4: u8,
+            x5: u8,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+            x8: u8,
+            x9: *mut crate::lean_object,
+            x10: *mut crate::lean_object,
+            x11: *mut crate::lean_object,
+            x12: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(e1),
+            consume_lambda2 as u8,
+            consume_let3 as u8,
+            preserve_nondep_let4 as u8,
+            nondep_let_only5 as u8,
+            crate::Handle::as_raw(max_f_vars_6),
+            crate::Handle::into_raw(k7),
+            cleanup_annotations8 as u8,
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.addZetaDeltaFVarId` (compiled: `l_Lean_Meta_addZetaDeltaFVarId`)
+pub fn add_zeta_delta_f_var_id(
+    m: crate::monad::MetaM<'_>,
+    fvar_id0: crate::lean::expr::FVarId,
+) -> Result<crate::Unit, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_addZetaDeltaFVarId"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(fvar_id0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::Unit, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.shouldReduceAll` (compiled: `l_Lean_Meta_shouldReduceAll`)
+pub fn should_reduce_all(
+    m: crate::monad::MetaM<'_>,
+) -> Result<bool, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_shouldReduceAll"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<_, crate::lean::exception::Exception>(r) }
+        .map(|b: crate::Boxed<bool>| b.get())
+}
+
+/// `Lean.Meta.mkLetFVars` (compiled: `l_Lean_Meta_mkLetFVars`)
+pub fn mk_let_f_vars(
+    m: crate::monad::MetaM<'_>,
+    xs0: &crate::Array<crate::lean::expr::Expr>,
+    e1: crate::lean::expr::Expr,
+    used_let_only2: bool,
+    generalize_nondep_let3: bool,
+    binder_info_for_m_vars4: crate::lean::expr::BinderInfo,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_mkLetFVars"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: u8,
+            x3: u8,
+            x4: u8,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+            x8: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(xs0),
+            crate::Handle::into_raw(e1),
+            used_let_only2 as u8,
+            generalize_nondep_let3 as u8,
+            binder_info_for_m_vars4 as u8,
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.mkDefEqCacheKey` (compiled: `l_Lean_Meta_mkDefEqCacheKey`)
+pub fn mk_def_eq_cache_key(
+    m: crate::monad::MetaM<'_>,
+    lhs0: crate::lean::expr::Expr,
+    rhs1: crate::lean::expr::Expr,
+) -> Result<crate::lean::meta::basic::DefEqCacheKey, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_mkDefEqCacheKey"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(lhs0),
+            crate::Handle::into_raw(rhs1),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::lean::meta::basic::DefEqCacheKey,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `Lean.Meta.mkFunUnit` (compiled: `l_Lean_Meta_mkFunUnit`)
+pub fn mk_fun_unit(
+    m: crate::monad::MetaM<'_>,
+    a0: crate::lean::expr::Expr,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_mkFunUnit"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(a0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.mapMetaM` (compiled: `l_Lean_Meta_mapMetaM`)
+pub fn map_meta_m<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    f3: crate::Closure,
+    x5: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_mapMetaM"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(f3),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(x5),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.withTrackingZetaDeltaSet` (compiled: `l_Lean_Meta_withTrackingZetaDeltaSet`)
+pub fn with_tracking_zeta_delta_set<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    s4: crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId>,
+    a5: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withTrackingZetaDeltaSet"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(s4),
+            crate::Handle::into_raw(a5),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.instInhabitedCanUnfoldPredicateConfig` (compiled: `l_Lean_Meta_instInhabitedCanUnfoldPredicateConfig`)
+pub fn inst_inhabited_can_unfold_predicate_config() -> u8 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instInhabitedCanUnfoldPredicateConfig"]
+        fn f() -> u8;
+    }
+    let r = unsafe { f() };
+    r
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Environment.setSynthCache.unsafe_1` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Environment_setSynthCache_unsafe__1`)
+pub fn set_synth_cache_unsafe_1(
+    c0: &crate::lean::meta::basic::PersistentSynthInstanceCache,
+) -> crate::init::core::NonScalar {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Environment_setSynthCache_unsafe__1"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(c0)) };
+    unsafe { <crate::init::core::NonScalar as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.getResetPostponed` (compiled: `l_Lean_Meta_getResetPostponed`)
+pub fn get_reset_postponed(
+    m: crate::monad::MetaM<'_>,
+) -> Result<
+    crate::lean::data::persistent_array::PersistentArray<crate::lean::meta::basic::PostponedEntry>,
+    crate::lean::exception::Exception,
+> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_getResetPostponed"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::lean::data::persistent_array::PersistentArray<
+                crate::lean::meta::basic::PostponedEntry,
+            >,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `Lean.Meta.ParamInfo.isInstImplicit` (compiled: `l_Lean_Meta_ParamInfo_isInstImplicit`)
+pub fn is_inst_implicit(p0: &crate::lean::meta::basic::ParamInfo) -> bool {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_ParamInfo_isInstImplicit"]
+        fn f(x0: *mut crate::lean_object) -> u8;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(p0)) };
+    r != 0
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.mkFreshExprMVarImpl` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_mkFreshExprMVarImpl`)
+pub fn mk_fresh_expr_m_var_impl(
+    m: crate::monad::MetaM<'_>,
+    type_0: crate::Option<crate::lean::expr::Expr>,
+    kind1: crate::lean::metavar_context::MetavarKind,
+    user_name2: crate::init::prelude::Name,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_mkFreshExprMVarImpl"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: u8,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(type_0),
+            kind1 as u8,
+            crate::Handle::into_raw(user_name2),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.instHashableSynthInstanceCacheKey` (compiled: `l_Lean_Meta_instHashableSynthInstanceCacheKey`)
+pub fn inst_hashable_synth_instance_cache_key()
+-> crate::init::prelude::Hashable<crate::lean::meta::basic::SynthInstanceCacheKey> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instHashableSynthInstanceCacheKey"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::prelude::Hashable<crate::lean::meta::basic::SynthInstanceCacheKey> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.Meta.instBEqExprConfigCacheKey` (compiled: `l_Lean_Meta_instBEqExprConfigCacheKey`)
+pub fn inst_b_eq_expr_config_cache_key()
+-> crate::init::prelude::BEq<crate::lean::meta::basic::ExprConfigCacheKey> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instBEqExprConfigCacheKey"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::prelude::BEq<crate::lean::meta::basic::ExprConfigCacheKey> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.Meta.withTransparency` (compiled: `l_Lean_Meta_withTransparency`)
+pub fn with_transparency<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    mode4: crate::init::meta_types::TransparencyMode,
+    a5: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withTransparency"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: u8,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            mode4 as u8,
+            crate::Handle::into_raw(a5),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.instInhabitedConfig` (compiled: `l_Lean_Meta_instInhabitedConfig`)
+pub fn inst_inhabited_config() -> crate::init::prelude::Inhabited<crate::lean::meta::basic::Config>
+{
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instInhabitedConfig"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::prelude::Inhabited<crate::lean::meta::basic::Config> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.Meta.withLocalDeclsD` (compiled: `l_Lean_Meta_withLocalDeclsD`)
+pub fn with_local_decls_d<T0: crate::Handle, T3: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    inst4: &crate::init::prelude::Inhabited<T3>,
+    decl_infos5: crate::Array<crate::Prod<crate::init::prelude::Name, crate::Closure>>,
+    k6: crate::Closure,
+    kind7: crate::lean::local_context::LocalDeclKind,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withLocalDeclsD"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::as_raw(inst4),
+            crate::Handle::into_raw(decl_infos5),
+            crate::Handle::into_raw(k6),
+            kind7 as u8,
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.isListLevelDefEqAux` (compiled: `l_Lean_Meta_isListLevelDefEqAux`)
+pub fn is_list_level_def_eq_aux(
+    m: crate::monad::MetaM<'_>,
+    a0: crate::List<crate::lean::level::Level>,
+    a1: crate::List<crate::lean::level::Level>,
+) -> Result<bool, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_isListLevelDefEqAux"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(a0),
+            crate::Handle::into_raw(a1),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<_, crate::lean::exception::Exception>(r) }
+        .map(|b: crate::Boxed<bool>| b.get())
+}
+
+/// `Lean.MVarId.isReadOnlyOrSyntheticOpaque` (compiled: `l_Lean_MVarId_isReadOnlyOrSyntheticOpaque`)
+pub fn is_read_only_or_synthetic_opaque(
+    m: crate::monad::MetaM<'_>,
+    mvar_id0: crate::lean::expr::MVarId,
+) -> Result<bool, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MVarId_isReadOnlyOrSyntheticOpaque"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(mvar_id0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<_, crate::lean::exception::Exception>(r) }
+        .map(|b: crate::Boxed<bool>| b.get())
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.withLocalDeclImp` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_withLocalDeclImp`)
+pub fn with_local_decl_imp<T0: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+    n1: crate::init::prelude::Name,
+    bi2: crate::lean::expr::BinderInfo,
+    r_type3: crate::lean::expr::Expr,
+    k4: crate::Closure,
+    kind5: crate::lean::local_context::LocalDeclKind,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_withLocalDeclImp"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: u8,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: u8,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+            x8: *mut crate::lean_object,
+            x9: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(n1),
+            bi2 as u8,
+            crate::Handle::into_raw(r_type3),
+            crate::Handle::into_raw(k4),
+            kind5 as u8,
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.withIncRecDepth` (compiled: `l_Lean_Meta_withIncRecDepth`)
+pub fn with_inc_rec_depth<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    x4: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withIncRecDepth"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(x4),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.instMonadMetaM` (compiled: `l_Lean_Meta_instMonadMetaM`)
+pub fn inst_monad_meta_m() -> crate::init::prelude::Monad<crate::Obj> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instMonadMetaM"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::init::prelude::Monad<crate::Obj> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.liftMkBindingM` (compiled: `l_Lean_Meta_liftMkBindingM`)
+pub fn lift_mk_binding_m<T0: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+    x1: crate::Obj,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_liftMkBindingM"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(x1),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.mapError` (compiled: `l_Lean_Meta_mapError`)
+pub fn map_error<T0: crate::Handle>(
+    inst2: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst3: crate::init::prelude::Monad<T0>,
+    x4: T0,
+    f5: crate::Closure,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_mapError"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(inst3),
+            crate::Handle::into_raw(x4),
+            crate::Handle::into_raw(f5),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.instBEqAbstractMVarsResult` (compiled: `l_Lean_Meta_instBEqAbstractMVarsResult`)
+pub fn inst_b_eq_abstract_m_vars_result()
+-> crate::init::prelude::BEq<crate::lean::meta::basic::AbstractMVarsResult> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instBEqAbstractMVarsResult"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::prelude::BEq<crate::lean::meta::basic::AbstractMVarsResult> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.Meta.instMonadBacktrackSavedStateMetaM` (compiled: `l_Lean_Meta_instMonadBacktrackSavedStateMetaM`)
+pub fn inst_monad_backtrack_saved_state_meta_m()
+-> crate::lean::util::monad_backtrack::MonadBacktrack<crate::Obj> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instMonadBacktrackSavedStateMetaM"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::lean::util::monad_backtrack::MonadBacktrack<crate::Obj> as crate::Handle>::from_raw(
+            r,
+        )
+    }
+}
+
+/// `Lean.Meta.ConfigWithKey._private_1` (compiled: `l_Lean_Meta_ConfigWithKey___private__1`)
+pub fn config_with_key__private_1(config0: &crate::lean::meta::basic::Config) -> u64 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_ConfigWithKey___private__1"]
+        fn f(x0: *mut crate::lean_object) -> u64;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(config0)) };
+    r
+}
+
+/// `Lean.PPContext.runCoreM` (compiled: `l_Lean_PPContext_runCoreM`)
+pub fn run_core_m<T0: crate::Handle>(
+    pp_ctx1: crate::lean::data::pp_context::PPContext,
+    x2: crate::Obj,
+) -> Result<T0, crate::init::system::io_error::Error> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_PPContext_runCoreM"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(pp_ctx1),
+            crate::Handle::into_raw(x2),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::init::system::io_error::Error>(r) }
+}
+
+/// `Lean.Meta.mapForallTelescope` (compiled: `l_Lean_Meta_mapForallTelescope`)
+pub fn map_forall_telescope(
+    m: crate::monad::MetaM<'_>,
+    f0: crate::Closure,
+    forall_term1: crate::lean::expr::Expr,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_mapForallTelescope"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(f0),
+            crate::Handle::into_raw(forall_term1),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.getParamNames` (compiled: `l_Lean_Meta_getParamNames`)
+pub fn get_param_names(
+    m: crate::monad::MetaM<'_>,
+    decl_name0: crate::init::prelude::Name,
+) -> Result<crate::Array<crate::init::prelude::Name>, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_getParamNames"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(decl_name0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::Array<crate::init::prelude::Name>,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `Lean.Meta.AbstractMVarsResult.numMVars` (compiled: `l_Lean_Meta_AbstractMVarsResult_numMVars`)
+pub fn num_m_vars(r0: &crate::lean::meta::basic::AbstractMVarsResult) -> crate::Nat {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_AbstractMVarsResult_numMVars"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(r0)) };
+    unsafe { <crate::Nat as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.realizeConst` (compiled: `l_Lean_Meta_realizeConst`)
+pub fn realize_const(
+    m: crate::monad::MetaM<'_>,
+    for_const0: crate::init::prelude::Name,
+    const_name1: crate::init::prelude::Name,
+    realize2: crate::Obj,
+) -> Result<crate::Unit, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_realizeConst"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(for_const0),
+            crate::Handle::into_raw(const_name1),
+            crate::Handle::into_raw(realize2),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::Unit, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.instInhabitedInfoCacheKey.default` (compiled: `l_Lean_Meta_instInhabitedInfoCacheKey_default`)
+pub fn inst_inhabited_info_cache_key_default() -> crate::lean::meta::basic::InfoCacheKey {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instInhabitedInfoCacheKey_default"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::lean::meta::basic::InfoCacheKey as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.isSyntheticMVar` (compiled: `l_Lean_Meta_isSyntheticMVar`)
+pub fn is_synthetic_m_var(
+    m: crate::monad::MetaM<'_>,
+    e0: &crate::lean::expr::Expr,
+) -> Result<bool, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_isSyntheticMVar"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(e0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<_, crate::lean::exception::Exception>(r) }
+        .map(|b: crate::Boxed<bool>| b.get())
+}
+
+/// `Lean.Meta.getConfig` (compiled: `l_Lean_Meta_getConfig`)
+pub fn get_config(
+    m: crate::monad::MetaM<'_>,
+) -> Result<crate::lean::meta::basic::Config, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_getConfig"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<crate::lean::meta::basic::Config, crate::lean::exception::Exception>(r)
+    }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.instInhabitedPersistentSynthInstanceCache` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_instInhabitedPersistentSynthInstanceCache`)
+pub fn inst_inhabited_persistent_synth_instance_cache()
+-> crate::init::prelude::Inhabited<crate::lean::meta::basic::PersistentSynthInstanceCache> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_instInhabitedPersistentSynthInstanceCache"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::prelude::Inhabited<crate::lean::meta::basic::PersistentSynthInstanceCache> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.Meta.resetUnfoldAxiom` (compiled: `l_Lean_Meta_resetUnfoldAxiom`)
+pub fn reset_unfold_axiom(
+    m: crate::monad::MetaM<'_>,
+) -> Result<crate::Unit, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_resetUnfoldAxiom"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::Unit, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.instInhabitedMetaM` (compiled: `l_Lean_Meta_instInhabitedMetaM`)
+pub fn inst_inhabited_meta_m() -> crate::init::prelude::Inhabited<crate::Obj> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instInhabitedMetaM"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Obj::boxed(0).into_raw()) };
+    unsafe { <crate::init::prelude::Inhabited<crate::Obj> as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.forallTelescopeReducingAuxAux.process` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_forallTelescopeReducingAuxAux_process`)
+pub fn forall_telescope_reducing_aux_aux_process<T0: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+    reducing1: bool,
+    max_f_vars_2: crate::Option<crate::Nat>,
+    k3: crate::Closure,
+    cleanup_annotations4: bool,
+    whnf_type_if_reducing5: bool,
+    lctx6: crate::lean::local_context::LocalContext,
+    fvars7: crate::Array<crate::lean::expr::Expr>,
+    j8: crate::Nat,
+    r_type9: crate::lean::expr::Expr,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_forallTelescopeReducingAuxAux_process"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: u8,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: u8,
+            x5: u8,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+            x8: *mut crate::lean_object,
+            x9: *mut crate::lean_object,
+            x10: *mut crate::lean_object,
+            x11: *mut crate::lean_object,
+            x12: *mut crate::lean_object,
+            x13: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            reducing1 as u8,
+            crate::Handle::into_raw(max_f_vars_2),
+            crate::Handle::into_raw(k3),
+            cleanup_annotations4 as u8,
+            whnf_type_if_reducing5 as u8,
+            crate::Handle::into_raw(lctx6),
+            crate::Handle::into_raw(fvars7),
+            crate::Handle::into_raw(j8),
+            crate::Handle::into_raw(r_type9),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.isClassQuick?` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_isClassQuick_x3f`)
+pub fn is_class_quick_q(
+    m: crate::monad::MetaM<'_>,
+    a0: crate::lean::expr::Expr,
+) -> Result<
+    crate::lean::data::l_option::LOption<crate::init::prelude::Name>,
+    crate::lean::exception::Exception,
+> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_isClassQuick_x3f"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(a0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::lean::data::l_option::LOption<crate::init::prelude::Name>,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `Lean.Meta.map1MetaM` (compiled: `l_Lean_Meta_map1MetaM`)
+pub fn map1_meta_m<T0: crate::Handle>(
+    inst2: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst3: crate::init::prelude::Monad<T0>,
+    f4: crate::Closure,
+    k6: crate::Closure,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_map1MetaM"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(inst3),
+            crate::Handle::into_raw(f4),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(k6),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.Context.config` (compiled: `l_Lean_Meta_Context_config`)
+pub fn config(c0: &crate::lean::meta::basic::Context) -> crate::lean::meta::basic::Config {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_Context_config"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(c0)) };
+    unsafe { <crate::lean::meta::basic::Config as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.forallMetaBoundedTelescope` (compiled: `l_Lean_Meta_forallMetaBoundedTelescope`)
+pub fn forall_meta_bounded_telescope(
+    m: crate::monad::MetaM<'_>,
+    e0: crate::lean::expr::Expr,
+    max_m_vars1: crate::Nat,
+    kind2: crate::lean::metavar_context::MetavarKind,
+) -> Result<
+    crate::Prod<
+        crate::Array<crate::lean::expr::Expr>,
+        crate::Prod<
+            crate::Array<crate::Boxed<crate::lean::expr::BinderInfo>>,
+            crate::lean::expr::Expr,
+        >,
+    >,
+    crate::lean::exception::Exception,
+> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_forallMetaBoundedTelescope"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: u8,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::into_raw(max_m_vars1),
+            kind2 as u8,
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::Prod<
+                crate::Array<crate::lean::expr::Expr>,
+                crate::Prod<
+                    crate::Array<crate::Boxed<crate::lean::expr::BinderInfo>>,
+                    crate::lean::expr::Expr,
+                >,
+            >,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `Lean.Meta.mkLevelErrorMessage` (compiled: `l_Lean_Meta_mkLevelErrorMessage`)
+pub fn mk_level_error_message(
+    m: crate::monad::MetaM<'_>,
+    entry0: crate::lean::meta::basic::PostponedEntry,
+) -> Result<crate::lean::message::MessageData, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_mkLevelErrorMessage"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(entry0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<crate::lean::message::MessageData, crate::lean::exception::Exception>(r)
+    }
+}
+
+/// `Lean.MVarId.freshenLCtxUserNamesSinceIdx` (compiled: `l_Lean_MVarId_freshenLCtxUserNamesSinceIdx`)
+pub fn freshen_l_ctx_user_names_since_idx<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    inst2: crate::lean::metavar_context::MonadMCtx<T0>,
+    inst3: crate::init::prelude::MonadLiftT<crate::Obj, T0>,
+    mvar_id4: crate::lean::expr::MVarId,
+    idx5: crate::Nat,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MVarId_freshenLCtxUserNamesSinceIdx"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(inst3),
+            crate::Handle::into_raw(mvar_id4),
+            crate::Handle::into_raw(idx5),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.mkFreshExprMVarAtCore` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_mkFreshExprMVarAtCore`)
+pub fn mk_fresh_expr_m_var_at_core(
+    m: crate::monad::MetaM<'_>,
+    mvar_id0: crate::lean::expr::MVarId,
+    lctx1: crate::lean::local_context::LocalContext,
+    local_insts2: crate::Array<crate::lean::metavar_context::LocalInstance>,
+    r_type3: crate::lean::expr::Expr,
+    kind4: crate::lean::metavar_context::MetavarKind,
+    user_name5: crate::init::prelude::Name,
+    num_scope_args6: crate::Nat,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_mkFreshExprMVarAtCore"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: u8,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+            x8: *mut crate::lean_object,
+            x9: *mut crate::lean_object,
+            x10: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(mvar_id0),
+            crate::Handle::into_raw(lctx1),
+            crate::Handle::into_raw(local_insts2),
+            crate::Handle::into_raw(r_type3),
+            kind4 as u8,
+            crate::Handle::into_raw(user_name5),
+            crate::Handle::into_raw(num_scope_args6),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.withLocalDecl` (compiled: `l_Lean_Meta_withLocalDecl`)
+pub fn with_local_decl<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    name4: crate::init::prelude::Name,
+    bi5: crate::lean::expr::BinderInfo,
+    r_type6: crate::lean::expr::Expr,
+    k7: crate::Closure,
+    kind8: crate::lean::local_context::LocalDeclKind,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withLocalDecl"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: u8,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+            x8: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(name4),
+            bi5 as u8,
+            crate::Handle::into_raw(r_type6),
+            crate::Handle::into_raw(k7),
+            kind8 as u8,
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.resetDefEqPermCaches` (compiled: `l_Lean_Meta_resetDefEqPermCaches`)
+pub fn reset_def_eq_perm_caches(
+    m: crate::monad::MetaM<'_>,
+) -> Result<crate::Unit, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_resetDefEqPermCaches"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::Unit, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.instInhabitedCache` (compiled: `l_Lean_Meta_instInhabitedCache`)
+pub fn inst_inhabited_cache() -> crate::init::prelude::Inhabited<crate::lean::meta::basic::Cache> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instInhabitedCache"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::prelude::Inhabited<crate::lean::meta::basic::Cache> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.instantiateLambdaAux` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_instantiateLambdaAux`)
+pub fn instantiate_lambda_aux(
+    m: crate::monad::MetaM<'_>,
+    ps0: &crate::Array<crate::lean::expr::Expr>,
+    i1: crate::Nat,
+    e2: crate::lean::expr::Expr,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_instantiateLambdaAux"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(ps0),
+            crate::Handle::into_raw(i1),
+            crate::Handle::into_raw(e2),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.maxSynthPendingDepth` (compiled: `l_Lean_Meta_maxSynthPendingDepth`)
+pub fn max_synth_pending_depth() -> crate::lean::data::options::Option<crate::Nat> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_maxSynthPendingDepth"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::lean::data::options::Option<crate::Nat> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.withNewLocalInstances` (compiled: `l_Lean_Meta_withNewLocalInstances`)
+pub fn with_new_local_instances<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    fvars4: crate::Array<crate::lean::expr::Expr>,
+    j5: crate::Nat,
+    a6: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withNewLocalInstances"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(fvars4),
+            crate::Handle::into_raw(j5),
+            crate::Handle::into_raw(a6),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.checkpointDefEq` (compiled: `l_Lean_Meta_checkpointDefEq`)
+pub fn checkpoint_def_eq(
+    m: crate::monad::MetaM<'_>,
+    x0: crate::Obj,
+    may_postpone1: bool,
+) -> Result<bool, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_checkpointDefEq"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: u8,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(x0),
+            may_postpone1 as u8,
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<_, crate::lean::exception::Exception>(r) }
+        .map(|b: crate::Boxed<bool>| b.get())
+}
+
+/// `Lean.Environment.synthCache` (compiled: `l_Lean_Environment_synthCache`)
+pub fn synth_cache(
+    env0: &crate::lean::environment::LeanEnvironment,
+) -> crate::lean::data::persistent_hash_map::PersistentHashMap<
+    crate::lean::meta::basic::SynthInstanceCacheKey,
+    crate::List<crate::lean::meta::basic::SynthInstanceCacheEntry>,
+> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Environment_synthCache"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(env0)) };
+    unsafe {
+        <crate::lean::data::persistent_hash_map::PersistentHashMap<
+            crate::lean::meta::basic::SynthInstanceCacheKey,
+            crate::List<crate::lean::meta::basic::SynthInstanceCacheEntry>,
+        > as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.Meta.instMonadEnvMetaM` (compiled: `l_Lean_Meta_instMonadEnvMetaM`)
+pub fn inst_monad_env_meta_m() -> crate::lean::environment::MonadEnv<crate::Obj> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instMonadEnvMetaM"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::lean::environment::MonadEnv<crate::Obj> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.withMCtx` (compiled: `l_Lean_Meta_withMCtx`)
+pub fn with_m_ctx<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    mctx4: crate::lean::metavar_context::MetavarContext,
+    a5: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withMCtx"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(mctx4),
+            crate::Handle::into_raw(a5),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.ParamInfo.isStrictImplicit` (compiled: `l_Lean_Meta_ParamInfo_isStrictImplicit`)
+pub fn is_strict_implicit(p0: &crate::lean::meta::basic::ParamInfo) -> bool {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_ParamInfo_isStrictImplicit"]
+        fn f(x0: *mut crate::lean_object) -> u8;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(p0)) };
+    r != 0
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.fvarsSizeLtMaxFVars` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_fvarsSizeLtMaxFVars`)
+pub fn fvars_size_lt_max_f_vars(
+    fvars0: &crate::Array<crate::lean::expr::Expr>,
+    max_f_vars_1: &crate::Option<crate::Nat>,
+) -> bool {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_fvarsSizeLtMaxFVars"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> u8;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(fvars0),
+            crate::Handle::as_raw(max_f_vars_1),
+        )
+    };
+    r != 0
+}
+
+/// `Lean.Meta.modifyDefEqPermCache` (compiled: `l_Lean_Meta_modifyDefEqPermCache`)
+pub fn modify_def_eq_perm_cache(
+    m: crate::monad::MetaM<'_>,
+    f0: crate::Closure,
+) -> Result<crate::Unit, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_modifyDefEqPermCache"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(f0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::Unit, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.ProjReductionKind.ctorIdx._impl` (compiled: `l_Lean_Meta_ProjReductionKind_ctorIdx___impl`)
+pub fn _impl(x0: crate::lean::meta::basic::ProjReductionKind) -> crate::Nat {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_ProjReductionKind_ctorIdx___impl"]
+        fn f(x0: u8) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(x0 as u8) };
+    unsafe { <crate::Nat as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.mapErrorImp` (compiled: `l_Lean_Meta_mapErrorImp`)
+pub fn map_error_imp<T0: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+    x1: crate::Obj,
+    f2: crate::Closure,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_mapErrorImp"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(x1),
+            crate::Handle::into_raw(f2),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.mkFreshLevelMVarsFor` (compiled: `l_Lean_Meta_mkFreshLevelMVarsFor`)
+pub fn mk_fresh_level_m_vars_for(
+    m: crate::monad::MetaM<'_>,
+    info0: &crate::lean::declaration::ConstantInfo,
+) -> Result<crate::List<crate::lean::level::Level>, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_mkFreshLevelMVarsFor"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(info0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<crate::List<crate::lean::level::Level>, crate::lean::exception::Exception>(
+            r,
+        )
+    }
+}
+
+/// `Lean.Meta.withLetDecl` (compiled: `l_Lean_Meta_withLetDecl`)
+pub fn with_let_decl<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    name4: crate::init::prelude::Name,
+    r_type5: crate::lean::expr::Expr,
+    val6: crate::lean::expr::Expr,
+    k7: crate::Closure,
+    nondep8: bool,
+    kind9: crate::lean::local_context::LocalDeclKind,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withLetDecl"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+            x8: u8,
+            x9: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(name4),
+            crate::Handle::into_raw(r_type5),
+            crate::Handle::into_raw(val6),
+            crate::Handle::into_raw(k7),
+            nondep8 as u8,
+            kind9 as u8,
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MVarId.getDecl` (compiled: `l_Lean_MVarId_getDecl`)
+pub fn m_var_id_get_decl(
+    m: crate::monad::MetaM<'_>,
+    mvar_id0: crate::lean::expr::MVarId,
+) -> Result<crate::lean::metavar_context::MetavarDecl, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MVarId_getDecl"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(mvar_id0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::lean::metavar_context::MetavarDecl,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.realizeConst.realizeAndReport` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_realizeConst_realizeAndReport`)
+pub fn realize_const_realize_and_report(
+    const_name0: crate::init::prelude::Name,
+    realize1: crate::Obj,
+    core_ctx2: crate::lean::core_m::Context,
+    env3: crate::lean::environment::LeanEnvironment,
+    opts4: crate::lean::data::options::Options,
+) -> crate::Prod<crate::lean::environment::LeanEnvironment, crate::Obj> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_realizeConst_realizeAndReport"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(const_name0),
+            crate::Handle::into_raw(realize1),
+            crate::Handle::into_raw(core_ctx2),
+            crate::Handle::into_raw(env3),
+            crate::Handle::into_raw(opts4),
+        )
+    };
+    unsafe {
+        <crate::Prod<crate::lean::environment::LeanEnvironment, crate::Obj> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.Meta.getFVarLocalDecl` (compiled: `l_Lean_Meta_getFVarLocalDecl`)
+pub fn get_f_var_local_decl(
+    m: crate::monad::MetaM<'_>,
+    fvar0: &crate::lean::expr::Expr,
+) -> Result<crate::lean::local_context::LocalDecl, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_getFVarLocalDecl"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(fvar0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<crate::lean::local_context::LocalDecl, crate::lean::exception::Exception>(
+            r,
+        )
+    }
+}
+
+/// `Lean.Meta.fullApproxDefEq` (compiled: `l_Lean_Meta_fullApproxDefEq`)
+pub fn full_approx_def_eq<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    a4: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_fullApproxDefEq"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(a4),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.mkFreshExprMVarWithId` (compiled: `l_Lean_Meta_mkFreshExprMVarWithId`)
+pub fn mk_fresh_expr_m_var_with_id(
+    m: crate::monad::MetaM<'_>,
+    mvar_id0: crate::lean::expr::MVarId,
+    type_1: crate::Option<crate::lean::expr::Expr>,
+    kind2: crate::lean::metavar_context::MetavarKind,
+    user_name3: crate::init::prelude::Name,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_mkFreshExprMVarWithId"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: u8,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(mvar_id0),
+            crate::Handle::into_raw(type_1),
+            kind2 as u8,
+            crate::Handle::into_raw(user_name3),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.mkFreshExprMVar` (compiled: `l_Lean_Meta_mkFreshExprMVar`)
+pub fn mk_fresh_expr_m_var(
+    m: crate::monad::MetaM<'_>,
+    type_0: crate::Option<crate::lean::expr::Expr>,
+    kind1: crate::lean::metavar_context::MetavarKind,
+    user_name2: crate::init::prelude::Name,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_mkFreshExprMVar"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: u8,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(type_0),
+            kind1 as u8,
+            crate::Handle::into_raw(user_name2),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.freshenUserNamesSinceIdx` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_freshenUserNamesSinceIdx`)
+pub fn freshen_user_names_since_idx<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    inst2: crate::init::prelude::MonadLiftT<crate::Obj, T0>,
+    lctx3: crate::lean::local_context::LocalContext,
+    idx4: crate::Nat,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_freshenUserNamesSinceIdx"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(lctx3),
+            crate::Handle::into_raw(idx4),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.instOrElseMetaM` (compiled: `l_Lean_Meta_instOrElseMetaM`)
+pub fn inst_or_else_meta_m() -> crate::init::prelude::OrElse<crate::Obj> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instOrElseMetaM"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Obj::boxed(0).into_raw()) };
+    unsafe { <crate::init::prelude::OrElse<crate::Obj> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Expr.abstractRangeM` (compiled: `l_Lean_Expr_abstractRangeM`)
+pub fn abstract_range_m(
+    m: crate::monad::MetaM<'_>,
+    e0: crate::lean::expr::Expr,
+    n1: &crate::Nat,
+    xs2: &crate::Array<crate::lean::expr::Expr>,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Expr_abstractRangeM"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::as_raw(n1),
+            crate::Handle::as_raw(xs2),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.instInhabitedConfigWithKey` (compiled: `l_Lean_Meta_instInhabitedConfigWithKey`)
+pub fn inst_inhabited_config_with_key()
+-> crate::init::prelude::Inhabited<crate::lean::meta::basic::ConfigWithKey> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instInhabitedConfigWithKey"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::prelude::Inhabited<crate::lean::meta::basic::ConfigWithKey> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.PPContext.runMetaM` (compiled: `l_Lean_PPContext_runMetaM`)
+pub fn run_meta_m<T0: crate::Handle>(
+    pp_ctx1: crate::lean::data::pp_context::PPContext,
+    x2: crate::Obj,
+) -> Result<T0, crate::init::system::io_error::Error> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_PPContext_runMetaM"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(pp_ctx1),
+            crate::Handle::into_raw(x2),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::init::system::io_error::Error>(r) }
+}
+
+/// `Lean.Meta.instInhabitedContext.default` (compiled: `l_Lean_Meta_instInhabitedContext_default`)
+pub fn inst_inhabited_context_default() -> crate::lean::meta::basic::Context {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instInhabitedContext_default"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::lean::meta::basic::Context as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.getLocalInstances` (compiled: `l_Lean_Meta_getLocalInstances`)
+pub fn get_local_instances(
+    m: crate::monad::MetaM<'_>,
+) -> Result<
+    crate::Array<crate::lean::metavar_context::LocalInstance>,
+    crate::lean::exception::Exception,
+> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_getLocalInstances"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::Array<crate::lean::metavar_context::LocalInstance>,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `Lean.Meta.instInhabitedCanUnfoldPredicateConfig.default` (compiled: `l_Lean_Meta_instInhabitedCanUnfoldPredicateConfig_default`)
+pub fn inst_inhabited_can_unfold_predicate_config_default() -> bool {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instInhabitedCanUnfoldPredicateConfig_default"]
+        fn f() -> u8;
+    }
+    let r = unsafe { f() };
+    r != 0
+}
+
+/// `Lean.Meta.ProjReductionKind.yes.elim` (compiled: `l_Lean_Meta_ProjReductionKind_yes_elim`)
+pub fn yes_elim<T0: crate::Handle>(
+    t1: crate::lean::meta::basic::ProjReductionKind,
+    yes3: &T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_ProjReductionKind_yes_elim"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: u8,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            t1 as u8,
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::as_raw(yes3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.savingCache` (compiled: `l_Lean_Meta_savingCache`)
+pub fn saving_cache<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    a4: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_savingCache"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(a4),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.withNewMCtxDepthImp` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_withNewMCtxDepthImp`)
+pub fn with_new_m_ctx_depth_imp<T0: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+    allow_level_assignments1: bool,
+    x2: crate::Obj,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_withNewMCtxDepthImp"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: u8,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            allow_level_assignments1 as u8,
+            crate::Handle::into_raw(x2),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.mapLambdaLetTelescope` (compiled: `l_Lean_Meta_mapLambdaLetTelescope`)
+pub fn map_lambda_let_telescope<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    inst3: crate::init::prelude::MonadLiftT<crate::Obj, T0>,
+    e4: crate::lean::expr::Expr,
+    k5: crate::Closure,
+    cleanup_annotations6: bool,
+    preserve_nondep_let7: bool,
+    used_let_only8: bool,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_mapLambdaLetTelescope"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: u8,
+            x7: u8,
+            x8: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(inst3),
+            crate::Handle::into_raw(e4),
+            crate::Handle::into_raw(k5),
+            cleanup_annotations6 as u8,
+            preserve_nondep_let7 as u8,
+            used_let_only8 as u8,
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.orElse` (compiled: `l_Lean_Meta_orElse`)
+pub fn or_else<T0: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+    x1: crate::Obj,
+    y2: crate::Closure,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_orElse"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(x1),
+            crate::Handle::into_raw(y2),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.isExprDefEqGuarded` (compiled: `l_Lean_Meta_isExprDefEqGuarded`)
+pub fn is_expr_def_eq_guarded(
+    m: crate::monad::MetaM<'_>,
+    a0: crate::lean::expr::Expr,
+    b1: crate::lean::expr::Expr,
+) -> Result<bool, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_isExprDefEqGuarded"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(a0),
+            crate::Handle::into_raw(b1),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<_, crate::lean::exception::Exception>(r) }
+        .map(|b: crate::Boxed<bool>| b.get())
+}
+
+/// `Lean.Meta.withoutModifyingMCtx` (compiled: `l_Lean_Meta_withoutModifyingMCtx`)
+pub fn without_modifying_m_ctx<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    a4: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withoutModifyingMCtx"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(a4),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.modifyCache` (compiled: `l_Lean_Meta_modifyCache`)
+pub fn modify_cache(
+    m: crate::monad::MetaM<'_>,
+    f0: crate::Closure,
+) -> Result<crate::Unit, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_modifyCache"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(f0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::Unit, crate::lean::exception::Exception>(r) }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.MetavarContext.setSynthNormMemo.unsafe_1` (compiled: `l___private_Lean_Meta_Basic_0__Lean_MetavarContext_setSynthNormMemo_unsafe__1`)
+pub fn set_synth_norm_memo_unsafe_1(
+    memo0: &crate::lean::meta::basic::SynthNormClosureMemo,
+) -> crate::init::core::NonScalar {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_MetavarContext_setSynthNormMemo_unsafe__1"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(memo0)) };
+    unsafe { <crate::init::core::NonScalar as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.letTelescope` (compiled: `l_Lean_Meta_letTelescope`)
+pub fn let_telescope<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    e4: crate::lean::expr::Expr,
+    k5: crate::Closure,
+    cleanup_annotations6: bool,
+    preserve_nondep_let7: bool,
+    nondep_let_only8: bool,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_letTelescope"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: u8,
+            x7: u8,
+            x8: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(e4),
+            crate::Handle::into_raw(k5),
+            cleanup_annotations6 as u8,
+            preserve_nondep_let7 as u8,
+            nondep_let_only8 as u8,
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MVarId.setType` (compiled: `l_Lean_MVarId_setType`)
+pub fn set_type(
+    m: crate::monad::MetaM<'_>,
+    mvar_id0: crate::lean::expr::MVarId,
+    r_type1: crate::lean::expr::Expr,
+) -> Result<crate::Unit, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MVarId_setType"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(mvar_id0),
+            crate::Handle::into_raw(r_type1),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::Unit, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.FVarId.getUserName` (compiled: `l_Lean_FVarId_getUserName`)
+pub fn get_user_name(
+    m: crate::monad::MetaM<'_>,
+    fvar_id0: crate::lean::expr::FVarId,
+) -> Result<crate::init::prelude::Name, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_FVarId_getUserName"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(fvar_id0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::init::prelude::Name, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.mkForallFVars` (compiled: `l_Lean_Meta_mkForallFVars`)
+pub fn mk_forall_f_vars(
+    m: crate::monad::MetaM<'_>,
+    xs0: &crate::Array<crate::lean::expr::Expr>,
+    e1: crate::lean::expr::Expr,
+    used_only2: bool,
+    used_let_only3: bool,
+    generalize_nondep_let4: bool,
+    binder_info_for_m_vars5: crate::lean::expr::BinderInfo,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_mkForallFVars"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: u8,
+            x3: u8,
+            x4: u8,
+            x5: u8,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+            x8: *mut crate::lean_object,
+            x9: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(xs0),
+            crate::Handle::into_raw(e1),
+            used_only2 as u8,
+            used_let_only3 as u8,
+            generalize_nondep_let4 as u8,
+            binder_info_for_m_vars5 as u8,
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.MetaM.run` (compiled: `l_Lean_Meta_MetaM_run`)
+pub fn run<T0: crate::Handle>(
+    m: crate::monad::CoreM<'_>,
+    x1: crate::Obj,
+    ctx2: crate::lean::meta::basic::Context,
+    s3: crate::lean::meta::basic::State,
+) -> Result<crate::Prod<T0, crate::lean::meta::basic::State>, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_MetaM_run"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(x1),
+            crate::Handle::into_raw(ctx2),
+            crate::Handle::into_raw(s3),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::Prod<T0, crate::lean::meta::basic::State>,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `Lean.Meta.ProjReductionKind.toUInt64` (compiled: `l_Lean_Meta_ProjReductionKind_toUInt64`)
+pub fn proj_reduction_kind_to_u_int64(a0: crate::lean::meta::basic::ProjReductionKind) -> u64 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_ProjReductionKind_toUInt64"]
+        fn f(x0: u8) -> u64;
+    }
+    let r = unsafe { f(a0 as u8) };
+    r
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.orelseMergeErrorsImp` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_orelseMergeErrorsImp`)
+pub fn orelse_merge_errors_imp<T0: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+    x1: crate::Obj,
+    y2: crate::Obj,
+    merge_ref3: crate::Closure,
+    merge_msg4: crate::Closure,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_orelseMergeErrorsImp"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+            x8: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(x1),
+            crate::Handle::into_raw(y2),
+            crate::Handle::into_raw(merge_ref3),
+            crate::Handle::into_raw(merge_msg4),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.instBEqAbstractMVarsResult.beq` (compiled: `l_Lean_Meta_instBEqAbstractMVarsResult_beq`)
+pub fn inst_b_eq_abstract_m_vars_result_beq(
+    x0: &crate::lean::meta::basic::AbstractMVarsResult,
+    x1: &crate::lean::meta::basic::AbstractMVarsResult,
+) -> bool {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instBEqAbstractMVarsResult_beq"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> u8;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(x0), crate::Handle::as_raw(x1)) };
+    r != 0
+}
+
+/// `Lean.Meta.withNewLocalInstance` (compiled: `l_Lean_Meta_withNewLocalInstance`)
+pub fn with_new_local_instance<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    class_name4: crate::init::prelude::Name,
+    fvar5: crate::lean::expr::Expr,
+    a6: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withNewLocalInstance"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(class_name4),
+            crate::Handle::into_raw(fvar5),
+            crate::Handle::into_raw(a6),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.instReprCanUnfoldPredicateConfig.repr` (compiled: `l_Lean_Meta_instReprCanUnfoldPredicateConfig_repr`)
+pub fn inst_repr_can_unfold_predicate_config_repr(
+    x0: bool,
+    prec1: &crate::Nat,
+) -> crate::init::data::format::basic::Format {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instReprCanUnfoldPredicateConfig_repr"]
+        fn f(x0: u8, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(x0 as u8, crate::Handle::as_raw(prec1)) };
+    unsafe { <crate::init::data::format::basic::Format as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.withCanUnfoldPred` (compiled: `l_Lean_Meta_withCanUnfoldPred`)
+pub fn with_can_unfold_pred<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    p4: crate::Closure,
+    a5: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withCanUnfoldPred"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(p4),
+            crate::Handle::into_raw(a5),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.forallMetaTelescopeReducing` (compiled: `l_Lean_Meta_forallMetaTelescopeReducing`)
+pub fn forall_meta_telescope_reducing(
+    m: crate::monad::MetaM<'_>,
+    e0: crate::lean::expr::Expr,
+    max_m_vars_1: crate::Option<crate::Nat>,
+    kind2: crate::lean::metavar_context::MetavarKind,
+) -> Result<
+    crate::Prod<
+        crate::Array<crate::lean::expr::Expr>,
+        crate::Prod<
+            crate::Array<crate::Boxed<crate::lean::expr::BinderInfo>>,
+            crate::lean::expr::Expr,
+        >,
+    >,
+    crate::lean::exception::Exception,
+> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_forallMetaTelescopeReducing"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: u8,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::into_raw(max_m_vars_1),
+            kind2 as u8,
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::Prod<
+                crate::Array<crate::lean::expr::Expr>,
+                crate::Prod<
+                    crate::Array<crate::Boxed<crate::lean::expr::BinderInfo>>,
+                    crate::lean::expr::Expr,
+                >,
+            >,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `Lean.Meta.instInhabitedProjReductionKind.default` (compiled: `l_Lean_Meta_instInhabitedProjReductionKind_default`)
+pub fn inst_inhabited_proj_reduction_kind_default() -> crate::lean::meta::basic::ProjReductionKind {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instInhabitedProjReductionKind_default"]
+        fn f() -> u8;
+    }
+    let r = unsafe { f() };
+    crate::lean::meta::basic::ProjReductionKind::from_repr(r)
+}
+
+/// `Lean.Meta.instBEqDefEqCacheKey.beq` (compiled: `l_Lean_Meta_instBEqDefEqCacheKey_beq`)
+pub fn inst_b_eq_def_eq_cache_key_beq(
+    x0: &crate::lean::meta::basic::DefEqCacheKey,
+    x1: &crate::lean::meta::basic::DefEqCacheKey,
+) -> bool {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instBEqDefEqCacheKey_beq"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> u8;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(x0), crate::Handle::as_raw(x1)) };
+    r != 0
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.withNewBinderInfosImp` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_withNewBinderInfosImp`)
+pub fn with_new_binder_infos_imp<T0: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+    bs1: &crate::Array<
+        crate::Prod<crate::lean::expr::FVarId, crate::Boxed<crate::lean::expr::BinderInfo>>,
+    >,
+    k2: crate::Obj,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_withNewBinderInfosImp"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::as_raw(bs1),
+            crate::Handle::into_raw(k2),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.withCanUnfoldAtMatcherPred` (compiled: `l_Lean_Meta_withCanUnfoldAtMatcherPred`)
+pub fn meta_with_can_unfold_at_matcher_pred<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    a4: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withCanUnfoldAtMatcherPred"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(a4),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Environment.setSynthCache` (compiled: `l_Lean_Environment_setSynthCache`)
+pub fn set_synth_cache(
+    env0: crate::lean::environment::LeanEnvironment,
+    c1: crate::lean::data::persistent_hash_map::PersistentHashMap<
+        crate::lean::meta::basic::SynthInstanceCacheKey,
+        crate::List<crate::lean::meta::basic::SynthInstanceCacheEntry>,
+    >,
+) -> crate::lean::environment::LeanEnvironment {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Environment_setSynthCache"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(env0), crate::Handle::into_raw(c1)) };
+    unsafe { <crate::lean::environment::LeanEnvironment as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.mkExprConfigCacheKey` (compiled: `l_Lean_Meta_mkExprConfigCacheKey`)
+pub fn mk_expr_config_cache_key(
+    m: crate::monad::MetaM<'_>,
+    expr0: crate::lean::expr::Expr,
+) -> Result<crate::lean::meta::basic::ExprConfigCacheKey, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_mkExprConfigCacheKey"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(expr0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::lean::meta::basic::ExprConfigCacheKey,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `Lean.Meta.elimMVarDeps` (compiled: `l_Lean_Meta_elimMVarDeps`)
+pub fn elim_m_var_deps(
+    m: crate::monad::MetaM<'_>,
+    xs0: &crate::Array<crate::lean::expr::Expr>,
+    e1: crate::lean::expr::Expr,
+    preserve_order2: bool,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_elimMVarDeps"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: u8,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(xs0),
+            crate::Handle::into_raw(e1),
+            preserve_order2 as u8,
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.setAllDiagRanges` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_setAllDiagRanges`)
+pub fn set_all_diag_ranges(
+    snap0: crate::lean::language::basic::SnapshotTree,
+    pos1: crate::lean::data::position::Position,
+    end_pos2: crate::lean::data::position::Position,
+) -> crate::lean::language::basic::SnapshotTree {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_setAllDiagRanges"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(snap0),
+            crate::Handle::into_raw(pos1),
+            crate::Handle::into_raw(end_pos2),
+        )
+    };
+    unsafe { <crate::lean::language::basic::SnapshotTree as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.instantiateMVarsIfMVarApp` (compiled: `l_Lean_Meta_instantiateMVarsIfMVarApp`)
+pub fn instantiate_m_vars_if_m_var_app(
+    m: crate::monad::MetaM<'_>,
+    e0: crate::lean::expr::Expr,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instantiateMVarsIfMVarApp"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.instantiateForallWithParamInfos` (compiled: `l_Lean_Meta_instantiateForallWithParamInfos`)
+pub fn instantiate_forall_with_param_infos(
+    m: crate::monad::MetaM<'_>,
+    e0: crate::lean::expr::Expr,
+    args1: &crate::Array<crate::lean::expr::Expr>,
+    cleanup_annotations2: bool,
+) -> Result<
+    crate::Prod<crate::Array<crate::lean::meta::basic::ExprParamInfo>, crate::lean::expr::Expr>,
+    crate::lean::exception::Exception,
+> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instantiateForallWithParamInfos"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: u8,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::as_raw(args1),
+            cleanup_annotations2 as u8,
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::Prod<
+                crate::Array<crate::lean::meta::basic::ExprParamInfo>,
+                crate::lean::expr::Expr,
+            >,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `Lean.Meta.modifyDefEqTransientCache` (compiled: `l_Lean_Meta_modifyDefEqTransientCache`)
+pub fn modify_def_eq_transient_cache(
+    m: crate::monad::MetaM<'_>,
+    f0: crate::Closure,
+) -> Result<crate::Unit, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_modifyDefEqTransientCache"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(f0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::Unit, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.instInhabitedDiagnostics.default` (compiled: `l_Lean_Meta_instInhabitedDiagnostics_default`)
+pub fn inst_inhabited_diagnostics_default() -> crate::lean::meta::basic::Diagnostics {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instInhabitedDiagnostics_default"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::lean::meta::basic::Diagnostics as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.instReprConfig_2.repr` (compiled: `l_Lean_Meta_instReprConfig__2_repr`)
+pub fn inst_repr_config_2_repr(
+    x0: &crate::lean::meta::basic::Config,
+    prec1: &crate::Nat,
+) -> crate::init::data::format::basic::Format {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instReprConfig__2_repr"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(x0), crate::Handle::as_raw(prec1)) };
+    unsafe { <crate::init::data::format::basic::Format as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.instAlternativeMetaM` (compiled: `l_Lean_Meta_instAlternativeMetaM`)
+pub fn inst_alternative_meta_m() -> crate::init::control::basic::Alternative<crate::Obj> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instAlternativeMetaM"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::init::control::basic::Alternative<crate::Obj> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.withLocalInstancesImp` (compiled: `l_Lean_Meta_withLocalInstancesImp`)
+pub fn with_local_instances_imp<T0: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+    decls1: &crate::List<crate::lean::local_context::LocalDecl>,
+    k2: crate::Obj,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withLocalInstancesImp"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::as_raw(decls1),
+            crate::Handle::into_raw(k2),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.isClass?` (compiled: `l_Lean_Meta_isClass_x3f`)
+pub fn is_class_q(
+    m: crate::monad::MetaM<'_>,
+    r_type0: crate::lean::expr::Expr,
+) -> Result<crate::Option<crate::init::prelude::Name>, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_isClass_x3f"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(r_type0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::Option<crate::init::prelude::Name>,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `Lean.Meta.forallBoundedTelescope` (compiled: `l_Lean_Meta_forallBoundedTelescope`)
+pub fn forall_bounded_telescope<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    r_type4: crate::lean::expr::Expr,
+    max_f_vars_5: crate::Option<crate::Nat>,
+    k6: crate::Closure,
+    cleanup_annotations7: bool,
+    whnf_type8: bool,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_forallBoundedTelescope"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: u8,
+            x8: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(r_type4),
+            crate::Handle::into_raw(max_f_vars_5),
+            crate::Handle::into_raw(k6),
+            cleanup_annotations7 as u8,
+            whnf_type8 as u8,
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.instInhabitedParamInfo` (compiled: `l_Lean_Meta_instInhabitedParamInfo`)
+pub fn inst_inhabited_param_info()
+-> crate::init::prelude::Inhabited<crate::lean::meta::basic::ParamInfo> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instInhabitedParamInfo"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::prelude::Inhabited<crate::lean::meta::basic::ParamInfo> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.Meta.instReprConfig_2` (compiled: `l_Lean_Meta_instReprConfig__2`)
+pub fn inst_repr_config_2() -> crate::init::data::repr::Repr<crate::lean::meta::basic::Config> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instReprConfig__2"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::data::repr::Repr<crate::lean::meta::basic::Config> as crate::Handle>::from_raw(
+            r,
+        )
+    }
+}
+
+/// `Lean.Meta.withExistingLocalDecls` (compiled: `l_Lean_Meta_withExistingLocalDecls`)
+pub fn with_existing_local_decls<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    decls4: crate::List<crate::lean::local_context::LocalDecl>,
+    a5: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withExistingLocalDecls"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(decls4),
+            crate::Handle::into_raw(a5),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.withNewMCtxDepth` (compiled: `l_Lean_Meta_withNewMCtxDepth`)
+pub fn with_new_m_ctx_depth<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    k4: T0,
+    allow_level_assignments5: bool,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withNewMCtxDepth"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(k4),
+            allow_level_assignments5 as u8,
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.forallTelescopeReducingAux` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_forallTelescopeReducingAux`)
+pub fn forall_telescope_reducing_aux<T0: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+    r_type1: crate::lean::expr::Expr,
+    max_f_vars_2: crate::Option<crate::Nat>,
+    k3: crate::Closure,
+    cleanup_annotations4: bool,
+    whnf_type5: bool,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_forallTelescopeReducingAux"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: u8,
+            x5: u8,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+            x8: *mut crate::lean_object,
+            x9: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(r_type1),
+            crate::Handle::into_raw(max_f_vars_2),
+            crate::Handle::into_raw(k3),
+            cleanup_annotations4 as u8,
+            whnf_type5 as u8,
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.instInhabitedContext` (compiled: `l_Lean_Meta_instInhabitedContext`)
+pub fn inst_inhabited_context() -> crate::init::prelude::Inhabited<crate::lean::meta::basic::Context>
+{
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instInhabitedContext"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::prelude::Inhabited<crate::lean::meta::basic::Context> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.Meta.modifyPostponed` (compiled: `l_Lean_Meta_modifyPostponed`)
+pub fn modify_postponed(
+    m: crate::monad::MetaM<'_>,
+    f0: crate::Closure,
+) -> Result<crate::Unit, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_modifyPostponed"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(f0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::Unit, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.ProjReductionKind.yesWithDelta.elim` (compiled: `l_Lean_Meta_ProjReductionKind_yesWithDelta_elim`)
+pub fn yes_with_delta_elim<T0: crate::Handle>(
+    t1: crate::lean::meta::basic::ProjReductionKind,
+    yes_with_delta3: &T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_ProjReductionKind_yesWithDelta_elim"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: u8,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            t1 as u8,
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::as_raw(yes_with_delta3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.withInstImplicitAsImplicit` (compiled: `l_Lean_Meta_withInstImplicitAsImplicit`)
+pub fn with_inst_implicit_as_implicit<T0: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+    xs1: &crate::Array<crate::lean::expr::Expr>,
+    k2: crate::Obj,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withInstImplicitAsImplicit"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::as_raw(xs1),
+            crate::Handle::into_raw(k2),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.instInhabitedPostponedEntry.default` (compiled: `l_Lean_Meta_instInhabitedPostponedEntry_default`)
+pub fn inst_inhabited_postponed_entry_default() -> crate::lean::meta::basic::PostponedEntry {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instInhabitedPostponedEntry_default"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::lean::meta::basic::PostponedEntry as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.withImplicitBinderInfos` (compiled: `l_Lean_Meta_withImplicitBinderInfos`)
+pub fn with_implicit_binder_infos<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    bs4: crate::Array<crate::lean::expr::Expr>,
+    k5: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withImplicitBinderInfos"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(bs4),
+            crate::Handle::into_raw(k5),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.FVarId.hasForwardDeps` (compiled: `l_Lean_FVarId_hasForwardDeps`)
+pub fn has_forward_deps(
+    m: crate::monad::MetaM<'_>,
+    fvar_id0: crate::lean::expr::FVarId,
+) -> Result<bool, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_FVarId_hasForwardDeps"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(fvar_id0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<_, crate::lean::exception::Exception>(r) }
+        .map(|b: crate::Boxed<bool>| b.get())
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.forallMetaTelescopeReducingAux.process` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_forallMetaTelescopeReducingAux_process`)
+pub fn forall_meta_telescope_reducing_aux_process(
+    m: crate::monad::MetaM<'_>,
+    reducing0: bool,
+    max_m_vars_1: crate::Option<crate::Nat>,
+    kind2: crate::lean::metavar_context::MetavarKind,
+    mvars3: crate::Array<crate::lean::expr::Expr>,
+    bis4: crate::Array<crate::Boxed<crate::lean::expr::BinderInfo>>,
+    j5: crate::Nat,
+    r_type6: crate::lean::expr::Expr,
+) -> Result<
+    crate::Prod<
+        crate::Array<crate::lean::expr::Expr>,
+        crate::Prod<
+            crate::Array<crate::Boxed<crate::lean::expr::BinderInfo>>,
+            crate::lean::expr::Expr,
+        >,
+    >,
+    crate::lean::exception::Exception,
+> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_forallMetaTelescopeReducingAux_process"]
+        fn f(
+            x0: u8,
+            x1: *mut crate::lean_object,
+            x2: u8,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+            x8: *mut crate::lean_object,
+            x9: *mut crate::lean_object,
+            x10: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            reducing0 as u8,
+            crate::Handle::into_raw(max_m_vars_1),
+            kind2 as u8,
+            crate::Handle::into_raw(mvars3),
+            crate::Handle::into_raw(bis4),
+            crate::Handle::into_raw(j5),
+            crate::Handle::into_raw(r_type6),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::Prod<
+                crate::Array<crate::lean::expr::Expr>,
+                crate::Prod<
+                    crate::Array<crate::Boxed<crate::lean::expr::BinderInfo>>,
+                    crate::lean::expr::Expr,
+                >,
+            >,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.mkLevelErrorMessageCore` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_mkLevelErrorMessageCore`)
+pub fn mk_level_error_message_core(
+    m: crate::monad::MetaM<'_>,
+    header0: crate::Str,
+    entry1: crate::lean::meta::basic::PostponedEntry,
+) -> Result<crate::lean::message::MessageData, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_mkLevelErrorMessageCore"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(header0),
+            crate::Handle::into_raw(entry1),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<crate::lean::message::MessageData, crate::lean::exception::Exception>(r)
+    }
+}
+
+/// `Lean.Meta.instantiateMVarsProfiling` (compiled: `l_Lean_Meta_instantiateMVarsProfiling`)
+pub fn instantiate_m_vars_profiling(
+    m: crate::monad::MetaM<'_>,
+    e0: crate::lean::expr::Expr,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instantiateMVarsProfiling"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.instHashableInfoCacheKey` (compiled: `l_Lean_Meta_instHashableInfoCacheKey`)
+pub fn inst_hashable_info_cache_key()
+-> crate::init::prelude::Hashable<crate::lean::meta::basic::InfoCacheKey> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instHashableInfoCacheKey"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::prelude::Hashable<crate::lean::meta::basic::InfoCacheKey> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.Meta.MetaM.toIO` (compiled: `l_Lean_Meta_MetaM_toIO`)
+pub fn to_io<T0: crate::Handle>(
+    x1: crate::Obj,
+    ctx_core2: crate::lean::core_m::Context,
+    s_core3: crate::lean::core_m::State,
+    ctx4: crate::lean::meta::basic::Context,
+    s5: crate::lean::meta::basic::State,
+) -> Result<
+    crate::Prod<T0, crate::Prod<crate::lean::core_m::State, crate::lean::meta::basic::State>>,
+    crate::init::system::io_error::Error,
+> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_MetaM_toIO"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(x1),
+            crate::Handle::into_raw(ctx_core2),
+            crate::Handle::into_raw(s_core3),
+            crate::Handle::into_raw(ctx4),
+            crate::Handle::into_raw(s5),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::Prod<
+                T0,
+                crate::Prod<crate::lean::core_m::State, crate::lean::meta::basic::State>,
+            >,
+            crate::init::system::io_error::Error,
+        >(r)
+    }
+}
+
+/// `Lean.Meta.recordInstance` (compiled: `l_Lean_Meta_recordInstance`)
+pub fn record_instance(
+    m: crate::monad::MetaM<'_>,
+    decl_name0: crate::init::prelude::Name,
+) -> Result<crate::Unit, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_recordInstance"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(decl_name0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::Unit, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.setInlineAttribute` (compiled: `l_Lean_Meta_setInlineAttribute`)
+pub fn set_inline_attribute(
+    m: crate::monad::MetaM<'_>,
+    decl_name0: crate::init::prelude::Name,
+    kind1: crate::lean::compiler::inline_attrs::InlineAttributeKind,
+) -> Result<crate::Unit, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_setInlineAttribute"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: u8,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(decl_name0),
+            kind1 as u8,
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::Unit, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.sortFVarIds` (compiled: `l_Lean_Meta_sortFVarIds`)
+pub fn sort_f_var_ids(
+    m: crate::monad::MetaM<'_>,
+    fvar_ids0: crate::Array<crate::lean::expr::FVarId>,
+) -> Result<crate::Array<crate::lean::expr::FVarId>, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_sortFVarIds"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(fvar_ids0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::Array<crate::lean::expr::FVarId>,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `Lean.Meta.useEtaStruct` (compiled: `l_Lean_Meta_useEtaStruct`)
+pub fn use_eta_struct(
+    m: crate::monad::MetaM<'_>,
+    induct_name0: &crate::init::prelude::Name,
+) -> Result<bool, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_useEtaStruct"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(induct_name0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<_, crate::lean::exception::Exception>(r) }
+        .map(|b: crate::Boxed<bool>| b.get())
+}
+
+/// `Lean.Meta.instReprProjReductionKind.repr` (compiled: `l_Lean_Meta_instReprProjReductionKind_repr`)
+pub fn inst_repr_proj_reduction_kind_repr(
+    x0: crate::lean::meta::basic::ProjReductionKind,
+    prec1: &crate::Nat,
+) -> crate::init::data::format::basic::Format {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instReprProjReductionKind_repr"]
+        fn f(x0: u8, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(x0 as u8, crate::Handle::as_raw(prec1)) };
+    unsafe { <crate::init::data::format::basic::Format as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.mkFreshTypeMVar` (compiled: `l_Lean_Meta_mkFreshTypeMVar`)
+pub fn mk_fresh_type_m_var(
+    m: crate::monad::MetaM<'_>,
+    kind0: crate::lean::metavar_context::MetavarKind,
+    user_name1: crate::init::prelude::Name,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_mkFreshTypeMVar"]
+        fn f(
+            x0: u8,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            kind0 as u8,
+            crate::Handle::into_raw(user_name1),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.getTheoremInfo` (compiled: `l_Lean_Meta_getTheoremInfo`)
+pub fn get_theorem_info(
+    m: crate::monad::MetaM<'_>,
+    info0: crate::lean::declaration::ConstantInfo,
+) -> Result<crate::Option<crate::lean::declaration::ConstantInfo>, crate::lean::exception::Exception>
+{
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_getTheoremInfo"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(info0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::Option<crate::lean::declaration::ConstantInfo>,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `Lean.MessageData.ofLazyM` (compiled: `l_Lean_MessageData_ofLazyM`)
+pub fn of_lazy_m(
+    f0: crate::Obj,
+    es1: crate::Array<crate::lean::expr::Expr>,
+) -> crate::lean::message::MessageData {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MessageData_ofLazyM"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(f0), crate::Handle::into_raw(es1)) };
+    unsafe { <crate::lean::message::MessageData as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.MetaM.run'` (compiled: `l_Lean_Meta_MetaM_run_x27`)
+pub fn run_prime<T0: crate::Handle>(
+    m: crate::monad::CoreM<'_>,
+    x1: crate::Obj,
+    ctx2: crate::lean::meta::basic::Context,
+    s3: crate::lean::meta::basic::State,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_MetaM_run_x27"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(x1),
+            crate::Handle::into_raw(ctx2),
+            crate::Handle::into_raw(s3),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.map2MetaM` (compiled: `l_Lean_Meta_map2MetaM`)
+pub fn map2_meta_m<T0: crate::Handle>(
+    inst3: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst4: crate::init::prelude::Monad<T0>,
+    f5: crate::Closure,
+    k7: crate::Closure,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_map2MetaM"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst3),
+            crate::Handle::into_raw(inst4),
+            crate::Handle::into_raw(f5),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(k7),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.withInTypeClassResolution` (compiled: `l_Lean_Meta_withInTypeClassResolution`)
+pub fn with_in_type_class_resolution<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    a4: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withInTypeClassResolution"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(a4),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.isInductivePredicate?` (compiled: `l_Lean_Meta_isInductivePredicate_x3f`)
+pub fn is_inductive_predicate_q(
+    m: crate::monad::MetaM<'_>,
+    decl_name0: crate::init::prelude::Name,
+) -> Result<crate::Option<crate::lean::declaration::InductiveVal>, crate::lean::exception::Exception>
+{
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_isInductivePredicate_x3f"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(decl_name0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::Option<crate::lean::declaration::InductiveVal>,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `Lean.Meta.getPostponed` (compiled: `l_Lean_Meta_getPostponed`)
+pub fn get_postponed(
+    m: crate::monad::MetaM<'_>,
+) -> Result<
+    crate::lean::data::persistent_array::PersistentArray<crate::lean::meta::basic::PostponedEntry>,
+    crate::lean::exception::Exception,
+> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_getPostponed"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::lean::data::persistent_array::PersistentArray<
+                crate::lean::meta::basic::PostponedEntry,
+            >,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `Lean.Meta.forallTelescopeReducing` (compiled: `l_Lean_Meta_forallTelescopeReducing`)
+pub fn forall_telescope_reducing<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    r_type4: crate::lean::expr::Expr,
+    k5: crate::Closure,
+    cleanup_annotations6: bool,
+    whnf_type7: bool,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_forallTelescopeReducing"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: u8,
+            x7: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(r_type4),
+            crate::Handle::into_raw(k5),
+            cleanup_annotations6 as u8,
+            whnf_type7 as u8,
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.isClassImp?` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_isClassImp_x3f`)
+pub fn is_class_imp_q(
+    m: crate::monad::MetaM<'_>,
+    r_type0: crate::lean::expr::Expr,
+) -> Result<crate::Option<crate::init::prelude::Name>, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_isClassImp_x3f"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(r_type0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::Option<crate::init::prelude::Name>,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `Lean.Meta.isDefEqI` (compiled: `l_Lean_Meta_isDefEqI`)
+pub fn is_def_eq_i(
+    m: crate::monad::MetaM<'_>,
+    t0: crate::lean::expr::Expr,
+    s1: crate::lean::expr::Expr,
+) -> Result<bool, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_isDefEqI"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(t0),
+            crate::Handle::into_raw(s1),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<_, crate::lean::exception::Exception>(r) }
+        .map(|b: crate::Boxed<bool>| b.get())
+}
+
+/// `Lean.Meta.inferType` (compiled: `lean_infer_type`)
+pub fn infer_type(
+    m: crate::monad::MetaM<'_>,
+    a0: crate::lean::expr::Expr,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "lean_infer_type"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(a0),
+            crate::Handle::into_raw(m.ctx.clone()),
+            crate::Handle::into_raw(m.st.clone()),
+            crate::Handle::into_raw(m.core.ctx.clone()),
+            crate::Handle::into_raw(m.core.st.clone()),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.instAddMessageContextMetaM` (compiled: `l_Lean_Meta_instAddMessageContextMetaM`)
+pub fn inst_add_message_context_meta_m() -> crate::lean::message::AddMessageContext<crate::Obj> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instAddMessageContextMetaM"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::lean::message::AddMessageContext<crate::Obj> as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.getConstTemp?` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_getConstTemp_x3f`)
+pub fn get_const_temp_q(
+    m: crate::monad::MetaM<'_>,
+    const_name0: crate::init::prelude::Name,
+) -> Result<crate::Option<crate::lean::declaration::ConstantInfo>, crate::lean::exception::Exception>
+{
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_getConstTemp_x3f"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(const_name0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::Option<crate::lean::declaration::ConstantInfo>,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `Lean.Meta.isDefEq` (compiled: `l_Lean_Meta_isDefEq`)
+pub fn is_def_eq(
+    m: crate::monad::MetaM<'_>,
+    t0: crate::lean::expr::Expr,
+    s1: crate::lean::expr::Expr,
+) -> Result<bool, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_isDefEq"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(t0),
+            crate::Handle::into_raw(s1),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<_, crate::lean::exception::Exception>(r) }
+        .map(|b: crate::Boxed<bool>| b.get())
+}
+
+/// `Lean.Meta.instMonadMCtxMetaM` (compiled: `l_Lean_Meta_instMonadMCtxMetaM`)
+pub fn inst_monad_m_ctx_meta_m() -> crate::lean::metavar_context::MonadMCtx<crate::Obj> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instMonadMCtxMetaM"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::lean::metavar_context::MonadMCtx<crate::Obj> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.mkLambdaFVars` (compiled: `l_Lean_Meta_mkLambdaFVars`)
+pub fn mk_lambda_f_vars(
+    m: crate::monad::MetaM<'_>,
+    xs0: &crate::Array<crate::lean::expr::Expr>,
+    e1: crate::lean::expr::Expr,
+    used_only2: bool,
+    used_let_only3: bool,
+    eta_reduce4: bool,
+    generalize_nondep_let5: bool,
+    binder_info_for_m_vars6: crate::lean::expr::BinderInfo,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_mkLambdaFVars"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: u8,
+            x3: u8,
+            x4: u8,
+            x5: u8,
+            x6: u8,
+            x7: *mut crate::lean_object,
+            x8: *mut crate::lean_object,
+            x9: *mut crate::lean_object,
+            x10: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(xs0),
+            crate::Handle::into_raw(e1),
+            used_only2 as u8,
+            used_let_only3 as u8,
+            eta_reduce4 as u8,
+            generalize_nondep_let5 as u8,
+            binder_info_for_m_vars6 as u8,
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.isClassApp?` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_isClassApp_x3f`)
+pub fn is_class_app_q(
+    m: crate::monad::MetaM<'_>,
+    r_type0: &crate::lean::expr::Expr,
+) -> Result<crate::Option<crate::init::prelude::Name>, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_isClassApp_x3f"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(r_type0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::Option<crate::init::prelude::Name>,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `Lean.Meta.TransparencyMode.toUInt64` (compiled: `l_Lean_Meta_TransparencyMode_toUInt64`)
+pub fn transparency_mode_to_u_int64(a0: crate::init::meta_types::TransparencyMode) -> u64 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_TransparencyMode_toUInt64"]
+        fn f(x0: u8) -> u64;
+    }
+    let r = unsafe { f(a0 as u8) };
+    r
+}
+
+/// `Lean.Meta.instantiateLambda` (compiled: `l_Lean_Meta_instantiateLambda`)
+pub fn instantiate_lambda(
+    m: crate::monad::MetaM<'_>,
+    e0: crate::lean::expr::Expr,
+    ps1: &crate::Array<crate::lean::expr::Expr>,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instantiateLambda"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::as_raw(ps1),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.fullApproxDefEqImp` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_fullApproxDefEqImp`)
+pub fn full_approx_def_eq_imp<T0: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+    x1: crate::Obj,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_fullApproxDefEqImp"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(x1),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.instantiateForall` (compiled: `l_Lean_Meta_instantiateForall`)
+pub fn instantiate_forall(
+    m: crate::monad::MetaM<'_>,
+    e0: crate::lean::expr::Expr,
+    ps1: &crate::Array<crate::lean::expr::Expr>,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instantiateForall"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::as_raw(ps1),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.instHashableExprConfigCacheKey._private_1` (compiled: `l_Lean_Meta_instHashableExprConfigCacheKey___private__1`)
+pub fn inst_hashable_expr_config_cache_key__private_1(
+    x0: &crate::lean::meta::basic::ExprConfigCacheKey,
+) -> u64 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instHashableExprConfigCacheKey___private__1"]
+        fn f(x0: *mut crate::lean_object) -> u64;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(x0)) };
+    r
+}
+
+/// `Lean.Meta.withoutProofIrrelevance` (compiled: `l_Lean_Meta_withoutProofIrrelevance`)
+pub fn without_proof_irrelevance<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    x4: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withoutProofIrrelevance"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(x4),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.mkConstWithFreshMVarLevels` (compiled: `l_Lean_Meta_mkConstWithFreshMVarLevels`)
+pub fn mk_const_with_fresh_m_var_levels(
+    m: crate::monad::MetaM<'_>,
+    decl_name0: crate::init::prelude::Name,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_mkConstWithFreshMVarLevels"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(decl_name0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.setPostponed` (compiled: `l_Lean_Meta_setPostponed`)
+pub fn set_postponed(
+    m: crate::monad::MetaM<'_>,
+    postponed0: crate::lean::data::persistent_array::PersistentArray<
+        crate::lean::meta::basic::PostponedEntry,
+    >,
+) -> Result<crate::Unit, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_setPostponed"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(postponed0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::Unit, crate::lean::exception::Exception>(r) }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.Config.toKey` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_Config_toKey`)
+pub fn to_key(c0: &crate::lean::meta::basic::Config) -> u64 {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_Config_toKey"]
+        fn f(x0: *mut crate::lean_object) -> u64;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(c0)) };
+    r
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.forallBoundedTelescopeImp` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_forallBoundedTelescopeImp`)
+pub fn forall_bounded_telescope_imp<T0: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+    r_type1: crate::lean::expr::Expr,
+    max_f_vars_2: crate::Option<crate::Nat>,
+    k3: crate::Closure,
+    cleanup_annotations4: bool,
+    whnf_type5: bool,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_forallBoundedTelescopeImp"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: u8,
+            x5: u8,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+            x8: *mut crate::lean_object,
+            x9: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(r_type1),
+            crate::Handle::into_raw(max_f_vars_2),
+            crate::Handle::into_raw(k3),
+            cleanup_annotations4 as u8,
+            whnf_type5 as u8,
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.realizeValue.realizeAndReport` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_realizeValue_realizeAndReport`)
+pub fn realize_value_realize_and_report(
+    realize0: crate::Obj,
+    core_ctx1: crate::lean::core_m::Context,
+    env2: crate::lean::environment::LeanEnvironment,
+    opts3: crate::lean::data::options::Options,
+) -> crate::Obj {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_realizeValue_realizeAndReport"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(realize0),
+            crate::Handle::into_raw(core_ctx1),
+            crate::Handle::into_raw(env2),
+            crate::Handle::into_raw(opts3),
+        )
+    };
+    unsafe { <crate::Obj as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.ParamInfo.isExplicit` (compiled: `l_Lean_Meta_ParamInfo_isExplicit`)
+pub fn is_explicit(p0: &crate::lean::meta::basic::ParamInfo) -> bool {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_ParamInfo_isExplicit"]
+        fn f(x0: *mut crate::lean_object) -> u8;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(p0)) };
+    r != 0
+}
+
+/// `Lean.Meta.ppExprWithInfos` (compiled: `l_Lean_Meta_ppExprWithInfos`)
+pub fn pp_expr_with_infos(
+    m: crate::monad::MetaM<'_>,
+    e0: crate::lean::expr::Expr,
+) -> Result<crate::lean::util::pp_ext::FormatWithInfos, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_ppExprWithInfos"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::lean::util::pp_ext::FormatWithInfos,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `Lean.Meta.instHashableExprConfigCacheKey` (compiled: `l_Lean_Meta_instHashableExprConfigCacheKey`)
+pub fn inst_hashable_expr_config_cache_key()
+-> crate::init::prelude::Hashable<crate::lean::meta::basic::ExprConfigCacheKey> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instHashableExprConfigCacheKey"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::prelude::Hashable<crate::lean::meta::basic::ExprConfigCacheKey> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.withNewFVar` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_withNewFVar`)
+pub fn with_new_f_var<T0: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+    fvar1: crate::lean::expr::Expr,
+    fvar_type2: crate::lean::expr::Expr,
+    k3: crate::Closure,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_withNewFVar"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(fvar1),
+            crate::Handle::into_raw(fvar_type2),
+            crate::Handle::into_raw(k3),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.instInhabitedExprConfigCacheKey` (compiled: `l_Lean_Meta_instInhabitedExprConfigCacheKey`)
+pub fn inst_inhabited_expr_config_cache_key()
+-> crate::init::prelude::Inhabited<crate::lean::meta::basic::ExprConfigCacheKey> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instInhabitedExprConfigCacheKey"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::prelude::Inhabited<crate::lean::meta::basic::ExprConfigCacheKey> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.instantiateForallAux` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_instantiateForallAux`)
+pub fn instantiate_forall_aux(
+    m: crate::monad::MetaM<'_>,
+    ps0: &crate::Array<crate::lean::expr::Expr>,
+    i1: crate::Nat,
+    e2: crate::lean::expr::Expr,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_instantiateForallAux"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(ps0),
+            crate::Handle::into_raw(i1),
+            crate::Handle::into_raw(e2),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.MetavarContext.synthNormMemo?.unsafe_1` (compiled: `l___private_Lean_Meta_Basic_0__Lean_MetavarContext_synthNormMemo_x3f_unsafe__1`)
+pub fn synth_norm_memo_q_unsafe_1(
+    mctx0: &crate::lean::metavar_context::MetavarContext,
+) -> crate::Option<crate::lean::meta::basic::SynthNormClosureMemo> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_MetavarContext_synthNormMemo_x3f_unsafe__1"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(mctx0)) };
+    unsafe {
+        <crate::Option<crate::lean::meta::basic::SynthNormClosureMemo> as crate::Handle>::from_raw(
+            r,
+        )
+    }
+}
+
+/// `Lean.Meta.instInhabitedDiagnostics` (compiled: `l_Lean_Meta_instInhabitedDiagnostics`)
+pub fn inst_inhabited_diagnostics()
+-> crate::init::prelude::Inhabited<crate::lean::meta::basic::Diagnostics> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instInhabitedDiagnostics"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::prelude::Inhabited<crate::lean::meta::basic::Diagnostics> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.Meta.instInhabitedParamInfo.default` (compiled: `l_Lean_Meta_instInhabitedParamInfo_default`)
+pub fn inst_inhabited_param_info_default() -> crate::lean::meta::basic::ParamInfo {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instInhabitedParamInfo_default"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::lean::meta::basic::ParamInfo as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.withImplicit` (compiled: `l_Lean_Meta_withImplicit`)
+pub fn with_implicit<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    x4: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withImplicit"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(x4),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.saveState` (compiled: `l_Lean_Meta_saveState`)
+pub fn save_state(
+    m: crate::monad::MetaM<'_>,
+) -> Result<crate::lean::meta::basic::SavedState, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_saveState"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<crate::lean::meta::basic::SavedState, crate::lean::exception::Exception>(
+            r,
+        )
+    }
+}
+
+/// `Lean.Meta.instInhabitedDefEqCacheKey.default` (compiled: `l_Lean_Meta_instInhabitedDefEqCacheKey_default`)
+pub fn inst_inhabited_def_eq_cache_key_default() -> crate::lean::meta::basic::DefEqCacheKey {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_instInhabitedDefEqCacheKey_default"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::lean::meta::basic::DefEqCacheKey as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Meta.withReducible` (compiled: `l_Lean_Meta_withReducible`)
+pub fn with_reducible<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    x4: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withReducible"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(x4),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.FVarId.getValue?` (compiled: `l_Lean_FVarId_getValue_x3f`)
+pub fn get_value_q(
+    m: crate::monad::MetaM<'_>,
+    fvar_id0: crate::lean::expr::FVarId,
+    allow_nondep1: bool,
+) -> Result<crate::Option<crate::lean::expr::Expr>, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_FVarId_getValue_x3f"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: u8,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(fvar_id0),
+            allow_nondep1 as u8,
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<crate::Option<crate::lean::expr::Expr>, crate::lean::exception::Exception>(
+            r,
+        )
+    }
+}
+
+/// `Lean.Meta.whnfR` (compiled: `l_Lean_Meta_whnfR`)
+pub fn whnf_r(
+    m: crate::monad::MetaM<'_>,
+    e0: crate::lean::expr::Expr,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_whnfR"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.withDefault` (compiled: `l_Lean_Meta_withDefault`)
+pub fn with_default<T0: crate::Handle>(
+    inst1: crate::init::control::basic::MonadControlT<crate::Obj, T0>,
+    inst2: crate::init::prelude::Monad<T0>,
+    x4: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_withDefault"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(x4),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.withPrimedNamesImp` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_withPrimedNamesImp`)
+pub fn with_primed_names_imp<T0: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+    xs1: crate::Array<crate::lean::expr::Expr>,
+    k2: crate::Obj,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_withPrimedNamesImp"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(xs1),
+            crate::Handle::into_raw(k2),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.etaExpand` (compiled: `l_Lean_Meta_etaExpand`)
+pub fn eta_expand(
+    m: crate::monad::MetaM<'_>,
+    e0: crate::lean::expr::Expr,
+) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_etaExpand"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.withMCtxImp` (compiled: `l___private_Lean_Meta_Basic_0__Lean_Meta_withMCtxImp`)
+pub fn with_m_ctx_imp<T0: crate::Handle>(
+    m: crate::monad::MetaM<'_>,
+    mctx1: crate::lean::metavar_context::MetavarContext,
+    x2: crate::Obj,
+) -> Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_withMCtxImp"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(mctx1),
+            crate::Handle::into_raw(x2),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `Lean.Meta.processPostponed` (compiled: `l_Lean_Meta_processPostponed`)
+pub fn process_postponed(
+    m: crate::monad::MetaM<'_>,
+    may_postpone0: bool,
+    exception_on_failure1: bool,
+) -> Result<bool, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_processPostponed"]
+        fn f(
+            x0: u8,
+            x1: u8,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            may_postpone0 as u8,
+            exception_on_failure1 as u8,
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<_, crate::lean::exception::Exception>(r) }
+        .map(|b: crate::Boxed<bool>| b.get())
+}

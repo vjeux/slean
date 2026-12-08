@@ -1,0 +1,337 @@
+//! Exported entry points that let a Lean test file reach the generated forwarders
+//! (crates/lean-abi/tests/lean, `cargo xtask abi-selftest`). Each is the compiled symbol of an
+//! `@[extern]` declaration of `namespace SleanAbi` in that file and calls one forwarder, so the
+//! file can compare what the forwarder returns with what the compiled Lean function returns.
+
+use crate::init::system::st::ESTOut;
+use crate::lean::exception::Exception;
+use crate::lean::{core_m, expr::Expr, meta};
+use crate::monad::{CoreM, MetaM, StateRef};
+use crate::{Boxed, Handle, Obj, lean_object};
+use core::mem::ManuallyDrop;
+
+/// The arguments an `@[extern]` `CoreM` function receives after its own: borrowed (the compiler
+/// marks a monad's contexts and state cells `@&` in an extern's signature too).
+struct Core {
+    ctx: ManuallyDrop<core_m::Context>,
+    st: ManuallyDrop<StateRef<core_m::State>>,
+}
+
+impl Core {
+    unsafe fn new(ctx: *mut lean_object, st: *mut lean_object) -> Core {
+        unsafe {
+            Core {
+                ctx: borrowed(ctx),
+                st: borrowed(st),
+            }
+        }
+    }
+    fn m(&self) -> CoreM<'_> {
+        CoreM {
+            ctx: &self.ctx,
+            st: &self.st,
+        }
+    }
+}
+
+/// The arguments an `@[extern]` `MetaM` function receives after its own (borrowed).
+struct Meta {
+    ctx: ManuallyDrop<meta::basic::Context>,
+    st: ManuallyDrop<StateRef<meta::basic::State>>,
+    core: Core,
+}
+
+impl Meta {
+    unsafe fn new(
+        ctx: *mut lean_object,
+        st: *mut lean_object,
+        core_ctx: *mut lean_object,
+        core_st: *mut lean_object,
+    ) -> Meta {
+        unsafe {
+            Meta {
+                ctx: borrowed(ctx),
+                st: borrowed(st),
+                core: Core::new(core_ctx, core_st),
+            }
+        }
+    }
+    fn m(&self) -> MetaM<'_> {
+        MetaM {
+            ctx: &self.ctx,
+            st: &self.st,
+            core: self.core.m(),
+        }
+    }
+}
+
+/// `r` as the `EST.Out` an `EIO` function returns.
+fn out<T: Handle>(r: Result<T, Exception>) -> *mut lean_object {
+    match r {
+        Ok(v) => ESTOut::<Exception, Obj, T>::ok(v).into_raw(),
+        Err(e) => ESTOut::<Exception, Obj, T>::error(e).into_raw(),
+    }
+}
+
+/// An argument the extern declaration borrows (`@&`).
+unsafe fn borrowed<T: Handle>(p: *mut lean_object) -> ManuallyDrop<T> {
+    ManuallyDrop::new(unsafe { T::from_raw(p) })
+}
+
+/// `SleanAbi.getLevel : Expr → MetaM Level` (`Lean.Meta.getLevel`).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanAbi_getLevel(
+    e: *mut lean_object,
+    ctx: *mut lean_object,
+    st: *mut lean_object,
+    core_ctx: *mut lean_object,
+    core_st: *mut lean_object,
+) -> *mut lean_object {
+    let h = unsafe { Meta::new(ctx, st, core_ctx, core_st) };
+    out(meta::infer_type::get_level(h.m(), unsafe {
+        Expr::from_raw(e)
+    }))
+}
+
+/// `SleanAbi.isProp : Expr → MetaM Bool` (`Lean.Meta.isProp`).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanAbi_isProp(
+    e: *mut lean_object,
+    ctx: *mut lean_object,
+    st: *mut lean_object,
+    core_ctx: *mut lean_object,
+    core_st: *mut lean_object,
+) -> *mut lean_object {
+    let h = unsafe { Meta::new(ctx, st, core_ctx, core_st) };
+    out(meta::infer_type::is_prop(h.m(), unsafe { Expr::from_raw(e) }).map(Boxed::new))
+}
+
+/// `SleanAbi.isType : Expr → MetaM Bool` (`Lean.Meta.isType`).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanAbi_isType(
+    e: *mut lean_object,
+    ctx: *mut lean_object,
+    st: *mut lean_object,
+    core_ctx: *mut lean_object,
+    core_st: *mut lean_object,
+) -> *mut lean_object {
+    let h = unsafe { Meta::new(ctx, st, core_ctx, core_st) };
+    out(meta::infer_type::is_type(h.m(), unsafe { Expr::from_raw(e) }).map(Boxed::new))
+}
+
+/// `SleanAbi.typeFormerTypeLevel : Expr → MetaM (Option Level)`
+/// (`Lean.Meta.typeFormerTypeLevel`).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanAbi_typeFormerTypeLevel(
+    e: *mut lean_object,
+    ctx: *mut lean_object,
+    st: *mut lean_object,
+    core_ctx: *mut lean_object,
+    core_st: *mut lean_object,
+) -> *mut lean_object {
+    let h = unsafe { Meta::new(ctx, st, core_ctx, core_st) };
+    out(meta::infer_type::type_former_type_level(h.m(), unsafe {
+        Expr::from_raw(e)
+    }))
+}
+
+/// `SleanAbi.instantiateTypeLevelParams : ConstantVal → List Level → CoreM Expr`
+/// (`Lean.Core.instantiateTypeLevelParams`).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanAbi_instantiateTypeLevelParams(
+    c: *mut lean_object,
+    us: *mut lean_object,
+    core_ctx: *mut lean_object,
+    core_st: *mut lean_object,
+) -> *mut lean_object {
+    let h = unsafe { Core::new(core_ctx, core_st) };
+    out(core_m::instantiate_type_level_params(
+        h.m(),
+        unsafe { Handle::from_raw(c) },
+        unsafe { Handle::from_raw(us) },
+    ))
+}
+
+/// `SleanAbi.getMaxHeartbeats : @& Options → Nat` (`Lean.Core.getMaxHeartbeats`).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanAbi_getMaxHeartbeats(opts: *mut lean_object) -> *mut lean_object {
+    let opts = unsafe { borrowed(opts) };
+    core_m::get_max_heartbeats(&opts).into_raw()
+}
+
+/// `SleanAbi.typeFormerTypeLevelQuick : @& Expr → Option Level`
+/// (`Lean.Meta.typeFormerTypeLevelQuick`).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanAbi_typeFormerTypeLevelQuick(
+    e: *mut lean_object,
+) -> *mut lean_object {
+    let e = unsafe { borrowed(e) };
+    meta::infer_type::type_former_type_level_quick(&e).into_raw()
+}
+
+/// `SleanAbi.ofOptions : @& Options → OptionFlags` (`Lean.OptionFlags.ofOptions`).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanAbi_ofOptions(opts: *mut lean_object) -> u16 {
+    let opts = unsafe { borrowed(opts) };
+    core_m::of_options(&opts)
+}
+
+/// `SleanAbi.smartUnfolding : OptionFlags → Bool` (`Lean.OptionFlags.smartUnfolding`).
+#[unsafe(no_mangle)]
+pub extern "C" fn l_SleanAbi_smartUnfolding(f: u16) -> u8 {
+    core_m::smart_unfolding(f) as u8
+}
+
+/// `SleanAbi.isMaxHeartbeat : Exception → Bool` (`Lean.Exception.isMaxHeartbeat`).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanAbi_isMaxHeartbeat(ex: *mut lean_object) -> u8 {
+    core_m::is_max_heartbeat(unsafe { Handle::from_raw(ex) }) as u8
+}
+
+// The boxed forms (`<symbol>___boxed`) the interpreter calls, as Lean's `_boxed` wrappers do:
+// every argument owned (the ones the unboxed form borrows are released after the call), scalars
+// boxed. Compiled code would generate them; the test file is interpreted.
+
+fn release(p: *mut lean_object) {
+    drop(unsafe { Obj::from_raw(p) });
+}
+
+/// Releases the monad arguments the unboxed form borrowed.
+fn release_all(ps: &[*mut lean_object]) {
+    ps.iter().for_each(|p| release(*p));
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanAbi_getLevel___boxed(
+    e: *mut lean_object,
+    ctx: *mut lean_object,
+    st: *mut lean_object,
+    core_ctx: *mut lean_object,
+    core_st: *mut lean_object,
+    _world: *mut lean_object,
+) -> *mut lean_object {
+    let r = unsafe { l_SleanAbi_getLevel(e, ctx, st, core_ctx, core_st) };
+    release_all(&[ctx, st, core_ctx, core_st]);
+    r
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanAbi_isProp___boxed(
+    e: *mut lean_object,
+    ctx: *mut lean_object,
+    st: *mut lean_object,
+    core_ctx: *mut lean_object,
+    core_st: *mut lean_object,
+    _world: *mut lean_object,
+) -> *mut lean_object {
+    let r = unsafe { l_SleanAbi_isProp(e, ctx, st, core_ctx, core_st) };
+    release_all(&[ctx, st, core_ctx, core_st]);
+    r
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanAbi_isType___boxed(
+    e: *mut lean_object,
+    ctx: *mut lean_object,
+    st: *mut lean_object,
+    core_ctx: *mut lean_object,
+    core_st: *mut lean_object,
+    _world: *mut lean_object,
+) -> *mut lean_object {
+    let r = unsafe { l_SleanAbi_isType(e, ctx, st, core_ctx, core_st) };
+    release_all(&[ctx, st, core_ctx, core_st]);
+    r
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanAbi_typeFormerTypeLevel___boxed(
+    e: *mut lean_object,
+    ctx: *mut lean_object,
+    st: *mut lean_object,
+    core_ctx: *mut lean_object,
+    core_st: *mut lean_object,
+    _world: *mut lean_object,
+) -> *mut lean_object {
+    let r = unsafe { l_SleanAbi_typeFormerTypeLevel(e, ctx, st, core_ctx, core_st) };
+    release_all(&[ctx, st, core_ctx, core_st]);
+    r
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanAbi_instantiateTypeLevelParams___boxed(
+    c: *mut lean_object,
+    us: *mut lean_object,
+    core_ctx: *mut lean_object,
+    core_st: *mut lean_object,
+    _world: *mut lean_object,
+) -> *mut lean_object {
+    let r = unsafe { l_SleanAbi_instantiateTypeLevelParams(c, us, core_ctx, core_st) };
+    release_all(&[core_ctx, core_st]);
+    r
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanAbi_getMaxHeartbeats___boxed(
+    opts: *mut lean_object,
+) -> *mut lean_object {
+    let r = unsafe { l_SleanAbi_getMaxHeartbeats(opts) };
+    release(opts);
+    r
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanAbi_typeFormerTypeLevelQuick___boxed(
+    e: *mut lean_object,
+) -> *mut lean_object {
+    let r = unsafe { l_SleanAbi_typeFormerTypeLevelQuick(e) };
+    release(e);
+    r
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanAbi_ofOptions___boxed(opts: *mut lean_object) -> *mut lean_object {
+    let r = unsafe { l_SleanAbi_ofOptions(opts) };
+    release(opts);
+    Boxed::new(r).into_raw()
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanAbi_smartUnfolding___boxed(
+    f: *mut lean_object,
+) -> *mut lean_object {
+    let f = unsafe { Boxed::<u16>::from_raw(f) }.get();
+    Boxed::new(l_SleanAbi_smartUnfolding(f) != 0).into_raw()
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanAbi_isMaxHeartbeat___boxed(
+    ex: *mut lean_object,
+) -> *mut lean_object {
+    Boxed::new(unsafe { l_SleanAbi_isMaxHeartbeat(ex) } != 0).into_raw()
+}
+
+/// The entry points, referenced from the binary so the linker keeps them.
+pub fn entry_points() -> Vec<*const ()> {
+    vec![
+        l_SleanAbi_getLevel as *const (),
+        l_SleanAbi_isProp as *const (),
+        l_SleanAbi_isType as *const (),
+        l_SleanAbi_typeFormerTypeLevel as *const (),
+        l_SleanAbi_instantiateTypeLevelParams as *const (),
+        l_SleanAbi_getMaxHeartbeats as *const (),
+        l_SleanAbi_typeFormerTypeLevelQuick as *const (),
+        l_SleanAbi_ofOptions as *const (),
+        l_SleanAbi_smartUnfolding as *const (),
+        l_SleanAbi_isMaxHeartbeat as *const (),
+        l_SleanAbi_getLevel___boxed as *const (),
+        l_SleanAbi_isProp___boxed as *const (),
+        l_SleanAbi_isType___boxed as *const (),
+        l_SleanAbi_typeFormerTypeLevel___boxed as *const (),
+        l_SleanAbi_instantiateTypeLevelParams___boxed as *const (),
+        l_SleanAbi_getMaxHeartbeats___boxed as *const (),
+        l_SleanAbi_typeFormerTypeLevelQuick___boxed as *const (),
+        l_SleanAbi_ofOptions___boxed as *const (),
+        l_SleanAbi_smartUnfolding___boxed as *const (),
+        l_SleanAbi_isMaxHeartbeat___boxed as *const (),
+    ]
+}

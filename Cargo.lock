@@ -855,6 +855,7 @@ dependencies = [
 name = "slean-cli"
 version = "0.0.0"
 dependencies = [
+ "lean-abi",
  "serde_json",
  "slean-build",
  "slean-export",

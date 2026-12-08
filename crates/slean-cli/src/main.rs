@@ -40,6 +40,10 @@ fn main() {
     let version = env!("CARGO_PKG_VERSION");
     // lean-patches/0070's command hooks, which Lean's compiled code (later on the link line) calls.
     std::hint::black_box(slean_build::record::entry_points());
+    // lean-abi's runtime tests of the generated forwarders (`cargo xtask abi-selftest`); they
+    // call Lean's compiled code, which only a linked binary has.
+    #[cfg(slean_linked)]
+    std::hint::black_box(lean_abi::selftest::entry_points());
     announce_checks();
     if let Some(trace) = std::env::var_os("SLEAN_TRACE") {
         if let Ok(mut f) = std::fs::OpenOptions::new()

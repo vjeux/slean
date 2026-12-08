@@ -79,6 +79,43 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         return Ok(());
     }
+    if args.iter().any(|a| a == "--without-symbol") {
+        let search = vec![sysroot.join("lib").join("lean")];
+        let tdb = TypeDb::load(&search[0])?;
+        let modules: Vec<String> = tdb
+            .modules
+            .iter()
+            .filter(|m| {
+                m.starts_with("Lean.") || m.starts_with("Lake.") || *m == "Lean" || *m == "Lake"
+            })
+            .cloned()
+            .collect();
+        let out = PathBuf::from(
+            args.iter()
+                .position(|a| a == "--out")
+                .and_then(|i| args.get(i + 1).cloned())
+                .unwrap_or_else(|| "porting/without-symbol.json".into()),
+        );
+        let list = lean_abi_gen::calls::without_symbol(&search, &tdb, &modules)?;
+        let total: usize = list.values().map(Vec::len).sum();
+        let mut text = String::from("{\n");
+        for (k, (m, names)) in list.iter().enumerate() {
+            text.push_str(&format!(
+                "{}: {}{}\n",
+                serde_json::json!(m),
+                serde_json::json!(names),
+                if k + 1 < list.len() { "," } else { "" }
+            ));
+        }
+        text.push_str("}\n");
+        std::fs::write(&out, text).map_err(|e| format!("{}: {e}", out.display()))?;
+        eprintln!(
+            "abi-gen: {total} definitions without a compiled symbol in {} modules, written to {}",
+            list.len(),
+            out.display()
+        );
+        return Ok(());
+    }
     if args.iter().any(|a| a == "--skeleton-stats") {
         let search = vec![sysroot.join("lib").join("lean")];
         let tdb = TypeDb::load(&search[0])?;
@@ -153,8 +190,23 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         ));
     }
     eprintln!("abi-gen: {nregs} built-in registrations translated");
-    // The skeletons of the modules named after --skeletons (calls, IR track), after their views.
-    if let Some(i) = args.iter().position(|a| a == "--skeletons") {
+    // The skeletons (calls, IR track) of the modules listed in crates/lean-abi-gen/skeletons.txt
+    // (or named after --skeletons), after their views.
+    let listed: Vec<String> = match args.iter().position(|a| a == "--skeletons") {
+        Some(i) => args[i + 1..]
+            .iter()
+            .take_while(|a| !a.starts_with("--"))
+            .cloned()
+            .collect(),
+        None => std::fs::read_to_string("crates/lean-abi-gen/skeletons.txt")
+            .map_err(|e| format!("crates/lean-abi-gen/skeletons.txt: {e}"))?
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty() && !l.starts_with('#'))
+            .map(String::from)
+            .collect(),
+    };
+    if !listed.is_empty() {
         let search = vec![sysroot.join("lib").join("lean")];
         let env = slean_ir::fileenv::FileEnv::open_modules(
             &["Init", "Std", "Lean", "Lake"].map(slean_ir::name::Name::from_dotted),
@@ -162,7 +214,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         )?;
         let mut st = slean_term::Local::new(tdb.db.terms());
         let (mut functions, mut skipped) = (0, Vec::new());
-        for m in args[i + 1..].iter().take_while(|a| !a.starts_with("--")) {
+        for m in &listed {
             let ir = lean_abi_gen::calls::module_ir(&search, m)?;
             let sk = lean_abi_gen::calls::skeleton::module_skeleton(&tdb, &env, &mut st, &ir.decls);
             code.entry(m.clone()).or_default().push_str(&format!(

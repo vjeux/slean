@@ -79,27 +79,48 @@ fn fit(rt: RustTy, t: &IrType) -> RustTy {
     }
 }
 
-/// The function name of a declaration: its last component (after a private prefix), snake case.
+/// A name's string components before its macro scopes (`initFn._@.Lean.CoreM._hyg.12` has
+/// `initFn`).
+fn strs_before_macro_scopes(n: &Name) -> Vec<String> {
+    let mut out = Vec::new();
+    for c in n.comps() {
+        match c {
+            Comp::Str(s) if &**s == "_@" => break,
+            Comp::Str(s) => out.push(s.to_string()),
+            Comp::Num(_) => {}
+        }
+    }
+    out
+}
+
+/// A Lean name component as a Rust identifier stem: the `?`, `!` and `'` that Lean uses for
+/// `Option`-returning, panicking and alternative variants become `_q`, `_bang` and `_prime` (the
+/// sanitizer would drop them, making `findDecl?` collide with `findDecl`), then snake case.
+fn stem(s: &str) -> String {
+    let s = s
+        .replace('?', "_q")
+        .replace('!', "_bang")
+        .replace('\'', "_prime");
+    snake(&s)
+}
+
+/// The function name of a declaration: its last component (after a private prefix), as a stem.
 fn base_name(n: &Name) -> String {
-    let comps = n.comps();
-    let last = comps.iter().rev().find_map(|c| match c {
-        Comp::Str(s) => Some(s.to_string()),
-        Comp::Num(_) => None,
-    });
-    rust_ident(&snake(&last.unwrap_or_else(|| "anonymous".into())))
+    let strs = strs_before_macro_scopes(n);
+    rust_ident(&stem(strs.last().map_or("anonymous", |s| s.as_str())))
 }
 
 /// The namespace component before the last one, snake case (for disambiguation).
 fn parent_name(n: &Name) -> Option<String> {
-    let strs: Vec<String> = n
-        .comps()
-        .iter()
-        .filter_map(|c| match c {
-            Comp::Str(s) => Some(s.to_string()),
-            Comp::Num(_) => None,
-        })
-        .collect();
-    (strs.len() >= 2).then(|| snake(&strs[strs.len() - 2]))
+    let strs = strs_before_macro_scopes(n);
+    (strs.len() >= 2).then(|| stem(&strs[strs.len() - 2]))
+}
+
+/// A parameter's name: its binder name before macro scopes, snake case.
+fn param_name(binder: &str) -> String {
+    let base = binder.split("._@").next().unwrap_or(binder);
+    let last = base.rsplit('.').next().unwrap_or(base);
+    snake(if last.is_empty() { "x" } else { last })
 }
 
 /// The type parameters `T<i>` a Rust type mentions.
@@ -174,6 +195,17 @@ pub fn module_skeleton(tdb: &TypeDb, env: &FileEnv, st: &mut Local, decls: &[Dec
     // Names first, so that colliding ones are told apart by their namespace.
     let mut fns: Vec<(&Decl, u32)> = Vec::new();
     for d in decls {
+        if d.name()
+            .comps()
+            .iter()
+            .any(|c| matches!(c, Comp::Str(s) if &**s == "_@"))
+        {
+            sk.skipped.push((
+                d.name().to_string(),
+                "a hygienic name (macro-generated, run by the initializer or its callers)".into(),
+            ));
+            continue;
+        }
         if let Some(rec) = tdb.record(&d.name().to_string()) {
             fns.push((d, rec));
         }
@@ -190,6 +222,10 @@ pub fn module_skeleton(tdb: &TypeDb, env: &FileEnv, st: &mut Local, decls: &[Dec
             if let Some(p) = parent_name(d.name()) {
                 name = rust_ident(&format!("{}_{}", p, name.trim_start_matches("r#")));
             }
+        }
+        let private = matches!(d.name().comps().first(), Some(Comp::Str(s)) if &**s == "_private");
+        if used.contains(&name) && private {
+            name = rust_ident(&format!("{}_private", name.trim_start_matches("r#")));
         }
         while !used.insert(name.clone()) {
             name = format!("{}_", name);
@@ -295,7 +331,7 @@ fn function(
         params_of(&rt, &mut generics);
         let pname = format!(
             "{}{}",
-            rust_ident(&snake(&tdb.name(p.name))).trim_start_matches("r#"),
+            rust_ident(&param_name(&tdb.name(p.name))).trim_start_matches("r#"),
             i
         );
         if q.borrow && !q.ty.is_scalar() {

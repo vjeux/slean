@@ -12,6 +12,21 @@ pub const USAGE: &str = "  core-selftest
 ";
 
 pub fn run(_args: impl Iterator<Item = String>) -> Result<(), String> {
+    run_dir(Path::new("crates/slean-core/tests/lean"))
+}
+
+pub const ABI_USAGE: &str = "  abi-selftest
+      Run lean-abi's runtime tests of the generated forwarders (crates/lean-abi/tests/lean/*.lean)
+      with target/slean-toolchain/bin/lean --run.
+";
+
+/// `cargo xtask abi-selftest`: lean-abi's forwarders against Lean's compiled code.
+pub fn run_abi(_args: impl Iterator<Item = String>) -> Result<(), String> {
+    run_dir(Path::new("crates/lean-abi/tests/lean"))
+}
+
+/// Runs each `.lean` file of `dir` with the slean toolchain's `lean --run`; each must exit 0.
+pub fn run_dir(dir: &Path) -> Result<(), String> {
     let lean = Path::new("target/slean-toolchain/bin/lean");
     if !lean.exists() {
         return Err(
@@ -19,7 +34,6 @@ pub fn run(_args: impl Iterator<Item = String>) -> Result<(), String> {
         );
     }
     let root = std::env::var("LEAN_SYSROOT").map_err(|_| "set LEAN_SYSROOT")?;
-    let dir = Path::new("crates/slean-core/tests/lean");
     let mut files: Vec<_> = std::fs::read_dir(dir)
         .map_err(|e| format!("{}: {e}", dir.display()))?
         .filter_map(|e| e.ok().map(|e| e.path()))
