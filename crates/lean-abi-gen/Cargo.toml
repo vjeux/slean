@@ -1,0 +1,14 @@
+[package]
+name = "lean-abi-gen"
+description = "Generator of lean-abi (PORT-DESIGN.md): typed views of Lean's objects from the layouts its .olean files store (types, frontend track) and typed calls and symbol forms from its compiled IR (calls, IR track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+slean-db = { path = "../slean-db" }
+slean-olean = { path = "../slean-olean" }
+slean-term = { path = "../slean-term" }
+rustc-hash = "2"
+rayon = "1.10"

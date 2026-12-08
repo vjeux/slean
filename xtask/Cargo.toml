@@ -18,3 +18,4 @@ slean-olean = { path = "../crates/slean-olean" }
 slean-term = { path = "../crates/slean-term" }
 rayon = "1.10"
 rustc-hash = "2"
+lean-abi-gen = { path = "../crates/lean-abi-gen" }

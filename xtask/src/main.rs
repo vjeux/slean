@@ -1,5 +1,6 @@
 //! Development tasks: `cargo xtask <task>`. All slean tooling lives here, in Rust.
 
+mod abi_gen;
 mod c_scan;
 mod callgrind;
 mod downstream;
@@ -44,6 +45,7 @@ fn usage() -> String {
         porting::USAGE,
         downstream::USAGE,
         interfaces::USAGE,
+        abi_gen::USAGE,
         kbench::USAGE,
         kbench::BUILD_USAGE,
         callgrind::USAGE,
@@ -84,6 +86,7 @@ fn main() {
         Some("porting") => porting::run(args),
         Some("downstream-api") => downstream::run(args),
         Some("interfaces") => interfaces::run(args),
+        Some("abi-gen") => abi_gen::run(args),
         Some("downstream-summary") => downstream_summary::run(args),
         Some("port-skeleton") => port_skeleton::run(args),
         Some("elab-prof") => elab_prof::run(args),
