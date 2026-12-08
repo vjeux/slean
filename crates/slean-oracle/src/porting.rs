@@ -141,6 +141,33 @@ pub fn implementation_modules(src: &Path) -> Result<BTreeMap<String, u64>, Strin
 /// The modules a slean binary replaced (`slean --slean-ported`); none if it does not know the
 /// option (it declines it).
 pub fn ported_modules(slean: &Path) -> Result<Vec<String>, String> {
+    Ok(port_entries(slean)?
+        .into_iter()
+        .filter(|e| e.ported)
+        .map(|e| e.module)
+        .collect())
+}
+
+/// One line of `slean --slean-ported`: a module of Lean's implementation, whether its Rust
+/// port is complete, and for a partial port how many of its required symbols are real Rust.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PortEntry {
+    pub module: String,
+    pub ported: bool,
+    pub real: Option<u64>,
+    pub required: Option<u64>,
+}
+
+impl PortEntry {
+    /// A port with Rust in it (complete, or partial with real entry points): one that
+    /// `SLEAN_RUST` switches, so `--rust each` checks it.
+    pub fn switchable(&self) -> bool {
+        self.ported || self.real.is_some_and(|r| r > 0)
+    }
+}
+
+/// Every line of `slean --slean-ported` (none when the binary does not know the option).
+pub fn port_entries(slean: &Path) -> Result<Vec<PortEntry>, String> {
     let o = std::process::Command::new(slean)
         .arg("--slean-ported")
         .output()
@@ -155,14 +182,26 @@ pub fn ported_modules(slean: &Path) -> Result<Vec<String>, String> {
         }
         let v: serde_json::Value = serde_json::from_str(l)
             .map_err(|e| format!("`slean --slean-ported` printed {l:?}: {e}"))?;
-        if v["ported"].as_bool() == Some(true) {
-            let m = v["module"]
-                .as_str()
-                .ok_or_else(|| format!("`slean --slean-ported` printed {l:?}: no module"))?;
-            out.push(m.to_string());
-        }
+        let module = v["module"]
+            .as_str()
+            .ok_or_else(|| format!("`slean --slean-ported` printed {l:?}: no module"))?;
+        out.push(PortEntry {
+            module: module.to_string(),
+            ported: v["ported"].as_bool() == Some(true),
+            real: v["real"].as_u64(),
+            required: v["required"].as_u64(),
+        });
     }
     Ok(out)
+}
+
+/// The modules `--rust each` checks one at a time: complete ports and partial ones.
+pub fn switchable_modules(slean: &Path) -> Result<Vec<String>, String> {
+    Ok(port_entries(slean)?
+        .into_iter()
+        .filter(PortEntry::switchable)
+        .map(|e| e.module)
+        .collect())
 }
 
 /// The share replaced, overall and by top-level area (`Lean.Elab`, `Lean.Meta`, `Lake`, …).
@@ -177,6 +216,32 @@ pub struct Progress {
     /// Modules slean says it ported that are not modules of the implementation.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unknown: Vec<String>,
+    /// Partial ports, counted as not replaced: (module, real entry points, required ones).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub partial: Vec<(String, u64, u64)>,
+}
+
+/// The progress `slean --slean-ported` reports for the implementation's modules `sizes`.
+pub fn progress_of(sizes: &BTreeMap<String, u64>, slean: &Path) -> Result<Progress, String> {
+    let entries = port_entries(slean)?;
+    let ported: Vec<String> = entries
+        .iter()
+        .filter(|e| e.ported)
+        .map(|e| e.module.clone())
+        .collect();
+    let mut p = progress(sizes, &ported);
+    p.partial = entries
+        .iter()
+        .filter(|e| !e.ported && e.switchable())
+        .map(|e| {
+            (
+                e.module.clone(),
+                e.real.unwrap_or(0),
+                e.required.unwrap_or(0),
+            )
+        })
+        .collect();
+    Ok(p)
 }
 
 /// The area of a module: `Lean.X` when `Lean/X/` is a directory of modules, `Lean` for the
@@ -218,6 +283,17 @@ pub fn table(p: &Progress) -> String {
         s.push_str(&format!(
             "\nslean also reports ports of modules that are not part of Lean's implementation at v4.36.0: {}\n",
             p.unknown.join(", ")
+        ));
+    }
+    if !p.partial.is_empty() {
+        let list: Vec<String> = p
+            .partial
+            .iter()
+            .map(|(m, real, required)| format!("{m} ({real} of {required} entry points)"))
+            .collect();
+        s.push_str(&format!(
+            "\nPartial ports, counted above as not replaced: {}\n",
+            list.join(", ")
         ));
     }
     s

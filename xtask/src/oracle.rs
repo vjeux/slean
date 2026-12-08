@@ -245,8 +245,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             Some(p) => p,
             None => build_slean()?,
         };
-        let ported = slean_oracle::porting::ported_modules(&bin)?;
-        let p = slean_oracle::porting::progress(&sizes, &ported);
+        let p = slean_oracle::porting::progress_of(&sizes, &bin)?;
         println!("{}", slean_oracle::porting::table(&p));
         return Ok(());
     }
@@ -343,7 +342,18 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let Some(b) = &bin else {
             return Err("--rust each needs slean (not --reference-only)".into());
         };
-        let ported = slean_oracle::porting::ported_modules(b)?;
+        // Complete ports and partial ones (real entry points in a module not fully ported): each
+        // switches with SLEAN_RUST.
+        let entries = slean_oracle::porting::port_entries(b)?;
+        let label = |m: &str| match entries.iter().find(|e| e.module == m) {
+            Some(e) if !e.ported => format!(
+                "{m} (partial: {} of {} entry points)",
+                e.real.unwrap_or(0),
+                e.required.unwrap_or(0)
+            ),
+            _ => m.to_string(),
+        };
+        let ported = slean_oracle::porting::switchable_modules(b)?;
         if ported.is_empty() {
             return Err(format!(
                 "{} reports no Rust ports (`slean --slean-ported`)",
@@ -371,7 +381,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             total_regressions += reg.len();
             let count = |s: Status| r.results.iter().filter(|x| x.status == s).count();
             table.push(format!(
-                "| {m} | {} | {} | {} | {} | {} |",
+                "| {} | {} | {} | {} | {} | {} |",
+                label(m),
                 count(Status::Pass),
                 count(Status::Fail),
                 count(Status::Declined),

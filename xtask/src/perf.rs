@@ -160,8 +160,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             &work.join("logs"),
         )?;
         let sizes = slean_oracle::porting::implementation_modules(&src.join("src"))?;
-        let ported = slean_oracle::porting::ported_modules(&sl.bin)?;
-        report.port = Some(slean_oracle::porting::progress(&sizes, &ported));
+        report.port = Some(slean_oracle::porting::progress_of(&sizes, &sl.bin)?);
     }
     ctx.save_file_hashes()?;
     let dir = repo_root().join("perf");
