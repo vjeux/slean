@@ -907,6 +907,7 @@ dependencies = [
 name = "slean-elab"
 version = "0.0.0"
 dependencies = [
+ "lean-abi",
  "slean-leanobj",
  "slean-rt",
 ]

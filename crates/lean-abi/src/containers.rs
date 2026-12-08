@@ -407,3 +407,34 @@ impl<T: Handle> Task<T> {
         }
     }
 }
+
+impl Closure {
+    /// `f a`: Lean's apply consumes the closure and the argument, so the closure is cloned.
+    pub fn apply1(&self, a: Obj) -> Obj {
+        unsafe {
+            lean_inc(self.as_raw());
+            Obj::from_raw(lean_apply_1(self.as_raw(), a.into_raw()))
+        }
+    }
+    /// `f a b`.
+    pub fn apply2(&self, a: Obj, b: Obj) -> Obj {
+        unsafe {
+            lean_inc(self.as_raw());
+            Obj::from_raw(lean_apply_2(self.as_raw(), a.into_raw(), b.into_raw()))
+        }
+    }
+}
+
+impl Nat {
+    /// `self % k`.
+    pub fn rem_u64(&self, k: u64) -> u64 {
+        if let Some(n) = self.small() {
+            return n as u64 % k;
+        }
+        unsafe {
+            let k = Nat::from_u64(k);
+            let r = Nat::from_raw(lean_nat_mod(self.as_raw(), k.as_raw()));
+            r.small().map_or(0, |v| v as u64)
+        }
+    }
+}
