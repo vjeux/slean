@@ -12,6 +12,7 @@ pub mod fileenv;
 pub mod format;
 pub mod harness;
 pub mod interp;
+pub mod jit;
 pub mod load;
 pub mod name;
 pub mod types;

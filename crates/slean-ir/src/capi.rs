@@ -466,7 +466,7 @@ pub unsafe extern "C-unwind" fn lean_eval_main(env: Obj, opts: Obj, args: Obj) -
     match r {
         Ok(code) => code,
         Err(msg) => {
-            eprintln!("{msg}");
+            abi::print_error(&msg);
             1
         }
     }

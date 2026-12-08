@@ -268,6 +268,15 @@ impl FileEnv {
     }
 }
 
+impl crate::jit::JitEnv for FileEnv {
+    fn decl(&self, f: &Name) -> Option<Arc<Decl>> {
+        match FileEnv::decl(self, f)? {
+            Ok(d) => Some(Arc::new(d)),
+            Err(e) => crate::interp::throw(e),
+        }
+    }
+}
+
 impl Env for FileEnv {
     fn code(&self, f: FnId) -> Option<Arc<Code>> {
         if let Some(c) = self.codes.read().unwrap().get(&f) {

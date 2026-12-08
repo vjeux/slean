@@ -82,6 +82,8 @@ runtime_fns! {
     lean_initialize();
     lean_io_mark_end_initialization();
     lean_init_task_manager();
+    lean_initialize_thread();
+    lean_finalize_thread();
     lean_finalize_task_manager();
     lean_set_panic_messages(flag: bool);
     lean_inc_heartbeat();
@@ -121,6 +123,16 @@ unsafe extern "C" {
     fn dlopen(filename: *const c_char, flags: c_int) -> *mut c_void;
     fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
     fn dlerror() -> *mut c_char;
+    fn fflush(stream: *mut c_void) -> c_int;
+}
+
+/// Prints an error message on stderr as Lean's C++ code does (`std::cerr << msg`): `std::cerr` is
+/// tied to `std::cout`, which flushes the C `stdout` that Lean's `IO` writes to, so output printed
+/// before the error appears before it.
+pub fn print_error(msg: &str) {
+    // SAFETY: `fflush(NULL)` flushes every output stream.
+    unsafe { fflush(std::ptr::null_mut()) };
+    eprintln!("{msg}");
 }
 
 const RTLD_NOW: c_int = 2;

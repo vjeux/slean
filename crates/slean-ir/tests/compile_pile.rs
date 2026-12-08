@@ -1,31 +1,38 @@
 //! Lean's interpreter tests (a copy of part of `tests/compile`, see `tests/compile/README.md`)
-//! with slean-ir's interpreter, calling native code where Lean's interpreter would
-//! (`interpreter.prefer_native`, the default) and interpreting everything it can.
+//! and slean-ir's own (`tests/jit`), run by slean-ir: calling native code where Lean's
+//! interpreter would (`interpreter.prefer_native`, the default), interpreting everything it can
+//! (`--no-native`), and with each test's functions compiled by Cranelift (`--jit`).
 
 use std::path::PathBuf;
 use std::time::Duration;
 
 use slean_ir::harness::{Outcome, Tools, run_pile};
 
-fn pile(run_args: &[&str]) {
+fn pile(dir: &str, run_args: &[&str], min_tests: usize) {
     let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/compile");
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join(dir);
     let tools = Tools {
         lean: sysroot.join("bin").join("lean"),
         slean_ir: PathBuf::from(env!("CARGO_BIN_EXE_slean-ir")),
         sysroot,
         run_args: run_args.iter().map(|s| s.to_string()).collect(),
         tmp: std::env::temp_dir().join(format!(
-            "slean-ir-compile-pile-{}-{}",
+            "slean-ir-pile-{}-{dir}{}",
             std::process::id(),
-            run_args.len()
+            run_args.concat()
         )),
         timeout: Duration::from_secs(300),
     };
     let jobs = std::thread::available_parallelism().map_or(4, |n| n.get());
-    let results = run_pile(&dir, &tools, None, jobs);
+    let results = run_pile(&path, &tools, None, jobs);
     let _ = std::fs::remove_dir_all(&tools.tmp);
-    assert!(results.len() >= 30, "found only {} tests", results.len());
+    assert!(
+        results.len() >= min_tests,
+        "found only {} tests",
+        results.len()
+    );
     let failures: Vec<String> = results
         .iter()
         .filter_map(|(name, o)| match o {
@@ -38,10 +45,25 @@ fn pile(run_args: &[&str]) {
 
 #[test]
 fn compile_pile() {
-    pile(&[]);
+    pile("compile", &[], 30);
 }
 
 #[test]
 fn compile_pile_no_native() {
-    pile(&["--no-native"]);
+    pile("compile", &["--no-native"], 30);
+}
+
+#[test]
+fn compile_pile_jit() {
+    pile("compile", &["--jit"], 30);
+}
+
+#[test]
+fn jit_pile() {
+    pile("jit", &[], 1);
+}
+
+#[test]
+fn jit_pile_jit() {
+    pile("jit", &["--jit"], 1);
 }

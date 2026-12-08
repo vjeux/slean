@@ -12,6 +12,7 @@ use std::process::ExitCode;
 use slean_ir::abi;
 use slean_ir::fileenv::FileEnv;
 use slean_ir::interp;
+use std::sync::Arc;
 
 fn dump(files: &[String]) -> Result<(), String> {
     use std::io::Write;
@@ -57,16 +58,36 @@ fn stack_size() -> usize {
 }
 
 fn run(args: &[String]) -> Result<u32, String> {
+    const USAGE: &str =
+        "usage: slean-ir run [--no-native] [--jit] [--jit-range A:B] [--jit-verbose] FILE [ARGS...]
+  --no-native    native code only for externs and [init] declarations (prefer_native false)
+  --jit          compile the main module's functions with Cranelift before running
+  --jit-range    compile only functions A..B of the main module (sorted by name, each with its
+                 _boxed version), for bisecting
+  --jit-verbose  list the compiled functions on stderr";
     let mut args = args;
     let mut prefer_native = true;
-    if args.first().map(String::as_str) == Some("--no-native") {
-        // `set_option interpreter.prefer_native false`: native code only for externs and
-        // `[init]` declarations, everything else interpreted from the IR.
-        prefer_native = false;
+    let mut jit = false;
+    let mut range = None;
+    let mut verbose = false;
+    loop {
+        match args.first().map(String::as_str) {
+            Some("--no-native") => prefer_native = false,
+            Some("--jit") => jit = true,
+            Some("--jit-verbose") => verbose = true,
+            Some("--jit-range") => {
+                let r = args.get(1).ok_or(USAGE)?;
+                let (a, b) = r.split_once(':').ok_or(USAGE)?;
+                let p = |s: &str| s.parse::<usize>().map_err(|e| format!("--jit-range: {e}"));
+                range = Some((p(a)?, p(b)?));
+                args = &args[1..];
+            }
+            _ => break,
+        }
         args = &args[1..];
     }
     let Some(file) = args.first() else {
-        return Err("usage: slean-ir run [--no-native] FILE [ARGS...]".to_string());
+        return Err(USAGE.to_string());
     };
     let file = PathBuf::from(file);
     let dir = abi::toolchain_dir()?;
@@ -86,10 +107,25 @@ fn run(args: &[String]) -> Result<u32, String> {
     let mut env = FileEnv::open(&file, &search)?;
     env.set_prefer_native(prefer_native);
     let env = env.into_env();
+    // The compiled code lives as long as the process.
+    let _jit = if jit {
+        Some(compile_main_module(&env, range, verbose)?)
+    } else {
+        None
+    };
     let main_args = args[1..].to_vec();
     let r = std::thread::Builder::new()
         .stack_size(stack_size())
-        .spawn(move || interp::catch(|| interp::with_interpreter(env, |i| i.run_main(&main_args))))
+        .spawn(move || {
+            // A thread Lean's runtime did not start: register it, or every allocation takes
+            // mimalloc's slow path (`runtime/alloc_tls.h`).
+            // SAFETY: the runtime is initialized.
+            unsafe { abi::lean_initialize_thread() };
+            let r = interp::catch(|| interp::with_interpreter(env, |i| i.run_main(&main_args)));
+            // SAFETY: as above, at the end of the thread's Lean code.
+            unsafe { abi::lean_finalize_thread() };
+            r
+        })
         .map_err(|e| e.to_string())?
         .join()
         .map_err(|_| "the interpreter thread panicked".to_string())?;
@@ -101,10 +137,47 @@ fn run(args: &[String]) -> Result<u32, String> {
             Ok(code)
         }
         Err(msg) => {
-            eprintln!("{msg}");
+            abi::print_error(&msg);
             Ok(1)
         }
     }
+}
+
+/// Compiles the functions of `env`'s main module to native code.
+/// Compiles the functions of `env`'s main module to native code: all of them, or groups `a..b`
+/// of them (a function with its `_boxed` version, sorted by name).
+fn compile_main_module(
+    env: &Arc<FileEnv>,
+    range: Option<(usize, usize)>,
+    verbose: bool,
+) -> Result<slean_ir::jit::Jit, String> {
+    let mut jit = slean_ir::jit::Jit::new(env.clone(), env.clone())?;
+    let mut names = env.main_module_decls();
+    if let Some((a, b)) = range {
+        let base = |n: &slean_ir::Name| {
+            if n.last_str() == Some("_boxed") {
+                n.prefix()
+            } else {
+                n.clone()
+            }
+        };
+        let mut groups: Vec<slean_ir::Name> = names.iter().map(base).collect();
+        groups.sort_by_key(|n| n.to_string());
+        groups.dedup();
+        let keep: std::collections::HashSet<_> = groups[a.min(groups.len())..b.min(groups.len())]
+            .iter()
+            .cloned()
+            .collect();
+        names.retain(|n| keep.contains(&base(n)));
+    }
+    let compiled = interp::catch(|| jit.compile(&names)).and_then(|r| r)?;
+    if verbose {
+        for n in &compiled {
+            eprintln!("jit: {n}");
+        }
+        eprintln!("jit: {} functions compiled", compiled.len());
+    }
+    Ok(jit)
 }
 
 fn main() -> ExitCode {
@@ -114,7 +187,7 @@ fn main() -> ExitCode {
         Some("exts") => exts(&args[1..]).map(|()| 0),
         Some("run") => run(&args[1..]),
         _ => Err(
-            "usage: slean-ir dump FILE... | exts FILE... | run [--no-native] FILE [ARGS...]"
+            "usage: slean-ir dump FILE... | exts FILE... | run [--no-native] [--jit] FILE [ARGS...]"
                 .to_string(),
         ),
     };
