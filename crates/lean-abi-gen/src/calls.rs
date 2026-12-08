@@ -911,3 +911,67 @@ impl LayoutInventory {
         Ok(by_module.len())
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Signature shapes, for the skeleton generator.
+
+pub mod sig;
+
+/// The head constant of `e` under applications and metadata, if any.
+pub(crate) fn head_const(
+    t: &impl slean_term::Terms,
+    mut e: slean_term::ExprId,
+) -> Option<slean_term::NameId> {
+    use slean_term::ExprView;
+    loop {
+        match t.expr_view(e) {
+            ExprView::App(f, _) => e = f,
+            ExprView::MData(_, b) => e = b,
+            ExprView::Const(n, _) => return Some(n),
+            _ => return None,
+        }
+    }
+}
+
+/// How the compiled functions of `modules` relate to their types: per shape, the number of
+/// functions. `fits` when the IR takes at most the type's binders; `monad <head>` when it takes
+/// more (the codomain left after the binders unfolds to functions: a monad's contexts, state cells
+/// and world), with `head` the codomain's head constant; `aux` for IR declarations with no
+/// constant (`_boxed`, `_redArg`, specializations, lambdas, closed terms).
+pub fn signature_stats(
+    search_path: &[PathBuf],
+    tdb: &crate::types::TypeDb,
+    modules: &[String],
+) -> Result<BTreeMap<String, usize>, String> {
+    use slean_term::{ExprId, ExprView, Terms};
+    let t = tdb.db.terms();
+    let mut out: BTreeMap<String, usize> = BTreeMap::new();
+    for m in modules {
+        for d in module_ir(search_path, m)?.decls {
+            let Some(rec) = tdb.record(&d.name().to_string()) else {
+                *out.entry("aux".into()).or_insert(0) += 1;
+                continue;
+            };
+            let n = d.params().len();
+            let mut e = ExprId(tdb.db.consts()[rec as usize].ty);
+            let mut k = 0;
+            while let ExprView::Pi(_, _, body, _) = t.expr_view(e) {
+                if k == n {
+                    break;
+                }
+                k += 1;
+                e = body;
+            }
+            let shape = if k == n {
+                "fits".to_string()
+            } else {
+                match head_const(t, e) {
+                    Some(h) => format!("monad {}", tdb.name(h)),
+                    None => "monad ?".to_string(),
+                }
+            };
+            *out.entry(shape).or_insert(0) += 1;
+        }
+    }
+    Ok(out)
+}

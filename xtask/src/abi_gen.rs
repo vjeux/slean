@@ -36,6 +36,40 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if args.iter().any(|a| a == "--check-init-order") {
         return check_init_order(&args, &sysroot);
     }
+    if args.iter().any(|a| a == "--sig") {
+        let search = vec![sysroot.join("lib").join("lean")];
+        let tdb = TypeDb::load(&search[0])?;
+        let i = args.iter().position(|a| a == "--sig").unwrap_or(0);
+        let env = slean_ir::fileenv::FileEnv::open_modules(
+            &["Init", "Std", "Lean", "Lake"].map(slean_ir::name::Name::from_dotted),
+            &search,
+        )?;
+        let mut st = slean_term::Local::new(tdb.db.terms());
+        for name in &args[i + 1..] {
+            print_sig(&tdb, &env, &mut st, name);
+        }
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--skeleton-stats") {
+        let search = vec![sysroot.join("lib").join("lean")];
+        let tdb = TypeDb::load(&search[0])?;
+        let modules: Vec<String> = tdb
+            .modules
+            .iter()
+            .filter(|m| {
+                m.starts_with("Lean.") || m.starts_with("Lake.") || *m == "Lean" || *m == "Lake"
+            })
+            .cloned()
+            .collect();
+        let stats = lean_abi_gen::calls::signature_stats(&search, &tdb, &modules)?;
+        let mut v: Vec<(&String, &usize)> = stats.iter().collect();
+        v.sort_by(|a, b| b.1.cmp(a.1));
+        println!("{} modules", modules.len());
+        for (shape, n) in v.iter().take(60) {
+            println!("{n:>7}  {shape}");
+        }
+        return Ok(());
+    }
     let start = std::time::Instant::now();
     let mut tdb = TypeDb::load(&sysroot.join("lib").join("lean"))?;
     eprintln!(
@@ -399,6 +433,56 @@ fn check_init_order(args: &[String], sysroot: &std::path::Path) -> Result<(), St
         return Err(format!("{bad} modules differ"));
     }
     Ok(())
+}
+
+/// `--sig`: a compiled function's IR parameters with the Lean binders they match and their Rust
+/// types (debugging aid for the skeleton generator).
+fn print_sig(
+    tdb: &TypeDb,
+    env: &slean_ir::fileenv::FileEnv,
+    st: &mut slean_term::Local,
+    name: &str,
+) {
+    let Some(decl) = env
+        .decl(&slean_ir::name::Name::from_dotted(name))
+        .and_then(|d| d.ok())
+    else {
+        println!("{name}: no IR declaration");
+        return;
+    };
+    let Some(rec) = tdb.record(name) else {
+        println!("{name}: no constant");
+        return;
+    };
+    let ty = ExprId(tdb.db.consts()[rec as usize].ty);
+    let Some(sig) = lean_abi_gen::calls::sig::signature(tdb, st, ty, decl.params().len()) else {
+        println!(
+            "{name}: the type does not unfold to {} parameters",
+            decl.params().len()
+        );
+        return;
+    };
+    println!(
+        "{name}: {} IR parameters, monad {:?}",
+        decl.params().len(),
+        sig.monad.map(|m| tdb.name(m))
+    );
+    for (p, ir) in sig.params.iter().zip(decl.params()) {
+        println!(
+            "  {:>12} {}{:?}: {}{}",
+            tdb.name(p.name),
+            if ir.borrow { "@& " } else { "" },
+            ir.ty,
+            tdb.rust_type_in(st, p.ty, p.depth, 0).rust(),
+            if p.from_monad { "   [monad]" } else { "" }
+        );
+    }
+    println!(
+        "  -> {:?}: {}",
+        decl.result_type(),
+        tdb.rust_type_in(st, sig.result, sig.params.len() as u32, 0)
+            .rust()
+    );
 }
 
 /// `--scan-layouts`: the fixed-layout inventory of [`lean_abi_gen::calls::scan_layouts`].

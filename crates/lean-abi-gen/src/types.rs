@@ -688,7 +688,12 @@ impl TypeDb {
     /// What the Lean type `ty` is in Rust. `ty` sits under `depth` binders of a telescope whose
     /// first `num_params` binders are the enclosing declaration's parameters.
     pub fn rust_type(&self, ty: ExprId, depth: u32, num_params: u32) -> RustTy {
-        let t = self.db.terms();
+        self.rust_type_in(self.db.terms(), ty, depth, num_params)
+    }
+
+    /// [`Self::rust_type`] of a term of store `t` (an overlay on the declarations' store, such as
+    /// the one the calls generator unfolds monads in).
+    pub fn rust_type_in<T: Terms>(&self, t: &T, ty: ExprId, depth: u32, num_params: u32) -> RustTy {
         // Strip `optParam`/`autoParam`/`outParam` and metadata, collect the application spine.
         let mut e = ty;
         let mut args = Vec::new();
@@ -707,10 +712,10 @@ impl TypeDb {
             ExprView::Sort(_) => RustTy::Erased,
             ExprView::Pi(..) => {
                 // A function value, unless it is a type former or a proposition (erased).
-                if self.is_type_former(ty) {
+                if self.is_type_former(t, ty) {
                     RustTy::Erased
                 } else {
-                    self.closure_type(ty, depth, num_params)
+                    self.closure_type(t, ty, depth, num_params)
                 }
             }
             ExprView::BVar(i) => {
@@ -724,7 +729,7 @@ impl TypeDb {
                 let name = self.name(c);
                 let arg = |k: usize| {
                     args.get(k)
-                        .map_or(RustTy::Obj, |a| self.rust_type(*a, depth, num_params))
+                        .map_or(RustTy::Obj, |a| self.rust_type_in(t, *a, depth, num_params))
                 };
                 match name.as_str() {
                     "optParam" | "autoParam" | "outParam" | "semiOutParam" => arg(0),
@@ -758,8 +763,8 @@ impl TypeDb {
                     },
                     _ => match self.alias_value(&name, args.len()) {
                         // A type abbreviation without parameters (`SyntaxNodeKind := Name`): its value.
-                        Some(v) => self.rust_type(v, 0, 0),
-                        None => self.named_type(&name, &args, depth, num_params),
+                        Some(v) => self.rust_type_in(t, v, 0, 0),
+                        None => self.named_type(t, &name, &args, depth, num_params),
                     },
                 }
             }
@@ -783,7 +788,14 @@ impl TypeDb {
         self.db.constant(i).ok()?.value().copied()
     }
 
-    fn named_type(&self, name: &str, args: &[ExprId], depth: u32, num_params: u32) -> RustTy {
+    fn named_type<T: Terms>(
+        &self,
+        t: &T,
+        name: &str,
+        args: &[ExprId],
+        depth: u32,
+        num_params: u32,
+    ) -> RustTy {
         let Some(ind) = self.inductive(name) else {
             // A definition (an abbreviation such as `Lean.MacroM`, a `def` type): untyped for now.
             return RustTy::Obj;
@@ -819,7 +831,7 @@ impl TypeDb {
             .into_iter()
             .map(|p| {
                 args.get(p as usize)
-                    .map_or(RustTy::Obj, |a| self.rust_type(*a, depth, num_params))
+                    .map_or(RustTy::Obj, |a| self.rust_type_in(t, *a, depth, num_params))
             })
             .map(|a| if a == RustTy::Erased { RustTy::Obj } else { a })
             .collect();
@@ -849,13 +861,12 @@ impl TypeDb {
         out
     }
 
-    fn closure_type(&self, ty: ExprId, depth: u32, num_params: u32) -> RustTy {
-        let t = self.db.terms();
+    fn closure_type<T: Terms>(&self, t: &T, ty: ExprId, depth: u32, num_params: u32) -> RustTy {
         let mut e = ty;
         let mut d = depth;
         let mut args = Vec::new();
         while let ExprView::Pi(_, dom, body, _) = t.expr_view(e) {
-            let a = self.rust_type(dom, d, num_params);
+            let a = self.rust_type_in(t, dom, d, num_params);
             if a != RustTy::Erased {
                 args.push(a);
             }
@@ -864,13 +875,12 @@ impl TypeDb {
         }
         RustTy::Closure {
             args,
-            ret: Box::new(self.rust_type(e, d, num_params)),
+            ret: Box::new(self.rust_type_in(t, e, d, num_params)),
         }
     }
 
     /// Whether `ty` (a Pi type) ends in a sort: a type former, erased at runtime.
-    fn is_type_former(&self, ty: ExprId) -> bool {
-        let t = self.db.terms();
+    fn is_type_former<T: Terms>(&self, t: &T, ty: ExprId) -> bool {
         let mut e = ty;
         while let ExprView::Pi(_, _, body, _) = t.expr_view(e) {
             e = body;
