@@ -43,7 +43,7 @@ pub fn specs_section() -> Result<String, String> {
     let (mut live, mut verified, mut review, mut open, mut cites) = (0, 0, 0, 0, 0);
     for x in v["specs"].as_array().into_iter().flatten() {
         let n = |k: &str| x[k].as_u64().unwrap_or(0);
-        live += n("live");
+        live += n("requirements");
         verified += n("verified");
         review += n("review_only");
         open += n("open");
@@ -53,7 +53,7 @@ pub fn specs_section() -> Result<String, String> {
             x["id"].as_str().unwrap_or(""),
             x["status"].as_str().unwrap_or(""),
             x["owner"].as_str().unwrap_or(""),
-            n("live"),
+            n("requirements"),
             n("verified"),
             n("review_only"),
             n("open"),

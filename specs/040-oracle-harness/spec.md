@@ -59,16 +59,16 @@ Every compatibility claim about slean goes through the oracle (`cargo xtask orac
 
 ### DEC-1 — Compare with the reference's own runs, not with recorded expectations
 
-The oracle runs the release Lean next to slean on every item and caches both, instead of comparing slean with expected outputs written once. Lean's tests do carry expected outputs, but the arena, lean-bench and Mathlib don't, and running the reference catches what an expectation file can't (the machine's own variation, a test that fails here for environmental reasons). Rejected: golden files for every corpus (they go stale with each change to the reference's setup). Dec 7, 2026.
+The oracle runs the release Lean next to slean on every item and caches both, instead of comparing slean with expected outputs written once. The arena, lean-bench and Mathlib carry no expected outputs, and running the reference catches what an expectation file can't: the machine's own variation, a test that fails here for environmental reasons. Rejected: golden files for every corpus, which go stale with each change to the reference's setup. Dec 7, 2026.
 
 ### DEC-2 — Measure Lean's run-to-run variation
 
-Heartbeat counts vary between runs of the release on 57 of 187 sampled files (676 of 5,663 commands, by up to 3,050), so a one-run comparison fails on noise. The oracle runs each side five times and compares stable commands exactly and varying ones against the observed range. Rejected: tolerances by percentage (they hide real drift on stable commands, which is what olean/db's +16..+24 finding was). Dec 8, 2026.
+Heartbeat counts vary between runs of the release on about a third of the sampled files, so a one-run comparison would report noise. The oracle runs each side five times and compares stable values exactly and varying ones against the observed range. Rejected: tolerances by percentage, which hide real differences on stable commands. Dec 8, 2026.
 
 ### DEC-3 — A check that did nothing fails
 
-An item counts for slean only if slean ran (trace files), a variant run fails when its log shows no success, an image pass fails when nothing was saved or hit, coverage fails when no test wrote coverage. Each came from a check that silently passed without exercising its subject. Dec 8, 2026.
+An item counts for slean only if slean ran (its trace files); a variant run fails when its log shows no success; an image pass fails when nothing was saved or hit; coverage fails when no test wrote coverage; the landing gate fails when check mode logged no checked process. A check that can pass without exercising its subject proves nothing. Dec 8, 2026.
 
-### DEC-4 — Heartbeat comparisons report-only
+### DEC-4 — Heartbeat differences are reported, not failed
 
-Following spec 001 DEC-6 (heartbeat parity deferred until after the port, vjeux), FR8's comparisons still measure the reference's variation but only report heartbeat differences. Dec 8, 2026.
+Heartbeat parity is taken up after the port (spec 001 FR5), so the oracle measures and reports heartbeat differences (overcharges, undercharges, exact shares) without failing items on them. Dec 8, 2026.

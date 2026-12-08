@@ -1,24 +1,23 @@
-//! `cargo xtask spec-check`: the checks of specs/README.md ("The check"). It fails when a spec
-//! directory or header is malformed or a status isn't allowed; when requirement or decision
-//! numbers repeat, or a number of the previous commit's specs disappears instead of being
-//! retired; when an Active spec has a live requirement without a Verification row, or an entry
-//! that doesn't resolve (a Rust test or doctest by name, an xtask subcommand, an oracle corpus,
-//! a CI step); when code cites `spec NNN FR<n>` for a missing or retired requirement; when a
-//! "Builds on" or "Supersedes" reference points at a missing spec. It prints a coverage table,
-//! and `--json` the same data for the oracle's scoreboard.
+//! `cargo xtask spec-check`: the checks of specs/README.md ("The check"). Specs describe what
+//! holds today (git keeps the history): a requirement that no longer applies is deleted. The
+//! check fails when a spec directory or header is malformed or a status isn't Draft or Active;
+//! when requirement or decision numbers repeat within a spec; when an Active spec has a
+//! requirement without a Verification row, or an entry that doesn't resolve (a Rust test or
+//! doctest by name, an xtask subcommand, an oracle corpus, a CI step); when code cites
+//! `spec NNN FR<n>` for a missing requirement; when a "Builds on" reference points at a missing
+//! spec. It prints a coverage table, and `--json` the same data for the oracle's scoreboard.
 
 use crate::util::{Args, repo_root, walk};
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
-pub const USAGE: &str = "  spec-check [--json] [--base REV]
-      Check specs/ as specs/README.md says (\"The check\"): directories, headers, statuses,
-      requirement and decision numbers (and, against REV, default HEAD^, that none disappears
-      instead of being retired), Active specs' Verification entries resolving to Rust tests or
-      doctests, xtask subcommands, oracle corpora and CI steps, code citations `spec NNN FR<n>`,
-      and Builds on / Supersedes links. Prints a coverage table (--json: machine-readable).
+pub const USAGE: &str = "  spec-check [--json]
+      Check specs/ as specs/README.md says (\"The check\"): directories, headers, statuses (Draft
+      or Active), requirement and decision numbers unique within a spec, Active specs'
+      Verification entries resolving to Rust tests or doctests, xtask subcommands, oracle corpora
+      and CI steps, code citations `spec NNN FR<n>`, and Builds on links. Prints a coverage table
+      (--json: machine-readable).
 ";
 
 /// One requirement.
@@ -27,9 +26,6 @@ pub struct Req {
     pub n: u32,
     pub title: String,
     pub review: bool,
-    pub retired: bool,
-    /// `Supersedes spec NNN FRm` references in its text: (spec, requirement).
-    pub supersedes: Vec<(u32, Option<u32>)>,
 }
 
 /// One row of a Verification plan.
@@ -44,7 +40,6 @@ pub struct Row {
 pub enum Status {
     Draft,
     Active,
-    SupersededBy(u32),
 }
 
 /// A parsed spec.md.
@@ -187,19 +182,12 @@ pub fn parse_spec(dir_name: &str, text: &str, errors: &mut Vec<String>) -> Optio
     let status = match status_text.as_str() {
         "Draft" => Status::Draft,
         "Active" => Status::Active,
-        s => match s
-            .strip_prefix("Superseded by ")
-            .map(|n| n.trim_start_matches("spec ").trim())
-            .filter(|n| n.len() == 3 && n.bytes().all(|b| b.is_ascii_digit()))
-        {
-            Some(n) => Status::SupersededBy(n.parse().unwrap()),
-            None => {
-                errors.push(ctx(format!(
-                    "Status {s:?} is not Draft, Active or Superseded by NNN"
-                )));
-                Status::Draft
-            }
-        },
+        s => {
+            errors.push(ctx(format!(
+                "Status {s:?} is not Draft or Active (a spec that no longer applies is deleted)"
+            )));
+            Status::Draft
+        }
     };
     let builds_on_text = fields.get("Builds on").cloned().unwrap_or_default();
     let builds_on: Vec<u32> = if builds_on_text == "—" || builds_on_text == "-" {
@@ -288,16 +276,7 @@ pub fn parse_spec(dir_name: &str, text: &str, errors: &mut Vec<String>) -> Optio
         let title = title.trim_end_matches('.').to_string();
         reqs.push(Req {
             n: digits.parse().unwrap(),
-            retired: title.starts_with("Retired"),
             review: body.trim_start().starts_with("*(review)*"),
-            supersedes: body
-                .match_indices("Supersedes ")
-                .flat_map(|(i, _)| {
-                    spec_refs(&body[i + "Supersedes ".len()..])
-                        .into_iter()
-                        .take(1)
-                })
-                .collect(),
             title,
         });
     }
@@ -598,50 +577,18 @@ fn ci_steps(root: &Path) -> BTreeSet<String> {
     out
 }
 
-/// The spec directories and texts at `rev` (`git show`), or `None` when git has no such
-/// revision (a shallow clone).
-fn specs_at(root: &Path, rev: &str) -> Option<BTreeMap<String, String>> {
-    let o = Command::new("git")
-        .args(["ls-tree", "--name-only", &format!("{rev}:specs")])
-        .current_dir(root)
-        .output()
-        .ok()?;
-    if !o.status.success() {
-        return None;
-    }
-    let mut out = BTreeMap::new();
-    for dir in String::from_utf8_lossy(&o.stdout).lines() {
-        if parse_dir_name(dir).is_none() {
-            continue;
-        }
-        let o = Command::new("git")
-            .args(["show", &format!("{rev}:specs/{dir}/spec.md")])
-            .current_dir(root)
-            .output()
-            .ok()?;
-        if o.status.success() {
-            out.insert(
-                dir.to_string(),
-                String::from_utf8_lossy(&o.stdout).to_string(),
-            );
-        }
-    }
-    Some(out)
-}
-
 /// One spec's coverage line.
 #[derive(Debug)]
 pub struct Coverage {
     pub id: String,
     pub status: String,
     pub owner: String,
-    pub live: usize,
-    pub retired: usize,
-    /// Live requirements with at least one resolving test, command, corpus or CI entry.
+    pub requirements: usize,
+    /// Requirements with at least one resolving test, command, corpus or CI entry.
     pub verified: usize,
-    /// Live requirements covered by review only.
+    /// Requirements covered by review only.
     pub review_only: usize,
-    /// Live requirements still marked TODO, or without any entry that resolves.
+    /// Requirements still marked TODO, or without any entry that resolves.
     pub open: usize,
     /// `spec NNN FR<n>` citations of this spec in the code.
     pub citations: usize,
@@ -653,48 +600,11 @@ pub struct Coverage {
 /// Checks every spec against the repository; returns the coverage and the errors.
 pub fn check(
     specs: &[Spec],
-    previous: Option<&BTreeMap<String, Vec<Spec>>>,
     resolver: &Resolver,
     citations: &[(String, u32, Option<u32>)],
     errors: &mut Vec<String>,
 ) -> Vec<Coverage> {
     let by_number: BTreeMap<u32, &Spec> = specs.iter().map(|s| (s.number, s)).collect();
-    // Numbers never reused, nothing disappears.
-    if let Some(prev) = previous {
-        for (dir, old) in prev {
-            for o in old {
-                match by_number.get(&o.number) {
-                    None => errors.push(format!(
-                        "spec {} ({dir}) disappeared: a spec is superseded or retired, never removed",
-                        o.id()
-                    )),
-                    Some(s) if s.slug != o.slug => errors.push(format!(
-                        "spec number {:03} was {} and is now {}: numbers are never reused",
-                        o.number,
-                        o.id(),
-                        s.id()
-                    )),
-                    Some(s) => {
-                        for r in &o.reqs {
-                            if !s.reqs.iter().any(|x| x.n == r.n) {
-                                errors.push(format!(
-                                    "spec {} FR{} disappeared: list it as `- **FR{} — Retired (date).** <why>`",
-                                    s.id(),
-                                    r.n,
-                                    r.n
-                                ));
-                            }
-                        }
-                        for d in &o.decisions {
-                            if !s.decisions.contains(d) {
-                                errors.push(format!("spec {} DEC-{d} disappeared", s.id()));
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
     let mut out = vec![];
     for s in specs {
         let id = s.id();
@@ -705,33 +615,6 @@ pub fn check(
                 ));
             }
         }
-        if let Status::SupersededBy(n) = s.status {
-            if !by_number.contains_key(&n) {
-                errors.push(format!(
-                    "spec {id}: superseded by spec {n:03}, which doesn't exist"
-                ));
-            }
-        }
-        for r in &s.reqs {
-            for (sn, fr) in &r.supersedes {
-                match by_number.get(sn) {
-                    None => errors.push(format!(
-                        "spec {id} FR{}: supersedes spec {sn:03}, which doesn't exist",
-                        r.n
-                    )),
-                    Some(t) => {
-                        if let Some(f) = fr {
-                            if !t.reqs.iter().any(|x| x.n == *f) {
-                                errors.push(format!(
-                                    "spec {id} FR{}: supersedes spec {sn:03} FR{f}, which doesn't exist",
-                                    r.n
-                                ));
-                            }
-                        }
-                    }
-                }
-            }
-        }
         for row in &s.rows {
             if !s.reqs.iter().any(|r| r.n == row.req) {
                 errors.push(format!(
@@ -740,13 +623,8 @@ pub fn check(
                 ));
             }
         }
-        let (mut live, mut retired, mut verified, mut review_only, mut open) = (0, 0, 0, 0, 0);
+        let (mut verified, mut review_only, mut open) = (0, 0, 0);
         for r in &s.reqs {
-            if r.retired {
-                retired += 1;
-                continue;
-            }
-            live += 1;
             let rows: Vec<&Row> = s.rows.iter().filter(|x| x.req == r.n).collect();
             let entries: Vec<String> = rows.iter().flat_map(|x| cell_entries(&x.cell)).collect();
             let mut any = false;
@@ -766,7 +644,10 @@ pub fn check(
             }
             if s.status == Status::Active {
                 if rows.is_empty() {
-                    errors.push(format!("spec {id} FR{}: an Active spec's live requirement needs a Verification row", r.n));
+                    errors.push(format!(
+                        "spec {id} FR{}: an Active spec's requirement needs a Verification row",
+                        r.n
+                    ));
                 } else if todo {
                     errors.push(format!(
                         "spec {id} FR{}: an Active spec may not have TODO",
@@ -792,11 +673,9 @@ pub fn check(
             status: match s.status {
                 Status::Draft => "Draft".into(),
                 Status::Active => "Active".into(),
-                Status::SupersededBy(n) => format!("Superseded by {n:03}"),
             },
             owner: s.owner.clone(),
-            live,
-            retired,
+            requirements: s.reqs.len(),
             verified,
             review_only,
             open,
@@ -815,15 +694,13 @@ pub fn check(
             None => errors.push(format!(
                 "{file}: cites spec {n:03} FR{f}, but spec {n:03} doesn't exist"
             )),
-            Some(s) => match s.reqs.iter().find(|r| r.n == *f) {
-                None => errors.push(format!(
-                    "{file}: cites spec {n:03} FR{f}, which doesn't exist"
-                )),
-                Some(r) if r.retired => {
-                    errors.push(format!("{file}: cites spec {n:03} FR{f}, which is retired"))
+            Some(s) => {
+                if !s.reqs.iter().any(|r| r.n == *f) {
+                    errors.push(format!(
+                        "{file}: cites spec {n:03} FR{f}, which doesn't exist"
+                    ));
                 }
-                _ => {}
-            },
+            }
         }
     }
     out
@@ -868,32 +745,11 @@ fn read_specs(root: &Path, errors: &mut Vec<String>) -> Vec<Spec> {
 }
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let args = Args::parse(args, &["base"])?;
-    args.check(&["json", "base"])?;
+    let args = Args::parse(args, &[])?;
+    args.check(&["json"])?;
     let root = repo_root();
     let mut errors = vec![];
     let specs = read_specs(&root, &mut errors);
-    // The previous commit's specs.
-    let base = args.value("base").unwrap_or("HEAD^").to_string();
-    let mut notes = vec![];
-    let previous = match specs_at(&root, &base) {
-        Some(texts) => {
-            let mut prev: BTreeMap<String, Vec<Spec>> = BTreeMap::new();
-            let mut ignored = vec![];
-            for (dir, text) in texts {
-                if let Some(s) = parse_spec(&dir, &text, &mut ignored) {
-                    prev.entry(dir).or_default().push(s);
-                }
-            }
-            Some(prev)
-        }
-        None => {
-            notes.push(format!(
-                "no {base} to compare numbers against (a shallow clone?): retirements unchecked"
-            ));
-            None
-        }
-    };
     // What entries resolve to.
     let mut resolver = Resolver::default();
     let mut citations = vec![];
@@ -918,46 +774,35 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         )
         .collect();
     resolver.ci = ci_steps(&root);
-    let coverage = check(
-        &specs,
-        previous.as_ref(),
-        &resolver,
-        &citations,
-        &mut errors,
-    );
+    let coverage = check(&specs, &resolver, &citations, &mut errors);
     if args.has("json") {
         let v = json!({
             "specs": coverage.iter().map(|c| json!({
-                "id": c.id, "status": c.status, "owner": c.owner, "live": c.live,
-                "retired": c.retired, "verified": c.verified, "review_only": c.review_only,
-                "open": c.open, "citations": c.citations, "created": c.created,
-                "open_questions": c.questions,
+                "id": c.id, "status": c.status, "owner": c.owner,
+                "requirements": c.requirements, "verified": c.verified,
+                "review_only": c.review_only, "open": c.open, "citations": c.citations,
+                "created": c.created, "open_questions": c.questions,
             })).collect::<Vec<_>>(),
             "errors": errors,
-            "notes": notes,
         });
         println!("{}", serde_json::to_string_pretty(&v).unwrap());
     } else {
         println!(
-            "| spec | status | owner | live requirements | verified | review only | open | retired | cited in code |"
+            "| spec | status | owner | requirements | verified | review only | open | cited in code |"
         );
-        println!("|---|---|---|--:|--:|--:|--:|--:|--:|");
+        println!("|---|---|---|--:|--:|--:|--:|--:|");
         for c in &coverage {
             println!(
-                "| {} | {} | {} | {} | {} | {} | {} | {} | {} |",
+                "| {} | {} | {} | {} | {} | {} | {} | {} |",
                 c.id,
                 c.status,
                 c.owner,
-                c.live,
+                c.requirements,
                 c.verified,
                 c.review_only,
                 c.open,
-                c.retired,
                 c.citations
             );
-        }
-        for n in &notes {
-            println!("note: {n}");
         }
         for e in &errors {
             println!("error: {e}");
@@ -985,8 +830,7 @@ x
 ## Requirements
 
 - **FR1 — Main builds.** It MUST build.
-- **FR2 — Retired (2026-12-09).** No longer applies.
-- **FR3 — Reviewed.** *(review)* Someone checks. Supersedes spec 001 FR2.
+- **FR3 — Reviewed.** *(review)* Someone checks.
 
 ## Verification plan
 
@@ -1019,7 +863,8 @@ y
         parse_spec("001-compatibility", &t, &mut e).unwrap()
     }
 
-    /// spec 004 FR10: the spec check parses a well-formed spec and finds its parts.
+    /// spec 004 FR10: the spec check parses a well-formed spec and finds its parts (a deleted
+    /// requirement leaves a gap in the numbers, which is fine).
     #[test]
     fn spec_check_parses_a_spec() {
         let mut e = vec![];
@@ -1029,32 +874,37 @@ y
             (s.number, s.status.clone(), s.builds_on.clone()),
             (4, Status::Active, vec![1])
         );
-        assert_eq!(s.reqs.len(), 3);
-        assert!(s.reqs[1].retired && s.reqs[2].review);
-        assert_eq!(s.reqs[2].supersedes, vec![(1, Some(2))]);
+        assert_eq!(s.reqs.len(), 2);
+        assert!(!s.reqs[0].review && s.reqs[1].review);
         assert_eq!((s.rows.len(), s.decisions.clone()), (2, vec![1]));
         let mut e = vec![];
-        let cov = check(&[s, base()], None, &resolver(), &[], &mut e);
+        let cov = check(&[s, base()], &resolver(), &[], &mut e);
         assert!(e.is_empty(), "{e:?}");
         assert_eq!(
             (
-                cov[0].live,
+                cov[0].requirements,
                 cov[0].verified,
                 cov[0].review_only,
-                cov[0].retired
+                cov[0].open
             ),
-            (2, 1, 1, 1)
+            (2, 1, 1, 0)
         );
     }
 
-    /// spec 004 FR10: the spec check rejects bad headers, unresolved entries, TODO in Active
-    /// specs, reused numbers, vanished requirements and bad citations.
+    /// spec 004 FR10: the spec check rejects bad headers and statuses other than Draft and
+    /// Active, unresolved entries and TODO in Active specs, repeated numbers within a spec,
+    /// citations of missing requirements and Builds on links to missing specs.
     #[test]
     fn spec_check_rejects_what_the_rules_forbid() {
-        let mut e = vec![];
-        let bad = GOOD.replace("**Status**: Active", "**Status**: Done");
-        parse_spec("004-gates", &bad, &mut e);
-        assert!(e.iter().any(|x| x.contains("Status \"Done\"")), "{e:?}");
+        for status in ["Done", "Superseded by 005"] {
+            let mut e = vec![];
+            let bad = GOOD.replace("**Status**: Active", &format!("**Status**: {status}"));
+            parse_spec("004-gates", &bad, &mut e);
+            assert!(
+                e.iter().any(|x| x.contains("is not Draft or Active")),
+                "{e:?}"
+            );
+        }
         let mut e = vec![];
         parse_spec("4-gates", GOOD, &mut e);
         assert!(e[0].contains("NNN-slug"), "{e:?}");
@@ -1062,56 +912,37 @@ y
         let t = GOOD.replace("`some_test`", "`no_such_test`; TODO: more");
         let mut e = vec![];
         let s = parse_spec("004-gates", &t, &mut e).unwrap();
-        check(&[s, base()], None, &resolver(), &[], &mut e);
+        check(&[s, base()], &resolver(), &[], &mut e);
         assert!(e.iter().any(|x| x.contains("no_such_test")), "{e:?}");
         assert!(e.iter().any(|x| x.contains("may not have TODO")), "{e:?}");
-        // A requirement that vanished since the previous commit, a reused spec number.
+        // A requirement number used twice.
         let mut e = vec![];
-        let now = parse_spec(
+        parse_spec(
             "004-gates",
-            &GOOD.replace(
-                "- **FR3 — Reviewed.** *(review)* Someone checks. Supersedes spec 001 FR2.\n",
-                "",
-            ),
+            &GOOD.replace("- **FR3 — Reviewed.**", "- **FR1 — Reviewed.**"),
             &mut e,
-        )
-        .unwrap();
-        let prev = BTreeMap::from([
-            (
-                "004-gates".to_string(),
-                vec![parse_spec("004-gates", GOOD, &mut e).unwrap()],
-            ),
-            (
-                "001-old".to_string(),
-                vec![
-                    parse_spec("001-old", &GOOD.replace("`004-gates`", "`001-old`"), &mut e)
-                        .unwrap(),
-                ],
-            ),
-        ]);
+        );
+        assert!(e.iter().any(|x| x.contains("FR1")), "{e:?}");
+        // Builds on a missing spec.
         let mut e = vec![];
-        check(&[now, base()], Some(&prev), &resolver(), &[], &mut e);
-        assert!(e.iter().any(|x| x.contains("FR3 disappeared")), "{e:?}");
-        assert!(e.iter().any(|x| x.contains("never reused")), "{e:?}");
-        // Citations of a retired or missing requirement.
+        let s = parse_spec("004-gates", GOOD, &mut e).unwrap();
+        check(&[s], &resolver(), &[], &mut e);
+        assert!(e.iter().any(|x| x.contains("Builds on spec 001")), "{e:?}");
+        // Citations of a missing requirement or spec.
         let mut e = vec![];
         let s = parse_spec("004-gates", GOOD, &mut e).unwrap();
         let cites = vec![
-            ("a.rs".to_string(), 4, Some(2)),
-            ("b.rs".to_string(), 4, Some(9)),
+            ("a.rs".to_string(), 4, Some(1)),
+            ("b.rs".to_string(), 4, Some(2)),
             ("c.rs".to_string(), 7, Some(1)),
             ("d.rs".to_string(), 8, None),
         ];
-        check(&[s, base()], None, &resolver(), &cites, &mut e);
+        check(&[s, base()], &resolver(), &cites, &mut e);
+        assert!(!e.iter().any(|x| x.contains("a.rs")), "{e:?}");
         // A bare mention of a spec still to be written is not a citation.
         assert!(!e.iter().any(|x| x.contains("d.rs")), "{e:?}");
         assert!(
-            e.iter()
-                .any(|x| x.contains("a.rs") && x.contains("retired")),
-            "{e:?}"
-        );
-        assert!(
-            e.iter().any(|x| x.contains("b.rs") && x.contains("FR9")),
+            e.iter().any(|x| x.contains("b.rs") && x.contains("FR2")),
             "{e:?}"
         );
         assert!(
