@@ -151,3 +151,31 @@ pub fn object_undefined(path: &Path) -> Result<BTreeSet<String>, String> {
         .filter_map(|s| s.name().ok().filter(|n| !n.is_empty()).map(str::to_string))
         .collect())
 }
+
+/// The global data symbols the object file at `path` defines, each with whether it is
+/// zero-initialized (`.bss` or common: a global that the module's initializer sets, in Lean's
+/// generated C) rather than initialized data (a static object).
+pub fn object_data_symbols(path: &Path) -> Result<BTreeMap<String, bool>, String> {
+    use object::{ObjectSection, SectionKind, SymbolKind, SymbolSection};
+    let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let file = object::File::parse(&*data).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut out = BTreeMap::new();
+    for s in file.symbols() {
+        if !s.is_global() || !(s.is_definition() || s.is_common()) || s.kind() != SymbolKind::Data {
+            continue;
+        }
+        let Ok(name) = s.name() else { continue };
+        let zeroed = match s.section() {
+            SymbolSection::Common => true,
+            SymbolSection::Section(i) => file.section_by_index(i).is_ok_and(|sec| {
+                matches!(
+                    sec.kind(),
+                    SectionKind::UninitializedData | SectionKind::UninitializedTls
+                )
+            }),
+            _ => false,
+        };
+        out.insert(name.to_string(), zeroed);
+    }
+    Ok(out)
+}

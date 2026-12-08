@@ -252,7 +252,7 @@ fn module_alloc_sites(dir: &Path, _jobs: usize) -> Result<BTreeMap<String, SiteT
 }
 
 pub const PORT_SIGS_USAGE: &str =
-    "  port-sigs --lib <lib/lean> [--all | --required [--obj <dir>]] <Module>...
+    "  port-sigs --lib <lib/lean> [--all | --required | --skeleton] [--obj <dir>] <Module>...
       For porting a module: its declarations that other modules can call (not private, not the
       compiler's closed terms, lambdas or specializations), with their compiled signatures
       (parameter types, borrow marks: `@&` is borrowed, result type), read from <Module>.ir in
@@ -265,6 +265,10 @@ pub const PORT_SIGS_USAGE: &str =
       other function defines its `___boxed` wrapper too), each with the declaration's
       signature: --obj is `cargo xtask slean`'s object directory (default target/slean/obj),
       and the C++ archives are read from the Lean build that holds --lib.
+      --skeleton prints a Rust port of the module that defines every required symbol and
+      forwards each to the compiled original (`forward!`; static objects are the original's,
+      the initializers run the original's and copy its globals): the starting point of a port,
+      whose forwards are then replaced by real ports function by function.
 ";
 
 /// The undefined symbols of everything `cargo xtask slean` links besides the module objects'
@@ -332,11 +336,170 @@ fn required_symbols(
     Ok(required.into_iter().collect())
 }
 
+/// The Rust type of a compiled parameter or result, for a port's `extern "C"` signatures.
+fn rust_type(t: &slean_ir::types::IrType) -> Option<&'static str> {
+    use slean_ir::types::IrType::*;
+    Some(match t {
+        Object | TObject | Tagged | Erased => "O",
+        UInt8 => "u8",
+        UInt16 => "u16",
+        UInt32 => "u32",
+        UInt64 => "u64",
+        USize => "usize",
+        Float => "f64",
+        Float32 => "f32",
+        Void => "()",
+        Struct(..) | Union(..) => return None,
+    })
+}
+
+/// `port-sigs --skeleton`: a Rust port of `module` in which every symbol the port must define
+/// is there and forwards to the compiled original (`forward!`), static objects are the
+/// original's (`aliases`), and the initializers run the original's and copy its globals; the
+/// porter then replaces forwards by real ports, function by function, and drops the copied
+/// globals as they get computed natively.
+fn skeleton(
+    module: &str,
+    ir: &slean_ir::load::ModuleIr,
+    obj: &Path,
+    referenced: &BTreeSet<String>,
+) -> Result<String, String> {
+    use std::fmt::Write;
+    let o = obj.join(module.replace('.', "/")).with_extension("o");
+    let data = crate::symbols::object_data_symbols(&o)?;
+    let undefined = crate::symbols::object_undefined(&o)?;
+    let init = module.replace('.', "_");
+    let decls: BTreeMap<String, &Decl> = ir
+        .decls
+        .iter()
+        .map(|d| (d.name().mangle("l_"), d))
+        .collect();
+    let (mut fns, mut aliases, mut globals, mut todo) = (vec![], vec![], vec![], vec![]);
+    for s in required_symbols(module, obj, referenced)? {
+        if s.ends_with(&format!("initialize_{init}")) {
+            continue;
+        }
+        if let Some(&zeroed) = data.get(&s) {
+            let scalar = decls
+                .get(&s)
+                .is_some_and(|d| rust_type(d.result_type()) != Some("O"));
+            match (zeroed, scalar) {
+                (_, true) => todo.push(format!("{s}: a scalar global")),
+                (true, false) => globals.push(s),
+                (false, false) => aliases.push(s),
+            }
+            continue;
+        }
+        let base = s.strip_suffix("___boxed").unwrap_or(&s);
+        let Some(d) = decls.get(base) else {
+            todo.push(format!("{s}: no declaration in {module}.ir"));
+            continue;
+        };
+        let (params, result): (Vec<&str>, &str) = if base != s {
+            (d.params().iter().map(|_| "O").collect(), "O")
+        } else {
+            let p: Option<Vec<&str>> = d.params().iter().map(|p| rust_type(&p.ty)).collect();
+            match (p, rust_type(d.result_type())) {
+                (Some(p), Some(r)) => (p, r),
+                _ => {
+                    todo.push(format!("{s}: {}", signature(d)));
+                    continue;
+                }
+            }
+        };
+        let args: Vec<String> = params
+            .iter()
+            .enumerate()
+            .map(|(i, t)| format!("a{i}: {t}"))
+            .collect();
+        fns.push(format!(
+            "    fn {s}({}) -> {result}; // {} {}",
+            args.join(", "),
+            d.name(),
+            if base != s {
+                "(boxed)".to_string()
+            } else {
+                signature(d)
+            }
+        ));
+    }
+    let imports: Vec<String> = undefined
+        .iter()
+        .filter_map(|u| u.strip_prefix("initialize_"))
+        .filter(|m| *m != init)
+        .map(|m| format!("        {m}: runtime_initialize_{m}, initialize_{m},"))
+        .collect();
+    let mut out = String::new();
+    let path = module.replace('.', "/");
+    let _ = writeln!(out, "//! Port of `{module}` (`src/lake/{path}.lean`).\n");
+    let _ = writeln!(out, "use slean_leanobj::port;");
+    if !aliases.is_empty() {
+        let _ = writeln!(out, "use slean_leanobj::statics::SyncPtr;");
+    }
+    let _ = writeln!(out, "use slean_rt::lean::*;\n");
+    let _ = writeln!(out, "const MODULE: &str = \"{module}\";\n");
+    let _ = writeln!(out, "type O = *mut lean_object;\n");
+    for t in &todo {
+        let _ = writeln!(out, "// TODO {t}");
+    }
+    let _ = writeln!(out, "slean_leanobj::forward! {{");
+    for f in &fns {
+        let _ = writeln!(out, "{f}");
+    }
+    let _ = writeln!(out, "}}\n");
+    for a in &aliases {
+        let _ = writeln!(
+            out,
+            "#[unsafe(no_mangle)]\npub static mut {a}: SyncPtr = SyncPtr::boxed(0);"
+        );
+    }
+    for g in &globals {
+        let _ = writeln!(
+            out,
+            "#[unsafe(no_mangle)]\npub static mut {g}: O = std::ptr::null_mut();"
+        );
+    }
+    let copy: Vec<String> = globals
+        .iter()
+        .map(|g| format!("            {g} = port::original_global(\"{g}\");"))
+        .collect();
+    let original_init = |which: &str| {
+        format!(
+            "|builtin| unsafe {{\n        type Init = unsafe extern \"C\" fn(u8) -> O;\n        let res = port::original::<Init>(\"{which}initialize_{init}\")(builtin);\n        if lean_io_result_is_error(res) {{\n            return Some(res);\n        }}\n        lean_dec_ref(res);\n{}\n        None\n    }}",
+            copy.join("\n")
+        )
+    };
+    let _ = writeln!(
+        out,
+        "\nslean_leanobj::module_init! {{\n    module: MODULE,\n    names: runtime_initialize_{init}, meta_initialize_{init}, initialize_{init};\n    imports: [\n{}\n    ];\n    globals: [{}];\n    aliases: [{}];\n    runtime: {};\n    meta: {};\n}}\n",
+        imports.join("\n"),
+        globals.join(", "),
+        aliases.join(", "),
+        original_init("runtime_"),
+        original_init("meta_"),
+    );
+    let mut addrs: Vec<String> = aliases
+        .iter()
+        .chain(&globals)
+        .map(|a| format!("        &raw const {a} as *const (),"))
+        .collect();
+    for i in ["runtime_initialize_", "meta_initialize_", "initialize_"] {
+        addrs.push(format!("        {i}{init} as *const (),"));
+    }
+    let _ = writeln!(
+        out,
+        "/// Every entry point of the port, referenced from the binary so the linker keeps them.\npub fn entry_points() -> Vec<*const ()> {{\n    let mut v = forwarders();\n    v.extend([\n{}\n    ]);\n    v\n}}",
+        addrs.join("\n")
+    );
+    Ok(out)
+}
+
 /// `cargo xtask port-sigs`: see [`PORT_SIGS_USAGE`].
 pub fn port_sigs(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut lib = None;
     let mut obj = PathBuf::from("target/slean/obj");
     let mut required = false;
+    let mut skeleton_mode = false;
     let mut modules = Vec::new();
     let mut all = false;
     let mut args = args;
@@ -346,6 +509,10 @@ pub fn port_sigs(args: impl Iterator<Item = String>) -> Result<(), String> {
             "--all" => all = true,
             "--obj" => obj = PathBuf::from(args.next().ok_or("--obj needs a value")?),
             "--required" => required = true,
+            "--skeleton" => {
+                required = true;
+                skeleton_mode = true;
+            }
             m if !m.starts_with('-') => modules.push(m.to_string()),
             _ => return Err(format!("unknown argument {a}\n{PORT_SIGS_USAGE}")),
         }
@@ -364,6 +531,10 @@ pub fn port_sigs(args: impl Iterator<Item = String>) -> Result<(), String> {
         let file = lib.join(m.replace('.', "/")).with_extension("ir");
         let ir =
             slean_ir::load::read_ir_file(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+        if skeleton_mode {
+            print!("{}", skeleton(m, &ir, &obj, referenced.as_ref().unwrap())?);
+            continue;
+        }
         println!("{m}:");
         if let Some(referenced) = &referenced {
             let sigs: BTreeMap<String, (String, String)> = ir
