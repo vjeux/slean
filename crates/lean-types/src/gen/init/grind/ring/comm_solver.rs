@@ -499,7 +499,7 @@ impl PowerApi for Power {
     }
 }
 
-/// `Hash`/`Eq` of [`Expr`] from Lean's derived instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`Expr`] from Lean's instances (spec 026 FR8).
 impl lean_obj::HashEq for kinds::Expr {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
         lean_glue::instances::l_Lean_Grind_CommRing_instHashableExpr_hash(o)
@@ -509,7 +509,7 @@ impl lean_obj::HashEq for kinds::Expr {
     }
 }
 
-/// `Hash`/`Eq` of [`Mon`] from Lean's derived instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`Mon`] from Lean's instances (spec 026 FR8).
 impl lean_obj::HashEq for kinds::Mon {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
         lean_glue::instances::l_Lean_Grind_CommRing_instHashableMon_hash(o)
@@ -519,7 +519,7 @@ impl lean_obj::HashEq for kinds::Mon {
     }
 }
 
-/// `Hash`/`Eq` of [`Poly`] from Lean's derived instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`Poly`] from Lean's instances (spec 026 FR8).
 impl lean_obj::HashEq for kinds::Poly {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
         lean_glue::instances::l_Lean_Grind_CommRing_instHashablePoly_hash(o)
@@ -529,7 +529,7 @@ impl lean_obj::HashEq for kinds::Poly {
     }
 }
 
-/// `Hash`/`Eq` of [`Power`] from Lean's derived instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`Power`] from Lean's instances (spec 026 FR8).
 impl lean_obj::HashEq for kinds::Power {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
         lean_glue::instances::l_Lean_Grind_CommRing_instHashablePower_hash(o)

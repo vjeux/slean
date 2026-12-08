@@ -6348,7 +6348,7 @@ impl PendingSolverPropagationsDataApi for PendingSolverPropagationsData {
     }
 }
 
-/// `Hash`/`Eq` of [`CanonArgKey`] from Lean's derived instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`CanonArgKey`] from Lean's instances (spec 026 FR8).
 impl lean_obj::HashEq for kinds::CanonArgKey {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
         lean_glue::instances::l_Lean_Meta_Grind_instHashableCanonArgKey_hash(o)
@@ -6358,13 +6358,33 @@ impl lean_obj::HashEq for kinds::CanonArgKey {
     }
 }
 
-/// `Hash`/`Eq` of [`EMatchDiagNode`] from Lean's derived instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`CongrTheoremCacheKey`] from Lean's instances (spec 026 FR8).
+impl lean_obj::HashEq for kinds::CongrTheoremCacheKey {
+    fn lean_hash(o: &lean_obj::Obj) -> u64 {
+        lean_glue::instances::l_Lean_Meta_Grind_instHashableCongrTheoremCacheKey___lam__0(o)
+    }
+    fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+        lean_glue::instances::l_Lean_Meta_Grind_instBEqCongrTheoremCacheKey___lam__0(a, b)
+    }
+}
+
+/// `Hash`/`Eq` of [`EMatchDiagNode`] from Lean's instances (spec 026 FR8).
 impl lean_obj::HashEq for kinds::EMatchDiagNode {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
         lean_glue::instances::l_Lean_Meta_Grind_instHashableEMatchDiagNode_hash(o)
     }
     fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
         lean_glue::instances::l_Lean_Meta_Grind_instBEqEMatchDiagNode_beq(a, b)
+    }
+}
+
+/// `Hash`/`Eq` of [`SplitInfo`] from Lean's instances (spec 026 FR8).
+impl lean_obj::HashEq for kinds::SplitInfo {
+    fn lean_hash(o: &lean_obj::Obj) -> u64 {
+        lean_glue::instances::l_Lean_Meta_Grind_SplitInfo_hash(o)
+    }
+    fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+        lean_glue::instances::l_Lean_Meta_Grind_SplitInfo_beq(a, b)
     }
 }
 

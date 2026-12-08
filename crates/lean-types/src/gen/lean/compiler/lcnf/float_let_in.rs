@@ -284,7 +284,7 @@ impl FloatStateApi for FloatState {
     }
 }
 
-/// `Hash`/`Eq` of [`Decision`] from Lean's derived instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`Decision`] from Lean's instances (spec 026 FR8).
 impl lean_obj::HashEq for kinds::Decision {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
         lean_glue::instances::l_Lean_Compiler_LCNF_FloatLetIn_instHashableDecision_hash(o)

@@ -344,6 +344,16 @@ impl<T0: lean_obj::Value> TrieApi<T0> for Trie<T0> {
     }
 }
 
+/// `Hash`/`Eq` of [`Key`] from Lean's instances (spec 026 FR8).
+impl lean_obj::HashEq for kinds::Key {
+    fn lean_hash(o: &lean_obj::Obj) -> u64 {
+        lean_glue::instances::l_Lean_Meta_DiscrTree_Key_hash(o)
+    }
+    fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+        lean_glue::instances::l_Lean_Meta_DiscrTree_instBEqKey_beq(a, b)
+    }
+}
+
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct DiscrTree<T0>(core::marker::PhantomData<fn() -> (T0,)>);

@@ -506,7 +506,7 @@ impl MVarIdApi for MVarId {
     }
 }
 
-/// `Hash`/`Eq` of [`FVarId`] from Lean's derived instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`FVarId`] from Lean's instances (spec 026 FR8).
 impl lean_obj::HashEq for kinds::FVarId {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
         lean_glue::instances::l_Lean_instHashableFVarId_hash(o)
@@ -516,7 +516,17 @@ impl lean_obj::HashEq for kinds::FVarId {
     }
 }
 
-/// `Hash`/`Eq` of [`MVarId`] from Lean's derived instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`Literal`] from Lean's instances (spec 026 FR8).
+impl lean_obj::HashEq for kinds::Literal {
+    fn lean_hash(o: &lean_obj::Obj) -> u64 {
+        lean_glue::instances::l_Lean_Literal_hash(o)
+    }
+    fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+        lean_glue::instances::l_Lean_instBEqLiteral_beq(a, b)
+    }
+}
+
+/// `Hash`/`Eq` of [`MVarId`] from Lean's instances (spec 026 FR8).
 impl lean_obj::HashEq for kinds::MVarId {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
         lean_glue::instances::l_Lean_instHashableMVarId_hash(o)

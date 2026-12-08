@@ -4327,7 +4327,37 @@ impl RealizeValueResultApi for RealizeValueResult {
     }
 }
 
-/// `Hash`/`Eq` of [`SynthInstanceCacheKey`] from Lean's derived instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`DefEqCacheKey`] from Lean's instances (spec 026 FR8).
+impl lean_obj::HashEq for kinds::DefEqCacheKey {
+    fn lean_hash(o: &lean_obj::Obj) -> u64 {
+        lean_glue::instances::l_Lean_Meta_instHashableDefEqCacheKey___private__1(o)
+    }
+    fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+        lean_glue::instances::l_Lean_Meta_instBEqDefEqCacheKey_beq(a, b)
+    }
+}
+
+/// `Hash`/`Eq` of [`ExprConfigCacheKey`] from Lean's instances (spec 026 FR8).
+impl lean_obj::HashEq for kinds::ExprConfigCacheKey {
+    fn lean_hash(o: &lean_obj::Obj) -> u64 {
+        lean_glue::instances::l_Lean_Meta_instHashableExprConfigCacheKey___private__1(o)
+    }
+    fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+        lean_glue::instances::l_Lean_Meta_instBEqExprConfigCacheKey___lam__0(a, b)
+    }
+}
+
+/// `Hash`/`Eq` of [`InfoCacheKey`] from Lean's instances (spec 026 FR8).
+impl lean_obj::HashEq for kinds::InfoCacheKey {
+    fn lean_hash(o: &lean_obj::Obj) -> u64 {
+        lean_glue::instances::l_Lean_Meta_instHashableInfoCacheKey___private__1(o)
+    }
+    fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+        lean_glue::instances::l_Lean_Meta_instBEqInfoCacheKey_beq(a, b)
+    }
+}
+
+/// `Hash`/`Eq` of [`SynthInstanceCacheKey`] from Lean's instances (spec 026 FR8).
 impl lean_obj::HashEq for kinds::SynthInstanceCacheKey {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
         lean_glue::instances::l_Lean_Meta_instHashableSynthInstanceCacheKey_hash(o)

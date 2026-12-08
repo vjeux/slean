@@ -967,6 +967,26 @@ impl VCGenSpecAttrSpecTheoremsApi for VCGenSpecAttrSpecTheorems {
     }
 }
 
+/// `Hash`/`Eq` of [`DoSpecAttrSpecProof`] from Lean's instances (spec 026 FR8).
+impl lean_obj::HashEq for kinds::DoSpecAttrSpecProof {
+    fn lean_hash(o: &lean_obj::Obj) -> u64 {
+        lean_glue::instances::l_Lean_Elab_Tactic_Do_SpecAttr_instHashableSpecProof___lam__0(o)
+    }
+    fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+        lean_glue::instances::l_Lean_Elab_Tactic_Do_SpecAttr_instBEqSpecProof_beq(a, b)
+    }
+}
+
+/// `Hash`/`Eq` of [`VCGenSpecAttrSpecProof`] from Lean's instances (spec 026 FR8).
+impl lean_obj::HashEq for kinds::VCGenSpecAttrSpecProof {
+    fn lean_hash(o: &lean_obj::Obj) -> u64 {
+        lean_glue::instances::l_Lean_Elab_Tactic_VCGen_SpecAttr_instHashableSpecProof___lam__0(o)
+    }
+    fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+        lean_glue::instances::l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecProof_beq(a, b)
+    }
+}
+
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct DoSpecAttrSpecProof;

@@ -1216,7 +1216,17 @@ impl TypeAnalysisApi for TypeAnalysis {
     }
 }
 
-/// `Hash`/`Eq` of [`HypSource`] from Lean's derived instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`Hyp`] from Lean's instances (spec 026 FR8).
+impl lean_obj::HashEq for kinds::Hyp {
+    fn lean_hash(o: &lean_obj::Obj) -> u64 {
+        lean_glue::instances::l_Lean_Meta_Tactic_BVDecide_Normalize_instHashableHyp___lam__0(o)
+    }
+    fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+        lean_glue::instances::l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqHyp___lam__0(a, b)
+    }
+}
+
+/// `Hash`/`Eq` of [`HypSource`] from Lean's instances (spec 026 FR8).
 impl lean_obj::HashEq for kinds::HypSource {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
         lean_glue::instances::l_Lean_Meta_Tactic_BVDecide_Normalize_instHashableHypSource_hash(o)

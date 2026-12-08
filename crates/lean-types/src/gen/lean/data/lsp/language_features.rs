@@ -7184,7 +7184,7 @@ impl WorkspaceSymbolParamsApi for WorkspaceSymbolParams {
     }
 }
 
-/// `Hash`/`Eq` of [`CallHierarchyItem`] from Lean's derived instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`CallHierarchyItem`] from Lean's instances (spec 026 FR8).
 impl lean_obj::HashEq for kinds::CallHierarchyItem {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
         lean_glue::instances::l_Lean_Lsp_instHashableCallHierarchyItem_hash(o)
@@ -7194,7 +7194,7 @@ impl lean_obj::HashEq for kinds::CallHierarchyItem {
     }
 }
 
-/// `Hash`/`Eq` of [`CompletionIdentifier`] from Lean's derived instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`CompletionIdentifier`] from Lean's instances (spec 026 FR8).
 impl lean_obj::HashEq for kinds::CompletionIdentifier {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
         lean_glue::instances::l_Lean_Lsp_instHashableCompletionIdentifier_hash(o)
@@ -7204,7 +7204,7 @@ impl lean_obj::HashEq for kinds::CompletionIdentifier {
     }
 }
 
-/// `Hash`/`Eq` of [`CompletionItem`] from Lean's derived instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`CompletionItem`] from Lean's instances (spec 026 FR8).
 impl lean_obj::HashEq for kinds::CompletionItem {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
         lean_glue::instances::l_Lean_Lsp_instHashableCompletionItem_hash(o)
@@ -7214,7 +7214,7 @@ impl lean_obj::HashEq for kinds::CompletionItem {
     }
 }
 
-/// `Hash`/`Eq` of [`InsertReplaceEdit`] from Lean's derived instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`InsertReplaceEdit`] from Lean's instances (spec 026 FR8).
 impl lean_obj::HashEq for kinds::InsertReplaceEdit {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
         lean_glue::instances::l_Lean_Lsp_instHashableInsertReplaceEdit_hash(o)
@@ -7224,7 +7224,7 @@ impl lean_obj::HashEq for kinds::InsertReplaceEdit {
     }
 }
 
-/// `Hash`/`Eq` of [`ResolvableCompletionItem`] from Lean's derived instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`ResolvableCompletionItem`] from Lean's instances (spec 026 FR8).
 impl lean_obj::HashEq for kinds::ResolvableCompletionItem {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
         lean_glue::instances::l_Lean_Lsp_instHashableResolvableCompletionItem_hash(o)
@@ -7234,7 +7234,7 @@ impl lean_obj::HashEq for kinds::ResolvableCompletionItem {
     }
 }
 
-/// `Hash`/`Eq` of [`ResolvableCompletionItemData`] from Lean's derived instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`ResolvableCompletionItemData`] from Lean's instances (spec 026 FR8).
 impl lean_obj::HashEq for kinds::ResolvableCompletionItemData {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
         lean_glue::instances::l_Lean_Lsp_instHashableResolvableCompletionItemData_hash(o)
@@ -7244,7 +7244,7 @@ impl lean_obj::HashEq for kinds::ResolvableCompletionItemData {
     }
 }
 
-/// `Hash`/`Eq` of [`SymbolTag`] from Lean's derived instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`SymbolTag`] from Lean's instances (spec 026 FR8).
 impl lean_obj::HashEq for kinds::SymbolTag {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
         lean_glue::instances::l_Lean_Lsp_instHashableSymbolTag_hash(o.clone())

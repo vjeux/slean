@@ -30,6 +30,10 @@ lean_obj::import! {
     pub fn l_Lean_Elab_Command_instHashableAssertExists_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_Elab_Command_instHashableAssertExists_hash";
     /// `Lean.Elab.Command.instBEqAssertExists.beq`
     pub fn l_Lean_Elab_Command_instBEqAssertExists_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Elab_Command_instBEqAssertExists_beq";
+    /// `Lean.Elab.Tactic.Do.SpecAttr.instHashableSpecProof._lam_0`
+    pub fn l_Lean_Elab_Tactic_Do_SpecAttr_instHashableSpecProof___lam__0(x: &lean_obj::Obj) -> u64 = "l_Lean_Elab_Tactic_Do_SpecAttr_instHashableSpecProof___lam__0";
+    /// `Lean.Elab.Tactic.Do.SpecAttr.instBEqSpecProof.beq`
+    pub fn l_Lean_Elab_Tactic_Do_SpecAttr_instBEqSpecProof_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Elab_Tactic_Do_SpecAttr_instBEqSpecProof_beq";
     /// `Lean.Elab.Tactic.Grind.instHashableDSimpArgs.hash`
     pub fn l_Lean_Elab_Tactic_Grind_instHashableDSimpArgs_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_Elab_Tactic_Grind_instHashableDSimpArgs_hash";
     /// `Lean.Elab.Tactic.Grind.instBEqDSimpArgs.beq`
@@ -46,6 +50,10 @@ lean_obj::import! {
     pub fn l_Lean_Elab_Tactic_Grind_instHashableSimpCacheKey_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_Elab_Tactic_Grind_instHashableSimpCacheKey_hash";
     /// `Lean.Elab.Tactic.Grind.instBEqSimpCacheKey.beq`
     pub fn l_Lean_Elab_Tactic_Grind_instBEqSimpCacheKey_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Elab_Tactic_Grind_instBEqSimpCacheKey_beq";
+    /// `Lean.Elab.Tactic.VCGen.SpecAttr.instHashableSpecProof._lam_0`
+    pub fn l_Lean_Elab_Tactic_VCGen_SpecAttr_instHashableSpecProof___lam__0(x: &lean_obj::Obj) -> u64 = "l_Lean_Elab_Tactic_VCGen_SpecAttr_instHashableSpecProof___lam__0";
+    /// `Lean.Elab.Tactic.VCGen.SpecAttr.instBEqSpecProof.beq`
+    pub fn l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecProof_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecProof_beq";
     /// `Lean.instHashableExternAttrData.hash`
     pub fn l_Lean_instHashableExternAttrData_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_instHashableExternAttrData_hash";
     /// `Lean.instBEqExternAttrData.beq`
@@ -78,6 +86,10 @@ lean_obj::import! {
     pub fn l_Lean_Grind_CommRing_instHashablePower_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_Grind_CommRing_instHashablePower_hash";
     /// `Lean.Grind.CommRing.instBEqPower.beq`
     pub fn l_Lean_Grind_CommRing_instBEqPower_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Grind_CommRing_instBEqPower_beq";
+    /// `Lean.HeadIndex.hash`
+    pub fn l_Lean_HeadIndex_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_HeadIndex_hash";
+    /// `Lean.instBEqHeadIndex.beq`
+    pub fn l_Lean_instBEqHeadIndex_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_instBEqHeadIndex_beq";
     /// `Lean.instHashableHtml.hash`
     pub fn l_Lean_instHashableHtml_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_instHashableHtml_hash";
     /// `Lean.instBEqHtml.beq`
@@ -102,6 +114,14 @@ lean_obj::import! {
     pub fn l_Lean_instHashableLevelMVarId_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_instHashableLevelMVarId_hash";
     /// `Lean.instBEqLevelMVarId.beq`
     pub fn l_Lean_instBEqLevelMVarId_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_instBEqLevelMVarId_beq";
+    /// `Lean.Literal.hash`
+    pub fn l_Lean_Literal_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_Literal_hash";
+    /// `Lean.instBEqLiteral.beq`
+    pub fn l_Lean_instBEqLiteral_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_instBEqLiteral_beq";
+    /// `Lean.instHashableLocalInstance._lam_0`
+    pub fn l_Lean_instHashableLocalInstance___lam__0(x: &lean_obj::Obj) -> u64 = "l_Lean_instHashableLocalInstance___lam__0";
+    /// `Lean.instBEqLocalInstance._lam_0`
+    pub fn l_Lean_instBEqLocalInstance___lam__0(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_instBEqLocalInstance___lam__0";
     /// `Lean.Lsp.instHashableCallHierarchyItem.hash`
     pub fn l_Lean_Lsp_instHashableCallHierarchyItem_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_Lsp_instHashableCallHierarchyItem_hash";
     /// `Lean.Lsp.instBEqCallHierarchyItem.beq`
@@ -150,6 +170,22 @@ lean_obj::import! {
     pub fn l_Lean_Meta_instHashableAuxLemmaKey_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_instHashableAuxLemmaKey_hash";
     /// `Lean.Meta.instBEqAuxLemmaKey.beq`
     pub fn l_Lean_Meta_instBEqAuxLemmaKey_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Meta_instBEqAuxLemmaKey_beq";
+    /// `Lean.Meta.Canonicalizer.instHashableExprVisited._lam_0`
+    pub fn l_Lean_Meta_Canonicalizer_instHashableExprVisited___lam__0(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_Canonicalizer_instHashableExprVisited___lam__0";
+    /// `Lean.Meta.Canonicalizer.instBEqExprVisited._lam_0`
+    pub fn l_Lean_Meta_Canonicalizer_instBEqExprVisited___lam__0(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Meta_Canonicalizer_instBEqExprVisited___lam__0";
+    /// `Lean.Meta.instHashableDefEqCacheKey._private_1`
+    pub fn l_Lean_Meta_instHashableDefEqCacheKey___private__1(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_instHashableDefEqCacheKey___private__1";
+    /// `Lean.Meta.instBEqDefEqCacheKey.beq`
+    pub fn l_Lean_Meta_instBEqDefEqCacheKey_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Meta_instBEqDefEqCacheKey_beq";
+    /// `Lean.Meta.DiscrTree.Key.hash`
+    pub fn l_Lean_Meta_DiscrTree_Key_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_DiscrTree_Key_hash";
+    /// `Lean.Meta.DiscrTree.instBEqKey.beq`
+    pub fn l_Lean_Meta_DiscrTree_instBEqKey_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Meta_DiscrTree_instBEqKey_beq";
+    /// `Lean.Meta.instHashableExprConfigCacheKey._private_1`
+    pub fn l_Lean_Meta_instHashableExprConfigCacheKey___private__1(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_instHashableExprConfigCacheKey___private__1";
+    /// `Lean.Meta.instBEqExprConfigCacheKey._lam_0`
+    pub fn l_Lean_Meta_instBEqExprConfigCacheKey___lam__0(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Meta_instBEqExprConfigCacheKey___lam__0";
     /// `Lean.Meta.Ext.instHashableExtTheorem.hash`
     pub fn l_Lean_Meta_Ext_instHashableExtTheorem_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_Ext_instHashableExtTheorem_hash";
     /// `Lean.Meta.Ext.instBEqExtTheorem.beq`
@@ -162,6 +198,10 @@ lean_obj::import! {
     pub fn l_Lean_Meta_Grind_instHashableCanonArgKey_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_Grind_instHashableCanonArgKey_hash";
     /// `Lean.Meta.Grind.instBEqCanonArgKey.beq`
     pub fn l_Lean_Meta_Grind_instBEqCanonArgKey_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Meta_Grind_instBEqCanonArgKey_beq";
+    /// `Lean.Meta.Grind.instHashableCongrTheoremCacheKey._lam_0`
+    pub fn l_Lean_Meta_Grind_instHashableCongrTheoremCacheKey___lam__0(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_Grind_instHashableCongrTheoremCacheKey___lam__0";
+    /// `Lean.Meta.Grind.instBEqCongrTheoremCacheKey._lam_0`
+    pub fn l_Lean_Meta_Grind_instBEqCongrTheoremCacheKey___lam__0(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Meta_Grind_instBEqCongrTheoremCacheKey___lam__0";
     /// `Lean.Meta.Grind.instHashableEMatchDiagNode.hash`
     pub fn l_Lean_Meta_Grind_instHashableEMatchDiagNode_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_Grind_instHashableEMatchDiagNode_hash";
     /// `Lean.Meta.Grind.instBEqEMatchDiagNode.beq`
@@ -170,14 +210,50 @@ lean_obj::import! {
     pub fn l_Lean_Meta_Grind_instHashableEMatchTheoremKind_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_Grind_instHashableEMatchTheoremKind_hash";
     /// `Lean.Meta.Grind.instBEqEMatchTheoremKind.beq`
     pub fn l_Lean_Meta_Grind_instBEqEMatchTheoremKind_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Meta_Grind_instBEqEMatchTheoremKind_beq";
+    /// `Lean.Meta.Grind.instHashableEMatchTheoremPtr._lam_0`
+    pub fn l_Lean_Meta_Grind_instHashableEMatchTheoremPtr___lam__0(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_Grind_instHashableEMatchTheoremPtr___lam__0";
+    /// `Lean.Meta.Grind.instBEqEMatchTheoremPtr._lam_0`
+    pub fn l_Lean_Meta_Grind_instBEqEMatchTheoremPtr___lam__0(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Meta_Grind_instBEqEMatchTheoremPtr___lam__0";
+    /// `Lean.Meta.Grind.instHashableOrigin._lam_0`
+    pub fn l_Lean_Meta_Grind_instHashableOrigin___lam__0(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_Grind_instHashableOrigin___lam__0";
+    /// `Lean.Meta.Grind.instBEqOrigin._lam_0`
+    pub fn l_Lean_Meta_Grind_instBEqOrigin___lam__0(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Meta_Grind_instBEqOrigin___lam__0";
+    /// `Lean.Meta.Grind.SplitInfo.hash`
+    pub fn l_Lean_Meta_Grind_SplitInfo_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_Grind_SplitInfo_hash";
+    /// `Lean.Meta.Grind.SplitInfo.beq`
+    pub fn l_Lean_Meta_Grind_SplitInfo_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Meta_Grind_SplitInfo_beq";
+    /// `Lean.Meta.instHashableInfoCacheKey._private_1`
+    pub fn l_Lean_Meta_instHashableInfoCacheKey___private__1(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_instHashableInfoCacheKey___private__1";
+    /// `Lean.Meta.instBEqInfoCacheKey.beq`
+    pub fn l_Lean_Meta_instBEqInfoCacheKey_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Meta_instBEqInfoCacheKey_beq";
+    /// `Lean.Meta.instHashableOrigin._lam_0`
+    pub fn l_Lean_Meta_instHashableOrigin___lam__0(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_instHashableOrigin___lam__0";
+    /// `Lean.Meta.instBEqOrigin._lam_0`
+    pub fn l_Lean_Meta_instBEqOrigin___lam__0(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Meta_instBEqOrigin___lam__0";
+    /// `Lean.Meta.Sym.instHashableAlphaKey._private_1`
+    pub fn l_Lean_Meta_Sym_instHashableAlphaKey___private__1(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_Sym_instHashableAlphaKey___private__1";
+    /// `Lean.Meta.Sym.instBEqAlphaKey._private_1`
+    pub fn l_Lean_Meta_Sym_instBEqAlphaKey___private__1(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Meta_Sym_instBEqAlphaKey___private__1";
+    /// `Lean.Meta.Sym.instHashableExprPtr._lam_0`
+    pub fn l_Lean_Meta_Sym_instHashableExprPtr___lam__0(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_Sym_instHashableExprPtr___lam__0";
+    /// `Lean.Meta.Sym.instBEqExprPtr._lam_0`
+    pub fn l_Lean_Meta_Sym_instBEqExprPtr___lam__0(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Meta_Sym_instBEqExprPtr___lam__0";
     /// `Lean.Meta.instHashableSynthInstanceCacheKey.hash`
     pub fn l_Lean_Meta_instHashableSynthInstanceCacheKey_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_instHashableSynthInstanceCacheKey_hash";
     /// `Lean.Meta.instBEqSynthInstanceCacheKey.beq`
     pub fn l_Lean_Meta_instBEqSynthInstanceCacheKey_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Meta_instBEqSynthInstanceCacheKey_beq";
+    /// `Lean.Meta.Tactic.BVDecide.Normalize.instHashableHyp._lam_0`
+    pub fn l_Lean_Meta_Tactic_BVDecide_Normalize_instHashableHyp___lam__0(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_Tactic_BVDecide_Normalize_instHashableHyp___lam__0";
+    /// `Lean.Meta.Tactic.BVDecide.Normalize.instBEqHyp._lam_0`
+    pub fn l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqHyp___lam__0(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqHyp___lam__0";
     /// `Lean.Meta.Tactic.BVDecide.Normalize.instHashableHypSource.hash`
     pub fn l_Lean_Meta_Tactic_BVDecide_Normalize_instHashableHypSource_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_Tactic_BVDecide_Normalize_instHashableHypSource_hash";
     /// `Lean.Meta.Tactic.BVDecide.Normalize.instBEqHypSource.beq`
     pub fn l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqHypSource_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqHypSource_beq";
+    /// `Lean.Parser.instHashableParserCacheKey._lam_0`
+    pub fn l_Lean_Parser_instHashableParserCacheKey___lam__0(x: &lean_obj::Obj) -> u64 = "l_Lean_Parser_instHashableParserCacheKey___lam__0";
+    /// `Lean.Parser.instBEqParserCacheKey.beq`
+    pub fn l_Lean_Parser_instBEqParserCacheKey_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Parser_instBEqParserCacheKey_beq";
     /// `Lean.Server.FileWorker.instHashableAbsoluteLspSemanticToken.hash`
     pub fn l_Lean_Server_FileWorker_instHashableAbsoluteLspSemanticToken_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_Server_FileWorker_instHashableAbsoluteLspSemanticToken_hash";
     /// `Lean.Server.FileWorker.instBEqAbsoluteLspSemanticToken.beq`

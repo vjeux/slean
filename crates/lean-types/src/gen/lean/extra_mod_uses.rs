@@ -205,7 +205,7 @@ impl IndirectModUseApi for IndirectModUse {
     }
 }
 
-/// `Hash`/`Eq` of [`ExtraModUse`] from Lean's derived instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`ExtraModUse`] from Lean's instances (spec 026 FR8).
 impl lean_obj::HashEq for kinds::ExtraModUse {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
         lean_glue::instances::l_Lean_instHashableExtraModUse_hash(o)

@@ -956,7 +956,7 @@ impl<T0: lean_obj::Value> ResponseErrorApi<T0> for ResponseError<T0> {
     }
 }
 
-/// `Hash`/`Eq` of [`RequestID`] from Lean's derived instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`RequestID`] from Lean's instances (spec 026 FR8).
 impl lean_obj::HashEq for kinds::RequestID {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
         lean_glue::instances::l_Lean_JsonRpc_instHashableRequestID_hash(o)

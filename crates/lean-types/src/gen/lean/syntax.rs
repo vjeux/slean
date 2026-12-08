@@ -337,7 +337,7 @@ impl TraverserApi for Traverser {
     }
 }
 
-/// `Hash`/`Eq` of [`Range`] from Lean's derived instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`Range`] from Lean's instances (spec 026 FR8).
 impl lean_obj::HashEq for kinds::Range {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
         lean_glue::instances::l_Lean_Syntax_instHashableRange_hash(o)

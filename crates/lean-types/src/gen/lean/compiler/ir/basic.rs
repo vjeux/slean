@@ -2133,7 +2133,7 @@ impl VarIdApi for VarId {
     }
 }
 
-/// `Hash`/`Eq` of [`JoinPointId`] from Lean's derived instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`JoinPointId`] from Lean's instances (spec 026 FR8).
 impl lean_obj::HashEq for kinds::JoinPointId {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
         lean_glue::instances::l_Lean_IR_instHashableJoinPointId_hash(o)
@@ -2143,7 +2143,7 @@ impl lean_obj::HashEq for kinds::JoinPointId {
     }
 }
 
-/// `Hash`/`Eq` of [`VarId`] from Lean's derived instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`VarId`] from Lean's instances (spec 026 FR8).
 impl lean_obj::HashEq for kinds::VarId {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
         lean_glue::instances::l_Lean_IR_instHashableVarId_hash(o)

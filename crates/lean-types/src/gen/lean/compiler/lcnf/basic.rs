@@ -2744,7 +2744,7 @@ impl SignatureApi for Signature {
     }
 }
 
-/// `Hash`/`Eq` of [`CtorInfo`] from Lean's derived instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`CtorInfo`] from Lean's instances (spec 026 FR8).
 impl lean_obj::HashEq for kinds::CtorInfo {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
         lean_glue::instances::l_Lean_Compiler_LCNF_instHashableCtorInfo_hash(o)
@@ -2754,7 +2754,7 @@ impl lean_obj::HashEq for kinds::CtorInfo {
     }
 }
 
-/// `Hash`/`Eq` of [`LitValue`] from Lean's derived instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`LitValue`] from Lean's instances (spec 026 FR8).
 impl lean_obj::HashEq for kinds::LitValue {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
         lean_glue::instances::l_Lean_Compiler_LCNF_instHashableLitValue_hash(o)

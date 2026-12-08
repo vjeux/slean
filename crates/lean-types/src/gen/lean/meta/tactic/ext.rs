@@ -245,7 +245,7 @@ impl ExtTheoremsApi for ExtTheorems {
     }
 }
 
-/// `Hash`/`Eq` of [`ExtTheorem`] from Lean's derived instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`ExtTheorem`] from Lean's instances (spec 026 FR8).
 impl lean_obj::HashEq for kinds::ExtTheorem {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
         lean_glue::instances::l_Lean_Meta_Ext_instHashableExtTheorem_hash(o)

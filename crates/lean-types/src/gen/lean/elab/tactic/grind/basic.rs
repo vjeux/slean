@@ -1242,7 +1242,7 @@ impl StateApi for State {
     }
 }
 
-/// `Hash`/`Eq` of [`DSimpArgs`] from Lean's derived instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`DSimpArgs`] from Lean's instances (spec 026 FR8).
 impl lean_obj::HashEq for kinds::DSimpArgs {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
         lean_glue::instances::l_Lean_Elab_Tactic_Grind_instHashableDSimpArgs_hash(o)
@@ -1252,7 +1252,7 @@ impl lean_obj::HashEq for kinds::DSimpArgs {
     }
 }
 
-/// `Hash`/`Eq` of [`DSimpCacheKey`] from Lean's derived instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`DSimpCacheKey`] from Lean's instances (spec 026 FR8).
 impl lean_obj::HashEq for kinds::DSimpCacheKey {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
         lean_glue::instances::l_Lean_Elab_Tactic_Grind_instHashableDSimpCacheKey_hash(o)
@@ -1262,7 +1262,7 @@ impl lean_obj::HashEq for kinds::DSimpCacheKey {
     }
 }
 
-/// `Hash`/`Eq` of [`ExtraTheorem`] from Lean's derived instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`ExtraTheorem`] from Lean's instances (spec 026 FR8).
 impl lean_obj::HashEq for kinds::ExtraTheorem {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
         lean_glue::instances::l_Lean_Elab_Tactic_Grind_instHashableExtraTheorem_hash(o)
@@ -1272,7 +1272,7 @@ impl lean_obj::HashEq for kinds::ExtraTheorem {
     }
 }
 
-/// `Hash`/`Eq` of [`SimpCacheKey`] from Lean's derived instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`SimpCacheKey`] from Lean's instances (spec 026 FR8).
 impl lean_obj::HashEq for kinds::SimpCacheKey {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
         lean_glue::instances::l_Lean_Elab_Tactic_Grind_instHashableSimpCacheKey_hash(o)

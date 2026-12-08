@@ -147,7 +147,7 @@ impl ExternEntryApi for ExternEntry {
     }
 }
 
-/// `Hash`/`Eq` of [`ExternAttrData`] from Lean's derived instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`ExternAttrData`] from Lean's instances (spec 026 FR8).
 impl lean_obj::HashEq for kinds::ExternAttrData {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
         lean_glue::instances::l_Lean_instHashableExternAttrData_hash(o)
@@ -157,7 +157,7 @@ impl lean_obj::HashEq for kinds::ExternAttrData {
     }
 }
 
-/// `Hash`/`Eq` of [`ExternEntry`] from Lean's derived instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`ExternEntry`] from Lean's instances (spec 026 FR8).
 impl lean_obj::HashEq for kinds::ExternEntry {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
         lean_glue::instances::l_Lean_instHashableExternEntry_hash(o)

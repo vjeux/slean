@@ -1353,8 +1353,6 @@ fn derived_hash_eq(
             Some((ns, last)) => (format!("{ns}."), last.to_string()),
             None => (String::new(), n.clone()),
         };
-        let hash_fn = format!("{ns}instHashable{last}.hash");
-        let beq_fn = format!("{ns}instBEq{last}.beq");
         if !decls_of.contains_key(&ind.module) {
             let ir = lean_abi_gen::calls::module_ir(&search, &ind.module)?;
             decls_of.insert(
@@ -1366,6 +1364,48 @@ fn derived_hash_eq(
             );
         }
         let decls = &decls_of[&ind.module];
+        // The instance's function: `<inst>.hash` / `<inst>.beq` when derived, or its single
+        // `<inst>._private_N` when the instance's body is a private definition.
+        let find = |inst: String, field: &str, arity: usize, ret: IrType| -> Option<String> {
+            let prefix = format!("{inst}.");
+            let found: Vec<&String> = decls
+                .iter()
+                .filter(|(name, d)| {
+                    name.strip_prefix(prefix.as_str()).is_some_and(|rest| {
+                        rest == field
+                            || rest.strip_prefix("_private_").is_some_and(|k| !k.is_empty() && k.bytes().all(|c| c.is_ascii_digit()))
+                    }) && matches!(d, Decl::Fdecl { params, ty, .. } if params.len() == arity && *ty == ret)
+                })
+                .map(|(name, _)| name)
+                .collect();
+            if found.len() == 1 {
+                return Some(found[0].clone());
+            }
+            // `instance : Hashable T := ⟨T.hash⟩`: the instance's closed term is a partial
+            // application of the function (its `_boxed` form) to no arguments.
+            let closed = decls
+                .get(&format!("{inst}._closed_0"))
+                .or_else(|| decls.get(&inst))?;
+            let Decl::Fdecl { body, .. } = closed else {
+                return None;
+            };
+            let [slean_ir::types::Instr::Vdecl(_, _, slean_ir::types::Expr::Pap(f, args))] =
+                body.instrs.as_slice()
+            else {
+                return None;
+            };
+            let f = f.to_string();
+            let f = f.strip_suffix("._boxed").unwrap_or(&f).to_string();
+            (args.is_empty()
+                && matches!(decls.get(&f), Some(Decl::Fdecl { params, ty, .. }) if params.len() == arity && *ty == ret))
+                .then_some(f)
+        };
+        let (Some(hash_fn), Some(beq_fn)) = (
+            find(format!("{ns}instHashable{last}"), "hash", 1, IrType::UInt64),
+            find(format!("{ns}instBEq{last}"), "beq", 2, IrType::UInt8),
+        ) else {
+            continue;
+        };
         let (
             Some(Decl::Fdecl {
                 params: hp, ty: ht, ..
@@ -1403,7 +1443,7 @@ fn derived_hash_eq(
             arg(bp[1].borrow, "b")
         ));
         code.entry(ind.module.clone()).or_default().push_str(&format!(
-            "/// `Hash`/`Eq` of [`{rust}`] from Lean's derived instances (spec 026 FR8).\nimpl lean_obj::HashEq for kinds::{rust} {{\n    fn lean_hash(o: &lean_obj::Obj) -> u64 {{\n        lean_glue::instances::{hsym}({})\n    }}\n    fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {{\n        lean_glue::instances::{bsym}({}, {})\n    }}\n}}\n\n",
+            "/// `Hash`/`Eq` of [`{rust}`] from Lean's instances (spec 026 FR8).\nimpl lean_obj::HashEq for kinds::{rust} {{\n    fn lean_hash(o: &lean_obj::Obj) -> u64 {{\n        lean_glue::instances::{hsym}({})\n    }}\n    fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {{\n        lean_glue::instances::{bsym}({}, {})\n    }}\n}}\n\n",
             pass(hp[0].borrow, "o"),
             pass(bp[0].borrow, "a"),
             pass(bp[1].borrow, "b")
