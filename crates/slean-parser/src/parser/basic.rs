@@ -670,10 +670,20 @@ pub fn suppress_inside_quot(p: Parser) -> Parser {
 
 /// `leadingNode n prec p`: `checkPrec prec >> node n p >> setLhsPrec prec`.
 pub fn leading_node(n: &Name, prec: &Nat, p: &Parser) -> Parser {
-    andthen(
-        &andthen(&check_prec(prec.clone()), &node(n, p)),
-        &set_lhs_prec(prec.clone()),
-    )
+    andthen_chain(vec![
+        check_prec(prec.clone()),
+        node(n, p),
+        set_lhs_prec(prec.clone()),
+    ])
+}
+
+/// `p₁ >> p₂ >> … >> pₙ`: `>>` associates to the right, as Lean's `infixr`.
+fn andthen_chain(mut ps: Vec<Parser>) -> Parser {
+    let mut acc = ps.pop().expect("a nonempty chain");
+    while let Some(p) = ps.pop() {
+        acc = andthen(&p, &acc);
+    }
+    acc
 }
 
 /// `trailingNodeAux n p`.
@@ -689,11 +699,12 @@ pub fn trailing_node_aux(n: &Name, p: &Parser) -> Parser {
 
 /// `trailingNode n prec lhsPrec p`.
 pub fn trailing_node(n: &Name, prec: &Nat, lhs_prec: &Nat, p: &Parser) -> Parser {
-    let a = andthen(&check_prec(prec.clone()), &check_lhs_prec(lhs_prec.clone()));
-    andthen(
-        &andthen(&a, &trailing_node_aux(n, p)),
-        &set_lhs_prec(prec.clone()),
-    )
+    andthen_chain(vec![
+        check_prec(prec.clone()),
+        check_lhs_prec(lhs_prec.clone()),
+        trailing_node_aux(n, p),
+        set_lhs_prec(prec.clone()),
+    ])
 }
 
 /// `mergeOrElseErrors s error1 iniPos mergeErrors`.
@@ -3749,13 +3760,11 @@ pub fn push_none_fn(s: ParserState) -> ParserState {
 
 /// `antiquotNestedExpr`.
 fn mk_antiquot_nested_expr() -> Parser {
-    let p = andthen(
-        &andthen(
-            &symbol_no_antiquot(&Str::new("(")),
-            &dec_quot_depth(term_parser(nat(0))),
-        ),
-        &symbol_no_antiquot(&Str::new(")")),
-    );
+    let p = andthen_chain(vec![
+        symbol_no_antiquot(&Str::new("(")),
+        dec_quot_depth(term_parser(nat(0))),
+        symbol_no_antiquot(&Str::new(")")),
+    ]);
     node(&Name::of(&["antiquotNestedExpr"]), &p)
 }
 
@@ -3773,10 +3782,13 @@ fn mk_antiquot_expr() -> Parser {
 fn token_antiquot_parser() -> Parser {
     let ws = || check_no_ws_before(Str::new("no space before"));
     let antiquot_expr: Parser = unsafe { borrowed(l_Lean_Parser_antiquotExpr) };
-    let a = andthen(&ws(), &symbol_no_antiquot(&Str::new("%")));
-    let a = andthen(&a, &symbol_no_antiquot(&Str::new("$")));
-    let a = andthen(&a, &ws());
-    andthen(&a, &antiquot_expr)
+    andthen_chain(vec![
+        ws(),
+        symbol_no_antiquot(&Str::new("%")),
+        symbol_no_antiquot(&Str::new("$")),
+        ws(),
+        antiquot_expr,
+    ])
 }
 
 /// `tokenAntiquotFn c s`.
@@ -3840,16 +3852,15 @@ fn name_append(a: Name, b: Name) -> Name {
 }
 
 /// `setExpected [] "$" >> manyNoAntiquot (checkNoWsBefore "" >> "$") >> checkNoWsBefore "no space before spliced term"`.
-fn antiquot_prefix() -> Parser {
+/// `setExpected [] "$" >> manyNoAntiquot (checkNoWsBefore "" >> "$") >> checkNoWsBefore "no space before
+/// spliced term"`, as its three parsers (the chain they start continues after them).
+fn antiquot_prefix() -> Vec<Parser> {
     let dollar = symbol(&Str::new("$"));
-    let a = andthen(
-        &set_expected(List::nil(), dollar.clone()),
-        &many_no_antiquot(&andthen(&check_no_ws_before(Str::new("")), &dollar)),
-    );
-    andthen(
-        &a,
-        &check_no_ws_before(Str::new("no space before spliced term")),
-    )
+    vec![
+        set_expected(List::nil(), dollar.clone()),
+        many_no_antiquot(&andthen(&check_no_ws_before(Str::new("")), &dollar)),
+        check_no_ws_before(Str::new("no space before spliced term")),
+    ]
 }
 
 /// `mkAntiquot name kind anonymous isPseudoKind`.
@@ -3859,13 +3870,11 @@ pub fn mk_antiquot(name: &Str, kind: &Name, anonymous: bool, is_pseudo_kind: boo
         k = name_append(k, Name::of(&["pseudo"]));
     }
     let k = name_append(k, Name::of(&["antiquot"]));
-    let name_p = andthen(
-        &andthen(
-            &check_no_ws_before(Str::new(&format!("no space before ':{}'", name.as_str()))),
-            &symbol(&Str::new(":")),
-        ),
-        &non_reserved_symbol(name, false),
-    );
+    let name_p = andthen_chain(vec![
+        check_no_ws_before(Str::new(&format!("no space before ':{}'", name.as_str()))),
+        symbol(&Str::new(":")),
+        non_reserved_symbol(name, false),
+    ]);
     let name_p = node(&Name::of(&["antiquotName"]), &name_p);
     // if parsing the kind fails and `anonymous` is true, check that we're not ignoring a different
     // antiquotation kind via `noImmediateColon`
@@ -3878,7 +3887,9 @@ pub fn mk_antiquot(name: &Str, kind: &Name, anonymous: bool, is_pseudo_kind: boo
     };
     // antiquotations are not part of the "standard" syntax, so hide "expected '$'" on error
     let antiquot_expr: Parser = unsafe { borrowed(l_Lean_Parser_antiquotExpr) };
-    let body = andthen(&andthen(&antiquot_prefix(), &antiquot_expr), &name_p);
+    let mut parts = antiquot_prefix();
+    parts.extend([antiquot_expr, name_p]);
+    let body = andthen_chain(parts);
     leading_node(&k, &nat(MAX_PREC), &atomic(body))
 }
 
@@ -3954,10 +3965,14 @@ pub fn without_info(p: &Parser) -> Parser {
 /// `mkAntiquotSplice kind p suffix`.
 pub fn mk_antiquot_splice(kind: &Name, p: &Parser, suffix: &Parser) -> Parser {
     let k = name_append(kind.clone(), Name::of(&["antiquot_scope"]));
-    let a = andthen(&antiquot_prefix(), &symbol(&Str::new("[")));
-    let a = andthen(&a, &node(&self::kind(unsafe { l_Lean_nullKind }), p));
-    let a = andthen(&a, &symbol(&Str::new("]")));
-    let a = andthen(&a, suffix);
+    let mut parts = antiquot_prefix();
+    parts.extend([
+        symbol(&Str::new("[")),
+        node(&self::kind(unsafe { l_Lean_nullKind }), p),
+        symbol(&Str::new("]")),
+        suffix.clone(),
+    ]);
+    let a = andthen_chain(parts);
     leading_node(&k, &nat(MAX_PREC), &atomic(a))
 }
 
@@ -3998,7 +4013,8 @@ fn with_antiquot_suffix_splice_run(
     }
 }
 
-unsafe extern "C" fn with_antiquot_suffix_splice_run_c(kind: O, p: O, suffix: O, c: O, s: O) -> O {
+/// Lean's `withAntiquotSuffixSplice._lam_0`: `p`'s function, the kind, then the suffix's function fixed.
+unsafe extern "C" fn with_antiquot_suffix_splice_run_c(p: O, kind: O, suffix: O, c: O, s: O) -> O {
     unsafe {
         let (k, p, suffix, c) = (
             Name::from_raw(kind),
@@ -4017,8 +4033,8 @@ pub fn with_antiquot_suffix_splice(kind: &Name, p: &Parser, suffix: &Parser) -> 
         parser_fn(
             with_antiquot_suffix_splice_run_c as *const (),
             vec![
-                kind.clone().into_raw(),
                 p.r#fn().clone().into_raw(),
+                kind.clone().into_raw(),
                 suffix.r#fn().clone().into_raw(),
             ],
         ),
