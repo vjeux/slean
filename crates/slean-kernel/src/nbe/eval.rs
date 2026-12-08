@@ -31,6 +31,12 @@ impl Vk<'_> {
     #[inline(always)]
     pub(super) fn eval(&mut self, e: ExprId, env: EnvId, sub: Sub) -> R<V> {
         let n = self.ex(e);
+        self.eval_node(e, n, env, sub)
+    }
+
+    /// [`Vk::eval`] of term `e`, whose node `n` the caller has read.
+    #[inline(always)]
+    pub(super) fn eval_node(&mut self, e: ExprId, n: &ExprNode, env: EnvId, sub: Sub) -> R<V> {
         if n.kind() == ExprKind::BVar {
             return self.env_get(env, n.raw_a());
         }

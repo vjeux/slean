@@ -57,6 +57,19 @@ impl Vk<'_> {
     #[inline(always)]
     pub(super) fn infer(&mut self, e: ExprId, env: EnvId, sub: Sub, infer_only: bool) -> R<V> {
         let n = self.ex(e);
+        self.infer_node(e, n, env, sub, infer_only)
+    }
+
+    /// [`Vk::infer`] of term `e`, whose node `n` the caller has read.
+    #[inline(always)]
+    pub(super) fn infer_node(
+        &mut self,
+        e: ExprId,
+        n: &ExprNode,
+        env: EnvId,
+        sub: Sub,
+        infer_only: bool,
+    ) -> R<V> {
         if n.kind() == ExprKind::BVar {
             let v = self.env_get(env, n.raw_a())?;
             return self.type_of(v);
@@ -313,31 +326,35 @@ impl Vk<'_> {
         args.reverse();
         let mut ft = self.infer(f, env, sub, infer_only)?;
         for &a in &args {
+            let an = self.ex(a);
             let p = self.ensure_pi(ft)?;
             if !infer_only {
                 let d = V(self.node(p).d);
-                if self.ex(a).kind() == ExprKind::Lam && self.node(d).tag == Tag::Pi {
+                if an.kind() == ExprKind::Lam && self.node(d).tag == Tag::Pi {
                     if !self.check_lam(a, env, sub, d)? {
                         return reject("application type mismatch");
                     }
                 } else {
-                    let at = self.infer(a, env, sub, false)?;
-                    if !self.is_eager_reduce(a) {
-                        if !self.def_eq(at, d)? {
-                            return reject("application type mismatch");
-                        }
-                    } else {
-                        let saved = std::mem::replace(&mut self.eager, true);
-                        let r = self.def_eq(at, d);
-                        self.eager = saved;
-                        if !r? {
-                            return reject("application type mismatch");
+                    let at = self.infer_node(a, an, env, sub, false)?;
+                    // Equal values need neither the comparison nor its mode.
+                    if at != d {
+                        if !self.is_eager_reduce(an) {
+                            if !self.def_eq(at, d)? {
+                                return reject("application type mismatch");
+                            }
+                        } else {
+                            let saved = std::mem::replace(&mut self.eager, true);
+                            let r = self.def_eq(at, d);
+                            self.eager = saved;
+                            if !r? {
+                                return reject("application type mismatch");
+                            }
                         }
                     }
                 }
             }
             let x = if self.uses_arg(p) {
-                self.eval(a, env, sub)?
+                self.eval_node(a, an, env, sub)?
             } else {
                 self.w.dummy
             };
@@ -346,9 +363,8 @@ impl Vk<'_> {
         Ok(ft)
     }
 
-    /// Whether `a` is `eagerReduce _ _`.
-    fn is_eager_reduce(&self, a: ExprId) -> bool {
-        let n = self.ex(a);
+    /// Whether `n` is `eagerReduce _ _`.
+    fn is_eager_reduce(&self, n: &ExprNode) -> bool {
         if n.kind() != ExprKind::App {
             return false;
         }
