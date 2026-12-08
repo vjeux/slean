@@ -21,6 +21,7 @@ mod porting;
 mod rt;
 mod stdlib;
 mod symbols;
+mod tactic_prof;
 mod util;
 
 /// Each task's own usage text, concatenated: a list rather than a format string with one
@@ -55,6 +56,7 @@ fn usage() -> String {
         port_skeleton::USAGE,
         ir::USAGE,
         elab_prof::USAGE,
+        tactic_prof::USAGE,
         rt::USAGE,
         rt::BENCH_USAGE,
         rt::GEN_APPLY_USAGE,
@@ -93,6 +95,7 @@ fn main() {
         Some("downstream-summary") => downstream_summary::run(args),
         Some("port-skeleton") => port_skeleton::run(args),
         Some("elab-prof") => elab_prof::run(args),
+        Some("tactic-prof") => tactic_prof::run(args),
         Some("kbench") => kbench::run(args),
         Some("kbench-build") => kbench::build(args),
         Some("callgrind-top") => callgrind::run(args),
