@@ -234,10 +234,6 @@ lean_obj::import! {
     pub fn l_Lean_Meta_Sym_instHashableAlphaKey___private__1(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_Sym_instHashableAlphaKey___private__1";
     /// `Lean.Meta.Sym.instBEqAlphaKey._private_1`
     pub fn l_Lean_Meta_Sym_instBEqAlphaKey___private__1(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Meta_Sym_instBEqAlphaKey___private__1";
-    /// `Lean.Meta.Sym.instHashableExprPtr._lam_0`
-    pub fn l_Lean_Meta_Sym_instHashableExprPtr___lam__0(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_Sym_instHashableExprPtr___lam__0";
-    /// `Lean.Meta.Sym.instBEqExprPtr._lam_0`
-    pub fn l_Lean_Meta_Sym_instBEqExprPtr___lam__0(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Meta_Sym_instBEqExprPtr___lam__0";
     /// `Lean.Meta.instHashableSynthInstanceCacheKey.hash`
     pub fn l_Lean_Meta_instHashableSynthInstanceCacheKey_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_instHashableSynthInstanceCacheKey_hash";
     /// `Lean.Meta.instBEqSynthInstanceCacheKey.beq`

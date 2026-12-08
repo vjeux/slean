@@ -1326,7 +1326,12 @@ fn derived_hash_eq(
     use slean_ir::types::{Decl, IrType};
     let search = vec![lib.to_path_buf()];
     // Hand-written in lean-types' hash_eq.rs (their instances are externs or computed fields).
-    let hand = ["Lean.Name", "Lean.Level", "Lean.Expr"];
+    let hand = [
+        "Lean.Name",
+        "Lean.Level",
+        "Lean.Expr",
+        "Lean.Meta.Sym.ExprPtr",
+    ];
     let mut glue = String::new();
     let mut decls_of: std::collections::BTreeMap<String, rustc_hash::FxHashMap<String, Decl>> =
         Default::default();

@@ -63,5 +63,17 @@ impl HashEq for expr_kinds::Expr {
     }
 }
 
+/// `Lean.Meta.Sym.ExprPtr` (Lean/Meta/Sym/ExprPtr.lean), represented by its expression:
+/// `hash a = (ptrAddrUnsafe a.expr >>> 3).toUInt64` and `a == b` is pointer equality, ported
+/// (an address computation; containers' unit tests use it without Lean's compiled code).
+impl HashEq for crate::lean::meta::sym::expr_ptr::kinds::ExprPtr {
+    fn lean_hash(o: &Obj) -> u64 {
+        (o.addr() >> 3) as u64
+    }
+    fn lean_beq(a: &Obj, b: &Obj) -> bool {
+        a.ptr_eq(b)
+    }
+}
+
 #[allow(dead_code)]
 fn _uses(_: &LString, _: &Nat) {}
