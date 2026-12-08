@@ -719,6 +719,9 @@ enum TaskPass {
     Off,
     Record(FxHashMap<usize, bool>),
     Replay(FxHashMap<usize, bool>),
+    /// Every task as running, whatever its state: the digests of a monadic call's states
+    /// (see [`with_opaque_tasks`]).
+    Opaque,
 }
 
 thread_local! {
@@ -745,11 +748,25 @@ pub fn end_pair() {
     TASK_PASS.with(|t| *t.borrow_mut() = TaskPass::Off);
 }
 
+/// Runs `f` with every task digested as running (never by its value). A monadic call's states
+/// hold the tasks it started (a realization's kernel-checking task in the environment): each
+/// run starts its own, finishing at a different time, so digesting their values when finished
+/// made equal states differ; what the tasks compute shows in the rest of the state.
+pub fn with_opaque_tasks<R>(f: impl FnOnce() -> R) -> R {
+    let saved = TASK_PASS.with(|t| std::mem::replace(&mut *t.borrow_mut(), TaskPass::Opaque));
+    let r = f();
+    TASK_PASS.with(|t| *t.borrow_mut() = saved);
+    r
+}
+
 /// Whether to write task `t` by its value, given the pair's first serialization.
 unsafe fn task_finished_for_pair(t: *mut lean_object) -> bool {
+    if TASK_PASS.with(|p| matches!(*p.borrow(), TaskPass::Opaque)) {
+        return false;
+    }
     let now = unsafe { finished_task_value(t) }.is_some();
     TASK_PASS.with(|p| match &mut *p.borrow_mut() {
-        TaskPass::Off => now,
+        TaskPass::Off | TaskPass::Opaque => now,
         TaskPass::Record(m) => {
             m.insert(t as usize, now);
             now
@@ -764,6 +781,24 @@ unsafe fn task_finished_for_pair(t: *mut lean_object) -> bool {
 #[cfg(test)]
 mod structural_tests {
     use super::*;
+
+    /// spec 004 FR2: a monadic call's state digests see every task as running, so two runs
+    /// whose tasks finished at different times (or computed through different objects) compare
+    /// equal; elsewhere a finished task is digested by its value.
+    #[test]
+    fn state_digests_see_tasks_as_running() {
+        unsafe {
+            let t1 = slean_rt::task::lean_task_pure(lean_box(1));
+            let t2 = slean_rt::task::lean_task_pure(lean_box(2));
+            let s1 = ctor(0, &[t1]);
+            let s2 = ctor(0, &[t2]);
+            let d = |s| structural(s, std::ptr::null_mut(), &mut FxHashMap::default());
+            assert_ne!(d(s1), d(s2), "finished tasks are digested by value");
+            assert_eq!(with_opaque_tasks(|| d(s1)), with_opaque_tasks(|| d(s2)));
+            lean_dec(s1);
+            lean_dec(s2);
+        }
+    }
 
     unsafe fn ctor(tag: u32, fields: &[*mut lean_object]) -> *mut lean_object {
         unsafe {

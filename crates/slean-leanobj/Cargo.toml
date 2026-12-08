@@ -9,6 +9,7 @@ repository.workspace = true
 [dependencies]
 # API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
 slean-rt = { path = "../slean-rt" }
+lean-obj = { path = "../lean-obj" }
 # Read-recording keys (`fingerprint`): BLAKE3-128 as slean-db's database computes them.
 slean-record = { path = "../slean-record" }
 

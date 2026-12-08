@@ -1031,6 +1031,7 @@ dependencies = [
  "lean-calls",
  "lean-obj",
  "lean-types",
+ "slean-core",
  "slean-leanobj",
  "slean-rt",
 ]
@@ -1152,6 +1153,7 @@ dependencies = [
 name = "slean-leanobj"
 version = "0.0.0"
 dependencies = [
+ "lean-obj",
  "slean-db",
  "slean-record",
  "slean-rt",

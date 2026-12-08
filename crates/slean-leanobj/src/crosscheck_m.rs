@@ -87,6 +87,13 @@ pub unsafe fn compare(
         let h_port = heartbeats() - start;
         let words_port = serialize_value(r_port);
         let states_port = serialize_states(refs, &snapshot);
+        // Under SLEAN_RUST_CHECK_VERBOSE, the port's final states are kept to locate a difference.
+        let verbose = std::env::var_os("SLEAN_RUST_CHECK_VERBOSE").is_some();
+        let finals_port: Vec<*mut lean_object> = if verbose {
+            refs.iter().map(|&r| lean_st_ref_get(r)).collect()
+        } else {
+            Vec::new()
+        };
         lean_dec(r_port);
         for (&r, &s) in refs.iter().zip(&snapshot) {
             lean_inc(s);
@@ -126,7 +133,7 @@ pub unsafe fn compare(
             lean_dec(s);
         }
         let mut details = Vec::new();
-        if std::env::var_os("SLEAN_RUST_CHECK_VERBOSE").is_some() {
+        if verbose {
             if !crate::crosscheck::same_result(&words_lean, &words_port) {
                 let (a, b) = first_difference(&words_lean, &words_port);
                 details.push(("result".to_string(), a, b));
@@ -134,9 +141,26 @@ pub unsafe fn compare(
             for (index, (a, b)) in states_lean.iter().zip(&states_port).enumerate() {
                 if !crate::crosscheck::same_result(a, b) {
                     let (a, b) = first_difference(a, b);
-                    details.push((format!("state {index}"), a, b));
+                    // Where the two final states first differ, as a path of field indices.
+                    let lean_final = lean_st_ref_get(refs[index]);
+                    let path = finals_port.get(index).and_then(|p| {
+                        lean_obj::graph::diff_path(
+                            lean_obj::ffi::borrow::<lean_obj::Obj>(&lean_final),
+                            lean_obj::ffi::borrow::<lean_obj::Obj>(p),
+                            64,
+                        )
+                    });
+                    lean_dec(lean_final);
+                    details.push((
+                        format!("state {index} (path: {})", path.unwrap_or_default()),
+                        a,
+                        b,
+                    ));
                 }
             }
+        }
+        for p in finals_port {
+            lean_dec(p);
         }
         let mut mismatches = Vec::new();
         if !crate::crosscheck::same_result(&words_lean, &words_port) {
@@ -329,11 +353,10 @@ unsafe fn serialize_states(
             .zip(snapshot)
             .map(|(&r, &old)| {
                 let new = lean_st_ref_get(r);
-                let mut out = vec![crate::crosscheck::structural(
-                    new,
-                    old,
-                    &mut FxHashMap::default(),
-                )];
+                // The tasks a call starts finish at different times in the two runs.
+                let mut out = vec![crate::crosscheck::with_opaque_tasks(|| {
+                    crate::crosscheck::structural(new, old, &mut FxHashMap::default())
+                })];
                 let mut ids = FxHashMap::default();
                 serialize_value_diff(new, old, &mut out, &mut ids);
                 lean_dec(new);
