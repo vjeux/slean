@@ -5,6 +5,7 @@ mod downstream;
 mod elab_prof;
 mod externs;
 mod ir;
+mod kbench;
 mod lean_build;
 mod lean_patches;
 mod lean_scan;
@@ -37,6 +38,7 @@ fn usage() -> String {
         perf::USAGE,
         porting::USAGE,
         downstream::USAGE,
+        kbench::USAGE,
         ir::USAGE,
         elab_prof::USAGE,
         rt::USAGE,
@@ -70,6 +72,7 @@ fn main() {
         Some("porting") => porting::run(args),
         Some("downstream-api") => downstream::run(args),
         Some("elab-prof") => elab_prof::run(args),
+        Some("kbench") => kbench::run(args),
         Some("ir-tests") => ir::run(args),
         Some("rt-tests") => rt::run(args),
         Some("rt-bench") => rt::bench(args),
