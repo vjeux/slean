@@ -126,6 +126,17 @@ impl View for LiveObj {
     }
 }
 
+/// The signature of a declaration ([`Decoder::decl_signature`]).
+pub struct DeclSig {
+    pub name: Name,
+    pub params: Vec<Param>,
+    pub ty: IrType,
+    pub is_extern: bool,
+    /// The body is `⊥` (`mkDummyExternDecl`).
+    pub body_is_unreachable: bool,
+    pub sorry_dep: Option<Name>,
+}
+
 /// Decodes IR values, caching names by object identity (names are heavily shared).
 #[derive(Default)]
 pub struct Decoder {
@@ -462,6 +473,41 @@ impl Decoder {
 
     /// `Decl`: `fdecl` (0) has fields `[f, xs, type, body, info]` with `DeclInfo` fields
     /// `[sorryDep?, maxJp, maxVar]`; `extern` (1) has `[f, xs, type, ext]`.
+    /// The signature of a declaration, without decoding its body; `name`, when given, is its
+    /// already known name.
+    pub fn decl_signature<V: View>(&mut self, o: V, name: Option<Name>) -> Result<DeclSig> {
+        let name = match name {
+            Some(n) => n,
+            None => self.name(o.field(0)?)?,
+        };
+        let params = self.params(o.field(1)?)?;
+        let ty = self.ir_type(o.field(2)?)?;
+        match o.tag()? {
+            0 => {
+                // `FnBody.unreachable` is the scalar constructor 12.
+                let body = o.field(3)?;
+                let info = o.field(4)?;
+                Ok(DeclSig {
+                    name,
+                    params,
+                    ty,
+                    is_extern: false,
+                    body_is_unreachable: body.is_scalar() && body.unbox() == 12,
+                    sorry_dep: self.option_name(info.field(0)?)?,
+                })
+            }
+            1 => Ok(DeclSig {
+                name,
+                params,
+                ty,
+                is_extern: true,
+                body_is_unreachable: false,
+                sorry_dep: None,
+            }),
+            t => err(format!("invalid Decl tag {t}")),
+        }
+    }
+
     pub fn decl<V: View>(&mut self, o: V) -> Result<Decl> {
         let name = self.name(o.field(0)?)?;
         let params = self.params(o.field(1)?)?;

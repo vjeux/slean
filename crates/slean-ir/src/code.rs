@@ -9,15 +9,71 @@
 use std::collections::HashMap;
 use std::sync::{OnceLock, RwLock};
 
-use crate::abi::{self, Obj};
+use crate::abi;
 use crate::name::Name;
 use crate::types::*;
 
 /// A process-wide interned function name.
 pub type FnId = u32;
 
+/// FxHash, the multiply-rotate hash of Firefox and rustc: fast for the small keys of the
+/// interpreter's tables (function ids, addresses, names).
+#[derive(Default, Clone, Copy)]
+pub struct FxHasher {
+    hash: u64,
+}
+
+impl FxHasher {
+    #[inline]
+    fn add(&mut self, w: u64) {
+        self.hash = (self.hash.rotate_left(5) ^ w).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+}
+
+impl std::hash::Hasher for FxHasher {
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        let (words, rest) = bytes.as_chunks::<8>();
+        for w in words {
+            self.add(u64::from_le_bytes(*w));
+        }
+        if !rest.is_empty() {
+            let mut b = [0u8; 8];
+            b[..rest.len()].copy_from_slice(rest);
+            self.add(u64::from_le_bytes(b));
+        }
+    }
+
+    #[inline]
+    fn write_u8(&mut self, i: u8) {
+        self.add(i as u64);
+    }
+
+    #[inline]
+    fn write_u32(&mut self, i: u32) {
+        self.add(i as u64);
+    }
+
+    #[inline]
+    fn write_u64(&mut self, i: u64) {
+        self.add(i);
+    }
+
+    #[inline]
+    fn write_usize(&mut self, i: usize) {
+        self.add(i as u64);
+    }
+
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.hash
+    }
+}
+
+pub type FxMap<K, V> = HashMap<K, V, std::hash::BuildHasherDefault<FxHasher>>;
+
 struct Interner {
-    ids: HashMap<Name, FnId>,
+    ids: FxMap<Name, FnId>,
     names: Vec<Name>,
 }
 
@@ -25,7 +81,7 @@ fn interner() -> &'static RwLock<Interner> {
     static I: OnceLock<RwLock<Interner>> = OnceLock::new();
     I.get_or_init(|| {
         RwLock::new(Interner {
-            ids: HashMap::new(),
+            ids: FxMap::default(),
             names: Vec::new(),
         })
     })
@@ -71,7 +127,8 @@ impl Ty {
     }
 }
 
-fn ty(t: &IrType) -> Result<Ty, String> {
+/// The slot type of IR type `t`.
+pub fn ty(t: &IrType) -> Result<Ty, String> {
     Ok(match t {
         IrType::Float => Ty::Float,
         IrType::Float32 => Ty::Float32,
@@ -182,23 +239,84 @@ pub struct Body {
     pub jps: Box<[JoinPoint]>,
 }
 
-/// A compiled declaration.
-#[derive(Debug)]
+/// A compiled declaration: its signature, and its body compiled on first use (most functions an
+/// interpreter resolves run natively and never need theirs).
 pub struct Code {
     pub name: Name,
     pub id: FnId,
     pub params: Box<[ParamInfo]>,
     pub ret: Ty,
-    /// `None` for `extern` declarations.
-    pub body: Option<Body>,
     pub sorry_dep: Option<Name>,
+    /// An `extern` declaration (no body).
+    pub is_extern: bool,
+    /// The body is `⊥` (`mkDummyExternDecl`).
+    pub body_is_unreachable: bool,
+    body: std::sync::OnceLock<Body>,
+    source: Option<BodySource>,
+}
+
+/// Compiles a body on demand.
+pub type BodySource = Box<dyn Fn() -> Result<Body, String> + Send + Sync>;
+
+impl std::fmt::Debug for Code {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Code")
+            .field("name", &self.name)
+            .field("params", &self.params)
+            .field("ret", &self.ret)
+            .field("is_extern", &self.is_extern)
+            .finish()
+    }
 }
 
 impl Code {
-    /// The body is `⊥` (`mkDummyExternDecl`).
-    pub fn body_is_unreachable(&self) -> bool {
-        matches!(&self.body, Some(b) if b.entry.ops.is_empty() && matches!(b.entry.term, Term::Unreachable))
+    /// The body, compiled on first use; `None` for `extern` declarations. Compilation errors are
+    /// thrown as interpreter errors.
+    pub fn body(&self) -> Option<&Body> {
+        if self.is_extern {
+            return None;
+        }
+        Some(self.body.get_or_init(|| {
+            let src = self.source.as_ref().expect("a body or its source");
+            src().unwrap_or_else(|e| crate::interp::throw(e))
+        }))
     }
+
+    /// A declaration whose body `source` compiles on first use. `params` and `ret` come from the
+    /// declaration's signature.
+    #[allow(clippy::too_many_arguments)]
+    pub fn lazy(
+        name: Name,
+        params: &[Param],
+        ret: &IrType,
+        sorry_dep: Option<Name>,
+        is_extern: bool,
+        body_is_unreachable: bool,
+        source: BodySource,
+    ) -> Result<Code, String> {
+        Ok(Code {
+            id: intern(&name),
+            name,
+            params: param_infos(params)?,
+            ret: ty(ret)?,
+            sorry_dep,
+            is_extern,
+            body_is_unreachable,
+            body: std::sync::OnceLock::new(),
+            source: (!is_extern).then_some(source),
+        })
+    }
+}
+
+fn param_infos(ps: &[Param]) -> Result<Box<[ParamInfo]>, String> {
+    ps.iter()
+        .map(|p| {
+            Ok(ParamInfo {
+                ty: ty(&p.ty)?,
+                borrow: p.borrow,
+            })
+        })
+        .collect()
 }
 
 struct Compiler<'a> {
@@ -232,52 +350,50 @@ impl Compiler<'_> {
     }
 
     fn lit(&self, v: &LitVal, t: Ty) -> Result<u64, String> {
-        // SAFETY: the runtime is loaded whenever code is compiled.
-        unsafe {
-            match v {
-                LitVal::Str(s) => {
-                    let o = abi::mk_string(s);
-                    abi::lean_mark_persistent(o);
-                    Ok(o as u64)
-                }
-                LitVal::Num(n) => {
-                    let obj = || -> Obj {
-                        match n {
-                            Nat::Small(v) => abi::lean_uint64_to_nat(*v),
-                            Nat::Big(_) => {
-                                let s = std::ffi::CString::new(n.to_decimal()).unwrap();
-                                abi::lean_cstr_to_nat(s.as_ptr())
-                            }
+        literal_bits(v, t)
+    }
+}
+
+/// The slot value of literal `v` of type `t`: scalars as their bits, objects persistent. Needs the
+/// runtime.
+pub fn literal_bits(v: &LitVal, t: Ty) -> Result<u64, String> {
+    // SAFETY: the runtime is loaded whenever code is compiled.
+    unsafe {
+        match v {
+            LitVal::Str(s) => {
+                let o = abi::mk_string(s);
+                abi::lean_mark_persistent(o);
+                Ok(o as u64)
+            }
+            LitVal::Num(n) => {
+                let o = match n {
+                    Nat::Small(v) => abi::lean_uint64_to_nat(*v),
+                    Nat::Big(_) => {
+                        let s = std::ffi::CString::new(n.to_decimal()).unwrap();
+                        abi::lean_cstr_to_nat(s.as_ptr())
+                    }
+                };
+                // The conversions borrow `o`.
+                let r = match t {
+                    Ty::Float => abi::lean_float_of_nat(o).to_bits(),
+                    Ty::Float32 => abi::lean_float32_of_nat(o).to_bits() as u64,
+                    Ty::U8 | Ty::U16 | Ty::U32 | Ty::USize => abi::lean_usize_of_nat(o) as u64,
+                    Ty::U64 => abi::lean_uint64_of_nat(o),
+                    Ty::Obj => {
+                        if !abi::lean_is_scalar(o) {
+                            abi::lean_mark_persistent(o);
                         }
-                    };
-                    Ok(match t {
-                        Ty::Float => abi::lean_float_of_nat(obj()).to_bits(),
-                        Ty::Float32 => abi::lean_float32_of_nat(obj()).to_bits() as u64,
-                        Ty::U8 | Ty::U16 | Ty::U32 | Ty::USize => {
-                            let o = obj();
-                            let r = abi::lean_usize_of_nat(o) as u64;
-                            abi::lean_dec(o);
-                            r
-                        }
-                        Ty::U64 => {
-                            let o = obj();
-                            let r = abi::lean_uint64_of_nat(o);
-                            abi::lean_dec(o);
-                            r
-                        }
-                        Ty::Obj => {
-                            let o = obj();
-                            if !abi::lean_is_scalar(o) {
-                                abi::lean_mark_persistent(o);
-                            }
-                            o as u64
-                        }
-                    })
-                }
+                        return Ok(o as u64);
+                    }
+                };
+                abi::lean_dec(o);
+                Ok(r)
             }
         }
     }
+}
 
+impl Compiler<'_> {
     fn expr(&self, e: &Expr, t: Ty) -> Result<Ex, String> {
         Ok(match e {
             Expr::Ctor(i, ys) => {
@@ -421,16 +537,7 @@ impl Compiler<'_> {
 pub fn compile(d: &Decl) -> Result<Code, String> {
     let name = d.name().clone();
     let id = intern(&name);
-    let params = d
-        .params()
-        .iter()
-        .map(|p| {
-            Ok(ParamInfo {
-                ty: ty(&p.ty)?,
-                borrow: p.borrow,
-            })
-        })
-        .collect::<Result<Box<[ParamInfo]>, String>>()?;
+    let params = param_infos(d.params())?;
     let ret = ty(d.result_type())?;
     match d {
         Decl::Extern { .. } => Ok(Code {
@@ -438,46 +545,65 @@ pub fn compile(d: &Decl) -> Result<Code, String> {
             id,
             params,
             ret,
-            body: None,
             sorry_dep: None,
+            is_extern: true,
+            body_is_unreachable: false,
+            body: std::sync::OnceLock::new(),
+            source: None,
         }),
-        Decl::Fdecl {
-            params: ps,
-            body,
-            info,
-            ..
-        } => {
-            let frame = info.max_var.max(ps.iter().map(|p| p.x).max().unwrap_or(0));
-            let mut c = Compiler {
-                self_id: id,
-                frame,
-                jps: Vec::new(),
-                scope: HashMap::new(),
-                decl: &name,
-            };
-            for p in ps {
-                c.slot(p.x)?;
-            }
-            let entry = c.block(body)?;
-            let jps = c
-                .jps
-                .into_iter()
-                .map(|j| j.expect("join point compiled"))
-                .collect();
-            let ps_ok = ps.iter().enumerate().all(|(i, p)| p.x as usize == i + 1);
-            if !ps_ok {
-                return Err(format!(
-                    "parameters of {name} are not x_1..x_n, which the calling convention needs"
-                ));
-            }
+        Decl::Fdecl { body, info, .. } => {
+            let unreachable = body.instrs.is_empty() && matches!(body.term, Terminal::Unreachable);
+            let compiled = compile_body(d)?;
             Ok(Code {
                 name,
                 id,
                 params,
                 ret,
-                body: Some(Body { frame, entry, jps }),
                 sorry_dep: info.sorry_dep.clone(),
+                is_extern: false,
+                body_is_unreachable: unreachable,
+                body: std::sync::OnceLock::from(compiled),
+                source: None,
             })
         }
     }
+}
+
+/// Compiles the body of a function declaration.
+pub fn compile_body(d: &Decl) -> Result<Body, String> {
+    let Decl::Fdecl {
+        name,
+        params: ps,
+        body,
+        info,
+        ..
+    } = d
+    else {
+        return Err(format!("{} is an extern declaration", d.name()));
+    };
+    let id = intern(name);
+    let frame = info.max_var.max(ps.iter().map(|p| p.x).max().unwrap_or(0));
+    let mut c = Compiler {
+        self_id: id,
+        frame,
+        jps: Vec::new(),
+        scope: HashMap::new(),
+        decl: name,
+    };
+    for p in ps {
+        c.slot(p.x)?;
+    }
+    let entry = c.block(body)?;
+    let jps = c
+        .jps
+        .into_iter()
+        .map(|j| j.expect("join point compiled"))
+        .collect();
+    let ps_ok = ps.iter().enumerate().all(|(i, p)| p.x as usize == i + 1);
+    if !ps_ok {
+        return Err(format!(
+            "parameters of {name} are not x_1..x_n, which the calling convention needs"
+        ));
+    }
+    Ok(Body { frame, entry, jps })
 }

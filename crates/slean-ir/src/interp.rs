@@ -15,7 +15,6 @@
 //! its state sits behind an `UnsafeCell` and is never borrowed across a call that can re-enter.
 
 use std::cell::{Cell, UnsafeCell};
-use std::collections::HashMap;
 use std::ffi::c_void;
 use std::sync::{Arc, OnceLock, RwLock};
 
@@ -94,14 +93,14 @@ unsafe impl Sync for Native {}
 
 /// Native symbol lookups, successes and failures (`g_native_symbol_cache`); native code is never
 /// unloaded once the interpreter runs.
-fn native_cache() -> &'static RwLock<HashMap<FnId, Option<Native>>> {
-    static C: OnceLock<RwLock<HashMap<FnId, Option<Native>>>> = OnceLock::new();
+fn native_cache() -> &'static RwLock<FxMap<FnId, Option<Native>>> {
+    static C: OnceLock<RwLock<FxMap<FnId, Option<Native>>>> = OnceLock::new();
     C.get_or_init(Default::default)
 }
 
 /// Values of `[init]` declarations without native code, set by [`run_init`] (`g_init_globals`).
-fn init_globals() -> &'static RwLock<HashMap<FnId, usize>> {
-    static C: OnceLock<RwLock<HashMap<FnId, usize>>> = OnceLock::new();
+fn init_globals() -> &'static RwLock<FxMap<FnId, usize>> {
+    static C: OnceLock<RwLock<FxMap<FnId, usize>>> = OnceLock::new();
     C.get_or_init(Default::default)
 }
 
@@ -118,7 +117,44 @@ struct State {
     stack: Vec<u64>,
     /// The functions of the active calls, for error stack traces.
     frames: Vec<FnId>,
-    slots: Vec<Option<Box<Slot>>>,
+    slots: SlotTable,
+}
+
+/// Slots by function id, in pages of 256: ids are global, so an interpreter touches a sparse set
+/// of them, and a fresh interpreter (one per `evalConst`) must stay cheap to create and drop.
+type SlotPage = [Option<Box<Slot>>; 256];
+
+#[derive(Default)]
+struct SlotTable {
+    pages: Vec<Option<Box<SlotPage>>>,
+}
+
+impl SlotTable {
+    #[inline]
+    fn get(&self, f: FnId) -> Option<&Slot> {
+        self.pages.get((f >> 8) as usize)?.as_ref()?[(f & 255) as usize].as_deref()
+    }
+
+    #[inline]
+    fn get_mut(&mut self, f: FnId) -> Option<&mut Slot> {
+        self.pages.get_mut((f >> 8) as usize)?.as_mut()?[(f & 255) as usize].as_deref_mut()
+    }
+
+    fn insert(&mut self, f: FnId, s: Slot) {
+        let p = (f >> 8) as usize;
+        if self.pages.len() <= p {
+            self.pages.resize_with(p + 1, || None);
+        }
+        let page = self.pages[p].get_or_insert_with(|| Box::new(std::array::from_fn(|_| None)));
+        page[(f & 255) as usize] = Some(Box::new(s));
+    }
+
+    fn iter(&self) -> impl Iterator<Item = &Slot> {
+        self.pages
+            .iter()
+            .flatten()
+            .flat_map(|p| p.iter().flatten().map(|s| &**s))
+    }
 }
 
 pub struct Interp {
@@ -226,6 +262,38 @@ unsafe fn unbox_t(o: Obj, t: Ty) -> u64 {
     }
 }
 
+/// Arguments of a call: up to 16 inline (the closure ABI's limit for separate arguments), more on
+/// the heap.
+struct ArgBuf {
+    inline: [Obj; abi::LEAN_CLOSURE_MAX_ARGS],
+    heap: Vec<Obj>,
+    len: usize,
+}
+
+impl ArgBuf {
+    #[inline]
+    fn new(len: usize) -> ArgBuf {
+        ArgBuf {
+            inline: [std::ptr::null_mut(); abi::LEAN_CLOSURE_MAX_ARGS],
+            heap: if len > abi::LEAN_CLOSURE_MAX_ARGS {
+                vec![std::ptr::null_mut(); len]
+            } else {
+                Vec::new()
+            },
+            len,
+        }
+    }
+
+    #[inline]
+    fn slice(&mut self) -> &mut [Obj] {
+        if self.len <= abi::LEAN_CLOSURE_MAX_ARGS {
+            &mut self.inline[..self.len]
+        } else {
+            &mut self.heap
+        }
+    }
+}
+
 /// Calls a native function of the boxed ABI with `args` (`curry` in `src/runtime/apply.cpp`):
 /// up to 16 separate arguments, else one array.
 unsafe fn curry(f: *mut c_void, args: &mut [Obj]) -> Obj {
@@ -270,9 +338,9 @@ impl Interp {
             env,
             prefer_native,
             st: UnsafeCell::new(State {
-                stack: Vec::with_capacity(1024),
+                stack: Vec::new(),
                 frames: Vec::new(),
-                slots: Vec::new(),
+                slots: SlotTable::default(),
             }),
         }
     }
@@ -346,9 +414,11 @@ impl Interp {
     }
 
     /// The slot of `f`, resolving its code and native symbol on first use (`lookup_symbol`).
-    fn slot(&self, f: FnId) -> (Arc<Code>, Option<Native>) {
-        if let Some(Some(s)) = self.st().slots.get(f as usize) {
-            return (s.code.clone(), s.native);
+    fn slot(&self, f: FnId) -> (&Code, Option<Native>) {
+        // SAFETY (both returns): slots are never removed while the interpreter lives, and the
+        // slot's `Arc` keeps the code alive at a stable address.
+        if let Some(s) = self.st().slots.get(f) {
+            return (unsafe { &*Arc::as_ptr(&s.code) }, s.native);
         }
         let Some(code) = self.env.code(f) else {
             throw(format!(
@@ -357,16 +427,16 @@ impl Interp {
             ));
         };
         let native = self.resolve_native(&code);
-        let st = self.st();
-        if st.slots.len() <= f as usize {
-            st.slots.resize_with(f as usize + 1, || None);
-        }
-        st.slots[f as usize] = Some(Box::new(Slot {
-            code: code.clone(),
-            native,
-            constant: None,
-        }));
-        (code, native)
+        let ptr = Arc::as_ptr(&code);
+        self.st().slots.insert(
+            f,
+            Slot {
+                code,
+                native,
+                constant: None,
+            },
+        );
+        (unsafe { &*ptr }, native)
     }
 
     fn resolve_native(&self, code: &Code) -> Option<Native> {
@@ -378,7 +448,7 @@ impl Interp {
             return n;
         }
         let mut r = None;
-        if self.prefer_native || code.body.is_none() || self.env.has_init_attr(&code.name) {
+        if self.prefer_native || code.is_extern || self.env.has_init_attr(&code.name) {
             let mut mangled = self.env.symbol_stem(&code.name);
             let p = abi::lookup_symbol(&mangled_boxed_name(&mangled));
             if !p.is_null() {
@@ -406,7 +476,7 @@ impl Interp {
 
     /// Runs the body of `code` in the frame at `bp`, whose parameters are already set.
     fn run(&self, code: &Code, bp: usize) -> u64 {
-        let Some(body) = &code.body else {
+        let Some(body) = code.body() else {
             throw(format!(
                 "(interpreter) IR of declaration '{}' not available; this may point to a missing `meta` check in a metaprogram",
                 code.name
@@ -443,11 +513,16 @@ impl Interp {
                     b = next;
                 }
                 Term::TailSelf(ys) => {
-                    // Argument and parameter slots may overlap: evaluate all arguments first.
-                    let vals: Vec<u64> = ys.iter().map(|a| self.arg(bp, *a)).collect();
-                    for (i, v) in vals.into_iter().enumerate() {
-                        self.set(bp, i as u32, v);
+                    // Argument and parameter slots may overlap: evaluate all arguments first, at
+                    // the end of the stack.
+                    let top = self.st().stack.len();
+                    for a in ys.iter() {
+                        let v = self.arg(bp, *a);
+                        self.st().stack.push(v);
                     }
+                    let st = self.st();
+                    st.stack.copy_within(top..top + ys.len(), bp);
+                    st.stack.truncate(top);
                     b = &body.entry;
                     self.check_system();
                 }
@@ -578,7 +653,11 @@ impl Interp {
                 Ex::Const(f) => self.load(*f, t),
                 Ex::Pap(f, ys) => {
                     let (code, native) = self.slot(*f);
-                    let mut args: Vec<Obj> = ys.iter().map(|a| self.arg(bp, *a) as Obj).collect();
+                    let mut buf = ArgBuf::new(ys.len());
+                    let args = buf.slice();
+                    for (i, a) in ys.iter().enumerate() {
+                        args[i] = self.arg(bp, *a) as Obj;
+                    }
                     match native {
                         Some(n) => {
                             // Point the closure directly at the native symbol.
@@ -592,11 +671,15 @@ impl Interp {
                             }
                             cls as u64
                         }
-                        None => self.stub_closure(&code, &mut args) as u64,
+                        None => self.stub_closure(code, args) as u64,
                     }
                 }
                 Ex::Ap(x, ys) => {
-                    let mut args: Vec<Obj> = ys.iter().map(|a| self.arg(bp, *a) as Obj).collect();
+                    let mut buf = ArgBuf::new(ys.len());
+                    let args = buf.slice();
+                    for (i, a) in ys.iter().enumerate() {
+                        args[i] = self.arg(bp, *a) as Obj;
+                    }
                     let f = self.obj(bp, *x);
                     abi::lean_apply_n(f, args.len() as u32, args.as_mut_ptr()) as u64
                 }
@@ -640,22 +723,74 @@ impl Interp {
 
     /// A saturated call of `f` with arguments from the frame at `bp` (`call`).
     fn call(&self, f: FnId, ys: &[A], bp: usize) -> u64 {
+        self.call_with(f, ys.len(), |i| self.arg(bp, ys[i]))
+    }
+
+    /// The number of parameters of `f`.
+    pub fn arity(&self, f: FnId) -> usize {
+        self.slot(f).0.params.len()
+    }
+
+    /// The value of the nullary function `f`, borrowed from this interpreter's cache.
+    pub fn load_const(&self, f: FnId) -> u64 {
+        let t = self.slot(f).0.ret;
+        self.load(f, t)
+    }
+
+    /// Whether `f` returns an object (rather than an unboxed scalar).
+    pub fn returns_obj(&self, f: FnId) -> bool {
+        !self.slot(f).0.ret.is_scalar()
+    }
+
+    /// A partial application of `f` to the (owned) `args`: a closure over its native code, or
+    /// over an interpreter stub.
+    pub fn pap(&self, f: FnId, args: &mut [Obj]) -> Obj {
         let (code, native) = self.slot(f);
-        if let Some(n) = native {
+        // SAFETY: closures of the declared arity over owned arguments.
+        unsafe {
+            match native {
+                Some(n) => {
+                    let cls = abi::lean_alloc_closure(
+                        n.addr,
+                        code.params.len() as u32,
+                        args.len() as u32,
+                    );
+                    for (i, a) in args.iter().enumerate() {
+                        abi::lean_closure_set(cls, i, *a);
+                    }
+                    cls
+                }
+                None => self.stub_closure(code, args),
+            }
+        }
+    }
+
+    /// A saturated call of `f` with the given slot values as arguments (borrowed parameters
+    /// borrowed, owned ones consumed), for compiled code calling interpreted code.
+    pub fn call_values(&self, f: FnId, vals: &[u64]) -> u64 {
+        self.call_with(f, vals.len(), |i| vals[i])
+    }
+
+    /// A saturated call of `f` with `n` arguments, the `i`-th being `arg(i)`.
+    #[inline]
+    fn call_with(&self, f: FnId, n: usize, arg: impl Fn(usize) -> u64) -> u64 {
+        let (code, native) = self.slot(f);
+        if let Some(nat) = native {
             // SAFETY: boxed-ABI call with arguments of the declared types.
             unsafe {
-                let mut args: Vec<Obj> = Vec::with_capacity(ys.len());
-                for (a, p) in ys.iter().zip(code.params.iter()) {
-                    let o = box_t(self.arg(bp, *a), p.ty);
-                    if n.boxed && p.borrow {
+                let mut buf = ArgBuf::new(n);
+                let args = buf.slice();
+                for (i, p) in code.params.iter().enumerate().take(n) {
+                    let o = box_t(arg(i), p.ty);
+                    if nat.boxed && p.borrow {
                         // The boxed wrapper owns all of its parameters and decrements originally
                         // borrowed ones after the call.
                         abi::lean_inc(o);
                     }
-                    args.push(o);
+                    args[i] = o;
                 }
                 self.push_frame(f);
-                let o = curry(n.addr, &mut args);
+                let o = curry(nat.addr, args);
                 self.pop_frame();
                 if code.ret.is_scalar() {
                     // This unboxing is not in the IR: consume the box.
@@ -667,7 +802,7 @@ impl Interp {
                 }
             }
         } else {
-            if code.body.is_none() {
+            if code.is_extern {
                 let mangled = self.env.symbol_stem(&code.name);
                 throw(format!(
                     "Could not find native implementation of external declaration '{}' (symbols '{}' or '{}').\nFor declarations from `Init`, `Std`, or `Lean`, you need to set `supportInterpreter := true` in the relevant `lean_exe` statement in your `lakefile.lean`.",
@@ -678,17 +813,17 @@ impl Interp {
             }
             // Evaluate the arguments in the caller's frame, then run in a new one.
             let new_bp = self.st().stack.len();
-            for a in ys {
-                let v = self.arg(bp, *a);
+            for i in 0..n {
+                let v = arg(i);
                 self.st().stack.push(v);
             }
-            self.invoke(&code, new_bp)
+            self.invoke(code, new_bp)
         }
     }
 
     /// Runs `code` in a new frame at `new_bp` whose parameters were pushed.
     fn invoke(&self, code: &Code, new_bp: usize) -> u64 {
-        let frame = code.body.as_ref().map_or(0, |b| b.frame as usize);
+        let frame = code.body().map_or(0, |b| b.frame as usize);
         self.st()
             .stack
             .resize(new_bp + frame.max(code.params.len()), 0);
@@ -701,7 +836,7 @@ impl Interp {
 
     /// The value of the nullary function `f` (`load`). Cached values are borrowed.
     fn load(&self, f: FnId, t: Ty) -> u64 {
-        if let Some(Some(s)) = self.st().slots.get(f as usize)
+        if let Some(s) = self.st().slots.get(f)
             && let Some(v) = s.constant
         {
             return v;
@@ -741,21 +876,21 @@ impl Interp {
                 code.name
             ));
         }
-        if code.body.is_none() {
+        if code.is_extern {
             throw(format!(
                 "(interpreter) IR of declaration '{}' not available; this may point to a missing `meta` check in a metaprogram",
                 code.name
             ));
         }
-        if code.body_is_unreachable() {
+        if code.body_is_unreachable {
             throw(format!(
                 "interpreter: cannot evaluate '{}', its IR body is unreachable (likely a dummy extern from incorrect `meta` phase setup)",
                 code.name
             ));
         }
         let bp = self.st().stack.len();
-        let r = self.invoke(&code, bp);
-        if let Some(Some(s)) = self.st().slots.get_mut(f as usize) {
+        let r = self.invoke(code, bp);
+        if let Some(s) = self.st().slots.get_mut(f) {
             s.constant = Some(r);
         }
         r
@@ -780,7 +915,7 @@ impl Interp {
             } else {
                 // Interpreted functions: use the boxed version if there is one.
                 let boxed = self.env.code_boxed(f);
-                let c = boxed.as_deref().unwrap_or(&code);
+                let c = boxed.as_deref().unwrap_or(code);
                 self.stub_closure(c, &mut [])
             };
             if !args.is_empty() {
@@ -797,7 +932,7 @@ impl Interp {
         for a in args {
             self.st().stack.push(*a as u64);
         }
-        self.invoke(&code, bp) as Obj
+        self.invoke(code, bp) as Obj
     }
 
     /// Runs `main` with the command-line arguments (`run_main`).
@@ -839,7 +974,7 @@ impl Interp {
 
 impl Drop for Interp {
     fn drop(&mut self) {
-        for s in self.st.get_mut().slots.iter().flatten() {
+        for s in self.st.get_mut().slots.iter() {
             if let Some(v) = s.constant
                 && !s.code.ret.is_scalar()
             {

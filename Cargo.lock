@@ -550,6 +550,9 @@ dependencies = [
 [[package]]
 name = "slean-frontend"
 version = "0.0.0"
+dependencies = [
+ "slean-ir",
+]
 
 [[package]]
 name = "slean-ir"

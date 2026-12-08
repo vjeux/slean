@@ -128,8 +128,27 @@ const RTLD_GLOBAL: c_int = 0x100;
 /// `RTLD_DEFAULT` on glibc.
 const RTLD_DEFAULT: *mut c_void = std::ptr::null_mut();
 
-/// Looks a symbol up in the running process and every library it loaded globally.
+/// Symbols defined at run time (code compiled by `slean-ir`), consulted before the process's own.
+fn registered_symbols() -> &'static std::sync::RwLock<std::collections::HashMap<String, usize>> {
+    static S: std::sync::OnceLock<std::sync::RwLock<std::collections::HashMap<String, usize>>> =
+        std::sync::OnceLock::new();
+    S.get_or_init(Default::default)
+}
+
+/// Makes `lookup_symbol(name)` find `addr`.
+pub fn register_symbol(name: &str, addr: usize) {
+    registered_symbols()
+        .write()
+        .unwrap()
+        .insert(name.to_string(), addr);
+}
+
+/// Looks a symbol up among the registered ones, then in the running process and every library it
+/// loaded globally.
 pub fn lookup_symbol(name: &str) -> *mut c_void {
+    if let Some(&p) = registered_symbols().read().unwrap().get(name) {
+        return p as *mut c_void;
+    }
     let Ok(c) = CString::new(name) else {
         return std::ptr::null_mut();
     };

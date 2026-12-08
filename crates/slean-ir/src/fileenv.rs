@@ -16,6 +16,7 @@ use crate::decode::{Decoder, View};
 use crate::interp::{Env, register_env, type_returns_uint32};
 use crate::load::{FileObj, find_module_file};
 use crate::name::{Name, package_symbol_prefix};
+use crate::types::Decl;
 
 struct Module {
     img: Image,
@@ -241,6 +242,29 @@ impl FileEnv {
     /// The number of indexed declarations.
     pub fn num_decls(&self) -> usize {
         self.index.len()
+    }
+
+    /// The IR declaration of `f`.
+    pub fn decl(&self, f: &Name) -> Option<Result<Decl, String>> {
+        self.index.get(f).map(|&(m, p)| {
+            let img = &self.mods[m].img;
+            Decoder::new()
+                .decl(FileObj { img, ptr: p })
+                .map_err(|e| format!("decoding the IR of {f}: {e}"))
+        })
+    }
+
+    /// The declarations of the main module, sorted by name.
+    pub fn main_module_decls(&self) -> Vec<Name> {
+        let main = self.mods.len() - 1;
+        let mut v: Vec<Name> = self
+            .index
+            .iter()
+            .filter(|(_, (m, _))| *m == main)
+            .map(|(n, _)| n.clone())
+            .collect();
+        v.sort_by_key(|n| n.to_string());
+        v
     }
 }
 

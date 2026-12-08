@@ -34,6 +34,7 @@ pub fn lean_main_with(args: &[OsString]) -> Option<i32> {
 
 #[cfg(slean_linked)]
 fn run(argc: c_int, argv: *mut *mut c_char) -> Option<i32> {
+    std::hint::black_box(interpreter_entry_points());
     // SAFETY: `argv` holds `argc` valid NUL-terminated strings followed by a null pointer and
     // outlives the call, as `main`'s arguments would.
     Some(unsafe { lean_main(argc, argv) })
@@ -42,4 +43,10 @@ fn run(argc: c_int, argv: *mut *mut c_char) -> Option<i32> {
 #[cfg(not(slean_linked))]
 fn run(_argc: c_int, _argv: *mut *mut c_char) -> Option<i32> {
     None
+}
+
+/// The C entry points of the IR interpreter that `slean` links: slean-ir's, in place of Lean's
+/// `ir_interpreter.cpp`. A reference from code the binary runs keeps them in the link.
+pub fn interpreter_entry_points() -> [*const (); 4] {
+    slean_ir::capi::entry_points()
 }

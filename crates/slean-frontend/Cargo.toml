@@ -7,3 +7,4 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+slean-ir = { path = "../slean-ir", features = ["capi"] }

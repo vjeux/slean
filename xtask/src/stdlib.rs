@@ -99,8 +99,10 @@ fn rust_defined_symbols(cargo: &str) -> Result<BTreeSet<String>, String> {
     let out = Command::new(cargo)
         .current_dir(&root)
         .args([
+            // The dev profile: with the release profile's LTO, cargo builds dependencies as
+            // LLVM bitcode only, whose symbol tables the object reader cannot see. The C symbols
+            // defined are the same in both profiles.
             "build",
-            "--release",
             "-p",
             "slean-cli",
             "--message-format=json-render-diagnostics",
