@@ -1,79 +1,49 @@
-//! Run-time switches (ELABORATOR.md §3.1):
-//! - `SLEAN_META=off|exact|fast` (default `exact`): `off` runs Lean's own functions everywhere,
-//!   `exact` the replacements that reproduce Lean exactly, `fast` also the algorithmic changes.
-//! - `SLEAN_META_OFF=instantiateLevelParams,...`: functions that keep Lean's implementation, to
-//!   bisect a difference.
+//! Fast-mode switches (ELABORATOR.md §5): algorithmic changes that keep Lean's outcomes
+//! (messages, verdicts, declarations) but not necessarily its heartbeat counts or proof terms.
+//! Each change is its own switch, measured and checked by the oracle (`--slean-env`), and
+//! graduates to the default once the oracle shows identical outcomes.
 //!
-//! Cross-checking each replacement against Lean's implementation, call by call, is
-//! `SLEAN_CROSSCHECK=1` (slean-leanobj's `crosscheck`, shared with the frontend's ports).
+//! `SLEAN_META_FAST=<switches|all|none>` (comma-separated; default none) turns them on. Which
+//! ports are in use at all is `SLEAN_RUST` (slean-leanobj's `port`).
 
 use std::sync::OnceLock;
 
-/// How a replaced function runs.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Mode {
-    /// Lean's own implementation.
-    Off,
-    /// The replacement, exact.
-    Exact,
-    /// The replacement with its fast-mode changes.
-    Fast,
-}
-
-/// The switches, as read from the environment.
+/// The fast-mode switches, as parsed from `SLEAN_META_FAST`.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Config {
-    pub mode: Mode,
-    pub off: Vec<String>,
+pub enum Switches {
+    All,
+    Some(Vec<String>),
 }
 
-impl Config {
-    /// Parses the two variables; an unknown mode is an error rather than a silent default.
-    pub fn parse(mode: Option<&str>, off: Option<&str>) -> Result<Config, String> {
-        let mode = match mode.map(str::trim) {
-            None | Some("") | Some("exact") => Mode::Exact,
-            Some("off") => Mode::Off,
-            Some("fast") => Mode::Fast,
-            Some(m) => return Err(format!("SLEAN_META={m}: expected off, exact or fast")),
-        };
-        let off = off
-            .unwrap_or("")
-            .split(',')
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(String::from)
-            .collect();
-        Ok(Config { mode, off })
+impl Switches {
+    pub fn parse(v: Option<&str>) -> Switches {
+        match v.map(str::trim) {
+            Some("all") => Switches::All,
+            None | Some("") | Some("none") => Switches::Some(Vec::new()),
+            Some(v) => Switches::Some(
+                v.split(',')
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(String::from)
+                    .collect(),
+            ),
+        }
     }
 
-    /// The mode of one replaced function (named as in ELABORATOR.md: `instantiateLevelParams`,
-    /// `whnf`, ...).
-    pub fn mode_of(&self, function: &str) -> Mode {
-        if self.mode == Mode::Off || self.off.iter().any(|f| f == function) {
-            Mode::Off
-        } else {
-            self.mode
+    pub fn contains(&self, switch: &str) -> bool {
+        match self {
+            Switches::All => true,
+            Switches::Some(v) => v.iter().any(|s| s == switch),
         }
     }
 }
 
-/// The process-wide configuration, read once. An invalid `SLEAN_META` aborts: running in a mode
-/// other than the one asked for would make every measurement and comparison wrong.
-pub fn config() -> &'static Config {
-    static CONFIG: OnceLock<Config> = OnceLock::new();
-    CONFIG.get_or_init(|| {
-        let var = |k: &str| std::env::var(k).ok();
-        match Config::parse(
-            var("SLEAN_META").as_deref(),
-            var("SLEAN_META_OFF").as_deref(),
-        ) {
-            Ok(c) => c,
-            Err(e) => {
-                eprintln!("slean: {e}");
-                std::process::abort();
-            }
-        }
-    })
+/// Whether the fast-mode change `switch` is on (read once per process).
+pub fn fast(switch: &str) -> bool {
+    static SWITCHES: OnceLock<Switches> = OnceLock::new();
+    SWITCHES
+        .get_or_init(|| Switches::parse(std::env::var("SLEAN_META_FAST").ok().as_deref()))
+        .contains(switch)
 }
 
 #[cfg(test)]
@@ -81,22 +51,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn default_is_exact() {
-        let c = Config::parse(None, None).unwrap();
-        assert_eq!(c.mode_of("whnf"), Mode::Exact);
+    fn default_is_none() {
+        assert!(!Switches::parse(None).contains("tc-lazy-levels"));
+        assert!(!Switches::parse(Some("none")).contains("tc-lazy-levels"));
     }
 
     #[test]
-    fn per_function_switches() {
-        let c = Config::parse(Some("fast"), Some(" whnf , ")).unwrap();
-        assert_eq!(c.mode_of("whnf"), Mode::Off);
-        assert_eq!(c.mode_of("isDefEq"), Mode::Fast);
-        let c = Config::parse(Some("off"), None).unwrap();
-        assert_eq!(c.mode_of("whnf"), Mode::Off);
-    }
-
-    #[test]
-    fn unknown_mode_is_an_error() {
-        assert!(Config::parse(Some("quick"), None).is_err());
+    fn lists_and_all() {
+        let s = Switches::parse(Some(" tc-lazy-levels , whnf-cache,"));
+        assert!(s.contains("tc-lazy-levels"));
+        assert!(s.contains("whnf-cache"));
+        assert!(!s.contains("other"));
+        assert!(Switches::parse(Some("all")).contains("anything"));
     }
 }

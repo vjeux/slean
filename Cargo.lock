@@ -800,7 +800,6 @@ dependencies = [
  "slean-export",
  "slean-frontend",
  "slean-kernel",
- "slean-meta",
  "slean-olean",
  "slean-term",
 ]
@@ -832,6 +831,7 @@ dependencies = [
  "slean-image",
  "slean-ir",
  "slean-leanobj",
+ "slean-meta",
  "slean-olean-abi",
  "slean-rt",
 ]

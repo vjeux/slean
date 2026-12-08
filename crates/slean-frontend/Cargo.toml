@@ -10,6 +10,7 @@ repository.workspace = true
 slean-ir = { path = "../slean-ir", features = ["capi"] }
 slean-leanobj = { path = "../slean-leanobj" }
 slean-image = { path = "../slean-image" }
+slean-meta = { path = "../slean-meta" }
 slean-olean-abi = { path = "../slean-olean-abi" }
 slean-rt = { path = "../slean-rt" }
 

@@ -4,18 +4,21 @@
 //! In Lean v4.36.0's C, a monadic function takes its explicit arguments, then the contexts and
 //! `ST.Ref`s of its monad stack (`MetaM`: `Meta.Context`, `ST.Ref Meta.State`, `Core.Context`,
 //! `ST.Ref Core.State`; the world token is erased), and returns an `EStateM` result: constructor
-//! 0 holding the value, or 1 holding the exception. [`monadic_call`] runs both on the same
-//! arguments from the same states:
+//! 0 holding the value, or 1 holding the exception. [`compare`] runs both on the same arguments
+//! from the same states, in the order of slean-leanobj's `port::object`:
 //! 1. snapshot the value of every state ref (a reference to it: Lean's states are persistent);
-//! 2. run Lean's original; serialize its result, and each final state as its differences from the
+//! 2. run the port; serialize its result, and each final state as its differences from the
 //!    snapshot, and note the heartbeats it added; release its result;
-//! 3. put the snapshot back in the refs and run the port; serialize the same way;
-//! 4. compare: results, states, heartbeat deltas. The port's result, states and heartbeats are
-//!    kept, so the run continues as if only the port had run.
+//! 3. put the snapshot back in the refs and run Lean's original; serialize the same way;
+//! 4. compare results, states and heartbeat deltas. Lean's result, states and heartbeats are
+//!    kept, so checking never changes the output.
 //!
 //! The snapshot holds a reference to each state during both runs, so both see the same sharing
 //! (an update in place in a normal run becomes a copy in both). Side effects outside the refs
 //! (other `IO.Ref`s, files, tasks) happen twice and are not compared.
+//!
+//! [`monadic`] is the entry point ports call: it compares only when `SLEAN_RUST_CHECK` names the
+//! module, and logs mismatches like `port::object`.
 //!
 //! Serialization ([`serialize_value`]) is [`crate::crosscheck::serialize_diff`]'s, extended to
 //! the objects monadic results carry: closures (lazy messages, continuations) by function and
@@ -23,19 +26,21 @@
 
 use crate::abi::{heartbeats, set_heartbeats};
 use crate::fx::FxHashMap;
+use crate::port;
 use slean_rt::lean::*;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 unsafe extern "C" {
     fn lean_st_ref_get(r: *mut lean_object) -> *mut lean_object;
     fn lean_st_ref_put(r: *mut lean_object, v: *mut lean_object) -> *mut lean_object;
 }
 
-/// What differed between Lean's run and the port's.
+/// What differed between the port's run and Lean's.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Mismatch {
     /// The results (value or exception), as serialized words.
     Result { lean: usize, port: usize },
-    /// The final value of state ref `i`, as serialized differences from the snapshot.
+    /// The final value of state ref `index`, as serialized differences from the snapshot.
     State {
         index: usize,
         lean: usize,
@@ -45,42 +50,54 @@ pub enum Mismatch {
     Heartbeats { lean: u64, port: u64 },
 }
 
-/// The outcome of one checked call.
+/// The outcome of one compared call.
 pub struct Checked {
-    /// The port's result (owned).
+    /// Lean's result (owned).
     pub result: *mut lean_object,
     pub mismatches: Vec<Mismatch>,
 }
 
-/// Runs `lean` (Lean's original) and then `port` from the same states (the values of `refs`) and
-/// compares them; see the module documentation. Each closure owns the references it passes:
-/// arguments a callee consumes must be incremented inside it, since both run.
+/// Runs `port` and then `lean` (Lean's original) from the same states (the values of `refs`) and
+/// compares them; see the module documentation. `owned` are the arguments the function consumes:
+/// each run gets a fresh reference to them just before it starts (so both see the same counts),
+/// and the caller's references are released after both, as in `port::object`.
 ///
 /// # Safety
 /// `refs` are live `ST.Ref` objects the two calls use as their states, not used by other threads
-/// meanwhile; the closures return owned `EStateM` results.
-pub unsafe fn monadic_call(
+/// meanwhile; `owned` are live objects; the closures return owned `EStateM` results.
+pub unsafe fn compare(
     refs: &[*mut lean_object],
+    owned: &[*mut lean_object],
     port: impl FnOnce() -> *mut lean_object,
     lean: impl FnOnce() -> *mut lean_object,
 ) -> Checked {
     unsafe {
         let snapshot: Vec<*mut lean_object> = refs.iter().map(|&r| lean_st_ref_get(r)).collect();
+        for &o in owned {
+            lean_inc(o);
+        }
         let start = heartbeats();
-        let r_lean = lean();
-        let h_lean = heartbeats() - start;
-        let words_lean = serialize_value(r_lean);
-        let states_lean = serialize_states(refs, &snapshot);
-        lean_dec(r_lean);
+        let r_port = port();
+        let h_port = heartbeats() - start;
+        let words_port = serialize_value(r_port);
+        let states_port = serialize_states(refs, &snapshot);
+        lean_dec(r_port);
         for (&r, &s) in refs.iter().zip(&snapshot) {
             lean_inc(s);
             lean_dec(lean_st_ref_put(r, s));
         }
-        let before_port = heartbeats();
-        let r_port = port();
-        let h_port = heartbeats() - before_port;
-        let words_port = serialize_value(r_port);
-        let states_port = serialize_states(refs, &snapshot);
+        let before_lean = heartbeats();
+        for &o in owned {
+            lean_inc(o);
+        }
+        let r_lean = lean();
+        let h_lean = heartbeats() - before_lean;
+        let words_lean = serialize_value(r_lean);
+        let states_lean = serialize_states(refs, &snapshot);
+        // Each run consumed a fresh reference; release the caller's.
+        for &o in owned {
+            lean_dec(o);
+        }
         for s in snapshot {
             lean_dec(s);
         }
@@ -106,12 +123,53 @@ pub unsafe fn monadic_call(
                 port: h_port,
             });
         }
-        set_heartbeats(start + h_port);
+        set_heartbeats(start + h_lean);
         Checked {
-            result: r_port,
+            result: r_lean,
             mismatches,
         }
     }
+}
+
+static CALLS: AtomicU64 = AtomicU64::new(0);
+
+/// A monadic entry point of a ported module: runs `port` alone, or, when `SLEAN_RUST_CHECK`
+/// names `module`, [`compare`]s it with `lean`, logs each mismatch (`SLEAN_RUST_CHECK_LOG`)
+/// and returns Lean's result. `port` and `lean` are the plain calls on the caller's references;
+/// `owned` lists the arguments they consume (see [`compare`]).
+///
+/// # Safety
+/// As for [`compare`].
+pub unsafe fn monadic(
+    module: &str,
+    function: &str,
+    refs: &[*mut lean_object],
+    owned: &[*mut lean_object],
+    port: impl FnOnce() -> *mut lean_object,
+    lean: impl FnOnce() -> *mut lean_object,
+) -> *mut lean_object {
+    if !port::checked(module) {
+        return port();
+    }
+    let call = CALLS.fetch_add(1, Ordering::Relaxed);
+    let c = unsafe { compare(refs, owned, port, lean) };
+    for m in &c.mismatches {
+        let (expected, actual) = match m {
+            Mismatch::Result { lean, port } => (
+                format!("result: {lean} words"),
+                format!("result: {port} words (differs)"),
+            ),
+            Mismatch::State { index, lean, port } => (
+                format!("state {index}: {lean} words of changes"),
+                format!("state {index}: {port} words of changes (differs)"),
+            ),
+            Mismatch::Heartbeats { lean, port } => {
+                (format!("{lean} heartbeats"), format!("{port} heartbeats"))
+            }
+        };
+        port::log_mismatch(module, function, call, &expected, &actual);
+    }
+    c.result
 }
 
 unsafe fn serialize_states(
@@ -318,7 +376,7 @@ mod tests {
             let s2 = state(n + k, cons(n, log));
             lean_dec(lean_st_ref_put(r, s2));
             for _ in 0..extra {
-                lean_dec(lean_alloc_ctor(0, 1, 0));
+                lean_dec(ok(lean_box(0)));
             }
             ok(lean_box(n))
         }
@@ -327,12 +385,12 @@ mod tests {
     unsafe fn run(port_k: usize, port_extra: usize) -> (usize, Vec<Mismatch>) {
         unsafe {
             let r = lean_st_mk_ref(state(5, lean_box(0)));
-            let c = monadic_call(&[r], || step(r, port_k, port_extra), || step(r, 1, 0));
+            let c = compare(&[r], &[], || step(r, port_k, port_extra), || step(r, 1, 0));
             let v = lean_unbox(lean_ctor_get(c.result, 0));
             lean_dec(c.result);
-            // The port's state is the one kept.
+            // Lean's state is the one kept.
             let s = lean_st_ref_get(r);
-            assert_eq!(lean_unbox(lean_ctor_get(s, 0)), 5 + port_k);
+            assert_eq!(lean_unbox(lean_ctor_get(s, 0)), 5 + 1);
             lean_dec(s);
             lean_dec(r);
             (v, c.mismatches)
@@ -361,9 +419,34 @@ mod tests {
         let (_, m) = unsafe { run(1, 3) };
         // Each step allocates a state, a list cell and the result, plus the port's 3 extra.
         assert_eq!(m, vec![Mismatch::Heartbeats { lean: 3, port: 6 }]);
-        // The count continues from the port's run alone: the ref and the initial state, then
-        // the port's 6.
-        assert_eq!(heartbeats() - h, 2 + 6);
+        // The count continues from Lean's run alone: the ref and the initial state, then Lean's
+        // 3.
+        assert_eq!(heartbeats() - h, 2 + 3);
+    }
+
+    #[test]
+    fn owned_arguments_get_one_reference_per_run() {
+        unsafe {
+            let r = lean_st_mk_ref(state(0, lean_box(0)));
+            let arg = cons(7, lean_box(0));
+            // Our own reference, to observe the count afterwards; the caller's is the other.
+            lean_inc(arg);
+            let seen = std::cell::RefCell::new(Vec::new());
+            let consume = |x: *mut lean_object| {
+                seen.borrow_mut().push(lean_internal_get_rc(x));
+                lean_dec(x);
+                ok(lean_box(0))
+            };
+            let c = compare(&[r], &[arg], || consume(arg), || consume(arg));
+            assert_eq!(c.mismatches, vec![]);
+            // Both runs saw ours, the caller's and their own fresh reference.
+            assert_eq!(*seen.borrow(), vec![3, 3]);
+            // Both fresh references were consumed and the caller's released.
+            assert_eq!(lean_internal_get_rc(arg), 1);
+            lean_dec(arg);
+            lean_dec(c.result);
+            lean_dec(r);
+        }
     }
 
     #[test]

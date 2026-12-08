@@ -7,16 +7,19 @@
 //! with the same constructors only when a child changed) without the closure: the universe levels
 //! of `const` and `sort` nodes are still substituted by Lean's own `Level.substParams.go`, and the
 //! `Option` the closure allocates for every visited node is charged as a heartbeat instead. So
-//! results, sharing and heartbeat counts are Lean's; `SLEAN_CROSSCHECK=1` compares them with
-//! Lean's implementation call by call.
+//! results, sharing and heartbeat counts are Lean's. The hook honors its module's switches
+//! (PORTING.md, "Function hooks"): `SLEAN_RUST` without `Lean.Util.InstantiateLevelParams` runs
+//! Lean's body, and `SLEAN_RUST_CHECK` compares the two call by call.
 
 use crate::heartbeat;
-use crate::mode::{self, Mode};
 use crate::ptrmap::PtrMap;
-use slean_leanobj::crosscheck;
+use slean_leanobj::crosscheck::Shape;
 use slean_leanobj::obj::*;
+use slean_leanobj::port;
 use slean_rt::lean::*;
 use std::ffi::c_void;
+
+const MODULE: &str = "Lean.Util.InstantiateLevelParams";
 
 unsafe extern "C" {
     /// `Level.substParams.go (s : Name → Option Level) (u : Level) : Level`, both owned.
@@ -29,12 +32,43 @@ unsafe extern "C" {
         us: *mut lean_object,
         p: *mut lean_object,
     ) -> *mut lean_object;
-    /// Lean's own implementation (the hook's C default calls it), every argument owned.
-    fn slean_meta_lean_instantiate_level_params(
-        e: *mut lean_object,
-        ps: *mut lean_object,
-        us: *mut lean_object,
-    ) -> *mut lean_object;
+    fn dlsym(handle: *mut c_void, symbol: *const std::ffi::c_char) -> *mut c_void;
+}
+
+type Fn3 =
+    unsafe extern "C" fn(*mut lean_object, *mut lean_object, *mut lean_object) -> *mut lean_object;
+
+/// Lean's own implementation (the hook's C default calls it), every argument owned. Only a
+/// build with lean-patches/0050 exports it, so it is looked up when first needed: a stock Lean
+/// build still links (it never calls the hook).
+fn lean_original() -> Fn3 {
+    static F: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    let p = *F.get_or_init(|| {
+        // SAFETY: RTLD_DEFAULT (null) searches the executable, which is linked with -rdynamic.
+        let p = unsafe {
+            dlsym(
+                std::ptr::null_mut(),
+                c"slean_meta_lean_instantiate_level_params".as_ptr(),
+            )
+        };
+        if p.is_null() {
+            eprintln!(
+                "slean: slean_meta_lean_instantiate_level_params is not linked (lean-patches/0050)"
+            );
+            std::process::abort();
+        }
+        p as usize
+    });
+    // SAFETY: the symbol is the exported `instantiateLevelParamsLean`, with this signature.
+    unsafe { std::mem::transmute::<usize, Fn3>(p) }
+}
+
+unsafe fn slean_meta_lean_instantiate_level_params(
+    e: *mut lean_object,
+    ps: *mut lean_object,
+    us: *mut lean_object,
+) -> *mut lean_object {
+    unsafe { lean_original()(e, ps, us) }
 }
 
 struct Ilp {
@@ -198,64 +232,6 @@ unsafe fn instantiate(e: *mut lean_object, ps: *mut lean_object, us: *mut lean_o
     r
 }
 
-/// `SLEAN_META_VERIFY=1`: compare every call with Lean's implementation by structural equality
-/// (`Expr.equal`) and heartbeat deltas, reporting differences on stderr without aborting. Unlike
-/// `SLEAN_CROSSCHECK`, it does not compare sharing, so it is immune to reference counts that other
-/// threads change concurrently.
-fn verify_enabled() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("SLEAN_META_VERIFY").is_some())
-}
-
-unsafe extern "C" {
-    fn lean_expr_equal(a: *mut lean_object, b: *mut lean_object) -> u8;
-}
-
-unsafe fn verify(
-    e: *mut lean_object,
-    ps: *mut lean_object,
-    us: *mut lean_object,
-) -> *mut lean_object {
-    use slean_leanobj::abi::{heartbeats, set_heartbeats};
-    use std::sync::atomic::{AtomicU64, Ordering};
-    static CALLS: AtomicU64 = AtomicU64::new(0);
-    static BAD: AtomicU64 = AtomicU64::new(0);
-    unsafe {
-        lean_inc(ps);
-        lean_inc(us);
-        lean_inc(e);
-        let h0 = heartbeats();
-        let lean = slean_meta_lean_instantiate_level_params(e, ps, us);
-        let h1 = heartbeats();
-        let rust = instantiate(e, ps, us).into_raw();
-        let h2 = heartbeats();
-        let equal = lean_expr_equal(lean, rust) != 0;
-        set_heartbeats(h2);
-        let n = CALLS.fetch_add(1, Ordering::Relaxed) + 1;
-        if !equal || h1 - h0 != h2 - h1 {
-            let bad = BAD.fetch_add(1, Ordering::Relaxed) + 1;
-            if bad <= 20 {
-                eprintln!(
-                    "slean-meta verify: instantiateLevelParams call {n}: results {}, heartbeats Lean {} Rust {}",
-                    if equal { "equal" } else { "DIFFER" },
-                    h1 - h0,
-                    h2 - h1
-                );
-            }
-        }
-        if n.is_power_of_two() && n >= 1 << 16 {
-            eprintln!(
-                "slean-meta verify: instantiateLevelParams {n} calls, {} different",
-                BAD.load(Ordering::Relaxed)
-            );
-        }
-        // Continue with the replacement's result and heartbeats.
-        set_heartbeats(h0 + (h2 - h1));
-        lean_dec(lean);
-        rust
-    }
-}
-
 /// The hook `Lean.Expr.instantiateLevelParamsHook`: `e` borrowed, the lists owned and non-empty.
 ///
 /// # Safety
@@ -267,20 +243,18 @@ pub unsafe extern "C" fn slean_meta_instantiate_level_params(
     us: *mut lean_object,
 ) -> *mut lean_object {
     unsafe {
-        if mode::config().mode_of("instantiateLevelParams") == Mode::Off {
+        if !port::enabled(MODULE) {
             lean_inc(e);
             return slean_meta_lean_instantiate_level_params(e, ps, us);
         }
-        if !crosscheck::enabled() {
-            if verify_enabled() {
-                return verify(e, ps, us);
-            }
+        if !port::checked(MODULE) {
             return instantiate(e, ps, us).into_raw();
         }
-        // Each run takes its own references to the lists; the caller's are released after.
-        let r = crosscheck::object_call_with(
-            "slean_meta_instantiate_level_params",
-            crosscheck::Shape::DiffFrom(e),
+        // The port runs on its own references to the lists, Lean's body on the caller's.
+        port::object(
+            MODULE,
+            "Lean.Expr.instantiateLevelParams",
+            Shape::DiffFrom(e),
             || {
                 lean_inc(ps);
                 lean_inc(us);
@@ -288,13 +262,8 @@ pub unsafe extern "C" fn slean_meta_instantiate_level_params(
             },
             || {
                 lean_inc(e);
-                lean_inc(ps);
-                lean_inc(us);
-                Some(slean_meta_lean_instantiate_level_params(e, ps, us))
+                slean_meta_lean_instantiate_level_params(e, ps, us)
             },
-        );
-        lean_dec(ps);
-        lean_dec(us);
-        r
+        )
     }
 }

@@ -20,6 +20,8 @@ unsafe extern "C" {
 fn run(argc: c_int, argv: *mut *mut c_char) -> i32 {
     // Keep slean-ir's interpreter entry points in the link: Lake evaluates lakefiles.
     std::hint::black_box(slean_frontend::interpreter_entry_points());
+    // And the elaborator core's ports, which the Lean code linked here calls.
+    std::hint::black_box(slean_frontend::meta_entry_points());
     // SAFETY: `argv` holds `argc` valid NUL-terminated strings followed by a null pointer and
     // outlives the call, as `main`'s arguments would.
     unsafe { slean_lake_main(argc, argv) }

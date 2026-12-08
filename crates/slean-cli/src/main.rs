@@ -20,10 +20,6 @@
 mod export;
 mod olean_check;
 
-// The elaborator core's replacements are reached only through their C symbols (called by Lean's
-// compiled code), so nothing names the crate: link it explicitly.
-extern crate slean_meta;
-
 use slean_term::Terms;
 use std::io::Write;
 use std::path::PathBuf;

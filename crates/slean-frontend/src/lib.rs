@@ -40,6 +40,7 @@ fn run(argc: c_int, argv: *mut *mut c_char) -> Option<i32> {
     std::hint::black_box(interpreter_entry_points());
     std::hint::black_box(compacted_region_entry_points());
     std::hint::black_box(import_image_entry_points());
+    std::hint::black_box(meta_entry_points());
     std::hint::black_box(lean::entry_points());
     // SAFETY: `argv` holds `argc` valid NUL-terminated strings followed by a null pointer and
     // outlives the call, as `main`'s arguments would.
@@ -69,4 +70,10 @@ pub fn compacted_region_entry_points() -> [*const (); 3] {
 /// in the link.
 pub fn import_image_entry_points() -> [*const (); 2] {
     slean_image::entry_points()
+}
+
+/// The elaborator core's ports (slean-meta): function hooks of lean-patches/0050-meta-* and
+/// ported `Lean.Meta` modules. A reference from code the binary runs keeps them in the link.
+pub fn meta_entry_points() -> &'static [*const ()] {
+    slean_meta::entry_points()
 }
