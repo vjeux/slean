@@ -1,14 +1,19 @@
 //! Running one process: a timeout that kills its whole process group, its output captured to
-//! a file, and its resource usage (wall time, CPU time, peak RSS and major faults from
-//! `wait4`, and optionally retired instructions from `perf stat`).
+//! a file, and its resource usage (wall time, CPU time and peak RSS from `wait4`, major faults
+//! from `/proc/<pid>/stat` just before the child is reaped, and optionally retired
+//! instructions from `perf stat`). The crate has no `unsafe` (SAFETY.md tier 3): limits and
+//! namespaces a child needs are applied by a helper (`exec_helper_if_requested`) that the
+//! child runs before `exec`ing the program, instead of a `pre_exec` hook.
 //!
 //! Adapted from lean-bench's `runner/src/measure.rs` (https://github.com/vjeux/lean-bench,
 //! Apache-2.0, Copyright 2026 Christopher Chedeau).
 
+use nix::sys::signal::{Signal, killpg};
+use nix::unistd::Pid;
 use serde::{Deserialize, Serialize};
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::fs::File;
-use std::os::unix::process::CommandExt;
+use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
@@ -16,28 +21,135 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 /// Process groups of the programs running now, so that a signal to the oracle stops them.
-static RUNNING: Mutex<Vec<libc::pid_t>> = Mutex::new(Vec::new());
+static RUNNING: Mutex<Vec<i32>> = Mutex::new(Vec::new());
 
-extern "C" fn on_signal(sig: libc::c_int) {
-    // SAFETY: kill and _exit are async-signal-safe; try_lock does not block.
-    unsafe {
-        if let Ok(groups) = RUNNING.try_lock() {
-            for &pgid in groups.iter() {
-                libc::kill(-pgid, libc::SIGKILL);
-            }
-        }
-        libc::_exit(128 + sig);
-    }
+/// Kills a process group (the group a child leads: `process_group(0)`).
+fn kill_group(pgid: i32) {
+    let _ = killpg(Pid::from_raw(pgid), Signal::SIGKILL);
 }
 
-/// Makes SIGINT, SIGTERM and SIGHUP stop the running programs along with the oracle.
+/// Makes SIGINT, SIGTERM and SIGHUP stop the running programs along with the oracle: a thread
+/// waits for them, kills every running group and exits with 128 + the signal.
 pub fn install_signal_handlers() {
-    for sig in [libc::SIGINT, libc::SIGTERM, libc::SIGHUP] {
-        // SAFETY: installs a handler that only calls async-signal-safe functions.
-        unsafe {
-            libc::signal(sig, on_signal as *const () as libc::sighandler_t);
+    use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
+    let Ok(mut signals) = signal_hook::iterator::Signals::new([SIGINT, SIGTERM, SIGHUP]) else {
+        return;
+    };
+    std::thread::spawn(move || {
+        if let Some(sig) = signals.forever().next() {
+            if let Ok(groups) = RUNNING.lock() {
+                for &pgid in groups.iter() {
+                    kill_group(pgid);
+                }
+            }
+            std::process::exit(128 + sig);
+        }
+    });
+}
+
+/// The first argument that makes a binary act as the exec helper.
+pub const EXEC_HELPER: &str = "__slean-oracle-exec";
+
+/// Acts as the exec helper when the process was started as one (call it first in `main`, while
+/// the process has a single thread): applies `--stack BYTES` (RLIMIT_STACK) and `--hosts FILE`
+/// (a private user and mount namespace with FILE bound on /etc/hosts), then `exec`s the
+/// program after `--`. Returns when the process is not a helper.
+pub fn exec_helper_if_requested() {
+    let args: Vec<OsString> = std::env::args_os().collect();
+    if args.get(1).map(|a| a.as_os_str()) != Some(OsStr::new(EXEC_HELPER)) {
+        return;
+    }
+    let e = exec_helper(&args[2..]);
+    eprintln!("slean-oracle exec helper: {e}");
+    std::process::exit(127);
+}
+
+fn exec_helper(args: &[OsString]) -> String {
+    let mut i = 0;
+    let mut stack: Option<u64> = None;
+    let mut hosts: Option<PathBuf> = None;
+    while i < args.len() {
+        match args[i].to_str() {
+            Some("--stack") => {
+                match args
+                    .get(i + 1)
+                    .and_then(|a| a.to_str())
+                    .and_then(|s| s.parse().ok())
+                {
+                    Some(n) => stack = Some(n),
+                    None => return "--stack needs a number of bytes".into(),
+                }
+                i += 2;
+            }
+            Some("--hosts") => {
+                match args.get(i + 1) {
+                    Some(p) => hosts = Some(PathBuf::from(p)),
+                    None => return "--hosts needs a file".into(),
+                }
+                i += 2;
+            }
+            Some("--") => {
+                i += 1;
+                break;
+            }
+            _ => return format!("unexpected argument {:?}", args[i]),
         }
     }
+    let Some(program) = args.get(i) else {
+        return "no program after --".into();
+    };
+    if let Some(limit) = stack {
+        use nix::sys::resource::{RLIM_INFINITY, Resource, getrlimit, setrlimit};
+        let (_, max) = match getrlimit(Resource::RLIMIT_STACK) {
+            Ok(r) => r,
+            Err(e) => return format!("getrlimit: {e}"),
+        };
+        let cur = if max == RLIM_INFINITY {
+            limit
+        } else {
+            limit.min(max)
+        };
+        if let Err(e) = setrlimit(Resource::RLIMIT_STACK, cur, max) {
+            return format!("setrlimit: {e}");
+        }
+    }
+    if let Some(hosts) = hosts {
+        use nix::mount::{MsFlags, mount};
+        use nix::sched::{CloneFlags, unshare};
+        let (uid, gid) = (nix::unistd::getuid(), nix::unistd::getgid());
+        if let Err(e) = unshare(CloneFlags::CLONE_NEWUSER | CloneFlags::CLONE_NEWNS) {
+            return format!("unshare: {e}");
+        }
+        for (path, text) in [
+            ("/proc/self/setgroups", "deny".to_string()),
+            ("/proc/self/uid_map", format!("{uid} {uid} 1")),
+            ("/proc/self/gid_map", format!("{gid} {gid} 1")),
+        ] {
+            if let Err(e) = std::fs::write(path, text) {
+                return format!("{path}: {e}");
+            }
+        }
+        if let Err(e) = mount(
+            None::<&str>,
+            "/",
+            None::<&str>,
+            MsFlags::MS_REC | MsFlags::MS_PRIVATE,
+            None::<&str>,
+        ) {
+            return format!("mount --make-rprivate /: {e}");
+        }
+        if let Err(e) = mount(
+            Some(&hosts),
+            "/etc/hosts",
+            None::<&str>,
+            MsFlags::MS_BIND,
+            None::<&str>,
+        ) {
+            return format!("mount --bind {} /etc/hosts: {e}", hosts.display());
+        }
+    }
+    let e = Command::new(program).args(&args[i + 1..]).exec();
+    format!("exec {}: {e}", Path::new(program).display())
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -163,10 +275,6 @@ impl Spec {
     }
 }
 
-fn tv(t: libc::timeval) -> f64 {
-    t.tv_sec as f64 + t.tv_usec as f64 / 1e6
-}
-
 /// Runs `spec` with stdin closed and stdout and stderr both written to `log` (like
 /// `> log 2>&1`), in its own process group so that a timeout kills the whole tree.
 pub fn run(spec: &Spec, log: &Path) -> Result<Outcome, String> {
@@ -182,22 +290,64 @@ pub fn run_split(spec: &Spec, out: &Path, err: &Path) -> Result<Outcome, String>
     run_with(spec, o, e, &err.with_extension("perf"))
 }
 
+/// Major page faults of a child that exited and is not reaped yet (its own and those of the
+/// children it waited for: `/proc/<pid>/stat` fields 12 and 13, what `wait4` reports).
+fn zombie_major_faults(pid: i32) -> u64 {
+    let Ok(stat) = std::fs::read_to_string(format!("/proc/{pid}/stat")) else {
+        return 0;
+    };
+    // The command name (field 2) is parenthesized and may hold spaces: count after it.
+    let Some((_, rest)) = stat.rsplit_once(')') else {
+        return 0;
+    };
+    let fields: Vec<&str> = rest.split_whitespace().collect();
+    // `rest` starts at field 3 (state): majflt is field 12, cmajflt field 13.
+    let field = |n: usize| {
+        fields
+            .get(n - 3)
+            .and_then(|f| f.parse::<u64>().ok())
+            .unwrap_or(0)
+    };
+    field(12) + field(13)
+}
+
 fn run_with(spec: &Spec, out: File, err: File, perf_file: &Path) -> Result<Outcome, String> {
-    let mut cmd = if spec.perf {
-        let mut c = Command::new("perf");
-        c.arg("stat")
-            .arg("-x,")
-            .arg("-e")
-            .arg("instructions:u,cycles:u")
-            .arg("-o")
-            .arg(perf_file)
-            .arg("--")
-            .arg(&spec.program)
-            .args(&spec.args);
+    // The program and its arguments, under `perf stat` when counting instructions.
+    let (program, mut args): (OsString, Vec<OsString>) = if spec.perf {
+        let mut a: Vec<OsString> = ["stat", "-x,", "-e", "instructions:u,cycles:u", "-o"]
+            .iter()
+            .map(OsString::from)
+            .collect();
+        a.push(perf_file.as_os_str().to_owned());
+        a.push("--".into());
+        a.push(spec.program.as_os_str().to_owned());
+        a.extend(spec.args.iter().cloned());
+        ("perf".into(), a)
+    } else {
+        (spec.program.as_os_str().to_owned(), spec.args.clone())
+    };
+    // A stack limit or a private /etc/hosts: the exec helper applies them in the child, then
+    // runs the program (outside `perf stat`, so that its instructions aren't counted).
+    let mut cmd = if spec.stack_limit.is_some() || spec.hosts_file.is_some() {
+        let exe = std::env::current_exe().map_err(|e| format!("the oracle's binary: {e}"))?;
+        let mut helper: Vec<OsString> = vec![EXEC_HELPER.into()];
+        if let Some(limit) = spec.stack_limit {
+            helper.push("--stack".into());
+            helper.push(limit.to_string().into());
+        }
+        if let Some(hosts) = &spec.hosts_file {
+            helper.push("--hosts".into());
+            helper.push(hosts.as_os_str().to_owned());
+        }
+        helper.push("--".into());
+        helper.push(program);
+        helper.append(&mut args);
+        let mut c = Command::new(exe);
+        c.args(helper);
         c
     } else {
-        let mut c = Command::new(&spec.program);
-        c.args(&spec.args);
+        let mut c = Command::new(program);
+        c.args(args);
         c
     };
     cmd.current_dir(&spec.cwd)
@@ -211,89 +361,12 @@ fn run_with(spec: &Spec, out: File, err: File, perf_file: &Path) -> Result<Outco
             None => cmd.env_remove(k),
         };
     }
-    if let Some(limit) = spec.stack_limit {
-        // SAFETY: setrlimit is async-signal-safe and touches no memory of the parent.
-        unsafe {
-            cmd.pre_exec(move || {
-                let mut rl: libc::rlimit = std::mem::zeroed();
-                if libc::getrlimit(libc::RLIMIT_STACK, &mut rl) != 0 {
-                    return Err(std::io::Error::last_os_error());
-                }
-                rl.rlim_cur = if rl.rlim_max == libc::RLIM_INFINITY {
-                    limit as libc::rlim_t
-                } else {
-                    (limit as libc::rlim_t).min(rl.rlim_max)
-                };
-                if libc::setrlimit(libc::RLIMIT_STACK, &rl) != 0 {
-                    return Err(std::io::Error::last_os_error());
-                }
-                Ok(())
-            });
-        }
-    }
-    if let Some(hosts) = &spec.hosts_file {
-        use std::os::unix::ffi::OsStrExt;
-        let hosts = std::ffi::CString::new(hosts.as_os_str().as_bytes())
-            .map_err(|_| "a hosts file path with a NUL byte".to_string())?;
-        // SAFETY: getuid/getgid cannot fail.
-        let (uid, gid) = unsafe { (libc::getuid(), libc::getgid()) };
-        // Prepared before fork: the child only makes system calls.
-        let uid_map = format!("{uid} {uid} 1");
-        let gid_map = format!("{gid} {gid} 1");
-        // SAFETY: the closure only calls async-signal-safe functions (unshare, open, write,
-        // close, mount) on memory allocated before the fork.
-        unsafe {
-            cmd.pre_exec(move || {
-                let fail = || Err(std::io::Error::last_os_error());
-                if libc::unshare(libc::CLONE_NEWUSER | libc::CLONE_NEWNS) != 0 {
-                    return fail();
-                }
-                for (path, text) in [
-                    (c"/proc/self/setgroups", "deny"),
-                    (c"/proc/self/uid_map", uid_map.as_str()),
-                    (c"/proc/self/gid_map", gid_map.as_str()),
-                ] {
-                    let fd = libc::open(path.as_ptr(), libc::O_WRONLY);
-                    if fd < 0 {
-                        return fail();
-                    }
-                    let n = libc::write(fd, text.as_ptr().cast(), text.len());
-                    libc::close(fd);
-                    if n != text.len() as isize {
-                        return fail();
-                    }
-                }
-                let none = std::ptr::null();
-                if libc::mount(
-                    none,
-                    c"/".as_ptr(),
-                    none,
-                    libc::MS_REC | libc::MS_PRIVATE,
-                    none.cast(),
-                ) != 0
-                {
-                    return fail();
-                }
-                if libc::mount(
-                    hosts.as_ptr(),
-                    c"/etc/hosts".as_ptr(),
-                    none,
-                    libc::MS_BIND,
-                    none.cast(),
-                ) != 0
-                {
-                    return fail();
-                }
-                Ok(())
-            });
-        }
-    }
     let load1 = crate::machine::load_average();
     let start = Instant::now();
     let child = cmd
         .spawn()
         .map_err(|e| format!("cannot start {}: {e}", spec.display()))?;
-    let pid = child.id() as libc::pid_t;
+    let pid = child.id() as i32;
     RUNNING.lock().unwrap().push(pid);
     let (done_tx, done_rx) = mpsc::channel::<()>();
     let (fired_tx, fired_rx) = mpsc::channel::<()>();
@@ -301,44 +374,43 @@ fn run_with(spec: &Spec, out: File, err: File, perf_file: &Path) -> Result<Outco
     let watchdog = std::thread::spawn(move || {
         if let Err(mpsc::RecvTimeoutError::Timeout) = done_rx.recv_timeout(timeout) {
             let _ = fired_tx.send(());
-            // SAFETY: plain syscall; the group is the child's own (process_group(0)).
-            unsafe {
-                libc::kill(-pid, libc::SIGKILL);
-            }
+            kill_group(pid);
         }
     });
-    let mut status: libc::c_int = 0;
-    // SAFETY: rusage is plain old data.
-    let mut ru: libc::rusage = unsafe { std::mem::zeroed() };
+    // Wait for the exit without reaping, to read the major faults the child is done with, then
+    // reap it with its resource usage.
     loop {
-        // SAFETY: valid pointers to locals.
-        let r = unsafe { libc::wait4(pid, &mut status, 0, &mut ru) };
-        if r == pid {
-            break;
-        }
-        let e = std::io::Error::last_os_error();
-        if e.kind() != std::io::ErrorKind::Interrupted {
-            RUNNING.lock().unwrap().retain(|&p| p != pid);
-            return Err(format!("wait4: {e}"));
+        use nix::sys::wait::{Id, WaitPidFlag, waitid};
+        match waitid(
+            Id::Pid(Pid::from_raw(pid)),
+            WaitPidFlag::WEXITED | WaitPidFlag::WNOWAIT,
+        ) {
+            Ok(_) => break,
+            Err(nix::errno::Errno::EINTR) => continue,
+            Err(e) => {
+                RUNNING.lock().unwrap().retain(|&p| p != pid);
+                return Err(format!("waitid: {e}"));
+            }
         }
     }
+    let major_faults = zombie_major_faults(pid);
+    let reaped = {
+        use wait4::Wait4;
+        child.wait4()
+    };
     let wall = start.elapsed();
     let _ = done_tx.send(());
     let _ = watchdog.join();
-    // The child is reaped; dropping the handle neither waits nor kills.
-    drop(child);
     // Make sure nothing the program left behind in its group keeps running.
-    // SAFETY: plain syscall on the (now leaderless) process group.
-    unsafe {
-        libc::kill(-pid, libc::SIGKILL);
-    }
+    kill_group(pid);
     RUNNING.lock().unwrap().retain(|&p| p != pid);
+    let r = reaped.map_err(|e| format!("wait4: {e}"))?;
     let exit = if fired_rx.try_recv().is_ok() {
         Exit::Timeout
-    } else if libc::WIFEXITED(status) {
-        Exit::Code(libc::WEXITSTATUS(status))
-    } else if libc::WIFSIGNALED(status) {
-        Exit::Signal(libc::WTERMSIG(status))
+    } else if let Some(code) = r.status.code() {
+        Exit::Code(code)
+    } else if let Some(sig) = r.status.signal() {
+        Exit::Signal(sig)
     } else {
         Exit::Code(-1)
     };
@@ -362,10 +434,10 @@ fn run_with(spec: &Spec, out: File, err: File, perf_file: &Path) -> Result<Outco
         exit,
         usage: Usage {
             wall_s: wall.as_secs_f64(),
-            user_s: tv(ru.ru_utime),
-            sys_s: tv(ru.ru_stime),
-            max_rss_kb: ru.ru_maxrss as u64,
-            major_faults: ru.ru_majflt as u64,
+            user_s: r.rusage.utime.as_secs_f64(),
+            sys_s: r.rusage.stime.as_secs_f64(),
+            max_rss_kb: r.rusage.maxrss / 1024,
+            major_faults,
             instructions,
             cycles,
             load1,
@@ -449,5 +521,44 @@ mod tests {
         assert_eq!(o.exit, Exit::Timeout);
         assert!(o.usage.wall_s < 5.0);
         let _ = std::fs::remove_file(&log);
+    }
+
+    /// spec 040 FR9: a child's own resource usage is recorded: CPU time and peak memory from
+    /// wait4, and major page faults read before it is reaped. A copy of this test binary dropped
+    /// from the page cache must fault when it runs.
+    #[test]
+    fn major_faults_and_usage_are_measured_per_child() {
+        use nix::fcntl::{PosixFadviseAdvice, posix_fadvise};
+        let dir = std::env::temp_dir().join(format!("slean-oracle-faults-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let copy = dir.join("program");
+        std::fs::copy(std::env::current_exe().unwrap(), &copy).unwrap();
+        let f = File::open(&copy).unwrap();
+        f.sync_all().unwrap();
+        posix_fadvise(&f, 0, 0, PosixFadviseAdvice::POSIX_FADV_DONTNEED).unwrap();
+        drop(f);
+        let log = dir.join("log");
+        let o = run(&Spec::new(&copy, &dir).arg("--list"), &log).unwrap();
+        assert_eq!(
+            o.exit,
+            Exit::Code(0),
+            "{}",
+            std::fs::read_to_string(&log).unwrap_or_default()
+        );
+        assert!(o.usage.major_faults > 0, "{:?}", o.usage);
+        assert!(
+            o.usage.max_rss_kb > 0 && o.usage.user_s + o.usage.sys_s > 0.0,
+            "{:?}",
+            o.usage
+        );
+        // Warm now: the same run reads (nearly) nothing from disk.
+        let warm = run(&Spec::new(&copy, &dir).arg("--list"), &log).unwrap();
+        assert!(
+            warm.usage.major_faults < o.usage.major_faults,
+            "{:?} then {:?}",
+            o.usage,
+            warm.usage
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

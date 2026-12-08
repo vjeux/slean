@@ -23,6 +23,7 @@ const PORTING_CRATES: &[&str] = &[
     "slean-compiler",
     "slean-lake",
     "slean-server",
+    "slean-oracle",
 ];
 
 /// The kinds of operation, in classification priority (a block's kind is its first match).
@@ -243,7 +244,6 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
     ("slean-cli", 4),
     ("slean-coverage", 9),
     ("slean-export", 3),
-    ("slean-oracle", 9),
     ("slean-build", 1),
     ("lean-abi", 48751),
     ("lean-abi-gen", 26),
@@ -265,6 +265,7 @@ pub(crate) const FORBID: &[&str] = &[
     "slean-pp",
     "slean-linter",
     "slean-server",
+    "slean-oracle",
 ];
 
 /// Tier-2 glue crates: files of lean-obj macro invocations only (spec 003 FR3).

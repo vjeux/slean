@@ -11,6 +11,8 @@
 //! Results are cached by the hash of everything they depend on (the reference toolchain or
 //! the slean binary, and every input file), so a rerun only checks what changed.
 
+#![forbid(unsafe_code)]
+
 pub mod bench;
 pub mod cache;
 pub mod corpora;

@@ -86,6 +86,9 @@ fn usage() -> String {
 }
 
 fn main() {
+    // The oracle's exec helper (a child applying a stack limit or a private /etc/hosts before
+    // running its program): first, while this process has one thread.
+    slean_oracle::process::exec_helper_if_requested();
     let mut args = std::env::args().skip(1);
     let task = args.next();
     let result = match task.as_deref() {
