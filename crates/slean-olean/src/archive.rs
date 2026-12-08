@@ -12,6 +12,13 @@
 //! the rest of the archive. Archives are written to a temporary file and renamed into place, never
 //! updated under readers.
 //!
+//! Building is explicit for now (`cargo xtask regions-archive DIR...`): an archive of Mathlib's
+//! library is 6 GB, which doubles the disk it uses where `copy_file_range` cannot share blocks
+//! (ext4), and a cold build takes minutes, too long to run lazily inside someone's `import`. The
+//! plan is a Lake post-build step that rebuilds the archive of the library directory it just
+//! wrote, only when the filesystem shares blocks (`FICLONE` succeeds) or the user opts in
+//! (`SLEAN_REGION_ARCHIVES=build`).
+//!
 //! Layout (little-endian): a 4096-byte header `"SLREGION"`, version (u32), entry count (u32),
 //! offset and size of the record table, offset and size of the name table; the region data; then
 //! the records, sorted by path relative to the directory, 80 bytes each: name offset (u32), name
