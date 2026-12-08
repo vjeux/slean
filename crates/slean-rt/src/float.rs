@@ -1,5 +1,6 @@
 //! Float primitives. Ported from `src/runtime/object.cpp` (Lean 4, Apache 2.0).
 
+use crate::abi;
 use crate::lean::*;
 
 /// C's `frexp`: `x = m * 2^e` with `0.5 <= |m| < 1` (or `m = x` for 0, inf, NaN; `e = 0`).
@@ -70,7 +71,7 @@ fn to_string_f(x: f64) -> String {
     format!("{x:.6}")
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_float_to_string(a: f64) -> lean_obj_res {
     unsafe {
         crate::string::mk_string(if a.is_nan() {
@@ -81,7 +82,7 @@ pub unsafe extern "C-unwind" fn lean_float_to_string(a: f64) -> lean_obj_res {
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_float32_to_string(a: f32) -> lean_obj_res {
     unsafe {
         if a.is_nan() {
@@ -91,7 +92,7 @@ pub unsafe extern "C-unwind" fn lean_float32_to_string(a: f32) -> lean_obj_res {
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_float_scaleb(a: f64, b: b_lean_obj_arg) -> f64 {
     unsafe {
         if lean_is_scalar(b) {
@@ -104,7 +105,7 @@ pub unsafe extern "C-unwind" fn lean_float_scaleb(a: f64, b: b_lean_obj_arg) -> 
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_float32_scaleb(a: f32, b: b_lean_obj_arg) -> f32 {
     unsafe {
         if lean_is_scalar(b) {
@@ -118,32 +119,32 @@ pub unsafe extern "C-unwind" fn lean_float32_scaleb(a: f32, b: b_lean_obj_arg) -
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_float_isnan(a: f64) -> u8 {
     a.is_nan() as u8
 }
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_float_isfinite(a: f64) -> u8 {
     a.is_finite() as u8
 }
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_float_isinf(a: f64) -> u8 {
     a.is_infinite() as u8
 }
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_float32_isnan(a: f32) -> u8 {
     a.is_nan() as u8
 }
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_float32_isfinite(a: f32) -> u8 {
     a.is_finite() as u8
 }
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_float32_isinf(a: f32) -> u8 {
     a.is_infinite() as u8
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_float_frexp(a: f64) -> lean_obj_res {
     unsafe {
         let (m, e) = frexp(a);
@@ -162,7 +163,7 @@ pub unsafe extern "C-unwind" fn lean_float_frexp(a: f64) -> lean_obj_res {
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_float32_frexp(a: f32) -> lean_obj_res {
     unsafe {
         // C++ calls the double `frexp` on the promoted float.
@@ -182,13 +183,13 @@ pub unsafe extern "C-unwind" fn lean_float32_frexp(a: f32) -> lean_obj_res {
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_float_of_bits(u: u64) -> f64 {
     let r = f64::from_bits(u);
     if r.is_nan() { f64::NAN } else { r }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_float_to_bits(d: f64) -> u64 {
     if d.is_nan() {
         0x7ff8000000000000
@@ -197,13 +198,13 @@ pub extern "C-unwind" fn lean_float_to_bits(d: f64) -> u64 {
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_float32_of_bits(u: u32) -> f32 {
     let r = f32::from_bits(u);
     if r.is_nan() { f32::NAN } else { r }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_float32_to_bits(d: f32) -> u32 {
     if d.is_nan() { 0x7fc00000 } else { d.to_bits() }
 }

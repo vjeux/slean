@@ -5,6 +5,7 @@
 //! stored inline right after the object, which is also how compacted regions (.olean files) store
 //! them. Semantics follow `src/runtime/object.cpp` and `src/runtime/mpz.cpp` (Lean 4, Apache 2.0).
 
+use crate::abi;
 use crate::lean::*;
 use core::cmp::Ordering as Ord;
 use core::ffi::c_char;
@@ -522,27 +523,27 @@ pub unsafe fn lean_nat_to_size_t(n: lean_obj_arg) -> usize {
 // ---------------------------------------------------------------------------------------------
 // Nat
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_cstr_to_nat(n: *const c_char) -> lean_obj_res {
     unsafe { big_to_nat(&parse_decimal(core::ffi::CStr::from_ptr(n).to_bytes())) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_big_usize_to_nat(n: usize) -> lean_obj_res {
     unsafe { big_to_nat(&Big::from_u64(n as u64)) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_big_uint64_to_nat(n: u64) -> lean_obj_res {
     unsafe { big_to_nat(&Big::from_u64(n)) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_nat_big_succ(a: b_lean_obj_arg) -> lean_obj_res {
     unsafe { big_to_nat(&mpz_value(a).add(&Big::from_u64(1))) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_nat_big_add(
     a1: b_lean_obj_arg,
     a2: b_lean_obj_arg,
@@ -555,7 +556,7 @@ pub unsafe extern "C-unwind" fn lean_nat_big_add(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_nat_big_sub(
     a1: b_lean_obj_arg,
     a2: b_lean_obj_arg,
@@ -570,7 +571,7 @@ pub unsafe extern "C-unwind" fn lean_nat_big_sub(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_nat_big_mul(
     a1: b_lean_obj_arg,
     a2: b_lean_obj_arg,
@@ -583,12 +584,12 @@ pub unsafe extern "C-unwind" fn lean_nat_big_mul(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_nat_overflow_mul(a1: usize, a2: usize) -> lean_obj_res {
     unsafe { big_to_nat(&Big::from_u64(a1 as u64).mul(&Big::from_u64(a2 as u64))) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_nat_big_div(
     a1: b_lean_obj_arg,
     a2: b_lean_obj_arg,
@@ -604,7 +605,7 @@ pub unsafe extern "C-unwind" fn lean_nat_big_div(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_nat_big_div_exact(
     a1: b_lean_obj_arg,
     a2: b_lean_obj_arg,
@@ -612,7 +613,7 @@ pub unsafe extern "C-unwind" fn lean_nat_big_div_exact(
     unsafe { lean_nat_big_div(a1, a2) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_nat_big_mod(
     a1: b_lean_obj_arg,
     a2: b_lean_obj_arg,
@@ -632,7 +633,7 @@ pub unsafe extern "C-unwind" fn lean_nat_big_mod(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_nat_big_eq(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> bool {
     unsafe {
         if lean_is_scalar(a1) || lean_is_scalar(a2) {
@@ -642,17 +643,17 @@ pub unsafe extern "C-unwind" fn lean_nat_big_eq(a1: b_lean_obj_arg, a2: b_lean_o
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_nat_big_le(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> bool {
     unsafe { cmp_mag(&nat_value(a1).mag, &nat_value(a2).mag) != Ord::Greater }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_nat_big_lt(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> bool {
     unsafe { cmp_mag(&nat_value(a1).mag, &nat_value(a2).mag) == Ord::Less }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_nat_big_land(
     a1: b_lean_obj_arg,
     a2: b_lean_obj_arg,
@@ -665,7 +666,7 @@ pub unsafe extern "C-unwind" fn lean_nat_big_land(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_nat_big_lor(
     a1: b_lean_obj_arg,
     a2: b_lean_obj_arg,
@@ -678,7 +679,7 @@ pub unsafe extern "C-unwind" fn lean_nat_big_lor(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_nat_big_xor(
     a1: b_lean_obj_arg,
     a2: b_lean_obj_arg,
@@ -691,7 +692,7 @@ pub unsafe extern "C-unwind" fn lean_nat_big_xor(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_nat_shiftl(
     a1: b_lean_obj_arg,
     a2: b_lean_obj_arg,
@@ -710,7 +711,7 @@ pub unsafe extern "C-unwind" fn lean_nat_shiftl(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_nat_big_shiftr(
     a1: b_lean_obj_arg,
     a2: b_lean_obj_arg,
@@ -748,7 +749,7 @@ pub fn pow_mag(base: &[u64], mut e: usize) -> Vec<u64> {
     result
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_nat_pow(
     a1: b_lean_obj_arg,
     a2: b_lean_obj_arg,
@@ -773,7 +774,7 @@ pub unsafe extern "C-unwind" fn lean_nat_pow(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_nat_powmod(
     b: b_lean_obj_arg,
     e: b_lean_obj_arg,
@@ -807,7 +808,7 @@ pub fn gcd_mag(a: &[u64], b: &[u64]) -> Vec<u64> {
     a
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_nat_gcd(
     a1: b_lean_obj_arg,
     a2: b_lean_obj_arg,
@@ -827,7 +828,7 @@ pub unsafe extern "C-unwind" fn lean_nat_gcd(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_nat_log2(a: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
         if lean_is_scalar(a) {
@@ -842,7 +843,7 @@ pub unsafe extern "C-unwind" fn lean_nat_log2(a: b_lean_obj_arg) -> lean_obj_res
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_nat_size_in_bytes(a: b_lean_obj_arg) -> usize {
     unsafe {
         if lean_is_scalar(a) {
@@ -856,7 +857,7 @@ pub unsafe extern "C-unwind" fn lean_nat_size_in_bytes(a: b_lean_obj_arg) -> usi
 // ---------------------------------------------------------------------------------------------
 // Int
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_big_int_to_nat(a: lean_obj_arg) -> lean_obj_res {
     unsafe {
         let v = mpz_value(a);
@@ -865,32 +866,32 @@ pub unsafe extern "C-unwind" fn lean_big_int_to_nat(a: lean_obj_arg) -> lean_obj
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_cstr_to_int(n: *const c_char) -> lean_obj_res {
     unsafe { big_to_int(&parse_decimal(core::ffi::CStr::from_ptr(n).to_bytes())) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_big_int_to_int(n: i32) -> lean_obj_res {
     unsafe { alloc_mpz(&Big::from_i64(n as i64)) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_big_size_t_to_int(n: usize) -> lean_obj_res {
     unsafe { alloc_mpz(&Big::from_u64(n as u64)) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_big_int64_to_int(n: i64) -> lean_obj_res {
     unsafe { big_to_int(&Big::from_i64(n)) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_int_big_neg(a: b_lean_obj_arg) -> lean_obj_res {
     unsafe { big_to_int(&mpz_value(a).neg()) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_int_big_add(
     a1: b_lean_obj_arg,
     a2: b_lean_obj_arg,
@@ -898,7 +899,7 @@ pub unsafe extern "C-unwind" fn lean_int_big_add(
     unsafe { big_to_int(&int_value(a1).add(&int_value(a2))) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_int_big_sub(
     a1: b_lean_obj_arg,
     a2: b_lean_obj_arg,
@@ -906,7 +907,7 @@ pub unsafe extern "C-unwind" fn lean_int_big_sub(
     unsafe { big_to_int(&int_value(a1).sub(&int_value(a2))) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_int_big_mul(
     a1: b_lean_obj_arg,
     a2: b_lean_obj_arg,
@@ -914,7 +915,7 @@ pub unsafe extern "C-unwind" fn lean_int_big_mul(
     unsafe { big_to_int(&int_value(a1).mul(&int_value(a2))) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_int_big_div(
     a1: b_lean_obj_arg,
     a2: b_lean_obj_arg,
@@ -928,7 +929,7 @@ pub unsafe extern "C-unwind" fn lean_int_big_div(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_int_big_div_exact(
     a1: b_lean_obj_arg,
     a2: b_lean_obj_arg,
@@ -936,7 +937,7 @@ pub unsafe extern "C-unwind" fn lean_int_big_div_exact(
     unsafe { lean_int_big_div(a1, a2) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_int_big_mod(
     a1: b_lean_obj_arg,
     a2: b_lean_obj_arg,
@@ -951,7 +952,7 @@ pub unsafe extern "C-unwind" fn lean_int_big_mod(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_int_big_ediv(
     a1: b_lean_obj_arg,
     a2: b_lean_obj_arg,
@@ -973,7 +974,7 @@ pub unsafe extern "C-unwind" fn lean_int_big_ediv(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_int_big_emod(
     a1: b_lean_obj_arg,
     a2: b_lean_obj_arg,
@@ -992,22 +993,22 @@ pub unsafe extern "C-unwind" fn lean_int_big_emod(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_int_big_eq(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> bool {
     unsafe { int_value(a1) == int_value(a2) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_int_big_le(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> bool {
     unsafe { int_value(a1).cmp(&int_value(a2)) != Ord::Greater }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_int_big_lt(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> bool {
     unsafe { int_value(a1).cmp(&int_value(a2)) == Ord::Less }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_int_big_nonneg(a: b_lean_obj_arg) -> bool {
     unsafe { !mpz_is_neg(a) }
 }
@@ -1015,43 +1016,43 @@ pub unsafe extern "C-unwind" fn lean_int_big_nonneg(a: b_lean_obj_arg) -> bool {
 // ---------------------------------------------------------------------------------------------
 // Fixed-width conversions
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_uint8_of_big_nat(a: b_lean_obj_arg) -> u8 {
     unsafe { mpz_value(a).mod64() as u8 }
 }
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_uint16_of_big_nat(a: b_lean_obj_arg) -> u16 {
     unsafe { mpz_value(a).mod64() as u16 }
 }
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_uint32_of_big_nat(a: b_lean_obj_arg) -> u32 {
     unsafe { mpz_value(a).mod64() as u32 }
 }
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_uint64_of_big_nat(a: b_lean_obj_arg) -> u64 {
     unsafe { mpz_value(a).mod64() }
 }
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_usize_of_big_nat(a: b_lean_obj_arg) -> usize {
     unsafe { mpz_limbs(a).first().copied().unwrap_or(0) as usize }
 }
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_int8_of_big_int(a: b_lean_obj_arg) -> i8 {
     unsafe { mpz_value(a).mod64() as u8 as i8 }
 }
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_int16_of_big_int(a: b_lean_obj_arg) -> i16 {
     unsafe { mpz_value(a).mod64() as u16 as i16 }
 }
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_int32_of_big_int(a: b_lean_obj_arg) -> i32 {
     unsafe { mpz_value(a).mod64() as u32 as i32 }
 }
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_int64_of_big_int(a: b_lean_obj_arg) -> i64 {
     unsafe { mpz_value(a).mod64() as i64 }
 }
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_isize_of_big_int(a: b_lean_obj_arg) -> isize {
     unsafe { mpz_value(a).mod64() as i64 as isize }
 }

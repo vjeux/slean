@@ -2,6 +2,7 @@
 //! thunks, external classes and once-cells. Ported from `src/runtime/object.cpp` and parts of
 //! `src/runtime/io.cpp` (Lean 4, Apache 2.0).
 
+use crate::abi;
 use crate::lean::*;
 use core::ffi::{c_char, c_void};
 use core::sync::atomic::{AtomicPtr, Ordering};
@@ -29,7 +30,7 @@ pub(crate) fn raw_stderr(bytes: &[u8]) {
     let _ = std::io::stderr().write_all(bytes);
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_internal_panic(msg: *const c_char) -> ! {
     let msg = unsafe { core::ffi::CStr::from_ptr(msg) };
     raw_stderr(b"INTERNAL PANIC: ");
@@ -40,28 +41,28 @@ pub extern "C-unwind" fn lean_internal_panic(msg: *const c_char) -> ! {
     std::process::exit(1);
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_internal_panic_out_of_memory() -> ! {
     lean_internal_panic(c"out of memory".as_ptr())
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_internal_panic_unreachable() -> ! {
     lean_internal_panic(c"unreachable code has been reached".as_ptr())
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_internal_panic_rc_overflow() -> ! {
     lean_internal_panic(c"reference counter overflowed".as_ptr())
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_internal_panic_overflow() -> ! {
     lean_internal_panic(c"integer overflow in runtime computation".as_ptr())
 }
 
 /// Reports a failed `assert` in C code compiled without `NDEBUG`.
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_notify_assert(
     file: *const c_char,
     line: i32,
@@ -85,19 +86,19 @@ pub unsafe extern "C-unwind" fn lean_notify_assert(
     std::process::abort();
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_set_exit_on_panic(flag: bool) {
     EXIT_ON_PANIC.store(flag, Ordering::Relaxed);
 }
 
 /// `setExitOnPanic (exit : Bool) : BaseIO Unit`
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_internal_set_exit_on_panic(exit: u8) -> lean_obj_res {
     EXIT_ON_PANIC.store(exit != 0, Ordering::Relaxed);
     lean_box(0)
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_set_panic_messages(flag: bool) {
     PANIC_MESSAGES.store(flag, Ordering::Relaxed);
 }
@@ -151,7 +152,7 @@ fn lean_panic_impl(msg: &[u8], force_stderr: bool) {
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_panic(msg: *const c_char, force_stderr: bool) {
     lean_panic_impl(
         unsafe { core::ffi::CStr::from_ptr(msg) }.to_bytes(),
@@ -159,7 +160,7 @@ pub unsafe extern "C-unwind" fn lean_panic(msg: *const c_char, force_stderr: boo
     )
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_panic_fn(
     default_val: lean_obj_arg,
     msg: lean_obj_arg,
@@ -171,7 +172,7 @@ pub unsafe extern "C-unwind" fn lean_panic_fn(
     default_val
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_panic_fn_borrowed(
     default_val: b_lean_obj_arg,
     msg: lean_obj_arg,
@@ -182,7 +183,7 @@ pub unsafe extern "C-unwind" fn lean_panic_fn_borrowed(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_sorry(_: u8) -> lean_obj_res {
     lean_internal_panic(c"executed 'sorry'".as_ptr())
 }
@@ -190,7 +191,7 @@ pub extern "C-unwind" fn lean_sorry(_: u8) -> lean_obj_res {
 // ---------------------------------------------------------------------------------------------
 // Object sizes and deallocation
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_object_byte_size(o: *mut lean_object) -> usize {
     unsafe {
         match lean_ptr_tag(o) {
@@ -203,7 +204,7 @@ pub unsafe extern "C-unwind" fn lean_object_byte_size(o: *mut lean_object) -> us
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_object_data_byte_size(o: *mut lean_object) -> usize {
     unsafe {
         match lean_ptr_tag(o) {
@@ -216,7 +217,7 @@ pub unsafe extern "C-unwind" fn lean_object_data_byte_size(o: *mut lean_object) 
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_free_object(o: *mut lean_object) {
     unsafe {
         match lean_ptr_tag(o) {
@@ -346,7 +347,7 @@ unsafe fn lean_del_core(o: *mut lean_object, mut todo: *mut lean_object) -> *mut
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_inc_ref_huge_n(o: *mut lean_object, mut n: usize) {
     unsafe {
         if lean_is_st(o) {
@@ -366,7 +367,7 @@ pub unsafe extern "C-unwind" fn lean_inc_ref_huge_n(o: *mut lean_object, mut n: 
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_dec_ref_cold(mut o: *mut lean_object) {
     unsafe {
         if lean_internal_get_rc(o) != 1 {
@@ -458,7 +459,7 @@ unsafe extern "C-unwind" fn mark_persistent_fn(o: lean_obj_arg) -> lean_obj_res 
     lean_box(0)
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_mark_persistent(o: *mut lean_object) {
     let mut todo = vec![o];
     while let Some(o) = todo.pop() {
@@ -485,7 +486,7 @@ unsafe fn is_unshared(o: *mut lean_object) -> bool {
     rc > 0 || rc <= LEAN_RC_STUCK_ST
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_mark_mt(o: *mut lean_object) {
     unsafe {
         if lean_is_scalar(o) || !is_unshared(o) {
@@ -512,7 +513,7 @@ pub unsafe extern "C-unwind" fn lean_mark_mt(o: *mut lean_object) {
 // ---------------------------------------------------------------------------------------------
 // Thunks
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_thunk_get_core(t: b_lean_obj_arg) -> b_lean_obj_res {
     unsafe {
         let th = lean_to_thunk(t);
@@ -540,7 +541,7 @@ pub unsafe extern "C-unwind" fn lean_thunk_get_core(t: b_lean_obj_arg) -> b_lean
 // ---------------------------------------------------------------------------------------------
 // Arrays
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_array_mk(lst: lean_obj_arg) -> lean_obj_res {
     unsafe {
         let mut n = 0;
@@ -564,7 +565,7 @@ pub unsafe extern "C-unwind" fn lean_array_mk(lst: lean_obj_arg) -> lean_obj_res
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_array_to_list(a: lean_obj_arg) -> lean_obj_res {
     unsafe {
         let mut r = lean_box(0);
@@ -582,7 +583,7 @@ pub unsafe extern "C-unwind" fn lean_array_to_list(a: lean_obj_arg) -> lean_obj_
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_array_get_panic(def_val: lean_obj_arg) -> lean_obj_res {
     unsafe {
         lean_panic_fn(
@@ -592,7 +593,7 @@ pub unsafe extern "C-unwind" fn lean_array_get_panic(def_val: lean_obj_arg) -> l
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_array_set_panic(
     a: lean_obj_arg,
     v: lean_obj_arg,
@@ -607,7 +608,7 @@ fn should_abort_on_nonlinearity() -> bool {
     std::env::var_os("LEAN_ABORT_ON_NONLINEAR").is_some()
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_mk_array(n: lean_obj_arg, v: lean_obj_arg) -> lean_obj_res {
     unsafe {
         let sz = if lean_is_scalar(n) {
@@ -631,7 +632,7 @@ pub unsafe extern "C-unwind" fn lean_mk_array(n: lean_obj_arg, v: lean_obj_arg) 
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_copy_expand_array(
     a: lean_obj_arg,
     expand: bool,
@@ -663,7 +664,7 @@ pub unsafe extern "C-unwind" fn lean_copy_expand_array(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 #[inline(never)]
 pub unsafe extern "C-unwind" fn lean_copy_expand_array_nonlinear(
     a: lean_obj_arg,
@@ -679,7 +680,7 @@ pub unsafe extern "C-unwind" fn lean_copy_expand_array_nonlinear(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_array_push(a: lean_obj_arg, v: lean_obj_arg) -> lean_obj_res {
     unsafe {
         let r = if lean_is_exclusive(a) {
@@ -702,7 +703,7 @@ pub unsafe extern "C-unwind" fn lean_array_push(a: lean_obj_arg, v: lean_obj_arg
 // ---------------------------------------------------------------------------------------------
 // Scalar arrays
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_copy_sarray(a: lean_obj_arg, cap: usize) -> lean_obj_res {
     unsafe {
         let esz = lean_sarray_elem_size(a);
@@ -717,7 +718,7 @@ pub unsafe extern "C-unwind" fn lean_copy_sarray(a: lean_obj_arg, cap: usize) ->
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 #[inline(never)]
 pub unsafe extern "C-unwind" fn lean_copy_sarray_nonlinear(
     a: lean_obj_arg,
@@ -733,7 +734,7 @@ pub unsafe extern "C-unwind" fn lean_copy_sarray_nonlinear(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_sarray_ensure_capacity(
     a: lean_obj_arg,
     min_cap: usize,
@@ -751,7 +752,7 @@ pub unsafe extern "C-unwind" fn lean_sarray_ensure_capacity(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_sarray_eq_cold(
     a1: b_lean_obj_arg,
     a2: b_lean_obj_arg,
@@ -767,13 +768,13 @@ unsafe fn sarray_bytes<'a>(a: b_lean_obj_arg) -> &'a [u8] {
     unsafe { core::slice::from_raw_parts(lean_sarray_cptr(a), lean_sarray_size(a)) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_byte_array_lt(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> bool {
     unsafe { sarray_bytes(a1) < sarray_bytes(a2) }
 }
 
 /// Constructor indices of `Ordering`: lt = 0, eq = 1, gt = 2.
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_byte_array_compare(
     a1: b_lean_obj_arg,
     a2: b_lean_obj_arg,
@@ -781,7 +782,7 @@ pub unsafe extern "C-unwind" fn lean_byte_array_compare(
     unsafe { sarray_bytes(a1).cmp(sarray_bytes(a2)) as i8 as u8 }.wrapping_add(1)
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_byte_array_mk(a: lean_obj_arg) -> lean_obj_res {
     unsafe {
         let sz = lean_array_size(a);
@@ -795,7 +796,7 @@ pub unsafe extern "C-unwind" fn lean_byte_array_mk(a: lean_obj_arg) -> lean_obj_
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_byte_array_data(a: lean_obj_arg) -> lean_obj_res {
     unsafe {
         let sz = lean_sarray_size(a);
@@ -809,7 +810,7 @@ pub unsafe extern "C-unwind" fn lean_byte_array_data(a: lean_obj_arg) -> lean_ob
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_byte_array_push(a: lean_obj_arg, b: u8) -> lean_obj_res {
     unsafe {
         let r = lean_sarray_ensure_exclusive(lean_sarray_ensure_capacity(
@@ -824,7 +825,7 @@ pub unsafe extern "C-unwind" fn lean_byte_array_push(a: lean_obj_arg, b: u8) -> 
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_byte_array_copy_slice(
     src: b_lean_obj_arg,
     o_src_off: lean_obj_arg,
@@ -854,12 +855,12 @@ pub unsafe extern "C-unwind" fn lean_byte_array_copy_slice(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_byte_array_hash(a: b_lean_obj_arg) -> u64 {
     unsafe { crate::hash::hash_str(sarray_bytes(a), 11) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_float_array_mk(a: lean_obj_arg) -> lean_obj_res {
     unsafe {
         let sz = lean_array_size(a);
@@ -873,7 +874,7 @@ pub unsafe extern "C-unwind" fn lean_float_array_mk(a: lean_obj_arg) -> lean_obj
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_float_array_data(a: lean_obj_arg) -> lean_obj_res {
     unsafe {
         let sz = lean_sarray_size(a);
@@ -887,7 +888,7 @@ pub unsafe extern "C-unwind" fn lean_float_array_data(a: lean_obj_arg) -> lean_o
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_float_array_push(a: lean_obj_arg, d: f64) -> lean_obj_res {
     unsafe {
         let r = lean_sarray_ensure_exclusive(lean_sarray_ensure_capacity(
@@ -905,7 +906,7 @@ pub unsafe extern "C-unwind" fn lean_float_array_push(a: lean_obj_arg, d: f64) -
 // ---------------------------------------------------------------------------------------------
 // Names and runtime info
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_name_eq(mut n1: b_lean_obj_arg, mut n2: b_lean_obj_arg) -> u8 {
     unsafe {
         if n1 == n2 {
@@ -939,12 +940,12 @@ pub unsafe extern "C-unwind" fn lean_name_eq(mut n1: b_lean_obj_arg, mut n2: b_l
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_closure_max_args(_: lean_obj_arg) -> lean_obj_res {
     unsafe { lean_unsigned_to_nat(LEAN_CLOSURE_MAX_ARGS) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_max_small_nat(_: lean_obj_arg) -> lean_obj_res {
     unsafe { lean_usize_to_nat(LEAN_MAX_SMALL_NAT) }
 }
@@ -952,7 +953,7 @@ pub unsafe extern "C-unwind" fn lean_max_small_nat(_: lean_obj_arg) -> lean_obj_
 // ---------------------------------------------------------------------------------------------
 // Debugging helpers
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_dbg_trace(s: lean_obj_arg, f: lean_obj_arg) -> lean_obj_res {
     unsafe {
         crate::io::io_eprintln(s);
@@ -960,13 +961,13 @@ pub unsafe extern "C-unwind" fn lean_dbg_trace(s: lean_obj_arg, f: lean_obj_arg)
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_dbg_sleep(ms: u32, f: lean_obj_arg) -> lean_obj_res {
     std::thread::sleep(std::time::Duration::from_millis(ms as u64));
     unsafe { lean_apply_1(f, lean_box(0)) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_dbg_trace_if_shared(
     s: b_lean_obj_arg,
     a: lean_obj_arg,
@@ -981,7 +982,7 @@ pub unsafe extern "C-unwind" fn lean_dbg_trace_if_shared(
     a
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_dbg_stack_trace(f: lean_obj_arg) -> lean_obj_res {
     print_backtrace(false);
     unsafe { lean_apply_1(f, lean_box(0)) }
@@ -990,7 +991,7 @@ pub unsafe extern "C-unwind" fn lean_dbg_stack_trace(f: lean_obj_arg) -> lean_ob
 // ---------------------------------------------------------------------------------------------
 // External classes
 
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_register_external_class(
     finalize: lean_external_finalize_proc,
     foreach: lean_external_foreach_proc,
@@ -1021,7 +1022,7 @@ unsafe fn unlock_simple_atomic(tok: *mut lean_once_cell_t) {
     unsafe { (*tok).lock.store(0, Ordering::Release) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_obj_once_cold(
     loc: *mut *mut lean_object,
     tok: *mut lean_once_cell_t,
@@ -1041,7 +1042,7 @@ pub unsafe extern "C-unwind" fn lean_obj_once_cold(
 
 macro_rules! once_cold {
     ($($name:ident: $t:ty),* $(,)?) => {$(
-        #[unsafe(no_mangle)]
+        #[abi]
         pub unsafe extern "C-unwind" fn $name(loc: *mut $t, tok: *mut lean_once_cell_t, init: unsafe extern "C-unwind" fn() -> $t) -> $t {
             unsafe {
                 lock_simple_atomic(tok);
@@ -1064,7 +1065,7 @@ once_cold! {
 // ---------------------------------------------------------------------------------------------
 // ST refs (`src/runtime/io.cpp`)
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_st_mk_ref(a: lean_obj_arg) -> lean_obj_res {
     unsafe {
         let o = lean_alloc_small_object(16);
@@ -1085,7 +1086,7 @@ unsafe fn ref_maybe_mt(r: b_lean_obj_arg) -> bool {
     unsafe { lean_is_mt(r) || lean_is_persistent(r) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_st_ref_get(r: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
         if ref_maybe_mt(r) {
@@ -1106,7 +1107,7 @@ pub unsafe extern "C-unwind" fn lean_st_ref_get(r: b_lean_obj_arg) -> lean_obj_r
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_st_ref_take(r: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
         if ref_maybe_mt(r) {
@@ -1125,7 +1126,7 @@ pub unsafe extern "C-unwind" fn lean_st_ref_take(r: b_lean_obj_arg) -> lean_obj_
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_st_ref_put(
     r: b_lean_obj_arg,
     a: lean_obj_arg,
@@ -1145,7 +1146,7 @@ pub unsafe extern "C-unwind" fn lean_st_ref_put(
     lean_box(0)
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_st_ref_swap(
     r: b_lean_obj_arg,
     a: lean_obj_arg,
@@ -1174,24 +1175,24 @@ pub unsafe extern "C-unwind" fn lean_st_ref_swap(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_st_ref_ptr_eq(r1: b_lean_obj_arg, r2: b_lean_obj_arg) -> u8 {
     (r1 == r2) as u8
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_runtime_mark_multi_threaded(a: lean_obj_arg) -> lean_obj_res {
     unsafe { lean_mark_mt(a) };
     a
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_runtime_mark_persistent(a: lean_obj_arg) -> lean_obj_res {
     unsafe { lean_mark_persistent(a) };
     a
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_runtime_forget(_o: lean_obj_arg) -> lean_obj_res {
     lean_box(0)
 }

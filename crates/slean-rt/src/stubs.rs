@@ -1,6 +1,8 @@
 //! Runtime functions of Lean v4.36.0 that slean-rt does not implement yet. Each one aborts with a
 //! message naming itself, so a program that needs one fails loudly instead of misbehaving.
 
+use crate::abi;
+
 fn not_implemented(name: &str) -> ! {
     crate::object::raw_stderr(
         format!("INTERNAL PANIC: slean-rt does not implement `{name}` yet\n").as_bytes(),
@@ -10,7 +12,7 @@ fn not_implemented(name: &str) -> ! {
 
 macro_rules! stubs {
     ($($name:ident),* $(,)?) => {$(
-        #[unsafe(no_mangle)]
+        #[abi]
         pub extern "C-unwind" fn $name() -> ! { not_implemented(stringify!($name)) }
     )*};
 }

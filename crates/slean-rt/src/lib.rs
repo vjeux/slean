@@ -5,8 +5,10 @@
 //! - `include/lean/lean.h` is the C header (Lean v4.36.0's, same layout and inline functions).
 //! - [`lean`] mirrors that header in Rust, with the same names and semantics, for Rust users such as
 //!   the IR interpreter: `use slean_rt::lean::*`.
-//! - Every runtime function the header declares is a `#[no_mangle] extern "C-unwind"` function, so
-//!   C code and Rust code share one heap.
+//! - Every runtime function the header declares is marked `#[abi]`: with the `abi` feature it is
+//!   defined and exported under its C name (`#[no_mangle] extern "C-unwind"`), so C code and Rust
+//!   code share one heap. Without `abi` (the default), slean-rt is the Rust API only and those
+//!   names are imports bound to whichever Lean runtime is linked.
 //!
 //! Ported from Lean 4's `src/runtime` (Apache 2.0, Copyright Microsoft Corporation and the Lean FRO
 //! contributors); each module names the files it ports.
@@ -17,6 +19,10 @@
     non_camel_case_types,
     clippy::missing_safety_doc
 )]
+// Without `abi`, function bodies are replaced by imports, which leaves their helpers unused.
+#![cfg_attr(not(feature = "abi"), allow(dead_code, unused_imports))]
+
+pub(crate) use slean_rt_macros::abi;
 
 pub mod alloc;
 pub mod apply;

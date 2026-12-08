@@ -13,3 +13,10 @@ crate-type = ["rlib", "staticlib"]
 
 [dependencies]
 libc = "0.2"
+slean-rt-macros = { path = "../slean-rt-macros" }
+
+[features]
+# Define and export the runtime's C ABI (`#[no_mangle]` functions). Without it, slean-rt is the Rust
+# API only: `slean_rt::lean`'s out-of-line functions are imports bound to whichever Lean runtime is
+# linked (Lean's own C++ runtime, or slean-rt built with `abi`).
+abi = []

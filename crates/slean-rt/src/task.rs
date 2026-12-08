@@ -5,17 +5,18 @@
 //! and every task is created finished. The threaded task manager (Lean's `task_manager` in
 //! `src/runtime/object.cpp`, Apache 2.0) replaces it behind the same functions.
 
+use crate::abi;
 use crate::lean::*;
 use core::ffi::c_void;
 use core::sync::atomic::{AtomicPtr, Ordering};
 
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_init_task_manager() {}
 
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_init_task_manager_using(_num_workers: u32) {}
 
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_finalize_task_manager() {}
 
 unsafe fn alloc_task_value(v: lean_obj_arg) -> *mut lean_task_object {
@@ -53,12 +54,12 @@ pub(crate) unsafe fn deactivate_promise(_p: *mut lean_promise_object) {
     lean_internal_panic(c"slean-rt: promises need the task manager (not implemented yet)".as_ptr());
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_task_pure(a: lean_obj_arg) -> lean_obj_res {
     unsafe { alloc_task_value(a) as lean_obj_res }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_task_spawn_core(
     c: lean_obj_arg,
     _prio: u32,
@@ -67,7 +68,7 @@ pub unsafe extern "C-unwind" fn lean_task_spawn_core(
     unsafe { lean_task_pure(lean_apply_1(c, lean_box(0))) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_task_map_core(
     f: lean_obj_arg,
     t: lean_obj_arg,
@@ -78,7 +79,7 @@ pub unsafe extern "C-unwind" fn lean_task_map_core(
     unsafe { lean_task_pure(lean_apply_1(f, lean_task_get_own(t))) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_task_bind_core(
     x: lean_obj_arg,
     f: lean_obj_arg,
@@ -89,25 +90,25 @@ pub unsafe extern "C-unwind" fn lean_task_bind_core(
     unsafe { lean_apply_1(f, lean_task_get_own(x)) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_task_get(t: b_lean_obj_arg) -> b_lean_obj_res {
     unsafe { (*lean_to_task(t)).m_value.load(Ordering::Acquire) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_io_check_canceled_core() -> bool {
     false
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_io_cancel_core(_t: b_lean_obj_arg) {}
 
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_io_get_task_state_core(_t: b_lean_obj_arg) -> u8 {
     LEAN_TASK_STATE_FINISHED
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_io_wait_any_core(task_list: b_lean_obj_arg) -> b_lean_obj_res {
     unsafe { lean_ctor_get(task_list, 0) }
 }
@@ -124,7 +125,7 @@ unsafe extern "C-unwind" fn io_bind_task_fn(f: lean_obj_arg, a: lean_obj_arg) ->
 }
 
 /// `asTask {α : Type} (act : BaseIO α) (prio : Nat) : BaseIO (Task α)`
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_io_as_task(
     act: lean_obj_arg,
     prio: lean_obj_arg,
@@ -137,7 +138,7 @@ pub unsafe extern "C-unwind" fn lean_io_as_task(
 }
 
 /// `mapTask (f : α → BaseIO β) (t : Task α) (prio : Nat) (sync : Bool) : BaseIO (Task β)`
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_io_map_task(
     f: lean_obj_arg,
     t: lean_obj_arg,
@@ -152,7 +153,7 @@ pub unsafe extern "C-unwind" fn lean_io_map_task(
 }
 
 /// `bindTask (t : Task α) (f : α → BaseIO (Task β)) (prio : Nat) (sync : Bool) : BaseIO (Task β)`
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_io_bind_task(
     t: lean_obj_arg,
     f: lean_obj_arg,
@@ -166,28 +167,28 @@ pub unsafe extern "C-unwind" fn lean_io_bind_task(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_io_check_canceled() -> u8 {
     lean_io_check_canceled_core() as u8
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_io_cancel(t: b_lean_obj_arg) -> lean_obj_res {
     lean_io_cancel_core(t);
     lean_box(0)
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_io_get_task_state(t: b_lean_obj_arg) -> u8 {
     lean_io_get_task_state_core(t)
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_io_wait(t: lean_obj_arg) -> lean_obj_res {
     unsafe { lean_task_get_own(t) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_io_wait_any(task_list: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
         let t = lean_io_wait_any_core(task_list);
@@ -197,7 +198,7 @@ pub unsafe extern "C-unwind" fn lean_io_wait_any(task_list: b_lean_obj_arg) -> l
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_io_promise_new() -> lean_obj_res {
     lean_internal_panic(
         c"`IO.Promise.new` called before the task manager is running; this typically happens when called (directly or transitively, e.g. via `IO.CancelToken.new`) from an `initialize` block. Construct lazily on first use instead."
@@ -205,7 +206,7 @@ pub extern "C-unwind" fn lean_io_promise_new() -> lean_obj_res {
     )
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_io_promise_resolve(
     _value: lean_obj_arg,
     _promise: b_lean_obj_arg,
@@ -213,7 +214,7 @@ pub extern "C-unwind" fn lean_io_promise_resolve(
     lean_internal_panic(c"slean-rt: promises need the task manager (not implemented yet)".as_ptr())
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_io_promise_result_opt(
     promise: b_lean_obj_arg,
 ) -> lean_obj_res {
@@ -224,7 +225,7 @@ pub unsafe extern "C-unwind" fn lean_io_promise_result_opt(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_option_get_or_block(o: lean_obj_arg) -> lean_obj_res {
     unsafe {
         if !lean_is_scalar(o) {

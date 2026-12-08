@@ -3,6 +3,7 @@
 //! partial (fixing arguments into a new closure) and over-saturated applications; closures whose
 //! arity exceeds 16 take their arguments as an array.
 
+use crate::abi;
 use crate::lean::*;
 use core::ffi::c_void;
 
@@ -170,7 +171,7 @@ unsafe fn apply_k(f: O, as_: &[O]) -> O {
 
 macro_rules! apply_fns {
     ($($name:ident($($a:ident),*)),* $(,)?) => {$(
-        #[unsafe(no_mangle)]
+        #[abi]
         pub unsafe extern "C-unwind" fn $name(f: O, $($a: O),*) -> O {
             unsafe { apply_k(f, &[$($a),*]) }
         }
@@ -196,12 +197,12 @@ apply_fns! {
 }
 
 /// Pre: `n > 16`.
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_apply_m(f: O, n: u32, as_: *mut O) -> O {
     unsafe { apply_k(f, core::slice::from_raw_parts(as_, n as usize)) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_apply_n(f: O, n: u32, as_: *mut O) -> O {
     unsafe {
         if n == 0 {

@@ -1,0 +1,15 @@
+[package]
+name = "slean-rt-macros"
+description = "Procedural macros of slean-rt (the `#[abi]` attribute for runtime functions)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+proc-macro = true
+
+[dependencies]
+proc-macro2 = "1"
+quote = "1"
+syn = { version = "3", features = ["full"] }

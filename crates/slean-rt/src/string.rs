@@ -1,6 +1,7 @@
 //! Strings and UTF-8. Ported from `src/runtime/object.cpp` (strings) and `src/runtime/utf8.cpp`
 //! (Lean 4, Apache 2.0). Lean strings are NUL-terminated UTF-8 with cached byte size and length.
 
+use crate::abi;
 use crate::lean::*;
 use core::ffi::c_char;
 
@@ -59,7 +60,7 @@ pub fn push_unicode_scalar(s: &mut Vec<u8>, c: u32) {
     s.extend_from_slice(&buf[..n]);
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_utf8_strlen(str: *const c_char) -> usize {
     unsafe {
         let mut p = str as *const u8;
@@ -72,7 +73,7 @@ pub unsafe extern "C-unwind" fn lean_utf8_strlen(str: *const c_char) -> usize {
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_utf8_n_strlen(str: *const c_char, sz: usize) -> usize {
     unsafe {
         let p = str as *const u8;
@@ -166,7 +167,7 @@ pub fn validate_utf8(s: &[u8], pos: &mut usize, i: &mut usize) -> bool {
 // ---------------------------------------------------------------------------------------------
 // Construction
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_mk_string_unchecked(
     s: *const c_char,
     sz: usize,
@@ -219,7 +220,7 @@ pub unsafe fn mk_string(s: &str) -> lean_obj_res {
     unsafe { mk_string_unchecked(s.as_bytes(), s.chars().count()) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_mk_string_from_bytes(
     s: *const c_char,
     sz: usize,
@@ -227,7 +228,7 @@ pub unsafe extern "C-unwind" fn lean_mk_string_from_bytes(
     unsafe { mk_string_from_bytes(core::slice::from_raw_parts(s as *const u8, sz)) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_mk_string_from_bytes_unchecked(
     s: *const c_char,
     sz: usize,
@@ -235,12 +236,12 @@ pub unsafe extern "C-unwind" fn lean_mk_string_from_bytes_unchecked(
     unsafe { lean_mk_string_unchecked(s, sz, lean_utf8_n_strlen(s, sz)) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_mk_string(s: *const c_char) -> lean_obj_res {
     unsafe { lean_mk_string_from_bytes(s, libc::strlen(s)) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_mk_ascii_string_unchecked(s: *const c_char) -> lean_obj_res {
     unsafe {
         let len = libc::strlen(s);
@@ -248,7 +249,7 @@ pub unsafe extern "C-unwind" fn lean_mk_ascii_string_unchecked(s: *const c_char)
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_string_from_utf8_unchecked(a: lean_obj_arg) -> lean_obj_res {
     unsafe {
         let r = lean_mk_string_from_bytes_unchecked(
@@ -260,7 +261,7 @@ pub unsafe extern "C-unwind" fn lean_string_from_utf8_unchecked(a: lean_obj_arg)
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_string_validate_utf8(a: b_lean_obj_arg) -> u8 {
     let (mut pos, mut i) = (0, 0);
     unsafe {
@@ -272,7 +273,7 @@ pub unsafe extern "C-unwind" fn lean_string_validate_utf8(a: b_lean_obj_arg) -> 
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_string_to_utf8(s: lean_obj_arg) -> lean_obj_res {
     unsafe {
         let sz = lean_string_size(s) - 1;
@@ -315,7 +316,7 @@ fn check_string_linearity(s: b_lean_obj_arg) {
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_copy_string(s: lean_obj_arg, cap: usize) -> lean_obj_res {
     unsafe {
         let sz = lean_string_size(s);
@@ -329,7 +330,7 @@ pub unsafe extern "C-unwind" fn lean_copy_string(s: lean_obj_arg, cap: usize) ->
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 #[inline(never)]
 pub unsafe extern "C-unwind" fn lean_copy_string_nonlinear(
     s: lean_obj_arg,
@@ -339,7 +340,7 @@ pub unsafe extern "C-unwind" fn lean_copy_string_nonlinear(
     unsafe { lean_copy_string(s, cap) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_string_push_cold(s: lean_obj_arg, c: u32) -> lean_obj_res {
     unsafe {
         let sz = lean_string_size(s);
@@ -352,7 +353,7 @@ pub unsafe extern "C-unwind" fn lean_string_push_cold(s: lean_obj_arg, c: u32) -
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_string_append(
     s1: lean_obj_arg,
     s2: b_lean_obj_arg,
@@ -383,7 +384,7 @@ pub unsafe extern "C-unwind" fn lean_string_append(
 // ---------------------------------------------------------------------------------------------
 // Comparison and hashing
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_string_eq_cold(
     s1: b_lean_obj_arg,
     s2: b_lean_obj_arg,
@@ -395,28 +396,28 @@ pub unsafe extern "C-unwind" fn lean_string_eq_cold(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_string_lt(s1: b_lean_obj_arg, s2: b_lean_obj_arg) -> bool {
     unsafe { lean_string_bytes(s1) < lean_string_bytes(s2) }
 }
 
 /// Constructor indices of `Ordering`: lt = 0, eq = 1, gt = 2.
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_string_compare(s1: b_lean_obj_arg, s2: b_lean_obj_arg) -> u8 {
     unsafe { (lean_string_bytes(s1).cmp(lean_string_bytes(s2)) as i8 + 1) as u8 }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_string_hash(s: b_lean_obj_arg) -> u64 {
     unsafe { crate::hash::hash_str(lean_string_bytes(s), 11) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_string_of_usize(n: usize) -> lean_obj_res {
     unsafe { mk_string(&n.to_string()) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_string_memcmp(
     s1: b_lean_obj_arg,
     s2: b_lean_obj_arg,
@@ -442,12 +443,12 @@ unsafe fn slice_bytes<'a>(slice: b_lean_obj_arg) -> &'a [u8] {
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_slice_hash(s: b_lean_obj_arg) -> u64 {
     unsafe { crate::hash::hash_str(slice_bytes(s), 11) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_slice_dec_lt(s1: b_lean_obj_arg, s2: b_lean_obj_arg) -> u8 {
     unsafe { (slice_bytes(s1) < slice_bytes(s2)) as u8 }
 }
@@ -455,7 +456,7 @@ pub unsafe extern "C-unwind" fn lean_slice_dec_lt(s1: b_lean_obj_arg, s2: b_lean
 // ---------------------------------------------------------------------------------------------
 // Characters and positions
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_string_mk(cs: lean_obj_arg) -> lean_obj_res {
     unsafe {
         let mut s = Vec::new();
@@ -507,7 +508,7 @@ fn utf8_get_core(s: &[u8], i: usize, result: &mut u32) -> Option<usize> {
     None
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_string_utf8_get(s: b_lean_obj_arg, i0: b_lean_obj_arg) -> u32 {
     unsafe {
         if !lean_is_scalar(i0) {
@@ -527,7 +528,7 @@ pub unsafe extern "C-unwind" fn lean_string_utf8_get(s: b_lean_obj_arg, i0: b_le
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_string_utf8_get_fast_cold(
     str: *const u8,
     i: usize,
@@ -545,7 +546,7 @@ pub unsafe extern "C-unwind" fn lean_string_utf8_get_fast_cold(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_string_utf8_get_opt(
     s: b_lean_obj_arg,
     i0: b_lean_obj_arg,
@@ -580,7 +581,7 @@ unsafe fn utf8_get_panic() -> u32 {
     lean_char_default_value()
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_string_utf8_get_bang(
     s: b_lean_obj_arg,
     i0: b_lean_obj_arg,
@@ -603,7 +604,7 @@ pub unsafe extern "C-unwind" fn lean_string_utf8_get_bang(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_string_utf8_next(
     s: b_lean_obj_arg,
     i0: b_lean_obj_arg,
@@ -634,7 +635,7 @@ pub unsafe extern "C-unwind" fn lean_string_utf8_next(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_string_utf8_next_fast_cold(i: usize, c: u8) -> lean_obj_res {
     lean_box(
         i + if c & 0xe0 == 0xc0 {
@@ -649,7 +650,7 @@ pub extern "C-unwind" fn lean_string_utf8_next_fast_cold(i: usize, c: u8) -> lea
     )
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_string_is_valid_pos(
     s: b_lean_obj_arg,
     i0: b_lean_obj_arg,
@@ -670,7 +671,7 @@ pub unsafe extern "C-unwind" fn lean_string_is_valid_pos(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_string_utf8_extract_fast(
     s: b_lean_obj_arg,
     b0: b_lean_obj_arg,
@@ -685,7 +686,7 @@ pub unsafe extern "C-unwind" fn lean_string_utf8_extract_fast(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_string_utf8_extract(
     s: b_lean_obj_arg,
     b0: b_lean_obj_arg,
@@ -720,7 +721,7 @@ pub unsafe extern "C-unwind" fn lean_string_utf8_extract(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_string_utf8_prev(
     s: b_lean_obj_arg,
     i0: b_lean_obj_arg,
@@ -744,7 +745,7 @@ pub unsafe extern "C-unwind" fn lean_string_utf8_prev(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_string_utf8_set(
     s: lean_obj_arg,
     i0: b_lean_obj_arg,

@@ -4,6 +4,7 @@
 //! thread-local pages replaces it behind the same functions. Ported from `src/runtime/alloc.cpp`
 //! and `src/runtime/mimalloc.cpp` (Lean 4, Apache 2.0).
 
+use crate::abi;
 use crate::lean::*;
 use core::cell::Cell;
 
@@ -29,7 +30,7 @@ pub fn add_heartbeats(count: u64) {
     HEARTBEAT.with(|h| h.set(h.get().wrapping_add(count)));
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_inc_heartbeat() {
     inc_heartbeat();
 }
@@ -67,17 +68,17 @@ pub unsafe fn dealloc(o: *mut lean_object, _sz: usize) {
     unsafe { libc::free(o as *mut libc::c_void) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_alloc_small_object_core(sz: u32) -> *mut lean_object {
     unsafe { alloc_small(sz as usize) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_free_small_object_core(o: *mut lean_object) {
     unsafe { free_small(o) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_alloc_object(sz: usize) -> *mut lean_object {
     unsafe {
         let o = raw_alloc(sz);
@@ -89,12 +90,12 @@ pub unsafe extern "C-unwind" fn lean_alloc_object(sz: usize) -> *mut lean_object
 
 /// The allocation entry points that Lean v4.36.0's own `lean.h` (built with mimalloc) inlines into
 /// compiled code, so objects compiled against it also link with slean-rt.
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn mi_malloc(sz: usize) -> *mut libc::c_void {
     unsafe { raw_alloc(sz) as *mut libc::c_void }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn mi_free(p: *mut libc::c_void) {
     unsafe { libc::free(p) }
 }

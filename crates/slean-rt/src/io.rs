@@ -3,6 +3,7 @@
 //! Lean, so buffering behaves identically. Error messages are libuv 1.48.0's `uv_strerror` texts
 //! (the libuv version Lean v4.36.0 bundles).
 
+use crate::abi;
 use crate::lean::*;
 use core::ffi::{c_char, c_int, c_void};
 use std::cell::RefCell;
@@ -81,12 +82,12 @@ unsafe extern "C" {
 
 static INITIALIZING: AtomicBool = AtomicBool::new(true);
 
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_io_mark_end_initialization() {
     INITIALIZING.store(false, Ordering::Relaxed);
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_io_initializing() -> u8 {
     INITIALIZING.load(Ordering::Relaxed) as u8
 }
@@ -267,7 +268,7 @@ unsafe fn decode_uv_error_impl(code: c_int, posix: c_int, fname: b_lean_obj_arg)
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_decode_io_error(
     errnum: c_int,
     fname: b_lean_obj_arg,
@@ -275,7 +276,7 @@ pub unsafe extern "C-unwind" fn lean_decode_io_error(
     unsafe { decode_uv_error_impl(crt_to_uv_err(errnum), errnum, fname) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_decode_uv_error(
     errnum: c_int,
     fname: b_lean_obj_arg,
@@ -295,7 +296,7 @@ pub(crate) unsafe fn io_result_mk_error_str(msg: &str) -> lean_obj_res {
     unsafe { lean_io_result_mk_error(lean_mk_io_user_error(crate::string::mk_string(msg))) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_io_result_show_error(r: b_lean_obj_arg) {
     unsafe {
         let err = lean_io_result_get_error(r);
@@ -371,27 +372,27 @@ unsafe fn get_set_stream(i: usize, h: lean_obj_arg) -> lean_obj_res {
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_get_stdin() -> lean_obj_res {
     unsafe { get_stream(0) }
 }
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_get_stdout() -> lean_obj_res {
     unsafe { get_stream(1) }
 }
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_get_stderr() -> lean_obj_res {
     unsafe { get_stream(2) }
 }
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_get_set_stdin(h: lean_obj_arg) -> lean_obj_res {
     unsafe { get_set_stream(0, h) }
 }
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_get_set_stdout(h: lean_obj_arg) -> lean_obj_res {
     unsafe { get_set_stream(1, h) }
 }
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_get_set_stderr(h: lean_obj_arg) -> lean_obj_res {
     unsafe { get_set_stream(2, h) }
 }
@@ -450,7 +451,7 @@ pub(crate) unsafe fn c_path(s: b_lean_obj_arg) -> Option<*const c_char> {
 }
 
 /// `Handle.mk (filename : @& String) (mode : FS.Mode) : IO Handle`
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_io_prim_handle_mk(
     filename: b_lean_obj_arg,
     mode: u8,
@@ -486,7 +487,7 @@ pub unsafe extern "C-unwind" fn lean_io_prim_handle_mk(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_io_prim_handle_lock(h: b_lean_obj_arg, x: u8) -> lean_obj_res {
     unsafe {
         if libc::flock(
@@ -501,7 +502,7 @@ pub unsafe extern "C-unwind" fn lean_io_prim_handle_lock(h: b_lean_obj_arg, x: u
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_io_prim_handle_try_lock(
     h: b_lean_obj_arg,
     x: u8,
@@ -518,7 +519,7 @@ pub unsafe extern "C-unwind" fn lean_io_prim_handle_try_lock(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_io_prim_handle_unlock(h: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
         if libc::flock(libc::fileno(io_get_handle(h)), libc::LOCK_UN) == 0 {
@@ -529,12 +530,12 @@ pub unsafe extern "C-unwind" fn lean_io_prim_handle_unlock(h: b_lean_obj_arg) ->
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_io_prim_handle_is_tty(h: b_lean_obj_arg) -> u8 {
     unsafe { (libc::isatty(libc::fileno(io_get_handle(h))) != 0) as u8 }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_io_prim_handle_flush(h: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
         if libc::fflush(io_get_handle(h)) == 0 {
@@ -545,7 +546,7 @@ pub unsafe extern "C-unwind" fn lean_io_prim_handle_flush(h: b_lean_obj_arg) -> 
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_io_prim_handle_rewind(h: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
         if libc::fseek(io_get_handle(h), 0, libc::SEEK_SET) == 0 {
@@ -556,7 +557,7 @@ pub unsafe extern "C-unwind" fn lean_io_prim_handle_rewind(h: b_lean_obj_arg) ->
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_io_prim_handle_truncate(h: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
         let fp = io_get_handle(h);
@@ -568,7 +569,7 @@ pub unsafe extern "C-unwind" fn lean_io_prim_handle_truncate(h: b_lean_obj_arg) 
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_io_prim_handle_read(
     h: b_lean_obj_arg,
     nbytes: usize,
@@ -601,7 +602,7 @@ pub unsafe extern "C-unwind" fn lean_io_prim_handle_read(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_io_prim_handle_write(
     h: b_lean_obj_arg,
     buf: b_lean_obj_arg,
@@ -622,7 +623,7 @@ pub unsafe extern "C-unwind" fn lean_io_prim_handle_write(
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_io_prim_handle_get_line(h: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
         let fp = io_get_handle(h);
@@ -650,7 +651,7 @@ pub unsafe extern "C-unwind" fn lean_io_prim_handle_get_line(h: b_lean_obj_arg) 
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_io_prim_handle_put_str(
     h: b_lean_obj_arg,
     s: b_lean_obj_arg,
@@ -678,17 +679,17 @@ fn steady_now() -> std::time::Duration {
     std::time::Duration::new(ts.tv_sec as u64, ts.tv_nsec as u32)
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_io_mono_ms_now() -> lean_obj_res {
     unsafe { lean_uint64_to_nat(steady_now().as_millis() as u64) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_io_mono_nanos_now() -> lean_obj_res {
     unsafe { lean_uint64_to_nat(steady_now().as_nanos() as u64) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_get_current_time() -> lean_obj_res {
     unsafe {
         let now = std::time::SystemTime::now()
@@ -702,7 +703,7 @@ pub unsafe extern "C-unwind" fn lean_get_current_time() -> lean_obj_res {
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_io_get_random_bytes(nbytes: usize) -> lean_obj_res {
     unsafe {
         let res = lean_alloc_sarray(1, 0, nbytes);
@@ -728,12 +729,12 @@ pub unsafe extern "C-unwind" fn lean_io_get_random_bytes(nbytes: usize) -> lean_
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_io_get_num_heartbeats() -> lean_obj_res {
     unsafe { lean_uint64_to_nat(crate::alloc::get_num_heartbeats()) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_io_set_heartbeats(count: lean_obj_arg) -> lean_obj_res {
     unsafe {
         crate::alloc::set_heartbeats(lean_uint64_of_nat(count));
@@ -742,7 +743,7 @@ pub unsafe extern "C-unwind" fn lean_io_set_heartbeats(count: lean_obj_arg) -> l
     lean_box(0)
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_io_getenv(var: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
         let Some(name) = c_path(var) else {
@@ -763,18 +764,18 @@ pub unsafe extern "C-unwind" fn lean_io_getenv(var: b_lean_obj_arg) -> lean_obj_
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_io_exit(code: u8) -> lean_obj_res {
     unsafe { libc::exit(code as c_int) }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub extern "C-unwind" fn lean_io_force_exit(code: u8) -> lean_obj_res {
     unsafe { libc::_exit(code as c_int) }
 }
 
 /// `timeit {α : Type} (msg : @& String) (fn : IO α) : IO α`
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_io_timeit(
     msg: b_lean_obj_arg,
     f: lean_obj_arg,
@@ -799,7 +800,7 @@ pub(crate) fn fmt_g3(x: f64) -> String {
     crate::float::format_g(x, 3)
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_io_app_path() -> lean_obj_res {
     unsafe {
         match std::env::current_exe() {
@@ -811,7 +812,7 @@ pub unsafe extern "C-unwind" fn lean_io_app_path() -> lean_obj_res {
     }
 }
 
-#[unsafe(no_mangle)]
+#[abi]
 pub unsafe extern "C-unwind" fn lean_io_current_dir() -> lean_obj_res {
     unsafe {
         match std::env::current_dir() {

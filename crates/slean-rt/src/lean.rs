@@ -254,7 +254,21 @@ pub fn lean_usize_add_checked(a: usize, b: usize) -> usize {
 #[inline(always)]
 pub unsafe fn lean_alloc_small_object(sz: u32) -> *mut lean_object {
     let sz = lean_align(sz as usize, LEAN_OBJECT_SIZE_DELTA);
-    unsafe { crate::alloc::alloc_small(sz) }
+    #[cfg(feature = "abi")]
+    unsafe {
+        crate::alloc::alloc_small(sz)
+    }
+    // As `lean.h` does, so that it also works with Lean's own runtime.
+    #[cfg(not(feature = "abi"))]
+    unsafe {
+        if sz <= LEAN_SMALL_OBJECT_CORE_MAX {
+            return lean_alloc_small_object_core(sz as u32);
+        }
+        lean_inc_heartbeat();
+        let o = lean_alloc_object(sz);
+        (*o).m_cs_sz = sz as u16;
+        o
+    }
 }
 
 #[inline(always)]
@@ -274,9 +288,18 @@ pub unsafe fn lean_small_object_size(o: *mut lean_object) -> u32 {
     unsafe { (*o).m_cs_sz as u32 }
 }
 
+/// Frees an object allocated by `lean_alloc_small_object` (does not read `m_cs_sz`).
 #[inline(always)]
 pub unsafe fn lean_free_small_object(o: *mut lean_object) {
-    unsafe { crate::alloc::free_small(o) }
+    #[cfg(feature = "abi")]
+    unsafe {
+        crate::alloc::free_small(o)
+    }
+    // Lean's own runtime frees small objects with mimalloc's `mi_free`.
+    #[cfg(not(feature = "abi"))]
+    unsafe {
+        mi_free(o as *mut c_void)
+    }
 }
 
 #[inline(always)]
