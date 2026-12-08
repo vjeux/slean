@@ -7,18 +7,10 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
-        fn l_Array_replicate(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Array_size(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
         fn l_List_forIn_x27_loop___at___00Std_DHashMap_Internal_Raw_u2080_Const_insertMany___at___00__private_Lean_DocString_Links_0__Lean_domainMap_spec__0_spec__1___redArg(
             a0: *mut lean_object,
             a1: *mut lean_object,
         ) -> *mut lean_object;
-        fn l_Nat_decLt(a0: *mut lean_object, a1: *mut lean_object) -> u8;
-        fn l_USize_ofNat(a0: *mut lean_object) -> usize;
         fn l___private_Init_Data_Array_Basic_0__Array_foldrMUnsafe_fold___at___00Lean_manualDomains_spec__1(
             a0: *mut lean_object,
             a1: usize,
@@ -33,7 +25,7 @@ pub mod init {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(16);
-            let x_3: *mut lean_object = l_Array_replicate(lean_box(0), x_2, x_1);
+            let x_3: *mut lean_object = lean_mk_array(x_2, x_1);
             x_3
         }
     }
@@ -189,13 +181,13 @@ pub mod init {
             let x_1: *mut lean_object = l___private_Lean_DocString_Links_0__Lean_domainMap;
             let x_2: *mut lean_object = lean_ctor_get(x_1, 1);
             let x_3: *mut lean_object = lean_box(0);
-            let x_4: *mut lean_object = l_Array_size(lean_box(0), x_2);
+            let x_4: *mut lean_object = lean_array_get_size(x_2);
             let x_5: *mut lean_object = lean_box(0);
-            let x_6: u8 = l_Nat_decLt(x_5, x_4);
+            let x_6: u8 = lean_nat_dec_lt(x_5, x_4);
             match x_6 as u32 {
                 0 => x_3,
                 1 => {
-                    let x_7: usize = l_USize_ofNat(x_4);
+                    let x_7: usize = lean_usize_of_nat(x_4);
                     let x_8: usize = 0usize;
                     let x_9: *mut lean_object = l___private_Init_Data_Array_Basic_0__Array_foldrMUnsafe_fold___at___00Lean_manualDomains_spec__1(x_2, x_7, x_8, x_3);
                     x_9

@@ -75,16 +75,16 @@ pub mod init {
 
     unsafe extern "C" {
         fn l_Float_ofNat(a0: *mut lean_object) -> f64;
-        fn l_Int16_neg(a0: u16) -> u16;
-        fn l_Int16_ofNat(a0: *mut lean_object) -> u16;
         static l_Lean_FuzzyMatching_instInhabitedScore_default: u16;
+        fn lean_int16_neg(a0: u16) -> u16;
+        fn lean_int16_of_nat(a0: *mut lean_object) -> u16;
     }
 
     /// `Lean.FuzzyMatching.instInhabitedScore.default._closed_0`
     unsafe fn closed_0() -> u16 {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: u16 = l_Int16_ofNat(x_1);
+            let x_2: u16 = lean_int16_of_nat(x_1);
             x_2
         }
     }
@@ -93,7 +93,7 @@ pub mod init {
     unsafe fn closed_2() -> u16 {
         unsafe {
             let x_1: *mut lean_object = lean_box(32768);
-            let x_2: u16 = l_Int16_ofNat(x_1);
+            let x_2: u16 = lean_int16_of_nat(x_1);
             x_2
         }
     }
@@ -102,7 +102,7 @@ pub mod init {
     unsafe fn closed_1() -> u16 {
         unsafe {
             let x_1: u16 = closed_2();
-            let x_2: u16 = l_Int16_neg(x_1);
+            let x_2: u16 = lean_int16_neg(x_1);
             x_2
         }
     }

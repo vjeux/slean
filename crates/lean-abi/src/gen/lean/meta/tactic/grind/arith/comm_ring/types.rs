@@ -1153,11 +1153,6 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
-        fn l_Array_emptyWithCapacity(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Array_mkEmpty(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
         fn l_Lean_Expr_const___override(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -1251,7 +1246,7 @@ pub mod init {
     unsafe fn closed_7() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(32);
-            let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
+            let x_2: *mut lean_object = lean_mk_empty_array_with_capacity(x_1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(0, 1, 0);
                 lean_ctor_set(o, 0, x_2);
@@ -1267,7 +1262,7 @@ pub mod init {
             let x_1: usize = 5usize;
             let x_2: *mut lean_object = lean_box(0);
             let x_3: *mut lean_object = lean_box(32);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             let x_5: *mut lean_object = closed_7();
             lean_inc_n(x_5, 1);
             let x_6: *mut lean_object = {
@@ -1367,7 +1362,7 @@ pub mod init {
     unsafe fn closed_15() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(32);
-            let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
+            let x_2: *mut lean_object = lean_mk_empty_array_with_capacity(x_1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(0, 1, 0);
                 lean_ctor_set(o, 0, x_2);
@@ -1383,7 +1378,7 @@ pub mod init {
             let x_1: usize = 5usize;
             let x_2: *mut lean_object = lean_box(0);
             let x_3: *mut lean_object = lean_box(32);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             let x_5: *mut lean_object = closed_15();
             lean_inc_n(x_5, 1);
             let x_6: *mut lean_object = {
@@ -1438,7 +1433,7 @@ pub mod init {
     unsafe fn closed_17() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
+            let x_2: *mut lean_object = lean_mk_empty_array_with_capacity(x_1);
             x_2
         }
     }

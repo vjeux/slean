@@ -72,15 +72,7 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
-        fn l_Array_replicate(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Array_size(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
         static l_Lean_Elab_Tactic_VCGen_builtinLatticeOps: *mut lean_object;
-        fn l_Nat_decLt(a0: *mut lean_object, a1: *mut lean_object) -> u8;
-        fn l_USize_ofNat(a0: *mut lean_object) -> usize;
         fn l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00Lean_Elab_Tactic_VCGen_latticeOps_spec__1(
             a0: *mut lean_object,
             a1: usize,
@@ -94,7 +86,7 @@ pub mod init {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(16);
-            let x_3: *mut lean_object = l_Array_replicate(lean_box(0), x_2, x_1);
+            let x_3: *mut lean_object = lean_mk_array(x_2, x_1);
             x_3
         }
     }
@@ -119,7 +111,7 @@ pub mod init {
     unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_Elab_Tactic_VCGen_builtinLatticeOps;
-            let x_2: *mut lean_object = l_Array_size(lean_box(0), x_1);
+            let x_2: *mut lean_object = lean_array_get_size(x_1);
             x_2
         }
     }
@@ -129,7 +121,7 @@ pub mod init {
         unsafe {
             let x_1: *mut lean_object = closed_3();
             let x_2: *mut lean_object = lean_box(0);
-            let x_3: u8 = l_Nat_decLt(x_2, x_1);
+            let x_3: u8 = lean_nat_dec_lt(x_2, x_1);
             x_3
         }
     }
@@ -138,7 +130,7 @@ pub mod init {
     unsafe fn closed_5() -> usize {
         unsafe {
             let x_1: *mut lean_object = closed_3();
-            let x_2: usize = l_USize_ofNat(x_1);
+            let x_2: usize = lean_usize_of_nat(x_1);
             x_2
         }
     }

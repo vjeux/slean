@@ -1189,12 +1189,6 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
-        fn l_Array_mkEmpty(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-        fn l_Array_push(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-        ) -> *mut lean_object;
         static l_Lean_JsonRpc_instInhabitedMessage_default: *mut lean_object;
         static l_Lean_Lsp_SemanticTokenModifier_names: *mut lean_object;
         static l_Lean_Lsp_SemanticTokenType_names: *mut lean_object;
@@ -1347,9 +1341,9 @@ pub mod init {
         unsafe {
             let x_1: *mut lean_object = closed_14();
             let x_2: *mut lean_object = lean_box(1);
-            let x_3: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_2);
+            let x_3: *mut lean_object = lean_mk_empty_array_with_capacity(x_2);
             lean_inc_n(x_1, 1);
-            let x_4: *mut lean_object = l_Array_push(lean_box(0), x_3, x_1);
+            let x_4: *mut lean_object = lean_array_push(x_3, x_1);
             x_4
         }
     }
@@ -1480,13 +1474,13 @@ pub mod init {
             let x_2: *mut lean_object = closed_23();
             let x_3: *mut lean_object = closed_24();
             let x_4: *mut lean_object = lean_box(3);
-            let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
+            let x_5: *mut lean_object = lean_mk_empty_array_with_capacity(x_4);
             lean_inc_n(x_3, 1);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_3);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_3);
             lean_inc_n(x_2, 1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_2);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_2);
             lean_inc_n(x_1, 1);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
             x_8
         }
     }
@@ -1600,9 +1594,9 @@ pub mod init {
         unsafe {
             let x_1: *mut lean_object = closed_32();
             let x_2: *mut lean_object = lean_box(1);
-            let x_3: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_2);
+            let x_3: *mut lean_object = lean_mk_empty_array_with_capacity(x_2);
             lean_inc_n(x_1, 1);
-            let x_4: *mut lean_object = l_Array_push(lean_box(0), x_3, x_1);
+            let x_4: *mut lean_object = lean_array_push(x_3, x_1);
             x_4
         }
     }

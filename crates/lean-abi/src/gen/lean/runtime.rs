@@ -6,22 +6,11 @@ pub mod init {
     #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
     use slean_rt::lean::*;
 
-    unsafe extern "C" {
-        fn l_Lean_closureMaxArgsFn(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_getMaxCtorNumObjs(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_getMaxCtorScalarsSize(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_getMaxCtorTag(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_getUSizeSize(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_libUVVersionFn(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_maxSmallNatFn(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_openSSLVersionFn(a0: *mut lean_object) -> *mut lean_object;
-    }
-
     /// `Lean.maxCtorNumObjs._closed_0`
     unsafe fn closed_0() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Lean_getMaxCtorNumObjs(x_1);
+            let x_2: *mut lean_object = lean_get_max_ctor_num_objs(x_1);
             x_2
         }
     }
@@ -30,7 +19,7 @@ pub mod init {
     unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Lean_getMaxCtorScalarsSize(x_1);
+            let x_2: *mut lean_object = lean_get_max_ctor_scalars_size(x_1);
             x_2
         }
     }
@@ -39,7 +28,7 @@ pub mod init {
     unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Lean_getMaxCtorTag(x_1);
+            let x_2: *mut lean_object = lean_get_max_ctor_tag(x_1);
             x_2
         }
     }
@@ -48,7 +37,7 @@ pub mod init {
     unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Lean_getUSizeSize(x_1);
+            let x_2: *mut lean_object = lean_get_usize_size(x_1);
             x_2
         }
     }
@@ -57,7 +46,7 @@ pub mod init {
     unsafe fn closed_4() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Lean_closureMaxArgsFn(x_1);
+            let x_2: *mut lean_object = lean_closure_max_args(x_1);
             x_2
         }
     }
@@ -66,7 +55,7 @@ pub mod init {
     unsafe fn closed_5() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Lean_maxSmallNatFn(x_1);
+            let x_2: *mut lean_object = lean_max_small_nat(x_1);
             x_2
         }
     }
@@ -75,7 +64,7 @@ pub mod init {
     unsafe fn closed_6() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Lean_libUVVersionFn(x_1);
+            let x_2: *mut lean_object = lean_libuv_version(x_1);
             x_2
         }
     }
@@ -84,7 +73,7 @@ pub mod init {
     unsafe fn closed_7() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Lean_openSSLVersionFn(x_1);
+            let x_2: *mut lean_object = lean_openssl_version(x_1);
             x_2
         }
     }

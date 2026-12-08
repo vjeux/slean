@@ -148,10 +148,69 @@ impl Ctx<'_> {
         }
     }
 
+    /// A call of an `extern` declaration, as EmitC emits it (`emitExternCall`): its C function
+    /// (the entry for the `c` backend) on the arguments that are neither `void` nor erased, or
+    /// its inline pattern with `#i` replaced by the `i`-th argument. The C functions are
+    /// `slean_rt::lean`'s (in scope through the glob import), which has lean.h's inline ones too.
+    fn extern_call(
+        &mut self,
+        f: &Name,
+        ext: &[slean_ir::types::ExternEntry],
+        params: &[slean_ir::types::Param],
+        ret: &IrType,
+        args: &[Arg],
+    ) -> Result<String, String> {
+        use slean_ir::types::ExternEntry;
+        let entry = ext.iter().find(|e| match e {
+            ExternEntry::Adhoc(b) | ExternEntry::Inline(b, _) | ExternEntry::Standard(b, _) => {
+                let s = b.to_string();
+                s == "c" || s == "all"
+            }
+            ExternEntry::Opaque => false,
+        });
+        match entry {
+            Some(ExternEntry::Standard(_, sym)) => {
+                if NOT_IN_SLEAN_RT_LEAN.contains(&sym.as_str()) {
+                    let decl: Vec<String> = params
+                        .iter()
+                        .filter(|p| !matches!(p.ty, IrType::Void | IrType::Erased))
+                        .enumerate()
+                        .map(|(i, p)| format!("a{i}: {}", cty(&p.ty)))
+                        .collect();
+                    self.externs.entry(sym.clone()).or_insert_with(|| {
+                        format!("    fn {sym}({}) -> {};", decl.join(", "), cty(ret))
+                    });
+                }
+                let xs: Vec<String> = params
+                    .iter()
+                    .zip(args)
+                    .filter(|(p, _)| !matches!(p.ty, IrType::Void | IrType::Erased))
+                    .map(|(_, a)| Self::arg(a))
+                    .collect();
+                Ok(format!("{sym}({})", xs.join(", ")))
+            }
+            Some(ExternEntry::Inline(_, pat)) => {
+                let mut s = pat.clone();
+                // Highest index first, so that `#1` does not match the start of `#10`.
+                for (i, a) in args.iter().enumerate().rev() {
+                    s = s.replace(&format!("#{}", i + 1), &Self::arg(a));
+                }
+                Err(format!("inline extern {f}: {s}"))
+            }
+            _ => Err(format!("extern {f} without a C entry")),
+        }
+    }
+
     fn expr(&mut self, ty: &IrType, e: &Expr) -> Result<String, String> {
         Ok(match e {
             Expr::Fap(f, args) => {
                 let d = self.decl(f)?;
+                if let Decl::Extern {
+                    ext, params, ty, ..
+                } = &d
+                {
+                    return self.extern_call(f, ext, params, ty, args);
+                }
                 let (params, _) = Self::params_of(&d);
                 if params.is_empty() && args.is_empty() {
                     if f.to_string().contains("._closed_")
@@ -177,7 +236,21 @@ impl Ctx<'_> {
             Expr::Pap(f, args) => {
                 let d = self.decl(f)?;
                 let arity = Self::params_of(&d).0.len();
-                let sym = self.declare_fn(f, &d);
+                // A partial application of an `extern` closes over its boxed wrapper, as EmitC does.
+                let sym = if matches!(d, Decl::Extern { .. }) {
+                    let b = f.clone().str("_boxed");
+                    let sym = b.mangle("l_");
+                    let ps = (0..arity)
+                        .map(|i| format!("a{i}: *mut lean_object"))
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    self.externs
+                        .entry(sym.clone())
+                        .or_insert_with(|| format!("    fn {sym}({ps}) -> *mut lean_object;"));
+                    sym
+                } else {
+                    self.declare_fn(f, &d)
+                };
                 let mut s = format!(
                     "{{ let c = lean_alloc_closure({sym} as *mut core::ffi::c_void, {arity}, {});",
                     args.len()
@@ -460,3 +533,15 @@ pub fn translate(
         reg_fns,
     }
 }
+
+/// The C functions of `extern` declarations that `slean_rt::lean` does not provide (they are
+/// declared as imports instead). A generated `cannot find function` error names one to add.
+const NOT_IN_SLEAN_RT_LEAN: &[&str] = &[
+    "lean_int16_neg",
+    "lean_int16_of_nat",
+    "lean_int32_of_nat",
+    "lean_uint64_to_float",
+    "lean_internal_get_believer_trust_level",
+    "lean_get_leanc_extra_flags",
+    "lean_cadical_signature",
+];

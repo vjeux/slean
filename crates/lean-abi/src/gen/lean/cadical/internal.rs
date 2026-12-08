@@ -39,17 +39,14 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
-        fn l___private_Lean_Cadical_Internal_0__Lean_Cadical_Internal_getSignature(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
+        fn lean_cadical_signature(a0: *mut lean_object) -> *mut lean_object;
     }
 
     /// `Lean.Cadical.Internal.signature._closed_0`
     unsafe fn closed_0() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object =
-                l___private_Lean_Cadical_Internal_0__Lean_Cadical_Internal_getSignature(x_1);
+            let x_2: *mut lean_object = lean_cadical_signature(x_1);
             x_2
         }
     }

@@ -74,11 +74,6 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
-        fn l_Array_replicate(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
         fn l_Lean_Name_mkStr2(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
         fn l_List_forIn_x27_loop___at___00Std_DHashMap_Internal_Raw_u2080_Const_insertManyIfNewUnit___at___00__private_Lean_Meta_Tactic_Grind_AC_Util_0__Lean_Meta_Grind_AC_notAssoc_spec__0_spec__1___redArg(
@@ -92,7 +87,7 @@ pub mod init {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(16);
-            let x_3: *mut lean_object = l_Array_replicate(lean_box(0), x_2, x_1);
+            let x_3: *mut lean_object = lean_mk_array(x_2, x_1);
             x_3
         }
     }

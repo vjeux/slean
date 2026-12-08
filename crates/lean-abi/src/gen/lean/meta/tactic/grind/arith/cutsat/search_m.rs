@@ -240,11 +240,6 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
-        fn l_Array_emptyWithCapacity(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Int_ofNat(a0: *mut lean_object) -> *mut lean_object;
         fn l_Lean_Expr_const___override(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -259,7 +254,7 @@ pub mod init {
     unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
+            let x_2: *mut lean_object = lean_mk_empty_array_with_capacity(x_1);
             x_2
         }
     }
@@ -314,7 +309,7 @@ pub mod init {
     unsafe fn closed_9() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Int_ofNat(x_1);
+            let x_2: *mut lean_object = lean_nat_to_int(x_1);
             x_2
         }
     }

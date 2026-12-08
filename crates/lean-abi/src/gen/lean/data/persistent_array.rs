@@ -183,8 +183,6 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
-        fn l_Nat_pow(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-        fn l_Nat_shiftRight(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
         static l_System_Platform_numBits: *mut lean_object;
     }
 
@@ -193,7 +191,7 @@ pub mod init {
         unsafe {
             let x_1: *mut lean_object = l_System_Platform_numBits;
             let x_2: *mut lean_object = lean_box(2);
-            let x_3: *mut lean_object = l_Nat_pow(x_2, x_1);
+            let x_3: *mut lean_object = lean_nat_pow(x_2, x_1);
             x_3
         }
     }
@@ -203,7 +201,7 @@ pub mod init {
         unsafe {
             let x_1: *mut lean_object = lean_box(3);
             let x_2: *mut lean_object = closed_1();
-            let x_3: *mut lean_object = l_Nat_shiftRight(x_2, x_1);
+            let x_3: *mut lean_object = lean_nat_shiftr(x_2, x_1);
             x_3
         }
     }

@@ -10,17 +10,14 @@ pub mod init {
         fn l___private_Lean_Compiler_FFI_0__Lean_Compiler_FFI_flagsStringToArray(
             a0: *mut lean_object,
         ) -> *mut lean_object;
-        fn l___private_Lean_Compiler_FFI_0__Lean_Compiler_FFI_getLeancExtraFlags(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
+        fn lean_get_leanc_extra_flags(a0: *mut lean_object) -> *mut lean_object;
     }
 
     /// `Lean.Compiler.FFI.getCFlags'._closed_0`
     unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object =
-                l___private_Lean_Compiler_FFI_0__Lean_Compiler_FFI_getLeancExtraFlags(x_1);
+            let x_2: *mut lean_object = lean_get_leanc_extra_flags(x_1);
             x_2
         }
     }

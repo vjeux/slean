@@ -6,26 +6,12 @@ pub mod init {
     #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
     use slean_rt::lean::*;
 
-    unsafe extern "C" {
-        fn l_Array_mkEmpty(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-        fn l_Array_push(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Array_replicate(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-        ) -> *mut lean_object;
-    }
-
     /// `Std.Sat.AIG.empty._at_.Lean.Meta.Tactic.BVDecide.Cegar.checkBitVec.spec_0._closed_1`
     unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(16);
-            let x_3: *mut lean_object = l_Array_replicate(lean_box(0), x_2, x_1);
+            let x_3: *mut lean_object = lean_mk_array(x_2, x_1);
             x_3
         }
     }
@@ -51,8 +37,8 @@ pub mod init {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(1);
-            let x_3: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_2);
-            let x_4: *mut lean_object = l_Array_push(lean_box(0), x_3, x_1);
+            let x_3: *mut lean_object = lean_mk_empty_array_with_capacity(x_2);
+            let x_4: *mut lean_object = lean_array_push(x_3, x_1);
             x_4
         }
     }

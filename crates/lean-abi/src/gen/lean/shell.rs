@@ -344,24 +344,13 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
-        fn l_Lean_Internal_hasLLVMBackend(a0: *mut lean_object) -> u8;
         static l_Lean_githash: *mut lean_object;
         static l_Lean_versionStringCore: *mut lean_object;
         static l_Lean_version_isRelease: u8;
         static l_Lean_version_specialDesc: *mut lean_object;
-        fn l_String_append(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-        fn l_String_decEq(a0: *mut lean_object, a1: *mut lean_object) -> u8;
-        fn l_System_Platform_Internal_getHardwareConcurrency(a0: *mut lean_object) -> u32;
         static l_System_Platform_target: *mut lean_object;
-        fn l_UInt32_add(a0: u32, a1: u32) -> u32;
-        fn l___private_Lean_Shell_0__Lean_Internal_getBelieverTrustLevel(
-            a0: *mut lean_object,
-        ) -> u32;
-        fn l___private_Lean_Shell_0__Lean_Internal_getBuildType(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l___private_Lean_Shell_0__Lean_Internal_isMultiThread(a0: *mut lean_object) -> u8;
         static l___private_Lean_Shell_0__Lean_shortVersionString: *mut lean_object;
+        fn lean_internal_get_believer_trust_level(a0: *mut lean_object) -> u32;
     }
 
     /// `_private.Lean.Shell.0.Lean.shortVersionString._closed_0`
@@ -378,7 +367,7 @@ pub mod init {
         unsafe {
             let x_1: *mut lean_object = closed_1();
             let x_2: *mut lean_object = l_Lean_version_specialDesc;
-            let x_3: u8 = l_String_decEq(x_2, x_1);
+            let x_3: u8 = lean_string_dec_eq(x_2, x_1);
             x_3
         }
     }
@@ -398,7 +387,7 @@ pub mod init {
             let x_1: *mut lean_object = closed_4();
             let x_2: *mut lean_object = l_Lean_versionStringCore;
             lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_String_append(x_2, x_1);
+            let x_3: *mut lean_object = lean_string_append(x_2, x_1);
             x_3
         }
     }
@@ -409,7 +398,7 @@ pub mod init {
             let x_1: *mut lean_object = l_Lean_version_specialDesc;
             let x_2: *mut lean_object = closed_3();
             lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_String_append(x_2, x_1);
+            let x_3: *mut lean_object = lean_string_append(x_2, x_1);
             x_3
         }
     }
@@ -429,7 +418,7 @@ pub mod init {
             let x_1: *mut lean_object = closed_6();
             let x_2: *mut lean_object = l_Lean_versionStringCore;
             lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_String_append(x_2, x_1);
+            let x_3: *mut lean_object = lean_string_append(x_2, x_1);
             x_3
         }
     }
@@ -458,7 +447,7 @@ pub mod init {
     unsafe fn closed_9() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l___private_Lean_Shell_0__Lean_Internal_getBuildType(x_1);
+            let x_2: *mut lean_object = lean_internal_get_build_type(x_1);
             x_2
         }
     }
@@ -477,7 +466,7 @@ pub mod init {
         unsafe {
             let x_1: *mut lean_object = closed_1();
             let x_2: *mut lean_object = l_Lean_githash;
-            let x_3: u8 = l_String_decEq(x_2, x_1);
+            let x_3: u8 = lean_string_dec_eq(x_2, x_1);
             x_3
         }
     }
@@ -496,7 +485,7 @@ pub mod init {
         unsafe {
             let x_1: *mut lean_object = closed_1();
             let x_2: *mut lean_object = l_System_Platform_target;
-            let x_3: u8 = l_String_decEq(x_2, x_1);
+            let x_3: u8 = lean_string_dec_eq(x_2, x_1);
             x_3
         }
     }
@@ -507,7 +496,7 @@ pub mod init {
             let x_1: *mut lean_object = closed_8();
             let x_2: *mut lean_object = l___private_Lean_Shell_0__Lean_shortVersionString;
             lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_String_append(x_2, x_1);
+            let x_3: *mut lean_object = lean_string_append(x_2, x_1);
             x_3
         }
     }
@@ -518,7 +507,7 @@ pub mod init {
             let x_1: *mut lean_object = l_System_Platform_target;
             let x_2: *mut lean_object = closed_15();
             lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_String_append(x_2, x_1);
+            let x_3: *mut lean_object = lean_string_append(x_2, x_1);
             x_3
         }
     }
@@ -527,7 +516,7 @@ pub mod init {
     unsafe fn closed_16() -> u8 {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: u8 = l_Lean_Internal_hasLLVMBackend(x_1);
+            let x_2: u8 = lean_internal_has_llvm_backend(x_1);
             x_2
         }
     }
@@ -554,7 +543,7 @@ pub mod init {
     unsafe fn closed_20() -> u32 {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: u32 = l___private_Lean_Shell_0__Lean_Internal_getBelieverTrustLevel(x_1);
+            let x_2: u32 = lean_internal_get_believer_trust_level(x_1);
             x_2
         }
     }
@@ -564,7 +553,7 @@ pub mod init {
         unsafe {
             let x_1: u32 = 1u32;
             let x_2: u32 = closed_20();
-            let x_3: u32 = l_UInt32_add(x_2, x_1);
+            let x_3: u32 = lean_uint32_add(x_2, x_1);
             x_3
         }
     }
@@ -573,7 +562,7 @@ pub mod init {
     unsafe fn closed_21() -> u8 {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: u8 = l___private_Lean_Shell_0__Lean_Internal_isMultiThread(x_1);
+            let x_2: u8 = lean_internal_is_multi_thread(x_1);
             x_2
         }
     }
@@ -582,7 +571,7 @@ pub mod init {
     unsafe fn closed_22() -> u32 {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: u32 = l_System_Platform_Internal_getHardwareConcurrency(x_1);
+            let x_2: u32 = lean_internal_get_hardware_concurrency(x_1);
             x_2
         }
     }
@@ -624,14 +613,14 @@ pub mod init {
             let jp_1 = |x_1: *mut lean_object| -> *mut lean_object {
                 let x_2: *mut lean_object = closed_7();
                 lean_inc_n(x_2, 1);
-                let x_3: *mut lean_object = l_String_append(x_2, x_1);
+                let x_3: *mut lean_object = lean_string_append(x_2, x_1);
                 lean_dec(x_1);
                 let x_4: *mut lean_object = closed_8();
-                let x_5: *mut lean_object = l_String_append(x_3, x_4);
+                let x_5: *mut lean_object = lean_string_append(x_3, x_4);
                 let x_6: *mut lean_object = closed_9();
-                let x_7: *mut lean_object = l_String_append(x_5, x_6);
+                let x_7: *mut lean_object = lean_string_append(x_5, x_6);
                 let x_8: *mut lean_object = closed_10();
-                let x_9: *mut lean_object = l_String_append(x_7, x_8);
+                let x_9: *mut lean_object = lean_string_append(x_7, x_8);
                 x_9
             };
             let jp_2 = |x_10: *mut lean_object| -> *mut lean_object {
@@ -641,8 +630,8 @@ pub mod init {
                     0 => {
                         let x_13: *mut lean_object = closed_12();
                         lean_inc_n(x_10, 1);
-                        let x_14: *mut lean_object = l_String_append(x_10, x_13);
-                        let x_15: *mut lean_object = l_String_append(x_14, x_11);
+                        let x_14: *mut lean_object = lean_string_append(x_10, x_13);
+                        let x_15: *mut lean_object = lean_string_append(x_14, x_11);
                         jp_1(x_15)
                     }
                     1 => {

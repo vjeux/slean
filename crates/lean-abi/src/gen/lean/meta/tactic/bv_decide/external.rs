@@ -134,14 +134,14 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
-        fn l_Int32_ofNat(a0: *mut lean_object) -> u32;
+        fn lean_int32_of_nat(a0: *mut lean_object) -> u32;
     }
 
     /// `Lean.Meta.Tactic.BVDecide.External.SatOptions.ofMode._closed_2`
     unsafe fn closed_0() -> u32 {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: u32 = l_Int32_ofNat(x_1);
+            let x_2: u32 = lean_int32_of_nat(x_1);
             x_2
         }
     }
@@ -150,7 +150,7 @@ pub mod init {
     unsafe fn closed_1() -> u32 {
         unsafe {
             let x_1: *mut lean_object = lean_box(2);
-            let x_2: u32 = l_Int32_ofNat(x_1);
+            let x_2: u32 = lean_int32_of_nat(x_1);
             x_2
         }
     }

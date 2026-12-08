@@ -35,12 +35,6 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
-        fn l_Array_mkEmpty(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-        fn l_Array_push(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_BitVec_isValue___boxed(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -889,14 +883,14 @@ pub mod init {
             let x_2: *mut lean_object = closed_4();
             let x_3: *mut lean_object = closed_6();
             let x_4: *mut lean_object = lean_box(5);
-            let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
+            let x_5: *mut lean_object = lean_mk_empty_array_with_capacity(x_4);
             lean_inc_n(x_3, 1);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_3);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_3);
             lean_inc_n(x_2, 1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_2);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
-            let x_9: *mut lean_object = l_Array_push(lean_box(0), x_8, x_1);
-            let x_10: *mut lean_object = l_Array_push(lean_box(0), x_9, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_2);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
+            let x_9: *mut lean_object = lean_array_push(x_8, x_1);
+            let x_10: *mut lean_object = lean_array_push(x_9, x_1);
             x_10
         }
     }
@@ -992,14 +986,14 @@ pub mod init {
             let x_2: *mut lean_object = closed_4();
             let x_3: *mut lean_object = closed_14();
             let x_4: *mut lean_object = lean_box(5);
-            let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
+            let x_5: *mut lean_object = lean_mk_empty_array_with_capacity(x_4);
             lean_inc_n(x_3, 1);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_3);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_3);
             lean_inc_n(x_2, 1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_2);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
-            let x_9: *mut lean_object = l_Array_push(lean_box(0), x_8, x_1);
-            let x_10: *mut lean_object = l_Array_push(lean_box(0), x_9, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_2);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
+            let x_9: *mut lean_object = lean_array_push(x_8, x_1);
+            let x_10: *mut lean_object = lean_array_push(x_9, x_1);
             x_10
         }
     }
@@ -1085,11 +1079,11 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_22();
             let x_3: *mut lean_object = lean_box(3);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
             x_7
         }
     }
@@ -1185,19 +1179,19 @@ pub mod init {
             let x_2: *mut lean_object = closed_4();
             let x_3: *mut lean_object = closed_29();
             let x_4: *mut lean_object = lean_box(10);
-            let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
+            let x_5: *mut lean_object = lean_mk_empty_array_with_capacity(x_4);
             lean_inc_n(x_3, 1);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_3);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_3);
             lean_inc_n(x_2, 3);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_2);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
-            let x_9: *mut lean_object = l_Array_push(lean_box(0), x_8, x_2);
-            let x_10: *mut lean_object = l_Array_push(lean_box(0), x_9, x_1);
-            let x_11: *mut lean_object = l_Array_push(lean_box(0), x_10, x_2);
-            let x_12: *mut lean_object = l_Array_push(lean_box(0), x_11, x_1);
-            let x_13: *mut lean_object = l_Array_push(lean_box(0), x_12, x_1);
-            let x_14: *mut lean_object = l_Array_push(lean_box(0), x_13, x_1);
-            let x_15: *mut lean_object = l_Array_push(lean_box(0), x_14, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_2);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
+            let x_9: *mut lean_object = lean_array_push(x_8, x_2);
+            let x_10: *mut lean_object = lean_array_push(x_9, x_1);
+            let x_11: *mut lean_object = lean_array_push(x_10, x_2);
+            let x_12: *mut lean_object = lean_array_push(x_11, x_1);
+            let x_13: *mut lean_object = lean_array_push(x_12, x_1);
+            let x_14: *mut lean_object = lean_array_push(x_13, x_1);
+            let x_15: *mut lean_object = lean_array_push(x_14, x_1);
             x_15
         }
     }
@@ -1293,19 +1287,19 @@ pub mod init {
             let x_2: *mut lean_object = closed_4();
             let x_3: *mut lean_object = closed_37();
             let x_4: *mut lean_object = lean_box(10);
-            let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
+            let x_5: *mut lean_object = lean_mk_empty_array_with_capacity(x_4);
             lean_inc_n(x_3, 1);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_3);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_3);
             lean_inc_n(x_2, 3);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_2);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
-            let x_9: *mut lean_object = l_Array_push(lean_box(0), x_8, x_2);
-            let x_10: *mut lean_object = l_Array_push(lean_box(0), x_9, x_1);
-            let x_11: *mut lean_object = l_Array_push(lean_box(0), x_10, x_2);
-            let x_12: *mut lean_object = l_Array_push(lean_box(0), x_11, x_1);
-            let x_13: *mut lean_object = l_Array_push(lean_box(0), x_12, x_1);
-            let x_14: *mut lean_object = l_Array_push(lean_box(0), x_13, x_1);
-            let x_15: *mut lean_object = l_Array_push(lean_box(0), x_14, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_2);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
+            let x_9: *mut lean_object = lean_array_push(x_8, x_2);
+            let x_10: *mut lean_object = lean_array_push(x_9, x_1);
+            let x_11: *mut lean_object = lean_array_push(x_10, x_2);
+            let x_12: *mut lean_object = lean_array_push(x_11, x_1);
+            let x_13: *mut lean_object = lean_array_push(x_12, x_1);
+            let x_14: *mut lean_object = lean_array_push(x_13, x_1);
+            let x_15: *mut lean_object = lean_array_push(x_14, x_1);
             x_15
         }
     }
@@ -1401,19 +1395,19 @@ pub mod init {
             let x_2: *mut lean_object = closed_4();
             let x_3: *mut lean_object = closed_45();
             let x_4: *mut lean_object = lean_box(10);
-            let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
+            let x_5: *mut lean_object = lean_mk_empty_array_with_capacity(x_4);
             lean_inc_n(x_3, 1);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_3);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_3);
             lean_inc_n(x_2, 3);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_2);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
-            let x_9: *mut lean_object = l_Array_push(lean_box(0), x_8, x_2);
-            let x_10: *mut lean_object = l_Array_push(lean_box(0), x_9, x_1);
-            let x_11: *mut lean_object = l_Array_push(lean_box(0), x_10, x_2);
-            let x_12: *mut lean_object = l_Array_push(lean_box(0), x_11, x_1);
-            let x_13: *mut lean_object = l_Array_push(lean_box(0), x_12, x_1);
-            let x_14: *mut lean_object = l_Array_push(lean_box(0), x_13, x_1);
-            let x_15: *mut lean_object = l_Array_push(lean_box(0), x_14, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_2);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
+            let x_9: *mut lean_object = lean_array_push(x_8, x_2);
+            let x_10: *mut lean_object = lean_array_push(x_9, x_1);
+            let x_11: *mut lean_object = lean_array_push(x_10, x_2);
+            let x_12: *mut lean_object = lean_array_push(x_11, x_1);
+            let x_13: *mut lean_object = lean_array_push(x_12, x_1);
+            let x_14: *mut lean_object = lean_array_push(x_13, x_1);
+            let x_15: *mut lean_object = lean_array_push(x_14, x_1);
             x_15
         }
     }
@@ -1509,19 +1503,19 @@ pub mod init {
             let x_2: *mut lean_object = closed_4();
             let x_3: *mut lean_object = closed_53();
             let x_4: *mut lean_object = lean_box(10);
-            let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
+            let x_5: *mut lean_object = lean_mk_empty_array_with_capacity(x_4);
             lean_inc_n(x_3, 1);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_3);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_3);
             lean_inc_n(x_2, 3);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_2);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
-            let x_9: *mut lean_object = l_Array_push(lean_box(0), x_8, x_2);
-            let x_10: *mut lean_object = l_Array_push(lean_box(0), x_9, x_1);
-            let x_11: *mut lean_object = l_Array_push(lean_box(0), x_10, x_2);
-            let x_12: *mut lean_object = l_Array_push(lean_box(0), x_11, x_1);
-            let x_13: *mut lean_object = l_Array_push(lean_box(0), x_12, x_1);
-            let x_14: *mut lean_object = l_Array_push(lean_box(0), x_13, x_1);
-            let x_15: *mut lean_object = l_Array_push(lean_box(0), x_14, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_2);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
+            let x_9: *mut lean_object = lean_array_push(x_8, x_2);
+            let x_10: *mut lean_object = lean_array_push(x_9, x_1);
+            let x_11: *mut lean_object = lean_array_push(x_10, x_2);
+            let x_12: *mut lean_object = lean_array_push(x_11, x_1);
+            let x_13: *mut lean_object = lean_array_push(x_12, x_1);
+            let x_14: *mut lean_object = lean_array_push(x_13, x_1);
+            let x_15: *mut lean_object = lean_array_push(x_14, x_1);
             x_15
         }
     }
@@ -1617,19 +1611,19 @@ pub mod init {
             let x_2: *mut lean_object = closed_4();
             let x_3: *mut lean_object = closed_61();
             let x_4: *mut lean_object = lean_box(10);
-            let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
+            let x_5: *mut lean_object = lean_mk_empty_array_with_capacity(x_4);
             lean_inc_n(x_3, 1);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_3);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_3);
             lean_inc_n(x_2, 3);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_2);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
-            let x_9: *mut lean_object = l_Array_push(lean_box(0), x_8, x_2);
-            let x_10: *mut lean_object = l_Array_push(lean_box(0), x_9, x_1);
-            let x_11: *mut lean_object = l_Array_push(lean_box(0), x_10, x_2);
-            let x_12: *mut lean_object = l_Array_push(lean_box(0), x_11, x_1);
-            let x_13: *mut lean_object = l_Array_push(lean_box(0), x_12, x_1);
-            let x_14: *mut lean_object = l_Array_push(lean_box(0), x_13, x_1);
-            let x_15: *mut lean_object = l_Array_push(lean_box(0), x_14, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_2);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
+            let x_9: *mut lean_object = lean_array_push(x_8, x_2);
+            let x_10: *mut lean_object = lean_array_push(x_9, x_1);
+            let x_11: *mut lean_object = lean_array_push(x_10, x_2);
+            let x_12: *mut lean_object = lean_array_push(x_11, x_1);
+            let x_13: *mut lean_object = lean_array_push(x_12, x_1);
+            let x_14: *mut lean_object = lean_array_push(x_13, x_1);
+            let x_15: *mut lean_object = lean_array_push(x_14, x_1);
             x_15
         }
     }
@@ -1725,19 +1719,19 @@ pub mod init {
             let x_2: *mut lean_object = closed_4();
             let x_3: *mut lean_object = closed_69();
             let x_4: *mut lean_object = lean_box(10);
-            let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
+            let x_5: *mut lean_object = lean_mk_empty_array_with_capacity(x_4);
             lean_inc_n(x_3, 1);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_3);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_3);
             lean_inc_n(x_2, 3);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_2);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
-            let x_9: *mut lean_object = l_Array_push(lean_box(0), x_8, x_2);
-            let x_10: *mut lean_object = l_Array_push(lean_box(0), x_9, x_1);
-            let x_11: *mut lean_object = l_Array_push(lean_box(0), x_10, x_2);
-            let x_12: *mut lean_object = l_Array_push(lean_box(0), x_11, x_1);
-            let x_13: *mut lean_object = l_Array_push(lean_box(0), x_12, x_1);
-            let x_14: *mut lean_object = l_Array_push(lean_box(0), x_13, x_1);
-            let x_15: *mut lean_object = l_Array_push(lean_box(0), x_14, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_2);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
+            let x_9: *mut lean_object = lean_array_push(x_8, x_2);
+            let x_10: *mut lean_object = lean_array_push(x_9, x_1);
+            let x_11: *mut lean_object = lean_array_push(x_10, x_2);
+            let x_12: *mut lean_object = lean_array_push(x_11, x_1);
+            let x_13: *mut lean_object = lean_array_push(x_12, x_1);
+            let x_14: *mut lean_object = lean_array_push(x_13, x_1);
+            let x_15: *mut lean_object = lean_array_push(x_14, x_1);
             x_15
         }
     }
@@ -1833,19 +1827,19 @@ pub mod init {
             let x_2: *mut lean_object = closed_4();
             let x_3: *mut lean_object = closed_77();
             let x_4: *mut lean_object = lean_box(10);
-            let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
+            let x_5: *mut lean_object = lean_mk_empty_array_with_capacity(x_4);
             lean_inc_n(x_3, 1);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_3);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_3);
             lean_inc_n(x_2, 3);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_2);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
-            let x_9: *mut lean_object = l_Array_push(lean_box(0), x_8, x_2);
-            let x_10: *mut lean_object = l_Array_push(lean_box(0), x_9, x_1);
-            let x_11: *mut lean_object = l_Array_push(lean_box(0), x_10, x_2);
-            let x_12: *mut lean_object = l_Array_push(lean_box(0), x_11, x_1);
-            let x_13: *mut lean_object = l_Array_push(lean_box(0), x_12, x_1);
-            let x_14: *mut lean_object = l_Array_push(lean_box(0), x_13, x_1);
-            let x_15: *mut lean_object = l_Array_push(lean_box(0), x_14, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_2);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
+            let x_9: *mut lean_object = lean_array_push(x_8, x_2);
+            let x_10: *mut lean_object = lean_array_push(x_9, x_1);
+            let x_11: *mut lean_object = lean_array_push(x_10, x_2);
+            let x_12: *mut lean_object = lean_array_push(x_11, x_1);
+            let x_13: *mut lean_object = lean_array_push(x_12, x_1);
+            let x_14: *mut lean_object = lean_array_push(x_13, x_1);
+            let x_15: *mut lean_object = lean_array_push(x_14, x_1);
             x_15
         }
     }
@@ -1941,19 +1935,19 @@ pub mod init {
             let x_2: *mut lean_object = closed_4();
             let x_3: *mut lean_object = closed_85();
             let x_4: *mut lean_object = lean_box(10);
-            let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
+            let x_5: *mut lean_object = lean_mk_empty_array_with_capacity(x_4);
             lean_inc_n(x_3, 1);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_3);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_3);
             lean_inc_n(x_2, 3);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_2);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
-            let x_9: *mut lean_object = l_Array_push(lean_box(0), x_8, x_2);
-            let x_10: *mut lean_object = l_Array_push(lean_box(0), x_9, x_1);
-            let x_11: *mut lean_object = l_Array_push(lean_box(0), x_10, x_2);
-            let x_12: *mut lean_object = l_Array_push(lean_box(0), x_11, x_1);
-            let x_13: *mut lean_object = l_Array_push(lean_box(0), x_12, x_1);
-            let x_14: *mut lean_object = l_Array_push(lean_box(0), x_13, x_1);
-            let x_15: *mut lean_object = l_Array_push(lean_box(0), x_14, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_2);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
+            let x_9: *mut lean_object = lean_array_push(x_8, x_2);
+            let x_10: *mut lean_object = lean_array_push(x_9, x_1);
+            let x_11: *mut lean_object = lean_array_push(x_10, x_2);
+            let x_12: *mut lean_object = lean_array_push(x_11, x_1);
+            let x_13: *mut lean_object = lean_array_push(x_12, x_1);
+            let x_14: *mut lean_object = lean_array_push(x_13, x_1);
+            let x_15: *mut lean_object = lean_array_push(x_14, x_1);
             x_15
         }
     }
@@ -2039,12 +2033,12 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_93();
             let x_3: *mut lean_object = lean_box(4);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
             x_8
         }
     }
@@ -2130,12 +2124,12 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_100();
             let x_3: *mut lean_object = lean_box(4);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
             x_8
         }
     }
@@ -2221,12 +2215,12 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_107();
             let x_3: *mut lean_object = lean_box(4);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
             x_8
         }
     }
@@ -2315,12 +2309,12 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_114();
             let x_3: *mut lean_object = lean_box(4);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
             x_8
         }
     }
@@ -2406,12 +2400,12 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_121();
             let x_3: *mut lean_object = lean_box(4);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
             x_8
         }
     }
@@ -2497,12 +2491,12 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_128();
             let x_3: *mut lean_object = lean_box(4);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
             x_8
         }
     }
@@ -2588,12 +2582,12 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_135();
             let x_3: *mut lean_object = lean_box(4);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
             x_8
         }
     }
@@ -2682,12 +2676,12 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_142();
             let x_3: *mut lean_object = lean_box(4);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
             x_8
         }
     }
@@ -2776,12 +2770,12 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_149();
             let x_3: *mut lean_object = lean_box(4);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
             x_8
         }
     }
@@ -2870,11 +2864,11 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_156();
             let x_3: *mut lean_object = lean_box(3);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
             x_7
         }
     }
@@ -2960,11 +2954,11 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_163();
             let x_3: *mut lean_object = lean_box(3);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
             x_7
         }
     }
@@ -3060,19 +3054,19 @@ pub mod init {
             let x_2: *mut lean_object = closed_4();
             let x_3: *mut lean_object = closed_170();
             let x_4: *mut lean_object = lean_box(10);
-            let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
+            let x_5: *mut lean_object = lean_mk_empty_array_with_capacity(x_4);
             lean_inc_n(x_3, 1);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_3);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_3);
             lean_inc_n(x_2, 1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_2);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
-            let x_9: *mut lean_object = l_Array_push(lean_box(0), x_8, x_1);
-            let x_10: *mut lean_object = l_Array_push(lean_box(0), x_9, x_1);
-            let x_11: *mut lean_object = l_Array_push(lean_box(0), x_10, x_1);
-            let x_12: *mut lean_object = l_Array_push(lean_box(0), x_11, x_1);
-            let x_13: *mut lean_object = l_Array_push(lean_box(0), x_12, x_1);
-            let x_14: *mut lean_object = l_Array_push(lean_box(0), x_13, x_1);
-            let x_15: *mut lean_object = l_Array_push(lean_box(0), x_14, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_2);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
+            let x_9: *mut lean_object = lean_array_push(x_8, x_1);
+            let x_10: *mut lean_object = lean_array_push(x_9, x_1);
+            let x_11: *mut lean_object = lean_array_push(x_10, x_1);
+            let x_12: *mut lean_object = lean_array_push(x_11, x_1);
+            let x_13: *mut lean_object = lean_array_push(x_12, x_1);
+            let x_14: *mut lean_object = lean_array_push(x_13, x_1);
+            let x_15: *mut lean_object = lean_array_push(x_14, x_1);
             x_15
         }
     }
@@ -3163,12 +3157,12 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_178();
             let x_3: *mut lean_object = lean_box(4);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
             x_8
         }
     }
@@ -3259,12 +3253,12 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_185();
             let x_3: *mut lean_object = lean_box(4);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
             x_8
         }
     }
@@ -3355,12 +3349,12 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_192();
             let x_3: *mut lean_object = lean_box(4);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
             x_8
         }
     }
@@ -3461,17 +3455,17 @@ pub mod init {
             let x_2: *mut lean_object = lean_box(0);
             let x_3: *mut lean_object = closed_199();
             let x_4: *mut lean_object = lean_box(8);
-            let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
+            let x_5: *mut lean_object = lean_mk_empty_array_with_capacity(x_4);
             lean_inc_n(x_3, 1);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_3);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_2);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_3);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_2);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_2);
             lean_inc_n(x_1, 1);
-            let x_9: *mut lean_object = l_Array_push(lean_box(0), x_8, x_1);
-            let x_10: *mut lean_object = l_Array_push(lean_box(0), x_9, x_2);
-            let x_11: *mut lean_object = l_Array_push(lean_box(0), x_10, x_2);
-            let x_12: *mut lean_object = l_Array_push(lean_box(0), x_11, x_2);
-            let x_13: *mut lean_object = l_Array_push(lean_box(0), x_12, x_2);
+            let x_9: *mut lean_object = lean_array_push(x_8, x_1);
+            let x_10: *mut lean_object = lean_array_push(x_9, x_2);
+            let x_11: *mut lean_object = lean_array_push(x_10, x_2);
+            let x_12: *mut lean_object = lean_array_push(x_11, x_2);
+            let x_13: *mut lean_object = lean_array_push(x_12, x_2);
             x_13
         }
     }
@@ -3526,18 +3520,18 @@ pub mod init {
             let x_2: *mut lean_object = lean_box(0);
             let x_3: *mut lean_object = closed_199();
             let x_4: *mut lean_object = lean_box(9);
-            let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
+            let x_5: *mut lean_object = lean_mk_empty_array_with_capacity(x_4);
             lean_inc_n(x_3, 1);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_3);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_3);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_2);
             lean_inc_n(x_1, 2);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
-            let x_9: *mut lean_object = l_Array_push(lean_box(0), x_8, x_2);
-            let x_10: *mut lean_object = l_Array_push(lean_box(0), x_9, x_1);
-            let x_11: *mut lean_object = l_Array_push(lean_box(0), x_10, x_2);
-            let x_12: *mut lean_object = l_Array_push(lean_box(0), x_11, x_2);
-            let x_13: *mut lean_object = l_Array_push(lean_box(0), x_12, x_2);
-            let x_14: *mut lean_object = l_Array_push(lean_box(0), x_13, x_2);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
+            let x_9: *mut lean_object = lean_array_push(x_8, x_2);
+            let x_10: *mut lean_object = lean_array_push(x_9, x_1);
+            let x_11: *mut lean_object = lean_array_push(x_10, x_2);
+            let x_12: *mut lean_object = lean_array_push(x_11, x_2);
+            let x_13: *mut lean_object = lean_array_push(x_12, x_2);
+            let x_14: *mut lean_object = lean_array_push(x_13, x_2);
             x_14
         }
     }
@@ -3638,17 +3632,17 @@ pub mod init {
             let x_2: *mut lean_object = lean_box(0);
             let x_3: *mut lean_object = closed_211();
             let x_4: *mut lean_object = lean_box(8);
-            let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
+            let x_5: *mut lean_object = lean_mk_empty_array_with_capacity(x_4);
             lean_inc_n(x_3, 1);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_3);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_2);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_3);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_2);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_2);
             lean_inc_n(x_1, 1);
-            let x_9: *mut lean_object = l_Array_push(lean_box(0), x_8, x_1);
-            let x_10: *mut lean_object = l_Array_push(lean_box(0), x_9, x_2);
-            let x_11: *mut lean_object = l_Array_push(lean_box(0), x_10, x_2);
-            let x_12: *mut lean_object = l_Array_push(lean_box(0), x_11, x_2);
-            let x_13: *mut lean_object = l_Array_push(lean_box(0), x_12, x_2);
+            let x_9: *mut lean_object = lean_array_push(x_8, x_1);
+            let x_10: *mut lean_object = lean_array_push(x_9, x_2);
+            let x_11: *mut lean_object = lean_array_push(x_10, x_2);
+            let x_12: *mut lean_object = lean_array_push(x_11, x_2);
+            let x_13: *mut lean_object = lean_array_push(x_12, x_2);
             x_13
         }
     }
@@ -3703,18 +3697,18 @@ pub mod init {
             let x_2: *mut lean_object = lean_box(0);
             let x_3: *mut lean_object = closed_211();
             let x_4: *mut lean_object = lean_box(9);
-            let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
+            let x_5: *mut lean_object = lean_mk_empty_array_with_capacity(x_4);
             lean_inc_n(x_3, 1);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_3);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_3);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_2);
             lean_inc_n(x_1, 2);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
-            let x_9: *mut lean_object = l_Array_push(lean_box(0), x_8, x_2);
-            let x_10: *mut lean_object = l_Array_push(lean_box(0), x_9, x_1);
-            let x_11: *mut lean_object = l_Array_push(lean_box(0), x_10, x_2);
-            let x_12: *mut lean_object = l_Array_push(lean_box(0), x_11, x_2);
-            let x_13: *mut lean_object = l_Array_push(lean_box(0), x_12, x_2);
-            let x_14: *mut lean_object = l_Array_push(lean_box(0), x_13, x_2);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
+            let x_9: *mut lean_object = lean_array_push(x_8, x_2);
+            let x_10: *mut lean_object = lean_array_push(x_9, x_1);
+            let x_11: *mut lean_object = lean_array_push(x_10, x_2);
+            let x_12: *mut lean_object = lean_array_push(x_11, x_2);
+            let x_13: *mut lean_object = lean_array_push(x_12, x_2);
+            let x_14: *mut lean_object = lean_array_push(x_13, x_2);
             x_14
         }
     }
@@ -3805,12 +3799,12 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_223();
             let x_3: *mut lean_object = lean_box(4);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
             x_8
         }
     }
@@ -3901,12 +3895,12 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_230();
             let x_3: *mut lean_object = lean_box(4);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
             x_8
         }
     }
@@ -4005,17 +3999,17 @@ pub mod init {
             let x_2: *mut lean_object = lean_box(0);
             let x_3: *mut lean_object = closed_237();
             let x_4: *mut lean_object = lean_box(8);
-            let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
+            let x_5: *mut lean_object = lean_mk_empty_array_with_capacity(x_4);
             lean_inc_n(x_3, 1);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_3);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_2);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_3);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_2);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_2);
             lean_inc_n(x_1, 1);
-            let x_9: *mut lean_object = l_Array_push(lean_box(0), x_8, x_1);
-            let x_10: *mut lean_object = l_Array_push(lean_box(0), x_9, x_2);
-            let x_11: *mut lean_object = l_Array_push(lean_box(0), x_10, x_2);
-            let x_12: *mut lean_object = l_Array_push(lean_box(0), x_11, x_2);
-            let x_13: *mut lean_object = l_Array_push(lean_box(0), x_12, x_2);
+            let x_9: *mut lean_object = lean_array_push(x_8, x_1);
+            let x_10: *mut lean_object = lean_array_push(x_9, x_2);
+            let x_11: *mut lean_object = lean_array_push(x_10, x_2);
+            let x_12: *mut lean_object = lean_array_push(x_11, x_2);
+            let x_13: *mut lean_object = lean_array_push(x_12, x_2);
             x_13
         }
     }
@@ -4102,13 +4096,13 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_245();
             let x_3: *mut lean_object = lean_box(5);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
-            let x_9: *mut lean_object = l_Array_push(lean_box(0), x_8, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
+            let x_9: *mut lean_object = lean_array_push(x_8, x_1);
             x_9
         }
     }
@@ -4194,11 +4188,11 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_252();
             let x_3: *mut lean_object = lean_box(3);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
             x_7
         }
     }
@@ -4287,11 +4281,11 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_259();
             let x_3: *mut lean_object = lean_box(3);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
             x_7
         }
     }
@@ -4380,11 +4374,11 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_266();
             let x_3: *mut lean_object = lean_box(3);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
             x_7
         }
     }
@@ -4475,11 +4469,11 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_273();
             let x_3: *mut lean_object = lean_box(3);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
             x_7
         }
     }
@@ -4568,11 +4562,11 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_280();
             let x_3: *mut lean_object = lean_box(3);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
             x_7
         }
     }
@@ -4662,14 +4656,14 @@ pub mod init {
             let x_2: *mut lean_object = closed_4();
             let x_3: *mut lean_object = closed_287();
             let x_4: *mut lean_object = lean_box(5);
-            let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
+            let x_5: *mut lean_object = lean_mk_empty_array_with_capacity(x_4);
             lean_inc_n(x_3, 1);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_3);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_3);
             lean_inc_n(x_2, 1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_2);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
-            let x_9: *mut lean_object = l_Array_push(lean_box(0), x_8, x_1);
-            let x_10: *mut lean_object = l_Array_push(lean_box(0), x_9, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_2);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
+            let x_9: *mut lean_object = lean_array_push(x_8, x_1);
+            let x_10: *mut lean_object = lean_array_push(x_9, x_1);
             x_10
         }
     }
@@ -4754,14 +4748,14 @@ pub mod init {
             let x_2: *mut lean_object = closed_4();
             let x_3: *mut lean_object = closed_294();
             let x_4: *mut lean_object = lean_box(5);
-            let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
+            let x_5: *mut lean_object = lean_mk_empty_array_with_capacity(x_4);
             lean_inc_n(x_3, 1);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_3);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_3);
             lean_inc_n(x_2, 1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_2);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
-            let x_9: *mut lean_object = l_Array_push(lean_box(0), x_8, x_1);
-            let x_10: *mut lean_object = l_Array_push(lean_box(0), x_9, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_2);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
+            let x_9: *mut lean_object = lean_array_push(x_8, x_1);
+            let x_10: *mut lean_object = lean_array_push(x_9, x_1);
             x_10
         }
     }
@@ -4847,16 +4841,16 @@ pub mod init {
             let x_3: *mut lean_object = closed_294();
             let x_4: *mut lean_object = closed_301();
             let x_5: *mut lean_object = lean_box(6);
-            let x_6: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_5);
+            let x_6: *mut lean_object = lean_mk_empty_array_with_capacity(x_5);
             lean_inc_n(x_4, 1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_4);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_4);
             lean_inc_n(x_3, 1);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_3);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_3);
             lean_inc_n(x_2, 1);
-            let x_9: *mut lean_object = l_Array_push(lean_box(0), x_8, x_2);
-            let x_10: *mut lean_object = l_Array_push(lean_box(0), x_9, x_1);
-            let x_11: *mut lean_object = l_Array_push(lean_box(0), x_10, x_1);
-            let x_12: *mut lean_object = l_Array_push(lean_box(0), x_11, x_1);
+            let x_9: *mut lean_object = lean_array_push(x_8, x_2);
+            let x_10: *mut lean_object = lean_array_push(x_9, x_1);
+            let x_11: *mut lean_object = lean_array_push(x_10, x_1);
+            let x_12: *mut lean_object = lean_array_push(x_11, x_1);
             x_12
         }
     }
@@ -4952,15 +4946,15 @@ pub mod init {
             let x_2: *mut lean_object = closed_4();
             let x_3: *mut lean_object = closed_308();
             let x_4: *mut lean_object = lean_box(6);
-            let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
+            let x_5: *mut lean_object = lean_mk_empty_array_with_capacity(x_4);
             lean_inc_n(x_3, 1);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_3);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_3);
             lean_inc_n(x_2, 1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_2);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
-            let x_9: *mut lean_object = l_Array_push(lean_box(0), x_8, x_1);
-            let x_10: *mut lean_object = l_Array_push(lean_box(0), x_9, x_1);
-            let x_11: *mut lean_object = l_Array_push(lean_box(0), x_10, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_2);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
+            let x_9: *mut lean_object = lean_array_push(x_8, x_1);
+            let x_10: *mut lean_object = lean_array_push(x_9, x_1);
+            let x_11: *mut lean_object = lean_array_push(x_10, x_1);
             x_11
         }
     }
@@ -5045,15 +5039,15 @@ pub mod init {
             let x_2: *mut lean_object = closed_4();
             let x_3: *mut lean_object = closed_316();
             let x_4: *mut lean_object = lean_box(6);
-            let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
+            let x_5: *mut lean_object = lean_mk_empty_array_with_capacity(x_4);
             lean_inc_n(x_3, 1);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_3);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_3);
             lean_inc_n(x_2, 1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_2);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
-            let x_9: *mut lean_object = l_Array_push(lean_box(0), x_8, x_1);
-            let x_10: *mut lean_object = l_Array_push(lean_box(0), x_9, x_1);
-            let x_11: *mut lean_object = l_Array_push(lean_box(0), x_10, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_2);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
+            let x_9: *mut lean_object = lean_array_push(x_8, x_1);
+            let x_10: *mut lean_object = lean_array_push(x_9, x_1);
+            let x_11: *mut lean_object = lean_array_push(x_10, x_1);
             x_11
         }
     }
@@ -5149,15 +5143,15 @@ pub mod init {
             let x_2: *mut lean_object = closed_4();
             let x_3: *mut lean_object = closed_323();
             let x_4: *mut lean_object = lean_box(6);
-            let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
+            let x_5: *mut lean_object = lean_mk_empty_array_with_capacity(x_4);
             lean_inc_n(x_3, 1);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_3);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_3);
             lean_inc_n(x_2, 1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_2);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
-            let x_9: *mut lean_object = l_Array_push(lean_box(0), x_8, x_1);
-            let x_10: *mut lean_object = l_Array_push(lean_box(0), x_9, x_1);
-            let x_11: *mut lean_object = l_Array_push(lean_box(0), x_10, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_2);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
+            let x_9: *mut lean_object = lean_array_push(x_8, x_1);
+            let x_10: *mut lean_object = lean_array_push(x_9, x_1);
+            let x_11: *mut lean_object = lean_array_push(x_10, x_1);
             x_11
         }
     }
@@ -5253,15 +5247,15 @@ pub mod init {
             let x_2: *mut lean_object = closed_4();
             let x_3: *mut lean_object = closed_331();
             let x_4: *mut lean_object = lean_box(6);
-            let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
+            let x_5: *mut lean_object = lean_mk_empty_array_with_capacity(x_4);
             lean_inc_n(x_3, 1);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_3);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_3);
             lean_inc_n(x_2, 1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_2);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
-            let x_9: *mut lean_object = l_Array_push(lean_box(0), x_8, x_1);
-            let x_10: *mut lean_object = l_Array_push(lean_box(0), x_9, x_1);
-            let x_11: *mut lean_object = l_Array_push(lean_box(0), x_10, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_2);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
+            let x_9: *mut lean_object = lean_array_push(x_8, x_1);
+            let x_10: *mut lean_object = lean_array_push(x_9, x_1);
+            let x_11: *mut lean_object = lean_array_push(x_10, x_1);
             x_11
         }
     }
@@ -5423,12 +5417,12 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_345();
             let x_3: *mut lean_object = lean_box(4);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
             x_8
         }
     }
@@ -5514,12 +5508,12 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_352();
             let x_3: *mut lean_object = lean_box(4);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
             x_8
         }
     }
@@ -5605,12 +5599,12 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_359();
             let x_3: *mut lean_object = lean_box(4);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
             x_8
         }
     }
@@ -5696,12 +5690,12 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_366();
             let x_3: *mut lean_object = lean_box(4);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
             x_8
         }
     }
@@ -5789,13 +5783,13 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_373();
             let x_3: *mut lean_object = lean_box(5);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
-            let x_9: *mut lean_object = l_Array_push(lean_box(0), x_8, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
+            let x_9: *mut lean_object = lean_array_push(x_8, x_1);
             x_9
         }
     }
@@ -5888,12 +5882,12 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_380();
             let x_3: *mut lean_object = lean_box(4);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
             x_8
         }
     }
@@ -5984,13 +5978,13 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_387();
             let x_3: *mut lean_object = lean_box(5);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
-            let x_9: *mut lean_object = l_Array_push(lean_box(0), x_8, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
+            let x_9: *mut lean_object = lean_array_push(x_8, x_1);
             x_9
         }
     }
@@ -6081,13 +6075,13 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_394();
             let x_3: *mut lean_object = lean_box(5);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
-            let x_9: *mut lean_object = l_Array_push(lean_box(0), x_8, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
+            let x_9: *mut lean_object = lean_array_push(x_8, x_1);
             x_9
         }
     }
@@ -6178,12 +6172,12 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_401();
             let x_3: *mut lean_object = lean_box(4);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
             x_8
         }
     }
@@ -6274,12 +6268,12 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_408();
             let x_3: *mut lean_object = lean_box(4);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
             x_8
         }
     }
@@ -6413,12 +6407,12 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_418();
             let x_3: *mut lean_object = lean_box(4);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
             x_8
         }
     }
@@ -6507,10 +6501,10 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_425();
             let x_3: *mut lean_object = lean_box(2);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
             x_6
         }
     }
@@ -6601,11 +6595,11 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_432();
             let x_3: *mut lean_object = lean_box(3);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_1);
             x_7
         }
     }
@@ -6676,10 +6670,10 @@ pub mod init {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_439();
             let x_3: *mut lean_object = lean_box(2);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_4: *mut lean_object = lean_mk_empty_array_with_capacity(x_3);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
+            let x_5: *mut lean_object = lean_array_push(x_4, x_2);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_1);
             x_6
         }
     }
@@ -6734,25 +6728,25 @@ pub mod init {
             let x_2: *mut lean_object = closed_4();
             let x_3: *mut lean_object = closed_199();
             let x_4: *mut lean_object = lean_box(16);
-            let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
+            let x_5: *mut lean_object = lean_mk_empty_array_with_capacity(x_4);
             lean_inc_n(x_3, 2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_3);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_3);
             lean_inc_n(x_2, 3);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_2);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
-            let x_9: *mut lean_object = l_Array_push(lean_box(0), x_8, x_1);
-            let x_10: *mut lean_object = l_Array_push(lean_box(0), x_9, x_2);
-            let x_11: *mut lean_object = l_Array_push(lean_box(0), x_10, x_1);
-            let x_12: *mut lean_object = l_Array_push(lean_box(0), x_11, x_1);
-            let x_13: *mut lean_object = l_Array_push(lean_box(0), x_12, x_3);
-            let x_14: *mut lean_object = l_Array_push(lean_box(0), x_13, x_1);
-            let x_15: *mut lean_object = l_Array_push(lean_box(0), x_14, x_1);
-            let x_16: *mut lean_object = l_Array_push(lean_box(0), x_15, x_2);
-            let x_17: *mut lean_object = l_Array_push(lean_box(0), x_16, x_1);
-            let x_18: *mut lean_object = l_Array_push(lean_box(0), x_17, x_1);
-            let x_19: *mut lean_object = l_Array_push(lean_box(0), x_18, x_1);
-            let x_20: *mut lean_object = l_Array_push(lean_box(0), x_19, x_1);
-            let x_21: *mut lean_object = l_Array_push(lean_box(0), x_20, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_2);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
+            let x_9: *mut lean_object = lean_array_push(x_8, x_1);
+            let x_10: *mut lean_object = lean_array_push(x_9, x_2);
+            let x_11: *mut lean_object = lean_array_push(x_10, x_1);
+            let x_12: *mut lean_object = lean_array_push(x_11, x_1);
+            let x_13: *mut lean_object = lean_array_push(x_12, x_3);
+            let x_14: *mut lean_object = lean_array_push(x_13, x_1);
+            let x_15: *mut lean_object = lean_array_push(x_14, x_1);
+            let x_16: *mut lean_object = lean_array_push(x_15, x_2);
+            let x_17: *mut lean_object = lean_array_push(x_16, x_1);
+            let x_18: *mut lean_object = lean_array_push(x_17, x_1);
+            let x_19: *mut lean_object = lean_array_push(x_18, x_1);
+            let x_20: *mut lean_object = lean_array_push(x_19, x_1);
+            let x_21: *mut lean_object = lean_array_push(x_20, x_1);
             x_21
         }
     }
@@ -6807,25 +6801,25 @@ pub mod init {
             let x_2: *mut lean_object = closed_4();
             let x_3: *mut lean_object = closed_211();
             let x_4: *mut lean_object = lean_box(16);
-            let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
+            let x_5: *mut lean_object = lean_mk_empty_array_with_capacity(x_4);
             lean_inc_n(x_3, 2);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_3);
+            let x_6: *mut lean_object = lean_array_push(x_5, x_3);
             lean_inc_n(x_2, 3);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_2);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
-            let x_9: *mut lean_object = l_Array_push(lean_box(0), x_8, x_1);
-            let x_10: *mut lean_object = l_Array_push(lean_box(0), x_9, x_2);
-            let x_11: *mut lean_object = l_Array_push(lean_box(0), x_10, x_1);
-            let x_12: *mut lean_object = l_Array_push(lean_box(0), x_11, x_1);
-            let x_13: *mut lean_object = l_Array_push(lean_box(0), x_12, x_3);
-            let x_14: *mut lean_object = l_Array_push(lean_box(0), x_13, x_1);
-            let x_15: *mut lean_object = l_Array_push(lean_box(0), x_14, x_1);
-            let x_16: *mut lean_object = l_Array_push(lean_box(0), x_15, x_2);
-            let x_17: *mut lean_object = l_Array_push(lean_box(0), x_16, x_1);
-            let x_18: *mut lean_object = l_Array_push(lean_box(0), x_17, x_1);
-            let x_19: *mut lean_object = l_Array_push(lean_box(0), x_18, x_1);
-            let x_20: *mut lean_object = l_Array_push(lean_box(0), x_19, x_1);
-            let x_21: *mut lean_object = l_Array_push(lean_box(0), x_20, x_1);
+            let x_7: *mut lean_object = lean_array_push(x_6, x_2);
+            let x_8: *mut lean_object = lean_array_push(x_7, x_1);
+            let x_9: *mut lean_object = lean_array_push(x_8, x_1);
+            let x_10: *mut lean_object = lean_array_push(x_9, x_2);
+            let x_11: *mut lean_object = lean_array_push(x_10, x_1);
+            let x_12: *mut lean_object = lean_array_push(x_11, x_1);
+            let x_13: *mut lean_object = lean_array_push(x_12, x_3);
+            let x_14: *mut lean_object = lean_array_push(x_13, x_1);
+            let x_15: *mut lean_object = lean_array_push(x_14, x_1);
+            let x_16: *mut lean_object = lean_array_push(x_15, x_2);
+            let x_17: *mut lean_object = lean_array_push(x_16, x_1);
+            let x_18: *mut lean_object = lean_array_push(x_17, x_1);
+            let x_19: *mut lean_object = lean_array_push(x_18, x_1);
+            let x_20: *mut lean_object = lean_array_push(x_19, x_1);
+            let x_21: *mut lean_object = lean_array_push(x_20, x_1);
             x_21
         }
     }

@@ -1137,14 +1137,14 @@ pub mod init {
         fn l_Float_ofNat(a0: *mut lean_object) -> f64;
         fn l_Float_ofScientific(a0: *mut lean_object, a1: u8, a2: *mut lean_object) -> f64;
         static l_Lean_Firefox_instInhabitedMilliseconds_default: f64;
-        fn l_UInt64_toFloat(a0: u64) -> f64;
+        fn lean_uint64_to_float(a0: u64) -> f64;
     }
 
     /// `Lean.Firefox.instInhabitedMilliseconds.default._closed_0`
     unsafe fn closed_0() -> f64 {
         unsafe {
             let x_1: u64 = 0u64;
-            let x_2: f64 = l_UInt64_toFloat(x_1);
+            let x_2: f64 = lean_uint64_to_float(x_1);
             x_2
         }
     }

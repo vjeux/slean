@@ -460,7 +460,6 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
-        fn l_Int_ofNat(a0: *mut lean_object) -> *mut lean_object;
         static l_Lean_Lsp_instInhabitedDiagnosticCode_default: *mut lean_object;
         static l_Lean_Lsp_instInhabitedDiagnosticRelatedInformation_default: *mut lean_object;
         static l_Lean_Lsp_instInhabitedLocation_default: *mut lean_object;
@@ -470,7 +469,7 @@ pub mod init {
     unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Int_ofNat(x_1);
+            let x_2: *mut lean_object = lean_nat_to_int(x_1);
             x_2
         }
     }

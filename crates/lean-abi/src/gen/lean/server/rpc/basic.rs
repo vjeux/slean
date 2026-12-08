@@ -250,14 +250,13 @@ pub mod init {
 
     unsafe extern "C" {
         static l_Lean_Lsp_instInhabitedRpcRef_default: usize;
-        fn l_USize_ofNatLT(a0: *mut lean_object, a1: *mut lean_object) -> usize;
     }
 
     /// `Lean.Lsp.instInhabitedRpcRef.default._closed_0`
     unsafe fn closed_0() -> usize {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: usize = l_USize_ofNatLT(x_1, lean_box(0));
+            let x_2: usize = lean_usize_of_nat(x_1);
             x_2
         }
     }
