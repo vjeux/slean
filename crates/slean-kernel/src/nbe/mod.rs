@@ -981,7 +981,16 @@ impl<'a> Vk<'a> {
     /// The value of bound variable `i`.
     #[inline]
     fn env_get(&self, env: EnvId, i: u32) -> R<V> {
-        let n = &self.envs[env.0 as usize];
+        let envs = &self.envs[..];
+        let n = &envs[env.0 as usize];
+        // Every environment refers only to older ones (`push` and `mk_frame` make a
+        // new id from existing ones), so below a checked id every reachable id is in
+        // bounds.
+        let older = |e: EnvId| {
+            debug_assert!(e.0 <= env.0);
+            // SAFETY: `e` is reachable from `env`, which is in bounds, so `e <= env`.
+            unsafe { envs.get_unchecked(e.0 as usize) }
+        };
         let (mut e, mut k) = (env, i);
         if !n.frame && k >= u32::from(n.depth) {
             // Below the run of nodes: index its frame.
@@ -989,10 +998,14 @@ impl<'a> Vk<'a> {
             e = n.base;
         }
         loop {
-            let n = &self.envs[e.0 as usize];
+            let n = older(e);
             if n.frame {
                 if k < n.len {
-                    return Ok(self.frame_vals[(n.head.0 + k) as usize]);
+                    let at = (n.head.0 + k) as usize;
+                    debug_assert!(at < self.frame_vals.len());
+                    // SAFETY: a frame's values `head..head + len` were appended to
+                    // `frame_vals` when it was made, and `k < len`.
+                    return Ok(unsafe { *self.frame_vals.get_unchecked(at) });
                 }
                 return reject("unexpected loose bound variable");
             }
