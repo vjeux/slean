@@ -11,6 +11,8 @@ lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
 lean-calls = { path = "../lean-calls" }
 lean-containers = { path = "../lean-containers" }
+# Keyed recording of declaration-keyed lookups (INCREMENTAL.md 11).
+slean-record = { path = "../slean-record", features = ["keyed"] }
 # The swap and check machinery the generated export! entries call.
 slean-leanobj = { path = "../slean-leanobj" }
 # API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.

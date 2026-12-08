@@ -4,6 +4,87 @@
 //! and its initializers, so the module swaps whole (spec 016).
 
 lean_obj::export! {
+    module lean_envextension = "Lean.EnvExtension";
+    initializers runtime_initialize_Lean_EnvExtension, meta_initialize_Lean_EnvExtension, initialize_Lean_EnvExtension;
+    imports [
+        Lean_Environment: runtime_initialize_Lean_Environment, initialize_Lean_Environment;
+    ];
+    phases runtime [runtime_initialize_Lean_Environment] meta [];
+    forward [
+        l_Lean_SimplePersistentEnvExtension_instInhabited(O, O, O) -> O; // Lean.SimplePersistentEnvExtension.instInhabited def (Erased, Erased, @& TObject) : Object
+        l_Lean_SimplePersistentEnvExtension_instInhabited___boxed(O, O, O) -> O; // Lean.SimplePersistentEnvExtension.instInhabited (boxed)
+        l_Lean_SimplePersistentEnvExtension_instInhabited___redArg() -> O; // Lean.SimplePersistentEnvExtension.instInhabited._redArg def (Void) : Object
+        l_Lean_SimplePersistentEnvExtension_instInhabited___redArg___boxed(O) -> O; // Lean.SimplePersistentEnvExtension.instInhabited._redArg (boxed)
+        l_Lean_SimplePersistentEnvExtension_replayOfFilter(O, O, O, O, O, O, O) -> O; // Lean.SimplePersistentEnvExtension.replayOfFilter def (Erased, Erased, Object, TObject, TObject, @& TObject, TObject) : Object
+        l_Lean_SimplePersistentEnvExtension_replayOfFilter___boxed(O, O, O, O, O, O, O) -> O; // Lean.SimplePersistentEnvExtension.replayOfFilter (boxed)
+        l_Lean_SimplePersistentEnvExtension_replayOfFilter___redArg(O, O, O, O) -> O; // Lean.SimplePersistentEnvExtension.replayOfFilter._redArg def (Object, TObject, TObject, TObject) : Object
+        l_Lean_instInhabitedMapDeclarationExtension(O) -> O; // Lean.instInhabitedMapDeclarationExtension def (Erased) : Object
+        l_Lean_instInhabitedMapDeclarationExtension___redArg() -> O; // Lean.instInhabitedMapDeclarationExtension._redArg def (Void) : Object
+        l_Lean_instInhabitedMapDeclarationExtension___redArg___boxed(O) -> O; // Lean.instInhabitedMapDeclarationExtension._redArg (boxed)
+        l_Lean_instInhabitedMapDeclarationExtension_default(O) -> O; // Lean.instInhabitedMapDeclarationExtension.default def (Erased) : Object
+        l_Lean_instInhabitedMapDeclarationExtension_default___redArg() -> O; // Lean.instInhabitedMapDeclarationExtension.default._redArg def (Void) : Object
+        l_Lean_instInhabitedMapDeclarationExtension_default___redArg___boxed(O) -> O; // Lean.instInhabitedMapDeclarationExtension.default._redArg (boxed)
+        l_Lean_mkMapDeclarationExtension(O, O, O, u8, O) -> O; // Lean.mkMapDeclarationExtension def (Erased, TObject, TObject, UInt8, Object, Void) : Object
+        l_Lean_mkMapDeclarationExtension___boxed(O, O, O, O, O, O) -> O; // Lean.mkMapDeclarationExtension (boxed)
+        l_Lean_mkMapDeclarationExtension___redArg(O, O, u8, O) -> O; // Lean.mkMapDeclarationExtension._redArg def (TObject, TObject, UInt8, Object, Void) : Object
+        l_Lean_mkMapDeclarationExtension___redArg___boxed(O, O, O, O, O) -> O; // Lean.mkMapDeclarationExtension._redArg (boxed)
+        l_Lean_mkTagDeclarationExtension(O, O, u8) -> O; // Lean.mkTagDeclarationExtension def (TObject, TObject, UInt8, Void) : Object
+        l_Lean_mkTagDeclarationExtension___boxed(O, O, O, O) -> O; // Lean.mkTagDeclarationExtension (boxed)
+        l_Lean_registerSimplePersistentEnvExtension(O, O, O, O) -> O; // Lean.registerSimplePersistentEnvExtension def (Erased, Erased, @& TObject, Object, Void) : Object
+        l_Lean_registerSimplePersistentEnvExtension___boxed(O, O, O, O, O) -> O; // Lean.registerSimplePersistentEnvExtension (boxed)
+        l_Lean_registerSimplePersistentEnvExtension___redArg(O) -> O; // Lean.registerSimplePersistentEnvExtension._redArg def (Object, Void) : Object
+        l_Lean_registerSimplePersistentEnvExtension___redArg___boxed(O, O) -> O; // Lean.registerSimplePersistentEnvExtension._redArg (boxed)
+    ];
+    aliases [];
+    globals [l_Lean_TagDeclarationExtension_instInhabited];
+    scalar_globals [];
+    port "Lean.mkStateFromImportedEntries" = crate::env_extension::mk_state_from_imported_entries {
+        fn l_Lean_mkStateFromImportedEntries(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::LArray<lean_obj::LArray<lean_obj::Obj>>) -> lean_obj::Obj;
+        red_arg l_Lean_mkStateFromImportedEntries___redArg(x2, x3, x4);
+    }
+    port "Lean.SimplePersistentEnvExtension.getEntries" = crate::env_extension::simple_get_entries {
+        fn l_Lean_SimplePersistentEnvExtension_getEntries(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Inhabited<lean_obj::Obj>, x3: &lean_obj::Obj, x4: lean_types::lean::environment::LeanEnvironment, x5: &lean_types::lean::environment::AsyncMode) -> lean_types::List<lean_obj::Obj>;
+        boxed l_Lean_SimplePersistentEnvExtension_getEntries___boxed;
+        red_arg l_Lean_SimplePersistentEnvExtension_getEntries___redArg(x2, x3 borrowed, x4, x5 borrowed) boxed l_Lean_SimplePersistentEnvExtension_getEntries___redArg___boxed;
+    }
+    port "Lean.SimplePersistentEnvExtension.getState" = crate::env_extension::simple_get_state {
+        fn l_Lean_SimplePersistentEnvExtension_getState(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Inhabited<lean_obj::Obj>, x3: &lean_obj::Obj, x4: lean_types::lean::environment::LeanEnvironment, x5: &lean_types::lean::environment::AsyncMode, x6: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        boxed l_Lean_SimplePersistentEnvExtension_getState___boxed;
+        red_arg l_Lean_SimplePersistentEnvExtension_getState___redArg(x2, x3 borrowed, x4, x5 borrowed, x6) boxed l_Lean_SimplePersistentEnvExtension_getState___redArg___boxed;
+    }
+    port "Lean.SimplePersistentEnvExtension.setState" = crate::env_extension::simple_set_state {
+        fn l_Lean_SimplePersistentEnvExtension_setState(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_types::lean::environment::LeanEnvironment, x4: lean_obj::Obj) -> lean_types::lean::environment::LeanEnvironment;
+        red_arg l_Lean_SimplePersistentEnvExtension_setState___redArg(x2, x3, x4);
+    }
+    port "Lean.SimplePersistentEnvExtension.modifyState" = crate::env_extension::simple_modify_state {
+        fn l_Lean_SimplePersistentEnvExtension_modifyState(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_types::lean::environment::LeanEnvironment, x4: lean_obj::Obj) -> lean_types::lean::environment::LeanEnvironment;
+        red_arg l_Lean_SimplePersistentEnvExtension_modifyState___redArg(x2, x3, x4);
+    }
+    port "Lean.TagDeclarationExtension.tag" = crate::env_extension::tag {
+        fn l_Lean_TagDeclarationExtension_tag(x0: lean_obj::Obj, x1: lean_types::lean::environment::LeanEnvironment, x2: lean_types::init::prelude::Name) -> lean_types::lean::environment::LeanEnvironment;
+    }
+    port "Lean.TagDeclarationExtension.isTagged" = crate::env_extension::is_tagged {
+        fn l_Lean_TagDeclarationExtension_isTagged(x0: &lean_obj::Obj, x1: lean_types::lean::environment::LeanEnvironment, x2: lean_types::init::prelude::Name, x3: &lean_types::lean::environment::AsyncMode) -> bool;
+        boxed l_Lean_TagDeclarationExtension_isTagged___boxed;
+    }
+    port "Lean.MapDeclarationExtension.insert" = crate::env_extension::map_insert {
+        fn l_Lean_MapDeclarationExtension_insert(x0: _ O, x1: lean_types::lean::env_extension::MapDeclarationExtension<lean_obj::Obj>, x2: lean_types::lean::environment::LeanEnvironment, x3: lean_types::init::prelude::Name, x4: lean_obj::Obj, x5: bool) -> lean_types::lean::environment::LeanEnvironment;
+        boxed l_Lean_MapDeclarationExtension_insert___boxed;
+        red_arg l_Lean_MapDeclarationExtension_insert___redArg(x1, x2, x3, x4, x5) boxed l_Lean_MapDeclarationExtension_insert___redArg___boxed;
+    }
+    port "Lean.MapDeclarationExtension.find?" = crate::env_extension::map_find {
+        fn l_Lean_MapDeclarationExtension_find_x3f(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: &lean_types::lean::env_extension::MapDeclarationExtension<lean_obj::Obj>, x3: lean_types::lean::environment::LeanEnvironment, x4: lean_types::init::prelude::Name, x5: &lean_types::lean::environment::AsyncMode, x6: u8 as lean_types::lean::environment::OLeanLevel) -> lean_types::Option<lean_obj::Obj>;
+        boxed l_Lean_MapDeclarationExtension_find_x3f___boxed;
+        red_arg l_Lean_MapDeclarationExtension_find_x3f___redArg(x1, x2 borrowed, x3, x4, x5 borrowed, x6) boxed l_Lean_MapDeclarationExtension_find_x3f___redArg___boxed;
+    }
+    port "Lean.MapDeclarationExtension.contains" = crate::env_extension::map_contains {
+        fn l_Lean_MapDeclarationExtension_contains(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: &lean_types::lean::env_extension::MapDeclarationExtension<lean_obj::Obj>, x3: lean_types::lean::environment::LeanEnvironment, x4: lean_types::init::prelude::Name, x5: &lean_types::lean::environment::AsyncMode) -> bool;
+        boxed l_Lean_MapDeclarationExtension_contains___boxed;
+        red_arg l_Lean_MapDeclarationExtension_contains___redArg(x1, x2 borrowed, x3, x4, x5 borrowed) boxed l_Lean_MapDeclarationExtension_contains___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_scopedenvextension = "Lean.ScopedEnvExtension";
     initializers runtime_initialize_Lean_ScopedEnvExtension, meta_initialize_Lean_ScopedEnvExtension, initialize_Lean_ScopedEnvExtension;
     imports [
@@ -138,5 +219,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_scopedenvextension];
+    entry_points [lean_envextension, lean_scopedenvextension];
 }

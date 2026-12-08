@@ -18,11 +18,10 @@ pub fn entry_points() -> Vec<*const ()> {
     let mut v = environment::entry_points();
     // slean-core's test entry points (crates/slean-core/tests/lean).
     v.extend(slean_core::selftest::entry_points());
-    // The new-style ports of slean-core (PORT-DESIGN.md).
-    // Lean.ScopedEnvExtension, on the safe API (slean-env, generated export! entries).
+    // Lean.ScopedEnvExtension and Lean.EnvExtension on the safe API (slean-env, generated
+    // export! entries), and the new-style port of Lean.Environment (slean-core).
     v.extend(slean_env::exports::entry_points());
     v.extend(slean_core::environment::entry_points());
-    v.extend(slean_core::env_extension::entry_points());
     v.shrink_to_fit();
     v
 }
