@@ -1,5 +1,6 @@
 //! `Lake.Build.*`.
 
+pub mod key;
 pub mod trace;
 mod trace_build;
 mod trace_generic;

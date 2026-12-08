@@ -11,6 +11,9 @@ pub mod util;
 pub fn entry_points() -> Vec<*const ()> {
     let mut v = util::casing::entry_points();
     v.extend(util::string::entry_points());
+    v.extend(util::name::entry_points());
+    v.extend(util::file_path::entry_points());
     v.extend(build::trace_entry_points());
+    v.extend(build::key::entry_points());
     v
 }
