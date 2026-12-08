@@ -2,6 +2,8 @@
 
 pub mod arena;
 pub mod edits;
+pub mod grh;
+pub mod heartbeats;
 pub mod lean_bench;
 pub mod lean_core;
 pub mod lean_tests;
@@ -59,11 +61,14 @@ pub fn all() -> Vec<Box<dyn Corpus>> {
     vec![
         Box::new(arena::Arena),
         Box::new(edits::Edits),
+        Box::new(grh::Grh),
+        Box::new(heartbeats::Heartbeats),
         Box::new(lean_bench::LeanBench),
         Box::new(lean_core::LeanCore),
         Box::new(lean_tests::LeanTests),
         Box::new(mathlib::Mathlib),
-        Box::new(mathlib_slice::MathlibSlice),
+        Box::new(mathlib_slice::MathlibSlice { whole: false }),
+        Box::new(mathlib_slice::MathlibSlice { whole: true }),
     ]
 }
 

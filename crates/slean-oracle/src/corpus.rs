@@ -225,6 +225,9 @@ pub enum OutputMode {
     Exact,
     /// Lake's output: build times removed and lines sorted (jobs finish in any order).
     Lake,
+    /// Byte for byte, the output of the heartbeat driver (`<line> <kind> <heartbeats>` per
+    /// command): a difference is reported as the first command whose heartbeats differ.
+    Heartbeats,
 }
 
 /// One command run on both sides, its exit code and output compared (lean-bench's
@@ -1473,7 +1476,7 @@ fn run_cmd_side(ctx: &Ctx, item: &Item, t: &CmdTask, slean_side: bool) -> Result
                 exit: o.exit,
                 usage: o.usage,
                 output: match t.output {
-                    OutputMode::Exact => raw,
+                    OutputMode::Exact | OutputMode::Heartbeats => raw,
                     OutputMode::Lake => normalize_lake(&raw),
                 },
                 exercised: exercised(()),
@@ -1552,6 +1555,8 @@ fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> 
                 r.exit,
                 crate::normalize::line_diff(&r.output, &s.output, 60)
             )
+        } else if t.output == OutputMode::Heartbeats {
+            crate::corpora::heartbeats::divergence(&r.output, &s.output)
         } else {
             format!(
                 "output differs (- reference, + slean):\n{}",

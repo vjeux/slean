@@ -1,8 +1,8 @@
-//! A slice of Mathlib compiled module by module (see `crate::modules`): the closure of
-//! `Mathlib.Order.Basic` (368 build jobs; module-system files, realized constants, `says`),
-//! built by the reference's Lake from a copy of Mathlib's sources, Mathlib's dependencies
-//! coming built from its cache. Every Mathlib module of the closure is then compiled again by
-//! the reference and by slean exactly as Lake compiled it.
+//! Mathlib compiled module by module (see `crate::modules`): `mathlib-slice`, the closure of
+//! `Mathlib.Order.Basic` (368 build jobs; module-system files, realized constants, `says`), and
+//! `mathlib-modules`, all of Mathlib, each built by the reference's Lake from a copy of
+//! Mathlib's sources, Mathlib's dependencies coming built from its cache. Every Mathlib module
+//! built is then compiled again by the reference and by slean exactly as Lake compiled it.
 
 use super::{Corpus, Options, Prepared};
 use crate::corpus::Ctx;
@@ -12,7 +12,10 @@ use crate::process;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-pub struct MathlibSlice;
+pub struct MathlibSlice {
+    /// All of Mathlib (`mathlib-modules`) rather than the closure of `Mathlib.Order.Basic`.
+    pub whole: bool,
+}
 
 const TARGET: &str = "+Mathlib.Order.Basic";
 
@@ -74,36 +77,45 @@ pub fn build_project(
 
 impl Corpus for MathlibSlice {
     fn name(&self) -> &'static str {
-        "mathlib-slice"
+        if self.whole {
+            "mathlib-modules"
+        } else {
+            "mathlib-slice"
+        }
     }
 
     fn description(&self) -> &'static str {
-        "the closure of Mathlib.Order.Basic compiled module by module: messages and every output"
+        if self.whole {
+            "all of Mathlib compiled module by module (built here first): messages and every output"
+        } else {
+            "the closure of Mathlib.Order.Basic compiled module by module: messages and every output"
+        }
     }
 
     fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
         let (mathlib, _) = super::mathlib::prepare_mathlib(ctx)?;
         let env = vec![("CI".to_string(), "1".to_string())];
+        let target = if self.whole { "Mathlib" } else { TARGET };
         let dir = build_project(
             ctx,
-            "mathlib-slice",
+            self.name(),
             &mathlib,
             Some(&mathlib.join(".lake").join("packages")),
-            Some(TARGET),
+            Some(target),
             &env,
             super::mathlib::REV,
         )?;
         let mut items = crate::modules::module_items(
             &dir.join(".lake").join("build"),
             &env,
-            Duration::from_secs(1800),
+            Duration::from_secs(3600),
         )?;
         items.retain(|i| opts.selects(&i.id));
         Ok(Prepared {
             items,
             script_tree: None,
             notes: vec![format!(
-                "every module Lake compiled for {TARGET} (CI=1, as Mathlib's cache is built), compiled again on each side with Lake's own command line and setup file"
+                "every module Lake compiled for {target} (CI=1, as Mathlib's cache is built), compiled again on each side with Lake's own command line and setup file"
             )],
         })
     }

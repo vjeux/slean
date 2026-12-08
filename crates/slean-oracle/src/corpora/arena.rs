@@ -381,11 +381,16 @@ fn build_group(
         std::fs::create_dir_all(&logs).map_err(|e| e.to_string())?;
         fetch::remove_tree(&src)?;
         setup_source(root, first, &src, &logs)?;
+        let tools = build_tools(ctx, &src, &logs)?;
+        let tool = |name: &str, dir: &Path| {
+            crate::toolchain::clean_env(Spec::new(tools.bin.join(name), dir))
+                .env("PATH", path_with(&tools.bin))
+        };
         if let Some(pre) = &first.def.pre_build {
             let spec = crate::toolchain::clean_env(Spec::new("sh", &src))
                 .arg("-c")
                 .arg(pre)
-                .env("PATH", ctx.reference.path_var())
+                .env("PATH", path_with(&tools.bin))
                 .timeout(Duration::from_secs(4 * 3600));
             process::run_checked(
                 &spec,
@@ -402,7 +407,7 @@ fn build_group(
             let spec = crate::toolchain::clean_env(Spec::new("sh", &src))
                 .arg("-c")
                 .arg(t.def.run.as_ref().unwrap())
-                .env("PATH", ctx.reference.path_var())
+                .env("PATH", path_with(&tools.bin))
                 .env("OUT", &tmp)
                 .timeout(Duration::from_secs(4 * 3600));
             process::run_checked(&spec, &logs.join("run.log"), &format!("run of {}", t.name))?;
@@ -420,8 +425,7 @@ fn build_group(
                 _ => first.def.module.clone().unwrap(),
             };
             process::run_checked(
-                &ctx.reference
-                    .spec("lake", &src)
+                &tool("lake", &src)
                     .args(["build", module.as_str()])
                     .timeout(Duration::from_secs(8 * 3600)),
                 &logs.join("build.log"),
@@ -431,11 +435,9 @@ fn build_group(
                 let out = export_path(out_root, &t.name);
                 std::fs::create_dir_all(out.parent().unwrap()).map_err(|e| e.to_string())?;
                 let tmp = out.with_extension("ndjson.tmp");
-                let mut spec = ctx
-                    .reference
-                    .spec("lake", &src)
+                let mut spec = tool("lake", &src)
                     .arg("env")
-                    .arg(ctx.reference.bin("leanexport"))
+                    .arg(&tools.leanexport)
                     .arg(&module)
                     .timeout(Duration::from_secs(8 * 3600));
                 if let Some(decls) = &t.def.export_decls {
@@ -492,20 +494,105 @@ fn build_group(
     Ok(items)
 }
 
+/// The tools a test's export is built with: the reference's, or, for a project pinned to
+/// another toolchain, that toolchain's `lake` and an exporter for it, as `lka.py` does: the
+/// toolchain's own `leanexport` (Lean v4.35.0 and later), else lean4export built with that
+/// toolchain (at [`LEAN4EXPORT_REV`], version 3.1.0, as in the arena's results).
+struct BuildTools {
+    bin: PathBuf,
+    leanexport: PathBuf,
+}
+
+/// lean4export's commit for toolchains without a bundled `leanexport`.
+const LEAN4EXPORT_REV: &str = "26cd00e9c7aee06dffe313226ada0edafb58a717";
+
+fn build_tools(ctx: &Ctx, src: &Path, logs: &Path) -> Result<BuildTools, String> {
+    let tc = std::fs::read_to_string(src.join("lean-toolchain"))
+        .unwrap_or_default()
+        .trim()
+        .to_string();
+    if tc.is_empty() || tc == crate::toolchain::TOOLCHAIN || tc == "v4.36.0" {
+        return Ok(BuildTools {
+            bin: ctx.reference.dir.join("bin"),
+            leanexport: ctx.reference.bin("leanexport"),
+        });
+    }
+    let full = if tc.contains(':') {
+        tc.clone()
+    } else {
+        format!("leanprover/lean4:{tc}")
+    };
+    let dir = crate::toolchain::elan_home()
+        .join("toolchains")
+        .join(crate::toolchain::elan_dir_name(&full));
+    if !dir.join("bin").join("lake").is_file() {
+        let elan = crate::toolchain::elan_home().join("bin").join("elan");
+        process::run_checked(
+            &crate::toolchain::clean_env(Spec::new(&elan, src))
+                .args(["toolchain", "install", full.as_str()])
+                .timeout(Duration::from_secs(3600)),
+            &logs.join("elan-install.log"),
+            &format!("elan toolchain install {full}"),
+        )?;
+    }
+    let bin = dir.join("bin");
+    if bin.join("leanexport").is_file() {
+        return Ok(BuildTools {
+            leanexport: bin.join("leanexport"),
+            bin,
+        });
+    }
+    let le = ctx
+        .work
+        .join("arena")
+        .join("lean4export")
+        .join(crate::toolchain::elan_dir_name(&full));
+    let exe = le
+        .join(".lake")
+        .join("build")
+        .join("bin")
+        .join("lean4export");
+    if !exe.is_file() {
+        fetch::git_checkout(
+            "https://github.com/leanprover/lean4export",
+            LEAN4EXPORT_REV,
+            &le,
+            logs,
+        )?;
+        std::fs::write(le.join("lean-toolchain"), format!("{full}\n"))
+            .map_err(|e| e.to_string())?;
+        process::run_checked(
+            &crate::toolchain::clean_env(Spec::new(bin.join("lake"), &le))
+                .arg("build")
+                .env("PATH", path_with(&bin))
+                .timeout(Duration::from_secs(3600)),
+            &logs.join("lean4export-build.log"),
+            &format!("lake build of lean4export for {full}"),
+        )?;
+    }
+    Ok(BuildTools {
+        bin,
+        leanexport: exe,
+    })
+}
+
+/// `PATH` with `bin` first.
+fn path_with(bin: &Path) -> std::ffi::OsString {
+    let mut p = std::ffi::OsString::from(bin);
+    if let Some(rest) = std::env::var_os("PATH") {
+        p.push(":");
+        p.push(rest);
+    }
+    p
+}
+
 /// Makes `src` the source directory of a test, like `lka.py`'s `setup_source_directory`.
 fn setup_source(root: &Path, t: &Test, src: &Path, logs: &Path) -> Result<(), String> {
     let d = &t.def;
     if let (Some(url), Some(rev)) = (&d.url, &d.rev) {
+        // Projects pinned to another toolchain are built and exported with it, as the arena
+        // does (see `BuildTools`).
         fetch::git_checkout(url, rev, src, logs)?;
-        let tc = std::fs::read_to_string(src.join("lean-toolchain")).unwrap_or_default();
-        if tc.trim() != crate::toolchain::TOOLCHAIN && tc.trim() != "v4.36.0" {
-            return Err(format!(
-                "arena test {} pins toolchain {:?}, not {}",
-                t.name,
-                tc.trim(),
-                crate::toolchain::TOOLCHAIN
-            ));
-        }
     } else if let Some(dir) = &d.dir {
         fetch::copy_tree(&root.join(dir), src, &[".lake"])?;
     } else if let Some(file) = &d.leanfile {
