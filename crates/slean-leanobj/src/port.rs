@@ -355,7 +355,45 @@ pub fn compares_heartbeats(module: &str) -> bool {
 }
 
 /// Logs a mismatch to `SLEAN_RUST_CHECK_LOG` (or stderr).
+/// Mismatch lines logged per function before the rest are only counted: a port bug that
+/// mismatches on every call must not fill the disk (a parser port once wrote 16 GB in 8 minutes).
+const LOGGED_PER_FUNCTION: u64 = 100;
+
+/// Whether the `n`th (1-based) mismatch of a function is logged in full: the first
+/// [`LOGGED_PER_FUNCTION`]; after that a count line at each power of ten.
+fn logged_in_full(n: u64) -> Option<bool> {
+    if n <= LOGGED_PER_FUNCTION {
+        Some(true)
+    } else if n.is_power_of_two() || (n % 10 == 0 && n.to_string().trim_end_matches('0') == "1") {
+        Some(false)
+    } else {
+        None
+    }
+}
+
 pub fn log_mismatch(module: &str, function: &str, call: u64, expected: &str, actual: &str) {
+    static COUNTS: std::sync::Mutex<Option<std::collections::HashMap<String, u64>>> =
+        std::sync::Mutex::new(None);
+    let n = {
+        let mut counts = COUNTS.lock().unwrap_or_else(|e| e.into_inner());
+        let c = counts
+            .get_or_insert_with(Default::default)
+            .entry(function.to_string())
+            .or_insert(0);
+        *c += 1;
+        *c
+    };
+    let (expected, actual) = match logged_in_full(n) {
+        Some(true) => (expected.to_string(), actual.to_string()),
+        Some(false) => (
+            format!(
+                "{n} mismatches of this function so far; lines after the first {LOGGED_PER_FUNCTION} are counted, not logged"
+            ),
+            String::new(),
+        ),
+        None => return,
+    };
+    let (expected, actual) = (expected.as_str(), actual.as_str());
     let esc = |s: &str| {
         s.replace('\\', "\\\\")
             .replace('"', "\\\"")
@@ -979,5 +1017,26 @@ mod module_init_tests {
             runtime_initialize_Slean_Test as *const (),
             initialize_Slean_Test as *const (),
         ];
+    }
+}
+
+#[cfg(test)]
+mod log_cap_tests {
+    /// spec 004 FR2: check mode logs the first mismatches of a function in full, then only
+    /// count lines at powers of two and ten, so a port that mismatches on every call cannot fill
+    /// the disk.
+    #[test]
+    fn mismatch_logging_is_capped_per_function() {
+        use super::logged_in_full;
+        assert_eq!(logged_in_full(1), Some(true));
+        assert_eq!(logged_in_full(100), Some(true));
+        assert_eq!(logged_in_full(101), None);
+        assert_eq!(logged_in_full(128), Some(false));
+        assert_eq!(logged_in_full(1000), Some(false));
+        assert_eq!(logged_in_full(1001), None);
+        let logged = (1..=1_000_000u64)
+            .filter(|n| logged_in_full(*n).is_some())
+            .count();
+        assert!(logged < 130, "{logged} lines for a million mismatches");
     }
 }

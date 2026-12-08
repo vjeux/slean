@@ -348,3 +348,17 @@ fn a_non_task_is_not_read_as_a_task() {
     let t = LTask::<LString>::from_obj(LString::new("x").into_obj());
     let _ = t.get();
 }
+
+/// spec 003 FR5: String.markLinear sets the linear bit in place when exclusive, on a copy when
+/// shared (the other holder's string stays unmarked), and copies keep it.
+#[test]
+fn strings_marked_linear() {
+    let s = LString::new("abc");
+    let shared = s.clone();
+    let m = s.mark_linear();
+    assert!(m.is_marked_linear());
+    assert!(!shared.is_marked_linear());
+    let grown = m.append("def");
+    assert!(grown.is_marked_linear(), "growth keeps the mark");
+    assert_eq!(grown.as_str(), "abcdef");
+}

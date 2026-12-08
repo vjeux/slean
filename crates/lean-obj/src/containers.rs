@@ -302,6 +302,23 @@ impl LString {
         unsafe { lean_string_len(self.obj.as_raw()) }
     }
 
+    /// `String.markLinear`: sets the linear bit (in place when exclusive, else on a copy, as
+    /// Lean's `lean_string_mark_linear` does through `lean_string_ensure_exclusive`).
+    pub fn mark_linear(self) -> LString {
+        self.check();
+        let s = if self.obj.is_exclusive() {
+            self
+        } else {
+            // SAFETY: a string object's header field.
+            let cap = unsafe { lean_string_capacity(self.obj.as_raw()) };
+            self.copy_nonlinear_unchecked(cap)
+        };
+        // SAFETY: the only reference; the linear bit is header state no reader depends on for
+        // memory safety.
+        unsafe { lean_string_mark_linear_core(s.obj.as_raw()) };
+        s
+    }
+
     /// Whether `String.markLinear` marked the string (its header's linear bit).
     pub fn is_marked_linear(&self) -> bool {
         self.check();
@@ -314,7 +331,10 @@ impl LString {
     /// (Lean's `lean_copy_string_nonlinear`).
     fn copy_nonlinear(&self, cap: usize) -> LString {
         if self.is_marked_linear() && std::env::var_os("LEAN_ABORT_ON_NONLINEAR").is_some() {
-            panic!("string marked by `String.markLinear` was used non-linearly");
+            // Lean's `lean_internal_panic`: "INTERNAL PANIC: ..." and exit code 1.
+            slean_rt::object::internal_panic(
+                b"string marked by `String.markLinear` was used non-linearly",
+            );
         }
         let p = self.obj.as_raw();
         // SAFETY: a fresh string object with the source's size (bytes and NUL) and length and a
