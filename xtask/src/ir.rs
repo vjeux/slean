@@ -7,10 +7,11 @@ use std::time::Duration;
 use slean_ir::harness::{Outcome, Tools, run_pile};
 
 pub const USAGE: &str =
-    "  ir-tests --lean-src <lean4 checkout> [--pile compile] [--filter TEXT] [--jobs N] [--verbose]
+    "  ir-tests --lean-src <lean4 checkout> [--pile compile] [--filter TEXT] [--jobs N] [--no-native] [--verbose]
       Run the interpreted half of a Lean test pile (default tests/compile: each test's `main`
       under `lean --run`) with slean-ir instead of Lean's interpreter, against the expected
       outputs. Lean v4.36.0 elaborates the tests ($LEAN_SYSROOT or `lean --print-prefix`).
+      --no-native interprets everything but externs and initializers (prefer_native false).
 ";
 
 pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -19,6 +20,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut filter = None;
     let mut jobs = std::thread::available_parallelism().map_or(8, |n| n.get());
     let mut verbose = false;
+    let mut no_native = false;
     while let Some(a) = args.next() {
         let mut val = || args.next().ok_or_else(|| format!("{a} needs a value"));
         match a.as_str() {
@@ -27,6 +29,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
             "--filter" => filter = Some(val()?),
             "--jobs" => jobs = val()?.parse().map_err(|e| format!("--jobs: {e}"))?,
             "--verbose" => verbose = true,
+            "--no-native" => no_native = true,
             _ => return Err(format!("unknown argument {a}\n{USAGE}")),
         }
     }
@@ -46,6 +49,11 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         lean: toolchain.join("bin").join("lean"),
         slean_ir: root.join("target").join("release").join("slean-ir"),
         sysroot: toolchain.clone(),
+        run_args: if no_native {
+            vec!["--no-native".to_string()]
+        } else {
+            Vec::new()
+        },
         tmp: std::env::temp_dir().join(format!("slean-ir-tests-{}", std::process::id())),
         timeout: Duration::from_secs(300),
     };

@@ -4,6 +4,8 @@
 //! Targets Lean v4.36.0. Ported Lean code names its source file in each module.
 
 pub mod abi;
+#[cfg(feature = "capi")]
+pub mod capi;
 pub mod code;
 pub mod decode;
 pub mod fileenv;

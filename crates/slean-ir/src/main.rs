@@ -32,6 +32,20 @@ fn dump(files: &[String]) -> Result<(), String> {
     out.flush().map_err(|e| e.to_string())
 }
 
+fn exts(files: &[String]) -> Result<(), String> {
+    for f in files {
+        let img = slean_olean::Image::open_chain(&[f]).map_err(|e| format!("{f}: {e}"))?;
+        let md =
+            slean_olean::ModuleData::read(&img, img.root()).map_err(|e| format!("{f}: {e}"))?;
+        for (name, arr) in &md.entries {
+            let n = img.name_string(*name).map_err(|e| e.to_string())?;
+            let len = img.array(*arr).map_err(|e| e.to_string())?.len();
+            println!("{n} {len}");
+        }
+    }
+    Ok(())
+}
+
 /// Lean's default thread stack size for running `main` (`LEAN_DEFAULT_THREAD_STACK_SIZE` plus
 /// `LEAN_STACK_BUFFER_SPACE`), or `LEAN_STACK_SIZE_KB` (`set_thread_stack_size_from_env`).
 fn stack_size() -> usize {
@@ -43,8 +57,16 @@ fn stack_size() -> usize {
 }
 
 fn run(args: &[String]) -> Result<u32, String> {
+    let mut args = args;
+    let mut prefer_native = true;
+    if args.first().map(String::as_str) == Some("--no-native") {
+        // `set_option interpreter.prefer_native false`: native code only for externs and
+        // `[init]` declarations, everything else interpreted from the IR.
+        prefer_native = false;
+        args = &args[1..];
+    }
     let Some(file) = args.first() else {
-        return Err("usage: slean-ir run FILE [ARGS...]".to_string());
+        return Err("usage: slean-ir run [--no-native] FILE [ARGS...]".to_string());
     };
     let file = PathBuf::from(file);
     let dir = abi::toolchain_dir()?;
@@ -61,7 +83,9 @@ fn run(args: &[String]) -> Result<u32, String> {
     if let Some(p) = file.parent() {
         search.push(p.to_path_buf());
     }
-    let env = FileEnv::open(&file, &search)?.into_env();
+    let mut env = FileEnv::open(&file, &search)?;
+    env.set_prefer_native(prefer_native);
+    let env = env.into_env();
     let main_args = args[1..].to_vec();
     let r = std::thread::Builder::new()
         .stack_size(stack_size())
@@ -87,8 +111,12 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let r = match args.first().map(String::as_str) {
         Some("dump") => dump(&args[1..]).map(|()| 0),
+        Some("exts") => exts(&args[1..]).map(|()| 0),
         Some("run") => run(&args[1..]),
-        _ => Err("usage: slean-ir dump FILE... | slean-ir run FILE [ARGS...]".to_string()),
+        _ => Err(
+            "usage: slean-ir dump FILE... | exts FILE... | run [--no-native] FILE [ARGS...]"
+                .to_string(),
+        ),
     };
     match r {
         Ok(code) => {

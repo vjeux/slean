@@ -21,6 +21,7 @@ use std::sync::{Arc, OnceLock, RwLock};
 
 use crate::abi::{self, Obj};
 use crate::code::*;
+use crate::decode::{Decoder, View};
 use crate::name::{Name, mangled_boxed_name};
 
 /// An interpreter error, carried by a panic payload.
@@ -48,6 +49,10 @@ pub fn catch<R>(f: impl FnOnce() -> R) -> Result<R, String> {
 pub trait Env: Send + Sync {
     /// The code of `f` (`findInterpDecl`); `None` if `f` is unknown.
     fn code(&self, f: FnId) -> Option<Arc<Code>>;
+    /// The code of `f._boxed`, if any (`findInterpDeclBoxed`).
+    fn code_boxed(&self, f: FnId) -> Option<Arc<Code>> {
+        self.code(intern(&name_of(f).str("_boxed")))
+    }
     /// `getSymbolStem`: the C symbol of `f` without the boxed suffix.
     fn symbol_stem(&self, f: &Name) -> String;
     /// `getExportNameFor?`.
@@ -274,6 +279,19 @@ impl Interp {
 
     pub fn env(&self) -> &Arc<dyn Env> {
         &self.env
+    }
+
+    /// Runs `f`, turning interpreter errors into `Err` and dropping the frames the error
+    /// abandoned, so this interpreter stays usable.
+    pub fn catch<R>(&self, f: impl FnOnce() -> R) -> Result<R, String> {
+        let (stack, frames) = (self.st().stack.len(), self.st().frames.len());
+        let r = catch(f);
+        if r.is_err() {
+            let st = self.st();
+            st.stack.truncate(stack);
+            st.frames.truncate(frames);
+        }
+        r
     }
 
     /// The interpreter state. Callers must not hold the reference across anything that can
@@ -761,7 +779,7 @@ impl Interp {
                 abi::lean_alloc_closure(n.addr, code.params.len() as u32, 0)
             } else {
                 // Interpreted functions: use the boxed version if there is one.
-                let boxed = self.env.code(intern(&code.name.str("_boxed")));
+                let boxed = self.env.code_boxed(f);
                 let c = boxed.as_deref().unwrap_or(&code);
                 self.stub_closure(c, &mut [])
             };
@@ -835,7 +853,7 @@ impl Drop for Interp {
 /// Runs the initializer `init_decl` of `decl` and stores its value for global access
 /// (`run_init`). Returns an `IO Unit` result.
 pub fn run_init(interp: &Interp, decl: FnId, init_decl: FnId) -> Obj {
-    let r = catch(|| {
+    let r = interp.catch(|| {
         // SAFETY: boxed-ABI call and IO results.
         unsafe {
             let mut args = [abi::lean_io_mk_world()];
@@ -866,7 +884,26 @@ pub fn run_init(interp: &Interp, decl: FnId, init_decl: FnId) -> Obj {
     }
 }
 
-/// `run_boxed`: `call_boxed` after the `sorry` check.
+/// Whether a `ConstantInfo`'s type is `IO UInt32` or `α → IO UInt32` (`run_main`).
+pub fn type_returns_uint32<V: View>(cinfo: V) -> crate::decode::Result<bool> {
+    // `ConstantInfo.*Info val`, `val.toConstantVal`, `ConstantVal.type`.
+    let mut ty = cinfo.field(0)?.field(0)?.field(2)?;
+    // `Expr.forallE` (tag 7): an arrow, take its body.
+    if !ty.is_scalar() && ty.tag()? == 7 {
+        ty = ty.field(2)?;
+    }
+    // `Expr.app` (5) whose argument is `Expr.const` (4) `UInt32`.
+    if !ty.is_scalar() && ty.tag()? == 5 {
+        let arg = ty.field(1)?;
+        if !arg.is_scalar() && arg.tag()? == 4 {
+            let n = Decoder::new().name(arg.field(0)?)?;
+            return Ok(n == Name::from_dotted("UInt32"));
+        }
+    }
+    Ok(false)
+}
+
+/// `runBoxed`: `call_boxed` after the `sorry` check.
 pub fn run_boxed(interp: &Interp, f: FnId, args: &mut [Obj]) -> Obj {
     let name = name_of(f);
     if let Some(d) = interp.env.sorry_dep(&name) {

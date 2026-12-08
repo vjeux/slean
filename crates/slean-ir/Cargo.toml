@@ -8,3 +8,8 @@ repository.workspace = true
 
 [dependencies]
 slean-olean = { path = "../slean-olean" }
+
+[features]
+# The C entry points of Lean's interpreter (lean_eval_const, ...), for binaries that link Lean's
+# compiled frontend and use slean-ir instead of ir_interpreter.cpp.
+capi = []

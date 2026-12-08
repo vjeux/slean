@@ -28,6 +28,8 @@ struct Init {
     args: Vec<String>,
     leani_args: Vec<String>,
     exit: Option<String>,
+    /// `set_stack_size_to_maximum`: raise the stack limit to the hard limit.
+    max_stack: bool,
 }
 
 fn parse_words(s: &str) -> Result<Vec<String>, String> {
@@ -44,12 +46,26 @@ fn parse_init(path: &Path) -> Result<Init, String> {
     let Ok(text) = std::fs::read_to_string(path) else {
         return Ok(init);
     };
+    // Lines inside `if [[ -n $TEST_BENCH ]]; then ... fi`: benchmark sizes, unset in tests.
+    let mut in_bench_block = false;
     for line in text.lines() {
         let line = line.trim();
+        if in_bench_block {
+            if line == "fi" {
+                in_bench_block = false;
+            }
+            continue;
+        }
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
-        if let Some(var) = line.strip_prefix("unset ") {
+        if line == "if [[ -n $TEST_BENCH ]]; then" {
+            in_bench_block = true;
+        } else if line == "set_stack_size_to_maximum" {
+            init.max_stack = true;
+        } else if line.starts_with("TEST_REPEAT") {
+            // Benchmark repetitions.
+        } else if let Some(var) = line.strip_prefix("unset ") {
             init.env.insert(var.trim().to_string(), None);
         } else if let Some(kv) = line.strip_prefix("export ") {
             let (k, v) = kv
@@ -83,6 +99,26 @@ fn with_suffix(test: &Path, suffix: &str) -> PathBuf {
 
 unsafe extern "C" {
     fn kill(pid: i32, sig: i32) -> i32;
+    fn getrlimit(resource: i32, rlim: *mut [u64; 2]) -> i32;
+    fn setrlimit(resource: i32, rlim: *const [u64; 2]) -> i32;
+}
+
+const RLIMIT_STACK: i32 = 3;
+
+/// `set_stack_size_to_maximum` for the child: soft stack limit = hard limit.
+fn raise_stack_limit(cmd: &mut Command) {
+    use std::os::unix::process::CommandExt;
+    // SAFETY: only async-signal-safe calls between fork and exec.
+    unsafe {
+        cmd.pre_exec(|| {
+            let mut lim = [0u64; 2];
+            if getrlimit(RLIMIT_STACK, &mut lim) == 0 {
+                lim[0] = lim[1];
+                setrlimit(RLIMIT_STACK, &lim);
+            }
+            Ok(())
+        });
+    }
 }
 
 /// Runs `cmd` with stdout and stderr appended to `out`, killing it after `timeout`.
@@ -143,6 +179,8 @@ pub struct Tools {
     /// The reference toolchain, passed to `slean-ir` as `LEAN_SYSROOT` (test directories carry
     /// their own `lean-toolchain` files, which `lean --print-prefix` would follow).
     pub sysroot: PathBuf,
+    /// Extra arguments of `slean-ir run` before the module (e.g. `--no-native`).
+    pub run_args: Vec<String>,
     pub tmp: PathBuf,
     pub timeout: Duration,
 }
@@ -166,15 +204,8 @@ fn run_test_inner(dir: &Path, file: &str, tools: &Tools) -> Result<Outcome, Stri
     } else {
         !flag(&test, ".no_interpret")
     };
-    if !interpret {
+    if !interpret || flag(&test, ".no_test") {
         return Ok(Outcome::NotInterpreted);
-    }
-    for script in [".before.sh", ".after.sh"] {
-        if flag(&test, script) {
-            return Err(format!(
-                "{script} hooks are not supported by the harness yet"
-            ));
-        }
     }
     let init = parse_init(&with_suffix(&test, ".init.sh"))?;
     let work = tools.tmp.join(file);
@@ -183,10 +214,26 @@ fn run_test_inner(dir: &Path, file: &str, tools: &Tools) -> Result<Outcome, Stri
     let out = work.join("out");
     let _ = std::fs::remove_file(&out);
     let _ = std::fs::remove_file(&olean);
+    // The variables Lean's test runner sets (`TEST_VARS` in tests/CMakeLists.txt), with the
+    // reference toolchain as the build directory and first on `PATH`.
+    let path = format!(
+        "{}:{}",
+        tools.sysroot.join("bin").display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    let tests_dir = dir.parent().unwrap_or(dir).to_path_buf();
     let env = |cmd: &mut Command| {
         cmd.current_dir(dir)
             .env_remove("LEAN_ABORT_ON_NONLINEAR")
-            .env("LEAN_SYSROOT", &tools.sysroot);
+            .env("LEAN_SYSROOT", &tools.sysroot)
+            .env("PATH", &path)
+            .env("TEST_DIR", &tests_dir)
+            .env("SRC_DIR", tests_dir.join("..").join("src"))
+            .env("BUILD_DIR", &tools.sysroot)
+            .env("SCRIPT_DIR", tests_dir.join("..").join("script"));
+        if init.max_stack {
+            raise_stack_limit(cmd);
+        }
         for (k, v) in &init.env {
             match v {
                 Some(v) => cmd.env(k, v),
@@ -194,6 +241,22 @@ fn run_test_inner(dir: &Path, file: &str, tools: &Tools) -> Result<Outcome, Stri
             };
         }
     };
+    // `run_before`/`run_after`: the test's own bash hooks.
+    let hook = |suffix: &str| -> Result<(), String> {
+        let script = with_suffix(&test, suffix);
+        if !script.exists() {
+            return Ok(());
+        }
+        let mut cmd = Command::new("bash");
+        cmd.arg("--").arg(&script);
+        env(&mut cmd);
+        let code = run_capture(cmd, &work.join("hook"), tools.timeout)?;
+        if code != 0 {
+            return Err(format!("{} failed", script.display()));
+        }
+        Ok(())
+    };
+    hook(".before.sh")?;
     let mut elab = Command::new(&tools.lean);
     elab.arg("-Dlinter.all=false")
         .args(&init.leani_args)
@@ -204,7 +267,10 @@ fn run_test_inner(dir: &Path, file: &str, tools: &Tools) -> Result<Outcome, Stri
     let mut code = run_capture(elab, &out, tools.timeout)?;
     if code == 0 {
         let mut run = Command::new(&tools.slean_ir);
-        run.arg("run").arg(&olean).args(&init.args);
+        run.arg("run")
+            .args(&tools.run_args)
+            .arg(&olean)
+            .args(&init.args);
         env(&mut run);
         code = run_capture(run, &out, tools.timeout)?;
     }
@@ -231,6 +297,7 @@ fn run_test_inner(dir: &Path, file: &str, tools: &Tools) -> Result<Outcome, Stri
             init.exit.as_deref().unwrap_or("0")
         ));
     }
+    hook(".after.sh")?;
     Ok(Outcome::Pass)
 }
 
@@ -246,6 +313,8 @@ pub fn run_pile(
             rd.filter_map(|e| e.ok())
                 .map(|e| e.file_name().to_string_lossy().into_owned())
                 .filter(|f| f.ends_with(".lean"))
+                // `glob_except` in tests/CMakeLists.txt: transient files tests generate.
+                .filter(|f| !f.starts_with("_tmp_"))
                 .filter(|f| filter.is_none_or(|p| f.contains(p)))
                 .collect()
         })
