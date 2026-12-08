@@ -8,8 +8,11 @@
 
 pub mod arith;
 mod entry;
+pub mod expr_match;
 pub mod expr_ptr;
+pub mod lit_values;
 pub mod num;
+pub mod offset;
 
 /// The entry points of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
@@ -17,5 +20,7 @@ pub fn entry_points() -> Vec<*const ()> {
     v.extend(arith::to_expr::entry_points());
     v.extend(arith::var_rename::entry_points());
     v.extend(expr_ptr::entry_points());
+    v.extend(lit_values::entry_points());
+    v.extend(offset::entry_points());
     v
 }

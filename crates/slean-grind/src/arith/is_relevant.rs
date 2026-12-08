@@ -1,11 +1,11 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/IsRelevant.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0).
 
-use crate::expr_match::{app_of, spine};
 use crate::goal_call;
 use crate::monad::{GoalM, bool_of, is_some};
 use slean_leanobj::compiled::{self as obj, Got, M, O};
 use slean_leanobj::obj::ObjRef;
+use slean_sym::expr_match::{app_of, spine};
 
 const MODULE: &str = "Lean.Meta.Tactic.Grind.Arith.IsRelevant";
 

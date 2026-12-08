@@ -12,7 +12,7 @@ pub mod cast_like;
 pub mod check_result;
 pub mod ematch_theorem_ptr;
 mod entry;
-pub mod expr_match;
+
 pub mod monad;
 pub mod order;
 pub mod synth_instance;

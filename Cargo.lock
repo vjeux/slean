@@ -953,6 +953,7 @@ dependencies = [
  "lean-abi",
  "slean-leanobj",
  "slean-rt",
+ "slean-sym",
 ]
 
 [[package]]

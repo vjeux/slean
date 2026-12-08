@@ -8,5 +8,6 @@ repository.workspace = true
 
 [dependencies]
 lean-abi = { path = "../lean-abi" }
+slean-sym = { path = "../slean-sym" }
 slean-leanobj = { path = "../slean-leanobj" }
 slean-rt = { path = "../slean-rt" }
