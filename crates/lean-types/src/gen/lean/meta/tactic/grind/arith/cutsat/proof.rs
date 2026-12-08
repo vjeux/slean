@@ -225,12 +225,12 @@ impl EpochDeclsApi for EpochDecls {
 pub enum MulEqProofView<'a> {
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.MulEqProof.const`
     Const {
-        k: &'a lean_obj::Obj,
+        k: &'a lean_obj::Int,
         h: &'a crate::lean::expr::Expr,
     },
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.MulEqProof.mulVar`
     MulVar {
-        k: &'a lean_obj::Obj,
+        k: &'a lean_obj::Int,
         a: &'a crate::lean::expr::Expr,
         h: &'a crate::lean::expr::Expr,
     },
@@ -255,11 +255,11 @@ impl lean_obj::Kind for kinds::MulEqProof {
             .unwrap_or_else(|| panic!("MulEqProof: not a constructor: {o:?}"));
         match c.tag() {
             0 if c.has_shape(2, 0) => MulEqProofView::Const {
-                k: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
+                k: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)),
                 h: <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(1)),
             },
             1 if c.has_shape(3, 0) => MulEqProofView::MulVar {
-                k: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
+                k: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)),
                 a: <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(1)),
                 h: <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(2)),
             },
@@ -284,15 +284,15 @@ pub type MulEqProof = lean_obj::Lean<kinds::MulEqProof>;
 /// Constructors of [`MulEqProof`].
 pub trait MulEqProofApi: Sized {
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.MulEqProof.const`
-    fn r#const(k: lean_obj::Obj, h: crate::lean::expr::Expr) -> Self;
+    fn r#const(k: lean_obj::Int, h: crate::lean::expr::Expr) -> Self;
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.MulEqProof.mulVar`
-    fn mul_var(k: lean_obj::Obj, a: crate::lean::expr::Expr, h: crate::lean::expr::Expr) -> Self;
+    fn mul_var(k: lean_obj::Int, a: crate::lean::expr::Expr, h: crate::lean::expr::Expr) -> Self;
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.MulEqProof.none`
     fn none() -> Self;
 }
 
 impl MulEqProofApi for MulEqProof {
-    fn r#const(k: lean_obj::Obj, h: crate::lean::expr::Expr) -> Self {
+    fn r#const(k: lean_obj::Int, h: crate::lean::expr::Expr) -> Self {
         lean_obj::Lean::from_obj(
             lean_obj::Obj::new_ctor(
                 0,
@@ -302,7 +302,7 @@ impl MulEqProofApi for MulEqProof {
             .finish(),
         )
     }
-    fn mul_var(k: lean_obj::Obj, a: crate::lean::expr::Expr, h: crate::lean::expr::Expr) -> Self {
+    fn mul_var(k: lean_obj::Int, a: crate::lean::expr::Expr, h: crate::lean::expr::Expr) -> Self {
         lean_obj::Lean::from_obj(
             lean_obj::Obj::new_ctor(
                 1,

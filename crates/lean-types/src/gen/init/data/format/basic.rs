@@ -13,7 +13,7 @@ pub enum FormatView<'a> {
     Text { a0: &'a lean_obj::LString },
     /// `Std.Format.nest`
     Nest {
-        indent: &'a lean_obj::Obj,
+        indent: &'a lean_obj::Int,
         f: &'a crate::init::data::format::basic::Format,
     },
     /// `Std.Format.append`
@@ -57,7 +57,7 @@ impl lean_obj::Kind for kinds::Format {
                 a0: <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0)),
             },
             4 if c.has_shape(2, 0) => FormatView::Nest {
-                indent: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
+                indent: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)),
                 f: <crate::init::data::format::basic::Format as lean_obj::Value>::cast_ref(
                     c.field(1),
                 ),
@@ -115,7 +115,7 @@ pub trait FormatApi: Sized {
     /// `Std.Format.text`
     fn text(a0: lean_obj::LString) -> Self;
     /// `Std.Format.nest`
-    fn nest(indent: lean_obj::Obj, f: crate::init::data::format::basic::Format) -> Self;
+    fn nest(indent: lean_obj::Int, f: crate::init::data::format::basic::Format) -> Self;
     /// `Std.Format.append`
     fn append(
         a0: crate::init::data::format::basic::Format,
@@ -149,7 +149,7 @@ impl FormatApi for Format {
             lean_obj::Obj::new_ctor(3, [lean_obj::Value::into_obj(a0)], 0).finish(),
         )
     }
-    fn nest(indent: lean_obj::Obj, f: crate::init::data::format::basic::Format) -> Self {
+    fn nest(indent: lean_obj::Int, f: crate::init::data::format::basic::Format) -> Self {
         lean_obj::Lean::from_obj(
             lean_obj::Obj::new_ctor(
                 4,
@@ -853,7 +853,7 @@ pub struct WorkItemView<'a> {
     /// `f`
     pub f: &'a crate::init::data::format::basic::Format,
     /// `indent`
-    pub indent: &'a lean_obj::Obj,
+    pub indent: &'a lean_obj::Int,
     /// `activeTags`
     pub active_tags: &'a lean_obj::Nat,
     #[doc(hidden)]
@@ -869,7 +869,7 @@ impl lean_obj::Kind for kinds::WorkItem {
             .unwrap_or_else(|| panic!("WorkItem: not a WorkItem: {o:?}"));
         WorkItemView {
             f: <crate::init::data::format::basic::Format as lean_obj::Value>::cast_ref(c.field(0)),
-            indent: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)),
+            indent: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(1)),
             active_tags: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2)),
             _p: core::marker::PhantomData,
         }
@@ -887,7 +887,7 @@ pub trait WorkItemApi: Sized {
     /// `_private.Init.Data.Format.Basic.0.Std.Format.WorkItem.mk`
     fn mk(
         f: crate::init::data::format::basic::Format,
-        indent: lean_obj::Obj,
+        indent: lean_obj::Int,
         active_tags: lean_obj::Nat,
     ) -> Self;
     /// `f`
@@ -895,9 +895,9 @@ pub trait WorkItemApi: Sized {
     /// `{ self with f := v }`
     fn with_f(self, v: crate::init::data::format::basic::Format) -> Self;
     /// `indent`
-    fn indent(&self) -> &lean_obj::Obj;
+    fn indent(&self) -> &lean_obj::Int;
     /// `{ self with indent := v }`
-    fn with_indent(self, v: lean_obj::Obj) -> Self;
+    fn with_indent(self, v: lean_obj::Int) -> Self;
     /// `activeTags`
     fn active_tags(&self) -> &lean_obj::Nat;
     /// `{ self with activeTags := v }`
@@ -907,7 +907,7 @@ pub trait WorkItemApi: Sized {
 impl WorkItemApi for WorkItem {
     fn mk(
         f: crate::init::data::format::basic::Format,
-        indent: lean_obj::Obj,
+        indent: lean_obj::Int,
         active_tags: lean_obj::Nat,
     ) -> Self {
         lean_obj::Lean::from_obj(
@@ -939,15 +939,15 @@ impl WorkItemApi for WorkItem {
         }
         lean_obj::Lean::from_obj(o)
     }
-    fn indent(&self) -> &lean_obj::Obj {
+    fn indent(&self) -> &lean_obj::Int {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("WorkItem: not a WorkItem: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
+        <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_indent(self, v: lean_obj::Obj) -> Self {
+    fn with_indent(self, v: lean_obj::Int) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");

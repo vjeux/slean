@@ -28,7 +28,7 @@ pub enum ExprView<'a> {
     },
     /// `Lean.Grind.Linarith.Expr.intMul`
     IntMul {
-        k: &'a lean_obj::Obj,
+        k: &'a lean_obj::Int,
         a: &'a crate::init::grind::ordered::linarith::Expr,
     },
     #[doc(hidden)]
@@ -80,7 +80,7 @@ impl lean_obj::Kind for kinds::Expr {
                 ),
             },
             6 if c.has_shape(2, 0) => ExprView::IntMul {
-                k: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
+                k: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)),
                 a: <crate::init::grind::ordered::linarith::Expr as lean_obj::Value>::cast_ref(
                     c.field(1),
                 ),
@@ -128,7 +128,7 @@ pub trait ExprApi: Sized {
     /// `Lean.Grind.Linarith.Expr.natMul`
     fn nat_mul(k: lean_obj::Nat, a: crate::init::grind::ordered::linarith::Expr) -> Self;
     /// `Lean.Grind.Linarith.Expr.intMul`
-    fn int_mul(k: lean_obj::Obj, a: crate::init::grind::ordered::linarith::Expr) -> Self;
+    fn int_mul(k: lean_obj::Int, a: crate::init::grind::ordered::linarith::Expr) -> Self;
 }
 
 impl ExprApi for Expr {
@@ -181,7 +181,7 @@ impl ExprApi for Expr {
             .finish(),
         )
     }
-    fn int_mul(k: lean_obj::Obj, a: crate::init::grind::ordered::linarith::Expr) -> Self {
+    fn int_mul(k: lean_obj::Int, a: crate::init::grind::ordered::linarith::Expr) -> Self {
         lean_obj::Lean::from_obj(
             lean_obj::Obj::new_ctor(
                 6,
@@ -199,7 +199,7 @@ pub enum PolyView<'a> {
     Nil,
     /// `Lean.Grind.Linarith.Poly.add`
     Add {
-        k: &'a lean_obj::Obj,
+        k: &'a lean_obj::Int,
         v: &'a lean_obj::Nat,
         p: &'a crate::init::grind::ordered::linarith::Poly,
     },
@@ -222,7 +222,7 @@ impl lean_obj::Kind for kinds::Poly {
             .unwrap_or_else(|| panic!("Poly: not a constructor: {o:?}"));
         match c.tag() {
             1 if c.has_shape(3, 0) => PolyView::Add {
-                k: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
+                k: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)),
                 v: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1)),
                 p: <crate::init::grind::ordered::linarith::Poly as lean_obj::Value>::cast_ref(
                     c.field(2),
@@ -251,7 +251,7 @@ pub trait PolyApi: Sized {
     fn nil() -> Self;
     /// `Lean.Grind.Linarith.Poly.add`
     fn add(
-        k: lean_obj::Obj,
+        k: lean_obj::Int,
         v: lean_obj::Nat,
         p: crate::init::grind::ordered::linarith::Poly,
     ) -> Self;
@@ -262,7 +262,7 @@ impl PolyApi for Poly {
         lean_obj::Lean::from_obj(lean_obj::Obj::boxed(0))
     }
     fn add(
-        k: lean_obj::Obj,
+        k: lean_obj::Int,
         v: lean_obj::Nat,
         p: crate::init::grind::ordered::linarith::Poly,
     ) -> Self {

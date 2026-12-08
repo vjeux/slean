@@ -4,7 +4,7 @@
 /// The fields of [`Rat`] (`Rat`), borrowed.
 pub struct RatView<'a> {
     /// `num`
-    pub num: &'a lean_obj::Obj,
+    pub num: &'a lean_obj::Int,
     /// `den`
     pub den: &'a lean_obj::Nat,
     #[doc(hidden)]
@@ -19,7 +19,7 @@ impl lean_obj::Kind for kinds::Rat {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("Rat: not a Rat: {o:?}"));
         RatView {
-            num: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
+            num: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)),
             den: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1)),
             _p: core::marker::PhantomData,
         }
@@ -35,11 +35,11 @@ pub type Rat = lean_obj::Lean<kinds::Rat>;
 /// Constructor, fields and updates of [`Rat`].
 pub trait RatApi: Sized {
     /// `Rat.mk'`
-    fn mk(num: lean_obj::Obj, den: lean_obj::Nat) -> Self;
+    fn mk(num: lean_obj::Int, den: lean_obj::Nat) -> Self;
     /// `num`
-    fn num(&self) -> &lean_obj::Obj;
+    fn num(&self) -> &lean_obj::Int;
     /// `{ self with num := v }`
-    fn with_num(self, v: lean_obj::Obj) -> Self;
+    fn with_num(self, v: lean_obj::Int) -> Self;
     /// `den`
     fn den(&self) -> &lean_obj::Nat;
     /// `{ self with den := v }`
@@ -47,7 +47,7 @@ pub trait RatApi: Sized {
 }
 
 impl RatApi for Rat {
-    fn mk(num: lean_obj::Obj, den: lean_obj::Nat) -> Self {
+    fn mk(num: lean_obj::Int, den: lean_obj::Nat) -> Self {
         lean_obj::Lean::from_obj(
             lean_obj::Obj::new_ctor(
                 0,
@@ -60,15 +60,15 @@ impl RatApi for Rat {
             .finish(),
         )
     }
-    fn num(&self) -> &lean_obj::Obj {
+    fn num(&self) -> &lean_obj::Int {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("Rat: not a Rat: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
+        <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_num(self, v: lean_obj::Obj) -> Self {
+    fn with_num(self, v: lean_obj::Int) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");

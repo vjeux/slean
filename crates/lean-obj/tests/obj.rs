@@ -72,3 +72,42 @@ fn arrays_push_and_iterate() {
     assert_eq!(v, ["p", "q"]);
     assert!(a.get(2).is_none());
 }
+
+#[test]
+fn nat_and_int_arithmetic() {
+    use lean_obj::{Int, Nat};
+    let a = Nat::from_u64(u64::MAX);
+    let b = Nat::from_u64(2);
+    let big = a.mul(&b);
+    assert_eq!(big.to_u64(), None);
+    assert_eq!(big.div(&b), a);
+    assert_eq!(a.add(&b).sub(&b), a);
+    assert_eq!(Nat::small(12).gcd(&Nat::small(18)).to_small(), Some(6));
+    assert!(Nat::small(3) < Nat::small(4));
+    let m = Int::from_i64(-7);
+    let d = Int::from_i64(2);
+    assert_eq!(m.ediv(&d).to_i64(), Some(-4));
+    assert_eq!(m.emod(&d).to_i64(), Some(1));
+    assert_eq!(m.div(&d).to_i64(), Some(-3));
+    assert_eq!(m.neg().to_i64(), Some(7));
+    assert_eq!(m.nat_abs().to_small(), Some(7));
+    assert_eq!(m.to_nat().to_small(), Some(0));
+    let huge = Int::of_nat(&big).neg();
+    assert_eq!(huge.to_i64(), None);
+    assert!(huge < m);
+    assert_eq!(Int::from_i64(i64::MIN).to_i64(), Some(i64::MIN));
+    assert_eq!(
+        Int::from_i64(12).gcd(&Int::from_i64(-18)).to_small(),
+        Some(6)
+    );
+}
+
+#[test]
+fn ptr_maps_key_by_identity() {
+    let mut m = lean_obj::PtrMap::new();
+    let a = LString::new("k");
+    let b = LString::new("k");
+    m.insert(a.clone(), 1);
+    assert_eq!(m.get(&a), Some(&1));
+    assert_eq!(m.get(&b), None);
+}

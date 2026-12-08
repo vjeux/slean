@@ -31,9 +31,10 @@ fn sty(ty: &RustTy, g: &[u32]) -> String {
         RustTy::Bool | RustTy::Scalar(_) | RustTy::Char | RustTy::Enum { .. } => {
             format!("crate::Boxed<{}>", fty(ty, g))
         }
-        RustTy::Erased | RustTy::Unit | RustTy::Obj | RustTy::Int | RustTy::Closure { .. } => {
+        RustTy::Erased | RustTy::Unit | RustTy::Obj | RustTy::Closure { .. } => {
             "lean_obj::Obj".into()
         }
+        RustTy::Int => "lean_obj::Int".into(),
         RustTy::Nat => "lean_obj::Nat".into(),
         RustTy::Str => "lean_obj::LString".into(),
         RustTy::Array(t) => format!("lean_obj::LArray<{}>", sty(t, g)),

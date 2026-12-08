@@ -4,9 +4,9 @@
 /// The fields of [`DvdSolution`] (`Lean.Meta.Grind.Arith.Cutsat.DvdSolution`), borrowed.
 pub struct DvdSolutionView<'a> {
     /// `d`
-    pub d: &'a lean_obj::Obj,
+    pub d: &'a lean_obj::Int,
     /// `b`
-    pub b: &'a lean_obj::Obj,
+    pub b: &'a lean_obj::Int,
     #[doc(hidden)]
     pub _p: core::marker::PhantomData<&'a ()>,
 }
@@ -19,8 +19,8 @@ impl lean_obj::Kind for kinds::DvdSolution {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("DvdSolution: not a DvdSolution: {o:?}"));
         DvdSolutionView {
-            d: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
-            b: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)),
+            d: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)),
+            b: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(1)),
             _p: core::marker::PhantomData,
         }
     }
@@ -35,19 +35,19 @@ pub type DvdSolution = lean_obj::Lean<kinds::DvdSolution>;
 /// Constructor, fields and updates of [`DvdSolution`].
 pub trait DvdSolutionApi: Sized {
     /// `Lean.Meta.Grind.Arith.Cutsat.DvdSolution.mk`
-    fn mk(d: lean_obj::Obj, b: lean_obj::Obj) -> Self;
+    fn mk(d: lean_obj::Int, b: lean_obj::Int) -> Self;
     /// `d`
-    fn d(&self) -> &lean_obj::Obj;
+    fn d(&self) -> &lean_obj::Int;
     /// `{ self with d := v }`
-    fn with_d(self, v: lean_obj::Obj) -> Self;
+    fn with_d(self, v: lean_obj::Int) -> Self;
     /// `b`
-    fn b(&self) -> &lean_obj::Obj;
+    fn b(&self) -> &lean_obj::Int;
     /// `{ self with b := v }`
-    fn with_b(self, v: lean_obj::Obj) -> Self;
+    fn with_b(self, v: lean_obj::Int) -> Self;
 }
 
 impl DvdSolutionApi for DvdSolution {
-    fn mk(d: lean_obj::Obj, b: lean_obj::Obj) -> Self {
+    fn mk(d: lean_obj::Int, b: lean_obj::Int) -> Self {
         lean_obj::Lean::from_obj(
             lean_obj::Obj::new_ctor(
                 0,
@@ -57,15 +57,15 @@ impl DvdSolutionApi for DvdSolution {
             .finish(),
         )
     }
-    fn d(&self) -> &lean_obj::Obj {
+    fn d(&self) -> &lean_obj::Int {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("DvdSolution: not a DvdSolution: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
+        <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_d(self, v: lean_obj::Obj) -> Self {
+    fn with_d(self, v: lean_obj::Int) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");
@@ -73,15 +73,15 @@ impl DvdSolutionApi for DvdSolution {
         }
         lean_obj::Lean::from_obj(o)
     }
-    fn b(&self) -> &lean_obj::Obj {
+    fn b(&self) -> &lean_obj::Int {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("DvdSolution: not a DvdSolution: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
+        <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_b(self, v: lean_obj::Obj) -> Self {
+    fn with_b(self, v: lean_obj::Int) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");
@@ -94,7 +94,7 @@ impl DvdSolutionApi for DvdSolution {
 /// The constructors of [`FindIntValResult`] (`Lean.Meta.Grind.Arith.Cutsat.FindIntValResult`), fields borrowed.
 pub enum FindIntValResultView<'a> {
     /// `Lean.Meta.Grind.Arith.Cutsat.FindIntValResult.found`
-    Found { val: &'a lean_obj::Obj },
+    Found { val: &'a lean_obj::Int },
     /// `Lean.Meta.Grind.Arith.Cutsat.FindIntValResult.diseq`
     Diseq {
         c: &'a crate::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstr,
@@ -119,7 +119,7 @@ impl lean_obj::Kind for kinds::FindIntValResult {
             .ctor()
             .unwrap_or_else(|| panic!("FindIntValResult: not a constructor: {o:?}"));
         match c.tag() {
-            0 if c.has_shape(1, 0) => FindIntValResultView::Found { val: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)) },
+            0 if c.has_shape(1, 0) => FindIntValResultView::Found { val: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)) },
             1 if c.has_shape(1, 0) => FindIntValResultView::Diseq { c: <crate::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstr as lean_obj::Value>::cast_ref(c.field(0)) },
             t => panic!("FindIntValResult: constructor {t} with {} fields", c.num_objs()),
         }
@@ -142,7 +142,7 @@ pub type FindIntValResult = lean_obj::Lean<kinds::FindIntValResult>;
 /// Constructors of [`FindIntValResult`].
 pub trait FindIntValResultApi: Sized {
     /// `Lean.Meta.Grind.Arith.Cutsat.FindIntValResult.found`
-    fn found(val: lean_obj::Obj) -> Self;
+    fn found(val: lean_obj::Int) -> Self;
     /// `Lean.Meta.Grind.Arith.Cutsat.FindIntValResult.diseq`
     fn diseq(c: crate::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstr) -> Self;
     /// `Lean.Meta.Grind.Arith.Cutsat.FindIntValResult.dvd`
@@ -150,7 +150,7 @@ pub trait FindIntValResultApi: Sized {
 }
 
 impl FindIntValResultApi for FindIntValResult {
-    fn found(val: lean_obj::Obj) -> Self {
+    fn found(val: lean_obj::Int) -> Self {
         lean_obj::Lean::from_obj(
             lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(val)], 0).finish(),
         )

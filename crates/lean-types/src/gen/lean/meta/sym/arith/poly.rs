@@ -6,11 +6,11 @@ pub struct SPolResultView<'a> {
     /// `spol`
     pub spol: &'a crate::init::grind::ring::comm_solver::Poly,
     /// `k₁`
-    pub k1: &'a lean_obj::Obj,
+    pub k1: &'a lean_obj::Int,
     /// `m₁`
     pub m1: &'a crate::init::grind::ring::comm_solver::Mon,
     /// `k₂`
-    pub k2: &'a lean_obj::Obj,
+    pub k2: &'a lean_obj::Int,
     /// `m₂`
     pub m2: &'a crate::init::grind::ring::comm_solver::Mon,
     #[doc(hidden)]
@@ -28,11 +28,11 @@ impl lean_obj::Kind for kinds::SPolResult {
             spol: <crate::init::grind::ring::comm_solver::Poly as lean_obj::Value>::cast_ref(
                 c.field(0),
             ),
-            k1: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)),
+            k1: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(1)),
             m1: <crate::init::grind::ring::comm_solver::Mon as lean_obj::Value>::cast_ref(
                 c.field(2),
             ),
-            k2: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(3)),
+            k2: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(3)),
             m2: <crate::init::grind::ring::comm_solver::Mon as lean_obj::Value>::cast_ref(
                 c.field(4),
             ),
@@ -52,9 +52,9 @@ pub trait SPolResultApi: Sized {
     /// `Lean.Grind.CommRing.SPolResult.mk`
     fn mk(
         spol: crate::init::grind::ring::comm_solver::Poly,
-        k1: lean_obj::Obj,
+        k1: lean_obj::Int,
         m1: crate::init::grind::ring::comm_solver::Mon,
-        k2: lean_obj::Obj,
+        k2: lean_obj::Int,
         m2: crate::init::grind::ring::comm_solver::Mon,
     ) -> Self;
     /// `spol`
@@ -62,17 +62,17 @@ pub trait SPolResultApi: Sized {
     /// `{ self with spol := v }`
     fn with_spol(self, v: crate::init::grind::ring::comm_solver::Poly) -> Self;
     /// `k₁`
-    fn k1(&self) -> &lean_obj::Obj;
+    fn k1(&self) -> &lean_obj::Int;
     /// `{ self with k₁ := v }`
-    fn with_k1(self, v: lean_obj::Obj) -> Self;
+    fn with_k1(self, v: lean_obj::Int) -> Self;
     /// `m₁`
     fn m1(&self) -> &crate::init::grind::ring::comm_solver::Mon;
     /// `{ self with m₁ := v }`
     fn with_m1(self, v: crate::init::grind::ring::comm_solver::Mon) -> Self;
     /// `k₂`
-    fn k2(&self) -> &lean_obj::Obj;
+    fn k2(&self) -> &lean_obj::Int;
     /// `{ self with k₂ := v }`
-    fn with_k2(self, v: lean_obj::Obj) -> Self;
+    fn with_k2(self, v: lean_obj::Int) -> Self;
     /// `m₂`
     fn m2(&self) -> &crate::init::grind::ring::comm_solver::Mon;
     /// `{ self with m₂ := v }`
@@ -82,9 +82,9 @@ pub trait SPolResultApi: Sized {
 impl SPolResultApi for SPolResult {
     fn mk(
         spol: crate::init::grind::ring::comm_solver::Poly,
-        k1: lean_obj::Obj,
+        k1: lean_obj::Int,
         m1: crate::init::grind::ring::comm_solver::Mon,
-        k2: lean_obj::Obj,
+        k2: lean_obj::Int,
         m2: crate::init::grind::ring::comm_solver::Mon,
     ) -> Self {
         lean_obj::Lean::from_obj(
@@ -118,15 +118,15 @@ impl SPolResultApi for SPolResult {
         }
         lean_obj::Lean::from_obj(o)
     }
-    fn k1(&self) -> &lean_obj::Obj {
+    fn k1(&self) -> &lean_obj::Int {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
             .unwrap_or_else(|| panic!("SPolResult: not a SPolResult: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
+        <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_k1(self, v: lean_obj::Obj) -> Self {
+    fn with_k1(self, v: lean_obj::Int) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");
@@ -150,15 +150,15 @@ impl SPolResultApi for SPolResult {
         }
         lean_obj::Lean::from_obj(o)
     }
-    fn k2(&self) -> &lean_obj::Obj {
+    fn k2(&self) -> &lean_obj::Int {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
             .unwrap_or_else(|| panic!("SPolResult: not a SPolResult: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(3))
+        <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_k2(self, v: lean_obj::Obj) -> Self {
+    fn with_k2(self, v: lean_obj::Int) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");

@@ -430,11 +430,11 @@ pub struct DateBuilderView<'a> {
     /// `G`
     pub g: &'a crate::Option<crate::Boxed<crate::lean_std::time::date::unit::year::Era>>,
     /// `y`
-    pub y: &'a crate::Option<lean_obj::Obj>,
+    pub y: &'a crate::Option<lean_obj::Int>,
     /// `u`
-    pub u: &'a crate::Option<lean_obj::Obj>,
+    pub u: &'a crate::Option<lean_obj::Int>,
     /// `Y`
-    pub y_3: &'a crate::Option<lean_obj::Obj>,
+    pub y_3: &'a crate::Option<lean_obj::Int>,
     /// `D`
     pub d: &'a crate::Option<crate::init::core::Sigma<crate::Boxed<bool>, lean_obj::Obj>>,
     /// `M`
@@ -513,7 +513,7 @@ impl lean_obj::Kind for kinds::DateBuilder {
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(37, 0))
             .unwrap_or_else(|| panic!("DateBuilder: not a DateBuilder: {o:?}"));
-        DateBuilderView { g: <crate::Option<crate::Boxed<crate::lean_std::time::date::unit::year::Era>> as lean_obj::Value>::cast_ref(c.field(0)), y: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(1)), u: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(2)), y_3: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(3)), d: <crate::Option<crate::init::core::Sigma<crate::Boxed<bool>, lean_obj::Obj>> as lean_obj::Value>::cast_ref(c.field(4)), m: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(5)), l: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(6)), d_7: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(7)), q: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(8)), q_9: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(9)), w: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(10)), w_11: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(11)), e: <crate::Option<crate::Boxed<crate::lean_std::time::date::unit::weekday::Weekday>> as lean_obj::Value>::cast_ref(c.field(12)), e_13: <crate::Option<crate::Boxed<crate::lean_std::time::date::unit::weekday::Weekday>> as lean_obj::Value>::cast_ref(c.field(13)), c: <crate::Option<crate::Boxed<crate::lean_std::time::date::unit::weekday::Weekday>> as lean_obj::Value>::cast_ref(c.field(14)), f: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(15)), a: <crate::Option<crate::Boxed<crate::lean_std::time::time::hour_marker::HourMarker>> as lean_obj::Value>::cast_ref(c.field(16)), b: <crate::Option<crate::Boxed<crate::lean_std::time::format::modifier::DayPeriod>> as lean_obj::Value>::cast_ref(c.field(17)), b_18: <crate::Option<crate::Boxed<crate::lean_std::time::format::modifier::ExtendedDayPeriod>> as lean_obj::Value>::cast_ref(c.field(18)), h: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(19)), k: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(20)), k_21: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(21)), h_22: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(22)), m_23: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(23)), s: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(24)), s_25: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(25)), a_26: <crate::Option<crate::lean_std::time::internal::unit_val::UnitVal> as lean_obj::Value>::cast_ref(c.field(26)), n: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(27)), n_28: <crate::Option<crate::lean_std::time::internal::unit_val::UnitVal> as lean_obj::Value>::cast_ref(c.field(28)), v: <crate::Option<lean_obj::LString> as lean_obj::Value>::cast_ref(c.field(29)), z: <crate::Option<lean_obj::LString> as lean_obj::Value>::cast_ref(c.field(30)), zabbrev: <crate::Option<lean_obj::LString> as lean_obj::Value>::cast_ref(c.field(31)), v_32: <crate::Option<lean_obj::LString> as lean_obj::Value>::cast_ref(c.field(32)), o: <crate::Option<crate::lean_std::time::zoned::time_zone::Offset> as lean_obj::Value>::cast_ref(c.field(33)), x: <crate::Option<crate::lean_std::time::zoned::time_zone::Offset> as lean_obj::Value>::cast_ref(c.field(34)), x_35: <crate::Option<crate::lean_std::time::zoned::time_zone::Offset> as lean_obj::Value>::cast_ref(c.field(35)), z_36: <crate::Option<crate::lean_std::time::zoned::time_zone::Offset> as lean_obj::Value>::cast_ref(c.field(36)), _p: core::marker::PhantomData }
+        DateBuilderView { g: <crate::Option<crate::Boxed<crate::lean_std::time::date::unit::year::Era>> as lean_obj::Value>::cast_ref(c.field(0)), y: <crate::Option<lean_obj::Int> as lean_obj::Value>::cast_ref(c.field(1)), u: <crate::Option<lean_obj::Int> as lean_obj::Value>::cast_ref(c.field(2)), y_3: <crate::Option<lean_obj::Int> as lean_obj::Value>::cast_ref(c.field(3)), d: <crate::Option<crate::init::core::Sigma<crate::Boxed<bool>, lean_obj::Obj>> as lean_obj::Value>::cast_ref(c.field(4)), m: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(5)), l: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(6)), d_7: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(7)), q: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(8)), q_9: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(9)), w: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(10)), w_11: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(11)), e: <crate::Option<crate::Boxed<crate::lean_std::time::date::unit::weekday::Weekday>> as lean_obj::Value>::cast_ref(c.field(12)), e_13: <crate::Option<crate::Boxed<crate::lean_std::time::date::unit::weekday::Weekday>> as lean_obj::Value>::cast_ref(c.field(13)), c: <crate::Option<crate::Boxed<crate::lean_std::time::date::unit::weekday::Weekday>> as lean_obj::Value>::cast_ref(c.field(14)), f: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(15)), a: <crate::Option<crate::Boxed<crate::lean_std::time::time::hour_marker::HourMarker>> as lean_obj::Value>::cast_ref(c.field(16)), b: <crate::Option<crate::Boxed<crate::lean_std::time::format::modifier::DayPeriod>> as lean_obj::Value>::cast_ref(c.field(17)), b_18: <crate::Option<crate::Boxed<crate::lean_std::time::format::modifier::ExtendedDayPeriod>> as lean_obj::Value>::cast_ref(c.field(18)), h: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(19)), k: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(20)), k_21: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(21)), h_22: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(22)), m_23: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(23)), s: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(24)), s_25: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(25)), a_26: <crate::Option<crate::lean_std::time::internal::unit_val::UnitVal> as lean_obj::Value>::cast_ref(c.field(26)), n: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(27)), n_28: <crate::Option<crate::lean_std::time::internal::unit_val::UnitVal> as lean_obj::Value>::cast_ref(c.field(28)), v: <crate::Option<lean_obj::LString> as lean_obj::Value>::cast_ref(c.field(29)), z: <crate::Option<lean_obj::LString> as lean_obj::Value>::cast_ref(c.field(30)), zabbrev: <crate::Option<lean_obj::LString> as lean_obj::Value>::cast_ref(c.field(31)), v_32: <crate::Option<lean_obj::LString> as lean_obj::Value>::cast_ref(c.field(32)), o: <crate::Option<crate::lean_std::time::zoned::time_zone::Offset> as lean_obj::Value>::cast_ref(c.field(33)), x: <crate::Option<crate::lean_std::time::zoned::time_zone::Offset> as lean_obj::Value>::cast_ref(c.field(34)), x_35: <crate::Option<crate::lean_std::time::zoned::time_zone::Offset> as lean_obj::Value>::cast_ref(c.field(35)), z_36: <crate::Option<crate::lean_std::time::zoned::time_zone::Offset> as lean_obj::Value>::cast_ref(c.field(36)), _p: core::marker::PhantomData }
     }
     fn matches(o: &lean_obj::Obj) -> bool {
         o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(37, 0))
@@ -528,9 +528,9 @@ pub trait DateBuilderApi: Sized {
     /// `_private.Std.Time.Format.Basic.0.Std.Time.GenericFormat.DateBuilder.mk`
     fn mk(
         g: crate::Option<crate::Boxed<crate::lean_std::time::date::unit::year::Era>>,
-        y: crate::Option<lean_obj::Obj>,
-        u: crate::Option<lean_obj::Obj>,
-        y_3: crate::Option<lean_obj::Obj>,
+        y: crate::Option<lean_obj::Int>,
+        u: crate::Option<lean_obj::Int>,
+        y_3: crate::Option<lean_obj::Int>,
         d: crate::Option<crate::init::core::Sigma<crate::Boxed<bool>, lean_obj::Obj>>,
         m: crate::Option<lean_obj::Obj>,
         l: crate::Option<lean_obj::Obj>,
@@ -575,17 +575,17 @@ pub trait DateBuilderApi: Sized {
         v: crate::Option<crate::Boxed<crate::lean_std::time::date::unit::year::Era>>,
     ) -> Self;
     /// `y`
-    fn y(&self) -> &crate::Option<lean_obj::Obj>;
+    fn y(&self) -> &crate::Option<lean_obj::Int>;
     /// `{ self with y := v }`
-    fn with_y(self, v: crate::Option<lean_obj::Obj>) -> Self;
+    fn with_y(self, v: crate::Option<lean_obj::Int>) -> Self;
     /// `u`
-    fn u(&self) -> &crate::Option<lean_obj::Obj>;
+    fn u(&self) -> &crate::Option<lean_obj::Int>;
     /// `{ self with u := v }`
-    fn with_u(self, v: crate::Option<lean_obj::Obj>) -> Self;
+    fn with_u(self, v: crate::Option<lean_obj::Int>) -> Self;
     /// `Y`
-    fn y_3(&self) -> &crate::Option<lean_obj::Obj>;
+    fn y_3(&self) -> &crate::Option<lean_obj::Int>;
     /// `{ self with Y := v }`
-    fn with_y_3(self, v: crate::Option<lean_obj::Obj>) -> Self;
+    fn with_y_3(self, v: crate::Option<lean_obj::Int>) -> Self;
     /// `D`
     fn d(&self) -> &crate::Option<crate::init::core::Sigma<crate::Boxed<bool>, lean_obj::Obj>>;
     /// `{ self with D := v }`
@@ -761,9 +761,9 @@ pub trait DateBuilderApi: Sized {
 impl DateBuilderApi for DateBuilder {
     fn mk(
         g: crate::Option<crate::Boxed<crate::lean_std::time::date::unit::year::Era>>,
-        y: crate::Option<lean_obj::Obj>,
-        u: crate::Option<lean_obj::Obj>,
-        y_3: crate::Option<lean_obj::Obj>,
+        y: crate::Option<lean_obj::Int>,
+        u: crate::Option<lean_obj::Int>,
+        y_3: crate::Option<lean_obj::Int>,
         d: crate::Option<crate::init::core::Sigma<crate::Boxed<bool>, lean_obj::Obj>>,
         m: crate::Option<lean_obj::Obj>,
         l: crate::Option<lean_obj::Obj>,
@@ -866,15 +866,15 @@ impl DateBuilderApi for DateBuilder {
         }
         lean_obj::Lean::from_obj(o)
     }
-    fn y(&self) -> &crate::Option<lean_obj::Obj> {
+    fn y(&self) -> &crate::Option<lean_obj::Int> {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(37, 0))
             .unwrap_or_else(|| panic!("DateBuilder: not a DateBuilder: {:?}", self.obj()));
-        <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(1))
+        <crate::Option<lean_obj::Int> as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_y(self, v: crate::Option<lean_obj::Obj>) -> Self {
+    fn with_y(self, v: crate::Option<lean_obj::Int>) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");
@@ -882,15 +882,15 @@ impl DateBuilderApi for DateBuilder {
         }
         lean_obj::Lean::from_obj(o)
     }
-    fn u(&self) -> &crate::Option<lean_obj::Obj> {
+    fn u(&self) -> &crate::Option<lean_obj::Int> {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(37, 0))
             .unwrap_or_else(|| panic!("DateBuilder: not a DateBuilder: {:?}", self.obj()));
-        <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(2))
+        <crate::Option<lean_obj::Int> as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_u(self, v: crate::Option<lean_obj::Obj>) -> Self {
+    fn with_u(self, v: crate::Option<lean_obj::Int>) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");
@@ -898,15 +898,15 @@ impl DateBuilderApi for DateBuilder {
         }
         lean_obj::Lean::from_obj(o)
     }
-    fn y_3(&self) -> &crate::Option<lean_obj::Obj> {
+    fn y_3(&self) -> &crate::Option<lean_obj::Int> {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(37, 0))
             .unwrap_or_else(|| panic!("DateBuilder: not a DateBuilder: {:?}", self.obj()));
-        <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(3))
+        <crate::Option<lean_obj::Int> as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_y_3(self, v: crate::Option<lean_obj::Obj>) -> Self {
+    fn with_y_3(self, v: crate::Option<lean_obj::Int>) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");

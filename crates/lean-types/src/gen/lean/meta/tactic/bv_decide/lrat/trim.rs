@@ -100,7 +100,7 @@ pub struct StateView<'a> {
     pub proof: &'a crate::lean_std::data::hash_map::basic::HashMap<
         lean_obj::Nat,
         crate::lean_std::tactic::bv_decide::lrat::actions::Action<
-            lean_obj::LArray<lean_obj::Obj>,
+            lean_obj::LArray<lean_obj::Int>,
             lean_obj::Nat,
         >,
     >,
@@ -109,7 +109,7 @@ pub struct StateView<'a> {
     /// `mapped`
     pub mapped: &'a lean_obj::LArray<lean_obj::Nat>,
     /// `lastUse`
-    pub last_use: &'a lean_obj::LArray<lean_obj::Obj>,
+    pub last_use: &'a lean_obj::LArray<lean_obj::Int>,
     #[doc(hidden)]
     pub _p: core::marker::PhantomData<&'a ()>,
 }
@@ -125,13 +125,13 @@ impl lean_obj::Kind for kinds::State {
             proof: <crate::lean_std::data::hash_map::basic::HashMap<
                 lean_obj::Nat,
                 crate::lean_std::tactic::bv_decide::lrat::actions::Action<
-                    lean_obj::LArray<lean_obj::Obj>,
+                    lean_obj::LArray<lean_obj::Int>,
                     lean_obj::Nat,
                 >,
             > as lean_obj::Value>::cast_ref(c.field(0)),
             used: <crate::ByteArray as lean_obj::Value>::cast_ref(c.field(1)),
             mapped: <lean_obj::LArray<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(2)),
-            last_use: <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(3)),
+            last_use: <lean_obj::LArray<lean_obj::Int> as lean_obj::Value>::cast_ref(c.field(3)),
             _p: core::marker::PhantomData,
         }
     }
@@ -150,13 +150,13 @@ pub trait StateApi: Sized {
         proof: crate::lean_std::data::hash_map::basic::HashMap<
             lean_obj::Nat,
             crate::lean_std::tactic::bv_decide::lrat::actions::Action<
-                lean_obj::LArray<lean_obj::Obj>,
+                lean_obj::LArray<lean_obj::Int>,
                 lean_obj::Nat,
             >,
         >,
         used: crate::ByteArray,
         mapped: lean_obj::LArray<lean_obj::Nat>,
-        last_use: lean_obj::LArray<lean_obj::Obj>,
+        last_use: lean_obj::LArray<lean_obj::Int>,
     ) -> Self;
     /// `proof`
     fn proof(
@@ -164,7 +164,7 @@ pub trait StateApi: Sized {
     ) -> &crate::lean_std::data::hash_map::basic::HashMap<
         lean_obj::Nat,
         crate::lean_std::tactic::bv_decide::lrat::actions::Action<
-            lean_obj::LArray<lean_obj::Obj>,
+            lean_obj::LArray<lean_obj::Int>,
             lean_obj::Nat,
         >,
     >;
@@ -174,7 +174,7 @@ pub trait StateApi: Sized {
         v: crate::lean_std::data::hash_map::basic::HashMap<
             lean_obj::Nat,
             crate::lean_std::tactic::bv_decide::lrat::actions::Action<
-                lean_obj::LArray<lean_obj::Obj>,
+                lean_obj::LArray<lean_obj::Int>,
                 lean_obj::Nat,
             >,
         >,
@@ -188,9 +188,9 @@ pub trait StateApi: Sized {
     /// `{ self with mapped := v }`
     fn with_mapped(self, v: lean_obj::LArray<lean_obj::Nat>) -> Self;
     /// `lastUse`
-    fn last_use(&self) -> &lean_obj::LArray<lean_obj::Obj>;
+    fn last_use(&self) -> &lean_obj::LArray<lean_obj::Int>;
     /// `{ self with lastUse := v }`
-    fn with_last_use(self, v: lean_obj::LArray<lean_obj::Obj>) -> Self;
+    fn with_last_use(self, v: lean_obj::LArray<lean_obj::Int>) -> Self;
 }
 
 impl StateApi for State {
@@ -198,13 +198,13 @@ impl StateApi for State {
         proof: crate::lean_std::data::hash_map::basic::HashMap<
             lean_obj::Nat,
             crate::lean_std::tactic::bv_decide::lrat::actions::Action<
-                lean_obj::LArray<lean_obj::Obj>,
+                lean_obj::LArray<lean_obj::Int>,
                 lean_obj::Nat,
             >,
         >,
         used: crate::ByteArray,
         mapped: lean_obj::LArray<lean_obj::Nat>,
-        last_use: lean_obj::LArray<lean_obj::Obj>,
+        last_use: lean_obj::LArray<lean_obj::Int>,
     ) -> Self {
         lean_obj::Lean::from_obj(
             lean_obj::Obj::new_ctor(
@@ -225,7 +225,7 @@ impl StateApi for State {
     ) -> &crate::lean_std::data::hash_map::basic::HashMap<
         lean_obj::Nat,
         crate::lean_std::tactic::bv_decide::lrat::actions::Action<
-            lean_obj::LArray<lean_obj::Obj>,
+            lean_obj::LArray<lean_obj::Int>,
             lean_obj::Nat,
         >,
     > {
@@ -237,7 +237,7 @@ impl StateApi for State {
         <crate::lean_std::data::hash_map::basic::HashMap<
             lean_obj::Nat,
             crate::lean_std::tactic::bv_decide::lrat::actions::Action<
-                lean_obj::LArray<lean_obj::Obj>,
+                lean_obj::LArray<lean_obj::Int>,
                 lean_obj::Nat,
             >,
         > as lean_obj::Value>::cast_ref(c.field(0))
@@ -247,7 +247,7 @@ impl StateApi for State {
         v: crate::lean_std::data::hash_map::basic::HashMap<
             lean_obj::Nat,
             crate::lean_std::tactic::bv_decide::lrat::actions::Action<
-                lean_obj::LArray<lean_obj::Obj>,
+                lean_obj::LArray<lean_obj::Int>,
                 lean_obj::Nat,
             >,
         >,
@@ -291,15 +291,15 @@ impl StateApi for State {
         }
         lean_obj::Lean::from_obj(o)
     }
-    fn last_use(&self) -> &lean_obj::LArray<lean_obj::Obj> {
+    fn last_use(&self) -> &lean_obj::LArray<lean_obj::Int> {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(3))
+        <lean_obj::LArray<lean_obj::Int> as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_last_use(self, v: lean_obj::LArray<lean_obj::Obj>) -> Self {
+    fn with_last_use(self, v: lean_obj::LArray<lean_obj::Int>) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");

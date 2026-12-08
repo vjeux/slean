@@ -228,9 +228,9 @@ impl HeaderApi for Header {
 /// The fields of [`LeapSecond`] (`Std.Time.TimeZone.TZif.LeapSecond`), borrowed.
 pub struct LeapSecondView<'a> {
     /// `transitionTime`
-    pub transition_time: &'a lean_obj::Obj,
+    pub transition_time: &'a lean_obj::Int,
     /// `correction`
-    pub correction: &'a lean_obj::Obj,
+    pub correction: &'a lean_obj::Int,
     #[doc(hidden)]
     pub _p: core::marker::PhantomData<&'a ()>,
 }
@@ -243,8 +243,8 @@ impl lean_obj::Kind for kinds::LeapSecond {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("LeapSecond: not a LeapSecond: {o:?}"));
         LeapSecondView {
-            transition_time: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
-            correction: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)),
+            transition_time: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)),
+            correction: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(1)),
             _p: core::marker::PhantomData,
         }
     }
@@ -259,19 +259,19 @@ pub type LeapSecond = lean_obj::Lean<kinds::LeapSecond>;
 /// Constructor, fields and updates of [`LeapSecond`].
 pub trait LeapSecondApi: Sized {
     /// `Std.Time.TimeZone.TZif.LeapSecond.mk`
-    fn mk(transition_time: lean_obj::Obj, correction: lean_obj::Obj) -> Self;
+    fn mk(transition_time: lean_obj::Int, correction: lean_obj::Int) -> Self;
     /// `transitionTime`
-    fn transition_time(&self) -> &lean_obj::Obj;
+    fn transition_time(&self) -> &lean_obj::Int;
     /// `{ self with transitionTime := v }`
-    fn with_transition_time(self, v: lean_obj::Obj) -> Self;
+    fn with_transition_time(self, v: lean_obj::Int) -> Self;
     /// `correction`
-    fn correction(&self) -> &lean_obj::Obj;
+    fn correction(&self) -> &lean_obj::Int;
     /// `{ self with correction := v }`
-    fn with_correction(self, v: lean_obj::Obj) -> Self;
+    fn with_correction(self, v: lean_obj::Int) -> Self;
 }
 
 impl LeapSecondApi for LeapSecond {
-    fn mk(transition_time: lean_obj::Obj, correction: lean_obj::Obj) -> Self {
+    fn mk(transition_time: lean_obj::Int, correction: lean_obj::Int) -> Self {
         lean_obj::Lean::from_obj(
             lean_obj::Obj::new_ctor(
                 0,
@@ -284,15 +284,15 @@ impl LeapSecondApi for LeapSecond {
             .finish(),
         )
     }
-    fn transition_time(&self) -> &lean_obj::Obj {
+    fn transition_time(&self) -> &lean_obj::Int {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("LeapSecond: not a LeapSecond: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
+        <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_transition_time(self, v: lean_obj::Obj) -> Self {
+    fn with_transition_time(self, v: lean_obj::Int) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");
@@ -300,15 +300,15 @@ impl LeapSecondApi for LeapSecond {
         }
         lean_obj::Lean::from_obj(o)
     }
-    fn correction(&self) -> &lean_obj::Obj {
+    fn correction(&self) -> &lean_obj::Int {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("LeapSecond: not a LeapSecond: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
+        <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_correction(self, v: lean_obj::Obj) -> Self {
+    fn with_correction(self, v: lean_obj::Int) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");
@@ -321,7 +321,7 @@ impl LeapSecondApi for LeapSecond {
 /// The fields of [`LocalTimeType`] (`Std.Time.TimeZone.TZif.LocalTimeType`), borrowed.
 pub struct LocalTimeTypeView<'a> {
     /// `gmtOffset`
-    pub gmt_offset: &'a lean_obj::Obj,
+    pub gmt_offset: &'a lean_obj::Int,
     /// `isDst`
     pub is_dst: bool,
     /// `abbreviationIndex`
@@ -338,7 +338,7 @@ impl lean_obj::Kind for kinds::LocalTimeType {
             .filter(|c| c.tag() == 0 && c.has_shape(1, 2))
             .unwrap_or_else(|| panic!("LocalTimeType: not a LocalTimeType: {o:?}"));
         LocalTimeTypeView {
-            gmt_offset: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
+            gmt_offset: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)),
             is_dst: c.u8(0) != 0,
             abbreviation_index: c.u8(1),
             _p: core::marker::PhantomData,
@@ -355,11 +355,11 @@ pub type LocalTimeType = lean_obj::Lean<kinds::LocalTimeType>;
 /// Constructor, fields and updates of [`LocalTimeType`].
 pub trait LocalTimeTypeApi: Sized {
     /// `Std.Time.TimeZone.TZif.LocalTimeType.mk`
-    fn mk(gmt_offset: lean_obj::Obj, is_dst: bool, abbreviation_index: u8) -> Self;
+    fn mk(gmt_offset: lean_obj::Int, is_dst: bool, abbreviation_index: u8) -> Self;
     /// `gmtOffset`
-    fn gmt_offset(&self) -> &lean_obj::Obj;
+    fn gmt_offset(&self) -> &lean_obj::Int;
     /// `{ self with gmtOffset := v }`
-    fn with_gmt_offset(self, v: lean_obj::Obj) -> Self;
+    fn with_gmt_offset(self, v: lean_obj::Int) -> Self;
     /// `isDst`
     fn is_dst(&self) -> bool;
     /// `{ self with isDst := v }`
@@ -371,7 +371,7 @@ pub trait LocalTimeTypeApi: Sized {
 }
 
 impl LocalTimeTypeApi for LocalTimeType {
-    fn mk(gmt_offset: lean_obj::Obj, is_dst: bool, abbreviation_index: u8) -> Self {
+    fn mk(gmt_offset: lean_obj::Int, is_dst: bool, abbreviation_index: u8) -> Self {
         lean_obj::Lean::from_obj(
             lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(gmt_offset)], 2)
                 .u8(0, is_dst as u8)
@@ -379,15 +379,15 @@ impl LocalTimeTypeApi for LocalTimeType {
                 .finish(),
         )
     }
-    fn gmt_offset(&self) -> &lean_obj::Obj {
+    fn gmt_offset(&self) -> &lean_obj::Int {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(1, 2))
             .unwrap_or_else(|| panic!("LocalTimeType: not a LocalTimeType: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
+        <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_gmt_offset(self, v: lean_obj::Obj) -> Self {
+    fn with_gmt_offset(self, v: lean_obj::Int) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");
@@ -534,7 +534,7 @@ pub struct TZifV1View<'a> {
     /// `header`
     pub header: &'a crate::lean_std::time::zoned::database::tz_if::Header,
     /// `transitionTimes`
-    pub transition_times: &'a lean_obj::LArray<lean_obj::Obj>,
+    pub transition_times: &'a lean_obj::LArray<lean_obj::Int>,
     /// `transitionIndices`
     pub transition_indices: &'a lean_obj::LArray<crate::Boxed<u8>>,
     /// `localTimeTypes`
@@ -565,7 +565,7 @@ impl lean_obj::Kind for kinds::TZifV1 {
                 <crate::lean_std::time::zoned::database::tz_if::Header as lean_obj::Value>::cast_ref(
                     c.field(0),
                 ),
-            transition_times: <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+            transition_times: <lean_obj::LArray<lean_obj::Int> as lean_obj::Value>::cast_ref(
                 c.field(1),
             ),
             transition_indices: <lean_obj::LArray<crate::Boxed<u8>> as lean_obj::Value>::cast_ref(
@@ -600,7 +600,7 @@ pub trait TZifV1Api: Sized {
     /// `Std.Time.TimeZone.TZif.TZifV1.mk`
     fn mk(
         header: crate::lean_std::time::zoned::database::tz_if::Header,
-        transition_times: lean_obj::LArray<lean_obj::Obj>,
+        transition_times: lean_obj::LArray<lean_obj::Int>,
         transition_indices: lean_obj::LArray<crate::Boxed<u8>>,
         local_time_types: lean_obj::LArray<
             crate::lean_std::time::zoned::database::tz_if::LocalTimeType,
@@ -615,9 +615,9 @@ pub trait TZifV1Api: Sized {
     /// `{ self with header := v }`
     fn with_header(self, v: crate::lean_std::time::zoned::database::tz_if::Header) -> Self;
     /// `transitionTimes`
-    fn transition_times(&self) -> &lean_obj::LArray<lean_obj::Obj>;
+    fn transition_times(&self) -> &lean_obj::LArray<lean_obj::Int>;
     /// `{ self with transitionTimes := v }`
-    fn with_transition_times(self, v: lean_obj::LArray<lean_obj::Obj>) -> Self;
+    fn with_transition_times(self, v: lean_obj::LArray<lean_obj::Int>) -> Self;
     /// `transitionIndices`
     fn transition_indices(&self) -> &lean_obj::LArray<crate::Boxed<u8>>;
     /// `{ self with transitionIndices := v }`
@@ -657,7 +657,7 @@ pub trait TZifV1Api: Sized {
 impl TZifV1Api for TZifV1 {
     fn mk(
         header: crate::lean_std::time::zoned::database::tz_if::Header,
-        transition_times: lean_obj::LArray<lean_obj::Obj>,
+        transition_times: lean_obj::LArray<lean_obj::Int>,
         transition_indices: lean_obj::LArray<crate::Boxed<u8>>,
         local_time_types: lean_obj::LArray<
             crate::lean_std::time::zoned::database::tz_if::LocalTimeType,
@@ -703,15 +703,15 @@ impl TZifV1Api for TZifV1 {
         }
         lean_obj::Lean::from_obj(o)
     }
-    fn transition_times(&self) -> &lean_obj::LArray<lean_obj::Obj> {
+    fn transition_times(&self) -> &lean_obj::LArray<lean_obj::Int> {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(8, 0))
             .unwrap_or_else(|| panic!("TZifV1: not a TZifV1: {:?}", self.obj()));
-        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(1))
+        <lean_obj::LArray<lean_obj::Int> as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_transition_times(self, v: lean_obj::LArray<lean_obj::Obj>) -> Self {
+    fn with_transition_times(self, v: lean_obj::LArray<lean_obj::Int>) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");

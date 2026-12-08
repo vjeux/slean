@@ -70,7 +70,7 @@ pub struct RingView<'a, T0> {
     /// `intCast`
     pub int_cast: &'a crate::init::data::int::basic::IntCast<T0>,
     /// `zsmul`
-    pub zsmul: &'a crate::init::prelude::SMul<lean_obj::Obj, T0>,
+    pub zsmul: &'a crate::init::prelude::SMul<lean_obj::Int, T0>,
     #[doc(hidden)]
     pub _p: core::marker::PhantomData<&'a (T0,)>,
 }
@@ -92,7 +92,7 @@ impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Ring<T0> {
             int_cast: <crate::init::data::int::basic::IntCast<T0> as lean_obj::Value>::cast_ref(
                 c.field(3),
             ),
-            zsmul: <crate::init::prelude::SMul<lean_obj::Obj, T0> as lean_obj::Value>::cast_ref(
+            zsmul: <crate::init::prelude::SMul<lean_obj::Int, T0> as lean_obj::Value>::cast_ref(
                 c.field(4),
             ),
             _p: core::marker::PhantomData,
@@ -114,7 +114,7 @@ pub trait RingApi<T0>: Sized {
         to_neg: crate::init::prelude::Neg<T0>,
         to_sub: crate::init::prelude::Sub<T0>,
         int_cast: crate::init::data::int::basic::IntCast<T0>,
-        zsmul: crate::init::prelude::SMul<lean_obj::Obj, T0>,
+        zsmul: crate::init::prelude::SMul<lean_obj::Int, T0>,
     ) -> Self;
     /// `toSemiring`
     fn to_semiring(&self) -> &crate::init::grind::ring::basic::Semiring<T0>;
@@ -133,9 +133,9 @@ pub trait RingApi<T0>: Sized {
     /// `{ self with intCast := v }`
     fn with_int_cast(self, v: crate::init::data::int::basic::IntCast<T0>) -> Self;
     /// `zsmul`
-    fn zsmul(&self) -> &crate::init::prelude::SMul<lean_obj::Obj, T0>;
+    fn zsmul(&self) -> &crate::init::prelude::SMul<lean_obj::Int, T0>;
     /// `{ self with zsmul := v }`
-    fn with_zsmul(self, v: crate::init::prelude::SMul<lean_obj::Obj, T0>) -> Self;
+    fn with_zsmul(self, v: crate::init::prelude::SMul<lean_obj::Int, T0>) -> Self;
 }
 
 impl<T0: lean_obj::Value> RingApi<T0> for Ring<T0> {
@@ -144,7 +144,7 @@ impl<T0: lean_obj::Value> RingApi<T0> for Ring<T0> {
         to_neg: crate::init::prelude::Neg<T0>,
         to_sub: crate::init::prelude::Sub<T0>,
         int_cast: crate::init::data::int::basic::IntCast<T0>,
-        zsmul: crate::init::prelude::SMul<lean_obj::Obj, T0>,
+        zsmul: crate::init::prelude::SMul<lean_obj::Int, T0>,
     ) -> Self {
         lean_obj::Lean::from_obj(
             lean_obj::Obj::new_ctor(
@@ -225,15 +225,15 @@ impl<T0: lean_obj::Value> RingApi<T0> for Ring<T0> {
         }
         lean_obj::Lean::from_obj(o)
     }
-    fn zsmul(&self) -> &crate::init::prelude::SMul<lean_obj::Obj, T0> {
+    fn zsmul(&self) -> &crate::init::prelude::SMul<lean_obj::Int, T0> {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
             .unwrap_or_else(|| panic!("Ring: not a Ring: {:?}", self.obj()));
-        <crate::init::prelude::SMul<lean_obj::Obj, T0> as lean_obj::Value>::cast_ref(c.field(4))
+        <crate::init::prelude::SMul<lean_obj::Int, T0> as lean_obj::Value>::cast_ref(c.field(4))
     }
-    fn with_zsmul(self, v: crate::init::prelude::SMul<lean_obj::Obj, T0>) -> Self {
+    fn with_zsmul(self, v: crate::init::prelude::SMul<lean_obj::Int, T0>) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");

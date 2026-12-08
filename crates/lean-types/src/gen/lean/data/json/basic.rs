@@ -207,7 +207,7 @@ impl StructuredApi for Structured {
 /// The fields of [`JsonNumber`] (`Lean.JsonNumber`), borrowed.
 pub struct JsonNumberView<'a> {
     /// `mantissa`
-    pub mantissa: &'a lean_obj::Obj,
+    pub mantissa: &'a lean_obj::Int,
     /// `exponent`
     pub exponent: &'a lean_obj::Nat,
     #[doc(hidden)]
@@ -222,7 +222,7 @@ impl lean_obj::Kind for kinds::JsonNumber {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("JsonNumber: not a JsonNumber: {o:?}"));
         JsonNumberView {
-            mantissa: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
+            mantissa: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)),
             exponent: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1)),
             _p: core::marker::PhantomData,
         }
@@ -238,11 +238,11 @@ pub type JsonNumber = lean_obj::Lean<kinds::JsonNumber>;
 /// Constructor, fields and updates of [`JsonNumber`].
 pub trait JsonNumberApi: Sized {
     /// `Lean.JsonNumber.mk`
-    fn mk(mantissa: lean_obj::Obj, exponent: lean_obj::Nat) -> Self;
+    fn mk(mantissa: lean_obj::Int, exponent: lean_obj::Nat) -> Self;
     /// `mantissa`
-    fn mantissa(&self) -> &lean_obj::Obj;
+    fn mantissa(&self) -> &lean_obj::Int;
     /// `{ self with mantissa := v }`
-    fn with_mantissa(self, v: lean_obj::Obj) -> Self;
+    fn with_mantissa(self, v: lean_obj::Int) -> Self;
     /// `exponent`
     fn exponent(&self) -> &lean_obj::Nat;
     /// `{ self with exponent := v }`
@@ -250,7 +250,7 @@ pub trait JsonNumberApi: Sized {
 }
 
 impl JsonNumberApi for JsonNumber {
-    fn mk(mantissa: lean_obj::Obj, exponent: lean_obj::Nat) -> Self {
+    fn mk(mantissa: lean_obj::Int, exponent: lean_obj::Nat) -> Self {
         lean_obj::Lean::from_obj(
             lean_obj::Obj::new_ctor(
                 0,
@@ -263,15 +263,15 @@ impl JsonNumberApi for JsonNumber {
             .finish(),
         )
     }
-    fn mantissa(&self) -> &lean_obj::Obj {
+    fn mantissa(&self) -> &lean_obj::Int {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("JsonNumber: not a JsonNumber: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
+        <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_mantissa(self, v: lean_obj::Obj) -> Self {
+    fn with_mantissa(self, v: lean_obj::Int) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");

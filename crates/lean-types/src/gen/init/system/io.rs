@@ -763,7 +763,7 @@ impl BufferApi for Buffer {
 /// The fields of [`SystemTime`] (`IO.FS.SystemTime`), borrowed.
 pub struct SystemTimeView<'a> {
     /// `sec`
-    pub sec: &'a lean_obj::Obj,
+    pub sec: &'a lean_obj::Int,
     /// `nsec`
     pub nsec: u32,
     #[doc(hidden)]
@@ -778,7 +778,7 @@ impl lean_obj::Kind for kinds::SystemTime {
             .filter(|c| c.tag() == 0 && c.has_shape(1, 4))
             .unwrap_or_else(|| panic!("SystemTime: not a SystemTime: {o:?}"));
         SystemTimeView {
-            sec: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
+            sec: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)),
             nsec: c.u32(0),
             _p: core::marker::PhantomData,
         }
@@ -794,11 +794,11 @@ pub type SystemTime = lean_obj::Lean<kinds::SystemTime>;
 /// Constructor, fields and updates of [`SystemTime`].
 pub trait SystemTimeApi: Sized {
     /// `IO.FS.SystemTime.mk`
-    fn mk(sec: lean_obj::Obj, nsec: u32) -> Self;
+    fn mk(sec: lean_obj::Int, nsec: u32) -> Self;
     /// `sec`
-    fn sec(&self) -> &lean_obj::Obj;
+    fn sec(&self) -> &lean_obj::Int;
     /// `{ self with sec := v }`
-    fn with_sec(self, v: lean_obj::Obj) -> Self;
+    fn with_sec(self, v: lean_obj::Int) -> Self;
     /// `nsec`
     fn nsec(&self) -> u32;
     /// `{ self with nsec := v }`
@@ -806,22 +806,22 @@ pub trait SystemTimeApi: Sized {
 }
 
 impl SystemTimeApi for SystemTime {
-    fn mk(sec: lean_obj::Obj, nsec: u32) -> Self {
+    fn mk(sec: lean_obj::Int, nsec: u32) -> Self {
         lean_obj::Lean::from_obj(
             lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(sec)], 4)
                 .u32(0, nsec)
                 .finish(),
         )
     }
-    fn sec(&self) -> &lean_obj::Obj {
+    fn sec(&self) -> &lean_obj::Int {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(1, 4))
             .unwrap_or_else(|| panic!("SystemTime: not a SystemTime: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
+        <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_sec(self, v: lean_obj::Obj) -> Self {
+    fn with_sec(self, v: lean_obj::Int) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");

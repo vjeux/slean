@@ -4,7 +4,7 @@
 /// The fields of [`Fact`] (`Lean.Elab.Tactic.Omega.Fact`), borrowed.
 pub struct FactView<'a> {
     /// `coeffs`
-    pub coeffs: &'a crate::List<lean_obj::Obj>,
+    pub coeffs: &'a crate::List<lean_obj::Int>,
     /// `constraint`
     pub constraint: &'a crate::init::omega::constraint::Constraint,
     /// `justification`
@@ -21,7 +21,7 @@ impl lean_obj::Kind for kinds::Fact {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("Fact: not a Fact: {o:?}"));
         FactView {
-            coeffs: <crate::List<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(0)),
+            coeffs: <crate::List<lean_obj::Int> as lean_obj::Value>::cast_ref(c.field(0)),
             constraint: <crate::init::omega::constraint::Constraint as lean_obj::Value>::cast_ref(
                 c.field(1),
             ),
@@ -44,14 +44,14 @@ pub type Fact = lean_obj::Lean<kinds::Fact>;
 pub trait FactApi: Sized {
     /// `Lean.Elab.Tactic.Omega.Fact.mk`
     fn mk(
-        coeffs: crate::List<lean_obj::Obj>,
+        coeffs: crate::List<lean_obj::Int>,
         constraint: crate::init::omega::constraint::Constraint,
         justification: crate::lean::elab::tactic::omega::core::Justification,
     ) -> Self;
     /// `coeffs`
-    fn coeffs(&self) -> &crate::List<lean_obj::Obj>;
+    fn coeffs(&self) -> &crate::List<lean_obj::Int>;
     /// `{ self with coeffs := v }`
-    fn with_coeffs(self, v: crate::List<lean_obj::Obj>) -> Self;
+    fn with_coeffs(self, v: crate::List<lean_obj::Int>) -> Self;
     /// `constraint`
     fn constraint(&self) -> &crate::init::omega::constraint::Constraint;
     /// `{ self with constraint := v }`
@@ -64,7 +64,7 @@ pub trait FactApi: Sized {
 
 impl FactApi for Fact {
     fn mk(
-        coeffs: crate::List<lean_obj::Obj>,
+        coeffs: crate::List<lean_obj::Int>,
         constraint: crate::init::omega::constraint::Constraint,
         justification: crate::lean::elab::tactic::omega::core::Justification,
     ) -> Self {
@@ -81,15 +81,15 @@ impl FactApi for Fact {
             .finish(),
         )
     }
-    fn coeffs(&self) -> &crate::List<lean_obj::Obj> {
+    fn coeffs(&self) -> &crate::List<lean_obj::Int> {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("Fact: not a Fact: {:?}", self.obj()));
-        <crate::List<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(0))
+        <crate::List<lean_obj::Int> as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_coeffs(self, v: crate::List<lean_obj::Obj>) -> Self {
+    fn with_coeffs(self, v: crate::List<lean_obj::Int>) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");
@@ -138,20 +138,20 @@ pub enum JustificationView<'a> {
     /// `Lean.Elab.Tactic.Omega.Justification.assumption`
     Assumption {
         s: &'a crate::init::omega::constraint::Constraint,
-        x: &'a crate::List<lean_obj::Obj>,
+        x: &'a crate::List<lean_obj::Int>,
         i: &'a lean_obj::Nat,
     },
     /// `Lean.Elab.Tactic.Omega.Justification.tidy`
     Tidy {
         s: &'a crate::init::omega::constraint::Constraint,
-        c: &'a crate::List<lean_obj::Obj>,
+        c: &'a crate::List<lean_obj::Int>,
         j: &'a crate::lean::elab::tactic::omega::core::Justification,
     },
     /// `Lean.Elab.Tactic.Omega.Justification.combine`
     Combine {
         s: &'a crate::init::omega::constraint::Constraint,
         t: &'a crate::init::omega::constraint::Constraint,
-        c: &'a crate::List<lean_obj::Obj>,
+        c: &'a crate::List<lean_obj::Int>,
         j: &'a crate::lean::elab::tactic::omega::core::Justification,
         k: &'a crate::lean::elab::tactic::omega::core::Justification,
     },
@@ -159,19 +159,19 @@ pub enum JustificationView<'a> {
     Combo {
         s: &'a crate::init::omega::constraint::Constraint,
         t: &'a crate::init::omega::constraint::Constraint,
-        x: &'a crate::List<lean_obj::Obj>,
-        y: &'a crate::List<lean_obj::Obj>,
-        a: &'a lean_obj::Obj,
+        x: &'a crate::List<lean_obj::Int>,
+        y: &'a crate::List<lean_obj::Int>,
+        a: &'a lean_obj::Int,
         j: &'a crate::lean::elab::tactic::omega::core::Justification,
-        b: &'a lean_obj::Obj,
+        b: &'a lean_obj::Int,
         k: &'a crate::lean::elab::tactic::omega::core::Justification,
     },
     /// `Lean.Elab.Tactic.Omega.Justification.bmod`
     Bmod {
         m: &'a lean_obj::Nat,
-        r: &'a lean_obj::Obj,
+        r: &'a lean_obj::Int,
         i: &'a lean_obj::Nat,
-        x: &'a crate::List<lean_obj::Obj>,
+        x: &'a crate::List<lean_obj::Int>,
         j: &'a crate::lean::elab::tactic::omega::core::Justification,
     },
     #[doc(hidden)]
@@ -191,11 +191,11 @@ impl lean_obj::Kind for kinds::Justification {
             .ctor()
             .unwrap_or_else(|| panic!("Justification: not a constructor: {o:?}"));
         match c.tag() {
-            0 if c.has_shape(3, 0) => JustificationView::Assumption { s: <crate::init::omega::constraint::Constraint as lean_obj::Value>::cast_ref(c.field(0)), x: <crate::List<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(1)), i: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2)) },
-            1 if c.has_shape(3, 0) => JustificationView::Tidy { s: <crate::init::omega::constraint::Constraint as lean_obj::Value>::cast_ref(c.field(0)), c: <crate::List<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(1)), j: <crate::lean::elab::tactic::omega::core::Justification as lean_obj::Value>::cast_ref(c.field(2)) },
-            2 if c.has_shape(5, 0) => JustificationView::Combine { s: <crate::init::omega::constraint::Constraint as lean_obj::Value>::cast_ref(c.field(0)), t: <crate::init::omega::constraint::Constraint as lean_obj::Value>::cast_ref(c.field(1)), c: <crate::List<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(2)), j: <crate::lean::elab::tactic::omega::core::Justification as lean_obj::Value>::cast_ref(c.field(3)), k: <crate::lean::elab::tactic::omega::core::Justification as lean_obj::Value>::cast_ref(c.field(4)) },
-            3 if c.has_shape(8, 0) => JustificationView::Combo { s: <crate::init::omega::constraint::Constraint as lean_obj::Value>::cast_ref(c.field(0)), t: <crate::init::omega::constraint::Constraint as lean_obj::Value>::cast_ref(c.field(1)), x: <crate::List<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(2)), y: <crate::List<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(3)), a: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(4)), j: <crate::lean::elab::tactic::omega::core::Justification as lean_obj::Value>::cast_ref(c.field(5)), b: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(6)), k: <crate::lean::elab::tactic::omega::core::Justification as lean_obj::Value>::cast_ref(c.field(7)) },
-            4 if c.has_shape(5, 0) => JustificationView::Bmod { m: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0)), r: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)), i: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2)), x: <crate::List<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(3)), j: <crate::lean::elab::tactic::omega::core::Justification as lean_obj::Value>::cast_ref(c.field(4)) },
+            0 if c.has_shape(3, 0) => JustificationView::Assumption { s: <crate::init::omega::constraint::Constraint as lean_obj::Value>::cast_ref(c.field(0)), x: <crate::List<lean_obj::Int> as lean_obj::Value>::cast_ref(c.field(1)), i: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2)) },
+            1 if c.has_shape(3, 0) => JustificationView::Tidy { s: <crate::init::omega::constraint::Constraint as lean_obj::Value>::cast_ref(c.field(0)), c: <crate::List<lean_obj::Int> as lean_obj::Value>::cast_ref(c.field(1)), j: <crate::lean::elab::tactic::omega::core::Justification as lean_obj::Value>::cast_ref(c.field(2)) },
+            2 if c.has_shape(5, 0) => JustificationView::Combine { s: <crate::init::omega::constraint::Constraint as lean_obj::Value>::cast_ref(c.field(0)), t: <crate::init::omega::constraint::Constraint as lean_obj::Value>::cast_ref(c.field(1)), c: <crate::List<lean_obj::Int> as lean_obj::Value>::cast_ref(c.field(2)), j: <crate::lean::elab::tactic::omega::core::Justification as lean_obj::Value>::cast_ref(c.field(3)), k: <crate::lean::elab::tactic::omega::core::Justification as lean_obj::Value>::cast_ref(c.field(4)) },
+            3 if c.has_shape(8, 0) => JustificationView::Combo { s: <crate::init::omega::constraint::Constraint as lean_obj::Value>::cast_ref(c.field(0)), t: <crate::init::omega::constraint::Constraint as lean_obj::Value>::cast_ref(c.field(1)), x: <crate::List<lean_obj::Int> as lean_obj::Value>::cast_ref(c.field(2)), y: <crate::List<lean_obj::Int> as lean_obj::Value>::cast_ref(c.field(3)), a: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(4)), j: <crate::lean::elab::tactic::omega::core::Justification as lean_obj::Value>::cast_ref(c.field(5)), b: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(6)), k: <crate::lean::elab::tactic::omega::core::Justification as lean_obj::Value>::cast_ref(c.field(7)) },
+            4 if c.has_shape(5, 0) => JustificationView::Bmod { m: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0)), r: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(1)), i: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2)), x: <crate::List<lean_obj::Int> as lean_obj::Value>::cast_ref(c.field(3)), j: <crate::lean::elab::tactic::omega::core::Justification as lean_obj::Value>::cast_ref(c.field(4)) },
             t => panic!("Justification: constructor {t} with {} fields", c.num_objs()),
         }
     }
@@ -222,20 +222,20 @@ pub trait JustificationApi: Sized {
     /// `Lean.Elab.Tactic.Omega.Justification.assumption`
     fn assumption(
         s: crate::init::omega::constraint::Constraint,
-        x: crate::List<lean_obj::Obj>,
+        x: crate::List<lean_obj::Int>,
         i: lean_obj::Nat,
     ) -> Self;
     /// `Lean.Elab.Tactic.Omega.Justification.tidy`
     fn tidy(
         s: crate::init::omega::constraint::Constraint,
-        c: crate::List<lean_obj::Obj>,
+        c: crate::List<lean_obj::Int>,
         j: crate::lean::elab::tactic::omega::core::Justification,
     ) -> Self;
     /// `Lean.Elab.Tactic.Omega.Justification.combine`
     fn combine(
         s: crate::init::omega::constraint::Constraint,
         t: crate::init::omega::constraint::Constraint,
-        c: crate::List<lean_obj::Obj>,
+        c: crate::List<lean_obj::Int>,
         j: crate::lean::elab::tactic::omega::core::Justification,
         k: crate::lean::elab::tactic::omega::core::Justification,
     ) -> Self;
@@ -243,19 +243,19 @@ pub trait JustificationApi: Sized {
     fn combo(
         s: crate::init::omega::constraint::Constraint,
         t: crate::init::omega::constraint::Constraint,
-        x: crate::List<lean_obj::Obj>,
-        y: crate::List<lean_obj::Obj>,
-        a: lean_obj::Obj,
+        x: crate::List<lean_obj::Int>,
+        y: crate::List<lean_obj::Int>,
+        a: lean_obj::Int,
         j: crate::lean::elab::tactic::omega::core::Justification,
-        b: lean_obj::Obj,
+        b: lean_obj::Int,
         k: crate::lean::elab::tactic::omega::core::Justification,
     ) -> Self;
     /// `Lean.Elab.Tactic.Omega.Justification.bmod`
     fn bmod(
         m: lean_obj::Nat,
-        r: lean_obj::Obj,
+        r: lean_obj::Int,
         i: lean_obj::Nat,
-        x: crate::List<lean_obj::Obj>,
+        x: crate::List<lean_obj::Int>,
         j: crate::lean::elab::tactic::omega::core::Justification,
     ) -> Self;
 }
@@ -263,7 +263,7 @@ pub trait JustificationApi: Sized {
 impl JustificationApi for Justification {
     fn assumption(
         s: crate::init::omega::constraint::Constraint,
-        x: crate::List<lean_obj::Obj>,
+        x: crate::List<lean_obj::Int>,
         i: lean_obj::Nat,
     ) -> Self {
         lean_obj::Lean::from_obj(
@@ -281,7 +281,7 @@ impl JustificationApi for Justification {
     }
     fn tidy(
         s: crate::init::omega::constraint::Constraint,
-        c: crate::List<lean_obj::Obj>,
+        c: crate::List<lean_obj::Int>,
         j: crate::lean::elab::tactic::omega::core::Justification,
     ) -> Self {
         lean_obj::Lean::from_obj(
@@ -300,7 +300,7 @@ impl JustificationApi for Justification {
     fn combine(
         s: crate::init::omega::constraint::Constraint,
         t: crate::init::omega::constraint::Constraint,
-        c: crate::List<lean_obj::Obj>,
+        c: crate::List<lean_obj::Int>,
         j: crate::lean::elab::tactic::omega::core::Justification,
         k: crate::lean::elab::tactic::omega::core::Justification,
     ) -> Self {
@@ -322,11 +322,11 @@ impl JustificationApi for Justification {
     fn combo(
         s: crate::init::omega::constraint::Constraint,
         t: crate::init::omega::constraint::Constraint,
-        x: crate::List<lean_obj::Obj>,
-        y: crate::List<lean_obj::Obj>,
-        a: lean_obj::Obj,
+        x: crate::List<lean_obj::Int>,
+        y: crate::List<lean_obj::Int>,
+        a: lean_obj::Int,
         j: crate::lean::elab::tactic::omega::core::Justification,
-        b: lean_obj::Obj,
+        b: lean_obj::Int,
         k: crate::lean::elab::tactic::omega::core::Justification,
     ) -> Self {
         lean_obj::Lean::from_obj(
@@ -349,9 +349,9 @@ impl JustificationApi for Justification {
     }
     fn bmod(
         m: lean_obj::Nat,
-        r: lean_obj::Obj,
+        r: lean_obj::Int,
         i: lean_obj::Nat,
-        x: crate::List<lean_obj::Obj>,
+        x: crate::List<lean_obj::Int>,
         j: crate::lean::elab::tactic::omega::core::Justification,
     ) -> Self {
         lean_obj::Lean::from_obj(
@@ -379,16 +379,16 @@ pub struct ProblemView<'a> {
     pub num_vars: &'a lean_obj::Nat,
     /// `constraints`
     pub constraints: &'a crate::lean_std::data::hash_map::basic::HashMap<
-        crate::List<lean_obj::Obj>,
+        crate::List<lean_obj::Int>,
         crate::lean::elab::tactic::omega::core::Fact,
     >,
     /// `equalities`
-    pub equalities: &'a crate::lean_std::data::hash_set::basic::HashSet<crate::List<lean_obj::Obj>>,
+    pub equalities: &'a crate::lean_std::data::hash_set::basic::HashSet<crate::List<lean_obj::Int>>,
     /// `eliminations`
     pub eliminations: &'a crate::List<
         crate::Prod<
             crate::lean::elab::tactic::omega::core::Fact,
-            crate::Prod<lean_obj::Nat, lean_obj::Obj>,
+            crate::Prod<lean_obj::Nat, lean_obj::Int>,
         >,
     >,
     /// `possible`
@@ -408,7 +408,7 @@ impl lean_obj::Kind for kinds::Problem {
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(7, 1))
             .unwrap_or_else(|| panic!("Problem: not a Problem: {o:?}"));
-        ProblemView { assumptions: <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(0)), num_vars: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1)), constraints: <crate::lean_std::data::hash_map::basic::HashMap<crate::List<lean_obj::Obj>, crate::lean::elab::tactic::omega::core::Fact> as lean_obj::Value>::cast_ref(c.field(2)), equalities: <crate::lean_std::data::hash_set::basic::HashSet<crate::List<lean_obj::Obj>> as lean_obj::Value>::cast_ref(c.field(3)), eliminations: <crate::List<crate::Prod<crate::lean::elab::tactic::omega::core::Fact, crate::Prod<lean_obj::Nat, lean_obj::Obj>>> as lean_obj::Value>::cast_ref(c.field(4)), possible: c.u8(0) != 0, prove_false_q: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(5)), explanation_q: <crate::Thunk<lean_obj::LString> as lean_obj::Value>::cast_ref(c.field(6)), _p: core::marker::PhantomData }
+        ProblemView { assumptions: <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(0)), num_vars: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1)), constraints: <crate::lean_std::data::hash_map::basic::HashMap<crate::List<lean_obj::Int>, crate::lean::elab::tactic::omega::core::Fact> as lean_obj::Value>::cast_ref(c.field(2)), equalities: <crate::lean_std::data::hash_set::basic::HashSet<crate::List<lean_obj::Int>> as lean_obj::Value>::cast_ref(c.field(3)), eliminations: <crate::List<crate::Prod<crate::lean::elab::tactic::omega::core::Fact, crate::Prod<lean_obj::Nat, lean_obj::Int>>> as lean_obj::Value>::cast_ref(c.field(4)), possible: c.u8(0) != 0, prove_false_q: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(5)), explanation_q: <crate::Thunk<lean_obj::LString> as lean_obj::Value>::cast_ref(c.field(6)), _p: core::marker::PhantomData }
     }
     fn matches(o: &lean_obj::Obj) -> bool {
         o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(7, 1))
@@ -425,14 +425,14 @@ pub trait ProblemApi: Sized {
         assumptions: lean_obj::LArray<lean_obj::Obj>,
         num_vars: lean_obj::Nat,
         constraints: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::List<lean_obj::Obj>,
+            crate::List<lean_obj::Int>,
             crate::lean::elab::tactic::omega::core::Fact,
         >,
-        equalities: crate::lean_std::data::hash_set::basic::HashSet<crate::List<lean_obj::Obj>>,
+        equalities: crate::lean_std::data::hash_set::basic::HashSet<crate::List<lean_obj::Int>>,
         eliminations: crate::List<
             crate::Prod<
                 crate::lean::elab::tactic::omega::core::Fact,
-                crate::Prod<lean_obj::Nat, lean_obj::Obj>,
+                crate::Prod<lean_obj::Nat, lean_obj::Int>,
             >,
         >,
         possible: bool,
@@ -451,25 +451,25 @@ pub trait ProblemApi: Sized {
     fn constraints(
         &self,
     ) -> &crate::lean_std::data::hash_map::basic::HashMap<
-        crate::List<lean_obj::Obj>,
+        crate::List<lean_obj::Int>,
         crate::lean::elab::tactic::omega::core::Fact,
     >;
     /// `{ self with constraints := v }`
     fn with_constraints(
         self,
         v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::List<lean_obj::Obj>,
+            crate::List<lean_obj::Int>,
             crate::lean::elab::tactic::omega::core::Fact,
         >,
     ) -> Self;
     /// `equalities`
     fn equalities(
         &self,
-    ) -> &crate::lean_std::data::hash_set::basic::HashSet<crate::List<lean_obj::Obj>>;
+    ) -> &crate::lean_std::data::hash_set::basic::HashSet<crate::List<lean_obj::Int>>;
     /// `{ self with equalities := v }`
     fn with_equalities(
         self,
-        v: crate::lean_std::data::hash_set::basic::HashSet<crate::List<lean_obj::Obj>>,
+        v: crate::lean_std::data::hash_set::basic::HashSet<crate::List<lean_obj::Int>>,
     ) -> Self;
     /// `eliminations`
     fn eliminations(
@@ -477,7 +477,7 @@ pub trait ProblemApi: Sized {
     ) -> &crate::List<
         crate::Prod<
             crate::lean::elab::tactic::omega::core::Fact,
-            crate::Prod<lean_obj::Nat, lean_obj::Obj>,
+            crate::Prod<lean_obj::Nat, lean_obj::Int>,
         >,
     >;
     /// `{ self with eliminations := v }`
@@ -486,7 +486,7 @@ pub trait ProblemApi: Sized {
         v: crate::List<
             crate::Prod<
                 crate::lean::elab::tactic::omega::core::Fact,
-                crate::Prod<lean_obj::Nat, lean_obj::Obj>,
+                crate::Prod<lean_obj::Nat, lean_obj::Int>,
             >,
         >,
     ) -> Self;
@@ -509,14 +509,14 @@ impl ProblemApi for Problem {
         assumptions: lean_obj::LArray<lean_obj::Obj>,
         num_vars: lean_obj::Nat,
         constraints: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::List<lean_obj::Obj>,
+            crate::List<lean_obj::Int>,
             crate::lean::elab::tactic::omega::core::Fact,
         >,
-        equalities: crate::lean_std::data::hash_set::basic::HashSet<crate::List<lean_obj::Obj>>,
+        equalities: crate::lean_std::data::hash_set::basic::HashSet<crate::List<lean_obj::Int>>,
         eliminations: crate::List<
             crate::Prod<
                 crate::lean::elab::tactic::omega::core::Fact,
-                crate::Prod<lean_obj::Nat, lean_obj::Obj>,
+                crate::Prod<lean_obj::Nat, lean_obj::Int>,
             >,
         >,
         possible: bool,
@@ -576,7 +576,7 @@ impl ProblemApi for Problem {
     fn constraints(
         &self,
     ) -> &crate::lean_std::data::hash_map::basic::HashMap<
-        crate::List<lean_obj::Obj>,
+        crate::List<lean_obj::Int>,
         crate::lean::elab::tactic::omega::core::Fact,
     > {
         let c = self
@@ -585,14 +585,14 @@ impl ProblemApi for Problem {
             .filter(|c| c.tag() == 0 && c.has_shape(7, 1))
             .unwrap_or_else(|| panic!("Problem: not a Problem: {:?}", self.obj()));
         <crate::lean_std::data::hash_map::basic::HashMap<
-            crate::List<lean_obj::Obj>,
+            crate::List<lean_obj::Int>,
             crate::lean::elab::tactic::omega::core::Fact,
         > as lean_obj::Value>::cast_ref(c.field(2))
     }
     fn with_constraints(
         self,
         v: crate::lean_std::data::hash_map::basic::HashMap<
-            crate::List<lean_obj::Obj>,
+            crate::List<lean_obj::Int>,
             crate::lean::elab::tactic::omega::core::Fact,
         >,
     ) -> Self {
@@ -605,17 +605,17 @@ impl ProblemApi for Problem {
     }
     fn equalities(
         &self,
-    ) -> &crate::lean_std::data::hash_set::basic::HashSet<crate::List<lean_obj::Obj>> {
+    ) -> &crate::lean_std::data::hash_set::basic::HashSet<crate::List<lean_obj::Int>> {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(7, 1))
             .unwrap_or_else(|| panic!("Problem: not a Problem: {:?}", self.obj()));
-        <crate::lean_std::data::hash_set::basic::HashSet<crate::List<lean_obj::Obj>> as lean_obj::Value>::cast_ref(c.field(3))
+        <crate::lean_std::data::hash_set::basic::HashSet<crate::List<lean_obj::Int>> as lean_obj::Value>::cast_ref(c.field(3))
     }
     fn with_equalities(
         self,
-        v: crate::lean_std::data::hash_set::basic::HashSet<crate::List<lean_obj::Obj>>,
+        v: crate::lean_std::data::hash_set::basic::HashSet<crate::List<lean_obj::Int>>,
     ) -> Self {
         let mut o = self.into_obj();
         {
@@ -629,7 +629,7 @@ impl ProblemApi for Problem {
     ) -> &crate::List<
         crate::Prod<
             crate::lean::elab::tactic::omega::core::Fact,
-            crate::Prod<lean_obj::Nat, lean_obj::Obj>,
+            crate::Prod<lean_obj::Nat, lean_obj::Int>,
         >,
     > {
         let c = self
@@ -640,7 +640,7 @@ impl ProblemApi for Problem {
         <crate::List<
             crate::Prod<
                 crate::lean::elab::tactic::omega::core::Fact,
-                crate::Prod<lean_obj::Nat, lean_obj::Obj>,
+                crate::Prod<lean_obj::Nat, lean_obj::Int>,
             >,
         > as lean_obj::Value>::cast_ref(c.field(4))
     }
@@ -649,7 +649,7 @@ impl ProblemApi for Problem {
         v: crate::List<
             crate::Prod<
                 crate::lean::elab::tactic::omega::core::Fact,
-                crate::Prod<lean_obj::Nat, lean_obj::Obj>,
+                crate::Prod<lean_obj::Nat, lean_obj::Int>,
             >,
         >,
     ) -> Self {
@@ -718,10 +718,10 @@ pub struct FourierMotzkinDataView<'a> {
     pub irrelevant: &'a crate::List<crate::lean::elab::tactic::omega::core::Fact>,
     /// `lowerBounds`
     pub lower_bounds:
-        &'a crate::List<crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Obj>>,
+        &'a crate::List<crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Int>>,
     /// `upperBounds`
     pub upper_bounds:
-        &'a crate::List<crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Obj>>,
+        &'a crate::List<crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Int>>,
     /// `lowerExact`
     pub lower_exact: bool,
     /// `upperExact`
@@ -737,7 +737,7 @@ impl lean_obj::Kind for kinds::FourierMotzkinData {
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(4, 2))
             .unwrap_or_else(|| panic!("FourierMotzkinData: not a FourierMotzkinData: {o:?}"));
-        FourierMotzkinDataView { var: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0)), irrelevant: <crate::List<crate::lean::elab::tactic::omega::core::Fact> as lean_obj::Value>::cast_ref(c.field(1)), lower_bounds: <crate::List<crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Obj>> as lean_obj::Value>::cast_ref(c.field(2)), upper_bounds: <crate::List<crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Obj>> as lean_obj::Value>::cast_ref(c.field(3)), lower_exact: c.u8(0) != 0, upper_exact: c.u8(1) != 0, _p: core::marker::PhantomData }
+        FourierMotzkinDataView { var: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0)), irrelevant: <crate::List<crate::lean::elab::tactic::omega::core::Fact> as lean_obj::Value>::cast_ref(c.field(1)), lower_bounds: <crate::List<crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Int>> as lean_obj::Value>::cast_ref(c.field(2)), upper_bounds: <crate::List<crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Int>> as lean_obj::Value>::cast_ref(c.field(3)), lower_exact: c.u8(0) != 0, upper_exact: c.u8(1) != 0, _p: core::marker::PhantomData }
     }
     fn matches(o: &lean_obj::Obj) -> bool {
         o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(4, 2))
@@ -754,10 +754,10 @@ pub trait FourierMotzkinDataApi: Sized {
         var: lean_obj::Nat,
         irrelevant: crate::List<crate::lean::elab::tactic::omega::core::Fact>,
         lower_bounds: crate::List<
-            crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Obj>,
+            crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Int>,
         >,
         upper_bounds: crate::List<
-            crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Obj>,
+            crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Int>,
         >,
         lower_exact: bool,
         upper_exact: bool,
@@ -773,20 +773,20 @@ pub trait FourierMotzkinDataApi: Sized {
     /// `lowerBounds`
     fn lower_bounds(
         &self,
-    ) -> &crate::List<crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Obj>>;
+    ) -> &crate::List<crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Int>>;
     /// `{ self with lowerBounds := v }`
     fn with_lower_bounds(
         self,
-        v: crate::List<crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Obj>>,
+        v: crate::List<crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Int>>,
     ) -> Self;
     /// `upperBounds`
     fn upper_bounds(
         &self,
-    ) -> &crate::List<crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Obj>>;
+    ) -> &crate::List<crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Int>>;
     /// `{ self with upperBounds := v }`
     fn with_upper_bounds(
         self,
-        v: crate::List<crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Obj>>,
+        v: crate::List<crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Int>>,
     ) -> Self;
     /// `lowerExact`
     fn lower_exact(&self) -> bool;
@@ -803,10 +803,10 @@ impl FourierMotzkinDataApi for FourierMotzkinData {
         var: lean_obj::Nat,
         irrelevant: crate::List<crate::lean::elab::tactic::omega::core::Fact>,
         lower_bounds: crate::List<
-            crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Obj>,
+            crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Int>,
         >,
         upper_bounds: crate::List<
-            crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Obj>,
+            crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Int>,
         >,
         lower_exact: bool,
         upper_exact: bool,
@@ -873,7 +873,7 @@ impl FourierMotzkinDataApi for FourierMotzkinData {
     }
     fn lower_bounds(
         &self,
-    ) -> &crate::List<crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Obj>>
+    ) -> &crate::List<crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Int>>
     {
         let c = self
             .obj()
@@ -885,11 +885,11 @@ impl FourierMotzkinDataApi for FourierMotzkinData {
                     self.obj()
                 )
             });
-        <crate::List<crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Obj>> as lean_obj::Value>::cast_ref(c.field(2))
+        <crate::List<crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Int>> as lean_obj::Value>::cast_ref(c.field(2))
     }
     fn with_lower_bounds(
         self,
-        v: crate::List<crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Obj>>,
+        v: crate::List<crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Int>>,
     ) -> Self {
         let mut o = self.into_obj();
         {
@@ -900,7 +900,7 @@ impl FourierMotzkinDataApi for FourierMotzkinData {
     }
     fn upper_bounds(
         &self,
-    ) -> &crate::List<crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Obj>>
+    ) -> &crate::List<crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Int>>
     {
         let c = self
             .obj()
@@ -912,11 +912,11 @@ impl FourierMotzkinDataApi for FourierMotzkinData {
                     self.obj()
                 )
             });
-        <crate::List<crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Obj>> as lean_obj::Value>::cast_ref(c.field(3))
+        <crate::List<crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Int>> as lean_obj::Value>::cast_ref(c.field(3))
     }
     fn with_upper_bounds(
         self,
-        v: crate::List<crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Obj>>,
+        v: crate::List<crate::Prod<crate::lean::elab::tactic::omega::core::Fact, lean_obj::Int>>,
     ) -> Self {
         let mut o = self.into_obj();
         {

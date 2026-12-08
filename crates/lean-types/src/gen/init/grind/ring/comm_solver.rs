@@ -4,11 +4,11 @@
 /// The constructors of [`Expr`] (`Lean.Grind.CommRing.Expr`), fields borrowed.
 pub enum ExprView<'a> {
     /// `Lean.Grind.CommRing.Expr.num`
-    Num { k: &'a lean_obj::Obj },
+    Num { k: &'a lean_obj::Int },
     /// `Lean.Grind.CommRing.Expr.natCast`
     NatCast { k: &'a lean_obj::Nat },
     /// `Lean.Grind.CommRing.Expr.intCast`
-    IntCast { k: &'a lean_obj::Obj },
+    IntCast { k: &'a lean_obj::Int },
     /// `Lean.Grind.CommRing.Expr.var`
     Var { i: &'a lean_obj::Nat },
     /// `Lean.Grind.CommRing.Expr.neg`
@@ -53,13 +53,13 @@ impl lean_obj::Kind for kinds::Expr {
             .unwrap_or_else(|| panic!("Expr: not a constructor: {o:?}"));
         match c.tag() {
             0 if c.has_shape(1, 0) => ExprView::Num {
-                k: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
+                k: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)),
             },
             1 if c.has_shape(1, 0) => ExprView::NatCast {
                 k: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0)),
             },
             2 if c.has_shape(1, 0) => ExprView::IntCast {
-                k: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
+                k: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)),
             },
             3 if c.has_shape(1, 0) => ExprView::Var {
                 i: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0)),
@@ -127,11 +127,11 @@ pub type Expr = lean_obj::Lean<kinds::Expr>;
 /// Constructors of [`Expr`].
 pub trait ExprApi: Sized {
     /// `Lean.Grind.CommRing.Expr.num`
-    fn num(k: lean_obj::Obj) -> Self;
+    fn num(k: lean_obj::Int) -> Self;
     /// `Lean.Grind.CommRing.Expr.natCast`
     fn nat_cast(k: lean_obj::Nat) -> Self;
     /// `Lean.Grind.CommRing.Expr.intCast`
-    fn int_cast(k: lean_obj::Obj) -> Self;
+    fn int_cast(k: lean_obj::Int) -> Self;
     /// `Lean.Grind.CommRing.Expr.var`
     fn var(i: lean_obj::Nat) -> Self;
     /// `Lean.Grind.CommRing.Expr.neg`
@@ -156,7 +156,7 @@ pub trait ExprApi: Sized {
 }
 
 impl ExprApi for Expr {
-    fn num(k: lean_obj::Obj) -> Self {
+    fn num(k: lean_obj::Int) -> Self {
         lean_obj::Lean::from_obj(
             lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(k)], 0).finish(),
         )
@@ -166,7 +166,7 @@ impl ExprApi for Expr {
             lean_obj::Obj::new_ctor(1, [lean_obj::Value::into_obj(k)], 0).finish(),
         )
     }
-    fn int_cast(k: lean_obj::Obj) -> Self {
+    fn int_cast(k: lean_obj::Int) -> Self {
         lean_obj::Lean::from_obj(
             lean_obj::Obj::new_ctor(2, [lean_obj::Value::into_obj(k)], 0).finish(),
         )
@@ -317,10 +317,10 @@ impl MonApi for Mon {
 /// The constructors of [`Poly`] (`Lean.Grind.CommRing.Poly`), fields borrowed.
 pub enum PolyView<'a> {
     /// `Lean.Grind.CommRing.Poly.num`
-    Num { k: &'a lean_obj::Obj },
+    Num { k: &'a lean_obj::Int },
     /// `Lean.Grind.CommRing.Poly.add`
     Add {
-        k: &'a lean_obj::Obj,
+        k: &'a lean_obj::Int,
         v: &'a crate::init::grind::ring::comm_solver::Mon,
         p: &'a crate::init::grind::ring::comm_solver::Poly,
     },
@@ -342,10 +342,10 @@ impl lean_obj::Kind for kinds::Poly {
             .unwrap_or_else(|| panic!("Poly: not a constructor: {o:?}"));
         match c.tag() {
             0 if c.has_shape(1, 0) => PolyView::Num {
-                k: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
+                k: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)),
             },
             1 if c.has_shape(3, 0) => PolyView::Add {
-                k: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
+                k: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)),
                 v: <crate::init::grind::ring::comm_solver::Mon as lean_obj::Value>::cast_ref(
                     c.field(1),
                 ),
@@ -374,23 +374,23 @@ pub type Poly = lean_obj::Lean<kinds::Poly>;
 /// Constructors of [`Poly`].
 pub trait PolyApi: Sized {
     /// `Lean.Grind.CommRing.Poly.num`
-    fn num(k: lean_obj::Obj) -> Self;
+    fn num(k: lean_obj::Int) -> Self;
     /// `Lean.Grind.CommRing.Poly.add`
     fn add(
-        k: lean_obj::Obj,
+        k: lean_obj::Int,
         v: crate::init::grind::ring::comm_solver::Mon,
         p: crate::init::grind::ring::comm_solver::Poly,
     ) -> Self;
 }
 
 impl PolyApi for Poly {
-    fn num(k: lean_obj::Obj) -> Self {
+    fn num(k: lean_obj::Int) -> Self {
         lean_obj::Lean::from_obj(
             lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(k)], 0).finish(),
         )
     }
     fn add(
-        k: lean_obj::Obj,
+        k: lean_obj::Int,
         v: crate::init::grind::ring::comm_solver::Mon,
         p: crate::init::grind::ring::comm_solver::Poly,
     ) -> Self {

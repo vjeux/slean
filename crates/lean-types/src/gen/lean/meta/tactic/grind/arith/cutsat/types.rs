@@ -757,7 +757,7 @@ impl DiseqCnstrProofApi for DiseqCnstrProof {
 /// The fields of [`DvdCnstr`] (`Lean.Meta.Grind.Arith.Cutsat.DvdCnstr`), borrowed.
 pub struct DvdCnstrView<'a> {
     /// `d`
-    pub d: &'a lean_obj::Obj,
+    pub d: &'a lean_obj::Int,
     /// `p`
     pub p: &'a crate::init::data::int::linear::Poly,
     /// `h`
@@ -773,7 +773,7 @@ impl lean_obj::Kind for kinds::DvdCnstr {
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("DvdCnstr: not a DvdCnstr: {o:?}"));
-        DvdCnstrView { d: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)), p: <crate::init::data::int::linear::Poly as lean_obj::Value>::cast_ref(c.field(1)), h: <crate::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstrProof as lean_obj::Value>::cast_ref(c.field(2)), _p: core::marker::PhantomData }
+        DvdCnstrView { d: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)), p: <crate::init::data::int::linear::Poly as lean_obj::Value>::cast_ref(c.field(1)), h: <crate::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstrProof as lean_obj::Value>::cast_ref(c.field(2)), _p: core::marker::PhantomData }
     }
     fn matches(o: &lean_obj::Obj) -> bool {
         o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(3, 0))
@@ -787,14 +787,14 @@ pub type DvdCnstr = lean_obj::Lean<kinds::DvdCnstr>;
 pub trait DvdCnstrApi: Sized {
     /// `Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.mk`
     fn mk(
-        d: lean_obj::Obj,
+        d: lean_obj::Int,
         p: crate::init::data::int::linear::Poly,
         h: crate::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstrProof,
     ) -> Self;
     /// `d`
-    fn d(&self) -> &lean_obj::Obj;
+    fn d(&self) -> &lean_obj::Int;
     /// `{ self with d := v }`
-    fn with_d(self, v: lean_obj::Obj) -> Self;
+    fn with_d(self, v: lean_obj::Int) -> Self;
     /// `p`
     fn p(&self) -> &crate::init::data::int::linear::Poly;
     /// `{ self with p := v }`
@@ -810,7 +810,7 @@ pub trait DvdCnstrApi: Sized {
 
 impl DvdCnstrApi for DvdCnstr {
     fn mk(
-        d: lean_obj::Obj,
+        d: lean_obj::Int,
         p: crate::init::data::int::linear::Poly,
         h: crate::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstrProof,
     ) -> Self {
@@ -827,15 +827,15 @@ impl DvdCnstrApi for DvdCnstr {
             .finish(),
         )
     }
-    fn d(&self) -> &lean_obj::Obj {
+    fn d(&self) -> &lean_obj::Int {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("DvdCnstr: not a DvdCnstr: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
+        <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_d(self, v: lean_obj::Obj) -> Self {
+    fn with_d(self, v: lean_obj::Int) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");
@@ -1376,7 +1376,7 @@ pub enum EqCnstrProofView<'a> {
             crate::Prod<
                 crate::lean::expr::Expr,
                 crate::Prod<
-                    lean_obj::Obj,
+                    lean_obj::Int,
                     crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr,
                 >,
             >,
@@ -1384,19 +1384,19 @@ pub enum EqCnstrProofView<'a> {
     },
     /// `Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.div`
     Div {
-        k: &'a lean_obj::Obj,
+        k: &'a lean_obj::Int,
         y_q: &'a crate::Option<lean_obj::Nat>,
         c: &'a crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr,
     },
     /// `Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.mod`
     Mod {
-        k: &'a lean_obj::Obj,
+        k: &'a lean_obj::Int,
         y_q: &'a crate::Option<lean_obj::Nat>,
         c: &'a crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr,
     },
     /// `Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.pow`
     Pow {
-        ka: &'a lean_obj::Obj,
+        ka: &'a lean_obj::Int,
         ca_q: &'a crate::Option<crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr>,
         kb: &'a lean_obj::Nat,
         cb_q: &'a crate::Option<crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr>,
@@ -1432,10 +1432,10 @@ impl lean_obj::Kind for kinds::EqCnstrProof {
             11 if c.has_shape(3, 0) => EqCnstrProofView::CommRingNorm { c: <crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr as lean_obj::Value>::cast_ref(c.field(0)), e: <crate::init::grind::ring::comm_solver::Expr as lean_obj::Value>::cast_ref(c.field(1)), p: <crate::init::grind::ring::comm_solver::Poly as lean_obj::Value>::cast_ref(c.field(2)) },
             12 if c.has_shape(6, 0) => EqCnstrProofView::DefnCommRing { e: <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(0)), e_prime: <crate::init::data::int::linear::Expr as lean_obj::Value>::cast_ref(c.field(1)), p: <crate::init::data::int::linear::Poly as lean_obj::Value>::cast_ref(c.field(2)), re: <crate::init::grind::ring::comm_solver::Expr as lean_obj::Value>::cast_ref(c.field(3)), rp: <crate::init::grind::ring::comm_solver::Poly as lean_obj::Value>::cast_ref(c.field(4)), p_prime: <crate::init::data::int::linear::Poly as lean_obj::Value>::cast_ref(c.field(5)) },
             13 if c.has_shape(7, 0) => EqCnstrProofView::DefnNatCommRing { h: <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(0)), x: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1)), e_prime: <crate::init::data::int::linear::Expr as lean_obj::Value>::cast_ref(c.field(2)), p: <crate::init::data::int::linear::Poly as lean_obj::Value>::cast_ref(c.field(3)), re: <crate::init::grind::ring::comm_solver::Expr as lean_obj::Value>::cast_ref(c.field(4)), rp: <crate::init::grind::ring::comm_solver::Poly as lean_obj::Value>::cast_ref(c.field(5)), p_prime: <crate::init::data::int::linear::Poly as lean_obj::Value>::cast_ref(c.field(6)) },
-            14 if c.has_shape(2, 0) => EqCnstrProofView::Mul { a_q: <crate::Option<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(0)), cs: <lean_obj::LArray<crate::Prod<crate::lean::expr::Expr, crate::Prod<lean_obj::Obj, crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr>>> as lean_obj::Value>::cast_ref(c.field(1)) },
-            15 if c.has_shape(3, 0) => EqCnstrProofView::Div { k: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)), y_q: <crate::Option<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(1)), c: <crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr as lean_obj::Value>::cast_ref(c.field(2)) },
-            16 if c.has_shape(3, 0) => EqCnstrProofView::Mod { k: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)), y_q: <crate::Option<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(1)), c: <crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr as lean_obj::Value>::cast_ref(c.field(2)) },
-            17 if c.has_shape(4, 0) => EqCnstrProofView::Pow { ka: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)), ca_q: <crate::Option<crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr> as lean_obj::Value>::cast_ref(c.field(1)), kb: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2)), cb_q: <crate::Option<crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr> as lean_obj::Value>::cast_ref(c.field(3)) },
+            14 if c.has_shape(2, 0) => EqCnstrProofView::Mul { a_q: <crate::Option<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(0)), cs: <lean_obj::LArray<crate::Prod<crate::lean::expr::Expr, crate::Prod<lean_obj::Int, crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr>>> as lean_obj::Value>::cast_ref(c.field(1)) },
+            15 if c.has_shape(3, 0) => EqCnstrProofView::Div { k: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)), y_q: <crate::Option<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(1)), c: <crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr as lean_obj::Value>::cast_ref(c.field(2)) },
+            16 if c.has_shape(3, 0) => EqCnstrProofView::Mod { k: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)), y_q: <crate::Option<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(1)), c: <crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr as lean_obj::Value>::cast_ref(c.field(2)) },
+            17 if c.has_shape(4, 0) => EqCnstrProofView::Pow { ka: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)), ca_q: <crate::Option<crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr> as lean_obj::Value>::cast_ref(c.field(1)), kb: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2)), cb_q: <crate::Option<crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr> as lean_obj::Value>::cast_ref(c.field(3)) },
             t => panic!("EqCnstrProof: constructor {t} with {} fields", c.num_objs()),
         }
     }
@@ -1548,7 +1548,7 @@ pub trait EqCnstrProofApi: Sized {
             crate::Prod<
                 crate::lean::expr::Expr,
                 crate::Prod<
-                    lean_obj::Obj,
+                    lean_obj::Int,
                     crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr,
                 >,
             >,
@@ -1556,19 +1556,19 @@ pub trait EqCnstrProofApi: Sized {
     ) -> Self;
     /// `Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.div`
     fn div(
-        k: lean_obj::Obj,
+        k: lean_obj::Int,
         y_q: crate::Option<lean_obj::Nat>,
         c: crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr,
     ) -> Self;
     /// `Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.mod`
     fn r#mod(
-        k: lean_obj::Obj,
+        k: lean_obj::Int,
         y_q: crate::Option<lean_obj::Nat>,
         c: crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr,
     ) -> Self;
     /// `Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.pow`
     fn pow(
-        ka: lean_obj::Obj,
+        ka: lean_obj::Int,
         ca_q: crate::Option<crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr>,
         kb: lean_obj::Nat,
         cb_q: crate::Option<crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr>,
@@ -1787,7 +1787,7 @@ impl EqCnstrProofApi for EqCnstrProof {
             crate::Prod<
                 crate::lean::expr::Expr,
                 crate::Prod<
-                    lean_obj::Obj,
+                    lean_obj::Int,
                     crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr,
                 >,
             >,
@@ -1806,7 +1806,7 @@ impl EqCnstrProofApi for EqCnstrProof {
         )
     }
     fn div(
-        k: lean_obj::Obj,
+        k: lean_obj::Int,
         y_q: crate::Option<lean_obj::Nat>,
         c: crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr,
     ) -> Self {
@@ -1824,7 +1824,7 @@ impl EqCnstrProofApi for EqCnstrProof {
         )
     }
     fn r#mod(
-        k: lean_obj::Obj,
+        k: lean_obj::Int,
         y_q: crate::Option<lean_obj::Nat>,
         c: crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr,
     ) -> Self {
@@ -1842,7 +1842,7 @@ impl EqCnstrProofApi for EqCnstrProof {
         )
     }
     fn pow(
-        ka: lean_obj::Obj,
+        ka: lean_obj::Int,
         ca_q: crate::Option<crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr>,
         kb: lean_obj::Nat,
         cb_q: crate::Option<crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr>,
@@ -2001,7 +2001,7 @@ pub enum LeCnstrProofView<'a> {
     CombineDivCoeffs {
         c1: &'a crate::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr,
         c2: &'a crate::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr,
-        k: &'a lean_obj::Obj,
+        k: &'a lean_obj::Int,
     },
     /// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.subst`
     Subst {
@@ -2071,7 +2071,7 @@ impl lean_obj::Kind for kinds::LeCnstrProof {
             6 if c.has_shape(1, 0) => LeCnstrProofView::Norm { c: <crate::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr as lean_obj::Value>::cast_ref(c.field(0)) },
             7 if c.has_shape(1, 0) => LeCnstrProofView::DivCoeffs { c: <crate::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr as lean_obj::Value>::cast_ref(c.field(0)) },
             8 if c.has_shape(2, 0) => LeCnstrProofView::Combine { c1: <crate::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr as lean_obj::Value>::cast_ref(c.field(0)), c2: <crate::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr as lean_obj::Value>::cast_ref(c.field(1)) },
-            9 if c.has_shape(3, 0) => LeCnstrProofView::CombineDivCoeffs { c1: <crate::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr as lean_obj::Value>::cast_ref(c.field(0)), c2: <crate::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr as lean_obj::Value>::cast_ref(c.field(1)), k: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2)) },
+            9 if c.has_shape(3, 0) => LeCnstrProofView::CombineDivCoeffs { c1: <crate::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr as lean_obj::Value>::cast_ref(c.field(0)), c2: <crate::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr as lean_obj::Value>::cast_ref(c.field(1)), k: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(2)) },
             10 if c.has_shape(3, 0) => LeCnstrProofView::Subst { x: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0)), c1: <crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr as lean_obj::Value>::cast_ref(c.field(1)), c2: <crate::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr as lean_obj::Value>::cast_ref(c.field(2)) },
             11 if c.has_shape(2, 0) => LeCnstrProofView::OfLeDiseq { c1: <crate::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr as lean_obj::Value>::cast_ref(c.field(0)), c2: <crate::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstr as lean_obj::Value>::cast_ref(c.field(1)) },
             12 if c.has_shape(4, 0) => LeCnstrProofView::OfDiseqSplit { c1: <crate::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstr as lean_obj::Value>::cast_ref(c.field(0)), dec_var: <crate::lean::expr::FVarId as lean_obj::Value>::cast_ref(c.field(1)), h: <crate::lean::meta::tactic::grind::arith::cutsat::types::UnsatProof as lean_obj::Value>::cast_ref(c.field(2)), dec_vars: <lean_obj::LArray<crate::lean::expr::FVarId> as lean_obj::Value>::cast_ref(c.field(3)) },
@@ -2147,7 +2147,7 @@ pub trait LeCnstrProofApi: Sized {
     fn combine_div_coeffs(
         c1: crate::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr,
         c2: crate::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr,
-        k: lean_obj::Obj,
+        k: lean_obj::Int,
     ) -> Self;
     /// `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.subst`
     fn subst(
@@ -2268,7 +2268,7 @@ impl LeCnstrProofApi for LeCnstrProof {
     fn combine_div_coeffs(
         c1: crate::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr,
         c2: crate::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr,
-        k: lean_obj::Obj,
+        k: lean_obj::Int,
     ) -> Self {
         lean_obj::Lean::from_obj(
             lean_obj::Obj::new_ctor(

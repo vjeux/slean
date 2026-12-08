@@ -4,9 +4,9 @@
 /// The fields of [`Constraint`] (`Lean.Omega.Constraint`), borrowed.
 pub struct ConstraintView<'a> {
     /// `lowerBound`
-    pub lower_bound: &'a crate::Option<lean_obj::Obj>,
+    pub lower_bound: &'a crate::Option<lean_obj::Int>,
     /// `upperBound`
-    pub upper_bound: &'a crate::Option<lean_obj::Obj>,
+    pub upper_bound: &'a crate::Option<lean_obj::Int>,
     #[doc(hidden)]
     pub _p: core::marker::PhantomData<&'a ()>,
 }
@@ -19,8 +19,8 @@ impl lean_obj::Kind for kinds::Constraint {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("Constraint: not a Constraint: {o:?}"));
         ConstraintView {
-            lower_bound: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(0)),
-            upper_bound: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(1)),
+            lower_bound: <crate::Option<lean_obj::Int> as lean_obj::Value>::cast_ref(c.field(0)),
+            upper_bound: <crate::Option<lean_obj::Int> as lean_obj::Value>::cast_ref(c.field(1)),
             _p: core::marker::PhantomData,
         }
     }
@@ -36,23 +36,23 @@ pub type Constraint = lean_obj::Lean<kinds::Constraint>;
 pub trait ConstraintApi: Sized {
     /// `Lean.Omega.Constraint.mk`
     fn mk(
-        lower_bound: crate::Option<lean_obj::Obj>,
-        upper_bound: crate::Option<lean_obj::Obj>,
+        lower_bound: crate::Option<lean_obj::Int>,
+        upper_bound: crate::Option<lean_obj::Int>,
     ) -> Self;
     /// `lowerBound`
-    fn lower_bound(&self) -> &crate::Option<lean_obj::Obj>;
+    fn lower_bound(&self) -> &crate::Option<lean_obj::Int>;
     /// `{ self with lowerBound := v }`
-    fn with_lower_bound(self, v: crate::Option<lean_obj::Obj>) -> Self;
+    fn with_lower_bound(self, v: crate::Option<lean_obj::Int>) -> Self;
     /// `upperBound`
-    fn upper_bound(&self) -> &crate::Option<lean_obj::Obj>;
+    fn upper_bound(&self) -> &crate::Option<lean_obj::Int>;
     /// `{ self with upperBound := v }`
-    fn with_upper_bound(self, v: crate::Option<lean_obj::Obj>) -> Self;
+    fn with_upper_bound(self, v: crate::Option<lean_obj::Int>) -> Self;
 }
 
 impl ConstraintApi for Constraint {
     fn mk(
-        lower_bound: crate::Option<lean_obj::Obj>,
-        upper_bound: crate::Option<lean_obj::Obj>,
+        lower_bound: crate::Option<lean_obj::Int>,
+        upper_bound: crate::Option<lean_obj::Int>,
     ) -> Self {
         lean_obj::Lean::from_obj(
             lean_obj::Obj::new_ctor(
@@ -66,15 +66,15 @@ impl ConstraintApi for Constraint {
             .finish(),
         )
     }
-    fn lower_bound(&self) -> &crate::Option<lean_obj::Obj> {
+    fn lower_bound(&self) -> &crate::Option<lean_obj::Int> {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("Constraint: not a Constraint: {:?}", self.obj()));
-        <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(0))
+        <crate::Option<lean_obj::Int> as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_lower_bound(self, v: crate::Option<lean_obj::Obj>) -> Self {
+    fn with_lower_bound(self, v: crate::Option<lean_obj::Int>) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");
@@ -82,15 +82,15 @@ impl ConstraintApi for Constraint {
         }
         lean_obj::Lean::from_obj(o)
     }
-    fn upper_bound(&self) -> &crate::Option<lean_obj::Obj> {
+    fn upper_bound(&self) -> &crate::Option<lean_obj::Int> {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("Constraint: not a Constraint: {:?}", self.obj()));
-        <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(1))
+        <crate::Option<lean_obj::Int> as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_upper_bound(self, v: crate::Option<lean_obj::Obj>) -> Self {
+    fn with_upper_bound(self, v: crate::Option<lean_obj::Int>) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");

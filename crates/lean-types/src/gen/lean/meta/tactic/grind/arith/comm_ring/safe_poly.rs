@@ -6,9 +6,9 @@ pub struct SimpResultView<'a> {
     /// `p`
     pub p: &'a crate::init::grind::ring::comm_solver::Poly,
     /// `k₁`
-    pub k1: &'a lean_obj::Obj,
+    pub k1: &'a lean_obj::Int,
     /// `k₂`
-    pub k2: &'a lean_obj::Obj,
+    pub k2: &'a lean_obj::Int,
     /// `m₂`
     pub m2: &'a crate::init::grind::ring::comm_solver::Mon,
     #[doc(hidden)]
@@ -26,8 +26,8 @@ impl lean_obj::Kind for kinds::SimpResult {
             p: <crate::init::grind::ring::comm_solver::Poly as lean_obj::Value>::cast_ref(
                 c.field(0),
             ),
-            k1: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)),
-            k2: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2)),
+            k1: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(1)),
+            k2: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(2)),
             m2: <crate::init::grind::ring::comm_solver::Mon as lean_obj::Value>::cast_ref(
                 c.field(3),
             ),
@@ -47,8 +47,8 @@ pub trait SimpResultApi: Sized {
     /// `Lean.Meta.Grind.Arith.CommRing.SimpResult.mk`
     fn mk(
         p: crate::init::grind::ring::comm_solver::Poly,
-        k1: lean_obj::Obj,
-        k2: lean_obj::Obj,
+        k1: lean_obj::Int,
+        k2: lean_obj::Int,
         m2: crate::init::grind::ring::comm_solver::Mon,
     ) -> Self;
     /// `p`
@@ -56,13 +56,13 @@ pub trait SimpResultApi: Sized {
     /// `{ self with p := v }`
     fn with_p(self, v: crate::init::grind::ring::comm_solver::Poly) -> Self;
     /// `k₁`
-    fn k1(&self) -> &lean_obj::Obj;
+    fn k1(&self) -> &lean_obj::Int;
     /// `{ self with k₁ := v }`
-    fn with_k1(self, v: lean_obj::Obj) -> Self;
+    fn with_k1(self, v: lean_obj::Int) -> Self;
     /// `k₂`
-    fn k2(&self) -> &lean_obj::Obj;
+    fn k2(&self) -> &lean_obj::Int;
     /// `{ self with k₂ := v }`
-    fn with_k2(self, v: lean_obj::Obj) -> Self;
+    fn with_k2(self, v: lean_obj::Int) -> Self;
     /// `m₂`
     fn m2(&self) -> &crate::init::grind::ring::comm_solver::Mon;
     /// `{ self with m₂ := v }`
@@ -72,8 +72,8 @@ pub trait SimpResultApi: Sized {
 impl SimpResultApi for SimpResult {
     fn mk(
         p: crate::init::grind::ring::comm_solver::Poly,
-        k1: lean_obj::Obj,
-        k2: lean_obj::Obj,
+        k1: lean_obj::Int,
+        k2: lean_obj::Int,
         m2: crate::init::grind::ring::comm_solver::Mon,
     ) -> Self {
         lean_obj::Lean::from_obj(
@@ -106,15 +106,15 @@ impl SimpResultApi for SimpResult {
         }
         lean_obj::Lean::from_obj(o)
     }
-    fn k1(&self) -> &lean_obj::Obj {
+    fn k1(&self) -> &lean_obj::Int {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("SimpResult: not a SimpResult: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
+        <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_k1(self, v: lean_obj::Obj) -> Self {
+    fn with_k1(self, v: lean_obj::Int) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");
@@ -122,15 +122,15 @@ impl SimpResultApi for SimpResult {
         }
         lean_obj::Lean::from_obj(o)
     }
-    fn k2(&self) -> &lean_obj::Obj {
+    fn k2(&self) -> &lean_obj::Int {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("SimpResult: not a SimpResult: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2))
+        <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_k2(self, v: lean_obj::Obj) -> Self {
+    fn with_k2(self, v: lean_obj::Int) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");

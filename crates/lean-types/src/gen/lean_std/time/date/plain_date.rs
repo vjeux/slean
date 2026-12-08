@@ -4,7 +4,7 @@
 /// The fields of [`PlainDate`] (`Std.Time.PlainDate`), borrowed.
 pub struct PlainDateView<'a> {
     /// `year`
-    pub year: &'a lean_obj::Obj,
+    pub year: &'a lean_obj::Int,
     /// `month`
     pub month: &'a lean_obj::Obj,
     /// `day`
@@ -21,7 +21,7 @@ impl lean_obj::Kind for kinds::PlainDate {
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("PlainDate: not a PlainDate: {o:?}"));
         PlainDateView {
-            year: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
+            year: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)),
             month: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)),
             day: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2)),
             _p: core::marker::PhantomData,
@@ -38,11 +38,11 @@ pub type PlainDate = lean_obj::Lean<kinds::PlainDate>;
 /// Constructor, fields and updates of [`PlainDate`].
 pub trait PlainDateApi: Sized {
     /// `Std.Time.PlainDate.mk`
-    fn mk(year: lean_obj::Obj, month: lean_obj::Obj, day: lean_obj::Obj) -> Self;
+    fn mk(year: lean_obj::Int, month: lean_obj::Obj, day: lean_obj::Obj) -> Self;
     /// `year`
-    fn year(&self) -> &lean_obj::Obj;
+    fn year(&self) -> &lean_obj::Int;
     /// `{ self with year := v }`
-    fn with_year(self, v: lean_obj::Obj) -> Self;
+    fn with_year(self, v: lean_obj::Int) -> Self;
     /// `month`
     fn month(&self) -> &lean_obj::Obj;
     /// `{ self with month := v }`
@@ -54,7 +54,7 @@ pub trait PlainDateApi: Sized {
 }
 
 impl PlainDateApi for PlainDate {
-    fn mk(year: lean_obj::Obj, month: lean_obj::Obj, day: lean_obj::Obj) -> Self {
+    fn mk(year: lean_obj::Int, month: lean_obj::Obj, day: lean_obj::Obj) -> Self {
         lean_obj::Lean::from_obj(
             lean_obj::Obj::new_ctor(
                 0,
@@ -68,15 +68,15 @@ impl PlainDateApi for PlainDate {
             .finish(),
         )
     }
-    fn year(&self) -> &lean_obj::Obj {
+    fn year(&self) -> &lean_obj::Int {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("PlainDate: not a PlainDate: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
+        <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_year(self, v: lean_obj::Obj) -> Self {
+    fn with_year(self, v: lean_obj::Int) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");

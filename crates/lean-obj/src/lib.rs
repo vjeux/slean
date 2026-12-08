@@ -32,11 +32,15 @@ pub mod containers;
 pub mod except;
 pub mod ffi;
 pub mod monad;
+pub mod num;
 pub mod obj;
+pub mod ptrmap;
 pub mod statics;
 
 pub use containers::{LArray, LString, Nat};
+pub use num::Int;
 pub use obj::{Ctor, CtorInit, CtorMut, Kind, Lean, Obj, Value};
+pub use ptrmap::PtrMap;
 pub use statics::LeanStatic;
 
 /// Charges `n` heartbeats (Rust-native state at the Lean source's allocation points, never more

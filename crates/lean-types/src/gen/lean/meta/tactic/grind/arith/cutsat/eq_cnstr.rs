@@ -6,13 +6,13 @@ pub struct StateView<'a> {
     /// `a?`
     pub a_q: &'a crate::Option<crate::lean::expr::Expr>,
     /// `k`
-    pub k: &'a lean_obj::Obj,
+    pub k: &'a lean_obj::Int,
     /// `cs`
     pub cs: &'a lean_obj::LArray<
         crate::Prod<
             crate::lean::expr::Expr,
             crate::Prod<
-                lean_obj::Obj,
+                lean_obj::Int,
                 crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr,
             >,
         >,
@@ -32,12 +32,12 @@ impl lean_obj::Kind for kinds::State {
             .unwrap_or_else(|| panic!("State: not a State: {o:?}"));
         StateView {
             a_q: <crate::Option<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(0)),
-            k: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)),
+            k: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(1)),
             cs: <lean_obj::LArray<
                 crate::Prod<
                     crate::lean::expr::Expr,
                     crate::Prod<
-                        lean_obj::Obj,
+                        lean_obj::Int,
                         crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr,
                     >,
                 >,
@@ -59,12 +59,12 @@ pub trait StateApi: Sized {
     /// `Lean.Meta.Grind.Arith.Cutsat.PropagateMul.State.mk`
     fn mk(
         a_q: crate::Option<crate::lean::expr::Expr>,
-        k: lean_obj::Obj,
+        k: lean_obj::Int,
         cs: lean_obj::LArray<
             crate::Prod<
                 crate::lean::expr::Expr,
                 crate::Prod<
-                    lean_obj::Obj,
+                    lean_obj::Int,
                     crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr,
                 >,
             >,
@@ -76,9 +76,9 @@ pub trait StateApi: Sized {
     /// `{ self with a? := v }`
     fn with_a_q(self, v: crate::Option<crate::lean::expr::Expr>) -> Self;
     /// `k`
-    fn k(&self) -> &lean_obj::Obj;
+    fn k(&self) -> &lean_obj::Int;
     /// `{ self with k := v }`
-    fn with_k(self, v: lean_obj::Obj) -> Self;
+    fn with_k(self, v: lean_obj::Int) -> Self;
     /// `cs`
     fn cs(
         &self,
@@ -86,7 +86,7 @@ pub trait StateApi: Sized {
         crate::Prod<
             crate::lean::expr::Expr,
             crate::Prod<
-                lean_obj::Obj,
+                lean_obj::Int,
                 crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr,
             >,
         >,
@@ -98,7 +98,7 @@ pub trait StateApi: Sized {
             crate::Prod<
                 crate::lean::expr::Expr,
                 crate::Prod<
-                    lean_obj::Obj,
+                    lean_obj::Int,
                     crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr,
                 >,
             >,
@@ -113,12 +113,12 @@ pub trait StateApi: Sized {
 impl StateApi for State {
     fn mk(
         a_q: crate::Option<crate::lean::expr::Expr>,
-        k: lean_obj::Obj,
+        k: lean_obj::Int,
         cs: lean_obj::LArray<
             crate::Prod<
                 crate::lean::expr::Expr,
                 crate::Prod<
-                    lean_obj::Obj,
+                    lean_obj::Int,
                     crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr,
                 >,
             >,
@@ -155,15 +155,15 @@ impl StateApi for State {
         }
         lean_obj::Lean::from_obj(o)
     }
-    fn k(&self) -> &lean_obj::Obj {
+    fn k(&self) -> &lean_obj::Int {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("State: not a State: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
+        <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_k(self, v: lean_obj::Obj) -> Self {
+    fn with_k(self, v: lean_obj::Int) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");
@@ -177,7 +177,7 @@ impl StateApi for State {
         crate::Prod<
             crate::lean::expr::Expr,
             crate::Prod<
-                lean_obj::Obj,
+                lean_obj::Int,
                 crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr,
             >,
         >,
@@ -191,7 +191,7 @@ impl StateApi for State {
             crate::Prod<
                 crate::lean::expr::Expr,
                 crate::Prod<
-                    lean_obj::Obj,
+                    lean_obj::Int,
                     crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr,
                 >,
             >,
@@ -203,7 +203,7 @@ impl StateApi for State {
             crate::Prod<
                 crate::lean::expr::Expr,
                 crate::Prod<
-                    lean_obj::Obj,
+                    lean_obj::Int,
                     crate::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr,
                 >,
             >,

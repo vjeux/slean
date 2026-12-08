@@ -10,7 +10,7 @@ pub struct CnstrView<'a, T0> {
     /// `v`
     pub v: &'a T0,
     /// `k`
-    pub k: &'a lean_obj::Obj,
+    pub k: &'a lean_obj::Int,
     /// `e`
     pub e: &'a crate::lean::expr::Expr,
     /// `h?`
@@ -30,7 +30,7 @@ impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Cnstr<T0> {
             kind: crate::lean::meta::tactic::grind::order::types::CnstrKind::from_repr(c.u8(0)),
             u: <T0 as lean_obj::Value>::cast_ref(c.field(0)),
             v: <T0 as lean_obj::Value>::cast_ref(c.field(1)),
-            k: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2)),
+            k: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(2)),
             e: <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(3)),
             h_q: <crate::Option<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(4)),
             _p: core::marker::PhantomData,
@@ -51,7 +51,7 @@ pub trait CnstrApi<T0>: Sized {
         kind: crate::lean::meta::tactic::grind::order::types::CnstrKind,
         u: T0,
         v: T0,
-        k: lean_obj::Obj,
+        k: lean_obj::Int,
         e: crate::lean::expr::Expr,
         h_q: crate::Option<crate::lean::expr::Expr>,
     ) -> Self;
@@ -68,9 +68,9 @@ pub trait CnstrApi<T0>: Sized {
     /// `{ self with v := v }`
     fn with_v(self, v: T0) -> Self;
     /// `k`
-    fn k(&self) -> &lean_obj::Obj;
+    fn k(&self) -> &lean_obj::Int;
     /// `{ self with k := v }`
-    fn with_k(self, v: lean_obj::Obj) -> Self;
+    fn with_k(self, v: lean_obj::Int) -> Self;
     /// `e`
     fn e(&self) -> &crate::lean::expr::Expr;
     /// `{ self with e := v }`
@@ -86,7 +86,7 @@ impl<T0: lean_obj::Value> CnstrApi<T0> for Cnstr<T0> {
         kind: crate::lean::meta::tactic::grind::order::types::CnstrKind,
         u: T0,
         v: T0,
-        k: lean_obj::Obj,
+        k: lean_obj::Int,
         e: crate::lean::expr::Expr,
         h_q: crate::Option<crate::lean::expr::Expr>,
     ) -> Self {
@@ -154,15 +154,15 @@ impl<T0: lean_obj::Value> CnstrApi<T0> for Cnstr<T0> {
         }
         lean_obj::Lean::from_obj(o)
     }
-    fn k(&self) -> &lean_obj::Obj {
+    fn k(&self) -> &lean_obj::Int {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(5, 1))
             .unwrap_or_else(|| panic!("Cnstr: not a Cnstr: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2))
+        <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_k(self, v: lean_obj::Obj) -> Self {
+    fn with_k(self, v: lean_obj::Int) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");
@@ -1089,7 +1089,7 @@ impl ToPropagateApi for ToPropagate {
 /// The fields of [`Weight`] (`Lean.Meta.Grind.Order.Weight`), borrowed.
 pub struct WeightView<'a> {
     /// `k`
-    pub k: &'a lean_obj::Obj,
+    pub k: &'a lean_obj::Int,
     /// `strict`
     pub strict: bool,
     #[doc(hidden)]
@@ -1104,7 +1104,7 @@ impl lean_obj::Kind for kinds::Weight {
             .filter(|c| c.tag() == 0 && c.has_shape(1, 1))
             .unwrap_or_else(|| panic!("Weight: not a Weight: {o:?}"));
         WeightView {
-            k: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
+            k: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)),
             strict: c.u8(0) != 0,
             _p: core::marker::PhantomData,
         }
@@ -1120,11 +1120,11 @@ pub type Weight = lean_obj::Lean<kinds::Weight>;
 /// Constructor, fields and updates of [`Weight`].
 pub trait WeightApi: Sized {
     /// `Lean.Meta.Grind.Order.Weight.mk`
-    fn mk(k: lean_obj::Obj, strict: bool) -> Self;
+    fn mk(k: lean_obj::Int, strict: bool) -> Self;
     /// `k`
-    fn k(&self) -> &lean_obj::Obj;
+    fn k(&self) -> &lean_obj::Int;
     /// `{ self with k := v }`
-    fn with_k(self, v: lean_obj::Obj) -> Self;
+    fn with_k(self, v: lean_obj::Int) -> Self;
     /// `strict`
     fn strict(&self) -> bool;
     /// `{ self with strict := v }`
@@ -1132,22 +1132,22 @@ pub trait WeightApi: Sized {
 }
 
 impl WeightApi for Weight {
-    fn mk(k: lean_obj::Obj, strict: bool) -> Self {
+    fn mk(k: lean_obj::Int, strict: bool) -> Self {
         lean_obj::Lean::from_obj(
             lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(k)], 1)
                 .u8(0, strict as u8)
                 .finish(),
         )
     }
-    fn k(&self) -> &lean_obj::Obj {
+    fn k(&self) -> &lean_obj::Int {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(1, 1))
             .unwrap_or_else(|| panic!("Weight: not a Weight: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
+        <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_k(self, v: lean_obj::Obj) -> Self {
+    fn with_k(self, v: lean_obj::Int) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");

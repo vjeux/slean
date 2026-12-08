@@ -171,3 +171,9 @@ impl Nat {
         self.obj.unbox()
     }
 }
+
+impl std::fmt::Debug for LString {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:?}", self.as_str())
+    }
+}

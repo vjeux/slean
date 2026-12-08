@@ -3,9 +3,9 @@
 
 /// `Std.Time.Internal.UnitVal`, represented by its field `val`.
 impl lean_obj::Kind for kinds::UnitVal {
-    type View<'a> = &'a lean_obj::Obj;
-    fn view(o: &lean_obj::Obj) -> &lean_obj::Obj {
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(o)
+    type View<'a> = &'a lean_obj::Int;
+    fn view(o: &lean_obj::Obj) -> &lean_obj::Int {
+        <lean_obj::Int as lean_obj::Value>::cast_ref(o)
     }
     fn matches(_: &lean_obj::Obj) -> bool {
         true
@@ -17,15 +17,15 @@ pub type UnitVal = lean_obj::Lean<kinds::UnitVal>;
 /// Constructor and field of [`UnitVal`].
 pub trait UnitValApi: Sized {
     /// `Std.Time.Internal.UnitVal.ofInt`
-    fn mk(val: lean_obj::Obj) -> Self;
-    fn val(&self) -> &lean_obj::Obj;
+    fn mk(val: lean_obj::Int) -> Self;
+    fn val(&self) -> &lean_obj::Int;
 }
 
 impl UnitValApi for UnitVal {
-    fn mk(val: lean_obj::Obj) -> Self {
+    fn mk(val: lean_obj::Int) -> Self {
         lean_obj::Lean::from_obj(lean_obj::Value::into_obj(val))
     }
-    fn val(&self) -> &lean_obj::Obj {
+    fn val(&self) -> &lean_obj::Int {
         self.view()
     }
 }

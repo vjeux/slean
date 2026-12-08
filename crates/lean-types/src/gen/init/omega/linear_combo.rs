@@ -4,9 +4,9 @@
 /// The fields of [`LinearCombo`] (`Lean.Omega.LinearCombo`), borrowed.
 pub struct LinearComboView<'a> {
     /// `const`
-    pub r#const: &'a lean_obj::Obj,
+    pub r#const: &'a lean_obj::Int,
     /// `coeffs`
-    pub coeffs: &'a crate::List<lean_obj::Obj>,
+    pub coeffs: &'a crate::List<lean_obj::Int>,
     #[doc(hidden)]
     pub _p: core::marker::PhantomData<&'a ()>,
 }
@@ -19,8 +19,8 @@ impl lean_obj::Kind for kinds::LinearCombo {
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("LinearCombo: not a LinearCombo: {o:?}"));
         LinearComboView {
-            r#const: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
-            coeffs: <crate::List<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(1)),
+            r#const: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)),
+            coeffs: <crate::List<lean_obj::Int> as lean_obj::Value>::cast_ref(c.field(1)),
             _p: core::marker::PhantomData,
         }
     }
@@ -35,19 +35,19 @@ pub type LinearCombo = lean_obj::Lean<kinds::LinearCombo>;
 /// Constructor, fields and updates of [`LinearCombo`].
 pub trait LinearComboApi: Sized {
     /// `Lean.Omega.LinearCombo.mk`
-    fn mk(r#const: lean_obj::Obj, coeffs: crate::List<lean_obj::Obj>) -> Self;
+    fn mk(r#const: lean_obj::Int, coeffs: crate::List<lean_obj::Int>) -> Self;
     /// `const`
-    fn r#const(&self) -> &lean_obj::Obj;
+    fn r#const(&self) -> &lean_obj::Int;
     /// `{ self with const := v }`
-    fn with_const(self, v: lean_obj::Obj) -> Self;
+    fn with_const(self, v: lean_obj::Int) -> Self;
     /// `coeffs`
-    fn coeffs(&self) -> &crate::List<lean_obj::Obj>;
+    fn coeffs(&self) -> &crate::List<lean_obj::Int>;
     /// `{ self with coeffs := v }`
-    fn with_coeffs(self, v: crate::List<lean_obj::Obj>) -> Self;
+    fn with_coeffs(self, v: crate::List<lean_obj::Int>) -> Self;
 }
 
 impl LinearComboApi for LinearCombo {
-    fn mk(r#const: lean_obj::Obj, coeffs: crate::List<lean_obj::Obj>) -> Self {
+    fn mk(r#const: lean_obj::Int, coeffs: crate::List<lean_obj::Int>) -> Self {
         lean_obj::Lean::from_obj(
             lean_obj::Obj::new_ctor(
                 0,
@@ -60,15 +60,15 @@ impl LinearComboApi for LinearCombo {
             .finish(),
         )
     }
-    fn r#const(&self) -> &lean_obj::Obj {
+    fn r#const(&self) -> &lean_obj::Int {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("LinearCombo: not a LinearCombo: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
+        <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_const(self, v: lean_obj::Obj) -> Self {
+    fn with_const(self, v: lean_obj::Int) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");
@@ -76,15 +76,15 @@ impl LinearComboApi for LinearCombo {
         }
         lean_obj::Lean::from_obj(o)
     }
-    fn coeffs(&self) -> &crate::List<lean_obj::Obj> {
+    fn coeffs(&self) -> &crate::List<lean_obj::Int> {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
             .unwrap_or_else(|| panic!("LinearCombo: not a LinearCombo: {:?}", self.obj()));
-        <crate::List<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(1))
+        <crate::List<lean_obj::Int> as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_coeffs(self, v: crate::List<lean_obj::Obj>) -> Self {
+    fn with_coeffs(self, v: crate::List<lean_obj::Int>) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");

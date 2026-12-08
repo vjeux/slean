@@ -17,7 +17,7 @@ pub enum BlockView<'a, T0, T1> {
     },
     /// `Lean.Doc.Block.ol`
     Ol {
-        start: &'a lean_obj::Obj,
+        start: &'a lean_obj::Int,
         items: &'a lean_obj::LArray<
             crate::lean::doc_string::types::ListItem<crate::lean::doc_string::types::Block<T0, T1>>,
         >,
@@ -64,7 +64,7 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value> lean_obj::Kind for kinds::Block<T
             0 if c.has_shape(1, 0) => BlockView::Para { contents: <lean_obj::LArray<crate::lean::doc_string::types::Inline<T0>> as lean_obj::Value>::cast_ref(c.field(0)) },
             1 if c.has_shape(1, 0) => BlockView::Code { content: <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0)) },
             2 if c.has_shape(1, 0) => BlockView::Ul { items: <lean_obj::LArray<crate::lean::doc_string::types::ListItem<crate::lean::doc_string::types::Block<T0, T1>>> as lean_obj::Value>::cast_ref(c.field(0)) },
-            3 if c.has_shape(2, 0) => BlockView::Ol { start: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)), items: <lean_obj::LArray<crate::lean::doc_string::types::ListItem<crate::lean::doc_string::types::Block<T0, T1>>> as lean_obj::Value>::cast_ref(c.field(1)) },
+            3 if c.has_shape(2, 0) => BlockView::Ol { start: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)), items: <lean_obj::LArray<crate::lean::doc_string::types::ListItem<crate::lean::doc_string::types::Block<T0, T1>>> as lean_obj::Value>::cast_ref(c.field(1)) },
             4 if c.has_shape(1, 0) => BlockView::Dl { items: <lean_obj::LArray<crate::lean::doc_string::types::DescItem<crate::lean::doc_string::types::Inline<T0>, crate::lean::doc_string::types::Block<T0, T1>>> as lean_obj::Value>::cast_ref(c.field(0)) },
             5 if c.has_shape(1, 0) => BlockView::Blockquote { items: <lean_obj::LArray<crate::lean::doc_string::types::Block<T0, T1>> as lean_obj::Value>::cast_ref(c.field(0)) },
             6 if c.has_shape(1, 0) => BlockView::Concat { content: <lean_obj::LArray<crate::lean::doc_string::types::Block<T0, T1>> as lean_obj::Value>::cast_ref(c.field(0)) },
@@ -107,7 +107,7 @@ pub trait BlockApi<T0, T1>: Sized {
     ) -> Self;
     /// `Lean.Doc.Block.ol`
     fn ol(
-        start: lean_obj::Obj,
+        start: lean_obj::Int,
         items: lean_obj::LArray<
             crate::lean::doc_string::types::ListItem<crate::lean::doc_string::types::Block<T0, T1>>,
         >,
@@ -153,7 +153,7 @@ impl<T0: lean_obj::Value, T1: lean_obj::Value> BlockApi<T0, T1> for Block<T0, T1
         )
     }
     fn ol(
-        start: lean_obj::Obj,
+        start: lean_obj::Int,
         items: lean_obj::LArray<
             crate::lean::doc_string::types::ListItem<crate::lean::doc_string::types::Block<T0, T1>>,
         >,

@@ -829,35 +829,35 @@ pub enum EqCnstrProofView<'a> {
     },
     /// `Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.superpose`
     Superpose {
-        k1: &'a lean_obj::Obj,
+        k1: &'a lean_obj::Int,
         m1: &'a crate::init::grind::ring::comm_solver::Mon,
         c1: &'a crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr,
-        k2: &'a lean_obj::Obj,
+        k2: &'a lean_obj::Int,
         m2: &'a crate::init::grind::ring::comm_solver::Mon,
         c2: &'a crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr,
     },
     /// `Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.simp`
     Simp {
-        k1: &'a lean_obj::Obj,
+        k1: &'a lean_obj::Int,
         c1: &'a crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr,
-        k2: &'a lean_obj::Obj,
+        k2: &'a lean_obj::Int,
         m2: &'a crate::init::grind::ring::comm_solver::Mon,
         c2: &'a crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr,
     },
     /// `Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.mul`
     Mul {
-        k: &'a lean_obj::Obj,
+        k: &'a lean_obj::Int,
         e: &'a crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr,
     },
     /// `Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.div`
     Div {
-        k: &'a lean_obj::Obj,
+        k: &'a lean_obj::Int,
         e: &'a crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr,
     },
     /// `Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.gcd`
     Gcd {
-        a: &'a lean_obj::Obj,
-        b: &'a lean_obj::Obj,
+        a: &'a lean_obj::Int,
+        b: &'a lean_obj::Int,
         c1: &'a crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr,
         c2: &'a crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr,
     },
@@ -886,11 +886,11 @@ impl lean_obj::Kind for kinds::EqCnstrProof {
         match c.tag() {
             0 if c.has_shape(4, 0) => EqCnstrProofView::Core { a: <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(0)), b: <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(1)), ra: <crate::init::grind::ring::comm_solver::Expr as lean_obj::Value>::cast_ref(c.field(2)), rb: <crate::init::grind::ring::comm_solver::Expr as lean_obj::Value>::cast_ref(c.field(3)) },
             1 if c.has_shape(6, 0) => EqCnstrProofView::CoreS { a: <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(0)), b: <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(1)), sa: <crate::init::grind::ring::comm_solver::Expr as lean_obj::Value>::cast_ref(c.field(2)), sb: <crate::init::grind::ring::comm_solver::Expr as lean_obj::Value>::cast_ref(c.field(3)), ra: <crate::init::grind::ring::comm_solver::Expr as lean_obj::Value>::cast_ref(c.field(4)), rb: <crate::init::grind::ring::comm_solver::Expr as lean_obj::Value>::cast_ref(c.field(5)) },
-            2 if c.has_shape(6, 0) => EqCnstrProofView::Superpose { k1: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)), m1: <crate::init::grind::ring::comm_solver::Mon as lean_obj::Value>::cast_ref(c.field(1)), c1: <crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr as lean_obj::Value>::cast_ref(c.field(2)), k2: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(3)), m2: <crate::init::grind::ring::comm_solver::Mon as lean_obj::Value>::cast_ref(c.field(4)), c2: <crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr as lean_obj::Value>::cast_ref(c.field(5)) },
-            3 if c.has_shape(5, 0) => EqCnstrProofView::Simp { k1: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)), c1: <crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr as lean_obj::Value>::cast_ref(c.field(1)), k2: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2)), m2: <crate::init::grind::ring::comm_solver::Mon as lean_obj::Value>::cast_ref(c.field(3)), c2: <crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr as lean_obj::Value>::cast_ref(c.field(4)) },
-            4 if c.has_shape(2, 0) => EqCnstrProofView::Mul { k: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)), e: <crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr as lean_obj::Value>::cast_ref(c.field(1)) },
-            5 if c.has_shape(2, 0) => EqCnstrProofView::Div { k: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)), e: <crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr as lean_obj::Value>::cast_ref(c.field(1)) },
-            6 if c.has_shape(4, 0) => EqCnstrProofView::Gcd { a: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)), b: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)), c1: <crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr as lean_obj::Value>::cast_ref(c.field(2)), c2: <crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr as lean_obj::Value>::cast_ref(c.field(3)) },
+            2 if c.has_shape(6, 0) => EqCnstrProofView::Superpose { k1: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)), m1: <crate::init::grind::ring::comm_solver::Mon as lean_obj::Value>::cast_ref(c.field(1)), c1: <crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr as lean_obj::Value>::cast_ref(c.field(2)), k2: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(3)), m2: <crate::init::grind::ring::comm_solver::Mon as lean_obj::Value>::cast_ref(c.field(4)), c2: <crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr as lean_obj::Value>::cast_ref(c.field(5)) },
+            3 if c.has_shape(5, 0) => EqCnstrProofView::Simp { k1: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)), c1: <crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr as lean_obj::Value>::cast_ref(c.field(1)), k2: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(2)), m2: <crate::init::grind::ring::comm_solver::Mon as lean_obj::Value>::cast_ref(c.field(3)), c2: <crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr as lean_obj::Value>::cast_ref(c.field(4)) },
+            4 if c.has_shape(2, 0) => EqCnstrProofView::Mul { k: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)), e: <crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr as lean_obj::Value>::cast_ref(c.field(1)) },
+            5 if c.has_shape(2, 0) => EqCnstrProofView::Div { k: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)), e: <crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr as lean_obj::Value>::cast_ref(c.field(1)) },
+            6 if c.has_shape(4, 0) => EqCnstrProofView::Gcd { a: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)), b: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(1)), c1: <crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr as lean_obj::Value>::cast_ref(c.field(2)), c2: <crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr as lean_obj::Value>::cast_ref(c.field(3)) },
             7 if c.has_shape(3, 0) => EqCnstrProofView::NumEq0 { k: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0)), c1: <crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr as lean_obj::Value>::cast_ref(c.field(1)), c2: <crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr as lean_obj::Value>::cast_ref(c.field(2)) },
             t => panic!("EqCnstrProof: constructor {t} with {} fields", c.num_objs()),
         }
@@ -936,35 +936,35 @@ pub trait EqCnstrProofApi: Sized {
     ) -> Self;
     /// `Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.superpose`
     fn superpose(
-        k1: lean_obj::Obj,
+        k1: lean_obj::Int,
         m1: crate::init::grind::ring::comm_solver::Mon,
         c1: crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr,
-        k2: lean_obj::Obj,
+        k2: lean_obj::Int,
         m2: crate::init::grind::ring::comm_solver::Mon,
         c2: crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr,
     ) -> Self;
     /// `Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.simp`
     fn simp(
-        k1: lean_obj::Obj,
+        k1: lean_obj::Int,
         c1: crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr,
-        k2: lean_obj::Obj,
+        k2: lean_obj::Int,
         m2: crate::init::grind::ring::comm_solver::Mon,
         c2: crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr,
     ) -> Self;
     /// `Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.mul`
     fn mul(
-        k: lean_obj::Obj,
+        k: lean_obj::Int,
         e: crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr,
     ) -> Self;
     /// `Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.div`
     fn div(
-        k: lean_obj::Obj,
+        k: lean_obj::Int,
         e: crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr,
     ) -> Self;
     /// `Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.gcd`
     fn gcd(
-        a: lean_obj::Obj,
-        b: lean_obj::Obj,
+        a: lean_obj::Int,
+        b: lean_obj::Int,
         c1: crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr,
         c2: crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr,
     ) -> Self;
@@ -1022,10 +1022,10 @@ impl EqCnstrProofApi for EqCnstrProof {
         )
     }
     fn superpose(
-        k1: lean_obj::Obj,
+        k1: lean_obj::Int,
         m1: crate::init::grind::ring::comm_solver::Mon,
         c1: crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr,
-        k2: lean_obj::Obj,
+        k2: lean_obj::Int,
         m2: crate::init::grind::ring::comm_solver::Mon,
         c2: crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr,
     ) -> Self {
@@ -1046,9 +1046,9 @@ impl EqCnstrProofApi for EqCnstrProof {
         )
     }
     fn simp(
-        k1: lean_obj::Obj,
+        k1: lean_obj::Int,
         c1: crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr,
-        k2: lean_obj::Obj,
+        k2: lean_obj::Int,
         m2: crate::init::grind::ring::comm_solver::Mon,
         c2: crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr,
     ) -> Self {
@@ -1068,7 +1068,7 @@ impl EqCnstrProofApi for EqCnstrProof {
         )
     }
     fn mul(
-        k: lean_obj::Obj,
+        k: lean_obj::Int,
         e: crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr,
     ) -> Self {
         lean_obj::Lean::from_obj(
@@ -1081,7 +1081,7 @@ impl EqCnstrProofApi for EqCnstrProof {
         )
     }
     fn div(
-        k: lean_obj::Obj,
+        k: lean_obj::Int,
         e: crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr,
     ) -> Self {
         lean_obj::Lean::from_obj(
@@ -1094,8 +1094,8 @@ impl EqCnstrProofApi for EqCnstrProof {
         )
     }
     fn gcd(
-        a: lean_obj::Obj,
-        b: lean_obj::Obj,
+        a: lean_obj::Int,
+        b: lean_obj::Int,
         c1: crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr,
         c2: crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr,
     ) -> Self {
@@ -1441,9 +1441,9 @@ pub enum PolyDerivationView<'a> {
     /// `Lean.Meta.Grind.Arith.CommRing.PolyDerivation.step`
     Step {
         p: &'a crate::init::grind::ring::comm_solver::Poly,
-        k1: &'a lean_obj::Obj,
+        k1: &'a lean_obj::Int,
         d: &'a crate::lean::meta::tactic::grind::arith::comm_ring::types::PolyDerivation,
-        k2: &'a lean_obj::Obj,
+        k2: &'a lean_obj::Int,
         m2: &'a crate::init::grind::ring::comm_solver::Mon,
         c: &'a crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr,
     },
@@ -1471,7 +1471,7 @@ impl lean_obj::Kind for kinds::PolyDerivation {
             .unwrap_or_else(|| panic!("PolyDerivation: not a constructor: {o:?}"));
         match c.tag() {
             0 if c.has_shape(1, 0) => PolyDerivationView::Input { p: <crate::init::grind::ring::comm_solver::Poly as lean_obj::Value>::cast_ref(c.field(0)) },
-            1 if c.has_shape(6, 0) => PolyDerivationView::Step { p: <crate::init::grind::ring::comm_solver::Poly as lean_obj::Value>::cast_ref(c.field(0)), k1: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)), d: <crate::lean::meta::tactic::grind::arith::comm_ring::types::PolyDerivation as lean_obj::Value>::cast_ref(c.field(2)), k2: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(3)), m2: <crate::init::grind::ring::comm_solver::Mon as lean_obj::Value>::cast_ref(c.field(4)), c: <crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr as lean_obj::Value>::cast_ref(c.field(5)) },
+            1 if c.has_shape(6, 0) => PolyDerivationView::Step { p: <crate::init::grind::ring::comm_solver::Poly as lean_obj::Value>::cast_ref(c.field(0)), k1: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(1)), d: <crate::lean::meta::tactic::grind::arith::comm_ring::types::PolyDerivation as lean_obj::Value>::cast_ref(c.field(2)), k2: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(3)), m2: <crate::init::grind::ring::comm_solver::Mon as lean_obj::Value>::cast_ref(c.field(4)), c: <crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr as lean_obj::Value>::cast_ref(c.field(5)) },
             2 if c.has_shape(3, 0) => PolyDerivationView::NormEq0 { p: <crate::init::grind::ring::comm_solver::Poly as lean_obj::Value>::cast_ref(c.field(0)), d: <crate::lean::meta::tactic::grind::arith::comm_ring::types::PolyDerivation as lean_obj::Value>::cast_ref(c.field(1)), c: <crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr as lean_obj::Value>::cast_ref(c.field(2)) },
             t => panic!("PolyDerivation: constructor {t} with {} fields", c.num_objs()),
         }
@@ -1499,9 +1499,9 @@ pub trait PolyDerivationApi: Sized {
     /// `Lean.Meta.Grind.Arith.CommRing.PolyDerivation.step`
     fn step(
         p: crate::init::grind::ring::comm_solver::Poly,
-        k1: lean_obj::Obj,
+        k1: lean_obj::Int,
         d: crate::lean::meta::tactic::grind::arith::comm_ring::types::PolyDerivation,
-        k2: lean_obj::Obj,
+        k2: lean_obj::Int,
         m2: crate::init::grind::ring::comm_solver::Mon,
         c: crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr,
     ) -> Self;
@@ -1521,9 +1521,9 @@ impl PolyDerivationApi for PolyDerivation {
     }
     fn step(
         p: crate::init::grind::ring::comm_solver::Poly,
-        k1: lean_obj::Obj,
+        k1: lean_obj::Int,
         d: crate::lean::meta::tactic::grind::arith::comm_ring::types::PolyDerivation,
-        k2: lean_obj::Obj,
+        k2: lean_obj::Int,
         m2: crate::init::grind::ring::comm_solver::Mon,
         c: crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr,
     ) -> Self {

@@ -17,7 +17,7 @@ pub enum UnpackedFloatView<'a> {
     Finite {
         sign: crate::init::data::float::model::unpacked::sign::Sign,
         mantissa: &'a lean_obj::Nat,
-        exponent: &'a lean_obj::Obj,
+        exponent: &'a lean_obj::Int,
     },
     #[doc(hidden)]
     _Phantom(core::marker::PhantomData<&'a ()>),
@@ -46,7 +46,7 @@ impl lean_obj::Kind for kinds::UnpackedFloat {
             3 if c.has_shape(2, 1) => UnpackedFloatView::Finite {
                 sign: crate::init::data::float::model::unpacked::sign::Sign::from_repr(c.u8(0)),
                 mantissa: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0)),
-                exponent: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)),
+                exponent: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(1)),
             },
             t => panic!(
                 "UnpackedFloat: constructor {t} with {} fields",
@@ -82,7 +82,7 @@ pub trait UnpackedFloatApi: Sized {
     fn finite(
         sign: crate::init::data::float::model::unpacked::sign::Sign,
         mantissa: lean_obj::Nat,
-        exponent: lean_obj::Obj,
+        exponent: lean_obj::Int,
     ) -> Self;
 }
 
@@ -99,7 +99,7 @@ impl UnpackedFloatApi for UnpackedFloat {
     fn finite(
         sign: crate::init::data::float::model::unpacked::sign::Sign,
         mantissa: lean_obj::Nat,
-        exponent: lean_obj::Obj,
+        exponent: lean_obj::Int,
     ) -> Self {
         lean_obj::Lean::from_obj(
             lean_obj::Obj::new_ctor(

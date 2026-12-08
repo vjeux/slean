@@ -2337,7 +2337,7 @@ pub struct FinalizeInductiveDeclView<'a> {
     /// `indFvars`
     pub ind_fvars: &'a lean_obj::LArray<crate::lean::expr::Expr>,
     /// `numParams`
-    pub num_params: &'a lean_obj::Obj,
+    pub num_params: &'a lean_obj::Int,
     /// `rs`
     pub rs: &'a lean_obj::LArray<crate::lean::elab::mutual_inductive::PreElabHeaderResult>,
     #[doc(hidden)]
@@ -2351,7 +2351,7 @@ impl lean_obj::Kind for kinds::FinalizeInductiveDecl {
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("FinalizeInductiveDecl: not a FinalizeInductiveDecl: {o:?}"));
-        FinalizeInductiveDeclView { decl: <crate::lean::declaration::Declaration as lean_obj::Value>::cast_ref(c.field(0)), ind_fvars: <lean_obj::LArray<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(1)), num_params: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2)), rs: <lean_obj::LArray<crate::lean::elab::mutual_inductive::PreElabHeaderResult> as lean_obj::Value>::cast_ref(c.field(3)), _p: core::marker::PhantomData }
+        FinalizeInductiveDeclView { decl: <crate::lean::declaration::Declaration as lean_obj::Value>::cast_ref(c.field(0)), ind_fvars: <lean_obj::LArray<crate::lean::expr::Expr> as lean_obj::Value>::cast_ref(c.field(1)), num_params: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(2)), rs: <lean_obj::LArray<crate::lean::elab::mutual_inductive::PreElabHeaderResult> as lean_obj::Value>::cast_ref(c.field(3)), _p: core::marker::PhantomData }
     }
     fn matches(o: &lean_obj::Obj) -> bool {
         o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(4, 0))
@@ -2367,7 +2367,7 @@ pub trait FinalizeInductiveDeclApi: Sized {
     fn mk(
         decl: crate::lean::declaration::Declaration,
         ind_fvars: lean_obj::LArray<crate::lean::expr::Expr>,
-        num_params: lean_obj::Obj,
+        num_params: lean_obj::Int,
         rs: lean_obj::LArray<crate::lean::elab::mutual_inductive::PreElabHeaderResult>,
     ) -> Self;
     /// `decl`
@@ -2379,9 +2379,9 @@ pub trait FinalizeInductiveDeclApi: Sized {
     /// `{ self with indFvars := v }`
     fn with_ind_fvars(self, v: lean_obj::LArray<crate::lean::expr::Expr>) -> Self;
     /// `numParams`
-    fn num_params(&self) -> &lean_obj::Obj;
+    fn num_params(&self) -> &lean_obj::Int;
     /// `{ self with numParams := v }`
-    fn with_num_params(self, v: lean_obj::Obj) -> Self;
+    fn with_num_params(self, v: lean_obj::Int) -> Self;
     /// `rs`
     fn rs(&self) -> &lean_obj::LArray<crate::lean::elab::mutual_inductive::PreElabHeaderResult>;
     /// `{ self with rs := v }`
@@ -2395,7 +2395,7 @@ impl FinalizeInductiveDeclApi for FinalizeInductiveDecl {
     fn mk(
         decl: crate::lean::declaration::Declaration,
         ind_fvars: lean_obj::LArray<crate::lean::expr::Expr>,
-        num_params: lean_obj::Obj,
+        num_params: lean_obj::Int,
         rs: lean_obj::LArray<crate::lean::elab::mutual_inductive::PreElabHeaderResult>,
     ) -> Self {
         lean_obj::Lean::from_obj(
@@ -2454,7 +2454,7 @@ impl FinalizeInductiveDeclApi for FinalizeInductiveDecl {
         }
         lean_obj::Lean::from_obj(o)
     }
-    fn num_params(&self) -> &lean_obj::Obj {
+    fn num_params(&self) -> &lean_obj::Int {
         let c = self
             .obj()
             .ctor()
@@ -2465,9 +2465,9 @@ impl FinalizeInductiveDeclApi for FinalizeInductiveDecl {
                     self.obj()
                 )
             });
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2))
+        <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_num_params(self, v: lean_obj::Obj) -> Self {
+    fn with_num_params(self, v: lean_obj::Int) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");

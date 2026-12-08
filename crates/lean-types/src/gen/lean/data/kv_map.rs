@@ -12,7 +12,7 @@ pub enum DataValueView<'a> {
     /// `Lean.DataValue.ofNat`
     OfNat { v: &'a lean_obj::Nat },
     /// `Lean.DataValue.ofInt`
-    OfInt { v: &'a lean_obj::Obj },
+    OfInt { v: &'a lean_obj::Int },
     /// `Lean.DataValue.ofSyntax`
     OfSyntax { v: &'a crate::init::prelude::Syntax },
     #[doc(hidden)]
@@ -43,7 +43,7 @@ impl lean_obj::Kind for kinds::DataValue {
                 v: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(0)),
             },
             4 if c.has_shape(1, 0) => DataValueView::OfInt {
-                v: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
+                v: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)),
             },
             5 if c.has_shape(1, 0) => DataValueView::OfSyntax {
                 v: <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(0)),
@@ -81,7 +81,7 @@ pub trait DataValueApi: Sized {
     /// `Lean.DataValue.ofNat`
     fn of_nat(v: lean_obj::Nat) -> Self;
     /// `Lean.DataValue.ofInt`
-    fn of_int(v: lean_obj::Obj) -> Self;
+    fn of_int(v: lean_obj::Int) -> Self;
     /// `Lean.DataValue.ofSyntax`
     fn of_syntax(v: crate::init::prelude::Syntax) -> Self;
 }
@@ -105,7 +105,7 @@ impl DataValueApi for DataValue {
             lean_obj::Obj::new_ctor(3, [lean_obj::Value::into_obj(v)], 0).finish(),
         )
     }
-    fn of_int(v: lean_obj::Obj) -> Self {
+    fn of_int(v: lean_obj::Int) -> Self {
         lean_obj::Lean::from_obj(
             lean_obj::Obj::new_ctor(4, [lean_obj::Value::into_obj(v)], 0).finish(),
         )

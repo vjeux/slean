@@ -127,14 +127,14 @@ pub enum DiseqCnstrProofView<'a> {
     },
     /// `Lean.Meta.Grind.Arith.Linear.DiseqCnstrProof.subst`
     Subst {
-        k1: &'a lean_obj::Obj,
-        k2: &'a lean_obj::Obj,
+        k1: &'a lean_obj::Int,
+        k2: &'a lean_obj::Int,
         c1: &'a crate::lean::meta::tactic::grind::arith::linear::types::EqCnstr,
         c2: &'a crate::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr,
     },
     /// `Lean.Meta.Grind.Arith.Linear.DiseqCnstrProof.subst1`
     Subst1 {
-        k: &'a lean_obj::Obj,
+        k: &'a lean_obj::Int,
         c1: &'a crate::lean::meta::tactic::grind::arith::linear::types::EqCnstr,
         c2: &'a crate::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr,
     },
@@ -162,8 +162,8 @@ impl lean_obj::Kind for kinds::DiseqCnstrProof {
             1 if c.has_shape(2, 0) => DiseqCnstrProofView::Ring { c: <crate::lean::meta::tactic::grind::arith::linear::types::RingDiseqCnstr as lean_obj::Value>::cast_ref(c.field(0)), lhs: <crate::init::grind::ordered::linarith::Expr as lean_obj::Value>::cast_ref(c.field(1)) },
             2 if c.has_shape(5, 0) => DiseqCnstrProofView::CoreOfNat { a: <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(0)), b: <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(1)), nat_struct_id: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2)), lhs: <crate::init::grind::ordered::linarith::Expr as lean_obj::Value>::cast_ref(c.field(3)), rhs: <crate::init::grind::ordered::linarith::Expr as lean_obj::Value>::cast_ref(c.field(4)) },
             3 if c.has_shape(1, 0) => DiseqCnstrProofView::Neg { c: <crate::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr as lean_obj::Value>::cast_ref(c.field(0)) },
-            4 if c.has_shape(4, 0) => DiseqCnstrProofView::Subst { k1: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)), k2: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)), c1: <crate::lean::meta::tactic::grind::arith::linear::types::EqCnstr as lean_obj::Value>::cast_ref(c.field(2)), c2: <crate::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr as lean_obj::Value>::cast_ref(c.field(3)) },
-            5 if c.has_shape(3, 0) => DiseqCnstrProofView::Subst1 { k: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)), c1: <crate::lean::meta::tactic::grind::arith::linear::types::EqCnstr as lean_obj::Value>::cast_ref(c.field(1)), c2: <crate::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr as lean_obj::Value>::cast_ref(c.field(2)) },
+            4 if c.has_shape(4, 0) => DiseqCnstrProofView::Subst { k1: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)), k2: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(1)), c1: <crate::lean::meta::tactic::grind::arith::linear::types::EqCnstr as lean_obj::Value>::cast_ref(c.field(2)), c2: <crate::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr as lean_obj::Value>::cast_ref(c.field(3)) },
+            5 if c.has_shape(3, 0) => DiseqCnstrProofView::Subst1 { k: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)), c1: <crate::lean::meta::tactic::grind::arith::linear::types::EqCnstr as lean_obj::Value>::cast_ref(c.field(1)), c2: <crate::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr as lean_obj::Value>::cast_ref(c.field(2)) },
             t => panic!("DiseqCnstrProof: constructor {t} with {} fields", c.num_objs()),
         }
     }
@@ -212,14 +212,14 @@ pub trait DiseqCnstrProofApi: Sized {
     fn neg(c: crate::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr) -> Self;
     /// `Lean.Meta.Grind.Arith.Linear.DiseqCnstrProof.subst`
     fn subst(
-        k1: lean_obj::Obj,
-        k2: lean_obj::Obj,
+        k1: lean_obj::Int,
+        k2: lean_obj::Int,
         c1: crate::lean::meta::tactic::grind::arith::linear::types::EqCnstr,
         c2: crate::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr,
     ) -> Self;
     /// `Lean.Meta.Grind.Arith.Linear.DiseqCnstrProof.subst1`
     fn subst1(
-        k: lean_obj::Obj,
+        k: lean_obj::Int,
         c1: crate::lean::meta::tactic::grind::arith::linear::types::EqCnstr,
         c2: crate::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr,
     ) -> Self;
@@ -289,8 +289,8 @@ impl DiseqCnstrProofApi for DiseqCnstrProof {
         )
     }
     fn subst(
-        k1: lean_obj::Obj,
-        k2: lean_obj::Obj,
+        k1: lean_obj::Int,
+        k2: lean_obj::Int,
         c1: crate::lean::meta::tactic::grind::arith::linear::types::EqCnstr,
         c2: crate::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr,
     ) -> Self {
@@ -309,7 +309,7 @@ impl DiseqCnstrProofApi for DiseqCnstrProof {
         )
     }
     fn subst1(
-        k: lean_obj::Obj,
+        k: lean_obj::Int,
         c1: crate::lean::meta::tactic::grind::arith::linear::types::EqCnstr,
         c2: crate::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr,
     ) -> Self {
@@ -1860,7 +1860,7 @@ pub enum RingDiseqCnstrProofView<'a> {
     /// `Lean.Meta.Grind.Arith.Linear.RingDiseqCnstrProof.cancelDen`
     CancelDen {
         c: &'a crate::lean::meta::tactic::grind::arith::linear::types::RingDiseqCnstr,
-        val: &'a lean_obj::Obj,
+        val: &'a lean_obj::Int,
         x: &'a lean_obj::Nat,
         n: &'a lean_obj::Nat,
     },
@@ -1882,7 +1882,7 @@ impl lean_obj::Kind for kinds::RingDiseqCnstrProof {
             .unwrap_or_else(|| panic!("RingDiseqCnstrProof: not a constructor: {o:?}"));
         match c.tag() {
             0 if c.has_shape(4, 0) => RingDiseqCnstrProofView::Core { a: <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(0)), b: <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(1)), ra: <crate::init::grind::ring::comm_solver::Expr as lean_obj::Value>::cast_ref(c.field(2)), rb: <crate::init::grind::ring::comm_solver::Expr as lean_obj::Value>::cast_ref(c.field(3)) },
-            1 if c.has_shape(4, 0) => RingDiseqCnstrProofView::CancelDen { c: <crate::lean::meta::tactic::grind::arith::linear::types::RingDiseqCnstr as lean_obj::Value>::cast_ref(c.field(0)), val: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)), x: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2)), n: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(3)) },
+            1 if c.has_shape(4, 0) => RingDiseqCnstrProofView::CancelDen { c: <crate::lean::meta::tactic::grind::arith::linear::types::RingDiseqCnstr as lean_obj::Value>::cast_ref(c.field(0)), val: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(1)), x: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2)), n: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(3)) },
             t => panic!("RingDiseqCnstrProof: constructor {t} with {} fields", c.num_objs()),
         }
     }
@@ -1913,7 +1913,7 @@ pub trait RingDiseqCnstrProofApi: Sized {
     /// `Lean.Meta.Grind.Arith.Linear.RingDiseqCnstrProof.cancelDen`
     fn cancel_den(
         c: crate::lean::meta::tactic::grind::arith::linear::types::RingDiseqCnstr,
-        val: lean_obj::Obj,
+        val: lean_obj::Int,
         x: lean_obj::Nat,
         n: lean_obj::Nat,
     ) -> Self;
@@ -1942,7 +1942,7 @@ impl RingDiseqCnstrProofApi for RingDiseqCnstrProof {
     }
     fn cancel_den(
         c: crate::lean::meta::tactic::grind::arith::linear::types::RingDiseqCnstr,
-        val: lean_obj::Obj,
+        val: lean_obj::Int,
         x: lean_obj::Nat,
         n: lean_obj::Nat,
     ) -> Self {
@@ -2076,7 +2076,7 @@ pub enum RingEqCnstrProofView<'a> {
     /// `Lean.Meta.Grind.Arith.Linear.RingEqCnstrProof.cancelDen`
     CancelDen {
         c: &'a crate::lean::meta::tactic::grind::arith::linear::types::RingEqCnstr,
-        val: &'a lean_obj::Obj,
+        val: &'a lean_obj::Int,
         x: &'a lean_obj::Nat,
         n: &'a lean_obj::Nat,
     },
@@ -2099,7 +2099,7 @@ impl lean_obj::Kind for kinds::RingEqCnstrProof {
         match c.tag() {
             0 if c.has_shape(4, 0) => RingEqCnstrProofView::Core { a: <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(0)), b: <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(1)), ra: <crate::init::grind::ring::comm_solver::Expr as lean_obj::Value>::cast_ref(c.field(2)), rb: <crate::init::grind::ring::comm_solver::Expr as lean_obj::Value>::cast_ref(c.field(3)) },
             1 if c.has_shape(1, 0) => RingEqCnstrProofView::Symm { c: <crate::lean::meta::tactic::grind::arith::linear::types::RingEqCnstr as lean_obj::Value>::cast_ref(c.field(0)) },
-            2 if c.has_shape(4, 0) => RingEqCnstrProofView::CancelDen { c: <crate::lean::meta::tactic::grind::arith::linear::types::RingEqCnstr as lean_obj::Value>::cast_ref(c.field(0)), val: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)), x: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2)), n: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(3)) },
+            2 if c.has_shape(4, 0) => RingEqCnstrProofView::CancelDen { c: <crate::lean::meta::tactic::grind::arith::linear::types::RingEqCnstr as lean_obj::Value>::cast_ref(c.field(0)), val: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(1)), x: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2)), n: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(3)) },
             t => panic!("RingEqCnstrProof: constructor {t} with {} fields", c.num_objs()),
         }
     }
@@ -2133,7 +2133,7 @@ pub trait RingEqCnstrProofApi: Sized {
     /// `Lean.Meta.Grind.Arith.Linear.RingEqCnstrProof.cancelDen`
     fn cancel_den(
         c: crate::lean::meta::tactic::grind::arith::linear::types::RingEqCnstr,
-        val: lean_obj::Obj,
+        val: lean_obj::Int,
         x: lean_obj::Nat,
         n: lean_obj::Nat,
     ) -> Self;
@@ -2167,7 +2167,7 @@ impl RingEqCnstrProofApi for RingEqCnstrProof {
     }
     fn cancel_den(
         c: crate::lean::meta::tactic::grind::arith::linear::types::RingEqCnstr,
-        val: lean_obj::Obj,
+        val: lean_obj::Int,
         x: lean_obj::Nat,
         n: lean_obj::Nat,
     ) -> Self {
@@ -2327,7 +2327,7 @@ pub enum RingIneqCnstrProofView<'a> {
     /// `Lean.Meta.Grind.Arith.Linear.RingIneqCnstrProof.cancelDen`
     CancelDen {
         c: &'a crate::lean::meta::tactic::grind::arith::linear::types::RingIneqCnstr,
-        val: &'a lean_obj::Obj,
+        val: &'a lean_obj::Int,
         x: &'a lean_obj::Nat,
         n: &'a lean_obj::Nat,
     },
@@ -2350,7 +2350,7 @@ impl lean_obj::Kind for kinds::RingIneqCnstrProof {
         match c.tag() {
             0 if c.has_shape(3, 0) => RingIneqCnstrProofView::Core { e: <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(0)), lhs: <crate::init::grind::ring::comm_solver::Expr as lean_obj::Value>::cast_ref(c.field(1)), rhs: <crate::init::grind::ring::comm_solver::Expr as lean_obj::Value>::cast_ref(c.field(2)) },
             1 if c.has_shape(3, 0) => RingIneqCnstrProofView::NotCore { e: <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(0)), lhs: <crate::init::grind::ring::comm_solver::Expr as lean_obj::Value>::cast_ref(c.field(1)), rhs: <crate::init::grind::ring::comm_solver::Expr as lean_obj::Value>::cast_ref(c.field(2)) },
-            2 if c.has_shape(4, 0) => RingIneqCnstrProofView::CancelDen { c: <crate::lean::meta::tactic::grind::arith::linear::types::RingIneqCnstr as lean_obj::Value>::cast_ref(c.field(0)), val: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)), x: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2)), n: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(3)) },
+            2 if c.has_shape(4, 0) => RingIneqCnstrProofView::CancelDen { c: <crate::lean::meta::tactic::grind::arith::linear::types::RingIneqCnstr as lean_obj::Value>::cast_ref(c.field(0)), val: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(1)), x: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(2)), n: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(3)) },
             t => panic!("RingIneqCnstrProof: constructor {t} with {} fields", c.num_objs()),
         }
     }
@@ -2387,7 +2387,7 @@ pub trait RingIneqCnstrProofApi: Sized {
     /// `Lean.Meta.Grind.Arith.Linear.RingIneqCnstrProof.cancelDen`
     fn cancel_den(
         c: crate::lean::meta::tactic::grind::arith::linear::types::RingIneqCnstr,
-        val: lean_obj::Obj,
+        val: lean_obj::Int,
         x: lean_obj::Nat,
         n: lean_obj::Nat,
     ) -> Self;
@@ -2432,7 +2432,7 @@ impl RingIneqCnstrProofApi for RingIneqCnstrProof {
     }
     fn cancel_den(
         c: crate::lean::meta::tactic::grind::arith::linear::types::RingIneqCnstr,
-        val: lean_obj::Obj,
+        val: lean_obj::Int,
         x: lean_obj::Nat,
         n: lean_obj::Nat,
     ) -> Self {

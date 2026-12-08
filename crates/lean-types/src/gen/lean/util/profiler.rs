@@ -131,7 +131,7 @@ impl CategoryApi for Category {
 /// The fields of [`FrameTable`] (`Lean.Firefox.FrameTable`), borrowed.
 pub struct FrameTableView<'a> {
     /// `address`
-    pub address: &'a lean_obj::LArray<lean_obj::Obj>,
+    pub address: &'a lean_obj::LArray<lean_obj::Int>,
     /// `inlineDepth`
     pub inline_depth: &'a lean_obj::LArray<lean_obj::Nat>,
     /// `category`
@@ -163,7 +163,7 @@ impl lean_obj::Kind for kinds::FrameTable {
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(11, 0))
             .unwrap_or_else(|| panic!("FrameTable: not a FrameTable: {o:?}"));
-        FrameTableView { address: <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(0)), inline_depth: <lean_obj::LArray<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(1)), category: <lean_obj::LArray<crate::Option<lean_obj::Nat>> as lean_obj::Value>::cast_ref(c.field(2)), subcategory: <lean_obj::LArray<crate::Option<lean_obj::Nat>> as lean_obj::Value>::cast_ref(c.field(3)), func: <lean_obj::LArray<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(4)), native_symbol: <lean_obj::LArray<crate::Option<crate::lean::data::json::basic::Json>> as lean_obj::Value>::cast_ref(c.field(5)), inner_window_id: <lean_obj::LArray<crate::Option<crate::lean::data::json::basic::Json>> as lean_obj::Value>::cast_ref(c.field(6)), implementation: <lean_obj::LArray<crate::Option<crate::lean::data::json::basic::Json>> as lean_obj::Value>::cast_ref(c.field(7)), line: <lean_obj::LArray<crate::Option<lean_obj::Nat>> as lean_obj::Value>::cast_ref(c.field(8)), column: <lean_obj::LArray<crate::Option<lean_obj::Nat>> as lean_obj::Value>::cast_ref(c.field(9)), length: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(10)), _p: core::marker::PhantomData }
+        FrameTableView { address: <lean_obj::LArray<lean_obj::Int> as lean_obj::Value>::cast_ref(c.field(0)), inline_depth: <lean_obj::LArray<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(1)), category: <lean_obj::LArray<crate::Option<lean_obj::Nat>> as lean_obj::Value>::cast_ref(c.field(2)), subcategory: <lean_obj::LArray<crate::Option<lean_obj::Nat>> as lean_obj::Value>::cast_ref(c.field(3)), func: <lean_obj::LArray<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(4)), native_symbol: <lean_obj::LArray<crate::Option<crate::lean::data::json::basic::Json>> as lean_obj::Value>::cast_ref(c.field(5)), inner_window_id: <lean_obj::LArray<crate::Option<crate::lean::data::json::basic::Json>> as lean_obj::Value>::cast_ref(c.field(6)), implementation: <lean_obj::LArray<crate::Option<crate::lean::data::json::basic::Json>> as lean_obj::Value>::cast_ref(c.field(7)), line: <lean_obj::LArray<crate::Option<lean_obj::Nat>> as lean_obj::Value>::cast_ref(c.field(8)), column: <lean_obj::LArray<crate::Option<lean_obj::Nat>> as lean_obj::Value>::cast_ref(c.field(9)), length: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(10)), _p: core::marker::PhantomData }
     }
     fn matches(o: &lean_obj::Obj) -> bool {
         o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(11, 0))
@@ -177,7 +177,7 @@ pub type FrameTable = lean_obj::Lean<kinds::FrameTable>;
 pub trait FrameTableApi: Sized {
     /// `Lean.Firefox.FrameTable.mk`
     fn mk(
-        address: lean_obj::LArray<lean_obj::Obj>,
+        address: lean_obj::LArray<lean_obj::Int>,
         inline_depth: lean_obj::LArray<lean_obj::Nat>,
         category: lean_obj::LArray<crate::Option<lean_obj::Nat>>,
         subcategory: lean_obj::LArray<crate::Option<lean_obj::Nat>>,
@@ -190,9 +190,9 @@ pub trait FrameTableApi: Sized {
         length: lean_obj::Nat,
     ) -> Self;
     /// `address`
-    fn address(&self) -> &lean_obj::LArray<lean_obj::Obj>;
+    fn address(&self) -> &lean_obj::LArray<lean_obj::Int>;
     /// `{ self with address := v }`
-    fn with_address(self, v: lean_obj::LArray<lean_obj::Obj>) -> Self;
+    fn with_address(self, v: lean_obj::LArray<lean_obj::Int>) -> Self;
     /// `inlineDepth`
     fn inline_depth(&self) -> &lean_obj::LArray<lean_obj::Nat>;
     /// `{ self with inlineDepth := v }`
@@ -252,7 +252,7 @@ pub trait FrameTableApi: Sized {
 
 impl FrameTableApi for FrameTable {
     fn mk(
-        address: lean_obj::LArray<lean_obj::Obj>,
+        address: lean_obj::LArray<lean_obj::Int>,
         inline_depth: lean_obj::LArray<lean_obj::Nat>,
         category: lean_obj::LArray<crate::Option<lean_obj::Nat>>,
         subcategory: lean_obj::LArray<crate::Option<lean_obj::Nat>>,
@@ -285,15 +285,15 @@ impl FrameTableApi for FrameTable {
             .finish(),
         )
     }
-    fn address(&self) -> &lean_obj::LArray<lean_obj::Obj> {
+    fn address(&self) -> &lean_obj::LArray<lean_obj::Int> {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(11, 0))
             .unwrap_or_else(|| panic!("FrameTable: not a FrameTable: {:?}", self.obj()));
-        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(0))
+        <lean_obj::LArray<lean_obj::Int> as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_address(self, v: lean_obj::LArray<lean_obj::Obj>) -> Self {
+    fn with_address(self, v: lean_obj::LArray<lean_obj::Int>) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");
@@ -481,7 +481,7 @@ impl FrameTableApi for FrameTable {
 /// The fields of [`Entry`] (`Lean.Firefox.FrameTable.Entry`), borrowed.
 pub struct EntryView<'a> {
     /// `address`
-    pub address: &'a lean_obj::Obj,
+    pub address: &'a lean_obj::Int,
     /// `inlineDepth`
     pub inline_depth: &'a lean_obj::Nat,
     /// `category`
@@ -512,7 +512,7 @@ impl lean_obj::Kind for kinds::Entry {
             .filter(|c| c.tag() == 0 && c.has_shape(10, 0))
             .unwrap_or_else(|| panic!("Entry: not a Entry: {o:?}"));
         EntryView {
-            address: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
+            address: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)),
             inline_depth: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1)),
             category: <crate::Option<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(2)),
             subcategory: <crate::Option<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(3)),
@@ -546,7 +546,7 @@ pub type Entry = lean_obj::Lean<kinds::Entry>;
 pub trait EntryApi: Sized {
     /// `Lean.Firefox.FrameTable.Entry.mk`
     fn mk(
-        address: lean_obj::Obj,
+        address: lean_obj::Int,
         inline_depth: lean_obj::Nat,
         category: crate::Option<lean_obj::Nat>,
         subcategory: crate::Option<lean_obj::Nat>,
@@ -558,9 +558,9 @@ pub trait EntryApi: Sized {
         column: crate::Option<lean_obj::Nat>,
     ) -> Self;
     /// `address`
-    fn address(&self) -> &lean_obj::Obj;
+    fn address(&self) -> &lean_obj::Int;
     /// `{ self with address := v }`
-    fn with_address(self, v: lean_obj::Obj) -> Self;
+    fn with_address(self, v: lean_obj::Int) -> Self;
     /// `inlineDepth`
     fn inline_depth(&self) -> &lean_obj::Nat;
     /// `{ self with inlineDepth := v }`
@@ -601,7 +601,7 @@ pub trait EntryApi: Sized {
 
 impl EntryApi for Entry {
     fn mk(
-        address: lean_obj::Obj,
+        address: lean_obj::Int,
         inline_depth: lean_obj::Nat,
         category: crate::Option<lean_obj::Nat>,
         subcategory: crate::Option<lean_obj::Nat>,
@@ -632,15 +632,15 @@ impl EntryApi for Entry {
             .finish(),
         )
     }
-    fn address(&self) -> &lean_obj::Obj {
+    fn address(&self) -> &lean_obj::Int {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(10, 0))
             .unwrap_or_else(|| panic!("Entry: not a Entry: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
+        <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_address(self, v: lean_obj::Obj) -> Self {
+    fn with_address(self, v: lean_obj::Int) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");
@@ -809,7 +809,7 @@ pub struct FuncTableView<'a> {
     /// `relevantForJS`
     pub relevant_for_js: &'a lean_obj::LArray<crate::lean::data::json::basic::Json>,
     /// `resource`
-    pub resource: &'a lean_obj::LArray<lean_obj::Obj>,
+    pub resource: &'a lean_obj::LArray<lean_obj::Int>,
     /// `fileName`
     pub file_name: &'a lean_obj::LArray<crate::Option<lean_obj::Nat>>,
     /// `lineNumber`
@@ -829,7 +829,7 @@ impl lean_obj::Kind for kinds::FuncTable {
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(8, 0))
             .unwrap_or_else(|| panic!("FuncTable: not a FuncTable: {o:?}"));
-        FuncTableView { name: <lean_obj::LArray<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(0)), is_js: <lean_obj::LArray<crate::lean::data::json::basic::Json> as lean_obj::Value>::cast_ref(c.field(1)), relevant_for_js: <lean_obj::LArray<crate::lean::data::json::basic::Json> as lean_obj::Value>::cast_ref(c.field(2)), resource: <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(3)), file_name: <lean_obj::LArray<crate::Option<lean_obj::Nat>> as lean_obj::Value>::cast_ref(c.field(4)), line_number: <lean_obj::LArray<crate::Option<lean_obj::Nat>> as lean_obj::Value>::cast_ref(c.field(5)), column_number: <lean_obj::LArray<crate::Option<lean_obj::Nat>> as lean_obj::Value>::cast_ref(c.field(6)), length: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(7)), _p: core::marker::PhantomData }
+        FuncTableView { name: <lean_obj::LArray<lean_obj::Nat> as lean_obj::Value>::cast_ref(c.field(0)), is_js: <lean_obj::LArray<crate::lean::data::json::basic::Json> as lean_obj::Value>::cast_ref(c.field(1)), relevant_for_js: <lean_obj::LArray<crate::lean::data::json::basic::Json> as lean_obj::Value>::cast_ref(c.field(2)), resource: <lean_obj::LArray<lean_obj::Int> as lean_obj::Value>::cast_ref(c.field(3)), file_name: <lean_obj::LArray<crate::Option<lean_obj::Nat>> as lean_obj::Value>::cast_ref(c.field(4)), line_number: <lean_obj::LArray<crate::Option<lean_obj::Nat>> as lean_obj::Value>::cast_ref(c.field(5)), column_number: <lean_obj::LArray<crate::Option<lean_obj::Nat>> as lean_obj::Value>::cast_ref(c.field(6)), length: <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(7)), _p: core::marker::PhantomData }
     }
     fn matches(o: &lean_obj::Obj) -> bool {
         o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(8, 0))
@@ -846,7 +846,7 @@ pub trait FuncTableApi: Sized {
         name: lean_obj::LArray<lean_obj::Nat>,
         is_js: lean_obj::LArray<crate::lean::data::json::basic::Json>,
         relevant_for_js: lean_obj::LArray<crate::lean::data::json::basic::Json>,
-        resource: lean_obj::LArray<lean_obj::Obj>,
+        resource: lean_obj::LArray<lean_obj::Int>,
         file_name: lean_obj::LArray<crate::Option<lean_obj::Nat>>,
         line_number: lean_obj::LArray<crate::Option<lean_obj::Nat>>,
         column_number: lean_obj::LArray<crate::Option<lean_obj::Nat>>,
@@ -868,9 +868,9 @@ pub trait FuncTableApi: Sized {
         v: lean_obj::LArray<crate::lean::data::json::basic::Json>,
     ) -> Self;
     /// `resource`
-    fn resource(&self) -> &lean_obj::LArray<lean_obj::Obj>;
+    fn resource(&self) -> &lean_obj::LArray<lean_obj::Int>;
     /// `{ self with resource := v }`
-    fn with_resource(self, v: lean_obj::LArray<lean_obj::Obj>) -> Self;
+    fn with_resource(self, v: lean_obj::LArray<lean_obj::Int>) -> Self;
     /// `fileName`
     fn file_name(&self) -> &lean_obj::LArray<crate::Option<lean_obj::Nat>>;
     /// `{ self with fileName := v }`
@@ -894,7 +894,7 @@ impl FuncTableApi for FuncTable {
         name: lean_obj::LArray<lean_obj::Nat>,
         is_js: lean_obj::LArray<crate::lean::data::json::basic::Json>,
         relevant_for_js: lean_obj::LArray<crate::lean::data::json::basic::Json>,
-        resource: lean_obj::LArray<lean_obj::Obj>,
+        resource: lean_obj::LArray<lean_obj::Int>,
         file_name: lean_obj::LArray<crate::Option<lean_obj::Nat>>,
         line_number: lean_obj::LArray<crate::Option<lean_obj::Nat>>,
         column_number: lean_obj::LArray<crate::Option<lean_obj::Nat>>,
@@ -973,15 +973,15 @@ impl FuncTableApi for FuncTable {
         }
         lean_obj::Lean::from_obj(o)
     }
-    fn resource(&self) -> &lean_obj::LArray<lean_obj::Obj> {
+    fn resource(&self) -> &lean_obj::LArray<lean_obj::Int> {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(8, 0))
             .unwrap_or_else(|| panic!("FuncTable: not a FuncTable: {:?}", self.obj()));
-        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(3))
+        <lean_obj::LArray<lean_obj::Int> as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_resource(self, v: lean_obj::LArray<lean_obj::Obj>) -> Self {
+    fn with_resource(self, v: lean_obj::LArray<lean_obj::Int>) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");

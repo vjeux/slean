@@ -7,8 +7,8 @@ pub enum DyadicView<'a> {
     Zero,
     /// `Dyadic.ofOdd`
     OfOdd {
-        n: &'a lean_obj::Obj,
-        k: &'a lean_obj::Obj,
+        n: &'a lean_obj::Int,
+        k: &'a lean_obj::Int,
     },
     #[doc(hidden)]
     _Phantom(core::marker::PhantomData<&'a ()>),
@@ -29,8 +29,8 @@ impl lean_obj::Kind for kinds::Dyadic {
             .unwrap_or_else(|| panic!("Dyadic: not a constructor: {o:?}"));
         match c.tag() {
             1 if c.has_shape(2, 0) => DyadicView::OfOdd {
-                n: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
-                k: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)),
+                n: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)),
+                k: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(1)),
             },
             t => panic!("Dyadic: constructor {t} with {} fields", c.num_objs()),
         }
@@ -54,14 +54,14 @@ pub trait DyadicApi: Sized {
     /// `Dyadic.zero`
     fn zero() -> Self;
     /// `Dyadic.ofOdd`
-    fn of_odd(n: lean_obj::Obj, k: lean_obj::Obj) -> Self;
+    fn of_odd(n: lean_obj::Int, k: lean_obj::Int) -> Self;
 }
 
 impl DyadicApi for Dyadic {
     fn zero() -> Self {
         lean_obj::Lean::from_obj(lean_obj::Obj::boxed(0))
     }
-    fn of_odd(n: lean_obj::Obj, k: lean_obj::Obj) -> Self {
+    fn of_odd(n: lean_obj::Int, k: lean_obj::Int) -> Self {
         lean_obj::Lean::from_obj(
             lean_obj::Obj::new_ctor(
                 1,

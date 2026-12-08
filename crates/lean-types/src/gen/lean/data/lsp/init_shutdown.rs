@@ -208,7 +208,7 @@ impl InitializationOptionsApi for InitializationOptions {
 /// The fields of [`InitializeParams`] (`Lean.Lsp.InitializeParams`), borrowed.
 pub struct InitializeParamsView<'a> {
     /// `processId?`
-    pub process_id_q: &'a crate::Option<lean_obj::Obj>,
+    pub process_id_q: &'a crate::Option<lean_obj::Int>,
     /// `clientInfo?`
     pub client_info_q: &'a crate::Option<crate::lean::data::lsp::init_shutdown::ClientInfo>,
     /// `rootUri?`
@@ -234,7 +234,7 @@ impl lean_obj::Kind for kinds::InitializeParams {
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(6, 1))
             .unwrap_or_else(|| panic!("InitializeParams: not a InitializeParams: {o:?}"));
-        InitializeParamsView { process_id_q: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(0)), client_info_q: <crate::Option<crate::lean::data::lsp::init_shutdown::ClientInfo> as lean_obj::Value>::cast_ref(c.field(1)), root_uri_q: <crate::Option<lean_obj::LString> as lean_obj::Value>::cast_ref(c.field(2)), initialization_options_q: <crate::Option<crate::lean::data::lsp::init_shutdown::InitializationOptions> as lean_obj::Value>::cast_ref(c.field(3)), capabilities: <crate::lean::data::lsp::capabilities::ClientCapabilities as lean_obj::Value>::cast_ref(c.field(4)), trace: crate::lean::data::lsp::init_shutdown::Trace::from_repr(c.u8(0)), workspace_folders_q: <crate::Option<lean_obj::LArray<crate::lean::data::lsp::workspace::WorkspaceFolder>> as lean_obj::Value>::cast_ref(c.field(5)), _p: core::marker::PhantomData }
+        InitializeParamsView { process_id_q: <crate::Option<lean_obj::Int> as lean_obj::Value>::cast_ref(c.field(0)), client_info_q: <crate::Option<crate::lean::data::lsp::init_shutdown::ClientInfo> as lean_obj::Value>::cast_ref(c.field(1)), root_uri_q: <crate::Option<lean_obj::LString> as lean_obj::Value>::cast_ref(c.field(2)), initialization_options_q: <crate::Option<crate::lean::data::lsp::init_shutdown::InitializationOptions> as lean_obj::Value>::cast_ref(c.field(3)), capabilities: <crate::lean::data::lsp::capabilities::ClientCapabilities as lean_obj::Value>::cast_ref(c.field(4)), trace: crate::lean::data::lsp::init_shutdown::Trace::from_repr(c.u8(0)), workspace_folders_q: <crate::Option<lean_obj::LArray<crate::lean::data::lsp::workspace::WorkspaceFolder>> as lean_obj::Value>::cast_ref(c.field(5)), _p: core::marker::PhantomData }
     }
     fn matches(o: &lean_obj::Obj) -> bool {
         o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(6, 1))
@@ -248,7 +248,7 @@ pub type InitializeParams = lean_obj::Lean<kinds::InitializeParams>;
 pub trait InitializeParamsApi: Sized {
     /// `Lean.Lsp.InitializeParams.mk`
     fn mk(
-        process_id_q: crate::Option<lean_obj::Obj>,
+        process_id_q: crate::Option<lean_obj::Int>,
         client_info_q: crate::Option<crate::lean::data::lsp::init_shutdown::ClientInfo>,
         root_uri_q: crate::Option<lean_obj::LString>,
         initialization_options_q: crate::Option<
@@ -261,9 +261,9 @@ pub trait InitializeParamsApi: Sized {
         >,
     ) -> Self;
     /// `processId?`
-    fn process_id_q(&self) -> &crate::Option<lean_obj::Obj>;
+    fn process_id_q(&self) -> &crate::Option<lean_obj::Int>;
     /// `{ self with processId? := v }`
-    fn with_process_id_q(self, v: crate::Option<lean_obj::Obj>) -> Self;
+    fn with_process_id_q(self, v: crate::Option<lean_obj::Int>) -> Self;
     /// `clientInfo?`
     fn client_info_q(&self) -> &crate::Option<crate::lean::data::lsp::init_shutdown::ClientInfo>;
     /// `{ self with clientInfo? := v }`
@@ -306,7 +306,7 @@ pub trait InitializeParamsApi: Sized {
 
 impl InitializeParamsApi for InitializeParams {
     fn mk(
-        process_id_q: crate::Option<lean_obj::Obj>,
+        process_id_q: crate::Option<lean_obj::Int>,
         client_info_q: crate::Option<crate::lean::data::lsp::init_shutdown::ClientInfo>,
         root_uri_q: crate::Option<lean_obj::LString>,
         initialization_options_q: crate::Option<
@@ -335,7 +335,7 @@ impl InitializeParamsApi for InitializeParams {
             .finish(),
         )
     }
-    fn process_id_q(&self) -> &crate::Option<lean_obj::Obj> {
+    fn process_id_q(&self) -> &crate::Option<lean_obj::Int> {
         let c = self
             .obj()
             .ctor()
@@ -343,9 +343,9 @@ impl InitializeParamsApi for InitializeParams {
             .unwrap_or_else(|| {
                 panic!("InitializeParams: not a InitializeParams: {:?}", self.obj())
             });
-        <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(0))
+        <crate::Option<lean_obj::Int> as lean_obj::Value>::cast_ref(c.field(0))
     }
-    fn with_process_id_q(self, v: crate::Option<lean_obj::Obj>) -> Self {
+    fn with_process_id_q(self, v: crate::Option<lean_obj::Int>) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");

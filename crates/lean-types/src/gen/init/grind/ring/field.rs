@@ -10,7 +10,7 @@ pub struct FieldView<'a, T0> {
     /// `toDiv`
     pub to_div: &'a crate::init::prelude::Div<T0>,
     /// `zpow`
-    pub zpow: &'a crate::init::prelude::HPow<T0, lean_obj::Obj>,
+    pub zpow: &'a crate::init::prelude::HPow<T0, lean_obj::Int>,
     #[doc(hidden)]
     pub _p: core::marker::PhantomData<&'a (T0,)>,
 }
@@ -29,7 +29,7 @@ impl<T0: lean_obj::Value> lean_obj::Kind for kinds::Field<T0> {
                 ),
             to_inv: <crate::init::prelude::Inv<T0> as lean_obj::Value>::cast_ref(c.field(1)),
             to_div: <crate::init::prelude::Div<T0> as lean_obj::Value>::cast_ref(c.field(2)),
-            zpow: <crate::init::prelude::HPow<T0, lean_obj::Obj> as lean_obj::Value>::cast_ref(
+            zpow: <crate::init::prelude::HPow<T0, lean_obj::Int> as lean_obj::Value>::cast_ref(
                 c.field(3),
             ),
             _p: core::marker::PhantomData,
@@ -50,7 +50,7 @@ pub trait FieldApi<T0>: Sized {
         to_comm_ring: crate::init::grind::ring::basic::CommRing<T0>,
         to_inv: crate::init::prelude::Inv<T0>,
         to_div: crate::init::prelude::Div<T0>,
-        zpow: crate::init::prelude::HPow<T0, lean_obj::Obj>,
+        zpow: crate::init::prelude::HPow<T0, lean_obj::Int>,
     ) -> Self;
     /// `toCommRing`
     fn to_comm_ring(&self) -> &crate::init::grind::ring::basic::CommRing<T0>;
@@ -65,9 +65,9 @@ pub trait FieldApi<T0>: Sized {
     /// `{ self with toDiv := v }`
     fn with_to_div(self, v: crate::init::prelude::Div<T0>) -> Self;
     /// `zpow`
-    fn zpow(&self) -> &crate::init::prelude::HPow<T0, lean_obj::Obj>;
+    fn zpow(&self) -> &crate::init::prelude::HPow<T0, lean_obj::Int>;
     /// `{ self with zpow := v }`
-    fn with_zpow(self, v: crate::init::prelude::HPow<T0, lean_obj::Obj>) -> Self;
+    fn with_zpow(self, v: crate::init::prelude::HPow<T0, lean_obj::Int>) -> Self;
 }
 
 impl<T0: lean_obj::Value> FieldApi<T0> for Field<T0> {
@@ -75,7 +75,7 @@ impl<T0: lean_obj::Value> FieldApi<T0> for Field<T0> {
         to_comm_ring: crate::init::grind::ring::basic::CommRing<T0>,
         to_inv: crate::init::prelude::Inv<T0>,
         to_div: crate::init::prelude::Div<T0>,
-        zpow: crate::init::prelude::HPow<T0, lean_obj::Obj>,
+        zpow: crate::init::prelude::HPow<T0, lean_obj::Int>,
     ) -> Self {
         lean_obj::Lean::from_obj(
             lean_obj::Obj::new_ctor(
@@ -139,15 +139,15 @@ impl<T0: lean_obj::Value> FieldApi<T0> for Field<T0> {
         }
         lean_obj::Lean::from_obj(o)
     }
-    fn zpow(&self) -> &crate::init::prelude::HPow<T0, lean_obj::Obj> {
+    fn zpow(&self) -> &crate::init::prelude::HPow<T0, lean_obj::Int> {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(4, 0))
             .unwrap_or_else(|| panic!("Field: not a Field: {:?}", self.obj()));
-        <crate::init::prelude::HPow<T0, lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(3))
+        <crate::init::prelude::HPow<T0, lean_obj::Int> as lean_obj::Value>::cast_ref(c.field(3))
     }
-    fn with_zpow(self, v: crate::init::prelude::HPow<T0, lean_obj::Obj>) -> Self {
+    fn with_zpow(self, v: crate::init::prelude::HPow<T0, lean_obj::Int>) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");

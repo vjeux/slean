@@ -6,7 +6,7 @@ pub struct OffsetTermResultView<'a> {
     /// `a`
     pub a: &'a crate::lean::expr::Expr,
     /// `k`
-    pub k: &'a lean_obj::Obj,
+    pub k: &'a lean_obj::Int,
     /// `h`
     pub h: &'a crate::lean::expr::Expr,
     #[doc(hidden)]
@@ -22,7 +22,7 @@ impl lean_obj::Kind for kinds::OffsetTermResult {
             .unwrap_or_else(|| panic!("OffsetTermResult: not a OffsetTermResult: {o:?}"));
         OffsetTermResultView {
             a: <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(0)),
-            k: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)),
+            k: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(1)),
             h: <crate::lean::expr::Expr as lean_obj::Value>::cast_ref(c.field(2)),
             _p: core::marker::PhantomData,
         }
@@ -38,15 +38,15 @@ pub type OffsetTermResult = lean_obj::Lean<kinds::OffsetTermResult>;
 /// Constructor, fields and updates of [`OffsetTermResult`].
 pub trait OffsetTermResultApi: Sized {
     /// `_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.OffsetTermResult.mk`
-    fn mk(a: crate::lean::expr::Expr, k: lean_obj::Obj, h: crate::lean::expr::Expr) -> Self;
+    fn mk(a: crate::lean::expr::Expr, k: lean_obj::Int, h: crate::lean::expr::Expr) -> Self;
     /// `a`
     fn a(&self) -> &crate::lean::expr::Expr;
     /// `{ self with a := v }`
     fn with_a(self, v: crate::lean::expr::Expr) -> Self;
     /// `k`
-    fn k(&self) -> &lean_obj::Obj;
+    fn k(&self) -> &lean_obj::Int;
     /// `{ self with k := v }`
-    fn with_k(self, v: lean_obj::Obj) -> Self;
+    fn with_k(self, v: lean_obj::Int) -> Self;
     /// `h`
     fn h(&self) -> &crate::lean::expr::Expr;
     /// `{ self with h := v }`
@@ -54,7 +54,7 @@ pub trait OffsetTermResultApi: Sized {
 }
 
 impl OffsetTermResultApi for OffsetTermResult {
-    fn mk(a: crate::lean::expr::Expr, k: lean_obj::Obj, h: crate::lean::expr::Expr) -> Self {
+    fn mk(a: crate::lean::expr::Expr, k: lean_obj::Int, h: crate::lean::expr::Expr) -> Self {
         lean_obj::Lean::from_obj(
             lean_obj::Obj::new_ctor(
                 0,
@@ -86,7 +86,7 @@ impl OffsetTermResultApi for OffsetTermResult {
         }
         lean_obj::Lean::from_obj(o)
     }
-    fn k(&self) -> &lean_obj::Obj {
+    fn k(&self) -> &lean_obj::Int {
         let c = self
             .obj()
             .ctor()
@@ -94,9 +94,9 @@ impl OffsetTermResultApi for OffsetTermResult {
             .unwrap_or_else(|| {
                 panic!("OffsetTermResult: not a OffsetTermResult: {:?}", self.obj())
             });
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
+        <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_k(self, v: lean_obj::Obj) -> Self {
+    fn with_k(self, v: lean_obj::Int) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");

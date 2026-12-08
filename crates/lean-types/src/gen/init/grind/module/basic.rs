@@ -237,7 +237,7 @@ pub struct IntModuleView<'a, T0> {
     /// `nsmul`
     pub nsmul: &'a crate::init::prelude::SMul<lean_obj::Nat, T0>,
     /// `zsmul`
-    pub zsmul: &'a crate::init::prelude::SMul<lean_obj::Obj, T0>,
+    pub zsmul: &'a crate::init::prelude::SMul<lean_obj::Int, T0>,
     #[doc(hidden)]
     pub _p: core::marker::PhantomData<&'a (T0,)>,
 }
@@ -257,7 +257,7 @@ impl<T0: lean_obj::Value> lean_obj::Kind for kinds::IntModule<T0> {
             nsmul: <crate::init::prelude::SMul<lean_obj::Nat, T0> as lean_obj::Value>::cast_ref(
                 c.field(1),
             ),
-            zsmul: <crate::init::prelude::SMul<lean_obj::Obj, T0> as lean_obj::Value>::cast_ref(
+            zsmul: <crate::init::prelude::SMul<lean_obj::Int, T0> as lean_obj::Value>::cast_ref(
                 c.field(2),
             ),
             _p: core::marker::PhantomData,
@@ -277,7 +277,7 @@ pub trait IntModuleApi<T0>: Sized {
     fn mk(
         to_add_comm_group: crate::init::grind::module::basic::AddCommGroup<T0>,
         nsmul: crate::init::prelude::SMul<lean_obj::Nat, T0>,
-        zsmul: crate::init::prelude::SMul<lean_obj::Obj, T0>,
+        zsmul: crate::init::prelude::SMul<lean_obj::Int, T0>,
     ) -> Self;
     /// `toAddCommGroup`
     fn to_add_comm_group(&self) -> &crate::init::grind::module::basic::AddCommGroup<T0>;
@@ -289,16 +289,16 @@ pub trait IntModuleApi<T0>: Sized {
     /// `{ self with nsmul := v }`
     fn with_nsmul(self, v: crate::init::prelude::SMul<lean_obj::Nat, T0>) -> Self;
     /// `zsmul`
-    fn zsmul(&self) -> &crate::init::prelude::SMul<lean_obj::Obj, T0>;
+    fn zsmul(&self) -> &crate::init::prelude::SMul<lean_obj::Int, T0>;
     /// `{ self with zsmul := v }`
-    fn with_zsmul(self, v: crate::init::prelude::SMul<lean_obj::Obj, T0>) -> Self;
+    fn with_zsmul(self, v: crate::init::prelude::SMul<lean_obj::Int, T0>) -> Self;
 }
 
 impl<T0: lean_obj::Value> IntModuleApi<T0> for IntModule<T0> {
     fn mk(
         to_add_comm_group: crate::init::grind::module::basic::AddCommGroup<T0>,
         nsmul: crate::init::prelude::SMul<lean_obj::Nat, T0>,
-        zsmul: crate::init::prelude::SMul<lean_obj::Obj, T0>,
+        zsmul: crate::init::prelude::SMul<lean_obj::Int, T0>,
     ) -> Self {
         lean_obj::Lean::from_obj(
             lean_obj::Obj::new_ctor(
@@ -350,15 +350,15 @@ impl<T0: lean_obj::Value> IntModuleApi<T0> for IntModule<T0> {
         }
         lean_obj::Lean::from_obj(o)
     }
-    fn zsmul(&self) -> &crate::init::prelude::SMul<lean_obj::Obj, T0> {
+    fn zsmul(&self) -> &crate::init::prelude::SMul<lean_obj::Int, T0> {
         let c = self
             .obj()
             .ctor()
             .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
             .unwrap_or_else(|| panic!("IntModule: not a IntModule: {:?}", self.obj()));
-        <crate::init::prelude::SMul<lean_obj::Obj, T0> as lean_obj::Value>::cast_ref(c.field(2))
+        <crate::init::prelude::SMul<lean_obj::Int, T0> as lean_obj::Value>::cast_ref(c.field(2))
     }
-    fn with_zsmul(self, v: crate::init::prelude::SMul<lean_obj::Obj, T0>) -> Self {
+    fn with_zsmul(self, v: crate::init::prelude::SMul<lean_obj::Int, T0>) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");

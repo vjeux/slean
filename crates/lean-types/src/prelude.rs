@@ -3,6 +3,7 @@
 //! `cargo xtask abi-gen --safe`; do not edit.
 
 pub use crate::containers::{BoxedApi as _, ListApi as _, OptionApi as _, ProdApi as _};
+pub use crate::expr_data::ExprDataApi as _;
 pub use crate::generated::init::coe::CoeApi as _;
 pub use crate::generated::init::coe::CoeDepApi as _;
 pub use crate::generated::init::coe::CoeFunApi as _;

@@ -4,7 +4,7 @@
 /// The constructors of [`DiagnosticCode`] (`Lean.Lsp.DiagnosticCode`), fields borrowed.
 pub enum DiagnosticCodeView<'a> {
     /// `Lean.Lsp.DiagnosticCode.int`
-    Int { i: &'a lean_obj::Obj },
+    Int { i: &'a lean_obj::Int },
     /// `Lean.Lsp.DiagnosticCode.string`
     String { s: &'a lean_obj::LString },
     #[doc(hidden)]
@@ -25,7 +25,7 @@ impl lean_obj::Kind for kinds::DiagnosticCode {
             .unwrap_or_else(|| panic!("DiagnosticCode: not a constructor: {o:?}"));
         match c.tag() {
             0 if c.has_shape(1, 0) => DiagnosticCodeView::Int {
-                i: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
+                i: <lean_obj::Int as lean_obj::Value>::cast_ref(c.field(0)),
             },
             1 if c.has_shape(1, 0) => DiagnosticCodeView::String {
                 s: <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0)),
@@ -54,13 +54,13 @@ pub type DiagnosticCode = lean_obj::Lean<kinds::DiagnosticCode>;
 /// Constructors of [`DiagnosticCode`].
 pub trait DiagnosticCodeApi: Sized {
     /// `Lean.Lsp.DiagnosticCode.int`
-    fn int(i: lean_obj::Obj) -> Self;
+    fn int(i: lean_obj::Int) -> Self;
     /// `Lean.Lsp.DiagnosticCode.string`
     fn string(s: lean_obj::LString) -> Self;
 }
 
 impl DiagnosticCodeApi for DiagnosticCode {
-    fn int(i: lean_obj::Obj) -> Self {
+    fn int(i: lean_obj::Int) -> Self {
         lean_obj::Lean::from_obj(
             lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(i)], 0).finish(),
         )
@@ -703,7 +703,7 @@ pub struct PublishDiagnosticsParamsView<'a> {
     /// `uri`
     pub uri: &'a lean_obj::LString,
     /// `version?`
-    pub version_q: &'a crate::Option<lean_obj::Obj>,
+    pub version_q: &'a crate::Option<lean_obj::Int>,
     /// `isIncremental?`
     pub is_incremental_q: &'a crate::Option<crate::Boxed<bool>>,
     /// `diagnostics`
@@ -725,7 +725,7 @@ impl lean_obj::Kind for kinds::PublishDiagnosticsParams {
             });
         PublishDiagnosticsParamsView {
             uri: <lean_obj::LString as lean_obj::Value>::cast_ref(c.field(0)),
-            version_q: <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(1)),
+            version_q: <crate::Option<lean_obj::Int> as lean_obj::Value>::cast_ref(c.field(1)),
             is_incremental_q: <crate::Option<crate::Boxed<bool>> as lean_obj::Value>::cast_ref(
                 c.field(2),
             ),
@@ -748,7 +748,7 @@ pub trait PublishDiagnosticsParamsApi: Sized {
     /// `Lean.Lsp.PublishDiagnosticsParams.mk`
     fn mk(
         uri: lean_obj::LString,
-        version_q: crate::Option<lean_obj::Obj>,
+        version_q: crate::Option<lean_obj::Int>,
         is_incremental_q: crate::Option<crate::Boxed<bool>>,
         diagnostics: lean_obj::LArray<
             crate::lean::data::lsp::diagnostics::DiagnosticWith<lean_obj::LString>,
@@ -759,9 +759,9 @@ pub trait PublishDiagnosticsParamsApi: Sized {
     /// `{ self with uri := v }`
     fn with_uri(self, v: lean_obj::LString) -> Self;
     /// `version?`
-    fn version_q(&self) -> &crate::Option<lean_obj::Obj>;
+    fn version_q(&self) -> &crate::Option<lean_obj::Int>;
     /// `{ self with version? := v }`
-    fn with_version_q(self, v: crate::Option<lean_obj::Obj>) -> Self;
+    fn with_version_q(self, v: crate::Option<lean_obj::Int>) -> Self;
     /// `isIncremental?`
     fn is_incremental_q(&self) -> &crate::Option<crate::Boxed<bool>>;
     /// `{ self with isIncremental? := v }`
@@ -780,7 +780,7 @@ pub trait PublishDiagnosticsParamsApi: Sized {
 impl PublishDiagnosticsParamsApi for PublishDiagnosticsParams {
     fn mk(
         uri: lean_obj::LString,
-        version_q: crate::Option<lean_obj::Obj>,
+        version_q: crate::Option<lean_obj::Int>,
         is_incremental_q: crate::Option<crate::Boxed<bool>>,
         diagnostics: lean_obj::LArray<
             crate::lean::data::lsp::diagnostics::DiagnosticWith<lean_obj::LString>,
@@ -821,7 +821,7 @@ impl PublishDiagnosticsParamsApi for PublishDiagnosticsParams {
         }
         lean_obj::Lean::from_obj(o)
     }
-    fn version_q(&self) -> &crate::Option<lean_obj::Obj> {
+    fn version_q(&self) -> &crate::Option<lean_obj::Int> {
         let c = self
             .obj()
             .ctor()
@@ -832,9 +832,9 @@ impl PublishDiagnosticsParamsApi for PublishDiagnosticsParams {
                     self.obj()
                 )
             });
-        <crate::Option<lean_obj::Obj> as lean_obj::Value>::cast_ref(c.field(1))
+        <crate::Option<lean_obj::Int> as lean_obj::Value>::cast_ref(c.field(1))
     }
-    fn with_version_q(self, v: crate::Option<lean_obj::Obj>) -> Self {
+    fn with_version_q(self, v: crate::Option<lean_obj::Int>) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");
