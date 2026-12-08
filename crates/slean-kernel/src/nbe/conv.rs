@@ -63,6 +63,10 @@ impl Side {
 /// Steps of [`Vk::same`] before it gives up.
 const SAME_FUEL: u32 = 1 << 16;
 
+/// Steps of a comparison before [`Vk::same`] records the pairs it visits (a DAG shared
+/// below a small comparison costs at most this many repeated steps).
+const SEEN_AFTER: u32 = 64;
+
 /// Steps for comparing the arguments of two applications of the same abbreviation or
 /// opaque constant before unfolding them.
 const ABBREV_PROBE: u64 = 1024;
@@ -156,14 +160,21 @@ impl Vk<'_> {
         ) {
             return false;
         }
-        if !self.first_visit(a, b) {
+        if SAME_FUEL - *fuel > SEEN_AFTER && !self.first_visit(a, b) {
             return true;
         }
         match na.tag {
             Tag::App => {
-                na.d == nb.d
-                    && self.same(V(na.a), V(nb.a), fuel)
-                    && self.same(V(na.b), V(nb.b), fuel)
+                if na.a != nb.a && !self.same(V(na.a), V(nb.a), fuel) || na.c != nb.c {
+                    return false;
+                }
+                (0..na.c).all(|i| {
+                    let (x, y) = (
+                        self.spine[(na.b + i) as usize],
+                        self.spine[(nb.b + i) as usize],
+                    );
+                    self.same(x, y, fuel)
+                })
             }
             Tag::Lam | Tag::Pi | Tag::PiTyped => {
                 if na.a != nb.a || na.c != nb.c {
@@ -192,17 +203,22 @@ impl Vk<'_> {
     }
 
     /// Whether two environments hold the same values in their first `k` slots.
-    fn same_env(&self, mut a: EnvId, mut b: EnvId, k: u32, fuel: &mut u32) -> bool {
+    fn same_env(&self, a: EnvId, b: EnvId, k: u32, fuel: &mut u32) -> bool {
+        let (mut ca, mut cb) = ((a, 0), (b, 0));
         for _ in 0..k {
-            if a == b {
+            if ca == cb {
                 return true;
             }
-            let (ea, eb) = (self.envs[a.0 as usize], self.envs[b.0 as usize]);
-            if ea.len == 0 || eb.len == 0 || !self.same(ea.head, eb.head, fuel) {
-                return false;
+            match (self.env_next(ca), self.env_next(cb)) {
+                (Some((x, na)), Some((y, nb))) => {
+                    if !self.same(x, y, fuel) {
+                        return false;
+                    }
+                    ca = na;
+                    cb = nb;
+                }
+                _ => return false,
             }
-            a = ea.tail;
-            b = eb.tail;
         }
         true
     }
@@ -223,7 +239,9 @@ impl Vk<'_> {
             let k = n1.loose_bvar_range().saturating_sub(depth);
             return k == 0 || self.same_env(a.env, b.env, k, fuel);
         }
-        if !self.same_seen_terms.borrow_mut().insert((a, b, depth)) {
+        if SAME_FUEL - *fuel > SEEN_AFTER
+            && !self.same_seen_terms.borrow_mut().insert((a, b, depth))
+        {
             return true;
         }
         match (n1.view(), n2.view()) {
@@ -279,6 +297,41 @@ impl Vk<'_> {
         s
     }
 
+    /// Whether the application of `head` to `args` is the instantiation of the term of side
+    /// `t` (already shifted past its binders, as in [`Vk::same_val_term`]): the term's
+    /// application spine is matched from its last argument, and a variable must denote the
+    /// same application.
+    fn same_spine_term(&self, head: V, args: &[V], t: Side, fuel: &mut u32) -> bool {
+        let Some((&last, rest)) = args.split_last() else {
+            return self.same_val_term(head, t, 0, fuel);
+        };
+        if *fuel == 0 {
+            return false;
+        }
+        *fuel -= 1;
+        let t = self.strip_mdata(t);
+        match self.ex(t.e).view() {
+            ExprView::App(f, x) => {
+                self.same_val_term(last, t.at(x), 0, fuel)
+                    && self.same_spine_term(head, rest, t.at(f), fuel)
+            }
+            ExprView::BVar(j) => match self.side_var(t, j, 0) {
+                Some(w) => {
+                    let wn = self.node(w);
+                    wn.tag == Tag::App
+                        && wn.c as usize == args.len()
+                        && (wn.a == head.0 || self.same(V(wn.a), head, fuel))
+                        && (0..wn.c).all(|i| {
+                            let x = self.spine[(wn.b + i) as usize];
+                            self.same(x, args[i as usize], fuel)
+                        })
+                }
+                None => false,
+            },
+            _ => false,
+        }
+    }
+
     /// Whether value `v` is the instantiation of the term of side `t` at `depth` (the
     /// value lives outside those binders, so the term must not use them).
     fn same_val_term(&self, v: V, t: Side, depth: u32, fuel: &mut u32) -> bool {
@@ -314,10 +367,11 @@ impl Vk<'_> {
                         fuel,
                     )
             }
-            ExprView::App(f, x) => {
-                nv.tag == Tag::App
-                    && self.same_val_term(V(nv.a), t.at(f), 0, fuel)
-                    && self.same_val_term(V(nv.b), t.at(x), 0, fuel)
+            ExprView::App(..) => {
+                nv.tag == Tag::App && {
+                    let args = self.spine_of(v).to_vec();
+                    self.same_spine_term(V(nv.a), &args, t, fuel)
+                }
             }
             ExprView::Const(c, ls) => {
                 nv.tag == Tag::Const
@@ -527,7 +581,7 @@ impl Vk<'_> {
                 let x = self.st.nat(NatId(n.a)).clone() - 1u32;
                 Some(self.mk_nat(&x))
             }
-            Tag::App if n.d == 1 && V(n.a) == self.w.nat_succ => Some(V(n.b)),
+            Tag::App if n.c == 1 && V(n.a) == self.w.nat_succ => Some(self.arg(v, 0)),
             _ => None,
         }
     }
@@ -740,10 +794,10 @@ impl Vk<'_> {
     /// `is_def_eq_app`: same head and pairwise equal arguments.
     fn def_eq_app(&mut self, t: V, s: V) -> R<bool> {
         let (nt, ns) = (self.node(t), self.node(s));
-        if nt.tag != Tag::App || ns.tag != Tag::App || nt.d != ns.d {
+        if nt.tag != Tag::App || ns.tag != Tag::App || nt.c != ns.c {
             return Ok(false);
         }
-        let (ht, hs) = (V(nt.c), V(ns.c));
+        let (ht, hs) = (V(nt.a), V(ns.a));
         if !self.def_eq(ht, hs)? {
             return Ok(false);
         }

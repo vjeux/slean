@@ -10,7 +10,7 @@ use crate::tc::{R, reject};
 
 /// Entries of the direct-mapped memo of open evaluations. Lossy: a value is recomputed
 /// (into the same hash-consed value) when its entry was taken by another.
-pub(super) const EVAL_OPEN: usize = 1 << 18;
+pub(super) const EVAL_OPEN: usize = 1 << 15;
 
 /// Entries of the direct-mapped cache in front of the memo of closed evaluations (term
 /// ids are dense, so their low bits index it).

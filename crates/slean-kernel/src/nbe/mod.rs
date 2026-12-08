@@ -70,6 +70,9 @@ pub(crate) struct Stats {
     pub def_eq_misses: u64,
     pub unfolds: u64,
     pub sessions: u64,
+    pub frames: u64,
+    pub trim_builds: u64,
+    pub trim_pushes: u64,
     /// New values by tag (Sort, Nat, NatBig, Str, Pi, PiTyped, Lam, Const, FVar, Proj, App).
     pub new_by_tag: [u64; 11],
 }
@@ -90,6 +93,9 @@ impl Stats {
         self.def_eq_misses += o.def_eq_misses;
         self.unfolds += o.unfolds;
         self.sessions += o.sessions;
+        self.frames += o.frames;
+        self.trim_builds += o.trim_builds;
+        self.trim_pushes += o.trim_pushes;
         for (a, b) in self.new_by_tag.iter_mut().zip(&o.new_by_tag) {
             *a += b;
         }
@@ -113,6 +119,9 @@ const SUPPORT_CACHE: usize = 1 << 16;
 /// Entries of the direct-mapped cache of trimmed environments.
 const TRIM_CACHE: usize = 1 << 14;
 
+/// The longest run of environment nodes over a frame: a longer one becomes a frame.
+const ENV_RUN: usize = 8;
+
 /// The table hash of a 32-bit hash (hashbrown takes its bucket from the low bits and its
 /// tag from the high ones, so both must depend on all 32).
 #[inline(always)]
@@ -132,9 +141,15 @@ pub(crate) struct Vk<'a> {
     // Values.
     vals: Vec<Node>,
     memo: Vec<Memo>,
+    /// The arguments of application values (`Tag::App`: `b` = start, `c` = count).
+    spine: Vec<V>,
     /// Value ids with the high half of their hash.
     val_index: HashTable<(u32, u32)>,
     envs: Vec<EnvNode>,
+    /// The values of frame environments.
+    frame_vals: Vec<V>,
+    /// Pushes that collapsed a run of nodes into a frame, by value and environment.
+    collapsed: FxHashMap<(u32, u32), EnvId>,
     env_index: HashTable<(u32, u32)>,
     subs: Vec<SubEntry>,
     sub_index: FxHashMap<SubEntry, u32>,
@@ -235,8 +250,11 @@ impl<'a> Vk<'a> {
             names,
             vals: Vec::with_capacity(INITIAL_VALUES),
             memo: Vec::with_capacity(INITIAL_VALUES),
+            spine: Vec::with_capacity(INITIAL_VALUES),
             val_index: HashTable::with_capacity(INITIAL_VALUES),
             envs: Vec::with_capacity(INITIAL_VALUES / 2),
+            frame_vals: Vec::with_capacity(INITIAL_VALUES),
+            collapsed: FxHashMap::default(),
             env_index: HashTable::with_capacity(INITIAL_VALUES / 2),
             subs: Vec::new(),
             sub_index: FxHashMap::default(),
@@ -307,8 +325,11 @@ impl<'a> Vk<'a> {
     fn start_session(&mut self) {
         self.vals.clear();
         self.memo.clear();
+        self.spine.clear();
         self.val_index.clear();
         self.envs.clear();
+        self.frame_vals.clear();
+        self.collapsed.clear();
         self.env_index.clear();
         self.subs.clear();
         self.sub_index.clear();
@@ -343,7 +364,10 @@ impl<'a> Vk<'a> {
             head: V::NONE,
             tail: EnvId::EMPTY,
             len: 0,
+            base: EnvId::EMPTY,
+            depth: 0,
             open: false,
+            frame: false,
         });
         self.subs.push(SubEntry {
             params: LevelsId::EMPTY,
@@ -501,21 +525,64 @@ impl<'a> Vk<'a> {
 
     /// `f a` for a neutral `f` (a constant, free variable, projection or application of one).
     fn mk_app(&mut self, f: V, a: V) -> V {
-        let n = self.node(f);
-        let (head, nargs) = if n.tag == Tag::App {
-            (n.c, n.d + 1)
-        } else {
-            (f.0, 1)
-        };
-        let open = n.open || self.open(a);
-        self.intern(Node::new(Tag::App, open, f.0, a.0, head, nargs))
+        self.mk_apps(f, &[a])
     }
 
-    fn mk_apps(&mut self, mut f: V, args: &[V]) -> V {
-        for &a in args {
-            f = self.mk_app(f, a);
+    /// `f a₁ … aₙ` for a neutral `f`: one application node with all the arguments of the
+    /// spine (an application of an application extends the spine).
+    fn mk_apps(&mut self, f: V, args: &[V]) -> V {
+        if args.is_empty() {
+            return f;
         }
-        f
+        let n = self.node(f);
+        if n.tag != Tag::App {
+            return self.mk_spine(f, args);
+        }
+        let mut all: smallvec::SmallVec<[V; 16]> = smallvec::SmallVec::new();
+        all.extend_from_slice(&self.spine[n.b as usize..(n.b + n.c) as usize]);
+        all.extend_from_slice(args);
+        self.mk_spine(V(n.a), &all)
+    }
+
+    /// The application of `head` (not an application) to `args` (not empty), hash-consed by
+    /// content: the arguments live in the spine arena, and equal spines are one value.
+    fn mk_spine(&mut self, head: V, args: &[V]) -> V {
+        self.stats.interns += 1;
+        let mut x = mix2(
+            u64::from(head.0) ^ ((Tag::App as u64) << 40),
+            args.len() as u64,
+        );
+        for &a in args {
+            x = mix2(x, u64::from(a.0));
+        }
+        let h32 = (x >> 32) as u32;
+        let h = spread(h32);
+        let (vals, spine) = (&self.vals, &self.spine);
+        if let Some(&(id, _)) = self.val_index.find(h, |&(id, k)| {
+            if k != h32 {
+                return false;
+            }
+            // SAFETY: the index only holds ids of values in the arena.
+            let n = unsafe { *vals.get_unchecked(id as usize) };
+            n.tag == Tag::App
+                && n.a == head.0
+                && n.c as usize == args.len()
+                && spine[n.b as usize..(n.b + n.c) as usize] == *args
+        }) {
+            return V(id);
+        }
+        let open = self.open(head) || args.iter().any(|&a| self.open(a));
+        let start = self.spine.len() as u32;
+        assert!(
+            start.checked_add(args.len() as u32).is_some(),
+            "the spine arena is full"
+        );
+        self.spine.extend_from_slice(args);
+        self.intern_new(
+            Node::new(Tag::App, open, head.0, start, args.len() as u32, h32),
+            h32,
+            h,
+        )
     }
 
     /// The head of a neutral value and the number of its arguments.
@@ -523,31 +590,33 @@ impl<'a> Vk<'a> {
     fn head(&self, v: V) -> (V, u32) {
         let n = self.node(v);
         if n.tag == Tag::App {
-            (V(n.c), n.d)
+            (V(n.a), n.c)
         } else {
             (v, 0)
         }
     }
 
-    /// The arguments of a neutral value, appended to `out` in order.
-    fn args_into(&self, v: V, out: &mut Vec<V>) {
-        let start = out.len();
-        let mut cur = v;
-        loop {
-            let n = self.node(cur);
-            if n.tag != Tag::App {
-                break;
-            }
-            out.push(V(n.b));
-            cur = V(n.a);
+    /// The arguments of a neutral value (empty for anything but an application).
+    #[inline]
+    fn spine_of(&self, v: V) -> &[V] {
+        let n = self.node(v);
+        if n.tag == Tag::App {
+            &self.spine[n.b as usize..(n.b + n.c) as usize]
+        } else {
+            &[]
         }
-        out[start..].reverse();
+    }
+
+    /// Argument `i` of an application.
+    #[inline]
+    fn arg(&self, v: V, i: u32) -> V {
+        let n = self.node(v);
+        debug_assert!(n.tag == Tag::App && i < n.c);
+        self.spine[(n.b + i) as usize]
     }
 
     fn args(&self, v: V) -> Vec<V> {
-        let mut out = Vec::new();
-        self.args_into(v, &mut out);
-        out
+        self.spine_of(v).to_vec()
     }
 
     /// The constant at the head of a value, with its levels and number of arguments.
@@ -573,31 +642,128 @@ impl<'a> Vk<'a> {
         let h = spread(h32);
         let envs = &self.envs;
         if let Some(&(id, _)) = self.env_index.find(h, |&(id, k)| {
-            k == h32 && envs[id as usize].head == v && envs[id as usize].tail == env
+            let n = &envs[id as usize];
+            k == h32 && n.head == v && n.tail == env && !n.frame
         }) {
             return EnvId(id);
         }
-        self.stats.new_envs += 1;
         let t = self.envs[env.0 as usize];
+        let (base, depth) = if t.frame || t.len == 0 {
+            (env, 1)
+        } else {
+            (t.base, t.depth + 1)
+        };
+        if usize::from(depth) > ENV_RUN {
+            // A run this long becomes a frame, so lookups stay within a run of one.
+            if let Some(&r) = self.collapsed.get(&(v.0, env.0)) {
+                return r;
+            }
+            let mut vals = self.env_values(env);
+            vals.insert(0, v);
+            let r = self.mk_frame(&vals);
+            self.collapsed.insert((v.0, env.0), r);
+            return r;
+        }
+        self.stats.new_envs += 1;
         let id = self.envs.len() as u32;
         self.envs.push(EnvNode {
             head: v,
             tail: env,
             len: t.len + 1,
+            base,
+            depth,
             open: t.open || self.open(v),
+            frame: false,
         });
         self.env_index
             .insert_unique(h, (id, h32), |&(_, k)| spread(k));
         EnvId(id)
     }
 
+    /// The frame environment holding `vals` (slot 0 first), hash-consed by content.
+    fn mk_frame(&mut self, vals: &[V]) -> EnvId {
+        if vals.is_empty() {
+            return EnvId::EMPTY;
+        }
+        self.stats.frames += 1;
+        let mut x = mix2(0x9e37_79b9_7f4a_7c15, vals.len() as u64);
+        for &v in vals {
+            x = mix2(x, u64::from(v.0));
+        }
+        let h32 = (x >> 32) as u32;
+        let h = spread(h32);
+        let (envs, fv) = (&self.envs, &self.frame_vals);
+        if let Some(&(id, _)) = self.env_index.find(h, |&(id, k)| {
+            let n = &envs[id as usize];
+            k == h32
+                && n.frame
+                && n.len as usize == vals.len()
+                && fv[n.head.0 as usize..(n.head.0 + n.len) as usize] == *vals
+        }) {
+            return EnvId(id);
+        }
+        self.stats.new_envs += 1;
+        let start = self.frame_vals.len() as u32;
+        self.frame_vals.extend_from_slice(vals);
+        let open = vals.iter().any(|&v| self.open(v));
+        let id = self.envs.len() as u32;
+        self.envs.push(EnvNode {
+            head: V(start),
+            tail: EnvId::EMPTY,
+            len: vals.len() as u32,
+            base: EnvId::EMPTY,
+            depth: 0,
+            open,
+            frame: true,
+        });
+        self.env_index
+            .insert_unique(h, (id, h32), |&(_, k)| spread(k));
+        EnvId(id)
+    }
+
+    /// The first value of an environment and the rest of it, from a cursor (an environment
+    /// and an offset into it when it is a frame).
+    #[inline]
+    fn env_next(&self, (e, off): (EnvId, u32)) -> Option<(V, (EnvId, u32))> {
+        let n = &self.envs[e.0 as usize];
+        if n.frame {
+            (off < n.len).then(|| (self.frame_vals[(n.head.0 + off) as usize], (e, off + 1)))
+        } else if n.len == 0 {
+            None
+        } else {
+            Some((n.head, (n.tail, 0)))
+        }
+    }
+
+    /// The values of an environment, slot 0 first.
+    fn env_values(&self, env: EnvId) -> smallvec::SmallVec<[V; 16]> {
+        let mut out = smallvec::SmallVec::new();
+        let mut c = (env, 0);
+        while let Some((v, next)) = self.env_next(c) {
+            out.push(v);
+            c = next;
+        }
+        out
+    }
+
     /// The value of bound variable `i`.
     #[inline]
     fn env_get(&self, env: EnvId, i: u32) -> R<V> {
-        let mut e = env;
-        let mut k = i;
+        let n = &self.envs[env.0 as usize];
+        let (mut e, mut k) = (env, i);
+        if !n.frame && k >= u32::from(n.depth) {
+            // Below the run of nodes: index its frame.
+            k -= u32::from(n.depth);
+            e = n.base;
+        }
         loop {
             let n = &self.envs[e.0 as usize];
+            if n.frame {
+                if k < n.len {
+                    return Ok(self.frame_vals[(n.head.0 + k) as usize]);
+                }
+                return reject("unexpected loose bound variable");
+            }
             if n.len == 0 {
                 return reject("unexpected loose bound variable");
             }
@@ -682,8 +848,8 @@ impl<'a> Vk<'a> {
             return env;
         }
         let full = (1u64 << k) - 1;
-        let len = self.envs[env.0 as usize].len;
-        if len == k && mask == full {
+        let n0 = self.envs[env.0 as usize];
+        if n0.len == k && mask == full {
             return env;
         }
         let slot = (mix2(u64::from(env.0), mask) as usize) & (TRIM_CACHE - 1);
@@ -691,25 +857,26 @@ impl<'a> Vk<'a> {
         if ce == env.0 && cm == mask {
             return EnvId(cr);
         }
+        // The trimmed environment is a frame: one hash-consed node however many slots,
+        // and the one representation of its contents, so closures over equal contents
+        // are one value.
         let mut vals: smallvec::SmallVec<[V; 16]> = smallvec::SmallVec::new();
-        let mut cur = env;
+        let mut c = (env, 0);
         for i in 0..k {
-            let n = self.envs[cur.0 as usize];
-            if n.len == 0 {
+            let Some((v, next)) = self.env_next(c) else {
                 // A loose variable beyond the environment: keep it so the error surfaces.
                 return env;
-            }
+            };
             vals.push(if mask & (1 << i) != 0 {
-                n.head
+                v
             } else {
                 self.w.dummy
             });
-            cur = n.tail;
+            c = next;
         }
-        let mut out = EnvId::EMPTY;
-        for &v in vals.iter().rev() {
-            out = self.push(out, v);
-        }
+        self.stats.trim_builds += 1;
+        self.stats.trim_pushes += vals.len() as u64;
+        let out = self.mk_frame(&vals);
         self.trim_cache[slot] = (env.0, mask, out.0);
         out
     }

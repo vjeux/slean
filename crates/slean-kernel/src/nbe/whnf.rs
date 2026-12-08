@@ -273,7 +273,7 @@ impl<'a> Vk<'a> {
             Some((c, _, 3)) if c == self.names.quot_mk => {}
             _ => return Ok(None),
         }
-        let a = V(self.node(mk).b);
+        let a = self.arg(mk, 2);
         let mut rest = vec![a];
         rest.extend_from_slice(&args[mk_pos + 1..]);
         Ok(Some(self.apply(args[arg_pos], &rest)?))
@@ -548,12 +548,12 @@ impl<'a> Vk<'a> {
         if n.tag != Tag::App {
             return Ok(None);
         }
-        let (f, arg) = (V(n.a), V(n.b));
-        if n.d == 1 {
+        let f = V(n.a);
+        if n.c == 1 {
             if f != self.w.nat_succ {
                 return Ok(None);
             }
-            let a = self.whnf(arg)?;
+            let a = self.whnf(self.arg(v, 0))?;
             if !self.is_nat_lit_ext(a) {
                 return Ok(None);
             }
@@ -566,23 +566,21 @@ impl<'a> Vk<'a> {
             self.check_nat_size(nat_bytes(&x))?;
             return Ok(Some(self.mk_nat(&x)));
         }
-        if n.d != 2 {
+        if n.c != 2 {
             return Ok(None);
         }
-        let fnode = self.node(f);
-        let op_v = V(fnode.a);
-        let on = self.node(op_v);
+        let on = self.node(f);
         if on.tag != Tag::Const || on.b != LevelsId::EMPTY.0 {
             return Ok(None);
         }
         let Some(which) = self.nat_op(NameId(on.a)) else {
             return Ok(None);
         };
-        let a1 = self.whnf(V(fnode.b))?;
+        let a1 = self.whnf(self.arg(v, 0))?;
         if !self.is_nat_lit_ext(a1) {
             return Ok(None);
         }
-        let a2 = self.whnf(arg)?;
+        let a2 = self.whnf(self.arg(v, 1))?;
         if !self.is_nat_lit_ext(a2) {
             return Ok(None);
         }

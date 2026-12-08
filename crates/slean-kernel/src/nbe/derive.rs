@@ -342,23 +342,16 @@ impl Vk<'_> {
             match x.tag {
                 Tag::App => {
                     stack.push(V(x.a));
-                    stack.push(V(x.b));
+                    stack.extend_from_slice(self.spine_of(v));
                 }
                 Tag::Proj => stack.push(V(x.c)),
                 Tag::Lam | Tag::Pi | Tag::PiTyped => {
                     if x.tag != Tag::Lam {
                         stack.push(V(x.d));
                     }
-                    let mut e = EnvId(x.b);
-                    loop {
-                        let en = self.envs[e.0 as usize];
-                        if en.len == 0 {
-                            break;
-                        }
-                        n += 1;
-                        stack.push(en.head);
-                        e = en.tail;
-                    }
+                    let vals = self.env_values(EnvId(x.b));
+                    n += vals.len();
+                    stack.extend_from_slice(&vals);
                 }
                 _ => {}
             }
@@ -464,8 +457,12 @@ impl Vk<'_> {
             Tag::FVar => bind.iter().find(|&&(i, _)| i == n.a).map_or(v, |&(_, x)| x),
             Tag::App => {
                 let f = self.subst(V(n.a), bind, memo)?;
-                let a = self.subst(V(n.b), bind, memo)?;
-                self.apply(f, &[a])?
+                let mut args: smallvec::SmallVec<[V; 16]> = smallvec::SmallVec::new();
+                for i in 0..n.c {
+                    let a = self.spine[(n.b + i) as usize];
+                    args.push(self.subst(a, bind, memo)?);
+                }
+                self.apply(f, &args)?
             }
             Tag::Lam | Tag::Pi | Tag::PiTyped => {
                 let env = self.subst_env(EnvId(n.b), bind, memo)?;
@@ -496,21 +493,11 @@ impl Vk<'_> {
         if !self.env_open(env) {
             return Ok(env);
         }
-        let mut vals: smallvec::SmallVec<[V; 16]> = smallvec::SmallVec::new();
-        let mut e = env;
-        loop {
-            let en = self.envs[e.0 as usize];
-            if en.len == 0 {
-                break;
-            }
-            vals.push(en.head);
-            e = en.tail;
+        let vals = self.env_values(env);
+        let mut out: smallvec::SmallVec<[V; 16]> = smallvec::SmallVec::new();
+        for &x in &vals {
+            out.push(self.subst(x, bind, memo)?);
         }
-        let mut out = EnvId::EMPTY;
-        for &x in vals.iter().rev() {
-            let y = self.subst(x, bind, memo)?;
-            out = self.push(out, y);
-        }
-        Ok(out)
+        Ok(self.mk_frame(&out))
     }
 }

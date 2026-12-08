@@ -312,14 +312,17 @@ impl Vk<'_> {
                 self.proj_type(NameId(n.a), n.b, x, xt)?
             }
             Tag::App => {
-                let ft = self.type_of(V(n.a))?;
-                let p = self.ensure_pi(ft)?;
-                let x = if self.uses_arg(p) {
-                    V(n.b)
-                } else {
-                    self.w.dummy
-                };
-                self.inst(p, x)?
+                let mut t = self.type_of(V(n.a))?;
+                for i in 0..n.c {
+                    let p = self.ensure_pi(t)?;
+                    let x = if self.uses_arg(p) {
+                        self.spine[(n.b + i) as usize]
+                    } else {
+                        self.w.dummy
+                    };
+                    t = self.inst(p, x)?;
+                }
+                t
             }
         };
         self.memo_mut(v).ty = t;

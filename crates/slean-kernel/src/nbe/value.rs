@@ -141,13 +141,19 @@ impl Memo {
     };
 }
 
-/// An environment node.
+/// An environment node: a value on top of an environment, or a frame (`frame`: `len`
+/// values stored from index `head` of the frame arena, with no tail). A node also records
+/// the frame (or empty environment) under its run of nodes and the run's length, so a
+/// lookup walks at most the run.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct EnvNode {
     pub head: V,
     pub tail: EnvId,
     pub len: u32,
+    pub base: EnvId,
+    pub depth: u8,
     pub open: bool,
+    pub frame: bool,
 }
 
 /// A local declaration.
