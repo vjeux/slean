@@ -415,9 +415,17 @@ pub unsafe extern "C" fn l_SleanAbi_callsHeadBeta(e: *mut lean_object) -> *mut l
     lean_obj::ffi::into_raw(lean_calls::lean::expr::head_beta(e))
 }
 
+/// spec 016 FR7, FR9: `SleanAbi.callsNatMkInstAdd : Unit → Expr`, the constant `Lean.Nat.mkInstAdd`
+/// read through lean-calls' generated `global!` (its global variable, never called).
+#[unsafe(no_mangle)]
+pub extern "C" fn l_SleanAbi_callsNatMkInstAdd(_unit: *mut lean_object) -> *mut lean_object {
+    lean_obj::ffi::into_raw(lean_calls::lean::expr::NAT_MK_INST_ADD.get().clone())
+}
+
 /// The entry points, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
     vec![
+        l_SleanAbi_callsNatMkInstAdd as *const (),
         l_SleanAbi_callsInferType as *const (),
         l_SleanAbi_callsInferType___boxed as *const (),
         l_SleanAbi_callsIsProp as *const (),

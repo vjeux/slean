@@ -6,17 +6,12 @@
 // skipped `_private.Lean.Exception.0.Lean.initFn._@.Lean.Exception.2633972168._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 // skipped `Lean.instMonadRecDepthMonadCacheTOfMonad._aux_5`: an auxiliary declaration (`_aux_5`)
 // skipped `Lean.instMonadRecDepthMonadCacheTOfMonad._aux_1`: an auxiliary declaration (`_aux_1`)
-// skipped `Lean.unknownIdentifierMessageTag`: a constant (a global, for global!)
-// skipped `Lean.termThrowError__`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedException`: a constant (a global, for global!)
 // skipped `Lean._aux_Lean_Exception___macroRules_Lean_termThrowError___1`: an auxiliary declaration (`_aux_Lean_Exception___macroRules_Lean_termThrowError___1`)
-// skipped `Lean.termThrowErrorAt____`: a constant (a global, for global!)
 // skipped `Lean.instMonadRecDepthStateRefT'OfMonad._aux_5`: an auxiliary declaration (`_aux_5`)
 // skipped `Lean.instMonadRecDepthStateRefT'OfMonad._aux_3`: an auxiliary declaration (`_aux_3`)
 // skipped `Lean._aux_Lean_Exception___macroRules_Lean_termThrowErrorAt_____1`: an auxiliary declaration (`_aux_Lean_Exception___macroRules_Lean_termThrowErrorAt_____1`)
 // skipped `Lean.instMonadRecDepthMonadCacheTOfMonad._aux_3`: an auxiliary declaration (`_aux_3`)
 // skipped `Lean.Exception.ctorIdx._impl`: an auxiliary declaration (`_impl`)
-// skipped `Lean.interruptExceptionId`: a constant (a global, for global!)
 // skipped `Lean.instMonadRecDepthStateRefT'OfMonad._aux_1`: an auxiliary declaration (`_aux_1`)
 lean_obj::import! {
     /// `Lean.Exception.isMaxRecDepth`
@@ -75,4 +70,16 @@ lean_obj::import! {
     pub fn ctor_elim<T0: lean_obj::Value>(ctor_idx1: &lean_obj::Nat, t2: lean_types::lean::exception::Exception, k4: lean_obj::Obj) -> T0 = "l_Lean_Exception_ctorElim"(_, ctor_idx1, t2, _, k4);
     /// `Lean.withIncRecDepth`
     pub fn with_inc_rec_depth<T0: lean_obj::Value>(inst2: lean_types::init::prelude::Monad<T0>, inst3: lean_types::lean::exception::MonadError<T0>, inst4: lean_types::lean::exception::MonadRecDepth<T0>, x5: T0) -> T0 = "l_Lean_withIncRecDepth"(_, _, inst2, inst3, inst4, x5);
+}
+lean_obj::global! {
+    /// `Lean.unknownIdentifierMessageTag`
+    pub static UNKNOWN_IDENTIFIER_MESSAGE_TAG: lean_types::init::prelude::Name = "l_Lean_unknownIdentifierMessageTag";
+    /// `Lean.termThrowError__`
+    pub static TERM_THROW_ERROR__: lean_types::init::prelude::ParserDescr = "l_Lean_termThrowError____";
+    /// `Lean.instInhabitedException`
+    pub static INST_INHABITED_EXCEPTION: lean_types::init::prelude::Inhabited<lean_types::lean::exception::Exception> = "l_Lean_instInhabitedException";
+    /// `Lean.termThrowErrorAt____`
+    pub static TERM_THROW_ERROR_AT____: lean_types::init::prelude::ParserDescr = "l_Lean_termThrowErrorAt________";
+    /// `Lean.interruptExceptionId`
+    pub static INTERRUPT_EXCEPTION_ID: lean_types::lean::internal_exception_id::InternalExceptionId = "l_Lean_interruptExceptionId";
 }

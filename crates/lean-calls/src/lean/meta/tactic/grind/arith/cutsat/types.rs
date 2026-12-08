@@ -6,19 +6,11 @@
 // skipped `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Types.0.Lean.Meta.Grind.Arith.Cutsat.initFn._lam_0.«_@».Lean.Meta.Tactic.Grind.Arith.Cutsat.Types.1820690160._hygCtx._hyg.2._boxed`: a hygienic name (macro-generated, run by the initializer or its callers)
 // skipped `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Types.0.Lean.Meta.Grind.Arith.Cutsat.initFn.«_@».Lean.Meta.Tactic.Grind.Arith.Cutsat.Types.1820690160._hygCtx._hyg.2._boxed`: a hygienic name (macro-generated, run by the initializer or its callers)
 // skipped `Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.ctorIdx._impl`: an auxiliary declaration (`_impl`)
-// skipped `Lean.Meta.Grind.Arith.Cutsat.instHashablePoly_lean`: a constant (a global, for global!)
 // skipped `Lean.Meta.Grind.Arith.Cutsat.CooperSplitProof.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 // skipped `Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 // skipped `Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.ctorIdx._impl`: an auxiliary declaration (`_impl`)
-// skipped `Lean.Meta.Grind.Arith.Cutsat.instInhabitedDvdCnstr`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCooperSplit`: a constant (a global, for global!)
 // skipped `Lean.Meta.Grind.Arith.Cutsat.UnsatProof.ctorIdx._impl`: an auxiliary declaration (`_impl`)
-// skipped `Lean.Meta.Grind.Arith.Cutsat.instInhabitedState.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.Arith.Cutsat.instInhabitedState`: a constant (a global, for global!)
 // skipped `Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof.ctorIdx._impl`: an auxiliary declaration (`_impl`)
-// skipped `Lean.Meta.Grind.Arith.Cutsat.instInhabitedLeCnstr`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.Arith.Cutsat.cutsatExt`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCooperSplitPred`: a constant (a global, for global!)
 lean_obj::import! {
     /// `Lean.Meta.Grind.Arith.Cutsat.UnsatProof.le.elim`
     pub fn le_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::UnsatProof, le3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_le_elim"(_, t1, _, le3);
@@ -164,4 +156,22 @@ lean_obj::import! {
     pub fn defn_nat_comm_ring_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstrProof, defn_nat_comm_ring3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_defnNatCommRing_elim"(_, t1, _, defn_nat_comm_ring3);
     /// `Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.norm.elim`
     pub fn norm_elim___<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstrProof, norm3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_norm_elim"(_, t1, _, norm3);
+}
+lean_obj::global! {
+    /// `Lean.Meta.Grind.Arith.Cutsat.instHashablePoly_lean`
+    pub static INST_HASHABLE_POLY_LEAN: lean_types::init::prelude::Hashable<lean_types::init::data::int::linear::Poly> = "l_Lean_Meta_Grind_Arith_Cutsat_instHashablePoly__lean";
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedDvdCnstr`
+    pub static INST_INHABITED_DVD_CNSTR: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstr> = "l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedDvdCnstr";
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCooperSplit`
+    pub static INST_INHABITED_COOPER_SPLIT: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::cutsat::types::CooperSplit> = "l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedCooperSplit";
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedState.default`
+    pub static DEFAULT: lean_types::lean::meta::tactic::grind::arith::cutsat::types::State = "l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedState_default";
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedState`
+    pub static INST_INHABITED_STATE: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::cutsat::types::State> = "l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedState";
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedLeCnstr`
+    pub static INST_INHABITED_LE_CNSTR: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstr> = "l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedLeCnstr";
+    /// `Lean.Meta.Grind.Arith.Cutsat.cutsatExt`
+    pub static CUTSAT_EXT: lean_types::lean::meta::tactic::grind::types::SolverExtension<lean_types::lean::meta::tactic::grind::arith::cutsat::types::State> = "l_Lean_Meta_Grind_Arith_Cutsat_cutsatExt";
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCooperSplitPred`
+    pub static INST_INHABITED_COOPER_SPLIT_PRED: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::cutsat::types::CooperSplitPred> = "l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedCooperSplitPred";
 }

@@ -44,9 +44,6 @@
 // skipped `_private.Lean.Meta.WHNF.0.Lean.Meta.initFn.«_@».Lean.Meta.WHNF.4215588442._hygCtx._hyg.2._boxed`: a hygienic name (macro-generated, run by the initializer or its callers)
 // skipped `_private.Lean.Meta.WHNF.0.Lean.Meta.initFn._closed_5._@.Lean.Meta.WHNF.490471668._hygCtx._hyg.4`: a hygienic name (macro-generated, run by the initializer or its callers)
 // skipped `Lean.Meta.ReduceMatcherResult.ctorIdx._impl`: an auxiliary declaration (`_impl`)
-// skipped `Lean.Meta.smartUnfoldingSuffix`: a constant (a global, for global!)
-// skipped `Lean.Meta.smartUnfolding`: a constant (a global, for global!)
-// skipped `Lean.Meta.backward.whnf.reducibleClassField`: a constant (a global, for global!)
 lean_obj::import! {
     /// `Lean.Meta.whnfHeadPred`
     pub fn whnf_head_pred(m: &mut lean_types::monad::MetaM<'_>, e0: lean_types::lean::expr::Expr, pred1: lean_obj::Obj) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_whnfHeadPred"(e0, pred1, m..4);
@@ -184,4 +181,12 @@ lean_obj::import! {
     pub fn stuck_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::whnf::ReduceMatcherResult, stuck3: lean_obj::Obj) -> T0 = "l_Lean_Meta_ReduceMatcherResult_stuck_elim"(_, t1, _, stuck3);
     /// `_private.Lean.Meta.WHNF.0.Lean.Meta.useWHNFCache`
     pub fn use_whnf_cache(m: &mut lean_types::monad::MetaM<'_>, e0: &lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_WHNF_0__Lean_Meta_useWHNFCache"(e0, m..4);
+}
+lean_obj::global! {
+    /// `Lean.Meta.smartUnfoldingSuffix`
+    pub static SMART_UNFOLDING_SUFFIX: lean_obj::LString = "l_Lean_Meta_smartUnfoldingSuffix";
+    /// `Lean.Meta.smartUnfolding`
+    pub static SMART_UNFOLDING: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_smartUnfolding";
+    /// `Lean.Meta.backward.whnf.reducibleClassField`
+    pub static REDUCIBLE_CLASS_FIELD: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_backward_whnf_reducibleClassField";
 }

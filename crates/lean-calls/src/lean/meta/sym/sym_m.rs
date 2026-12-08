@@ -45,20 +45,8 @@
 // skipped `_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.initFn._closed_15._@.Lean.Meta.Sym.SymM.2410647589._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 // skipped `_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.initFn._closed_23._@.Lean.Meta.Sym.SymM.2410647589._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 // skipped `_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.initFn._closed_6._@.Lean.Meta.Sym.SymM.3481378630._hygCtx._hyg.4`: a hygienic name (macro-generated, run by the initializer or its callers)
-// skipped `Lean.Meta.Sym.instInhabitedProofInstInfo`: a constant (a global, for global!)
-// skipped `Lean.Meta.Sym.instInhabitedProofInstArgInfo.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.Sym.instInhabitedConfig`: a constant (a global, for global!)
-// skipped `Lean.Meta.Sym.instInhabitedConfig.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.Sym.doElemReportIssue!__`: a constant (a global, for global!)
 // skipped `Lean.Meta.Sym._aux_Lean_Meta_Sym_SymM___macroRules_Lean_Meta_Sym_doElemReportIssue!___1`: an auxiliary declaration (`_aux_Lean_Meta_Sym_SymM___macroRules_Lean_Meta_Sym_doElemReportIssue!___1`)
-// skipped `Lean.Meta.Sym.SymExtensionStateSpec`: a constant (a global, for global!)
 // skipped `Lean.Meta.Sym._aux_Lean_Meta_Sym_SymM___macroRules_Lean_Meta_Sym_doElemReportDbgIssue!___1`: an auxiliary declaration (`_aux_Lean_Meta_Sym_SymM___macroRules_Lean_Meta_Sym_doElemReportDbgIssue!___1`)
-// skipped `_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.symExtensionsRef`: a constant (a global, for global!)
-// skipped `Lean.Meta.Sym.doElemReportDbgIssue!__`: a constant (a global, for global!)
-// skipped `Lean.Meta.Sym.instInhabitedProofInstInfo.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.Sym.sym.debug`: a constant (a global, for global!)
-// skipped `Lean.Meta.Sym.instInhabitedSymExtensionState`: a constant (a global, for global!)
-// skipped `Lean.Meta.Sym.instInhabitedProofInstArgInfo`: a constant (a global, for global!)
 // skipped `Lean.Meta.Sym.CongrInfo.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `Lean.Meta.Sym.CongrInfo.interlaced.elim`
@@ -165,4 +153,30 @@ lean_obj::import! {
     pub fn get_bool_false_expr(m: &mut lean_types::monad::SymM<'_>) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_getBoolFalseExpr"(m..6);
     /// `Lean.Meta.Sym.reportDbgIssue`
     pub fn report_dbg_issue(m: &mut lean_types::monad::SymM<'_>, msg0: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Sym_reportDbgIssue"(msg0, m..6);
+}
+lean_obj::global! {
+    /// `Lean.Meta.Sym.instInhabitedProofInstInfo`
+    pub static INST_INHABITED_PROOF_INST_INFO: lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::sym_m::ProofInstInfo> = "l_Lean_Meta_Sym_instInhabitedProofInstInfo";
+    /// `Lean.Meta.Sym.instInhabitedProofInstArgInfo.default`
+    pub static INST_INHABITED_PROOF_INST_ARG_INFO_DEFAULT: lean_types::lean::meta::sym::sym_m::ProofInstArgInfo = "l_Lean_Meta_Sym_instInhabitedProofInstArgInfo_default";
+    /// `Lean.Meta.Sym.instInhabitedConfig`
+    pub static INST_INHABITED_CONFIG: lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::sym_m::Config> = "l_Lean_Meta_Sym_instInhabitedConfig";
+    /// `Lean.Meta.Sym.instInhabitedConfig.default`
+    pub static INST_INHABITED_CONFIG_DEFAULT: lean_types::lean::meta::sym::sym_m::Config = "l_Lean_Meta_Sym_instInhabitedConfig_default";
+    /// `Lean.Meta.Sym.doElemReportIssue!__`
+    pub static DO_ELEM_REPORT_ISSUE_BANG__: lean_types::init::prelude::ParserDescr = "l_Lean_Meta_Sym_doElemReportIssue_x21____";
+    /// `Lean.Meta.Sym.SymExtensionStateSpec`
+    pub static SYM_EXTENSION_STATE_SPEC: lean_types::init::core::Sigma<lean_obj::Obj, lean_obj::Obj> = "l_Lean_Meta_Sym_SymExtensionStateSpec";
+    /// `_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.symExtensionsRef`
+    pub static SYM_EXTENSIONS_REF: lean_obj::Obj = "l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_symExtensionsRef";
+    /// `Lean.Meta.Sym.doElemReportDbgIssue!__`
+    pub static DO_ELEM_REPORT_DBG_ISSUE_BANG__: lean_types::init::prelude::ParserDescr = "l_Lean_Meta_Sym_doElemReportDbgIssue_x21____";
+    /// `Lean.Meta.Sym.instInhabitedProofInstInfo.default`
+    pub static INST_INHABITED_PROOF_INST_INFO_DEFAULT: lean_types::lean::meta::sym::sym_m::ProofInstInfo = "l_Lean_Meta_Sym_instInhabitedProofInstInfo_default";
+    /// `Lean.Meta.Sym.sym.debug`
+    pub static DEBUG: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_Sym_sym_debug";
+    /// `Lean.Meta.Sym.instInhabitedSymExtensionState`
+    pub static INST_INHABITED_SYM_EXTENSION_STATE: lean_types::init::prelude::Inhabited<lean_obj::Obj> = "l_Lean_Meta_Sym_instInhabitedSymExtensionState";
+    /// `Lean.Meta.Sym.instInhabitedProofInstArgInfo`
+    pub static INST_INHABITED_PROOF_INST_ARG_INFO: lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::sym_m::ProofInstArgInfo> = "l_Lean_Meta_Sym_instInhabitedProofInstArgInfo";
 }

@@ -98,20 +98,9 @@
 // skipped `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.initFn._closed_16._@.Lean.Meta.ExprDefEq.2987699203._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 // skipped `Lean.Meta.CheckAssignment.instMonadCacheExprCheckAssignmentM._private_1`: an auxiliary declaration (`_private_1`)
 // skipped `Lean.Meta.DefEqArgsFirstPassResult.ctorIdx._impl`: an auxiliary declaration (`_impl`)
-// skipped `Lean.Meta.backward.isDefEq.throwOnStuckAfterApp`: a constant (a global, for global!)
-// skipped `Lean.Meta.CheckAssignment.outOfScopeExceptionId`: a constant (a global, for global!)
-// skipped `Lean.Meta.trace.Meta.isDefEq.printTransparency`: a constant (a global, for global!)
-// skipped `Lean.Meta.backward.isDefEq.respectTransparency.instanceSearchTypes`: a constant (a global, for global!)
-// skipped `Lean.Meta.backward.isDefEq.lazyWhnfCore`: a constant (a global, for global!)
-// skipped `Lean.Meta.backward.isDefEq.implicitBump`: a constant (a global, for global!)
 // skipped `Lean.Meta.CheckAssignment.instMonadCacheExprCheckAssignmentM._private_3`: an auxiliary declaration (`_private_3`)
-// skipped `Lean.Meta.backward.isDefEq.respectTransparency.types`: a constant (a global, for global!)
-// skipped `Lean.Meta.CheckAssignment.checkAssignmentExceptionId`: a constant (a global, for global!)
 // skipped `Lean.Meta.DeltaStepResult.ctorIdx._impl`: an auxiliary declaration (`_impl`)
-// skipped `Lean.Meta.backward.isDefEq.lazyProjDelta`: a constant (a global, for global!)
-// skipped `Lean.Meta.backward.isDefEq.respectTransparency`: a constant (a global, for global!)
 // skipped `Lean.Meta.DefEqCacheKind.ctorIdx._impl`: an auxiliary declaration (`_impl`)
-// skipped `Lean.Meta.CheckAssignment.instMonadCacheExprCheckAssignmentM`: a constant (a global, for global!)
 lean_obj::import! {
     /// `_private.Lean.Meta.ExprDefEq.0.Lean.Meta.mkCacheKey`
     pub fn mk_cache_key(m: &mut lean_types::monad::MetaM<'_>, t0: lean_types::lean::expr::Expr, s1: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::meta::expr_def_eq::DefEqCacheKeyInfo, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_mkCacheKey"(t0, s1, m..4);
@@ -375,4 +364,28 @@ lean_obj::import! {
     pub fn check_types_for_instance_typed_m_var_assignment(m: &mut lean_types::monad::MetaM<'_>, mvar_type0: lean_types::lean::expr::Expr, v_type1: lean_types::lean::expr::Expr, v2: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_checkTypesForInstanceTypedMVarAssignment"(mvar_type0, v_type1, v2, m..4);
     /// `Lean.Meta.DefEqCacheKind.transient.elim`
     pub fn transient_elim<T0: lean_obj::Value>(t1: u8, transient3: &T0) -> T0 = "l_Lean_Meta_DefEqCacheKind_transient_elim"(_, t1, _, transient3);
+}
+lean_obj::global! {
+    /// `Lean.Meta.backward.isDefEq.throwOnStuckAfterApp`
+    pub static THROW_ON_STUCK_AFTER_APP: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_backward_isDefEq_throwOnStuckAfterApp";
+    /// `Lean.Meta.CheckAssignment.outOfScopeExceptionId`
+    pub static OUT_OF_SCOPE_EXCEPTION_ID: lean_types::lean::internal_exception_id::InternalExceptionId = "l_Lean_Meta_CheckAssignment_outOfScopeExceptionId";
+    /// `Lean.Meta.trace.Meta.isDefEq.printTransparency`
+    pub static PRINT_TRANSPARENCY: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_trace_Meta_isDefEq_printTransparency";
+    /// `Lean.Meta.backward.isDefEq.respectTransparency.instanceSearchTypes`
+    pub static INSTANCE_SEARCH_TYPES: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_backward_isDefEq_respectTransparency_instanceSearchTypes";
+    /// `Lean.Meta.backward.isDefEq.lazyWhnfCore`
+    pub static LAZY_WHNF_CORE: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_backward_isDefEq_lazyWhnfCore";
+    /// `Lean.Meta.backward.isDefEq.implicitBump`
+    pub static IMPLICIT_BUMP: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_backward_isDefEq_implicitBump";
+    /// `Lean.Meta.backward.isDefEq.respectTransparency.types`
+    pub static TYPES: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_backward_isDefEq_respectTransparency_types";
+    /// `Lean.Meta.CheckAssignment.checkAssignmentExceptionId`
+    pub static CHECK_ASSIGNMENT_EXCEPTION_ID: lean_types::lean::internal_exception_id::InternalExceptionId = "l_Lean_Meta_CheckAssignment_checkAssignmentExceptionId";
+    /// `Lean.Meta.backward.isDefEq.lazyProjDelta`
+    pub static LAZY_PROJ_DELTA: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_backward_isDefEq_lazyProjDelta";
+    /// `Lean.Meta.backward.isDefEq.respectTransparency`
+    pub static RESPECT_TRANSPARENCY: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_backward_isDefEq_respectTransparency";
+    /// `Lean.Meta.CheckAssignment.instMonadCacheExprCheckAssignmentM`
+    pub static INST_MONAD_CACHE_EXPR_CHECK_ASSIGNMENT_M: lean_types::lean::util::monad_cache::MonadCache<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr, lean_obj::Obj> = "l_Lean_Meta_CheckAssignment_instMonadCacheExprCheckAssignmentM";
 }

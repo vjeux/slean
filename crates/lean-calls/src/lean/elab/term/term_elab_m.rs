@@ -51,50 +51,12 @@
 // skipped `_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.initFn._closed_25._@.Lean.Elab.Term.TermElabM.803622605._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 // skipped `_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.initFn._closed_6._@.Lean.Elab.Term.TermElabM.803622605._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 // skipped `_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.initFn._closed_21._@.Lean.Elab.Term.TermElabM.803622605._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
-// skipped `Lean.Elab.Term.instAddErrorMessageContextTermElabM`: a constant (a global, for global!)
-// skipped `Lean.Elab.Term.instMonadMacroAdapterTermElabM`: a constant (a global, for global!)
-// skipped `Lean.Elab.Term.instInhabitedSyntheticMVarDecl`: a constant (a global, for global!)
-// skipped `Lean.Elab.Tactic.instInhabitedTacticParsedSnapshot`: a constant (a global, for global!)
-// skipped `Lean.Elab.Term.instInhabitedSyntheticMVarKind.default`: a constant (a global, for global!)
 // skipped `Lean.Elab.Term.SyntheticMVarKind.ctorIdx._impl`: an auxiliary declaration (`_impl`)
-// skipped `Lean.Elab.Term.instMonadTermElabM`: a constant (a global, for global!)
-// skipped `Lean.Elab.Tactic.instInhabitedTacticParsedSnapshot.default`: a constant (a global, for global!)
-// skipped `Lean.Elab.Term.useTraceSynthMsg`: a constant (a global, for global!)
-// skipped `Lean.Parser.Term.elabToSyntax`: a constant (a global, for global!)
-// skipped `Lean.Elab.Term.instInhabitedState.default`: a constant (a global, for global!)
-// skipped `Lean.Elab.Term.instMonadBacktrackSavedStateTermElabM`: a constant (a global, for global!)
-// skipped `Lean.Elab.Tactic.instInhabitedState`: a constant (a global, for global!)
-// skipped `Lean.Elab.Tactic.instToSnapshotTreeTacticFinishedSnapshot`: a constant (a global, for global!)
-// skipped `Lean.Elab.Tactic.instToSnapshotTreeTacticParsedSnapshot`: a constant (a global, for global!)
-// skipped `Lean.Elab.Tactic.instInhabitedState.default`: a constant (a global, for global!)
-// skipped `Lean.Elab.Term.termElabAttribute`: a constant (a global, for global!)
-// skipped `Lean.Elab.Term.instTypeNameBodyInfo`: a constant (a global, for global!)
-// skipped `Lean.Elab.Term.instInhabitedSyntheticMVarDecl.default`: a constant (a global, for global!)
-// skipped `Lean.Elab.Term.instToStringSyntheticMVarKind`: a constant (a global, for global!)
-// skipped `Lean.Elab.Term.instToStringMVarErrorKind`: a constant (a global, for global!)
-// skipped `Lean.Elab.Term.instInhabitedLevelMVarErrorInfo`: a constant (a global, for global!)
-// skipped `Lean.Elab.Term.instInhabitedMVarErrorInfo.default`: a constant (a global, for global!)
-// skipped `Lean.Elab.Term.instMonadAutoImplicitsTermElabM`: a constant (a global, for global!)
-// skipped `Lean.Elab.Term.instInhabitedLevelMVarErrorInfo.default`: a constant (a global, for global!)
-// skipped `Lean.Elab.Term.instTypeNameCoeExpansionTrace`: a constant (a global, for global!)
-// skipped `Lean.Elab.Tactic.instInhabitedTacticFinishedSnapshot`: a constant (a global, for global!)
-// skipped `Lean.Elab.Term.instInhabitedState`: a constant (a global, for global!)
-// skipped `Lean.Elab.Term.instInhabitedMVarErrorInfo`: a constant (a global, for global!)
 // skipped `Lean.Elab.Term.MVarErrorKind.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 // skipped `Lean.Elab.Term.TacticMVarKind.ctorIdx._impl`: an auxiliary declaration (`_impl`)
-// skipped `Lean.Elab.Term.instInhabitedSyntheticMVarKind`: a constant (a global, for global!)
-// skipped `Lean.Elab.Term.instMonadParentDeclTermElabM`: a constant (a global, for global!)
-// skipped `Lean.Elab.Term.instInhabitedLetRecToLift`: a constant (a global, for global!)
 // skipped `Lean.Elab.Term.LVal.ctorIdx._impl`: an auxiliary declaration (`_impl`)
-// skipped `_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.FixedTermElabRefPointed`: a constant (a global, for global!)
-// skipped `Lean.Elab.Term.instToStringLVal`: a constant (a global, for global!)
-// skipped `Lean.Elab.Term.instInhabitedMVarErrorKind.default`: a constant (a global, for global!)
-// skipped `Lean.Elab.Term.instInhabitedMVarErrorKind`: a constant (a global, for global!)
-// skipped `Lean.Elab.Term.instInhabitedLetRecToLift.default`: a constant (a global, for global!)
-// skipped `Lean.Elab.Term.derivableRef`: a constant (a global, for global!)
-// skipped `Lean.Elab.Term.wrapAsyncAsSnapshot._auto_1`: a constant (a global, for global!)
+// skipped `Lean.Elab.Term.wrapAsyncAsSnapshot._auto_1`: an auxiliary declaration (`_auto_1`)
 // skipped `Lean.Elab.Term.UseImplicitLambdaResult.ctorIdx._impl`: an auxiliary declaration (`_impl`)
-// skipped `Lean.Elab.Term.debug.byAsSorry`: a constant (a global, for global!)
 lean_obj::import! {
     /// `Lean.Elab.Term.checkDeprecated`
     pub fn check_deprecated(m: &mut lean_types::monad::TermM<'_>, r_ref0: &lean_types::init::prelude::Syntax, e1: &lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_checkDeprecated"(r_ref0, e1, m..6);
@@ -506,4 +468,82 @@ lean_obj::import! {
     pub fn elab_type(m: &mut lean_types::monad::TermM<'_>, stx0: lean_types::init::prelude::Syntax) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Term_elabType"(stx0, m..6);
     /// `_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.forEachExprWithExposedLevelMVars.visitLevel`
     pub fn visit_level(m: &mut lean_types::monad::TermM<'_>, f0: lean_obj::Obj, u1: &lean_types::lean::level::Level, e2: lean_types::lean::expr::Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_forEachExprWithExposedLevelMVars_visitLevel"(f0, u1, e2, m..6);
+}
+lean_obj::global! {
+    /// `Lean.Elab.Term.instAddErrorMessageContextTermElabM`
+    pub static INST_ADD_ERROR_MESSAGE_CONTEXT_TERM_ELAB_M: lean_types::lean::exception::AddErrorMessageContext<lean_obj::Obj> = "l_Lean_Elab_Term_instAddErrorMessageContextTermElabM";
+    /// `Lean.Elab.Term.instMonadMacroAdapterTermElabM`
+    pub static INST_MONAD_MACRO_ADAPTER_TERM_ELAB_M: lean_types::lean::elab::util::MonadMacroAdapter<lean_obj::Obj> = "l_Lean_Elab_Term_instMonadMacroAdapterTermElabM";
+    /// `Lean.Elab.Term.instInhabitedSyntheticMVarDecl`
+    pub static INST_INHABITED_SYNTHETIC_M_VAR_DECL: lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::SyntheticMVarDecl> = "l_Lean_Elab_Term_instInhabitedSyntheticMVarDecl";
+    /// `Lean.Elab.Tactic.instInhabitedTacticParsedSnapshot`
+    pub static INST_INHABITED_TACTIC_PARSED_SNAPSHOT: lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot> = "l_Lean_Elab_Tactic_instInhabitedTacticParsedSnapshot";
+    /// `Lean.Elab.Term.instInhabitedSyntheticMVarKind.default`
+    pub static INST_INHABITED_SYNTHETIC_M_VAR_KIND_DEFAULT: lean_types::lean::elab::term::term_elab_m::SyntheticMVarKind = "l_Lean_Elab_Term_instInhabitedSyntheticMVarKind_default";
+    /// `Lean.Elab.Term.instMonadTermElabM`
+    pub static INST_MONAD_TERM_ELAB_M: lean_types::init::prelude::Monad<lean_obj::Obj> = "l_Lean_Elab_Term_instMonadTermElabM";
+    /// `Lean.Elab.Tactic.instInhabitedTacticParsedSnapshot.default`
+    pub static INST_INHABITED_TACTIC_PARSED_SNAPSHOT_DEFAULT: lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot = "l_Lean_Elab_Tactic_instInhabitedTacticParsedSnapshot_default";
+    /// `Lean.Elab.Term.useTraceSynthMsg`
+    pub static USE_TRACE_SYNTH_MSG: lean_types::lean::message::MessageData = "l_Lean_Elab_Term_useTraceSynthMsg";
+    /// `Lean.Parser.Term.elabToSyntax`
+    pub static TERM_ELAB_TO_SYNTAX: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_elabToSyntax";
+    /// `Lean.Elab.Term.instInhabitedState.default`
+    pub static INST_INHABITED_STATE_DEFAULT: lean_types::lean::elab::term::term_elab_m::TermState = "l_Lean_Elab_Term_instInhabitedState_default";
+    /// `Lean.Elab.Term.instMonadBacktrackSavedStateTermElabM`
+    pub static INST_MONAD_BACKTRACK_SAVED_STATE_TERM_ELAB_M: lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj> = "l_Lean_Elab_Term_instMonadBacktrackSavedStateTermElabM";
+    /// `Lean.Elab.Tactic.instInhabitedState`
+    pub static TACTIC_INST_INHABITED_STATE: lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::TacticState> = "l_Lean_Elab_Tactic_instInhabitedState";
+    /// `Lean.Elab.Tactic.instToSnapshotTreeTacticFinishedSnapshot`
+    pub static INST_TO_SNAPSHOT_TREE_TACTIC_FINISHED_SNAPSHOT: lean_types::lean::language::basic::ToSnapshotTree<lean_types::lean::elab::term::term_elab_m::TacticFinishedSnapshot> = "l_Lean_Elab_Tactic_instToSnapshotTreeTacticFinishedSnapshot";
+    /// `Lean.Elab.Tactic.instToSnapshotTreeTacticParsedSnapshot`
+    pub static INST_TO_SNAPSHOT_TREE_TACTIC_PARSED_SNAPSHOT: lean_types::lean::language::basic::ToSnapshotTree<lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot> = "l_Lean_Elab_Tactic_instToSnapshotTreeTacticParsedSnapshot";
+    /// `Lean.Elab.Tactic.instInhabitedState.default`
+    pub static INST_INHABITED_STATE_DEFAULT_: lean_types::lean::elab::term::term_elab_m::TacticState = "l_Lean_Elab_Tactic_instInhabitedState_default";
+    /// `Lean.Elab.Term.termElabAttribute`
+    pub static TERM_ELAB_ATTRIBUTE: lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj> = "l_Lean_Elab_Term_termElabAttribute";
+    /// `Lean.Elab.Term.instTypeNameBodyInfo`
+    pub static INST_TYPE_NAME_BODY_INFO: lean_types::init::dynamic::TypeName<lean_types::lean::elab::term::term_elab_m::BodyInfo> = "l_Lean_Elab_Term_instTypeNameBodyInfo";
+    /// `Lean.Elab.Term.instInhabitedSyntheticMVarDecl.default`
+    pub static INST_INHABITED_SYNTHETIC_M_VAR_DECL_DEFAULT: lean_types::lean::elab::term::term_elab_m::SyntheticMVarDecl = "l_Lean_Elab_Term_instInhabitedSyntheticMVarDecl_default";
+    /// `Lean.Elab.Term.instToStringSyntheticMVarKind`
+    pub static INST_TO_STRING_SYNTHETIC_M_VAR_KIND: lean_types::init::data::to_string::basic::ToString<lean_types::lean::elab::term::term_elab_m::SyntheticMVarKind> = "l_Lean_Elab_Term_instToStringSyntheticMVarKind";
+    /// `Lean.Elab.Term.instToStringMVarErrorKind`
+    pub static INST_TO_STRING_M_VAR_ERROR_KIND: lean_types::init::data::to_string::basic::ToString<lean_types::lean::elab::term::term_elab_m::MVarErrorKind> = "l_Lean_Elab_Term_instToStringMVarErrorKind";
+    /// `Lean.Elab.Term.instInhabitedLevelMVarErrorInfo`
+    pub static INST_INHABITED_LEVEL_M_VAR_ERROR_INFO: lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::LevelMVarErrorInfo> = "l_Lean_Elab_Term_instInhabitedLevelMVarErrorInfo";
+    /// `Lean.Elab.Term.instInhabitedMVarErrorInfo.default`
+    pub static INST_INHABITED_M_VAR_ERROR_INFO_DEFAULT: lean_types::lean::elab::term::term_elab_m::MVarErrorInfo = "l_Lean_Elab_Term_instInhabitedMVarErrorInfo_default";
+    /// `Lean.Elab.Term.instMonadAutoImplicitsTermElabM`
+    pub static INST_MONAD_AUTO_IMPLICITS_TERM_ELAB_M: lean_types::lean::elab::info_tree::types::MonadAutoImplicits<lean_obj::Obj> = "l_Lean_Elab_Term_instMonadAutoImplicitsTermElabM";
+    /// `Lean.Elab.Term.instInhabitedLevelMVarErrorInfo.default`
+    pub static INST_INHABITED_LEVEL_M_VAR_ERROR_INFO_DEFAULT: lean_types::lean::elab::term::term_elab_m::LevelMVarErrorInfo = "l_Lean_Elab_Term_instInhabitedLevelMVarErrorInfo_default";
+    /// `Lean.Elab.Term.instTypeNameCoeExpansionTrace`
+    pub static INST_TYPE_NAME_COE_EXPANSION_TRACE: lean_types::init::dynamic::TypeName<lean_types::lean::elab::term::term_elab_m::CoeExpansionTrace> = "l_Lean_Elab_Term_instTypeNameCoeExpansionTrace";
+    /// `Lean.Elab.Tactic.instInhabitedTacticFinishedSnapshot`
+    pub static INST_INHABITED_TACTIC_FINISHED_SNAPSHOT: lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::TacticFinishedSnapshot> = "l_Lean_Elab_Tactic_instInhabitedTacticFinishedSnapshot";
+    /// `Lean.Elab.Term.instInhabitedState`
+    pub static TERM_INST_INHABITED_STATE: lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::TermState> = "l_Lean_Elab_Term_instInhabitedState";
+    /// `Lean.Elab.Term.instInhabitedMVarErrorInfo`
+    pub static INST_INHABITED_M_VAR_ERROR_INFO: lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::MVarErrorInfo> = "l_Lean_Elab_Term_instInhabitedMVarErrorInfo";
+    /// `Lean.Elab.Term.instInhabitedSyntheticMVarKind`
+    pub static INST_INHABITED_SYNTHETIC_M_VAR_KIND: lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::SyntheticMVarKind> = "l_Lean_Elab_Term_instInhabitedSyntheticMVarKind";
+    /// `Lean.Elab.Term.instMonadParentDeclTermElabM`
+    pub static INST_MONAD_PARENT_DECL_TERM_ELAB_M: lean_types::lean::elab::info_tree::types::MonadParentDecl<lean_obj::Obj> = "l_Lean_Elab_Term_instMonadParentDeclTermElabM";
+    /// `Lean.Elab.Term.instInhabitedLetRecToLift`
+    pub static INST_INHABITED_LET_REC_TO_LIFT: lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::LetRecToLift> = "l_Lean_Elab_Term_instInhabitedLetRecToLift";
+    /// `_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.FixedTermElabRefPointed`
+    pub static FIXED_TERM_ELAB_REF_POINTED: lean_types::init::prelude::Subtype<lean_obj::Obj, lean_obj::Obj> = "l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_FixedTermElabRefPointed";
+    /// `Lean.Elab.Term.instToStringLVal`
+    pub static INST_TO_STRING_L_VAL: lean_types::init::data::to_string::basic::ToString<lean_types::lean::elab::term::term_elab_m::LVal> = "l_Lean_Elab_Term_instToStringLVal";
+    /// `Lean.Elab.Term.instInhabitedMVarErrorKind.default`
+    pub static INST_INHABITED_M_VAR_ERROR_KIND_DEFAULT: lean_types::lean::elab::term::term_elab_m::MVarErrorKind = "l_Lean_Elab_Term_instInhabitedMVarErrorKind_default";
+    /// `Lean.Elab.Term.instInhabitedMVarErrorKind`
+    pub static INST_INHABITED_M_VAR_ERROR_KIND: lean_types::init::prelude::Inhabited<lean_types::lean::elab::term::term_elab_m::MVarErrorKind> = "l_Lean_Elab_Term_instInhabitedMVarErrorKind";
+    /// `Lean.Elab.Term.instInhabitedLetRecToLift.default`
+    pub static INST_INHABITED_LET_REC_TO_LIFT_DEFAULT: lean_types::lean::elab::term::term_elab_m::LetRecToLift = "l_Lean_Elab_Term_instInhabitedLetRecToLift_default";
+    /// `Lean.Elab.Term.derivableRef`
+    pub static DERIVABLE_REF: lean_obj::Obj = "l_Lean_Elab_Term_derivableRef";
+    /// `Lean.Elab.Term.debug.byAsSorry`
+    pub static BY_AS_SORRY: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_Term_debug_byAsSorry";
 }

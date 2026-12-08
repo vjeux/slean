@@ -22,6 +22,8 @@ pub struct Skeleton {
     pub functions: usize,
     /// Compiled definitions without a function, with the reason.
     pub skipped: Vec<(String, String)>,
+    /// `lean_obj::global!` items (lean-calls: the module's constants).
+    pub globals: String,
 }
 
 /// A monad with a handle in `lean_abi::monad`: its Lean name, the handle's type, and the fields
@@ -327,6 +329,10 @@ pub fn module_imports(tdb: &TypeDb, env: &FileEnv, st: &mut Local, decls: &[Decl
     if sk.functions > 0 {
         sk.code = format!("lean_obj::import! {{\n{}}}\n", sk.code);
     }
+    if !sk.globals.is_empty() {
+        sk.code
+            .push_str(&format!("lean_obj::global! {{\n{}}}\n", sk.globals));
+    }
     sk
 }
 
@@ -393,6 +399,15 @@ fn module_render(
         };
         let rendered = match render {
             Render::Skeleton => function(tdb, env, st, d, &sig, &name),
+            Render::Import if d.params().is_empty() && matches!(d, Decl::Fdecl { .. }) => {
+                match global_item(tdb, env, st, d, &sig, &name) {
+                    Ok(item) => {
+                        sk.globals.push_str(&item);
+                        continue;
+                    }
+                    Err(why) => Err(why),
+                }
+            }
             Render::Import => import_item(tdb, env, st, d, &sig, &name),
         };
         match rendered {
@@ -432,6 +447,62 @@ fn lt_value(rt: &RustTy, g: &[u32]) -> String {
         RustTy::Bool | RustTy::Scalar(_) | RustTy::Char => lt(crate::safe_views::fty(rt, g)),
         _ => lt(crate::safe_views::sty(rt, g)),
     }
+}
+
+/// One `global!` item: a constant's global variable (spec 016 FR7), for an object-typed constant.
+fn global_item(
+    tdb: &TypeDb,
+    env: &FileEnv,
+    st: &mut Local,
+    d: &Decl,
+    sig: &Signature,
+    name: &str,
+) -> Result<String, String> {
+    if let Some(slean_ir::name::Comp::Str(s)) = d.name().comps().last()
+        && s.starts_with('_')
+    {
+        return Err(format!("an auxiliary declaration (`{s}`)"));
+    }
+    if d.result_type().is_scalar() {
+        return Err("a scalar constant (global! holds objects)".into());
+    }
+    let rt = match ret_of(tdb, st, sig, d) {
+        Ret::Plain(rt) => rt,
+        Ret::Eio { .. } => return Err("an EIO constant".into()),
+    };
+    let mut generics = std::collections::BTreeSet::new();
+    params_of(&rt, &mut generics);
+    let symbol = env
+        .export_name(d.name())
+        .unwrap_or_else(|| env.symbol_stem(d.name()));
+    let ty = match rt {
+        RustTy::Erased | RustTy::Unit => "lean_obj::Obj".to_string(),
+        rt => lt(crate::safe_views::sty(&rt, &[])),
+    };
+    // A polymorphic constant has one value for every instance: its parameters read as `Obj`.
+    let ty = ty
+        .split_inclusive(|c: char| !c.is_alphanumeric() && c != '_')
+        .map(|w| {
+            let (word, sep) = w.split_at(
+                w.trim_end_matches(|c: char| !c.is_alphanumeric() && c != '_')
+                    .len(),
+            );
+            let param = word
+                .strip_prefix('T')
+                .and_then(|n| n.parse::<u32>().ok())
+                .is_some_and(|n| generics.contains(&n));
+            if param {
+                format!("lean_obj::Obj{sep}")
+            } else {
+                w.to_string()
+            }
+        })
+        .collect::<String>();
+    Ok(format!(
+        "    /// `{}`\n    pub static {}: {ty} = \"{symbol}\";\n",
+        d.name(),
+        name.trim_start_matches("r#").to_uppercase()
+    ))
 }
 
 /// One `import!` item: the safe signature, the C symbol and the C argument list in compiled

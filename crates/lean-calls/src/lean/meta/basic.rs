@@ -62,69 +62,18 @@
 // skipped `_private.Lean.Meta.Basic.0.Lean.Meta.initFn._@.Lean.Meta.Basic.4017134330._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 // skipped `_private.Lean.Meta.Basic.0.Lean.Meta.initFn._closed_1._@.Lean.Meta.Basic.4017134330._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 // skipped `_private.Lean.Meta.Basic.0.Lean.Meta.instImpl._@.Lean.Meta.Basic.819381015._hygCtx._hyg.12`: a hygienic name (macro-generated, run by the initializer or its callers)
-// skipped `Lean.Meta.isDefEqStuckExceptionId`: a constant (a global, for global!)
-// skipped `Lean.Meta.instInhabitedExprConfigCacheKey.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.instInhabitedState.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.instInhabitedState`: a constant (a global, for global!)
-// skipped `Lean.Meta.instBEqInfoCacheKey`: a constant (a global, for global!)
-// skipped `Lean.Meta.instInhabitedCache.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.instHashableDefEqCacheKey`: a constant (a global, for global!)
-// skipped `_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeValueResult`: a constant (a global, for global!)
-// skipped `_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeConstantResult`: a constant (a global, for global!)
-// skipped `Lean.Meta.instInhabitedConfigWithKey._private_1`: a constant (a global, for global!)
-// skipped `Lean.Meta.instMonadLCtxMetaM`: a constant (a global, for global!)
-// skipped `Lean.Meta.instTypeNameFunInfo`: a constant (a global, for global!)
-// skipped `Lean.Meta.CanUnfoldPredicateConfig.atMatcher`: a constant (a global, for global!)
-// skipped `Lean.Meta.instInhabitedDefEqCacheKey`: a constant (a global, for global!)
-// skipped `Lean.Meta.instInhabitedPersistentSynthInstanceCache.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.instBEqDefEqCacheKey`: a constant (a global, for global!)
-// skipped `Lean.Meta.instInhabitedProjReductionKind`: a constant (a global, for global!)
+// skipped `Lean.Meta.instInhabitedConfigWithKey._private_1`: an auxiliary declaration (`_private_1`)
+// skipped `Lean.Meta.CanUnfoldPredicateConfig.atMatcher`: a scalar constant (global! holds objects)
+// skipped `Lean.Meta.instInhabitedProjReductionKind`: a scalar constant (global! holds objects)
 // skipped `Lean.Meta.instHashableDefEqCacheKey._private_1`: an auxiliary declaration (`_private_1`)
-// skipped `Lean.Meta.instInhabitedAbstractMVarsResult.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.instInhabitedInfoCacheKey`: a constant (a global, for global!)
-// skipped `Lean.Meta.instInhabitedExprParamInfo.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.instInhabitedAbstractMVarsResult`: a constant (a global, for global!)
-// skipped `Lean.Meta.instReprCanUnfoldPredicateConfig`: a constant (a global, for global!)
-// skipped `Lean.Meta.instInhabitedPostponedEntry`: a constant (a global, for global!)
-// skipped `Lean.Meta.instReprProjReductionKind`: a constant (a global, for global!)
-// skipped `Lean.Meta.instInhabitedExprParamInfo`: a constant (a global, for global!)
 // skipped `Lean.Meta.instHashableInfoCacheKey._private_1`: an auxiliary declaration (`_private_1`)
-// skipped `Lean.Meta.instInhabitedConfig.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.instBEqSynthInstanceCacheKey`: a constant (a global, for global!)
-// skipped `Lean.Meta.CanUnfoldPredicateConfig.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.instInhabitedCanUnfoldPredicateConfig`: a constant (a global, for global!)
-// skipped `Lean.Meta.instHashableSynthInstanceCacheKey`: a constant (a global, for global!)
-// skipped `Lean.Meta.instBEqExprConfigCacheKey`: a constant (a global, for global!)
-// skipped `Lean.Meta.instInhabitedConfig`: a constant (a global, for global!)
-// skipped `Lean.Meta.instMonadMetaM`: a constant (a global, for global!)
-// skipped `Lean.Meta.instBEqAbstractMVarsResult`: a constant (a global, for global!)
-// skipped `Lean.Meta.instMonadBacktrackSavedStateMetaM`: a constant (a global, for global!)
+// skipped `Lean.Meta.CanUnfoldPredicateConfig.default`: a scalar constant (global! holds objects)
+// skipped `Lean.Meta.instInhabitedCanUnfoldPredicateConfig`: a scalar constant (global! holds objects)
 // skipped `Lean.Meta.ConfigWithKey._private_1`: an auxiliary declaration (`_private_1`)
-// skipped `Lean.Meta.instInhabitedInfoCacheKey.default`: a constant (a global, for global!)
-// skipped `_private.Lean.Meta.Basic.0.Lean.Meta.instInhabitedPersistentSynthInstanceCache`: a constant (a global, for global!)
-// skipped `Lean.Meta.instInhabitedCache`: a constant (a global, for global!)
-// skipped `Lean.Meta.maxSynthPendingDepth`: a constant (a global, for global!)
-// skipped `Lean.Meta.instMonadEnvMetaM`: a constant (a global, for global!)
 // skipped `Lean.Meta.ProjReductionKind.ctorIdx._impl`: an auxiliary declaration (`_impl`)
-// skipped `Lean.Meta.instInhabitedConfigWithKey`: a constant (a global, for global!)
-// skipped `Lean.Meta.instInhabitedContext.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.instInhabitedCanUnfoldPredicateConfig.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.instInhabitedProjReductionKind.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.instInhabitedDiagnostics.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.instAlternativeMetaM`: a constant (a global, for global!)
-// skipped `Lean.Meta.instInhabitedParamInfo`: a constant (a global, for global!)
-// skipped `Lean.Meta.instReprConfig_2`: a constant (a global, for global!)
-// skipped `Lean.Meta.instInhabitedContext`: a constant (a global, for global!)
-// skipped `Lean.Meta.instInhabitedPostponedEntry.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.instHashableInfoCacheKey`: a constant (a global, for global!)
-// skipped `Lean.Meta.instAddMessageContextMetaM`: a constant (a global, for global!)
-// skipped `Lean.Meta.instMonadMCtxMetaM`: a constant (a global, for global!)
+// skipped `Lean.Meta.instInhabitedCanUnfoldPredicateConfig.default`: a scalar constant (global! holds objects)
+// skipped `Lean.Meta.instInhabitedProjReductionKind.default`: a scalar constant (global! holds objects)
 // skipped `Lean.Meta.instHashableExprConfigCacheKey._private_1`: an auxiliary declaration (`_private_1`)
-// skipped `Lean.Meta.instHashableExprConfigCacheKey`: a constant (a global, for global!)
-// skipped `Lean.Meta.instInhabitedExprConfigCacheKey`: a constant (a global, for global!)
-// skipped `Lean.Meta.instInhabitedDiagnostics`: a constant (a global, for global!)
-// skipped `Lean.Meta.instInhabitedParamInfo.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.instInhabitedDefEqCacheKey.default`: a constant (a global, for global!)
 lean_obj::import! {
     /// `_private.Lean.Meta.Basic.0.Lean.Meta.exposeRelevantUniverses`
     pub fn expose_relevant_universes(e0: &lean_types::lean::expr::Expr, p1: lean_obj::Obj) -> lean_types::lean::expr::Expr = "l___private_Lean_Meta_Basic_0__Lean_Meta_exposeRelevantUniverses";
@@ -720,4 +669,108 @@ lean_obj::import! {
     pub fn with_m_ctx_imp<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>, mctx1: lean_types::lean::metavar_context::MetavarContext, x2: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Basic_0__Lean_Meta_withMCtxImp"(_, mctx1, x2, m..4);
     /// `Lean.Meta.processPostponed`
     pub fn process_postponed(m: &mut lean_types::monad::MetaM<'_>, may_postpone0: bool, exception_on_failure1: bool) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_processPostponed"(may_postpone0, exception_on_failure1, m..4);
+}
+lean_obj::global! {
+    /// `Lean.Meta.isDefEqStuckExceptionId`
+    pub static IS_DEF_EQ_STUCK_EXCEPTION_ID: lean_types::lean::internal_exception_id::InternalExceptionId = "l_Lean_Meta_isDefEqStuckExceptionId";
+    /// `Lean.Meta.instInhabitedExprConfigCacheKey.default`
+    pub static INST_INHABITED_EXPR_CONFIG_CACHE_KEY_DEFAULT: lean_types::lean::meta::basic::ExprConfigCacheKey = "l_Lean_Meta_instInhabitedExprConfigCacheKey_default";
+    /// `Lean.Meta.instInhabitedState.default`
+    pub static INST_INHABITED_STATE_DEFAULT: lean_types::lean::meta::basic::State = "l_Lean_Meta_instInhabitedState_default";
+    /// `Lean.Meta.instInhabitedState`
+    pub static INST_INHABITED_STATE: lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::State> = "l_Lean_Meta_instInhabitedState";
+    /// `Lean.Meta.instBEqInfoCacheKey`
+    pub static INST_B_EQ_INFO_CACHE_KEY: lean_types::init::prelude::BEq<lean_types::lean::meta::basic::InfoCacheKey> = "l_Lean_Meta_instBEqInfoCacheKey";
+    /// `Lean.Meta.instInhabitedCache.default`
+    pub static INST_INHABITED_CACHE_DEFAULT: lean_types::lean::meta::basic::Cache = "l_Lean_Meta_instInhabitedCache_default";
+    /// `Lean.Meta.instHashableDefEqCacheKey`
+    pub static INST_HASHABLE_DEF_EQ_CACHE_KEY: lean_types::init::prelude::Hashable<lean_types::lean::meta::basic::DefEqCacheKey> = "l_Lean_Meta_instHashableDefEqCacheKey";
+    /// `_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeValueResult`
+    pub static INST_TYPE_NAME_REALIZE_VALUE_RESULT: lean_types::init::dynamic::TypeName<lean_types::lean::meta::basic::RealizeValueResult> = "l___private_Lean_Meta_Basic_0__Lean_Meta_instTypeNameRealizeValueResult";
+    /// `_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeConstantResult`
+    pub static INST_TYPE_NAME_REALIZE_CONSTANT_RESULT: lean_types::init::dynamic::TypeName<lean_types::lean::meta::basic::RealizeConstantResult> = "l___private_Lean_Meta_Basic_0__Lean_Meta_instTypeNameRealizeConstantResult";
+    /// `Lean.Meta.instMonadLCtxMetaM`
+    pub static INST_MONAD_L_CTX_META_M: lean_types::lean::local_context::MonadLCtx<lean_obj::Obj> = "l_Lean_Meta_instMonadLCtxMetaM";
+    /// `Lean.Meta.instTypeNameFunInfo`
+    pub static INST_TYPE_NAME_FUN_INFO: lean_types::init::dynamic::TypeName<lean_types::lean::meta::basic::FunInfo> = "l_Lean_Meta_instTypeNameFunInfo";
+    /// `Lean.Meta.instInhabitedDefEqCacheKey`
+    pub static INST_INHABITED_DEF_EQ_CACHE_KEY: lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::DefEqCacheKey> = "l_Lean_Meta_instInhabitedDefEqCacheKey";
+    /// `Lean.Meta.instInhabitedPersistentSynthInstanceCache.default`
+    pub static INST_INHABITED_PERSISTENT_SYNTH_INSTANCE_CACHE_DEFAULT: lean_types::lean::meta::basic::PersistentSynthInstanceCache = "l_Lean_Meta_instInhabitedPersistentSynthInstanceCache_default";
+    /// `Lean.Meta.instBEqDefEqCacheKey`
+    pub static INST_B_EQ_DEF_EQ_CACHE_KEY: lean_types::init::prelude::BEq<lean_types::lean::meta::basic::DefEqCacheKey> = "l_Lean_Meta_instBEqDefEqCacheKey";
+    /// `Lean.Meta.instInhabitedAbstractMVarsResult.default`
+    pub static INST_INHABITED_ABSTRACT_M_VARS_RESULT_DEFAULT: lean_types::lean::meta::basic::AbstractMVarsResult = "l_Lean_Meta_instInhabitedAbstractMVarsResult_default";
+    /// `Lean.Meta.instInhabitedInfoCacheKey`
+    pub static INST_INHABITED_INFO_CACHE_KEY: lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::InfoCacheKey> = "l_Lean_Meta_instInhabitedInfoCacheKey";
+    /// `Lean.Meta.instInhabitedExprParamInfo.default`
+    pub static INST_INHABITED_EXPR_PARAM_INFO_DEFAULT: lean_types::lean::meta::basic::ExprParamInfo = "l_Lean_Meta_instInhabitedExprParamInfo_default";
+    /// `Lean.Meta.instInhabitedAbstractMVarsResult`
+    pub static INST_INHABITED_ABSTRACT_M_VARS_RESULT: lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::AbstractMVarsResult> = "l_Lean_Meta_instInhabitedAbstractMVarsResult";
+    /// `Lean.Meta.instReprCanUnfoldPredicateConfig`
+    pub static INST_REPR_CAN_UNFOLD_PREDICATE_CONFIG: lean_types::init::data::repr::Repr<lean_types::Boxed<bool>> = "l_Lean_Meta_instReprCanUnfoldPredicateConfig";
+    /// `Lean.Meta.instInhabitedPostponedEntry`
+    pub static INST_INHABITED_POSTPONED_ENTRY: lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::PostponedEntry> = "l_Lean_Meta_instInhabitedPostponedEntry";
+    /// `Lean.Meta.instReprProjReductionKind`
+    pub static INST_REPR_PROJ_REDUCTION_KIND: lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::basic::ProjReductionKind>> = "l_Lean_Meta_instReprProjReductionKind";
+    /// `Lean.Meta.instInhabitedExprParamInfo`
+    pub static INST_INHABITED_EXPR_PARAM_INFO: lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::ExprParamInfo> = "l_Lean_Meta_instInhabitedExprParamInfo";
+    /// `Lean.Meta.instInhabitedConfig.default`
+    pub static INST_INHABITED_CONFIG_DEFAULT: lean_types::lean::meta::basic::Config = "l_Lean_Meta_instInhabitedConfig_default";
+    /// `Lean.Meta.instBEqSynthInstanceCacheKey`
+    pub static INST_B_EQ_SYNTH_INSTANCE_CACHE_KEY: lean_types::init::prelude::BEq<lean_types::lean::meta::basic::SynthInstanceCacheKey> = "l_Lean_Meta_instBEqSynthInstanceCacheKey";
+    /// `Lean.Meta.instHashableSynthInstanceCacheKey`
+    pub static INST_HASHABLE_SYNTH_INSTANCE_CACHE_KEY: lean_types::init::prelude::Hashable<lean_types::lean::meta::basic::SynthInstanceCacheKey> = "l_Lean_Meta_instHashableSynthInstanceCacheKey";
+    /// `Lean.Meta.instBEqExprConfigCacheKey`
+    pub static INST_B_EQ_EXPR_CONFIG_CACHE_KEY: lean_types::init::prelude::BEq<lean_types::lean::meta::basic::ExprConfigCacheKey> = "l_Lean_Meta_instBEqExprConfigCacheKey";
+    /// `Lean.Meta.instInhabitedConfig`
+    pub static INST_INHABITED_CONFIG: lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::Config> = "l_Lean_Meta_instInhabitedConfig";
+    /// `Lean.Meta.instMonadMetaM`
+    pub static INST_MONAD_META_M: lean_types::init::prelude::Monad<lean_obj::Obj> = "l_Lean_Meta_instMonadMetaM";
+    /// `Lean.Meta.instBEqAbstractMVarsResult`
+    pub static INST_B_EQ_ABSTRACT_M_VARS_RESULT: lean_types::init::prelude::BEq<lean_types::lean::meta::basic::AbstractMVarsResult> = "l_Lean_Meta_instBEqAbstractMVarsResult";
+    /// `Lean.Meta.instMonadBacktrackSavedStateMetaM`
+    pub static INST_MONAD_BACKTRACK_SAVED_STATE_META_M: lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj> = "l_Lean_Meta_instMonadBacktrackSavedStateMetaM";
+    /// `Lean.Meta.instInhabitedInfoCacheKey.default`
+    pub static INST_INHABITED_INFO_CACHE_KEY_DEFAULT: lean_types::lean::meta::basic::InfoCacheKey = "l_Lean_Meta_instInhabitedInfoCacheKey_default";
+    /// `_private.Lean.Meta.Basic.0.Lean.Meta.instInhabitedPersistentSynthInstanceCache`
+    pub static INST_INHABITED_PERSISTENT_SYNTH_INSTANCE_CACHE: lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::PersistentSynthInstanceCache> = "l___private_Lean_Meta_Basic_0__Lean_Meta_instInhabitedPersistentSynthInstanceCache";
+    /// `Lean.Meta.instInhabitedCache`
+    pub static INST_INHABITED_CACHE: lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::Cache> = "l_Lean_Meta_instInhabitedCache";
+    /// `Lean.Meta.maxSynthPendingDepth`
+    pub static MAX_SYNTH_PENDING_DEPTH: lean_types::lean::data::options::Option<lean_obj::Nat> = "l_Lean_Meta_maxSynthPendingDepth";
+    /// `Lean.Meta.instMonadEnvMetaM`
+    pub static INST_MONAD_ENV_META_M: lean_types::lean::environment::MonadEnv<lean_obj::Obj> = "l_Lean_Meta_instMonadEnvMetaM";
+    /// `Lean.Meta.instInhabitedConfigWithKey`
+    pub static INST_INHABITED_CONFIG_WITH_KEY: lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::ConfigWithKey> = "l_Lean_Meta_instInhabitedConfigWithKey";
+    /// `Lean.Meta.instInhabitedContext.default`
+    pub static INST_INHABITED_CONTEXT_DEFAULT: lean_types::lean::meta::basic::Context = "l_Lean_Meta_instInhabitedContext_default";
+    /// `Lean.Meta.instInhabitedDiagnostics.default`
+    pub static INST_INHABITED_DIAGNOSTICS_DEFAULT: lean_types::lean::meta::basic::Diagnostics = "l_Lean_Meta_instInhabitedDiagnostics_default";
+    /// `Lean.Meta.instAlternativeMetaM`
+    pub static INST_ALTERNATIVE_META_M: lean_types::init::control::basic::Alternative<lean_obj::Obj> = "l_Lean_Meta_instAlternativeMetaM";
+    /// `Lean.Meta.instInhabitedParamInfo`
+    pub static INST_INHABITED_PARAM_INFO: lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::ParamInfo> = "l_Lean_Meta_instInhabitedParamInfo";
+    /// `Lean.Meta.instReprConfig_2`
+    pub static INST_REPR_CONFIG_2: lean_types::init::data::repr::Repr<lean_types::lean::meta::basic::Config> = "l_Lean_Meta_instReprConfig__2";
+    /// `Lean.Meta.instInhabitedContext`
+    pub static INST_INHABITED_CONTEXT: lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::Context> = "l_Lean_Meta_instInhabitedContext";
+    /// `Lean.Meta.instInhabitedPostponedEntry.default`
+    pub static INST_INHABITED_POSTPONED_ENTRY_DEFAULT: lean_types::lean::meta::basic::PostponedEntry = "l_Lean_Meta_instInhabitedPostponedEntry_default";
+    /// `Lean.Meta.instHashableInfoCacheKey`
+    pub static INST_HASHABLE_INFO_CACHE_KEY: lean_types::init::prelude::Hashable<lean_types::lean::meta::basic::InfoCacheKey> = "l_Lean_Meta_instHashableInfoCacheKey";
+    /// `Lean.Meta.instAddMessageContextMetaM`
+    pub static INST_ADD_MESSAGE_CONTEXT_META_M: lean_types::lean::message::AddMessageContext<lean_obj::Obj> = "l_Lean_Meta_instAddMessageContextMetaM";
+    /// `Lean.Meta.instMonadMCtxMetaM`
+    pub static INST_MONAD_M_CTX_META_M: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj> = "l_Lean_Meta_instMonadMCtxMetaM";
+    /// `Lean.Meta.instHashableExprConfigCacheKey`
+    pub static INST_HASHABLE_EXPR_CONFIG_CACHE_KEY: lean_types::init::prelude::Hashable<lean_types::lean::meta::basic::ExprConfigCacheKey> = "l_Lean_Meta_instHashableExprConfigCacheKey";
+    /// `Lean.Meta.instInhabitedExprConfigCacheKey`
+    pub static INST_INHABITED_EXPR_CONFIG_CACHE_KEY: lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::ExprConfigCacheKey> = "l_Lean_Meta_instInhabitedExprConfigCacheKey";
+    /// `Lean.Meta.instInhabitedDiagnostics`
+    pub static INST_INHABITED_DIAGNOSTICS: lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::Diagnostics> = "l_Lean_Meta_instInhabitedDiagnostics";
+    /// `Lean.Meta.instInhabitedParamInfo.default`
+    pub static INST_INHABITED_PARAM_INFO_DEFAULT: lean_types::lean::meta::basic::ParamInfo = "l_Lean_Meta_instInhabitedParamInfo_default";
+    /// `Lean.Meta.instInhabitedDefEqCacheKey.default`
+    pub static INST_INHABITED_DEF_EQ_CACHE_KEY_DEFAULT: lean_types::lean::meta::basic::DefEqCacheKey = "l_Lean_Meta_instInhabitedDefEqCacheKey_default";
 }

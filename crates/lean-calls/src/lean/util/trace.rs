@@ -78,22 +78,8 @@
 // skipped `_private.Lean.Util.Trace.0.Lean.initFn._closed_12._@.Lean.Util.Trace.2826257906._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 // skipped `_private.Lean.Util.Trace.0.Lean.initFn._closed_1._@.Lean.Util.Trace.545552135._hygCtx._hyg.4`: a hygienic name (macro-generated, run by the initializer or its callers)
 // skipped `_private.Lean.Util.Trace.0.Lean.initFn._closed_0._@.Lean.Util.Trace.545552135._hygCtx._hyg.4`: a hygienic name (macro-generated, run by the initializer or its callers)
-// skipped `Lean.registerTraceClass._auto_1`: a constant (a global, for global!)
-// skipped `Lean.trace.profiler.useHeartbeats`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedTraceState`: a constant (a global, for global!)
-// skipped `Lean.trace.profiler.serve`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedTraceElem.default`: a constant (a global, for global!)
-// skipped `Lean.bombEmoji`: a constant (a global, for global!)
-// skipped `Lean.checkEmoji`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedTraceElem`: a constant (a global, for global!)
-// skipped `Lean.trace.profiler.threshold`: a constant (a global, for global!)
-// skipped `Lean.inheritedTraceOptions`: a constant (a global, for global!)
-// skipped `Lean.crossEmoji`: a constant (a global, for global!)
-// skipped `Lean.MonadTrace.getInheritedTraceOptions._autoParam`: a constant (a global, for global!)
-// skipped `Lean.trace.profiler.output.pp`: a constant (a global, for global!)
-// skipped `Lean.trace.profiler`: a constant (a global, for global!)
-// skipped `Lean.trace.profiler.output`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedTraceState.default`: a constant (a global, for global!)
+// skipped `Lean.registerTraceClass._auto_1`: an auxiliary declaration (`_auto_1`)
+// skipped `Lean.MonadTrace.getInheritedTraceOptions._autoParam`: an auxiliary declaration (`_autoParam`)
 lean_obj::import! {
     /// `Lean.instExceptToTraceResultBool`
     pub fn inst_except_to_trace_result_bool<T0: lean_obj::Value>() -> lean_types::lean::util::trace::ExceptToTraceResult<T0, lean_types::Boxed<bool>> = "l_Lean_instExceptToTraceResultBool"(_);
@@ -169,4 +155,34 @@ lean_obj::import! {
     pub fn inst_monad_always_except_reader_t<T0: lean_obj::Value>(always3: lean_types::lean::util::trace::MonadAlwaysExcept<T0>) -> lean_types::lean::util::trace::MonadAlwaysExcept<lean_obj::Obj> = "l_Lean_instMonadAlwaysExceptReaderT"(_, _, _, always3);
     /// `Lean.modifyTraces`
     pub fn modify_traces<T0: lean_obj::Value>(inst1: lean_types::lean::util::trace::MonadTrace<T0>, f2: lean_obj::Obj) -> T0 = "l_Lean_modifyTraces"(_, inst1, f2);
+}
+lean_obj::global! {
+    /// `Lean.trace.profiler.useHeartbeats`
+    pub static USE_HEARTBEATS: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_trace_profiler_useHeartbeats";
+    /// `Lean.instInhabitedTraceState`
+    pub static INST_INHABITED_TRACE_STATE: lean_types::init::prelude::Inhabited<lean_types::lean::util::trace::TraceState> = "l_Lean_instInhabitedTraceState";
+    /// `Lean.trace.profiler.serve`
+    pub static SERVE: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_trace_profiler_serve";
+    /// `Lean.instInhabitedTraceElem.default`
+    pub static INST_INHABITED_TRACE_ELEM_DEFAULT: lean_types::lean::util::trace::TraceElem = "l_Lean_instInhabitedTraceElem_default";
+    /// `Lean.bombEmoji`
+    pub static BOMB_EMOJI: lean_obj::LString = "l_Lean_bombEmoji";
+    /// `Lean.checkEmoji`
+    pub static CHECK_EMOJI: lean_obj::LString = "l_Lean_checkEmoji";
+    /// `Lean.instInhabitedTraceElem`
+    pub static INST_INHABITED_TRACE_ELEM: lean_types::init::prelude::Inhabited<lean_types::lean::util::trace::TraceElem> = "l_Lean_instInhabitedTraceElem";
+    /// `Lean.trace.profiler.threshold`
+    pub static THRESHOLD: lean_types::lean::data::options::Option<lean_obj::Nat> = "l_Lean_trace_profiler_threshold";
+    /// `Lean.inheritedTraceOptions`
+    pub static INHERITED_TRACE_OPTIONS: lean_obj::Obj = "l_Lean_inheritedTraceOptions";
+    /// `Lean.crossEmoji`
+    pub static CROSS_EMOJI: lean_obj::LString = "l_Lean_crossEmoji";
+    /// `Lean.trace.profiler.output.pp`
+    pub static PP: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_trace_profiler_output_pp";
+    /// `Lean.trace.profiler`
+    pub static PROFILER: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_trace_profiler";
+    /// `Lean.trace.profiler.output`
+    pub static OUTPUT: lean_types::lean::data::options::Option<lean_obj::LString> = "l_Lean_trace_profiler_output";
+    /// `Lean.instInhabitedTraceState.default`
+    pub static INST_INHABITED_TRACE_STATE_DEFAULT: lean_types::lean::util::trace::TraceState = "l_Lean_instInhabitedTraceState_default";
 }

@@ -13,55 +13,14 @@
 // skipped `_private.Lean.Message.0.Lean.MessageData.initFn._closed_4._@.Lean.Message.1828196597._hygCtx._hyg.4`: a hygienic name (macro-generated, run by the initializer or its callers)
 // skipped `_private.Lean.Message.0.Lean.MessageData.initFn._@.Lean.Message.1828196597._hygCtx._hyg.4`: a hygienic name (macro-generated, run by the initializer or its callers)
 // skipped `_private.Lean.Message.0.Lean.MessageData.initFn._closed_1._@.Lean.Message.1828196597._hygCtx._hyg.4`: a hygienic name (macro-generated, run by the initializer or its callers)
-// skipped `Lean.instInhabitedMessageSeverity`: a constant (a global, for global!)
-// skipped `Lean.instToMessageDataOptionExpr`: a constant (a global, for global!)
-// skipped `Lean.MessageData.instCoeList`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedMessageSeverity.default`: a constant (a global, for global!)
-// skipped `Lean.instBEqTraceResult`: a constant (a global, for global!)
-// skipped `Lean.instToStringMessageSeverity`: a constant (a global, for global!)
-// skipped `Lean.MessageData.instCoeFormat`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedTraceResult.default`: a constant (a global, for global!)
-// skipped `Lean.instFromJsonSerialMessage`: a constant (a global, for global!)
-// skipped `Lean.MessageData.instCoeArrayExpr`: a constant (a global, for global!)
-// skipped `Lean.instToMessageDataSyntax`: a constant (a global, for global!)
-// skipped `Lean.MessageData.instCoeListExpr`: a constant (a global, for global!)
-// skipped `Lean.MessageData.instCoeString`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedMessageData.default`: a constant (a global, for global!)
-// skipped `Lean.MessageData.instAppend`: a constant (a global, for global!)
-// skipped `Lean.MessageData.instCoeSyntax`: a constant (a global, for global!)
-// skipped `Lean.MessageData.instCoeOptionExpr`: a constant (a global, for global!)
+// skipped `Lean.instInhabitedMessageSeverity`: a scalar constant (global! holds objects)
+// skipped `Lean.instInhabitedMessageSeverity.default`: a scalar constant (global! holds objects)
+// skipped `Lean.instInhabitedTraceResult.default`: a scalar constant (global! holds objects)
 // skipped `Lean.MessageSeverity.ctorIdx._impl`: an auxiliary declaration (`_impl`)
-// skipped `Lean.instToMessageDataExpr`: a constant (a global, for global!)
-// skipped `Lean.MessageData.instCoeLevel`: a constant (a global, for global!)
-// skipped `Lean.instReprTraceResult`: a constant (a global, for global!)
-// skipped `Lean.instToMessageDataFormat`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedMessageData`: a constant (a global, for global!)
-// skipped `Lean.instBEqMessageSeverity`: a constant (a global, for global!)
-// skipped `Lean.instTypeNameMessageData`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedMessageLog`: a constant (a global, for global!)
-// skipped `Lean.instToMessageDataString`: a constant (a global, for global!)
-// skipped `Lean.MessageData.nil`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedMessageLog.default`: a constant (a global, for global!)
-// skipped `Lean.instToJsonSerialMessage`: a constant (a global, for global!)
-// skipped `Lean.MessageLog.empty`: a constant (a global, for global!)
 // skipped `Lean.TraceResult.ctorIdx._impl`: an auxiliary declaration (`_impl`)
-// skipped `Lean.errorNameSuffix`: a constant (a global, for global!)
-// skipped `Lean.instFromJsonMessageSeverity`: a constant (a global, for global!)
 // skipped `Lean._aux_Lean_Message___macroRules_Lean_termM!__1`: an auxiliary declaration (`_aux_Lean_Message___macroRules_Lean_termM!__1`)
-// skipped `Lean.instToMessageDataLevel`: a constant (a global, for global!)
-// skipped `Lean.instToMessageDataMVarId`: a constant (a global, for global!)
-// skipped `Lean.termM!_`: a constant (a global, for global!)
-// skipped `Lean.instToJsonMessageSeverity`: a constant (a global, for global!)
 // skipped `Lean.MessageData.ctorIdx._impl`: an auxiliary declaration (`_impl`)
-// skipped `Lean.MessageLog.instAppend`: a constant (a global, for global!)
-// skipped `Lean.instToMessageDataMessageData`: a constant (a global, for global!)
-// skipped `Lean.MessageData.instCoeMVarId`: a constant (a global, for global!)
-// skipped `Lean.MessageData.maxTraceChildren`: a constant (a global, for global!)
-// skipped `Lean.instToMessageDataName`: a constant (a global, for global!)
-// skipped `Lean.MessageData.instCoeExpr`: a constant (a global, for global!)
-// skipped `Lean.MessageData.instCoeName`: a constant (a global, for global!)
-// skipped `Lean.SerialMessage.instToString`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedTraceResult`: a constant (a global, for global!)
+// skipped `Lean.instInhabitedTraceResult`: a scalar constant (global! holds objects)
 lean_obj::import! {
     /// `Lean.instInhabitedBaseMessage.default`
     pub fn inst_inhabited_base_message_default<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Inhabited<T0>) -> lean_types::lean::message::BaseMessage<T0> = "l_Lean_instInhabitedBaseMessage_default"(_, inst1);
@@ -301,4 +260,88 @@ lean_obj::import! {
     pub fn get_warning_messages(log0: lean_types::lean::message::MessageLog) -> lean_types::lean::message::MessageLog = "l_Lean_MessageLog_getWarningMessages";
     /// `Lean.MessageLog.hasErrors`
     pub fn has_errors(log0: &lean_types::lean::message::MessageLog) -> bool = "l_Lean_MessageLog_hasErrors";
+}
+lean_obj::global! {
+    /// `Lean.instToMessageDataOptionExpr`
+    pub static INST_TO_MESSAGE_DATA_OPTION_EXPR: lean_types::lean::message::ToMessageData<lean_types::Option<lean_types::lean::expr::Expr>> = "l_Lean_instToMessageDataOptionExpr";
+    /// `Lean.MessageData.instCoeList`
+    pub static INST_COE_LIST: lean_types::init::coe::Coe<lean_types::lean::message::MessageData> = "l_Lean_MessageData_instCoeList";
+    /// `Lean.instBEqTraceResult`
+    pub static INST_B_EQ_TRACE_RESULT: lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::message::TraceResult>> = "l_Lean_instBEqTraceResult";
+    /// `Lean.instToStringMessageSeverity`
+    pub static INST_TO_STRING_MESSAGE_SEVERITY: lean_types::init::data::to_string::basic::ToString<lean_types::Boxed<lean_types::lean::message::MessageSeverity>> = "l_Lean_instToStringMessageSeverity";
+    /// `Lean.MessageData.instCoeFormat`
+    pub static INST_COE_FORMAT: lean_types::init::coe::Coe<lean_types::lean::message::MessageData> = "l_Lean_MessageData_instCoeFormat";
+    /// `Lean.instFromJsonSerialMessage`
+    pub static INST_FROM_JSON_SERIAL_MESSAGE: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::message::SerialMessage> = "l_Lean_instFromJsonSerialMessage";
+    /// `Lean.MessageData.instCoeArrayExpr`
+    pub static INST_COE_ARRAY_EXPR: lean_types::init::coe::Coe<lean_types::lean::message::MessageData> = "l_Lean_MessageData_instCoeArrayExpr";
+    /// `Lean.instToMessageDataSyntax`
+    pub static INST_TO_MESSAGE_DATA_SYNTAX: lean_types::lean::message::ToMessageData<lean_types::init::prelude::Syntax> = "l_Lean_instToMessageDataSyntax";
+    /// `Lean.MessageData.instCoeListExpr`
+    pub static INST_COE_LIST_EXPR: lean_types::init::coe::Coe<lean_types::lean::message::MessageData> = "l_Lean_MessageData_instCoeListExpr";
+    /// `Lean.MessageData.instCoeString`
+    pub static INST_COE_STRING: lean_types::init::coe::Coe<lean_types::lean::message::MessageData> = "l_Lean_MessageData_instCoeString";
+    /// `Lean.instInhabitedMessageData.default`
+    pub static INST_INHABITED_MESSAGE_DATA_DEFAULT: lean_types::lean::message::MessageData = "l_Lean_instInhabitedMessageData_default";
+    /// `Lean.MessageData.instAppend`
+    pub static MESSAGE_DATA_INST_APPEND: lean_types::init::prelude::Append<lean_types::lean::message::MessageData> = "l_Lean_MessageData_instAppend";
+    /// `Lean.MessageData.instCoeSyntax`
+    pub static INST_COE_SYNTAX: lean_types::init::coe::Coe<lean_types::lean::message::MessageData> = "l_Lean_MessageData_instCoeSyntax";
+    /// `Lean.MessageData.instCoeOptionExpr`
+    pub static INST_COE_OPTION_EXPR: lean_types::init::coe::Coe<lean_types::lean::message::MessageData> = "l_Lean_MessageData_instCoeOptionExpr";
+    /// `Lean.instToMessageDataExpr`
+    pub static INST_TO_MESSAGE_DATA_EXPR: lean_types::lean::message::ToMessageData<lean_types::lean::expr::Expr> = "l_Lean_instToMessageDataExpr";
+    /// `Lean.MessageData.instCoeLevel`
+    pub static INST_COE_LEVEL: lean_types::init::coe::Coe<lean_types::lean::message::MessageData> = "l_Lean_MessageData_instCoeLevel";
+    /// `Lean.instReprTraceResult`
+    pub static INST_REPR_TRACE_RESULT: lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::message::TraceResult>> = "l_Lean_instReprTraceResult";
+    /// `Lean.instToMessageDataFormat`
+    pub static INST_TO_MESSAGE_DATA_FORMAT: lean_types::lean::message::ToMessageData<lean_types::init::data::format::basic::Format> = "l_Lean_instToMessageDataFormat";
+    /// `Lean.instInhabitedMessageData`
+    pub static INST_INHABITED_MESSAGE_DATA: lean_types::init::prelude::Inhabited<lean_types::lean::message::MessageData> = "l_Lean_instInhabitedMessageData";
+    /// `Lean.instBEqMessageSeverity`
+    pub static INST_B_EQ_MESSAGE_SEVERITY: lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::message::MessageSeverity>> = "l_Lean_instBEqMessageSeverity";
+    /// `Lean.instTypeNameMessageData`
+    pub static INST_TYPE_NAME_MESSAGE_DATA: lean_types::init::dynamic::TypeName<lean_types::lean::message::MessageData> = "l_Lean_instTypeNameMessageData";
+    /// `Lean.instInhabitedMessageLog`
+    pub static INST_INHABITED_MESSAGE_LOG: lean_types::init::prelude::Inhabited<lean_types::lean::message::MessageLog> = "l_Lean_instInhabitedMessageLog";
+    /// `Lean.instToMessageDataString`
+    pub static INST_TO_MESSAGE_DATA_STRING: lean_types::lean::message::ToMessageData<lean_obj::LString> = "l_Lean_instToMessageDataString";
+    /// `Lean.MessageData.nil`
+    pub static NIL: lean_types::lean::message::MessageData = "l_Lean_MessageData_nil";
+    /// `Lean.instInhabitedMessageLog.default`
+    pub static INST_INHABITED_MESSAGE_LOG_DEFAULT: lean_types::lean::message::MessageLog = "l_Lean_instInhabitedMessageLog_default";
+    /// `Lean.instToJsonSerialMessage`
+    pub static INST_TO_JSON_SERIAL_MESSAGE: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::message::SerialMessage> = "l_Lean_instToJsonSerialMessage";
+    /// `Lean.MessageLog.empty`
+    pub static EMPTY: lean_types::lean::message::MessageLog = "l_Lean_MessageLog_empty";
+    /// `Lean.errorNameSuffix`
+    pub static ERROR_NAME_SUFFIX: lean_obj::LString = "l_Lean_errorNameSuffix";
+    /// `Lean.instFromJsonMessageSeverity`
+    pub static INST_FROM_JSON_MESSAGE_SEVERITY: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<lean_types::lean::message::MessageSeverity>> = "l_Lean_instFromJsonMessageSeverity";
+    /// `Lean.instToMessageDataLevel`
+    pub static INST_TO_MESSAGE_DATA_LEVEL: lean_types::lean::message::ToMessageData<lean_types::lean::level::Level> = "l_Lean_instToMessageDataLevel";
+    /// `Lean.instToMessageDataMVarId`
+    pub static INST_TO_MESSAGE_DATA_M_VAR_ID: lean_types::lean::message::ToMessageData<lean_types::lean::expr::MVarId> = "l_Lean_instToMessageDataMVarId";
+    /// `Lean.termM!_`
+    pub static TERM_M_BANG_: lean_types::init::prelude::ParserDescr = "l_Lean_termM_x21__";
+    /// `Lean.instToJsonMessageSeverity`
+    pub static INST_TO_JSON_MESSAGE_SEVERITY: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<lean_types::lean::message::MessageSeverity>> = "l_Lean_instToJsonMessageSeverity";
+    /// `Lean.MessageLog.instAppend`
+    pub static MESSAGE_LOG_INST_APPEND: lean_types::init::prelude::Append<lean_types::lean::message::MessageLog> = "l_Lean_MessageLog_instAppend";
+    /// `Lean.instToMessageDataMessageData`
+    pub static INST_TO_MESSAGE_DATA_MESSAGE_DATA: lean_types::lean::message::ToMessageData<lean_types::lean::message::MessageData> = "l_Lean_instToMessageDataMessageData";
+    /// `Lean.MessageData.instCoeMVarId`
+    pub static INST_COE_M_VAR_ID: lean_types::init::coe::Coe<lean_types::lean::message::MessageData> = "l_Lean_MessageData_instCoeMVarId";
+    /// `Lean.MessageData.maxTraceChildren`
+    pub static MAX_TRACE_CHILDREN: lean_types::lean::data::options::Option<lean_obj::Nat> = "l_Lean_MessageData_maxTraceChildren";
+    /// `Lean.instToMessageDataName`
+    pub static INST_TO_MESSAGE_DATA_NAME: lean_types::lean::message::ToMessageData<lean_types::init::prelude::Name> = "l_Lean_instToMessageDataName";
+    /// `Lean.MessageData.instCoeExpr`
+    pub static INST_COE_EXPR: lean_types::init::coe::Coe<lean_types::lean::message::MessageData> = "l_Lean_MessageData_instCoeExpr";
+    /// `Lean.MessageData.instCoeName`
+    pub static INST_COE_NAME: lean_types::init::coe::Coe<lean_types::lean::message::MessageData> = "l_Lean_MessageData_instCoeName";
+    /// `Lean.SerialMessage.instToString`
+    pub static INST_TO_STRING: lean_types::init::data::to_string::basic::ToString<lean_types::lean::message::SerialMessage> = "l_Lean_SerialMessage_instToString";
 }

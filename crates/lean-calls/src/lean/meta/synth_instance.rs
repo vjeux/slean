@@ -68,23 +68,8 @@
 // skipped `_private.Lean.Meta.SynthInstance.0.Lean.Meta.initFn._closed_6._@.Lean.Meta.SynthInstance.1794694641._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 // skipped `_private.Lean.Meta.SynthInstance.0.Lean.Meta.initFn._closed_12._@.Lean.Meta.SynthInstance.1794694641._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 // skipped `_private.Lean.Meta.SynthInstance.0.Lean.Meta.initFn._closed_1._@.Lean.Meta.SynthInstance.1805915400._hygCtx._hyg.4`: a hygienic name (macro-generated, run by the initializer or its callers)
-// skipped `Lean.Meta.SynthInstance.instInhabitedConsumerNode`: a constant (a global, for global!)
-// skipped `Lean.Meta.SynthInstance.instInhabitedInstance`: a constant (a global, for global!)
-// skipped `_private.Lean.Meta.SynthInstance.0.Lean.Meta.synthInstanceConfig`: a constant (a global, for global!)
-// skipped `Lean.Meta.SynthInstance.MkTableKey.instMonadMCtxM`: a constant (a global, for global!)
 // skipped `Lean.Meta.SynthInstance.Waiter.ctorIdx._impl`: an auxiliary declaration (`_impl`)
-// skipped `Lean.Meta.SynthInstance.instInhabitedConsumerNode.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.SynthInstance.instInhabitedGeneratorNode.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.SynthInstance.instInhabitedAnswer`: a constant (a global, for global!)
-// skipped `Lean.Meta.SynthInstance.instInhabitedInstance.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.synthInstance.maxSize`: a constant (a global, for global!)
-// skipped `Lean.Meta.SynthInstance.instInhabitedGeneratorNode`: a constant (a global, for global!)
-// skipped `Lean.Meta.debug.synthInstance.checkCacheHits`: a constant (a global, for global!)
-// skipped `Lean.Meta.SynthInstance.instInhabitedAnswer.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.synthInstance.maxHeartbeats`: a constant (a global, for global!)
 // skipped `_private.Lean.Meta.SynthInstance.0.Lean.Meta.PreprocessKind.ctorIdx._impl`: an auxiliary declaration (`_impl`)
-// skipped `Lean.Meta.backward.synthInstance.canonInstances`: a constant (a global, for global!)
-// skipped `Lean.Meta.trace.Meta.synthInstance`: a constant (a global, for global!)
 lean_obj::import! {
     /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.cacheResult`
     pub fn cache_result(m: &mut lean_types::monad::MetaM<'_>, cache_key0: lean_types::lean::meta::basic::SynthInstanceCacheKey, raw_key1: lean_types::lean::meta::basic::SynthInstanceCacheKey, norm_2: &lean_types::Option<lean_types::lean::meta::synth_instance::SynthNormContext>, log3: lean_types::lean::core_m::RecordedDeps, kind4: u8, abst_result_5: &lean_types::Option<lean_types::lean::meta::basic::AbstractMVarsResult>, result_6: lean_types::Option<lean_types::lean::expr::Expr>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_SynthInstance_0__Lean_Meta_cacheResult"(cache_key0, raw_key1, norm_2, log3, kind4, abst_result_5, result_6, m..4);
@@ -220,4 +205,36 @@ lean_obj::import! {
     pub fn resume(a0: &lean_types::lean::meta::synth_instance::SynthInstanceContext, a1: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::synth_instance::SynthInstanceState>, a2: &lean_types::lean::meta::basic::Context, a3: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a4: &lean_types::lean::core_m::Context, a5: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_SynthInstance_resume";
     /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.cacheValue?`
     pub fn cache_value_q(kind0: u8, abst_result_1: &lean_types::Option<lean_types::lean::meta::basic::AbstractMVarsResult>, result_2: lean_types::Option<lean_types::lean::expr::Expr>) -> lean_types::Option<lean_types::lean::meta::basic::AbstractMVarsResult> = "l___private_Lean_Meta_SynthInstance_0__Lean_Meta_cacheValue_x3f";
+}
+lean_obj::global! {
+    /// `Lean.Meta.SynthInstance.instInhabitedConsumerNode`
+    pub static INST_INHABITED_CONSUMER_NODE: lean_types::init::prelude::Inhabited<lean_types::lean::meta::synth_instance::ConsumerNode> = "l_Lean_Meta_SynthInstance_instInhabitedConsumerNode";
+    /// `Lean.Meta.SynthInstance.instInhabitedInstance`
+    pub static INST_INHABITED_INSTANCE: lean_types::init::prelude::Inhabited<lean_types::lean::meta::synth_instance::Instance> = "l_Lean_Meta_SynthInstance_instInhabitedInstance";
+    /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.synthInstanceConfig`
+    pub static SYNTH_INSTANCE_CONFIG: lean_types::lean::meta::basic::Config = "l___private_Lean_Meta_SynthInstance_0__Lean_Meta_synthInstanceConfig";
+    /// `Lean.Meta.SynthInstance.MkTableKey.instMonadMCtxM`
+    pub static INST_MONAD_M_CTX_M: lean_types::lean::metavar_context::MonadMCtx<lean_obj::Obj> = "l_Lean_Meta_SynthInstance_MkTableKey_instMonadMCtxM";
+    /// `Lean.Meta.SynthInstance.instInhabitedConsumerNode.default`
+    pub static INST_INHABITED_CONSUMER_NODE_DEFAULT: lean_types::lean::meta::synth_instance::ConsumerNode = "l_Lean_Meta_SynthInstance_instInhabitedConsumerNode_default";
+    /// `Lean.Meta.SynthInstance.instInhabitedGeneratorNode.default`
+    pub static INST_INHABITED_GENERATOR_NODE_DEFAULT: lean_types::lean::meta::synth_instance::GeneratorNode = "l_Lean_Meta_SynthInstance_instInhabitedGeneratorNode_default";
+    /// `Lean.Meta.SynthInstance.instInhabitedAnswer`
+    pub static INST_INHABITED_ANSWER: lean_types::init::prelude::Inhabited<lean_types::lean::meta::synth_instance::Answer> = "l_Lean_Meta_SynthInstance_instInhabitedAnswer";
+    /// `Lean.Meta.SynthInstance.instInhabitedInstance.default`
+    pub static INST_INHABITED_INSTANCE_DEFAULT: lean_types::lean::meta::synth_instance::Instance = "l_Lean_Meta_SynthInstance_instInhabitedInstance_default";
+    /// `Lean.Meta.synthInstance.maxSize`
+    pub static MAX_SIZE: lean_types::lean::data::options::Option<lean_obj::Nat> = "l_Lean_Meta_synthInstance_maxSize";
+    /// `Lean.Meta.SynthInstance.instInhabitedGeneratorNode`
+    pub static INST_INHABITED_GENERATOR_NODE: lean_types::init::prelude::Inhabited<lean_types::lean::meta::synth_instance::GeneratorNode> = "l_Lean_Meta_SynthInstance_instInhabitedGeneratorNode";
+    /// `Lean.Meta.debug.synthInstance.checkCacheHits`
+    pub static CHECK_CACHE_HITS: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_debug_synthInstance_checkCacheHits";
+    /// `Lean.Meta.SynthInstance.instInhabitedAnswer.default`
+    pub static INST_INHABITED_ANSWER_DEFAULT: lean_types::lean::meta::synth_instance::Answer = "l_Lean_Meta_SynthInstance_instInhabitedAnswer_default";
+    /// `Lean.Meta.synthInstance.maxHeartbeats`
+    pub static MAX_HEARTBEATS: lean_types::lean::data::options::Option<lean_obj::Nat> = "l_Lean_Meta_synthInstance_maxHeartbeats";
+    /// `Lean.Meta.backward.synthInstance.canonInstances`
+    pub static CANON_INSTANCES: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_backward_synthInstance_canonInstances";
+    /// `Lean.Meta.trace.Meta.synthInstance`
+    pub static META_SYNTH_INSTANCE_: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_trace_Meta_synthInstance";
 }

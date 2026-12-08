@@ -19,8 +19,6 @@
 // skipped `Lean.Option.register._at_._private.Lean.Util.Profile.0.Lean.initFn.«_@».Lean.Util.Profile.2256275618._hygCtx._hyg.4.spec_0._boxed`: a hygienic name (macro-generated, run by the initializer or its callers)
 // skipped `Lean.Option.register._at_._private.Lean.Util.Profile.0.Lean.initFn.«_@».Lean.Util.Profile.2256275618._hygCtx._hyg.4.spec_0`: a hygienic name (macro-generated, run by the initializer or its callers)
 // skipped `_private.Lean.Util.Profile.0.Lean.initFn._closed_4._@.Lean.Util.Profile.3464325698._hygCtx._hyg.4`: a hygienic name (macro-generated, run by the initializer or its callers)
-// skipped `Lean.profiler`: a constant (a global, for global!)
-// skipped `Lean.profiler.threshold`: a constant (a global, for global!)
 lean_obj::import! {
     /// `Lean.profileit`
     pub fn profileit<T0: lean_obj::Value>(category1: &lean_obj::LString, opts2: &lean_types::lean::data::options::Options, r_fn3: lean_obj::Obj, decl4: lean_types::init::prelude::Name) -> T0 = "lean_profileit";
@@ -34,4 +32,10 @@ lean_obj::import! {
     pub fn get_secs(o0: lean_types::lean::data::options::Options) -> f64 = "lean_get_profiler_threshold";
     /// `Lean.profileitM`
     pub fn profileit_m<T0: lean_obj::Value>(inst2: lean_types::init::prelude::MonadFunctorT<lean_obj::Obj, T0>, category4: lean_obj::LString, opts5: lean_types::lean::data::options::Options, act6: T0, decl7: lean_types::init::prelude::Name) -> T0 = "l_Lean_profileitM"(_, _, inst2, _, category4, opts5, act6, decl7);
+}
+lean_obj::global! {
+    /// `Lean.profiler`
+    pub static PROFILER: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_profiler";
+    /// `Lean.profiler.threshold`
+    pub static THRESHOLD: lean_types::lean::data::options::Option<lean_obj::Nat> = "l_Lean_profiler_threshold";
 }

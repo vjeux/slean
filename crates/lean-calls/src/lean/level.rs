@@ -2,40 +2,19 @@
 // `Lean.Level`: 114 imports.
 // skipped `Lean.instEmptyCollectionLMVarIdMap._aux_1`: an auxiliary declaration (`_aux_1`)
 // skipped `Lean.Level.mvar._override`: an auxiliary declaration (`_override`)
-// skipped `Lean.instInhabitedData._aux_1`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedLevelMVarId.default`: a constant (a global, for global!)
-// skipped `Lean.instBEqData`: a constant (a global, for global!)
+// skipped `Lean.instInhabitedData._aux_1`: an auxiliary declaration (`_aux_1`)
 // skipped `Lean.Level.succ._override`: an auxiliary declaration (`_override`)
-// skipped `Lean.Level.instToFormat`: a constant (a global, for global!)
 // skipped `Lean.Level.casesOn._override`: an auxiliary declaration (`_override`)
-// skipped `Lean.Level.zero._override`: a constant (a global, for global!)
+// skipped `Lean.Level.zero._override`: an auxiliary declaration (`_override`)
 // skipped `Lean.Level.max._override`: an auxiliary declaration (`_override`)
-// skipped `Lean.Level.instQuoteMkStr1`: a constant (a global, for global!)
-// skipped `Lean.instReprData`: a constant (a global, for global!)
 // skipped `Lean.Level.ctorIdx._impl`: an auxiliary declaration (`_impl`)
-// skipped `Lean.instReprLMVarId`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedLevel`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedLevel.default`: a constant (a global, for global!)
-// skipped `Lean.instReprLevel`: a constant (a global, for global!)
-// skipped `Lean.Level.one`: a constant (a global, for global!)
-// skipped `Lean.instReprLevelMVarId`: a constant (a global, for global!)
-// skipped `Lean.levelZero`: a constant (a global, for global!)
 // skipped `Lean.instForInLMVarIdSetLMVarIdOfMonad._aux_1`: an auxiliary declaration (`_aux_1`)
 // skipped `Lean.instForInLMVarIdMapProdLMVarIdOfMonad._aux_1`: an auxiliary declaration (`_aux_1`)
-// skipped `Lean.instInhabitedLMVarIdSet`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedData`: a constant (a global, for global!)
-// skipped `Lean.Level.instToString`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedLMVarIdSet._aux_1`: a constant (a global, for global!)
-// skipped `Lean.levelOne`: a constant (a global, for global!)
-// skipped `Lean.instBEqLevelMVarId`: a constant (a global, for global!)
+// skipped `Lean.instInhabitedData`: a scalar constant (global! holds objects)
+// skipped `Lean.instInhabitedLMVarIdSet._aux_1`: an auxiliary declaration (`_aux_1`)
 // skipped `Lean.Level.param._override`: an auxiliary declaration (`_override`)
-// skipped `Lean.Level.instHashable`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedLevelMVarId`: a constant (a global, for global!)
-// skipped `Lean.instEmptyCollectionLMVarIdSet._aux_1`: a constant (a global, for global!)
+// skipped `Lean.instEmptyCollectionLMVarIdSet._aux_1`: an auxiliary declaration (`_aux_1`)
 // skipped `Lean.Level.data._override`: an auxiliary declaration (`_override`)
-// skipped `Lean.Level.instBEq`: a constant (a global, for global!)
-// skipped `Lean.instEmptyCollectionLMVarIdSet`: a constant (a global, for global!)
-// skipped `Lean.instHashableLevelMVarId`: a constant (a global, for global!)
 // skipped `Lean.Level.imax._override`: an auxiliary declaration (`_override`)
 // skipped `Lean.Level.PP.Result.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
@@ -267,4 +246,48 @@ lean_obj::import! {
     pub fn to_nat(lvl0: &lean_types::lean::level::Level) -> lean_types::Option<lean_obj::Nat> = "l_Lean_Level_toNat";
     /// `Lean.Level.getOffsetAux`
     pub fn get_offset_aux(a0: &lean_types::lean::level::Level, a1: lean_obj::Nat) -> lean_obj::Nat = "l_Lean_Level_getOffsetAux";
+}
+lean_obj::global! {
+    /// `Lean.instInhabitedLevelMVarId.default`
+    pub static INST_INHABITED_LEVEL_M_VAR_ID_DEFAULT: lean_types::lean::level::LevelMVarId = "l_Lean_instInhabitedLevelMVarId_default";
+    /// `Lean.instBEqData`
+    pub static INST_B_EQ_DATA: lean_types::init::prelude::BEq<lean_types::Boxed<u64>> = "l_Lean_instBEqData";
+    /// `Lean.Level.instToFormat`
+    pub static INST_TO_FORMAT: lean_types::init::data::format::basic::ToFormat<lean_types::lean::level::Level> = "l_Lean_Level_instToFormat";
+    /// `Lean.Level.instQuoteMkStr1`
+    pub static INST_QUOTE_MK_STR1: lean_types::init::meta::defs::Quote<lean_types::lean::level::Level> = "l_Lean_Level_instQuoteMkStr1";
+    /// `Lean.instReprData`
+    pub static INST_REPR_DATA: lean_types::init::data::repr::Repr<lean_types::Boxed<u64>> = "l_Lean_instReprData";
+    /// `Lean.instReprLMVarId`
+    pub static INST_REPR_LM_VAR_ID: lean_types::init::data::repr::Repr<lean_types::lean::level::LevelMVarId> = "l_Lean_instReprLMVarId";
+    /// `Lean.instInhabitedLevel`
+    pub static INST_INHABITED_LEVEL: lean_types::init::prelude::Inhabited<lean_types::lean::level::Level> = "l_Lean_instInhabitedLevel";
+    /// `Lean.instInhabitedLevel.default`
+    pub static INST_INHABITED_LEVEL_DEFAULT: lean_types::lean::level::Level = "l_Lean_instInhabitedLevel_default";
+    /// `Lean.instReprLevel`
+    pub static INST_REPR_LEVEL: lean_types::init::data::repr::Repr<lean_types::lean::level::Level> = "l_Lean_instReprLevel";
+    /// `Lean.Level.one`
+    pub static ONE: lean_types::lean::level::Level = "l_Lean_Level_one";
+    /// `Lean.instReprLevelMVarId`
+    pub static INST_REPR_LEVEL_M_VAR_ID: lean_types::init::data::repr::Repr<lean_types::lean::level::LevelMVarId> = "l_Lean_instReprLevelMVarId";
+    /// `Lean.levelZero`
+    pub static LEVEL_ZERO: lean_types::lean::level::Level = "l_Lean_levelZero";
+    /// `Lean.instInhabitedLMVarIdSet`
+    pub static INST_INHABITED_LM_VAR_ID_SET: lean_types::init::prelude::Inhabited<lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::level::LevelMVarId>> = "l_Lean_instInhabitedLMVarIdSet";
+    /// `Lean.Level.instToString`
+    pub static INST_TO_STRING: lean_types::init::data::to_string::basic::ToString<lean_types::lean::level::Level> = "l_Lean_Level_instToString";
+    /// `Lean.levelOne`
+    pub static LEVEL_ONE: lean_types::lean::level::Level = "l_Lean_levelOne";
+    /// `Lean.instBEqLevelMVarId`
+    pub static INST_B_EQ_LEVEL_M_VAR_ID: lean_types::init::prelude::BEq<lean_types::lean::level::LevelMVarId> = "l_Lean_instBEqLevelMVarId";
+    /// `Lean.Level.instHashable`
+    pub static INST_HASHABLE: lean_types::init::prelude::Hashable<lean_types::lean::level::Level> = "l_Lean_Level_instHashable";
+    /// `Lean.instInhabitedLevelMVarId`
+    pub static INST_INHABITED_LEVEL_M_VAR_ID: lean_types::init::prelude::Inhabited<lean_types::lean::level::LevelMVarId> = "l_Lean_instInhabitedLevelMVarId";
+    /// `Lean.Level.instBEq`
+    pub static INST_B_EQ: lean_types::init::prelude::BEq<lean_types::lean::level::Level> = "l_Lean_Level_instBEq";
+    /// `Lean.instEmptyCollectionLMVarIdSet`
+    pub static INST_EMPTY_COLLECTION_LM_VAR_ID_SET: lean_types::init::core::EmptyCollection<lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::level::LevelMVarId>> = "l_Lean_instEmptyCollectionLMVarIdSet";
+    /// `Lean.instHashableLevelMVarId`
+    pub static INST_HASHABLE_LEVEL_M_VAR_ID: lean_types::init::prelude::Hashable<lean_types::lean::level::LevelMVarId> = "l_Lean_instHashableLevelMVarId";
 }

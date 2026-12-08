@@ -97,9 +97,6 @@
 // skipped `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.Class.0.Lean.initFn.«_@».Lean.Class.4052238930._hygCtx._hyg.2.spec_0.spec_0.spec_1.spec_7.spec_8.spec_9._redArg._closed_3`: a hygienic name (macro-generated, run by the initializer or its callers)
 // skipped `List.elem._at_._private.Lean.Class.0.Lean.initFn.«_@».Lean.Class.4052238930._hygCtx._hyg.2.spec_1._boxed`: a hygienic name (macro-generated, run by the initializer or its callers)
 // skipped `Lean.throwUnknownConstant._at_.Lean.getConstInfo._at_._private.Lean.Class.0.Lean.initFn.«_@».Lean.Class.4052238930._hygCtx._hyg.2.spec_0.spec_0._redArg._boxed`: a hygienic name (macro-generated, run by the initializer or its callers)
-// skipped `Lean.instInhabitedClassState`: a constant (a global, for global!)
-// skipped `Lean.classExtension`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedClassState.default`: a constant (a global, for global!)
 lean_obj::import! {
     /// `Lean.ClassState.switch`
     pub fn switch(s0: lean_types::lean::class::ClassState) -> lean_types::lean::class::ClassState = "l_Lean_ClassState_switch";
@@ -127,4 +124,12 @@ lean_obj::import! {
     pub fn is_class(env0: lean_types::lean::environment::LeanEnvironment, n1: &lean_types::init::prelude::Name) -> bool = "l_Lean_isClass";
     /// `Lean.ClassState.addEntry`
     pub fn add_entry(s0: lean_types::lean::class::ClassState, entry1: lean_types::lean::class::ClassEntry) -> lean_types::lean::class::ClassState = "l_Lean_ClassState_addEntry";
+}
+lean_obj::global! {
+    /// `Lean.instInhabitedClassState`
+    pub static INST_INHABITED_CLASS_STATE: lean_types::init::prelude::Inhabited<lean_types::lean::class::ClassState> = "l_Lean_instInhabitedClassState";
+    /// `Lean.classExtension`
+    pub static CLASS_EXTENSION: lean_obj::Obj = "l_Lean_classExtension";
+    /// `Lean.instInhabitedClassState.default`
+    pub static DEFAULT: lean_types::lean::class::ClassState = "l_Lean_instInhabitedClassState_default";
 }

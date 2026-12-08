@@ -112,47 +112,11 @@
 // skipped `_private.Lean.CoreM.0.Lean.initFn._closed_3._@.Lean.CoreM.3719377344._hygCtx._hyg.4`: a hygienic name (macro-generated, run by the initializer or its callers)
 // skipped `_private.Lean.CoreM.0.Lean.Core.initFn._closed_2._@.Lean.CoreM.2405441116._hygCtx._hyg.4`: a hygienic name (macro-generated, run by the initializer or its callers)
 // skipped `_private.Lean.CoreM.0.Lean.initFn._closed_2._@.Lean.CoreM.1276945831._hygCtx._hyg.4`: a hygienic name (macro-generated, run by the initializer or its callers)
-// skipped `Lean.Core.instMonadTraceCoreM`: a constant (a global, for global!)
-// skipped `Lean.instMonadExceptOfExceptionCoreM`: a constant (a global, for global!)
-// skipped `Lean.instBEqOptionFlags`: a constant (a global, for global!)
-// skipped `Lean.Core.instMonadRefCoreM`: a constant (a global, for global!)
-// skipped `Lean.Core.instMonadResolveNameCoreM`: a constant (a global, for global!)
-// skipped `Lean.Core.instMonadLiftIOCoreM`: a constant (a global, for global!)
-// skipped `Lean.Core.instMonadEnvCoreM`: a constant (a global, for global!)
-// skipped `Lean.Core.instMonadDeclNameGeneratorCoreM`: a constant (a global, for global!)
-// skipped `Lean.Core.instMonadOptionsCoreM`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedOptionFlags.default`: a constant (a global, for global!)
-// skipped `Lean.Core.Context.optionFlags_eq._autoParam`: a constant (a global, for global!)
-// skipped `Lean.Core.instMonadRecDepthCoreM`: a constant (a global, for global!)
-// skipped `Lean.Elab.async`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedOptionFlags`: a constant (a global, for global!)
-// skipped `Lean.instMonadRuntimeExceptionCoreM`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedDeclNameGenerator.default`: a constant (a global, for global!)
-// skipped `Lean.Core.mkSnapshot?._auto_1`: a constant (a global, for global!)
-// skipped `Lean.Core.instMonadLogCoreM`: a constant (a global, for global!)
-// skipped `Lean.diagnostics`: a constant (a global, for global!)
-// skipped `Lean.Core.instMonadQuotationCoreM`: a constant (a global, for global!)
-// skipped `Lean.Core.instInhabitedCache.default`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedRecordedDeps`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedDeclNameGenerator`: a constant (a global, for global!)
-// skipped `Lean.Core.instMonadNameGeneratorCoreM`: a constant (a global, for global!)
-// skipped `Lean.instHashableOptionFlags`: a constant (a global, for global!)
-// skipped `Lean.Core.wrapAsyncAsSnapshot._auto_1`: a constant (a global, for global!)
-// skipped `Lean.compileDeclsRef`: a constant (a global, for global!)
-// skipped `Lean.Core.instMonadCoreM`: a constant (a global, for global!)
-// skipped `Lean.Core.stderrAsMessages`: a constant (a global, for global!)
-// skipped `Lean.Core.instMonadInfoTreeCoreM`: a constant (a global, for global!)
-// skipped `Lean.diagnostics.threshold`: a constant (a global, for global!)
-// skipped `Lean.Core.instMonadWithOptionsCoreM`: a constant (a global, for global!)
-// skipped `Lean.useDiagnosticMsg`: a constant (a global, for global!)
-// skipped `_private.Lean.CoreM.0.Lean.supportedRecursors`: a constant (a global, for global!)
-// skipped `Lean.Elab.inServer`: a constant (a global, for global!)
-// skipped `Lean.Core.instAddMessageContextCoreM`: a constant (a global, for global!)
-// skipped `Lean.Core.debug.moduleNameAtTimeout`: a constant (a global, for global!)
-// skipped `Lean.Core.instInhabitedCache`: a constant (a global, for global!)
-// skipped `Lean.maxHeartbeats`: a constant (a global, for global!)
-// skipped `Lean.internal.cmdlineSnapshots`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedRecordedDeps.default`: a constant (a global, for global!)
+// skipped `Lean.instInhabitedOptionFlags.default`: a scalar constant (global! holds objects)
+// skipped `Lean.Core.Context.optionFlags_eq._autoParam`: an auxiliary declaration (`_autoParam`)
+// skipped `Lean.instInhabitedOptionFlags`: a scalar constant (global! holds objects)
+// skipped `Lean.Core.mkSnapshot?._auto_1`: an auxiliary declaration (`_auto_1`)
+// skipped `Lean.Core.wrapAsyncAsSnapshot._auto_1`: an auxiliary declaration (`_auto_1`)
 lean_obj::import! {
     /// `Lean.OptionFlags.smartUnfolding`
     pub fn smart_unfolding(f0: u16) -> bool = "l_Lean_OptionFlags_smartUnfolding";
@@ -348,4 +312,78 @@ lean_obj::import! {
     pub fn record_ext_gen_access<T0: lean_obj::Value>(m: &mut lean_types::monad::CoreM<'_>, ext1: lean_types::lean::environment::EnvExtension<T0>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_recordExtGenAccess"(_, ext1, m..2);
     /// `Lean.Core.wrapAsync`
     pub fn wrap_async(m: &mut lean_types::monad::CoreM<'_>, act2: lean_obj::Obj, cancel_tk_3: lean_types::Option<lean_types::init::system::cancel_token::CancelToken>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Core_wrapAsync"(_, _, act2, cancel_tk_3, m..2);
+}
+lean_obj::global! {
+    /// `Lean.Core.instMonadTraceCoreM`
+    pub static INST_MONAD_TRACE_CORE_M: lean_types::lean::util::trace::MonadTrace<lean_obj::Obj> = "l_Lean_Core_instMonadTraceCoreM";
+    /// `Lean.instMonadExceptOfExceptionCoreM`
+    pub static INST_MONAD_EXCEPT_OF_EXCEPTION_CORE_M: lean_types::init::prelude::MonadExceptOf<lean_obj::Obj> = "l_Lean_instMonadExceptOfExceptionCoreM";
+    /// `Lean.instBEqOptionFlags`
+    pub static INST_B_EQ_OPTION_FLAGS: lean_types::init::prelude::BEq<lean_types::Boxed<u16>> = "l_Lean_instBEqOptionFlags";
+    /// `Lean.Core.instMonadRefCoreM`
+    pub static INST_MONAD_REF_CORE_M: lean_types::init::prelude::MonadRef<lean_obj::Obj> = "l_Lean_Core_instMonadRefCoreM";
+    /// `Lean.Core.instMonadResolveNameCoreM`
+    pub static INST_MONAD_RESOLVE_NAME_CORE_M: lean_types::lean::resolve_name::MonadResolveName<lean_obj::Obj> = "l_Lean_Core_instMonadResolveNameCoreM";
+    /// `Lean.Core.instMonadLiftIOCoreM`
+    pub static INST_MONAD_LIFT_IO_CORE_M: lean_types::init::prelude::MonadLift<lean_obj::Obj> = "l_Lean_Core_instMonadLiftIOCoreM";
+    /// `Lean.Core.instMonadEnvCoreM`
+    pub static INST_MONAD_ENV_CORE_M: lean_types::lean::environment::MonadEnv<lean_obj::Obj> = "l_Lean_Core_instMonadEnvCoreM";
+    /// `Lean.Core.instMonadDeclNameGeneratorCoreM`
+    pub static INST_MONAD_DECL_NAME_GENERATOR_CORE_M: lean_types::lean::core_m::MonadDeclNameGenerator<lean_obj::Obj> = "l_Lean_Core_instMonadDeclNameGeneratorCoreM";
+    /// `Lean.Core.instMonadOptionsCoreM`
+    pub static INST_MONAD_OPTIONS_CORE_M: lean_types::lean::data::options::MonadOptions<lean_obj::Obj> = "l_Lean_Core_instMonadOptionsCoreM";
+    /// `Lean.Core.instMonadRecDepthCoreM`
+    pub static INST_MONAD_REC_DEPTH_CORE_M: lean_types::lean::exception::MonadRecDepth<lean_obj::Obj> = "l_Lean_Core_instMonadRecDepthCoreM";
+    /// `Lean.Elab.async`
+    pub static R_ASYNC: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_async";
+    /// `Lean.instMonadRuntimeExceptionCoreM`
+    pub static INST_MONAD_RUNTIME_EXCEPTION_CORE_M: lean_types::lean::core_m::MonadRuntimeException<lean_obj::Obj> = "l_Lean_instMonadRuntimeExceptionCoreM";
+    /// `Lean.instInhabitedDeclNameGenerator.default`
+    pub static INST_INHABITED_DECL_NAME_GENERATOR_DEFAULT: lean_types::lean::core_m::DeclNameGenerator = "l_Lean_instInhabitedDeclNameGenerator_default";
+    /// `Lean.Core.instMonadLogCoreM`
+    pub static INST_MONAD_LOG_CORE_M: lean_types::lean::log::MonadLog<lean_obj::Obj> = "l_Lean_Core_instMonadLogCoreM";
+    /// `Lean.diagnostics`
+    pub static DIAGNOSTICS: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_diagnostics";
+    /// `Lean.Core.instMonadQuotationCoreM`
+    pub static INST_MONAD_QUOTATION_CORE_M: lean_types::init::prelude::MonadQuotation<lean_obj::Obj> = "l_Lean_Core_instMonadQuotationCoreM";
+    /// `Lean.Core.instInhabitedCache.default`
+    pub static INST_INHABITED_CACHE_DEFAULT: lean_types::lean::core_m::Cache = "l_Lean_Core_instInhabitedCache_default";
+    /// `Lean.instInhabitedRecordedDeps`
+    pub static INST_INHABITED_RECORDED_DEPS: lean_types::init::prelude::Inhabited<lean_types::lean::core_m::RecordedDeps> = "l_Lean_instInhabitedRecordedDeps";
+    /// `Lean.instInhabitedDeclNameGenerator`
+    pub static INST_INHABITED_DECL_NAME_GENERATOR: lean_types::init::prelude::Inhabited<lean_types::lean::core_m::DeclNameGenerator> = "l_Lean_instInhabitedDeclNameGenerator";
+    /// `Lean.Core.instMonadNameGeneratorCoreM`
+    pub static INST_MONAD_NAME_GENERATOR_CORE_M: lean_types::init::meta::defs::MonadNameGenerator<lean_obj::Obj> = "l_Lean_Core_instMonadNameGeneratorCoreM";
+    /// `Lean.instHashableOptionFlags`
+    pub static INST_HASHABLE_OPTION_FLAGS: lean_types::init::prelude::Hashable<lean_types::Boxed<u16>> = "l_Lean_instHashableOptionFlags";
+    /// `Lean.compileDeclsRef`
+    pub static COMPILE_DECLS_REF: lean_obj::Obj = "l_Lean_compileDeclsRef";
+    /// `Lean.Core.instMonadCoreM`
+    pub static INST_MONAD_CORE_M: lean_types::init::prelude::Monad<lean_obj::Obj> = "l_Lean_Core_instMonadCoreM";
+    /// `Lean.Core.stderrAsMessages`
+    pub static STDERR_AS_MESSAGES: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Core_stderrAsMessages";
+    /// `Lean.Core.instMonadInfoTreeCoreM`
+    pub static INST_MONAD_INFO_TREE_CORE_M: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj> = "l_Lean_Core_instMonadInfoTreeCoreM";
+    /// `Lean.diagnostics.threshold`
+    pub static THRESHOLD: lean_types::lean::data::options::Option<lean_obj::Nat> = "l_Lean_diagnostics_threshold";
+    /// `Lean.Core.instMonadWithOptionsCoreM`
+    pub static INST_MONAD_WITH_OPTIONS_CORE_M: lean_types::lean::data::options::MonadWithOptions<lean_obj::Obj> = "l_Lean_Core_instMonadWithOptionsCoreM";
+    /// `Lean.useDiagnosticMsg`
+    pub static USE_DIAGNOSTIC_MSG: lean_types::lean::message::MessageData = "l_Lean_useDiagnosticMsg";
+    /// `_private.Lean.CoreM.0.Lean.supportedRecursors`
+    pub static SUPPORTED_RECURSORS: lean_obj::LArray<lean_types::init::prelude::Name> = "l___private_Lean_CoreM_0__Lean_supportedRecursors";
+    /// `Lean.Elab.inServer`
+    pub static IN_SERVER: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_inServer";
+    /// `Lean.Core.instAddMessageContextCoreM`
+    pub static INST_ADD_MESSAGE_CONTEXT_CORE_M: lean_types::lean::message::AddMessageContext<lean_obj::Obj> = "l_Lean_Core_instAddMessageContextCoreM";
+    /// `Lean.Core.debug.moduleNameAtTimeout`
+    pub static MODULE_NAME_AT_TIMEOUT: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Core_debug_moduleNameAtTimeout";
+    /// `Lean.Core.instInhabitedCache`
+    pub static INST_INHABITED_CACHE: lean_types::init::prelude::Inhabited<lean_types::lean::core_m::Cache> = "l_Lean_Core_instInhabitedCache";
+    /// `Lean.maxHeartbeats`
+    pub static MAX_HEARTBEATS: lean_types::lean::data::options::Option<lean_obj::Nat> = "l_Lean_maxHeartbeats";
+    /// `Lean.internal.cmdlineSnapshots`
+    pub static CMDLINE_SNAPSHOTS: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_internal_cmdlineSnapshots";
+    /// `Lean.instInhabitedRecordedDeps.default`
+    pub static INST_INHABITED_RECORDED_DEPS_DEFAULT: lean_types::lean::core_m::RecordedDeps = "l_Lean_instInhabitedRecordedDeps_default";
 }

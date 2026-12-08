@@ -57,3 +57,7 @@ Lean.Exception
 Lean.Class
 Lean.Elab.Term.TermElabM
 Lean.Level
+# Elaborator core's globals and Prelude functions: replaceRef, Name.beq, maxRecDepthErrorMessage,
+# maxRecDepth.
+Init.Prelude
+Lean.Util.RecDepth

@@ -5,7 +5,6 @@
 // skipped `Lean.Elab.instImpl._closed_2._@.Lean.Elab.InfoTree.Basic.357578575._hygCtx._hyg.7`: a hygienic name (macro-generated, run by the initializer or its callers)
 // skipped `Lean.Elab.instImpl._@.Lean.Elab.InfoTree.Basic.357578575._hygCtx._hyg.7`: a hygienic name (macro-generated, run by the initializer or its callers)
 // skipped `Lean.Elab.instImpl._closed_0._@.Lean.Elab.InfoTree.Basic.357578575._hygCtx._hyg.7`: a hygienic name (macro-generated, run by the initializer or its callers)
-// skipped `Lean.Elab.instTypeNameLinterInfoGroup`: a constant (a global, for global!)
 lean_obj::import! {
     /// `Lean.Elab.pushInfoChild`
     pub fn push_info_child(a0: lean_types::lean::elab::info_tree::types::InfoTree, a1: lean_types::lean::elab::info_tree::types::InfoTree) -> lean_types::lean::elab::info_tree::types::InfoTree = "l_Lean_Elab_pushInfoChild";
@@ -37,4 +36,8 @@ lean_obj::import! {
     pub fn info_stx(a0: &lean_types::lean::elab::info_tree::types::Info) -> lean_types::init::prelude::Syntax = "l_Lean_Elab_Info_stx";
     /// `Lean.Elab.Info.toElabInfo?`
     pub fn to_elab_info_q(a0: lean_types::lean::elab::info_tree::types::Info) -> lean_types::Option<lean_types::lean::elab::info_tree::types::ElabInfo> = "l_Lean_Elab_Info_toElabInfo_x3f";
+}
+lean_obj::global! {
+    /// `Lean.Elab.instTypeNameLinterInfoGroup`
+    pub static INST_TYPE_NAME_LINTER_INFO_GROUP: lean_types::init::dynamic::TypeName<lean_types::lean::elab::info_tree::basic::LinterInfoGroup> = "l_Lean_Elab_instTypeNameLinterInfoGroup";
 }

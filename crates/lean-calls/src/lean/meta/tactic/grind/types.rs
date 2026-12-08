@@ -70,92 +70,16 @@
 // skipped `_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._closed_6._@.Lean.Meta.Tactic.Grind.Types.1294673021._hygCtx._hyg.4`: a hygienic name (macro-generated, run by the initializer or its callers)
 // skipped `_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._closed_3._@.Lean.Meta.Tactic.Grind.Types.54529337._hygCtx._hyg.4`: a hygienic name (macro-generated, run by the initializer or its callers)
 // skipped `Lean.Meta.Grind.ToProcessElement.ctorIdx._impl`: an auxiliary declaration (`_impl`)
-// skipped `Lean.Meta.Grind.instInhabitedMethods`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedCaseTrace.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedSplitInfo`: a constant (a global, for global!)
 // skipped `Lean.Meta.Grind.ActivateNextGuardResult.ctorIdx._impl`: an auxiliary declaration (`_impl`)
-// skipped `Lean.Meta.Grind.Split.instInhabitedState.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.UnitLike.instInhabitedState`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.Clean.instInhabitedState.default`: a constant (a global, for global!)
-// skipped `_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.emptySC`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedENode.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instReprSolverTerms`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedCounters.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.Injective.instInhabitedState.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.grind.debug.proofs`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instHashableCanonArgKey`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instHashableCongrTheoremCacheKey`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.SolverExtensionStateSpec`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.grind.debug`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instBEqCanonArgKey`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedInjectiveInfo.default`: a constant (a global, for global!)
 // skipped `Lean.Meta.Grind.SolverTerms.ctorIdx._impl`: an auxiliary declaration (`_impl`)
-// skipped `Lean.Meta.Grind.grind.ematch.diagnostics.costThreshold`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedEMatchDiagInfo`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedSplitSource`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedSolverTerms`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedTheoremGuard.default`: a constant (a global, for global!)
 // skipped `Lean.Meta.Grind.instHashableCongrKey._private_1`: an auxiliary declaration (`_private_1`)
-// skipped `Lean.Meta.Grind.EMatch.instInhabitedState`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.grind.warning`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedEMatchDiagNode.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instToStringAnchorRef`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.EMatch.instInhabitedState.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.Split.instInhabitedState`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.eqCongrSymmPlaceholderProof`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedGoal.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedENodeMap._private_1`: a constant (a global, for global!)
+// skipped `Lean.Meta.Grind.instInhabitedENodeMap._private_1`: an auxiliary declaration (`_private_1`)
 // skipped `Lean.Meta.Grind.SplitSource.ctorIdx._impl`: an auxiliary declaration (`_impl`)
-// skipped `Lean.Meta.Grind.instMonadBacktrackSavedStateGrindM`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instHashablePreInstance`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedDelayedTheoremInstance.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instBEqCongrTheoremCacheKey`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.Clean.instInhabitedState`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedEMatchDiagNode`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.grind.ematch.diagnostics`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.backward.grind.normalizer`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.Injective.instInhabitedState`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedGoalState`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.grind.ematch.diagnostics.branchThreshold`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.UnitLike.instInhabitedState.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedENodeMap`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instBEqPreInstance`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedParentSet.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedTheoremGuard`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedSolverExtensionState`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedENode`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedSplitSource.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedCaseTrace`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.grind.unusedLemmaThreshold`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedSolverTerms.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedInjectiveInfo`: a constant (a global, for global!)
 // skipped `Lean.Meta.Grind.instBEqCongrKey._private_1`: an auxiliary declaration (`_private_1`)
-// skipped `Lean.Meta.Grind.instInhabitedCounters`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedEMatchDiagSource.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedEMatchDiagInfo.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedGoalState.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedMethods.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedSplitInfo.default`: a constant (a global, for global!)
 // skipped `Lean.Meta.Grind.EMatchDiagSource.ctorIdx._impl`: an auxiliary declaration (`_impl`)
-// skipped `Lean.Meta.Grind.instInhabitedEMatchDiagSource`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instBEqEMatchDiagNode`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instHashableSplitInfo`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedAction`: a constant (a global, for global!)
-// skipped `_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.solverExtensionsRef`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.congrPlaceholderProof`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instHashableEMatchDiagNode`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedNewRawFact.default`: a constant (a global, for global!)
-// skipped `_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.MethodsRefPointed`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedParentSet`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedNewRawFact`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedActionResult.default`: a constant (a global, for global!)
 // skipped `_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.PendingSolverPropagationsData.ctorIdx._impl`: an auxiliary declaration (`_impl`)
-// skipped `Lean.Meta.Grind.instInhabitedDelayedTheoremInstance`: a constant (a global, for global!)
 // skipped `Lean.Meta.Grind.ActionResult.ctorIdx._impl`: an auxiliary declaration (`_impl`)
-// skipped `Lean.Meta.Grind.instBEqSplitInfo`: a constant (a global, for global!)
 // skipped `Lean.Meta.Grind.SplitInfo.ctorIdx._impl`: an auxiliary declaration (`_impl`)
-// skipped `Lean.Meta.Grind.instInhabitedGoal`: a constant (a global, for global!)
-// skipped `Lean.Meta.Grind.instInhabitedActionResult`: a constant (a global, for global!)
 lean_obj::import! {
     /// `Lean.Meta.Grind.EvalTactic.skip`
     pub fn skip(a0: lean_types::lean::meta::tactic::grind::types::Goal, a1: &lean_types::init::prelude::TSyntax, a2: &lean_obj::Obj, a3: &lean_types::lean::meta::tactic::grind::types::Context, a4: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::tactic::grind::types::GrindState>, a5: &lean_types::lean::meta::sym::sym_m::Context, a6: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::sym::sym_m::SymState>, a7: &lean_types::lean::meta::basic::Context, a8: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::meta::basic::State>, a9: &lean_types::lean::core_m::Context, a10: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>) -> core::result::Result<lean_types::List<lean_types::lean::meta::tactic::grind::types::Goal>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_EvalTactic_skip";
@@ -683,4 +607,158 @@ lean_obj::import! {
     pub fn use_fun_cc(m: &mut lean_types::monad::GoalM<'_>, e0: lean_types::lean::expr::Expr) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_useFunCC"(e0, m..10);
     /// `Lean.Meta.Grind.SplitInfo.default.elim`
     pub fn default_elim<T0: lean_obj::Value>(t1: lean_types::lean::meta::tactic::grind::types::SplitInfo, default3: lean_obj::Obj) -> T0 = "l_Lean_Meta_Grind_SplitInfo_default_elim"(_, t1, _, default3);
+}
+lean_obj::global! {
+    /// `Lean.Meta.Grind.instInhabitedMethods`
+    pub static INST_INHABITED_METHODS: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::Methods> = "l_Lean_Meta_Grind_instInhabitedMethods";
+    /// `Lean.Meta.Grind.instInhabitedCaseTrace.default`
+    pub static INST_INHABITED_CASE_TRACE_DEFAULT: lean_types::lean::meta::tactic::grind::types::CaseTrace = "l_Lean_Meta_Grind_instInhabitedCaseTrace_default";
+    /// `Lean.Meta.Grind.instInhabitedSplitInfo`
+    pub static INST_INHABITED_SPLIT_INFO: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::SplitInfo> = "l_Lean_Meta_Grind_instInhabitedSplitInfo";
+    /// `Lean.Meta.Grind.Split.instInhabitedState.default`
+    pub static INST_INHABITED_STATE_DEFAULT: lean_types::lean::meta::tactic::grind::types::SplitState = "l_Lean_Meta_Grind_Split_instInhabitedState_default";
+    /// `Lean.Meta.Grind.UnitLike.instInhabitedState`
+    pub static UNIT_LIKE_INST_INHABITED_STATE: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::UnitLikeState> = "l_Lean_Meta_Grind_UnitLike_instInhabitedState";
+    /// `Lean.Meta.Grind.Clean.instInhabitedState.default`
+    pub static INST_INHABITED_STATE_DEFAULT_: lean_types::lean::meta::tactic::grind::types::CleanState = "l_Lean_Meta_Grind_Clean_instInhabitedState_default";
+    /// `_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.emptySC`
+    pub static EMPTY_SC: lean_obj::Obj = "l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_emptySC";
+    /// `Lean.Meta.Grind.instInhabitedENode.default`
+    pub static INST_INHABITED_E_NODE_DEFAULT: lean_types::lean::meta::tactic::grind::types::ENode = "l_Lean_Meta_Grind_instInhabitedENode_default";
+    /// `Lean.Meta.Grind.instReprSolverTerms`
+    pub static INST_REPR_SOLVER_TERMS: lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::types::SolverTerms> = "l_Lean_Meta_Grind_instReprSolverTerms";
+    /// `Lean.Meta.Grind.instInhabitedCounters.default`
+    pub static INST_INHABITED_COUNTERS_DEFAULT: lean_types::lean::meta::tactic::grind::types::Counters = "l_Lean_Meta_Grind_instInhabitedCounters_default";
+    /// `Lean.Meta.Grind.Injective.instInhabitedState.default`
+    pub static INST_INHABITED_STATE_DEFAULT__: lean_types::lean::meta::tactic::grind::types::InjectiveState = "l_Lean_Meta_Grind_Injective_instInhabitedState_default";
+    /// `Lean.Meta.Grind.grind.debug.proofs`
+    pub static PROOFS: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_Grind_grind_debug_proofs";
+    /// `Lean.Meta.Grind.instHashableCanonArgKey`
+    pub static INST_HASHABLE_CANON_ARG_KEY: lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::grind::types::CanonArgKey> = "l_Lean_Meta_Grind_instHashableCanonArgKey";
+    /// `Lean.Meta.Grind.instHashableCongrTheoremCacheKey`
+    pub static INST_HASHABLE_CONGR_THEOREM_CACHE_KEY: lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::grind::types::CongrTheoremCacheKey> = "l_Lean_Meta_Grind_instHashableCongrTheoremCacheKey";
+    /// `Lean.Meta.Grind.SolverExtensionStateSpec`
+    pub static SOLVER_EXTENSION_STATE_SPEC: lean_types::init::core::Sigma<lean_obj::Obj, lean_obj::Obj> = "l_Lean_Meta_Grind_SolverExtensionStateSpec";
+    /// `Lean.Meta.Grind.grind.debug`
+    pub static DEBUG: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_Grind_grind_debug";
+    /// `Lean.Meta.Grind.instBEqCanonArgKey`
+    pub static INST_B_EQ_CANON_ARG_KEY: lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::types::CanonArgKey> = "l_Lean_Meta_Grind_instBEqCanonArgKey";
+    /// `Lean.Meta.Grind.instInhabitedInjectiveInfo.default`
+    pub static INST_INHABITED_INJECTIVE_INFO_DEFAULT: lean_types::lean::meta::tactic::grind::types::InjectiveInfo = "l_Lean_Meta_Grind_instInhabitedInjectiveInfo_default";
+    /// `Lean.Meta.Grind.grind.ematch.diagnostics.costThreshold`
+    pub static COST_THRESHOLD: lean_types::lean::data::options::Option<lean_obj::Nat> = "l_Lean_Meta_Grind_grind_ematch_diagnostics_costThreshold";
+    /// `Lean.Meta.Grind.instInhabitedEMatchDiagInfo`
+    pub static INST_INHABITED_E_MATCH_DIAG_INFO: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::EMatchDiagInfo> = "l_Lean_Meta_Grind_instInhabitedEMatchDiagInfo";
+    /// `Lean.Meta.Grind.instInhabitedSplitSource`
+    pub static INST_INHABITED_SPLIT_SOURCE: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::SplitSource> = "l_Lean_Meta_Grind_instInhabitedSplitSource";
+    /// `Lean.Meta.Grind.instInhabitedSolverTerms`
+    pub static INST_INHABITED_SOLVER_TERMS: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::SolverTerms> = "l_Lean_Meta_Grind_instInhabitedSolverTerms";
+    /// `Lean.Meta.Grind.instInhabitedTheoremGuard.default`
+    pub static INST_INHABITED_THEOREM_GUARD_DEFAULT: lean_types::lean::meta::tactic::grind::types::TheoremGuard = "l_Lean_Meta_Grind_instInhabitedTheoremGuard_default";
+    /// `Lean.Meta.Grind.EMatch.instInhabitedState`
+    pub static E_MATCH_INST_INHABITED_STATE: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::EMatchState> = "l_Lean_Meta_Grind_EMatch_instInhabitedState";
+    /// `Lean.Meta.Grind.grind.warning`
+    pub static WARNING: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_Grind_grind_warning";
+    /// `Lean.Meta.Grind.instInhabitedEMatchDiagNode.default`
+    pub static INST_INHABITED_E_MATCH_DIAG_NODE_DEFAULT: lean_types::lean::meta::tactic::grind::types::EMatchDiagNode = "l_Lean_Meta_Grind_instInhabitedEMatchDiagNode_default";
+    /// `Lean.Meta.Grind.instToStringAnchorRef`
+    pub static INST_TO_STRING_ANCHOR_REF: lean_types::init::data::to_string::basic::ToString<lean_types::lean::meta::tactic::grind::types::AnchorRef> = "l_Lean_Meta_Grind_instToStringAnchorRef";
+    /// `Lean.Meta.Grind.EMatch.instInhabitedState.default`
+    pub static INST_INHABITED_STATE_DEFAULT___: lean_types::lean::meta::tactic::grind::types::EMatchState = "l_Lean_Meta_Grind_EMatch_instInhabitedState_default";
+    /// `Lean.Meta.Grind.Split.instInhabitedState`
+    pub static SPLIT_INST_INHABITED_STATE: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::SplitState> = "l_Lean_Meta_Grind_Split_instInhabitedState";
+    /// `Lean.Meta.Grind.eqCongrSymmPlaceholderProof`
+    pub static EQ_CONGR_SYMM_PLACEHOLDER_PROOF: lean_types::lean::expr::Expr = "l_Lean_Meta_Grind_eqCongrSymmPlaceholderProof";
+    /// `Lean.Meta.Grind.instInhabitedGoal.default`
+    pub static INST_INHABITED_GOAL_DEFAULT: lean_types::lean::meta::tactic::grind::types::Goal = "l_Lean_Meta_Grind_instInhabitedGoal_default";
+    /// `Lean.Meta.Grind.instMonadBacktrackSavedStateGrindM`
+    pub static INST_MONAD_BACKTRACK_SAVED_STATE_GRIND_M: lean_types::lean::util::monad_backtrack::MonadBacktrack<lean_obj::Obj> = "l_Lean_Meta_Grind_instMonadBacktrackSavedStateGrindM";
+    /// `Lean.Meta.Grind.instHashablePreInstance`
+    pub static INST_HASHABLE_PRE_INSTANCE: lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::grind::types::PreInstance> = "l_Lean_Meta_Grind_instHashablePreInstance";
+    /// `Lean.Meta.Grind.instInhabitedDelayedTheoremInstance.default`
+    pub static INST_INHABITED_DELAYED_THEOREM_INSTANCE_DEFAULT: lean_types::lean::meta::tactic::grind::types::DelayedTheoremInstance = "l_Lean_Meta_Grind_instInhabitedDelayedTheoremInstance_default";
+    /// `Lean.Meta.Grind.instBEqCongrTheoremCacheKey`
+    pub static INST_B_EQ_CONGR_THEOREM_CACHE_KEY: lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::types::CongrTheoremCacheKey> = "l_Lean_Meta_Grind_instBEqCongrTheoremCacheKey";
+    /// `Lean.Meta.Grind.Clean.instInhabitedState`
+    pub static CLEAN_INST_INHABITED_STATE: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::CleanState> = "l_Lean_Meta_Grind_Clean_instInhabitedState";
+    /// `Lean.Meta.Grind.instInhabitedEMatchDiagNode`
+    pub static INST_INHABITED_E_MATCH_DIAG_NODE: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::EMatchDiagNode> = "l_Lean_Meta_Grind_instInhabitedEMatchDiagNode";
+    /// `Lean.Meta.Grind.grind.ematch.diagnostics`
+    pub static DIAGNOSTICS: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_Grind_grind_ematch_diagnostics";
+    /// `Lean.Meta.Grind.backward.grind.normalizer`
+    pub static NORMALIZER: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_Grind_backward_grind_normalizer";
+    /// `Lean.Meta.Grind.Injective.instInhabitedState`
+    pub static INJECTIVE_INST_INHABITED_STATE: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::InjectiveState> = "l_Lean_Meta_Grind_Injective_instInhabitedState";
+    /// `Lean.Meta.Grind.instInhabitedGoalState`
+    pub static INST_INHABITED_GOAL_STATE: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::GoalState> = "l_Lean_Meta_Grind_instInhabitedGoalState";
+    /// `Lean.Meta.Grind.grind.ematch.diagnostics.branchThreshold`
+    pub static BRANCH_THRESHOLD: lean_types::lean::data::options::Option<lean_obj::Nat> = "l_Lean_Meta_Grind_grind_ematch_diagnostics_branchThreshold";
+    /// `Lean.Meta.Grind.UnitLike.instInhabitedState.default`
+    pub static INST_INHABITED_STATE_DEFAULT____: lean_types::lean::meta::tactic::grind::types::UnitLikeState = "l_Lean_Meta_Grind_UnitLike_instInhabitedState_default";
+    /// `Lean.Meta.Grind.instInhabitedENodeMap`
+    pub static INST_INHABITED_E_NODE_MAP: lean_types::init::prelude::Inhabited<lean_obj::Obj> = "l_Lean_Meta_Grind_instInhabitedENodeMap";
+    /// `Lean.Meta.Grind.instBEqPreInstance`
+    pub static INST_B_EQ_PRE_INSTANCE: lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::types::PreInstance> = "l_Lean_Meta_Grind_instBEqPreInstance";
+    /// `Lean.Meta.Grind.instInhabitedParentSet.default`
+    pub static INST_INHABITED_PARENT_SET_DEFAULT: lean_types::lean::meta::tactic::grind::types::ParentSet = "l_Lean_Meta_Grind_instInhabitedParentSet_default";
+    /// `Lean.Meta.Grind.instInhabitedTheoremGuard`
+    pub static INST_INHABITED_THEOREM_GUARD: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::TheoremGuard> = "l_Lean_Meta_Grind_instInhabitedTheoremGuard";
+    /// `Lean.Meta.Grind.instInhabitedSolverExtensionState`
+    pub static INST_INHABITED_SOLVER_EXTENSION_STATE: lean_types::init::prelude::Inhabited<lean_obj::Obj> = "l_Lean_Meta_Grind_instInhabitedSolverExtensionState";
+    /// `Lean.Meta.Grind.instInhabitedENode`
+    pub static INST_INHABITED_E_NODE: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::ENode> = "l_Lean_Meta_Grind_instInhabitedENode";
+    /// `Lean.Meta.Grind.instInhabitedSplitSource.default`
+    pub static INST_INHABITED_SPLIT_SOURCE_DEFAULT: lean_types::lean::meta::tactic::grind::types::SplitSource = "l_Lean_Meta_Grind_instInhabitedSplitSource_default";
+    /// `Lean.Meta.Grind.instInhabitedCaseTrace`
+    pub static INST_INHABITED_CASE_TRACE: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::CaseTrace> = "l_Lean_Meta_Grind_instInhabitedCaseTrace";
+    /// `Lean.Meta.Grind.grind.unusedLemmaThreshold`
+    pub static UNUSED_LEMMA_THRESHOLD: lean_types::lean::data::options::Option<lean_obj::Nat> = "l_Lean_Meta_Grind_grind_unusedLemmaThreshold";
+    /// `Lean.Meta.Grind.instInhabitedSolverTerms.default`
+    pub static INST_INHABITED_SOLVER_TERMS_DEFAULT: lean_types::lean::meta::tactic::grind::types::SolverTerms = "l_Lean_Meta_Grind_instInhabitedSolverTerms_default";
+    /// `Lean.Meta.Grind.instInhabitedInjectiveInfo`
+    pub static INST_INHABITED_INJECTIVE_INFO: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::InjectiveInfo> = "l_Lean_Meta_Grind_instInhabitedInjectiveInfo";
+    /// `Lean.Meta.Grind.instInhabitedCounters`
+    pub static INST_INHABITED_COUNTERS: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::Counters> = "l_Lean_Meta_Grind_instInhabitedCounters";
+    /// `Lean.Meta.Grind.instInhabitedEMatchDiagSource.default`
+    pub static INST_INHABITED_E_MATCH_DIAG_SOURCE_DEFAULT: lean_types::lean::meta::tactic::grind::types::EMatchDiagSource = "l_Lean_Meta_Grind_instInhabitedEMatchDiagSource_default";
+    /// `Lean.Meta.Grind.instInhabitedEMatchDiagInfo.default`
+    pub static INST_INHABITED_E_MATCH_DIAG_INFO_DEFAULT: lean_types::lean::meta::tactic::grind::types::EMatchDiagInfo = "l_Lean_Meta_Grind_instInhabitedEMatchDiagInfo_default";
+    /// `Lean.Meta.Grind.instInhabitedGoalState.default`
+    pub static INST_INHABITED_GOAL_STATE_DEFAULT: lean_types::lean::meta::tactic::grind::types::GoalState = "l_Lean_Meta_Grind_instInhabitedGoalState_default";
+    /// `Lean.Meta.Grind.instInhabitedMethods.default`
+    pub static INST_INHABITED_METHODS_DEFAULT: lean_types::lean::meta::tactic::grind::types::Methods = "l_Lean_Meta_Grind_instInhabitedMethods_default";
+    /// `Lean.Meta.Grind.instInhabitedSplitInfo.default`
+    pub static INST_INHABITED_SPLIT_INFO_DEFAULT: lean_types::lean::meta::tactic::grind::types::SplitInfo = "l_Lean_Meta_Grind_instInhabitedSplitInfo_default";
+    /// `Lean.Meta.Grind.instInhabitedEMatchDiagSource`
+    pub static INST_INHABITED_E_MATCH_DIAG_SOURCE: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::EMatchDiagSource> = "l_Lean_Meta_Grind_instInhabitedEMatchDiagSource";
+    /// `Lean.Meta.Grind.instBEqEMatchDiagNode`
+    pub static INST_B_EQ_E_MATCH_DIAG_NODE: lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::types::EMatchDiagNode> = "l_Lean_Meta_Grind_instBEqEMatchDiagNode";
+    /// `Lean.Meta.Grind.instHashableSplitInfo`
+    pub static INST_HASHABLE_SPLIT_INFO: lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::grind::types::SplitInfo> = "l_Lean_Meta_Grind_instHashableSplitInfo";
+    /// `Lean.Meta.Grind.instInhabitedAction`
+    pub static INST_INHABITED_ACTION: lean_types::init::prelude::Inhabited<lean_obj::Obj> = "l_Lean_Meta_Grind_instInhabitedAction";
+    /// `_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.solverExtensionsRef`
+    pub static SOLVER_EXTENSIONS_REF: lean_obj::Obj = "l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_solverExtensionsRef";
+    /// `Lean.Meta.Grind.congrPlaceholderProof`
+    pub static CONGR_PLACEHOLDER_PROOF: lean_types::lean::expr::Expr = "l_Lean_Meta_Grind_congrPlaceholderProof";
+    /// `Lean.Meta.Grind.instHashableEMatchDiagNode`
+    pub static INST_HASHABLE_E_MATCH_DIAG_NODE: lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::grind::types::EMatchDiagNode> = "l_Lean_Meta_Grind_instHashableEMatchDiagNode";
+    /// `Lean.Meta.Grind.instInhabitedNewRawFact.default`
+    pub static INST_INHABITED_NEW_RAW_FACT_DEFAULT: lean_types::lean::meta::tactic::grind::types::NewRawFact = "l_Lean_Meta_Grind_instInhabitedNewRawFact_default";
+    /// `_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.MethodsRefPointed`
+    pub static METHODS_REF_POINTED: lean_types::init::prelude::Subtype<lean_obj::Obj, lean_obj::Obj> = "l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_MethodsRefPointed";
+    /// `Lean.Meta.Grind.instInhabitedParentSet`
+    pub static INST_INHABITED_PARENT_SET: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::ParentSet> = "l_Lean_Meta_Grind_instInhabitedParentSet";
+    /// `Lean.Meta.Grind.instInhabitedNewRawFact`
+    pub static INST_INHABITED_NEW_RAW_FACT: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::NewRawFact> = "l_Lean_Meta_Grind_instInhabitedNewRawFact";
+    /// `Lean.Meta.Grind.instInhabitedActionResult.default`
+    pub static INST_INHABITED_ACTION_RESULT_DEFAULT: lean_types::lean::meta::tactic::grind::types::ActionResult = "l_Lean_Meta_Grind_instInhabitedActionResult_default";
+    /// `Lean.Meta.Grind.instInhabitedDelayedTheoremInstance`
+    pub static INST_INHABITED_DELAYED_THEOREM_INSTANCE: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::DelayedTheoremInstance> = "l_Lean_Meta_Grind_instInhabitedDelayedTheoremInstance";
+    /// `Lean.Meta.Grind.instBEqSplitInfo`
+    pub static INST_B_EQ_SPLIT_INFO: lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::types::SplitInfo> = "l_Lean_Meta_Grind_instBEqSplitInfo";
+    /// `Lean.Meta.Grind.instInhabitedGoal`
+    pub static INST_INHABITED_GOAL: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::Goal> = "l_Lean_Meta_Grind_instInhabitedGoal";
+    /// `Lean.Meta.Grind.instInhabitedActionResult`
+    pub static INST_INHABITED_ACTION_RESULT: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::ActionResult> = "l_Lean_Meta_Grind_instInhabitedActionResult";
 }

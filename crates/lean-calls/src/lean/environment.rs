@@ -43,65 +43,23 @@
 // skipped `_private.Lean.Environment.0.Lean.initFn._lam_0.«_@».Lean.Environment.2925065011._hygCtx._hyg.2._boxed`: a hygienic name (macro-generated, run by the initializer or its callers)
 // skipped `_private.Lean.Environment.0.Lean.EnvExtension.initFn._closed_0._@.Lean.Environment.2748517946._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 // skipped `_private.Lean.Environment.0.Lean.instImpl._closed_5._@.Lean.Environment.1385329916._hygCtx._hyg.23`: a hygienic name (macro-generated, run by the initializer or its callers)
-// skipped `_private.Lean.Environment.0.Lean.Environment.instTypeNameRealizeConstKey`: a constant (a global, for global!)
 // skipped `Lean.instToStringModuleIdx._aux_1`: an auxiliary declaration (`_aux_1`)
 // skipped `Lean.EnvExtension.AsyncMode.ctorIdx._impl`: an auxiliary declaration (`_impl`)
-// skipped `Lean.instInhabitedModuleData`: a constant (a global, for global!)
-// skipped `Lean.Kernel.Environment._private_1`: a constant (a global, for global!)
+// skipped `Lean.Kernel.Environment._private_1`: an auxiliary declaration (`_private_1`)
 // skipped `Lean.AsyncBranch.ctorIdx._impl`: an auxiliary declaration (`_impl`)
-// skipped `_private.Lean.Environment.0.Lean.instInhabitedAsyncConsts`: a constant (a global, for global!)
 // skipped `Lean.Environment._private_1`: an auxiliary declaration (`_private_1`)
-// skipped `Lean.instReprConstantKind`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedEnvExtensionState`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedConstantKind.default`: a constant (a global, for global!)
-// skipped `Lean.Environment.instInhabitedVisibility`: a constant (a global, for global!)
-// skipped `Lean.instBEqAsyncBranch`: a constant (a global, for global!)
-// skipped `Lean.Environment.instInhabitedVisibility.default`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedModuleData.default`: a constant (a global, for global!)
-// skipped `Lean.instBEqModuleIdx`: a constant (a global, for global!)
-// skipped `Lean.EnvExtensionEntrySpec`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedEffectiveImport.default`: a constant (a global, for global!)
-// skipped `_private.Lean.Environment.0.Lean.EnvExtension.numTrackedExtsRef`: a constant (a global, for global!)
-// skipped `_private.Lean.Environment.0.Lean.EnvExtension.envExtensionsRef`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedAsyncConsts.default`: a constant (a global, for global!)
-// skipped `Lean.debug.skipKernelTC`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedImportState`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedAsyncConstantInfo.default`: a constant (a global, for global!)
-// skipped `Lean.instToStringModuleIdx`: a constant (a global, for global!)
+// skipped `Lean.instInhabitedConstantKind.default`: a scalar constant (global! holds objects)
+// skipped `Lean.Environment.instInhabitedVisibility`: a scalar constant (global! holds objects)
+// skipped `Lean.Environment.instInhabitedVisibility.default`: a scalar constant (global! holds objects)
 // skipped `Lean.instHashableModuleIdx._aux_1`: an auxiliary declaration (`_aux_1`)
 // skipped `Lean.EnvExtension.WriteLog.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 // skipped `Lean.instBEqModuleIdx._aux_1`: an auxiliary declaration (`_aux_1`)
-// skipped `Lean.instInhabitedAsyncConstantInfo`: a constant (a global, for global!)
-// skipped `Lean.instLEOLeanLevel`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedImportState.default`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedDeclChangeLog.default`: a constant (a global, for global!)
-// skipped `Lean.EnvExtension.instInhabitedAsyncMode.default`: a constant (a global, for global!)
-// skipped `_private.Lean.Environment.0.Lean.Environment.instTypeNameRealizeConstResult`: a constant (a global, for global!)
 // skipped `Lean.ConstantKind.ctorIdx._impl`: an auxiliary declaration (`_impl`)
-// skipped `Lean.instInhabitedConstantKind`: a constant (a global, for global!)
-// skipped `Lean.instHashableModuleIdx`: a constant (a global, for global!)
-// skipped `Lean.defHeightOverrideExt`: a constant (a global, for global!)
-// skipped `Lean.PersistentEnvExtensionDescrCore.name._autoParam`: a constant (a global, for global!)
-// skipped `Lean.Environment.instBEqVisibility`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedDeclChangeLog`: a constant (a global, for global!)
-// skipped `Lean.Kernel.instInhabitedDiagnostics.default`: a constant (a global, for global!)
-// skipped `Lean.Kernel.instInhabitedDiagnostics`: a constant (a global, for global!)
-// skipped `_private.Lean.Environment.0.Lean.Environment.instBEqRealizeConstKey`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedModuleIdx`: a constant (a global, for global!)
-// skipped `_private.Lean.Environment.0.Lean.Environment.instHashableRealizeConstKey`: a constant (a global, for global!)
-// skipped `Lean.instBEqConstantKind`: a constant (a global, for global!)
+// skipped `Lean.instInhabitedConstantKind`: a scalar constant (global! holds objects)
+// skipped `Lean.PersistentEnvExtensionDescrCore.name._autoParam`: an auxiliary declaration (`_autoParam`)
 // skipped `Lean.Environment.Visibility.ctorIdx._impl`: an auxiliary declaration (`_impl`)
-// skipped `Lean.EnvExtension.instInhabitedAsyncMode`: a constant (a global, for global!)
-// skipped `Lean.EnvExtensionStateSpec`: a constant (a global, for global!)
-// skipped `Lean.persistentEnvExtensionsRef`: a constant (a global, for global!)
-// skipped `_private.Lean.Environment.0.Lean.instTypeNameAsyncConsts`: a constant (a global, for global!)
 // skipped `Lean.OLeanLevel.ctorIdx._impl`: an auxiliary declaration (`_impl`)
-// skipped `Lean.registerEnvExtension._auto_1`: a constant (a global, for global!)
-// skipped `_private.Lean.Environment.0.Lean.EnvExtension.invalidExtMsg`: a constant (a global, for global!)
-// skipped `Lean.instOrdOLeanLevel`: a constant (a global, for global!)
-// skipped `Lean.instLTOLeanLevel`: a constant (a global, for global!)
-// skipped `Lean.instReprOLeanLevel`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedEffectiveImport`: a constant (a global, for global!)
+// skipped `Lean.registerEnvExtension._auto_1`: an auxiliary declaration (`_auto_1`)
 // skipped `Lean.Kernel.Exception.ctorIdx._impl`: an auxiliary declaration (`_impl`)
 lean_obj::import! {
     /// `Lean.ConstantInfo.instantiateTypeLevelParams`
@@ -700,4 +658,90 @@ lean_obj::import! {
     pub fn are_realizations_enabled_for_const(env0: &lean_types::lean::environment::LeanEnvironment, c1: &lean_types::init::prelude::Name) -> bool = "l_Lean_Environment_areRealizationsEnabledForConst";
     /// `Lean.throwAlreadyImported`
     pub fn throw_already_imported<T0: lean_obj::Value>(s1: &lean_types::lean::environment::ImportState, const2_mod_idx2: &lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::init::prelude::Name, lean_obj::Nat>, mod_idx3: &lean_obj::Nat, cname4: lean_types::init::prelude::Name) -> core::result::Result<T0, lean_types::init::system::io_error::Error> = "l_Lean_throwAlreadyImported"(_, s1, const2_mod_idx2, mod_idx3, cname4);
+}
+lean_obj::global! {
+    /// `_private.Lean.Environment.0.Lean.Environment.instTypeNameRealizeConstKey`
+    pub static INST_TYPE_NAME_REALIZE_CONST_KEY: lean_types::init::dynamic::TypeName<lean_types::lean::environment::RealizeConstKey> = "l___private_Lean_Environment_0__Lean_Environment_instTypeNameRealizeConstKey";
+    /// `Lean.instInhabitedModuleData`
+    pub static INST_INHABITED_MODULE_DATA: lean_types::init::prelude::Inhabited<lean_types::lean::environment::ModuleData> = "l_Lean_instInhabitedModuleData";
+    /// `_private.Lean.Environment.0.Lean.instInhabitedAsyncConsts`
+    pub static INST_INHABITED_ASYNC_CONSTS: lean_types::init::prelude::Inhabited<lean_types::lean::environment::AsyncConsts> = "l___private_Lean_Environment_0__Lean_instInhabitedAsyncConsts";
+    /// `Lean.instReprConstantKind`
+    pub static INST_REPR_CONSTANT_KIND: lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::environment::ConstantKind>> = "l_Lean_instReprConstantKind";
+    /// `Lean.instInhabitedEnvExtensionState`
+    pub static INST_INHABITED_ENV_EXTENSION_STATE: lean_types::init::prelude::Inhabited<lean_obj::Obj> = "l_Lean_instInhabitedEnvExtensionState";
+    /// `Lean.instBEqAsyncBranch`
+    pub static INST_B_EQ_ASYNC_BRANCH: lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::environment::AsyncBranch>> = "l_Lean_instBEqAsyncBranch";
+    /// `Lean.instInhabitedModuleData.default`
+    pub static INST_INHABITED_MODULE_DATA_DEFAULT: lean_types::lean::environment::ModuleData = "l_Lean_instInhabitedModuleData_default";
+    /// `Lean.instBEqModuleIdx`
+    pub static INST_B_EQ_MODULE_IDX: lean_types::init::prelude::BEq<lean_obj::Nat> = "l_Lean_instBEqModuleIdx";
+    /// `Lean.EnvExtensionEntrySpec`
+    pub static ENV_EXTENSION_ENTRY_SPEC: lean_types::init::prelude::Subtype<lean_obj::Obj, lean_obj::Obj> = "l_Lean_EnvExtensionEntrySpec";
+    /// `Lean.instInhabitedEffectiveImport.default`
+    pub static INST_INHABITED_EFFECTIVE_IMPORT_DEFAULT: lean_types::lean::environment::EffectiveImport = "l_Lean_instInhabitedEffectiveImport_default";
+    /// `_private.Lean.Environment.0.Lean.EnvExtension.numTrackedExtsRef`
+    pub static NUM_TRACKED_EXTS_REF: lean_obj::Obj = "l___private_Lean_Environment_0__Lean_EnvExtension_numTrackedExtsRef";
+    /// `_private.Lean.Environment.0.Lean.EnvExtension.envExtensionsRef`
+    pub static ENV_EXTENSIONS_REF: lean_obj::Obj = "l___private_Lean_Environment_0__Lean_EnvExtension_envExtensionsRef";
+    /// `Lean.instInhabitedAsyncConsts.default`
+    pub static INST_INHABITED_ASYNC_CONSTS_DEFAULT: lean_types::lean::environment::AsyncConsts = "l_Lean_instInhabitedAsyncConsts_default";
+    /// `Lean.debug.skipKernelTC`
+    pub static SKIP_KERNEL_TC: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_debug_skipKernelTC";
+    /// `Lean.instInhabitedImportState`
+    pub static INST_INHABITED_IMPORT_STATE: lean_types::init::prelude::Inhabited<lean_types::lean::environment::ImportState> = "l_Lean_instInhabitedImportState";
+    /// `Lean.instInhabitedAsyncConstantInfo.default`
+    pub static INST_INHABITED_ASYNC_CONSTANT_INFO_DEFAULT: lean_types::lean::environment::AsyncConstantInfo = "l_Lean_instInhabitedAsyncConstantInfo_default";
+    /// `Lean.instToStringModuleIdx`
+    pub static INST_TO_STRING_MODULE_IDX: lean_types::init::data::to_string::basic::ToString<lean_obj::Nat> = "l_Lean_instToStringModuleIdx";
+    /// `Lean.instInhabitedAsyncConstantInfo`
+    pub static INST_INHABITED_ASYNC_CONSTANT_INFO: lean_types::init::prelude::Inhabited<lean_types::lean::environment::AsyncConstantInfo> = "l_Lean_instInhabitedAsyncConstantInfo";
+    /// `Lean.instLEOLeanLevel`
+    pub static INST_LEO_LEAN_LEVEL: lean_types::init::prelude::LE<lean_types::Boxed<lean_types::lean::environment::OLeanLevel>> = "l_Lean_instLEOLeanLevel";
+    /// `Lean.instInhabitedImportState.default`
+    pub static INST_INHABITED_IMPORT_STATE_DEFAULT: lean_types::lean::environment::ImportState = "l_Lean_instInhabitedImportState_default";
+    /// `Lean.instInhabitedDeclChangeLog.default`
+    pub static INST_INHABITED_DECL_CHANGE_LOG_DEFAULT: lean_types::lean::environment::DeclChangeLog = "l_Lean_instInhabitedDeclChangeLog_default";
+    /// `Lean.EnvExtension.instInhabitedAsyncMode.default`
+    pub static INST_INHABITED_ASYNC_MODE_DEFAULT: lean_types::lean::environment::AsyncMode = "l_Lean_EnvExtension_instInhabitedAsyncMode_default";
+    /// `_private.Lean.Environment.0.Lean.Environment.instTypeNameRealizeConstResult`
+    pub static INST_TYPE_NAME_REALIZE_CONST_RESULT: lean_types::init::dynamic::TypeName<lean_types::lean::environment::RealizeConstResult> = "l___private_Lean_Environment_0__Lean_Environment_instTypeNameRealizeConstResult";
+    /// `Lean.instHashableModuleIdx`
+    pub static INST_HASHABLE_MODULE_IDX: lean_types::init::prelude::Hashable<lean_obj::Nat> = "l_Lean_instHashableModuleIdx";
+    /// `Lean.defHeightOverrideExt`
+    pub static DEF_HEIGHT_OVERRIDE_EXT: lean_types::lean::environment::EnvExtension<lean_obj::Obj> = "l_Lean_defHeightOverrideExt";
+    /// `Lean.Environment.instBEqVisibility`
+    pub static INST_B_EQ_VISIBILITY: lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::environment::Visibility>> = "l_Lean_Environment_instBEqVisibility";
+    /// `Lean.instInhabitedDeclChangeLog`
+    pub static INST_INHABITED_DECL_CHANGE_LOG: lean_types::init::prelude::Inhabited<lean_types::lean::environment::DeclChangeLog> = "l_Lean_instInhabitedDeclChangeLog";
+    /// `Lean.Kernel.instInhabitedDiagnostics.default`
+    pub static INST_INHABITED_DIAGNOSTICS_DEFAULT: lean_types::lean::environment::Diagnostics = "l_Lean_Kernel_instInhabitedDiagnostics_default";
+    /// `Lean.Kernel.instInhabitedDiagnostics`
+    pub static INST_INHABITED_DIAGNOSTICS: lean_types::init::prelude::Inhabited<lean_types::lean::environment::Diagnostics> = "l_Lean_Kernel_instInhabitedDiagnostics";
+    /// `_private.Lean.Environment.0.Lean.Environment.instBEqRealizeConstKey`
+    pub static INST_B_EQ_REALIZE_CONST_KEY: lean_types::init::prelude::BEq<lean_types::lean::environment::RealizeConstKey> = "l___private_Lean_Environment_0__Lean_Environment_instBEqRealizeConstKey";
+    /// `Lean.instInhabitedModuleIdx`
+    pub static INST_INHABITED_MODULE_IDX: lean_types::init::prelude::Inhabited<lean_obj::Nat> = "l_Lean_instInhabitedModuleIdx";
+    /// `_private.Lean.Environment.0.Lean.Environment.instHashableRealizeConstKey`
+    pub static INST_HASHABLE_REALIZE_CONST_KEY: lean_types::init::prelude::Hashable<lean_types::lean::environment::RealizeConstKey> = "l___private_Lean_Environment_0__Lean_Environment_instHashableRealizeConstKey";
+    /// `Lean.instBEqConstantKind`
+    pub static INST_B_EQ_CONSTANT_KIND: lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::environment::ConstantKind>> = "l_Lean_instBEqConstantKind";
+    /// `Lean.EnvExtension.instInhabitedAsyncMode`
+    pub static INST_INHABITED_ASYNC_MODE: lean_types::init::prelude::Inhabited<lean_types::lean::environment::AsyncMode> = "l_Lean_EnvExtension_instInhabitedAsyncMode";
+    /// `Lean.EnvExtensionStateSpec`
+    pub static ENV_EXTENSION_STATE_SPEC: lean_types::init::core::Sigma<lean_obj::Obj, lean_obj::Obj> = "l_Lean_EnvExtensionStateSpec";
+    /// `Lean.persistentEnvExtensionsRef`
+    pub static PERSISTENT_ENV_EXTENSIONS_REF: lean_obj::Obj = "l_Lean_persistentEnvExtensionsRef";
+    /// `_private.Lean.Environment.0.Lean.instTypeNameAsyncConsts`
+    pub static INST_TYPE_NAME_ASYNC_CONSTS: lean_types::init::dynamic::TypeName<lean_types::lean::environment::AsyncConsts> = "l___private_Lean_Environment_0__Lean_instTypeNameAsyncConsts";
+    /// `_private.Lean.Environment.0.Lean.EnvExtension.invalidExtMsg`
+    pub static INVALID_EXT_MSG: lean_obj::LString = "l___private_Lean_Environment_0__Lean_EnvExtension_invalidExtMsg";
+    /// `Lean.instOrdOLeanLevel`
+    pub static INST_ORD_O_LEAN_LEVEL: lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lean::environment::OLeanLevel>> = "l_Lean_instOrdOLeanLevel";
+    /// `Lean.instLTOLeanLevel`
+    pub static INST_LTO_LEAN_LEVEL: lean_types::init::prelude::LT<lean_types::Boxed<lean_types::lean::environment::OLeanLevel>> = "l_Lean_instLTOLeanLevel";
+    /// `Lean.instReprOLeanLevel`
+    pub static INST_REPR_O_LEAN_LEVEL: lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::environment::OLeanLevel>> = "l_Lean_instReprOLeanLevel";
+    /// `Lean.instInhabitedEffectiveImport`
+    pub static INST_INHABITED_EFFECTIVE_IMPORT: lean_types::init::prelude::Inhabited<lean_types::lean::environment::EffectiveImport> = "l_Lean_instInhabitedEffectiveImport";
 }

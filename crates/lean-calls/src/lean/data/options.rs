@@ -6,22 +6,9 @@
 // skipped `Lean.Options.instBEq._private_1`: an auxiliary declaration (`_private_1`)
 // skipped `Lean.Options.instForInProdNameDataValueOfMonad._private_1`: an auxiliary declaration (`_private_1`)
 // skipped `Lean.Option._aux_Lean_Data_Options___macroRules_Lean_Option_registerOption_1`: an auxiliary declaration (`_aux_Lean_Data_Options___macroRules_Lean_Option_registerOption_1`)
-// skipped `Lean.Option.registerOption`: a constant (a global, for global!)
-// skipped `Lean.Options.instInhabited`: a constant (a global, for global!)
-// skipped `Lean.Option.registerBuiltinOption`: a constant (a global, for global!)
-// skipped `Lean.Options.instEmptyCollection`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedOptionDecl.default`: a constant (a global, for global!)
-// skipped `Lean.Options.instToString`: a constant (a global, for global!)
-// skipped `Lean.Option.register._auto_1`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedOptionDecls`: a constant (a global, for global!)
-// skipped `Lean.Options.instBEq`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedOptionDecl`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedOptionDeprecation`: a constant (a global, for global!)
+// skipped `Lean.Option.register._auto_1`: an auxiliary declaration (`_auto_1`)
 // skipped `Lean.Option._aux_Lean_Data_Options___macroRules_Lean_Option_registerBuiltinOption_1`: an auxiliary declaration (`_aux_Lean_Data_Options___macroRules_Lean_Option_registerBuiltinOption_1`)
-// skipped `Lean.OptionDecl.declName._autoParam`: a constant (a global, for global!)
-// skipped `Lean.instInhabitedOptionDeprecation.default`: a constant (a global, for global!)
-// skipped `_private.Lean.Data.Options.0.Lean.optionDeclsRef`: a constant (a global, for global!)
-// skipped `Lean.Options.empty`: a constant (a global, for global!)
+// skipped `Lean.OptionDecl.declName._autoParam`: an auxiliary declaration (`_autoParam`)
 lean_obj::import! {
     /// `_private.Lean.Data.Options.0.Lean.Option.getBool`
     pub fn option_get_bool(opts0: lean_types::lean::data::options::Options, name1: lean_types::init::prelude::Name, def_value2: bool) -> bool = "lean_options_get_bool";
@@ -95,4 +82,32 @@ lean_obj::import! {
     pub fn contains(o0: &lean_types::lean::data::options::Options, k1: &lean_types::init::prelude::Name) -> bool = "l_Lean_Options_contains";
     /// `Lean.getOptionDescr`
     pub fn get_option_descr(name0: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::LString, lean_types::init::system::io_error::Error> = "l_Lean_getOptionDescr";
+}
+lean_obj::global! {
+    /// `Lean.Option.registerOption`
+    pub static OPTION_REGISTER_OPTION: lean_types::init::prelude::ParserDescr = "l_Lean_Option_registerOption";
+    /// `Lean.Options.instInhabited`
+    pub static INST_INHABITED: lean_types::init::prelude::Inhabited<lean_types::lean::data::options::Options> = "l_Lean_Options_instInhabited";
+    /// `Lean.Option.registerBuiltinOption`
+    pub static REGISTER_BUILTIN_OPTION: lean_types::init::prelude::ParserDescr = "l_Lean_Option_registerBuiltinOption";
+    /// `Lean.Options.instEmptyCollection`
+    pub static INST_EMPTY_COLLECTION: lean_types::init::core::EmptyCollection<lean_types::lean::data::options::Options> = "l_Lean_Options_instEmptyCollection";
+    /// `Lean.instInhabitedOptionDecl.default`
+    pub static INST_INHABITED_OPTION_DECL_DEFAULT: lean_types::lean::data::options::OptionDecl = "l_Lean_instInhabitedOptionDecl_default";
+    /// `Lean.Options.instToString`
+    pub static INST_TO_STRING: lean_types::init::data::to_string::basic::ToString<lean_types::lean::data::options::Options> = "l_Lean_Options_instToString";
+    /// `Lean.instInhabitedOptionDecls`
+    pub static INST_INHABITED_OPTION_DECLS: lean_types::init::prelude::Inhabited<lean_obj::Obj> = "l_Lean_instInhabitedOptionDecls";
+    /// `Lean.Options.instBEq`
+    pub static INST_B_EQ: lean_types::init::prelude::BEq<lean_types::lean::data::options::Options> = "l_Lean_Options_instBEq";
+    /// `Lean.instInhabitedOptionDecl`
+    pub static INST_INHABITED_OPTION_DECL: lean_types::init::prelude::Inhabited<lean_types::lean::data::options::OptionDecl> = "l_Lean_instInhabitedOptionDecl";
+    /// `Lean.instInhabitedOptionDeprecation`
+    pub static INST_INHABITED_OPTION_DEPRECATION: lean_types::init::prelude::Inhabited<lean_types::lean::data::options::OptionDeprecation> = "l_Lean_instInhabitedOptionDeprecation";
+    /// `Lean.instInhabitedOptionDeprecation.default`
+    pub static INST_INHABITED_OPTION_DEPRECATION_DEFAULT: lean_types::lean::data::options::OptionDeprecation = "l_Lean_instInhabitedOptionDeprecation_default";
+    /// `_private.Lean.Data.Options.0.Lean.optionDeclsRef`
+    pub static OPTION_DECLS_REF: lean_obj::Obj = "l___private_Lean_Data_Options_0__Lean_optionDeclsRef";
+    /// `Lean.Options.empty`
+    pub static EMPTY: lean_types::lean::data::options::Options = "l_Lean_Options_empty";
 }

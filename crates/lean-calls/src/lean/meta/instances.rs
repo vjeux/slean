@@ -146,18 +146,6 @@
 // skipped `Lean.throwAttrMustBeGlobal._at_._private.Lean.Meta.Instances.0.Lean.Meta.initFn.«_@».Lean.Meta.Instances.397728026._hygCtx._hyg.2.spec_0._redArg._closed_2`: a hygienic name (macro-generated, run by the initializer or its callers)
 // skipped `_private.Lean.Meta.Instances.0.Lean.Meta.initFn._closed_27._@.Lean.Meta.Instances.1841422150._hygCtx._hyg.2`: a hygienic name (macro-generated, run by the initializer or its callers)
 // skipped `Lean.throwAttrMustBeGlobal._at_._private.Lean.Meta.Instances.0.Lean.Meta.initFn.«_@».Lean.Meta.Instances.397728026._hygCtx._hyg.2.spec_0._redArg._boxed`: a hygienic name (macro-generated, run by the initializer or its callers)
-// skipped `Lean.Meta.instanceExtension`: a constant (a global, for global!)
-// skipped `Lean.Meta.instInhabitedInstanceEntry`: a constant (a global, for global!)
-// skipped `Lean.Meta.instInhabitedInstances`: a constant (a global, for global!)
-// skipped `Lean.Meta.instToFormatInstanceEntry`: a constant (a global, for global!)
-// skipped `Lean.Meta.instInhabitedDefaultInstances`: a constant (a global, for global!)
-// skipped `Lean.Meta.defaultInstanceExtension`: a constant (a global, for global!)
-// skipped `Lean.Meta.instInhabitedInstances.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.synthInstance.checkSynthOrder`: a constant (a global, for global!)
-// skipped `Lean.Meta.instInhabitedDefaultInstances.default`: a constant (a global, for global!)
-// skipped `Lean.Meta.instBEqInstanceEntry`: a constant (a global, for global!)
-// skipped `_private.Lean.Meta.Instances.0.Lean.Meta.warnClassDefReducibility`: a constant (a global, for global!)
-// skipped `Lean.Meta.instInhabitedInstanceEntry.default`: a constant (a global, for global!)
 lean_obj::import! {
     /// `Lean.Meta.getInstanceAttrKind?`
     pub fn get_instance_attr_kind_q(m: &mut lean_types::monad::CoreM<'_>, decl_name0: &lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_types::Boxed<lean_types::lean::attributes::AttributeKind>>, lean_types::lean::exception::Exception> = "l_Lean_Meta_getInstanceAttrKind_x3f"(decl_name0, m..2);
@@ -201,4 +189,30 @@ lean_obj::import! {
     pub fn get_instance_priority_q(m: &mut lean_types::monad::CoreM<'_>, decl_name0: &lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_obj::Nat>, lean_types::lean::exception::Exception> = "l_Lean_Meta_getInstancePriority_x3f"(decl_name0, m..2);
     /// `Lean.Meta.getErasedInstances`
     pub fn get_erased_instances(m: &mut lean_types::monad::CoreM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_getErasedInstances"(m..2);
+}
+lean_obj::global! {
+    /// `Lean.Meta.instanceExtension`
+    pub static INSTANCE_EXTENSION: lean_obj::Obj = "l_Lean_Meta_instanceExtension";
+    /// `Lean.Meta.instInhabitedInstanceEntry`
+    pub static INST_INHABITED_INSTANCE_ENTRY: lean_types::init::prelude::Inhabited<lean_types::lean::meta::instances::InstanceEntry> = "l_Lean_Meta_instInhabitedInstanceEntry";
+    /// `Lean.Meta.instInhabitedInstances`
+    pub static INST_INHABITED_INSTANCES: lean_types::init::prelude::Inhabited<lean_types::lean::meta::instances::Instances> = "l_Lean_Meta_instInhabitedInstances";
+    /// `Lean.Meta.instToFormatInstanceEntry`
+    pub static INST_TO_FORMAT_INSTANCE_ENTRY: lean_types::init::data::format::basic::ToFormat<lean_types::lean::meta::instances::InstanceEntry> = "l_Lean_Meta_instToFormatInstanceEntry";
+    /// `Lean.Meta.instInhabitedDefaultInstances`
+    pub static INST_INHABITED_DEFAULT_INSTANCES: lean_types::init::prelude::Inhabited<lean_types::lean::meta::instances::DefaultInstances> = "l_Lean_Meta_instInhabitedDefaultInstances";
+    /// `Lean.Meta.defaultInstanceExtension`
+    pub static DEFAULT_INSTANCE_EXTENSION: lean_obj::Obj = "l_Lean_Meta_defaultInstanceExtension";
+    /// `Lean.Meta.instInhabitedInstances.default`
+    pub static INST_INHABITED_INSTANCES_DEFAULT: lean_types::lean::meta::instances::Instances = "l_Lean_Meta_instInhabitedInstances_default";
+    /// `Lean.Meta.synthInstance.checkSynthOrder`
+    pub static CHECK_SYNTH_ORDER: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_synthInstance_checkSynthOrder";
+    /// `Lean.Meta.instInhabitedDefaultInstances.default`
+    pub static INST_INHABITED_DEFAULT_INSTANCES_DEFAULT: lean_types::lean::meta::instances::DefaultInstances = "l_Lean_Meta_instInhabitedDefaultInstances_default";
+    /// `Lean.Meta.instBEqInstanceEntry`
+    pub static INST_B_EQ_INSTANCE_ENTRY: lean_types::init::prelude::BEq<lean_types::lean::meta::instances::InstanceEntry> = "l_Lean_Meta_instBEqInstanceEntry";
+    /// `_private.Lean.Meta.Instances.0.Lean.Meta.warnClassDefReducibility`
+    pub static WARN_CLASS_DEF_REDUCIBILITY: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l___private_Lean_Meta_Instances_0__Lean_Meta_warnClassDefReducibility";
+    /// `Lean.Meta.instInhabitedInstanceEntry.default`
+    pub static INST_INHABITED_INSTANCE_ENTRY_DEFAULT: lean_types::lean::meta::instances::InstanceEntry = "l_Lean_Meta_instInhabitedInstanceEntry_default";
 }

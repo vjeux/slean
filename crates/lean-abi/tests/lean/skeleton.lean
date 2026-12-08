@@ -26,6 +26,7 @@ opaque instantiateTypeLevelParams : ConstantVal → List Level → CoreM Expr
 @[extern "l_SleanAbi_callsInferType"] opaque callsInferType : Expr → MetaM Expr
 @[extern "l_SleanAbi_callsIsProp"] opaque callsIsProp : Expr → MetaM Bool
 @[extern "l_SleanAbi_callsHeadBeta"] opaque callsHeadBeta : Expr → Expr
+@[extern "l_SleanAbi_callsNatMkInstAdd"] opaque callsNatMkInstAdd : Unit → Expr
 end SleanAbi
 
 /-- `rust` and `lean` return the same value, or throw exceptions with the same message. -/
@@ -85,6 +86,8 @@ def tests : MetaM Bool := do
   ok := (← check "invalidExtMsg"
     (SleanAbi.invalidExtMsg () == "invalid environment extension has been accessed")) && ok
   ok := (← check "instInhabitedOptionFlags" (SleanAbi.defaultOptionFlags () == default)) && ok
+  -- spec 016 FR7/FR9: a constant through lean-calls' global!.
+  ok := (← check "lean-calls Nat.mkInstAdd" (SleanAbi.callsNatMkInstAdd () == Nat.mkInstAdd)) && ok
   return ok
 
 def main : IO UInt32 := do
