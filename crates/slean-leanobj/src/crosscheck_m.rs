@@ -20,7 +20,8 @@
 //! (other `IO.Ref`s, files, tasks) happen twice and are not compared.
 //!
 //! [`monadic`] is the entry point ports call: it compares only when `SLEAN_RUST_CHECK` names the
-//! module, and logs mismatches like `port::object`.
+//! module, and logs mismatches like `port::object`; [`monadic_unless`] skips the logging for calls
+//! whose Lean result its caller says are not comparable.
 //!
 //! Serialization ([`serialize_value`]) is [`crate::crosscheck::serialize_diff`]'s, extended to
 //! the objects monadic results carry: closures (lazy messages, continuations) by function and
@@ -185,11 +186,32 @@ pub unsafe fn monadic(
     port: impl Fn() -> *mut lean_object,
     lean: impl FnOnce() -> *mut lean_object,
 ) -> *mut lean_object {
+    unsafe { monadic_unless(module, function, refs, owned, port, lean, |_| false) }
+}
+
+/// [`monadic`], except that a call is not compared when `skip` holds for Lean's result: one
+/// that shows the two runs need not agree, such as an interruption (another thread cancelled
+/// the computation, and each run stopped wherever the cancellation found it).
+///
+/// # Safety
+/// As for [`compare`]; `skip` gets Lean's result borrowed.
+pub unsafe fn monadic_unless(
+    module: &str,
+    function: &str,
+    refs: &[*mut lean_object],
+    owned: &[*mut lean_object],
+    port: impl Fn() -> *mut lean_object,
+    lean: impl FnOnce() -> *mut lean_object,
+    skip: impl FnOnce(*mut lean_object) -> bool,
+) -> *mut lean_object {
     if !port::checked(module) {
         return port();
     }
     let call = CALLS.fetch_add(1, Ordering::Relaxed);
     let c = unsafe { compare(refs, owned, port, lean) };
+    if skip(c.result) {
+        return c.result;
+    }
     for (what, a, b) in &c.details {
         port::log_mismatch(
             module,

@@ -99,7 +99,8 @@ macro_rules! sym_call {
 /// `CoreM` states in `compared` are compared as usual; the states in `restored` (goal, grind and
 /// sym states) are put back between the two runs and end as Lean's run left them, but are not
 /// compared, since their address-keyed maps (`ExprPtr`, crates/slean-grind/ADDRESS-KEYS.md) are
-/// laid out by the addresses of the objects each run allocates.
+/// laid out by the addresses of the objects each run allocates. A call whose Lean run ends
+/// interrupted is not compared ([`is_interrupted`]).
 ///
 /// # Safety
 /// As for `crosscheck_m::monadic`.
@@ -127,8 +128,15 @@ pub unsafe fn check(
             *lean_final.borrow_mut() = restored.iter().map(|&r| lean_st_ref_get(r)).collect();
             res
         };
-        let res =
-            slean_leanobj::crosscheck_m::monadic(module, function, compared, owned, port, lean);
+        let res = slean_leanobj::crosscheck_m::monadic_unless(
+            module,
+            function,
+            compared,
+            owned,
+            port,
+            lean,
+            |r| is_interrupted(r),
+        );
         for (&r, s) in restored.iter().zip(lean_final.into_inner()) {
             lean_dec(lean_st_ref_put(r, s));
         }
@@ -136,6 +144,35 @@ pub unsafe fn check(
             lean_dec(s);
         }
         res
+    }
+}
+
+unsafe extern "C" {
+    static l_Lean_interruptExceptionId: O;
+}
+
+/// Whether `r`, a monadic result (borrowed), is the error `Exception.internal interruptExceptionId`:
+/// `Core.checkInterrupted` saw the context's cancel token set by another thread, as `first_par`
+/// does to the jobs that lose, and the run stopped wherever the cancellation found it. Check
+/// mode then has no single result to compare: the port's run, which goes first, may have
+/// finished or stopped elsewhere (tests/elab/try_library_suggestions.lean under load).
+pub fn is_interrupted(r: O) -> bool {
+    is_internal_error(r, unsafe { l_Lean_interruptExceptionId })
+}
+
+/// Whether `r`, a monadic result (borrowed), is the error `Exception.internal id _`.
+fn is_internal_error(r: O, id: O) -> bool {
+    unsafe {
+        if lean_is_scalar(r) || lean_obj_tag(r) != 1 {
+            return false;
+        }
+        let e = lean_ctor_get(r, 0);
+        // `Exception.internal` is constructor 1, its `InternalExceptionId` a `Nat`.
+        if lean_is_scalar(e) || lean_obj_tag(e) != 1 || lean_ctor_num_objs(e) == 0 {
+            return false;
+        }
+        let i = lean_ctor_get(e, 0);
+        lean_is_scalar(i) && std::ptr::eq(i, id)
     }
 }
 
@@ -206,4 +243,47 @@ macro_rules! sym_entry {
             }
         }
     };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Defined by Lean's `Init`, which unit tests do not link; slean-rt's references to it are
+    /// never reached here.
+    #[unsafe(no_mangle)]
+    extern "C-unwind" fn lean_io_eprintln(_: O) -> O {
+        panic!("lean_io_eprintln is defined by Lean's Init, not linked into unit tests")
+    }
+
+    fn ctor(tag: u32, fields: &[O]) -> O {
+        unsafe {
+            let o = lean_alloc_ctor(tag, fields.len() as u32, 0);
+            for (i, &f) in fields.iter().enumerate() {
+                lean_ctor_set(o, i as u32, f);
+            }
+            o
+        }
+    }
+
+    /// spec 025 FR6: check mode recognizes an interrupted Lean run (`Exception.internal` with the
+    /// interrupt id in an `EStateM` error) and nothing else.
+    #[test]
+    fn interrupted_results_are_recognized() {
+        let id = lean_box(7);
+        let interrupted = ctor(1, &[ctor(1, &[id, lean_box(0)])]);
+        assert!(is_internal_error(interrupted, id));
+        assert!(!is_internal_error(interrupted, lean_box(8)));
+        // `Exception.error ref msg` (constructor 0), an `ok` result, a scalar.
+        let error = ctor(1, &[ctor(0, &[lean_box(0), lean_box(7)])]);
+        assert!(!is_internal_error(error, id));
+        let ok = ctor(0, &[ctor(1, &[id, lean_box(0)])]);
+        assert!(!is_internal_error(ok, id));
+        assert!(!is_internal_error(lean_box(1), id));
+        unsafe {
+            for o in [interrupted, error, ok] {
+                lean_dec(o);
+            }
+        }
+    }
 }
