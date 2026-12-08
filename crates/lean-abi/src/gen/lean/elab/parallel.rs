@@ -4,7 +4,7 @@
 /// `Std.Iterators.Types.Internal.TaskIterator`, represented by its field `tasks`.
 #[repr(transparent)]
 pub struct TaskIterator<T0>(
-    pub crate::List<crate::init::core::Task<T0>>,
+    pub crate::List<crate::Task<T0>>,
     core::marker::PhantomData<(T0,)>,
 );
 
@@ -17,7 +17,7 @@ impl<T0: crate::Handle> Clone for TaskIterator<T0> {
 unsafe impl<T0: crate::Handle> crate::Handle for TaskIterator<T0> {
     unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
         TaskIterator(
-            unsafe { <crate::List<crate::init::core::Task<T0>> as crate::Handle>::from_raw(p) },
+            unsafe { <crate::List<crate::Task<T0>> as crate::Handle>::from_raw(p) },
             core::marker::PhantomData,
         )
     }
@@ -31,10 +31,10 @@ unsafe impl<T0: crate::Handle> crate::Handle for TaskIterator<T0> {
 
 impl<T0: crate::Handle> TaskIterator<T0> {
     /// `_private.Lean.Elab.Parallel.0.Std.Iterators.Types.Internal.TaskIterator.mk`
-    pub fn mk(tasks: crate::List<crate::init::core::Task<T0>>) -> Self {
+    pub fn mk(tasks: crate::List<crate::Task<T0>>) -> Self {
         TaskIterator(tasks, core::marker::PhantomData)
     }
-    pub fn tasks(&self) -> &crate::List<crate::init::core::Task<T0>> {
+    pub fn tasks(&self) -> &crate::List<crate::Task<T0>> {
         &self.0
     }
 }

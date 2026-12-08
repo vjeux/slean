@@ -11,7 +11,7 @@ pub enum MaybeTaskView<'a, T0> {
     /// `Std.Async.MaybeTask.pure`
     Pure { a0: &'a T0 },
     /// `Std.Async.MaybeTask.ofTask`
-    OfTask { a0: &'a crate::init::core::Task<T0> },
+    OfTask { a0: &'a crate::Task<T0> },
     #[doc(hidden)]
     _Phantom(core::marker::PhantomData<&'a (T0,)>),
 }
@@ -24,7 +24,7 @@ impl<T0: crate::Handle> MaybeTask<T0> {
         MaybeTask(o, core::marker::PhantomData)
     }
     /// `Std.Async.MaybeTask.ofTask`
-    pub fn of_task(a0: crate::init::core::Task<T0>) -> Self {
+    pub fn of_task(a0: crate::Task<T0>) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0)], 0);
         MaybeTask(o, core::marker::PhantomData)
@@ -35,7 +35,7 @@ impl<T0: crate::Handle> MaybeTask<T0> {
                 a0: unsafe { self.0.field::<T0>(0) },
             },
             1 => MaybeTaskView::OfTask {
-                a0: unsafe { self.0.field::<crate::init::core::Task<T0>>(0) },
+                a0: unsafe { self.0.field::<crate::Task<T0>>(0) },
             },
             t => panic!("MaybeTask: invalid constructor tag {t}"),
         }

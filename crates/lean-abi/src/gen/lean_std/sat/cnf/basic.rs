@@ -48,7 +48,7 @@ crate::handle! {
 
 impl<T0: crate::Handle> Clause<T0> {
     /// `Std.Sat.CNF.Clause.mk`
-    pub fn mk(atoms: crate::Array<T0>, polarities: crate::init::prelude::ByteArray) -> Self {
+    pub fn mk(atoms: crate::Array<T0>, polarities: crate::ByteArray) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
@@ -70,11 +70,11 @@ impl<T0: crate::Handle> Clause<T0> {
             core::marker::PhantomData,
         )
     }
-    pub fn polarities(&self) -> &crate::init::prelude::ByteArray {
-        unsafe { self.0.field::<crate::init::prelude::ByteArray>(1) }
+    pub fn polarities(&self) -> &crate::ByteArray {
+        unsafe { self.0.field::<crate::ByteArray>(1) }
     }
     /// `{ self with polarities := v }`
-    pub fn with_polarities(self, v: crate::init::prelude::ByteArray) -> Self {
+    pub fn with_polarities(self, v: crate::ByteArray) -> Self {
         Clause(
             unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) },
             core::marker::PhantomData,

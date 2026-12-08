@@ -9,7 +9,7 @@ crate::handle! {
 impl Full {
     /// `_private.Std.Http.Data.Body.Full.0.Std.Http.Body.Full.mk`
     pub fn mk(
-        data: crate::init::prelude::ByteArray,
+        data: crate::ByteArray,
         state: crate::lean_std::sync::mutex::Mutex<
             crate::Boxed<crate::lean_std::http::data::body::full::State>,
         >,
@@ -22,11 +22,11 @@ impl Full {
         );
         Full(o)
     }
-    pub fn data(&self) -> &crate::init::prelude::ByteArray {
-        unsafe { self.0.field::<crate::init::prelude::ByteArray>(0) }
+    pub fn data(&self) -> &crate::ByteArray {
+        unsafe { self.0.field::<crate::ByteArray>(0) }
     }
     /// `{ self with data := v }`
-    pub fn with_data(self, v: crate::init::prelude::ByteArray) -> Self {
+    pub fn with_data(self, v: crate::ByteArray) -> Self {
         Full(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
     }
     pub fn state(

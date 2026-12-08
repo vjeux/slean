@@ -9,7 +9,7 @@ crate::handle! {
 impl Chunk {
     /// `Std.Http.Chunk.mk`
     pub fn mk(
-        data: crate::init::prelude::ByteArray,
+        data: crate::ByteArray,
         extensions: crate::Array<
             crate::Prod<
                 crate::lean_std::http::data::chunk::ExtensionName,
@@ -25,11 +25,11 @@ impl Chunk {
         );
         Chunk(o)
     }
-    pub fn data(&self) -> &crate::init::prelude::ByteArray {
-        unsafe { self.0.field::<crate::init::prelude::ByteArray>(0) }
+    pub fn data(&self) -> &crate::ByteArray {
+        unsafe { self.0.field::<crate::ByteArray>(0) }
     }
     /// `{ self with data := v }`
-    pub fn with_data(self, v: crate::init::prelude::ByteArray) -> Self {
+    pub fn with_data(self, v: crate::ByteArray) -> Self {
         Chunk(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
     }
     pub fn extensions(

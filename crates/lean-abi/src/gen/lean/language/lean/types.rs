@@ -227,7 +227,7 @@ impl CommandResultSnapshot {
         to_snapshot: crate::lean::language::basic::Snapshot,
         cmd_state: crate::lean::elab::command::State,
         code_quality_entry_tasks: crate::Array<
-            crate::init::core::Task<
+            crate::Task<
                 crate::Array<crate::lean::linter::persistent_lint_log::CodeQualityLogEntry>,
             >,
         >,
@@ -261,13 +261,11 @@ impl CommandResultSnapshot {
     pub fn code_quality_entry_tasks(
         &self,
     ) -> &crate::Array<
-        crate::init::core::Task<
-            crate::Array<crate::lean::linter::persistent_lint_log::CodeQualityLogEntry>,
-        >,
+        crate::Task<crate::Array<crate::lean::linter::persistent_lint_log::CodeQualityLogEntry>>,
     > {
         unsafe {
             self.0.field::<crate::Array<
-                crate::init::core::Task<
+                crate::Task<
                     crate::Array<crate::lean::linter::persistent_lint_log::CodeQualityLogEntry>,
                 >,
             >>(2)
@@ -277,7 +275,7 @@ impl CommandResultSnapshot {
     pub fn with_code_quality_entry_tasks(
         self,
         v: crate::Array<
-            crate::init::core::Task<
+            crate::Task<
                 crate::Array<crate::lean::linter::persistent_lint_log::CodeQualityLogEntry>,
             >,
         >,

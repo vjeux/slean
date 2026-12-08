@@ -9,9 +9,7 @@ crate::handle! {
 impl DateTime {
     /// `_private.Std.Time.DateTime.0.Std.Time.DateTime.mk`
     pub fn mk(
-        date: crate::init::core::Thunk<
-            crate::lean_std::time::date_time::plain_date_time::PlainDateTime,
-        >,
+        date: crate::Thunk<crate::lean_std::time::date_time::plain_date_time::PlainDateTime>,
         timestamp: crate::lean_std::time::date_time::timestamp::Timestamp,
         rules: crate::lean_std::time::zoned::zone_rules::ZoneRules,
         timezone: crate::lean_std::time::zoned::time_zone::TimeZone,
@@ -31,20 +29,15 @@ impl DateTime {
     }
     pub fn date(
         &self,
-    ) -> &crate::init::core::Thunk<crate::lean_std::time::date_time::plain_date_time::PlainDateTime>
-    {
+    ) -> &crate::Thunk<crate::lean_std::time::date_time::plain_date_time::PlainDateTime> {
         unsafe {
-            self.0.field::<crate::init::core::Thunk<
-                crate::lean_std::time::date_time::plain_date_time::PlainDateTime,
-            >>(0)
+            self.0.field::<crate::Thunk<crate::lean_std::time::date_time::plain_date_time::PlainDateTime>>(0)
         }
     }
     /// `{ self with date := v }`
     pub fn with_date(
         self,
-        v: crate::init::core::Thunk<
-            crate::lean_std::time::date_time::plain_date_time::PlainDateTime,
-        >,
+        v: crate::Thunk<crate::lean_std::time::date_time::plain_date_time::PlainDateTime>,
     ) -> Self {
         DateTime(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 4, 0) })
     }

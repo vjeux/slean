@@ -786,54 +786,6 @@ impl<T0: crate::Handle, T1: crate::Handle> Sum<T0, T1> {
     }
 }
 
-crate::handle! {
-    /// `Task`
-    pub struct Task<T0>;
-}
-
-impl<T0: crate::Handle> Task<T0> {
-    /// `Task.pure`
-    pub fn mk(get: T0) -> Self {
-        #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(get)], 0);
-        Task(o, core::marker::PhantomData)
-    }
-    pub fn get(&self) -> &T0 {
-        unsafe { self.0.field::<T0>(0) }
-    }
-    /// `{ self with get := v }`
-    pub fn with_get(self, v: T0) -> Self {
-        Task(
-            unsafe { self.0.with_field(0, crate::obj::into_obj(v), 1, 0) },
-            core::marker::PhantomData,
-        )
-    }
-}
-
-crate::handle! {
-    /// `Thunk`
-    pub struct Thunk<T0>;
-}
-
-impl<T0: crate::Handle> Thunk<T0> {
-    /// `Thunk.mk`
-    pub fn mk(r#fn: crate::Closure) -> Self {
-        #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(r#fn)], 0);
-        Thunk(o, core::marker::PhantomData)
-    }
-    pub fn r#fn(&self) -> &crate::Closure {
-        unsafe { self.0.field::<crate::Closure>(0) }
-    }
-    /// `{ self with fn := v }`
-    pub fn with_fn(self, v: crate::Closure) -> Self {
-        Thunk(
-            unsafe { self.0.with_field(0, crate::obj::into_obj(v), 1, 0) },
-            core::marker::PhantomData,
-        )
-    }
-}
-
 /// `Union`, represented by its field `union`.
 #[repr(transparent)]
 pub struct Union<T0>(pub crate::Closure, core::marker::PhantomData<(T0,)>);

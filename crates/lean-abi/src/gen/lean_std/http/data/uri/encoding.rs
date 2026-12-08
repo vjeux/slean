@@ -3,7 +3,7 @@
 
 /// `Std.Http.URI.EncodedQueryString`, represented by its field `toByteArray`.
 #[repr(transparent)]
-pub struct EncodedQueryString(pub crate::init::prelude::ByteArray);
+pub struct EncodedQueryString(pub crate::ByteArray);
 
 impl Clone for EncodedQueryString {
     fn clone(&self) -> Self {
@@ -13,9 +13,7 @@ impl Clone for EncodedQueryString {
 
 unsafe impl crate::Handle for EncodedQueryString {
     unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
-        EncodedQueryString(unsafe {
-            <crate::init::prelude::ByteArray as crate::Handle>::from_raw(p)
-        })
+        EncodedQueryString(unsafe { <crate::ByteArray as crate::Handle>::from_raw(p) })
     }
     fn into_raw(self) -> *mut crate::lean_object {
         crate::Handle::into_raw(self.0)
@@ -27,17 +25,17 @@ unsafe impl crate::Handle for EncodedQueryString {
 
 impl EncodedQueryString {
     /// `_private.Std.Http.Data.URI.Encoding.0.Std.Http.URI.EncodedQueryString.mk`
-    pub fn mk(to_byte_array: crate::init::prelude::ByteArray) -> Self {
+    pub fn mk(to_byte_array: crate::ByteArray) -> Self {
         EncodedQueryString(to_byte_array)
     }
-    pub fn to_byte_array(&self) -> &crate::init::prelude::ByteArray {
+    pub fn to_byte_array(&self) -> &crate::ByteArray {
         &self.0
     }
 }
 
 /// `Std.Http.URI.EncodedString`, represented by its field `toByteArray`.
 #[repr(transparent)]
-pub struct EncodedString(pub crate::init::prelude::ByteArray);
+pub struct EncodedString(pub crate::ByteArray);
 
 impl Clone for EncodedString {
     fn clone(&self) -> Self {
@@ -47,7 +45,7 @@ impl Clone for EncodedString {
 
 unsafe impl crate::Handle for EncodedString {
     unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
-        EncodedString(unsafe { <crate::init::prelude::ByteArray as crate::Handle>::from_raw(p) })
+        EncodedString(unsafe { <crate::ByteArray as crate::Handle>::from_raw(p) })
     }
     fn into_raw(self) -> *mut crate::lean_object {
         crate::Handle::into_raw(self.0)
@@ -59,10 +57,10 @@ unsafe impl crate::Handle for EncodedString {
 
 impl EncodedString {
     /// `_private.Std.Http.Data.URI.Encoding.0.Std.Http.URI.EncodedString.mk`
-    pub fn mk(to_byte_array: crate::init::prelude::ByteArray) -> Self {
+    pub fn mk(to_byte_array: crate::ByteArray) -> Self {
         EncodedString(to_byte_array)
     }
-    pub fn to_byte_array(&self) -> &crate::init::prelude::ByteArray {
+    pub fn to_byte_array(&self) -> &crate::ByteArray {
         &self.0
     }
 }

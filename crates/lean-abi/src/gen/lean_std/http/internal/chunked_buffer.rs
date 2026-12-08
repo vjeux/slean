@@ -8,7 +8,7 @@ crate::handle! {
 
 impl ChunkedBuffer {
     /// `Std.Http.Internal.ChunkedBuffer.mk`
-    pub fn mk(data: crate::Array<crate::init::prelude::ByteArray>, size: crate::Nat) -> Self {
+    pub fn mk(data: crate::Array<crate::ByteArray>, size: crate::Nat) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
@@ -17,14 +17,11 @@ impl ChunkedBuffer {
         );
         ChunkedBuffer(o)
     }
-    pub fn data(&self) -> &crate::Array<crate::init::prelude::ByteArray> {
-        unsafe {
-            self.0
-                .field::<crate::Array<crate::init::prelude::ByteArray>>(0)
-        }
+    pub fn data(&self) -> &crate::Array<crate::ByteArray> {
+        unsafe { self.0.field::<crate::Array<crate::ByteArray>>(0) }
     }
     /// `{ self with data := v }`
-    pub fn with_data(self, v: crate::Array<crate::init::prelude::ByteArray>) -> Self {
+    pub fn with_data(self, v: crate::Array<crate::ByteArray>) -> Self {
         ChunkedBuffer(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
     }
     pub fn size(&self) -> &crate::Nat {

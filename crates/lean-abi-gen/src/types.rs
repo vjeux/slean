@@ -745,6 +745,17 @@ impl TypeDb {
                     "List" => RustTy::List(Box::new(arg(0))),
                     "Option" => RustTy::Option(Box::new(arg(0))),
                     "Prod" => RustTy::Prod(Box::new(arg(0)), Box::new(arg(1))),
+                    // Runtime types with their own representation (lean-abi's containers).
+                    "ByteArray" | "FloatArray" => RustTy::View {
+                        path: name.clone(),
+                        args: Vec::new(),
+                        trivial: false,
+                    },
+                    "Thunk" | "Task" => RustTy::View {
+                        path: name.clone(),
+                        args: vec![arg(0)],
+                        trivial: false,
+                    },
                     _ => match self.alias_value(&name, args.len()) {
                         // A type abbreviation without parameters (`SyntaxNodeKind := Name`): its value.
                         Some(v) => self.rust_type(v, 0, 0),

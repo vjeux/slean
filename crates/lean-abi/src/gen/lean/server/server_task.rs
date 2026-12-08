@@ -3,10 +3,7 @@
 
 /// `Lean.Server.ServerTask`, represented by its field `task`.
 #[repr(transparent)]
-pub struct ServerTask<T0>(
-    pub crate::init::core::Task<T0>,
-    core::marker::PhantomData<(T0,)>,
-);
+pub struct ServerTask<T0>(pub crate::Task<T0>, core::marker::PhantomData<(T0,)>);
 
 impl<T0: crate::Handle> Clone for ServerTask<T0> {
     fn clone(&self) -> Self {
@@ -17,7 +14,7 @@ impl<T0: crate::Handle> Clone for ServerTask<T0> {
 unsafe impl<T0: crate::Handle> crate::Handle for ServerTask<T0> {
     unsafe fn from_raw(p: *mut crate::lean_object) -> Self {
         ServerTask(
-            unsafe { <crate::init::core::Task<T0> as crate::Handle>::from_raw(p) },
+            unsafe { <crate::Task<T0> as crate::Handle>::from_raw(p) },
             core::marker::PhantomData,
         )
     }
@@ -31,10 +28,10 @@ unsafe impl<T0: crate::Handle> crate::Handle for ServerTask<T0> {
 
 impl<T0: crate::Handle> ServerTask<T0> {
     /// `Lean.Server.ServerTask.mk`
-    pub fn mk(task: crate::init::core::Task<T0>) -> Self {
+    pub fn mk(task: crate::Task<T0>) -> Self {
         ServerTask(task, core::marker::PhantomData)
     }
-    pub fn task(&self) -> &crate::init::core::Task<T0> {
+    pub fn task(&self) -> &crate::Task<T0> {
         &self.0
     }
 }

@@ -8,11 +8,7 @@ crate::handle! {
 
 impl ByteSliceData {
     /// `_private.Std.Data.ByteSlice.0.Std.Slice.Internal.ByteSliceData.mk`
-    pub fn mk(
-        byte_array: crate::init::prelude::ByteArray,
-        start: crate::Nat,
-        stop: crate::Nat,
-    ) -> Self {
+    pub fn mk(byte_array: crate::ByteArray, start: crate::Nat, stop: crate::Nat) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
@@ -25,11 +21,11 @@ impl ByteSliceData {
         );
         ByteSliceData(o)
     }
-    pub fn byte_array(&self) -> &crate::init::prelude::ByteArray {
-        unsafe { self.0.field::<crate::init::prelude::ByteArray>(0) }
+    pub fn byte_array(&self) -> &crate::ByteArray {
+        unsafe { self.0.field::<crate::ByteArray>(0) }
     }
     /// `{ self with byteArray := v }`
-    pub fn with_byte_array(self, v: crate::init::prelude::ByteArray) -> Self {
+    pub fn with_byte_array(self, v: crate::ByteArray) -> Self {
         ByteSliceData(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 3, 0) })
     }
     pub fn start(&self) -> &crate::Nat {

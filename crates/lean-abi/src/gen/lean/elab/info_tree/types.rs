@@ -1265,7 +1265,7 @@ impl InfoState {
         >,
         lazy_assignment: crate::lean::data::persistent_hash_map::PersistentHashMap<
             crate::lean::expr::MVarId,
-            crate::init::core::Task<crate::lean::elab::info_tree::types::InfoTree>,
+            crate::Task<crate::lean::elab::info_tree::types::InfoTree>,
         >,
         trees: crate::lean::data::persistent_array::PersistentArray<
             crate::lean::elab::info_tree::types::InfoTree,
@@ -1319,13 +1319,13 @@ impl InfoState {
         &self,
     ) -> &crate::lean::data::persistent_hash_map::PersistentHashMap<
         crate::lean::expr::MVarId,
-        crate::init::core::Task<crate::lean::elab::info_tree::types::InfoTree>,
+        crate::Task<crate::lean::elab::info_tree::types::InfoTree>,
     > {
         unsafe {
             self.0
                 .field::<crate::lean::data::persistent_hash_map::PersistentHashMap<
                     crate::lean::expr::MVarId,
-                    crate::init::core::Task<crate::lean::elab::info_tree::types::InfoTree>,
+                    crate::Task<crate::lean::elab::info_tree::types::InfoTree>,
                 >>(1)
         }
     }
@@ -1334,7 +1334,7 @@ impl InfoState {
         self,
         v: crate::lean::data::persistent_hash_map::PersistentHashMap<
             crate::lean::expr::MVarId,
-            crate::init::core::Task<crate::lean::elab::info_tree::types::InfoTree>,
+            crate::Task<crate::lean::elab::info_tree::types::InfoTree>,
         >,
     ) -> Self {
         InfoState(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 3, 1) })

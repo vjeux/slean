@@ -286,7 +286,7 @@ impl<T0: crate::Handle> SnapshotTask<T0> {
         stx_q: crate::Option<crate::init::prelude::Syntax>,
         reporting_range: crate::lean::language::basic::ReportingRange,
         cancel_tk_q: crate::Option<crate::init::system::cancel_token::CancelToken>,
-        task: crate::init::core::Task<T0>,
+        task: crate::Task<T0>,
     ) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
@@ -343,11 +343,11 @@ impl<T0: crate::Handle> SnapshotTask<T0> {
             core::marker::PhantomData,
         )
     }
-    pub fn task(&self) -> &crate::init::core::Task<T0> {
-        unsafe { self.0.field::<crate::init::core::Task<T0>>(3) }
+    pub fn task(&self) -> &crate::Task<T0> {
+        unsafe { self.0.field::<crate::Task<T0>>(3) }
     }
     /// `{ self with task := v }`
-    pub fn with_task(self, v: crate::init::core::Task<T0>) -> Self {
+    pub fn with_task(self, v: crate::Task<T0>) -> Self {
         SnapshotTask(
             unsafe { self.0.with_field(3, crate::obj::into_obj(v), 4, 0) },
             core::marker::PhantomData,

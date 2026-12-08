@@ -19,7 +19,7 @@ pub enum TrieView<'a, T0> {
     /// `Lean.Data.Trie.node`
     Node {
         a0: &'a crate::Option<T0>,
-        a1: &'a crate::init::prelude::ByteArray,
+        a1: &'a crate::ByteArray,
         a2: &'a crate::Array<crate::lean::data::trie::Trie<T0>>,
     },
     #[doc(hidden)]
@@ -43,7 +43,7 @@ impl<T0: crate::Handle> Trie<T0> {
     /// `Lean.Data.Trie.node`
     pub fn node(
         a0: crate::Option<T0>,
-        a1: crate::init::prelude::ByteArray,
+        a1: crate::ByteArray,
         a2: crate::Array<crate::lean::data::trie::Trie<T0>>,
     ) -> Self {
         #[allow(unused_mut)]
@@ -70,7 +70,7 @@ impl<T0: crate::Handle> Trie<T0> {
             },
             2 => TrieView::Node {
                 a0: unsafe { self.0.field::<crate::Option<T0>>(0) },
-                a1: unsafe { self.0.field::<crate::init::prelude::ByteArray>(1) },
+                a1: unsafe { self.0.field::<crate::ByteArray>(1) },
                 a2: unsafe {
                     self.0
                         .field::<crate::Array<crate::lean::data::trie::Trie<T0>>>(2)

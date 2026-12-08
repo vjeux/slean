@@ -86,7 +86,7 @@ handle! {
 }
 
 handle! {
-    /// `Array α`.
+    /// `Array Î±`.
     pub struct Array<T>;
 }
 
@@ -158,7 +158,7 @@ impl<T: Handle> Array<T> {
 }
 
 handle! {
-    /// `List α`: `nil` is `box(0)`, `cons` tag 1.
+    /// `List Î±`: `nil` is `box(0)`, `cons` tag 1.
     pub struct List<T>;
 }
 
@@ -212,7 +212,7 @@ impl<'a, T: Handle> Iterator for ListIter<'a, T> {
 }
 
 handle! {
-    /// `Option α`: `none` is `box(0)`, `some` tag 1.
+    /// `Option Î±`: `none` is `box(0)`, `some` tag 1.
     pub struct Option<T>;
 }
 
@@ -237,7 +237,7 @@ impl<T: Handle> Option<T> {
 }
 
 handle! {
-    /// `α × β`.
+    /// `Î± Ã Î²`.
     pub struct Prod<A, B>;
 }
 
@@ -342,5 +342,68 @@ unsafe impl<T> Handle for Boxed<T> {
     }
     fn as_raw(&self) -> *mut lean_object {
         self.0.as_raw()
+    }
+}
+
+handle! {
+    /// `ByteArray`: a scalar array of bytes.
+    pub struct ByteArray;
+}
+
+impl ByteArray {
+    pub fn as_bytes(&self) -> &[u8] {
+        unsafe {
+            core::slice::from_raw_parts(
+                lean_sarray_cptr(self.as_raw()),
+                lean_sarray_size(self.as_raw()),
+            )
+        }
+    }
+}
+
+handle! {
+    /// `FloatArray`: a scalar array of `Float`s.
+    pub struct FloatArray;
+}
+
+impl FloatArray {
+    pub fn as_slice(&self) -> &[f64] {
+        unsafe {
+            core::slice::from_raw_parts(
+                lean_float_array_cptr(self.as_raw()),
+                lean_sarray_size(self.as_raw()),
+            )
+        }
+    }
+}
+
+handle! {
+    /// `Thunk Î±`.
+    pub struct Thunk<T>;
+}
+
+impl<T: Handle> Thunk<T> {
+    /// The value, forced (borrowed: the thunk caches it in its value slot for its whole life).
+    pub fn get(&self) -> &T {
+        unsafe {
+            lean_thunk_get(self.as_raw());
+            &*(core::ptr::addr_of!((*(self.as_raw() as *mut lean_thunk_object)).m_value)
+                as *const T)
+        }
+    }
+}
+
+handle! {
+    /// `Task α`.
+    pub struct Task<T>;
+}
+
+impl<T: Handle> Task<T> {
+    /// The value, waiting for it (borrowed: the task keeps it in its value slot).
+    pub fn get(&self) -> &T {
+        unsafe {
+            slean_rt::task::lean_task_get(self.as_raw());
+            &*(core::ptr::addr_of!((*lean_to_task(self.as_raw())).m_value) as *const T)
+        }
     }
 }

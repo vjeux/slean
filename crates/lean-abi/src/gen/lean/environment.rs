@@ -40,8 +40,8 @@ impl AsyncConstantInfo {
     pub fn mk(
         name: crate::init::prelude::Name,
         kind: crate::lean::environment::ConstantKind,
-        sig: crate::init::core::Task<crate::lean::declaration::ConstantVal>,
-        const_info: crate::init::core::Task<crate::lean::declaration::ConstantInfo>,
+        sig: crate::Task<crate::lean::declaration::ConstantVal>,
+        const_info: crate::Task<crate::lean::declaration::ConstantInfo>,
     ) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
@@ -70,30 +70,24 @@ impl AsyncConstantInfo {
     pub fn with_kind(self, v: crate::lean::environment::ConstantKind) -> Self {
         AsyncConstantInfo(unsafe { self.0.with_scalar::<u8>(24, v as u8, 3, 1) })
     }
-    pub fn sig(&self) -> &crate::init::core::Task<crate::lean::declaration::ConstantVal> {
+    pub fn sig(&self) -> &crate::Task<crate::lean::declaration::ConstantVal> {
         unsafe {
             self.0
-                .field::<crate::init::core::Task<crate::lean::declaration::ConstantVal>>(1)
+                .field::<crate::Task<crate::lean::declaration::ConstantVal>>(1)
         }
     }
     /// `{ self with sig := v }`
-    pub fn with_sig(
-        self,
-        v: crate::init::core::Task<crate::lean::declaration::ConstantVal>,
-    ) -> Self {
+    pub fn with_sig(self, v: crate::Task<crate::lean::declaration::ConstantVal>) -> Self {
         AsyncConstantInfo(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 3, 1) })
     }
-    pub fn const_info(&self) -> &crate::init::core::Task<crate::lean::declaration::ConstantInfo> {
+    pub fn const_info(&self) -> &crate::Task<crate::lean::declaration::ConstantInfo> {
         unsafe {
             self.0
-                .field::<crate::init::core::Task<crate::lean::declaration::ConstantInfo>>(2)
+                .field::<crate::Task<crate::lean::declaration::ConstantInfo>>(2)
         }
     }
     /// `{ self with constInfo := v }`
-    pub fn with_const_info(
-        self,
-        v: crate::init::core::Task<crate::lean::declaration::ConstantInfo>,
-    ) -> Self {
+    pub fn with_const_info(self, v: crate::Task<crate::lean::declaration::ConstantInfo>) -> Self {
         AsyncConstantInfo(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 3, 1) })
     }
 }
@@ -432,14 +426,14 @@ impl LeanEnvironment {
     pub fn mk(
         base: crate::lean::environment::VisibilityMap<crate::lean::environment::KernelEnvironment>,
         server_base_exts: crate::Array<crate::Obj>,
-        checked: crate::init::core::Task<crate::lean::environment::KernelEnvironment>,
+        checked: crate::Task<crate::lean::environment::KernelEnvironment>,
         async_consts_map: crate::lean::environment::VisibilityMap<
             crate::lean::environment::AsyncConsts,
         >,
         async_ctx_q: crate::Option<crate::lean::environment::AsyncContext>,
         import_realization_ctx_q: crate::Option<crate::lean::environment::RealizationContext>,
         local_realization_ctx_map: crate::Obj,
-        all_realizations: crate::init::core::Task<crate::Obj>,
+        all_realizations: crate::Task<crate::Obj>,
         is_exporting: bool,
         is_recording_deps: bool,
         synth_cache_raw_q: crate::Option<crate::init::core::NonScalar>,
@@ -495,17 +489,14 @@ impl LeanEnvironment {
     pub fn with_server_base_exts(self, v: crate::Array<crate::Obj>) -> Self {
         LeanEnvironment(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 13, 2) })
     }
-    pub fn checked(&self) -> &crate::init::core::Task<crate::lean::environment::KernelEnvironment> {
+    pub fn checked(&self) -> &crate::Task<crate::lean::environment::KernelEnvironment> {
         unsafe {
             self.0
-                .field::<crate::init::core::Task<crate::lean::environment::KernelEnvironment>>(2)
+                .field::<crate::Task<crate::lean::environment::KernelEnvironment>>(2)
         }
     }
     /// `{ self with checked := v }`
-    pub fn with_checked(
-        self,
-        v: crate::init::core::Task<crate::lean::environment::KernelEnvironment>,
-    ) -> Self {
+    pub fn with_checked(self, v: crate::Task<crate::lean::environment::KernelEnvironment>) -> Self {
         LeanEnvironment(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 13, 2) })
     }
     pub fn async_consts_map(
@@ -557,11 +548,11 @@ impl LeanEnvironment {
     pub fn with_local_realization_ctx_map(self, v: crate::Obj) -> Self {
         LeanEnvironment(unsafe { self.0.with_field(6, crate::obj::into_obj(v), 13, 2) })
     }
-    pub fn all_realizations(&self) -> &crate::init::core::Task<crate::Obj> {
-        unsafe { self.0.field::<crate::init::core::Task<crate::Obj>>(7) }
+    pub fn all_realizations(&self) -> &crate::Task<crate::Obj> {
+        unsafe { self.0.field::<crate::Task<crate::Obj>>(7) }
     }
     /// `{ self with allRealizations := v }`
-    pub fn with_all_realizations(self, v: crate::init::core::Task<crate::Obj>) -> Self {
+    pub fn with_all_realizations(self, v: crate::Task<crate::Obj>) -> Self {
         LeanEnvironment(unsafe { self.0.with_field(7, crate::obj::into_obj(v), 13, 2) })
     }
     pub fn is_exporting(&self) -> bool {
@@ -2254,8 +2245,8 @@ impl AsyncConst {
     /// `_private.Lean.Environment.0.Lean.AsyncConst.mk`
     pub fn mk(
         const_info: crate::lean::environment::AsyncConstantInfo,
-        exts_q: crate::Option<crate::init::core::Task<crate::Array<crate::Obj>>>,
-        aconsts_impl: crate::init::core::Task<crate::Obj>,
+        exts_q: crate::Option<crate::Task<crate::Array<crate::Obj>>>,
+        aconsts_impl: crate::Task<crate::Obj>,
         is_realized: bool,
     ) -> Self {
         #[allow(unused_mut)]
@@ -2281,24 +2272,21 @@ impl AsyncConst {
     pub fn with_const_info(self, v: crate::lean::environment::AsyncConstantInfo) -> Self {
         AsyncConst(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 3, 1) })
     }
-    pub fn exts_q(&self) -> &crate::Option<crate::init::core::Task<crate::Array<crate::Obj>>> {
+    pub fn exts_q(&self) -> &crate::Option<crate::Task<crate::Array<crate::Obj>>> {
         unsafe {
             self.0
-                .field::<crate::Option<crate::init::core::Task<crate::Array<crate::Obj>>>>(1)
+                .field::<crate::Option<crate::Task<crate::Array<crate::Obj>>>>(1)
         }
     }
     /// `{ self with exts? := v }`
-    pub fn with_exts_q(
-        self,
-        v: crate::Option<crate::init::core::Task<crate::Array<crate::Obj>>>,
-    ) -> Self {
+    pub fn with_exts_q(self, v: crate::Option<crate::Task<crate::Array<crate::Obj>>>) -> Self {
         AsyncConst(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 3, 1) })
     }
-    pub fn aconsts_impl(&self) -> &crate::init::core::Task<crate::Obj> {
-        unsafe { self.0.field::<crate::init::core::Task<crate::Obj>>(2) }
+    pub fn aconsts_impl(&self) -> &crate::Task<crate::Obj> {
+        unsafe { self.0.field::<crate::Task<crate::Obj>>(2) }
     }
     /// `{ self with aconstsImpl := v }`
-    pub fn with_aconsts_impl(self, v: crate::init::core::Task<crate::Obj>) -> Self {
+    pub fn with_aconsts_impl(self, v: crate::Task<crate::Obj>) -> Self {
         AsyncConst(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 3, 1) })
     }
     pub fn is_realized(&self) -> bool {

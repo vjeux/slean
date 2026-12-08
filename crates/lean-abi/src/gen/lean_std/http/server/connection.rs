@@ -517,7 +517,7 @@ crate::handle! {
 pub enum RecvView<'a, T0> {
     /// `_private.Std.Http.Server.Connection.0.Std.Http.Server.Connection.Recv.bytes`
     Bytes {
-        x: &'a crate::Option<crate::init::prelude::ByteArray>,
+        x: &'a crate::Option<crate::ByteArray>,
     },
     /// `_private.Std.Http.Server.Connection.0.Std.Http.Server.Connection.Recv.responseBody`
     ResponseBody {
@@ -544,7 +544,7 @@ pub enum RecvView<'a, T0> {
 
 impl<T0: crate::Handle> Recv<T0> {
     /// `_private.Std.Http.Server.Connection.0.Std.Http.Server.Connection.Recv.bytes`
-    pub fn bytes(x: crate::Option<crate::init::prelude::ByteArray>) -> Self {
+    pub fn bytes(x: crate::Option<crate::ByteArray>) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(x)], 0);
         Recv(o, core::marker::PhantomData)
@@ -588,10 +588,7 @@ impl<T0: crate::Handle> Recv<T0> {
     pub fn view(&self) -> RecvView<'_, T0> {
         match self.0.tag() {
             0 => RecvView::Bytes {
-                x: unsafe {
-                    self.0
-                        .field::<crate::Option<crate::init::prelude::ByteArray>>(0)
-                },
+                x: unsafe { self.0.field::<crate::Option<crate::ByteArray>>(0) },
             },
             1 => RecvView::ResponseBody {
                 x: unsafe {

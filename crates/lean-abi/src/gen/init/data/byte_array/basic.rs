@@ -8,7 +8,7 @@ crate::handle! {
 
 impl Iterator {
     /// `ByteArray.Iterator.mk`
-    pub fn mk(array: crate::init::prelude::ByteArray, idx: crate::Nat) -> Self {
+    pub fn mk(array: crate::ByteArray, idx: crate::Nat) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
@@ -17,11 +17,11 @@ impl Iterator {
         );
         Iterator(o)
     }
-    pub fn array(&self) -> &crate::init::prelude::ByteArray {
-        unsafe { self.0.field::<crate::init::prelude::ByteArray>(0) }
+    pub fn array(&self) -> &crate::ByteArray {
+        unsafe { self.0.field::<crate::ByteArray>(0) }
     }
     /// `{ self with array := v }`
-    pub fn with_array(self, v: crate::init::prelude::ByteArray) -> Self {
+    pub fn with_array(self, v: crate::ByteArray) -> Self {
         Iterator(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 2, 0) })
     }
     pub fn idx(&self) -> &crate::Nat {

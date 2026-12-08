@@ -51,7 +51,7 @@ impl State {
                 crate::Nat,
             >,
         >,
-        used: crate::init::prelude::ByteArray,
+        used: crate::ByteArray,
         mapped: crate::Array<crate::Nat>,
         last_use: crate::Array<crate::Int>,
     ) -> Self {
@@ -101,11 +101,11 @@ impl State {
     ) -> Self {
         State(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 4, 0) })
     }
-    pub fn used(&self) -> &crate::init::prelude::ByteArray {
-        unsafe { self.0.field::<crate::init::prelude::ByteArray>(1) }
+    pub fn used(&self) -> &crate::ByteArray {
+        unsafe { self.0.field::<crate::ByteArray>(1) }
     }
     /// `{ self with used := v }`
-    pub fn with_used(self, v: crate::init::prelude::ByteArray) -> Self {
+    pub fn with_used(self, v: crate::ByteArray) -> Self {
         State(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 4, 0) })
     }
     pub fn mapped(&self) -> &crate::Array<crate::Nat> {

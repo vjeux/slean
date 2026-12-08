@@ -173,7 +173,11 @@ impl TypeDb {
                 continue;
             };
             // `T._impl`, the computed-field implementation of `T`, is emitted as `T`.
-            if !select(&ind.module) || ind.ctors.is_empty() || name.ends_with("._impl") {
+            if !select(&ind.module)
+                || ind.ctors.is_empty()
+                || name.ends_with("._impl")
+                || BUILTIN_REPR.contains(&name.as_str())
+            {
                 continue;
             }
             if self.impure.get(&name).copied() == Some(crate::types::Impure::Erased) {
@@ -1044,3 +1048,17 @@ fn is_scalar_like(ty: &RustTy) -> bool {
         RustTy::Bool | RustTy::Scalar(_) | RustTy::Char | RustTy::Enum { .. }
     )
 }
+
+/// Types the runtime represents its own way (scalar arrays, strings, big numbers, thunks, tasks):
+/// their logical layouts are not their objects', and lean-abi's containers stand for them.
+const BUILTIN_REPR: [&str; 9] = [
+    "Nat",
+    "Int",
+    "String",
+    "Array",
+    "ByteArray",
+    "FloatArray",
+    "Float32Array",
+    "Thunk",
+    "Task",
+];

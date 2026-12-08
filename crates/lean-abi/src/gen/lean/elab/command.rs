@@ -332,9 +332,9 @@ impl State {
         snapshot_tasks: crate::Array<
             crate::lean::language::basic::SnapshotTask<crate::lean::language::basic::SnapshotTree>,
         >,
-        prev_linter_states: crate::Option<crate::init::core::Task<crate::Array<crate::Obj>>>,
+        prev_linter_states: crate::Option<crate::Task<crate::Array<crate::Obj>>>,
         code_quality_entry_tasks: crate::Array<
-            crate::init::core::Task<
+            crate::Task<
                 crate::Array<crate::lean::linter::persistent_lint_log::CodeQualityLogEntry>,
             >,
         >,
@@ -466,31 +466,27 @@ impl State {
     ) -> Self {
         State(unsafe { self.0.with_field(10, crate::obj::into_obj(v), 13, 0) })
     }
-    pub fn prev_linter_states(
-        &self,
-    ) -> &crate::Option<crate::init::core::Task<crate::Array<crate::Obj>>> {
+    pub fn prev_linter_states(&self) -> &crate::Option<crate::Task<crate::Array<crate::Obj>>> {
         unsafe {
             self.0
-                .field::<crate::Option<crate::init::core::Task<crate::Array<crate::Obj>>>>(11)
+                .field::<crate::Option<crate::Task<crate::Array<crate::Obj>>>>(11)
         }
     }
     /// `{ self with prevLinterStates := v }`
     pub fn with_prev_linter_states(
         self,
-        v: crate::Option<crate::init::core::Task<crate::Array<crate::Obj>>>,
+        v: crate::Option<crate::Task<crate::Array<crate::Obj>>>,
     ) -> Self {
         State(unsafe { self.0.with_field(11, crate::obj::into_obj(v), 13, 0) })
     }
     pub fn code_quality_entry_tasks(
         &self,
     ) -> &crate::Array<
-        crate::init::core::Task<
-            crate::Array<crate::lean::linter::persistent_lint_log::CodeQualityLogEntry>,
-        >,
+        crate::Task<crate::Array<crate::lean::linter::persistent_lint_log::CodeQualityLogEntry>>,
     > {
         unsafe {
             self.0.field::<crate::Array<
-                crate::init::core::Task<
+                crate::Task<
                     crate::Array<crate::lean::linter::persistent_lint_log::CodeQualityLogEntry>,
                 >,
             >>(12)
@@ -500,7 +496,7 @@ impl State {
     pub fn with_code_quality_entry_tasks(
         self,
         v: crate::Array<
-            crate::init::core::Task<
+            crate::Task<
                 crate::Array<crate::lean::linter::persistent_lint_log::CodeQualityLogEntry>,
             >,
         >,

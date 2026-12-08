@@ -221,30 +221,6 @@ impl<T0: crate::Handle> Applicative<T0> {
     }
 }
 
-crate::handle! {
-    /// `Array`
-    pub struct Array<T0>;
-}
-
-impl<T0: crate::Handle> Array<T0> {
-    /// `Array.mk`
-    pub fn mk(to_list: crate::List<T0>) -> Self {
-        #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(to_list)], 0);
-        Array(o, core::marker::PhantomData)
-    }
-    pub fn to_list(&self) -> &crate::List<T0> {
-        unsafe { self.0.field::<crate::List<T0>>(0) }
-    }
-    /// `{ self with toList := v }`
-    pub fn with_to_list(self, v: crate::List<T0>) -> Self {
-        Array(
-            unsafe { self.0.with_field(0, crate::obj::into_obj(v), 1, 0) },
-            core::marker::PhantomData,
-        )
-    }
-}
-
 /// `BEq`, represented by its field `beq`.
 #[repr(transparent)]
 pub struct BEq<T0>(pub crate::Closure, core::marker::PhantomData<(T0,)>);
@@ -373,27 +349,6 @@ impl crate::BoxScalar for Bool {
     }
     unsafe fn unbox_obj(p: *mut crate::lean_object) -> Bool {
         Bool::from_repr(slean_rt::lean::lean_unbox(p) as u8)
-    }
-}
-
-crate::handle! {
-    /// `ByteArray`
-    pub struct ByteArray;
-}
-
-impl ByteArray {
-    /// `ByteArray.mk`
-    pub fn mk(data: crate::Array<crate::Boxed<u8>>) -> Self {
-        #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(data)], 0);
-        ByteArray(o)
-    }
-    pub fn data(&self) -> &crate::Array<crate::Boxed<u8>> {
-        unsafe { self.0.field::<crate::Array<crate::Boxed<u8>>>(0) }
-    }
-    /// `{ self with data := v }`
-    pub fn with_data(self, v: crate::Array<crate::Boxed<u8>>) -> Self {
-        ByteArray(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 1, 0) })
     }
 }
 
@@ -3295,41 +3250,6 @@ impl<T0: crate::Handle> Mul<T0> {
     }
 }
 
-crate::handle! {
-    /// `Nat`
-    pub struct Nat;
-}
-
-/// The constructors of [`Nat`], fields borrowed.
-pub enum NatView<'a> {
-    /// `Nat.zero`
-    Zero,
-    /// `Nat.succ`
-    Succ { n: &'a crate::Nat },
-}
-
-impl Nat {
-    /// `Nat.zero`
-    pub fn zero() -> Self {
-        Nat(crate::Obj::boxed(0))
-    }
-    /// `Nat.succ`
-    pub fn succ(n: crate::Nat) -> Self {
-        #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(n)], 0);
-        Nat(o)
-    }
-    pub fn view(&self) -> NatView<'_> {
-        match self.0.tag() {
-            0 => NatView::Zero,
-            1 => NatView::Succ {
-                n: unsafe { self.0.field::<crate::Nat>(0) },
-            },
-            t => panic!("Nat: invalid constructor tag {t}"),
-        }
-    }
-}
-
 /// `NatPow`, represented by its field `pow`.
 #[repr(transparent)]
 pub struct NatPow<T0>(pub crate::Closure, core::marker::PhantomData<(T0,)>);
@@ -4018,27 +3938,6 @@ impl<T0: crate::Handle> ShiftRight<T0> {
     }
     pub fn shift_right(&self) -> &crate::Closure {
         &self.0
-    }
-}
-
-crate::handle! {
-    /// `String`
-    pub struct String;
-}
-
-impl String {
-    /// `String.ofByteArray`
-    pub fn mk(to_byte_array: crate::init::prelude::ByteArray) -> Self {
-        #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(to_byte_array)], 0);
-        String(o)
-    }
-    pub fn to_byte_array(&self) -> &crate::init::prelude::ByteArray {
-        unsafe { self.0.field::<crate::init::prelude::ByteArray>(0) }
-    }
-    /// `{ self with toByteArray := v }`
-    pub fn with_to_byte_array(self, v: crate::init::prelude::ByteArray) -> Self {
-        String(unsafe { self.0.with_field(0, crate::obj::into_obj(v), 1, 0) })
     }
 }
 

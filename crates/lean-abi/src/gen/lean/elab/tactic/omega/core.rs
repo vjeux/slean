@@ -314,7 +314,7 @@ impl Problem {
         >,
         possible: bool,
         prove_false_q: crate::Option<crate::Obj>,
-        explanation_q: crate::init::core::Thunk<crate::Str>,
+        explanation_q: crate::Thunk<crate::Str>,
     ) -> Self {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
@@ -431,11 +431,11 @@ impl Problem {
     pub fn with_prove_false_q(self, v: crate::Option<crate::Obj>) -> Self {
         Problem(unsafe { self.0.with_field(5, crate::obj::into_obj(v), 7, 1) })
     }
-    pub fn explanation_q(&self) -> &crate::init::core::Thunk<crate::Str> {
-        unsafe { self.0.field::<crate::init::core::Thunk<crate::Str>>(6) }
+    pub fn explanation_q(&self) -> &crate::Thunk<crate::Str> {
+        unsafe { self.0.field::<crate::Thunk<crate::Str>>(6) }
     }
     /// `{ self with explanation? := v }`
-    pub fn with_explanation_q(self, v: crate::init::core::Thunk<crate::Str>) -> Self {
+    pub fn with_explanation_q(self, v: crate::Thunk<crate::Str>) -> Self {
         Problem(unsafe { self.0.with_field(6, crate::obj::into_obj(v), 7, 1) })
     }
 }
