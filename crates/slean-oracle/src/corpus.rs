@@ -1712,6 +1712,7 @@ fn check_oleans(ctx: &Ctx, item: &Item, t: &OleansTask) -> Result<ItemResult, St
         max_rss_kb: 0,
         major_faults: 0,
         instructions: None,
+        cycles: None,
     };
     let run = match built {
         Err(e) => match decline_marker(&e) {

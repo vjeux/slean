@@ -27,7 +27,8 @@ pub const USAGE: &str =
                 [--no-perf | --instructions] [--timeout S] [--lean-arg ARG]... [--env K=V]...
                 FILE|MODULE...
       Elaborate each file with `lean -Dprofiler=true` (under `perf record -g` unless
-      --no-perf; --instructions counts retired instructions with `perf stat` instead), writing
+      --no-perf; --instructions counts retired instructions and cycles with `perf stat`
+      instead), writing
       DIR/<name>.out (Lean's output), DIR/<name>.perf.data and
       DIR/<name>.usage.json. A MODULE (no .lean suffix) is resolved against --root.
       --files-from takes one file or module per line, or a library root such as Mathlib.lean
@@ -35,7 +36,7 @@ pub const USAGE: &str =
       picks N of them uniformly (deterministic per --seed).
       --lean-path sets LEAN_PATH (e.g. `lake env printenv LEAN_PATH` in a Mathlib checkout);
       --env sets other variables (SLEAN_CROSSCHECK=1, SLEAN_META=off, ...).
-  elab-prof compare A B [--metric instructions|user|wall] [--top N]
+  elab-prof compare A B [--metric instructions|cycles|user|wall] [--top N]
       For the files of run directories A and B: the ratio B/A of the metric (total, geometric
       mean, extremes), and whether Lean's messages (the output without profiler lines) are
       identical.
@@ -245,6 +246,7 @@ fn run_files(args: impl Iterator<Item = String>) -> Result<(), String> {
                     "sys_s": o.usage.sys_s,
                     "max_rss_kb": o.usage.max_rss_kb,
                     "instructions": o.usage.instructions,
+                    "cycles": o.usage.cycles,
                 });
                 let _ = std::fs::write(
                     out.join(format!("{name}.usage.json")),
@@ -1251,9 +1253,14 @@ fn compare(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         let key = match metric.as_str() {
             "instructions" => "instructions",
+            "cycles" => "cycles",
             "user" => "user_s",
             "wall" => "wall_s",
-            m => return Err(format!("--metric {m}: expected instructions, user or wall")),
+            m => {
+                return Err(format!(
+                    "--metric {m}: expected instructions, cycles, user or wall"
+                ));
+            }
         };
         let (Some(va), Some(vb)) = (ja[key].as_f64(), jb[key].as_f64()) else {
             return Err(format!("{name}: no {key} (run with --instructions?)"));

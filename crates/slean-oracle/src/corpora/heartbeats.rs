@@ -539,6 +539,7 @@ mod tests {
                 max_rss_kb: 0,
                 major_faults: 0,
                 instructions: None,
+                cycles: None,
             },
             declined: None,
         }

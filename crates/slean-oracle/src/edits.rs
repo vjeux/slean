@@ -743,6 +743,7 @@ fn run_sequence(
         max_rss_kb: 0,
         major_faults: 0,
         instructions: None,
+        cycles: None,
     };
     let mut build = |name: &str, one_thread: bool| -> Result<(Exit, String), String> {
         let log = logs.join(format!("{name}.log"));

@@ -77,6 +77,9 @@ pub struct Usage {
     pub major_faults: u64,
     /// Retired user-space instructions, when measured with `perf stat`.
     pub instructions: Option<u64>,
+    /// User-space cycles, measured with the instructions.
+    #[serde(default)]
+    pub cycles: Option<u64>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -95,7 +98,7 @@ pub struct Spec {
     pub timeout: Duration,
     /// Soft limit of the stack size in bytes (`ulimit -S -s`), if any.
     pub stack_limit: Option<u64>,
-    /// Count instructions with `perf stat -e instructions:u`.
+    /// Count instructions and cycles with `perf stat -e instructions:u,cycles:u`.
     pub perf: bool,
     /// Run with this file as `/etc/hosts`: in a new user namespace (with the same user id) and
     /// mount namespace, where it is bind-mounted over `/etc/hosts`.
@@ -181,7 +184,7 @@ fn run_with(spec: &Spec, out: File, err: File, perf_file: &Path) -> Result<Outco
         c.arg("stat")
             .arg("-x,")
             .arg("-e")
-            .arg("instructions:u")
+            .arg("instructions:u,cycles:u")
             .arg("-o")
             .arg(perf_file)
             .arg("--")
@@ -334,12 +337,15 @@ fn run_with(spec: &Spec, out: File, err: File, perf_file: &Path) -> Result<Outco
     } else {
         Exit::Code(-1)
     };
-    let instructions = if spec.perf {
+    let (instructions, cycles) = if spec.perf {
         let text = std::fs::read_to_string(perf_file).unwrap_or_default();
         let _ = std::fs::remove_file(perf_file);
-        parse_perf_instructions(&text)
+        (
+            parse_perf_count(&text, "instructions"),
+            parse_perf_count(&text, "cycles"),
+        )
     } else {
-        None
+        (None, None)
     };
     if spec.perf && instructions.is_none() && exit != Exit::Timeout {
         return Err(format!(
@@ -356,15 +362,21 @@ fn run_with(spec: &Spec, out: File, err: File, perf_file: &Path) -> Result<Outco
             max_rss_kb: ru.ru_maxrss as u64,
             major_faults: ru.ru_majflt as u64,
             instructions,
+            cycles,
         },
     })
 }
 
 /// The `instructions:u` count from `perf stat -x,` output.
 pub fn parse_perf_instructions(text: &str) -> Option<u64> {
+    parse_perf_count(text, "instructions")
+}
+
+/// The count of the event `event` (`instructions`, `cycles`) from `perf stat -x,` output.
+pub fn parse_perf_count(text: &str, event: &str) -> Option<u64> {
     text.lines().filter(|l| !l.starts_with('#')).find_map(|l| {
         let fields: Vec<&str> = l.split(',').collect();
-        if fields.len() >= 3 && fields[2].starts_with("instructions") {
+        if fields.len() >= 3 && fields[2].split(':').next() == Some(event) {
             fields[0].parse::<u64>().ok()
         } else {
             None
@@ -409,6 +421,10 @@ mod tests {
             parse_perf_instructions("<not counted>,,instructions:u,0,0.00,,\n"),
             None
         );
+        let both = "202302,,instructions:u,679540,100.00,,\n99001,,cycles:u,679540,100.00,,\n";
+        assert_eq!(parse_perf_count(both, "instructions"), Some(202302));
+        assert_eq!(parse_perf_count(both, "cycles"), Some(99001));
+        assert_eq!(parse_perf_count(text, "cycles"), None);
     }
 
     #[test]
