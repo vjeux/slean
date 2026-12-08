@@ -10,8 +10,10 @@
 //! 2. run the port; serialize its result, and each final state as its differences from the
 //!    snapshot, and note the heartbeats it added; release its result;
 //! 3. put the snapshot back in the refs and run Lean's original; serialize the same way;
-//! 4. compare results, states and heartbeat deltas. Lean's result, states and heartbeats are
-//!    kept, so checking never changes the output.
+//! 4. compare results and states structurally (by value, whatever their sharing; with
+//!    `SLEAN_RUST_CHECK_SHARING` their serializations too) and, with `SLEAN_CHECK_HEARTBEATS`,
+//!    heartbeat deltas. Lean's result, states and heartbeats are kept, so checking never
+//!    changes the output.
 //!
 //! The snapshot holds a reference to each state during both runs, so both see the same sharing
 //! (an update in place in a normal run becomes a copy in both). Side effects outside the refs
@@ -124,26 +126,26 @@ pub unsafe fn compare(
         }
         let mut details = Vec::new();
         if std::env::var_os("SLEAN_RUST_CHECK_VERBOSE").is_some() {
-            if words_lean != words_port {
+            if !crate::crosscheck::same_result(&words_lean, &words_port) {
                 let (a, b) = first_difference(&words_lean, &words_port);
                 details.push(("result".to_string(), a, b));
             }
             for (index, (a, b)) in states_lean.iter().zip(&states_port).enumerate() {
-                if a != b {
+                if !crate::crosscheck::same_result(a, b) {
                     let (a, b) = first_difference(a, b);
                     details.push((format!("state {index}"), a, b));
                 }
             }
         }
         let mut mismatches = Vec::new();
-        if words_lean != words_port {
+        if !crate::crosscheck::same_result(&words_lean, &words_port) {
             mismatches.push(Mismatch::Result {
                 lean: words_lean.len(),
                 port: words_port.len(),
             });
         }
         for (index, (a, b)) in states_lean.iter().zip(&states_port).enumerate() {
-            if a != b {
+            if !crate::crosscheck::same_result(a, b) {
                 mismatches.push(Mismatch::State {
                     index,
                     lean: a.len(),
@@ -226,7 +228,11 @@ unsafe fn serialize_states(
             .zip(snapshot)
             .map(|(&r, &old)| {
                 let new = lean_st_ref_get(r);
-                let mut out = Vec::new();
+                let mut out = vec![crate::crosscheck::structural(
+                    new,
+                    old,
+                    &mut FxHashMap::default(),
+                )];
                 let mut ids = FxHashMap::default();
                 serialize_value_diff(new, old, &mut out, &mut ids);
                 lean_dec(new);
@@ -241,7 +247,11 @@ unsafe fn serialize_states(
 /// # Safety
 /// `o` is a valid Lean object or boxed scalar.
 pub unsafe fn serialize_value(o: *mut lean_object) -> Vec<u64> {
-    let mut out = Vec::new();
+    // Word 0: the structural digest, which is all that is compared unless sharing is
+    // (`crate::crosscheck::same_result`).
+    let mut out = vec![unsafe {
+        crate::crosscheck::structural(o, std::ptr::null_mut(), &mut FxHashMap::default())
+    }];
     let mut ids = FxHashMap::default();
     unsafe { serialize_value_diff(o, std::ptr::null_mut(), &mut out, &mut ids) };
     out
