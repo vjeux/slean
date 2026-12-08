@@ -4,3 +4,10 @@
 Lean.CoreM
 Lean.Meta.Basic
 Lean.Meta.InferType
+Lean.Expr
+Lean.LocalContext
+Lean.MetavarContext
+Lean.Meta.LetToHave
+Lean.Meta.Tactic.Util
+Lean.Meta.Tactic.Replace
+Lean.Meta.Tactic.Revert

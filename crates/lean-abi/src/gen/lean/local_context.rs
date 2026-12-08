@@ -257,3 +257,1994 @@ impl<T0: crate::Handle> MonadLCtx<T0> {
         &self.0
     }
 }
+
+// The module's compiled definitions, typed (lean-abi-gen's calls).
+/// `Lean.instHashableLocalDeclKind.hash` (compiled: `l_Lean_instHashableLocalDeclKind_hash`)
+pub fn hash(x0: crate::lean::local_context::LocalDeclKind) -> u64 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instHashableLocalDeclKind_hash"]
+        fn f(x0: u8) -> u64;
+    }
+    let r = unsafe { f(x0 as u8) };
+    r
+}
+
+/// `Lean.instReprLocalDeclKind` (compiled: `l_Lean_instReprLocalDeclKind`)
+pub fn inst_repr_local_decl_kind()
+-> crate::init::data::repr::Repr<crate::Boxed<crate::lean::local_context::LocalDeclKind>> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instReprLocalDeclKind"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::data::repr::Repr<crate::Boxed<crate::lean::local_context::LocalDeclKind>> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.LocalContext.foldrM` (compiled: `l_Lean_LocalContext_foldrM`)
+pub fn foldr_m<T0: crate::Handle, T1: crate::Handle>(
+    inst2: crate::init::prelude::Monad<T0>,
+    lctx3: crate::lean::local_context::LocalContext,
+    f4: crate::Closure,
+    init5: T1,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_foldrM"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(lctx3),
+            crate::Handle::into_raw(f4),
+            crate::Handle::into_raw(init5),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.mkLetDeclEx` (compiled: `lean_mk_let_decl`)
+pub fn mk_let_decl_ex(
+    index0: crate::Nat,
+    fvar_id1: crate::lean::expr::FVarId,
+    user_name2: crate::init::prelude::Name,
+    r_type3: crate::lean::expr::Expr,
+    val4: crate::lean::expr::Expr,
+) -> crate::lean::local_context::LocalDecl {
+    unsafe extern "C" {
+        #[link_name = "lean_mk_let_decl"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(index0),
+            crate::Handle::into_raw(fvar_id1),
+            crate::Handle::into_raw(user_name2),
+            crate::Handle::into_raw(r_type3),
+            crate::Handle::into_raw(val4),
+        )
+    };
+    unsafe { <crate::lean::local_context::LocalDecl as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.lastDecl` (compiled: `l_Lean_LocalContext_lastDecl`)
+pub fn last_decl(
+    lctx0: &crate::lean::local_context::LocalContext,
+) -> crate::Option<crate::lean::local_context::LocalDecl> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_lastDecl"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(lctx0)) };
+    unsafe { <crate::Option<crate::lean::local_context::LocalDecl> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.findFromUserName?` (compiled: `l_Lean_LocalContext_findFromUserName_x3f`)
+pub fn find_from_user_name_q(
+    lctx0: &crate::lean::local_context::LocalContext,
+    user_name1: &crate::init::prelude::Name,
+) -> crate::Option<crate::lean::local_context::LocalDecl> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_findFromUserName_x3f"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(lctx0),
+            crate::Handle::as_raw(user_name1),
+        )
+    };
+    unsafe { <crate::Option<crate::lean::local_context::LocalDecl> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalDecl.ldecl.elim` (compiled: `l_Lean_LocalDecl_ldecl_elim`)
+pub fn ldecl_elim<T0: crate::Handle>(
+    t1: crate::lean::local_context::LocalDecl,
+    ldecl3: crate::Closure,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalDecl_ldecl_elim"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(t1),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(ldecl3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalDecl.binderInfoEx` (compiled: `lean_local_decl_binder_info`)
+pub fn binder_info_ex(a0: crate::lean::local_context::LocalDecl) -> crate::lean::expr::BinderInfo {
+    unsafe extern "C" {
+        #[link_name = "lean_local_decl_binder_info"]
+        fn f(x0: *mut crate::lean_object) -> u8;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(a0)) };
+    crate::lean::expr::BinderInfo::from_repr(r)
+}
+
+/// `Lean.LocalDecl.setIndex` (compiled: `l_Lean_LocalDecl_setIndex`)
+pub fn set_index(
+    a0: crate::lean::local_context::LocalDecl,
+    a1: crate::Nat,
+) -> crate::lean::local_context::LocalDecl {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalDecl_setIndex"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(a0), crate::Handle::into_raw(a1)) };
+    unsafe { <crate::lean::local_context::LocalDecl as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.findDeclRevM?` (compiled: `l_Lean_LocalContext_findDeclRevM_x3f`)
+pub fn find_decl_rev_m_q<T0: crate::Handle>(
+    inst2: crate::init::prelude::Monad<T0>,
+    lctx3: crate::lean::local_context::LocalContext,
+    f4: crate::Closure,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_findDeclRevM_x3f"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(lctx3),
+            crate::Handle::into_raw(f4),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.forM` (compiled: `l_Lean_LocalContext_forM`)
+pub fn for_m<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    lctx2: crate::lean::local_context::LocalContext,
+    f3: crate::Closure,
+    start4: &crate::Nat,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_forM"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(lctx2),
+            crate::Handle::into_raw(f3),
+            crate::Handle::as_raw(start4),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.getRoundtrippingUserName?` (compiled: `l_Lean_LocalContext_getRoundtrippingUserName_x3f`)
+pub fn get_roundtripping_user_name_q(
+    lctx0: crate::lean::local_context::LocalContext,
+    fvar_id1: crate::lean::expr::FVarId,
+) -> crate::Option<crate::init::prelude::Name> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_getRoundtrippingUserName_x3f"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(lctx0),
+            crate::Handle::into_raw(fvar_id1),
+        )
+    };
+    unsafe { <crate::Option<crate::init::prelude::Name> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalDecl.replaceFVarId` (compiled: `l_Lean_LocalDecl_replaceFVarId`)
+pub fn local_decl_replace_f_var_id(
+    fvar_id0: crate::lean::expr::FVarId,
+    e1: &crate::lean::expr::Expr,
+    d2: crate::lean::local_context::LocalDecl,
+) -> crate::lean::local_context::LocalDecl {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalDecl_replaceFVarId"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(fvar_id0),
+            crate::Handle::as_raw(e1),
+            crate::Handle::into_raw(d2),
+        )
+    };
+    unsafe { <crate::lean::local_context::LocalDecl as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalDeclKind.ofNat` (compiled: `l_Lean_LocalDeclKind_ofNat`)
+pub fn of_nat(x0: &crate::Nat) -> crate::lean::local_context::LocalDeclKind {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalDeclKind_ofNat"]
+        fn f(x0: *mut crate::lean_object) -> u8;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(x0)) };
+    crate::lean::local_context::LocalDeclKind::from_repr(r)
+}
+
+/// `Lean.LocalContext.findFromUserNames` (compiled: `l_Lean_LocalContext_findFromUserNames`)
+pub fn find_from_user_names<T0: crate::Handle>(
+    lctx1: crate::lean::local_context::LocalContext,
+    user_names2: crate::lean_std::data::hash_map::basic::HashMap<crate::init::prelude::Name, T0>,
+    start3: &crate::Nat,
+) -> crate::Array<crate::lean::local_context::LocalDecl> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_findFromUserNames"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(lctx1),
+            crate::Handle::into_raw(user_names2),
+            crate::Handle::as_raw(start3),
+        )
+    };
+    unsafe { <crate::Array<crate::lean::local_context::LocalDecl> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalDecl.isNondep` (compiled: `l_Lean_LocalDecl_isNondep`)
+pub fn is_nondep(a0: &crate::lean::local_context::LocalDecl) -> bool {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalDecl_isNondep"]
+        fn f(x0: *mut crate::lean_object) -> u8;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(a0)) };
+    r != 0
+}
+
+/// `Lean.LocalDecl.setNondep` (compiled: `l_Lean_LocalDecl_setNondep`)
+pub fn set_nondep(
+    a0: crate::lean::local_context::LocalDecl,
+    a1: bool,
+) -> crate::lean::local_context::LocalDecl {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalDecl_setNondep"]
+        fn f(x0: *mut crate::lean_object, x1: u8) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(a0), a1 as u8) };
+    unsafe { <crate::lean::local_context::LocalDecl as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.foldlM` (compiled: `l_Lean_LocalContext_foldlM`)
+pub fn foldl_m<T0: crate::Handle, T1: crate::Handle>(
+    inst2: crate::init::prelude::Monad<T0>,
+    lctx3: crate::lean::local_context::LocalContext,
+    f4: crate::Closure,
+    init5: T1,
+    start6: &crate::Nat,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_foldlM"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(lctx3),
+            crate::Handle::into_raw(f4),
+            crate::Handle::into_raw(init5),
+            crate::Handle::as_raw(start6),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalDecl.hasValue` (compiled: `l_Lean_LocalDecl_hasValue`)
+pub fn has_value(a0: &crate::lean::local_context::LocalDecl, allow_nondep1: bool) -> bool {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalDecl_hasValue"]
+        fn f(x0: *mut crate::lean_object, x1: u8) -> u8;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(a0), allow_nondep1 as u8) };
+    r != 0
+}
+
+/// `Lean.LocalDeclKind.default.elim` (compiled: `l_Lean_LocalDeclKind_default_elim`)
+pub fn default_elim<T0: crate::Handle>(
+    t1: crate::lean::local_context::LocalDeclKind,
+    default3: &T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalDeclKind_default_elim"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: u8,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            t1 as u8,
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::as_raw(default3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalDecl.setType` (compiled: `l_Lean_LocalDecl_setType`)
+pub fn local_decl_set_type(
+    a0: crate::lean::local_context::LocalDecl,
+    a1: crate::lean::expr::Expr,
+) -> crate::lean::local_context::LocalDecl {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalDecl_setType"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(a0), crate::Handle::into_raw(a1)) };
+    unsafe { <crate::lean::local_context::LocalDecl as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalDecl.ctorElim` (compiled: `l_Lean_LocalDecl_ctorElim`)
+pub fn local_decl_ctor_elim<T0: crate::Handle>(
+    ctor_idx1: &crate::Nat,
+    t2: crate::lean::local_context::LocalDecl,
+    k4: crate::Obj,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalDecl_ctorElim"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::as_raw(ctor_idx1),
+            crate::Handle::into_raw(t2),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(k4),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.empty` (compiled: `l_Lean_LocalContext_empty`)
+pub fn empty() -> crate::lean::local_context::LocalContext {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_empty"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::lean::local_context::LocalContext as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.instInhabitedLocalContext` (compiled: `l_Lean_instInhabitedLocalContext`)
+pub fn inst_inhabited_local_context()
+-> crate::init::prelude::Inhabited<crate::lean::local_context::LocalContext> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instInhabitedLocalContext"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::prelude::Inhabited<crate::lean::local_context::LocalContext> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.LocalDecl.setValue` (compiled: `l_Lean_LocalDecl_setValue`)
+pub fn set_value(
+    a0: crate::lean::local_context::LocalDecl,
+    a1: crate::lean::expr::Expr,
+) -> crate::lean::local_context::LocalDecl {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalDecl_setValue"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(a0), crate::Handle::into_raw(a1)) };
+    unsafe { <crate::lean::local_context::LocalDecl as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.usesUserName` (compiled: `l_Lean_LocalContext_usesUserName`)
+pub fn uses_user_name(
+    lctx0: &crate::lean::local_context::LocalContext,
+    user_name1: &crate::init::prelude::Name,
+) -> bool {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_usesUserName"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> u8;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(lctx0),
+            crate::Handle::as_raw(user_name1),
+        )
+    };
+    r != 0
+}
+
+/// `Lean.LocalContext.anyM` (compiled: `l_Lean_LocalContext_anyM`)
+pub fn any_m<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    lctx2: crate::lean::local_context::LocalContext,
+    p3: crate::Closure,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_anyM"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(lctx2),
+            crate::Handle::into_raw(p3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.addDecl` (compiled: `l_Lean_LocalContext_addDecl`)
+pub fn add_decl(
+    lctx0: crate::lean::local_context::LocalContext,
+    new_decl1: crate::lean::local_context::LocalDecl,
+) -> crate::lean::local_context::LocalContext {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_addDecl"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(lctx0),
+            crate::Handle::into_raw(new_decl1),
+        )
+    };
+    unsafe { <crate::lean::local_context::LocalContext as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.instInhabitedLocalDecl.default` (compiled: `l_Lean_instInhabitedLocalDecl_default`)
+pub fn inst_inhabited_local_decl_default() -> crate::lean::local_context::LocalDecl {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instInhabitedLocalDecl_default"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::lean::local_context::LocalDecl as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalDecl.index` (compiled: `l_Lean_LocalDecl_index`)
+pub fn index(a0: &crate::lean::local_context::LocalDecl) -> crate::Nat {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalDecl_index"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(a0)) };
+    unsafe { <crate::Nat as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.getFVar!` (compiled: `l_Lean_LocalContext_getFVar_x21`)
+pub fn get_f_var_bang(
+    lctx0: crate::lean::local_context::LocalContext,
+    e1: &crate::lean::expr::Expr,
+) -> crate::lean::local_context::LocalDecl {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_getFVar_x21"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(lctx0), crate::Handle::as_raw(e1)) };
+    unsafe { <crate::lean::local_context::LocalDecl as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.mkForall` (compiled: `l_Lean_LocalContext_mkForall`)
+pub fn mk_forall(
+    lctx0: crate::lean::local_context::LocalContext,
+    xs1: &crate::Array<crate::lean::expr::Expr>,
+    b2: &crate::lean::expr::Expr,
+    used_let_only3: bool,
+    generalize_nondep_let4: bool,
+) -> crate::lean::expr::Expr {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_mkForall"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: u8,
+            x4: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(lctx0),
+            crate::Handle::as_raw(xs1),
+            crate::Handle::as_raw(b2),
+            used_let_only3 as u8,
+            generalize_nondep_let4 as u8,
+        )
+    };
+    unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalDecl.setBinderInfo` (compiled: `l_Lean_LocalDecl_setBinderInfo`)
+pub fn local_decl_set_binder_info(
+    a0: crate::lean::local_context::LocalDecl,
+    a1: crate::lean::expr::BinderInfo,
+) -> crate::lean::local_context::LocalDecl {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalDecl_setBinderInfo"]
+        fn f(x0: *mut crate::lean_object, x1: u8) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(a0), a1 as u8) };
+    unsafe { <crate::lean::local_context::LocalDecl as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.pop` (compiled: `l_Lean_LocalContext_pop`)
+pub fn pop(
+    lctx0: crate::lean::local_context::LocalContext,
+) -> crate::lean::local_context::LocalContext {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_pop"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(lctx0)) };
+    unsafe { <crate::lean::local_context::LocalContext as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalDeclKind.implDetail.elim` (compiled: `l_Lean_LocalDeclKind_implDetail_elim`)
+pub fn impl_detail_elim<T0: crate::Handle>(
+    t1: crate::lean::local_context::LocalDeclKind,
+    impl_detail3: &T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalDeclKind_implDetail_elim"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: u8,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            t1 as u8,
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::as_raw(impl_detail3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.size` (compiled: `l_Lean_LocalContext_size`)
+pub fn size(lctx0: &crate::lean::local_context::LocalContext) -> crate::Nat {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_size"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(lctx0)) };
+    unsafe { <crate::Nat as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.find?` (compiled: `lean_local_ctx_find`)
+pub fn find_q(
+    lctx0: crate::lean::local_context::LocalContext,
+    fvar_id1: crate::lean::expr::FVarId,
+) -> crate::Option<crate::lean::local_context::LocalDecl> {
+    unsafe extern "C" {
+        #[link_name = "lean_local_ctx_find"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(lctx0),
+            crate::Handle::into_raw(fvar_id1),
+        )
+    };
+    unsafe { <crate::Option<crate::lean::local_context::LocalDecl> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalDecl.setUserName` (compiled: `l_Lean_LocalDecl_setUserName`)
+pub fn local_decl_set_user_name(
+    a0: crate::lean::local_context::LocalDecl,
+    a1: crate::init::prelude::Name,
+) -> crate::lean::local_context::LocalDecl {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalDecl_setUserName"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(a0), crate::Handle::into_raw(a1)) };
+    unsafe { <crate::lean::local_context::LocalDecl as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.foldr` (compiled: `l_Lean_LocalContext_foldr`)
+pub fn foldr<T0: crate::Handle>(
+    lctx1: crate::lean::local_context::LocalContext,
+    f2: crate::Closure,
+    init3: T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_foldr"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(lctx1),
+            crate::Handle::into_raw(f2),
+            crate::Handle::into_raw(init3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.LocalContext.0.Lean.LocalContext.getUnusedNameAux` (compiled: `l___private_Lean_LocalContext_0__Lean_LocalContext_getUnusedNameAux`)
+pub fn get_unused_name_aux(
+    lctx0: &crate::lean::local_context::LocalContext,
+    suggestion1: crate::init::prelude::Name,
+    i2: crate::Nat,
+) -> crate::Prod<crate::init::prelude::Name, crate::Nat> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_LocalContext_0__Lean_LocalContext_getUnusedNameAux"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(lctx0),
+            crate::Handle::into_raw(suggestion1),
+            crate::Handle::into_raw(i2),
+        )
+    };
+    unsafe { <crate::Prod<crate::init::prelude::Name, crate::Nat> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.instForInLocalDeclOfMonad` (compiled: `l_Lean_LocalContext_instForInLocalDeclOfMonad`)
+pub fn inst_for_in_local_decl_of_monad<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+) -> crate::init::core::ForIn<T0, crate::lean::local_context::LocalContext> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_instForInLocalDeclOfMonad"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+        )
+    };
+    unsafe {
+        <crate::init::core::ForIn<T0, crate::lean::local_context::LocalContext> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.LocalContext.setBinderInfo` (compiled: `l_Lean_LocalContext_setBinderInfo`)
+pub fn local_context_set_binder_info(
+    lctx0: crate::lean::local_context::LocalContext,
+    fvar_id1: crate::lean::expr::FVarId,
+    bi2: crate::lean::expr::BinderInfo,
+) -> crate::lean::local_context::LocalContext {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_setBinderInfo"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(lctx0),
+            crate::Handle::into_raw(fvar_id1),
+            bi2 as u8,
+        )
+    };
+    unsafe { <crate::lean::local_context::LocalContext as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalDecl.value` (compiled: `l_Lean_LocalDecl_value`)
+pub fn value(
+    a0: &crate::lean::local_context::LocalDecl,
+    allow_nondep1: bool,
+) -> crate::lean::expr::Expr {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalDecl_value"]
+        fn f(x0: *mut crate::lean_object, x1: u8) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(a0), allow_nondep1 as u8) };
+    unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.instMonadLCtxOfMonadLift` (compiled: `l_Lean_instMonadLCtxOfMonadLift`)
+pub fn inst_monad_l_ctx_of_monad_lift<T0: crate::Handle, T1: crate::Handle>(
+    inst2: crate::init::prelude::MonadLift<T1>,
+    inst3: crate::lean::local_context::MonadLCtx<T0>,
+) -> crate::lean::local_context::MonadLCtx<T1> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instMonadLCtxOfMonadLift"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(inst3),
+        )
+    };
+    unsafe { <crate::lean::local_context::MonadLCtx<T1> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalDeclKind.ctorIdx._impl` (compiled: `l_Lean_LocalDeclKind_ctorIdx___impl`)
+pub fn ctor_idx__impl(x0: crate::lean::local_context::LocalDeclKind) -> crate::Nat {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalDeclKind_ctorIdx___impl"]
+        fn f(x0: u8) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(x0 as u8) };
+    unsafe { <crate::Nat as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalDecl.kind` (compiled: `l_Lean_LocalDecl_kind`)
+pub fn kind(
+    a0: &crate::lean::local_context::LocalDecl,
+) -> crate::lean::local_context::LocalDeclKind {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalDecl_kind"]
+        fn f(x0: *mut crate::lean_object) -> u8;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(a0)) };
+    crate::lean::local_context::LocalDeclKind::from_repr(r)
+}
+
+/// `Lean.LocalContext.mkLetDecl` (compiled: `l_Lean_LocalContext_mkLetDecl`)
+pub fn mk_let_decl(
+    lctx0: crate::lean::local_context::LocalContext,
+    fvar_id1: crate::lean::expr::FVarId,
+    user_name2: crate::init::prelude::Name,
+    r_type3: crate::lean::expr::Expr,
+    value4: crate::lean::expr::Expr,
+    nondep5: bool,
+    kind6: crate::lean::local_context::LocalDeclKind,
+) -> crate::lean::local_context::LocalContext {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_mkLetDecl"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: u8,
+            x6: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(lctx0),
+            crate::Handle::into_raw(fvar_id1),
+            crate::Handle::into_raw(user_name2),
+            crate::Handle::into_raw(r_type3),
+            crate::Handle::into_raw(value4),
+            nondep5 as u8,
+            kind6 as u8,
+        )
+    };
+    unsafe { <crate::lean::local_context::LocalContext as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.containsFVar` (compiled: `l_Lean_LocalContext_containsFVar`)
+pub fn contains_f_var(
+    lctx0: &crate::lean::local_context::LocalContext,
+    e1: &crate::lean::expr::Expr,
+) -> bool {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_containsFVar"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> u8;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(lctx0), crate::Handle::as_raw(e1)) };
+    r != 0
+}
+
+/// `Lean.LocalContext.getFVars` (compiled: `l_Lean_LocalContext_getFVars`)
+pub fn get_f_vars(
+    lctx0: &crate::lean::local_context::LocalContext,
+) -> crate::Array<crate::lean::expr::Expr> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_getFVars"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(lctx0)) };
+    unsafe { <crate::Array<crate::lean::expr::Expr> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.mkLocalDeclEx` (compiled: `lean_mk_local_decl`)
+pub fn mk_local_decl_ex(
+    index0: crate::Nat,
+    fvar_id1: crate::lean::expr::FVarId,
+    user_name2: crate::init::prelude::Name,
+    r_type3: crate::lean::expr::Expr,
+    bi4: crate::lean::expr::BinderInfo,
+) -> crate::lean::local_context::LocalDecl {
+    unsafe extern "C" {
+        #[link_name = "lean_mk_local_decl"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(index0),
+            crate::Handle::into_raw(fvar_id1),
+            crate::Handle::into_raw(user_name2),
+            crate::Handle::into_raw(r_type3),
+            bi4 as u8,
+        )
+    };
+    unsafe { <crate::lean::local_context::LocalDecl as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.instHashableLocalDeclKind` (compiled: `l_Lean_instHashableLocalDeclKind`)
+pub fn inst_hashable_local_decl_kind()
+-> crate::init::prelude::Hashable<crate::Boxed<crate::lean::local_context::LocalDeclKind>> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instHashableLocalDeclKind"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::prelude::Hashable<crate::Boxed<crate::lean::local_context::LocalDeclKind>> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.LocalDecl.setKind` (compiled: `l_Lean_LocalDecl_setKind`)
+pub fn local_decl_set_kind(
+    a0: crate::lean::local_context::LocalDecl,
+    a1: crate::lean::local_context::LocalDeclKind,
+) -> crate::lean::local_context::LocalDecl {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalDecl_setKind"]
+        fn f(x0: *mut crate::lean_object, x1: u8) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(a0), a1 as u8) };
+    unsafe { <crate::lean::local_context::LocalDecl as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalDeclKind.ofBinderName` (compiled: `l_Lean_LocalDeclKind_ofBinderName`)
+pub fn of_binder_name(
+    binder_name0: &crate::init::prelude::Name,
+) -> crate::lean::local_context::LocalDeclKind {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalDeclKind_ofBinderName"]
+        fn f(x0: *mut crate::lean_object) -> u8;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(binder_name0)) };
+    crate::lean::local_context::LocalDeclKind::from_repr(r)
+}
+
+/// `_private.Lean.LocalContext.0.Lean.LocalContext.popTailNoneAux` (compiled: `l___private_Lean_LocalContext_0__Lean_LocalContext_popTailNoneAux`)
+pub fn pop_tail_none_aux(a0: crate::Obj) -> crate::Obj {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_LocalContext_0__Lean_LocalContext_popTailNoneAux"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(a0)) };
+    unsafe { <crate::Obj as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.contains` (compiled: `l_Lean_LocalContext_contains`)
+pub fn contains(
+    lctx0: &crate::lean::local_context::LocalContext,
+    fvar_id1: &crate::lean::expr::FVarId,
+) -> bool {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_contains"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> u8;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(lctx0),
+            crate::Handle::as_raw(fvar_id1),
+        )
+    };
+    r != 0
+}
+
+/// `Lean.LocalContext.setUserName` (compiled: `l_Lean_LocalContext_setUserName`)
+pub fn local_context_set_user_name(
+    lctx0: crate::lean::local_context::LocalContext,
+    fvar_id1: crate::lean::expr::FVarId,
+    user_name2: crate::init::prelude::Name,
+) -> crate::lean::local_context::LocalContext {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_setUserName"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(lctx0),
+            crate::Handle::into_raw(fvar_id1),
+            crate::Handle::into_raw(user_name2),
+        )
+    };
+    unsafe { <crate::lean::local_context::LocalContext as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalDecl.isLet` (compiled: `l_Lean_LocalDecl_isLet`)
+pub fn is_let(a0: &crate::lean::local_context::LocalDecl, allow_nondep1: bool) -> bool {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalDecl_isLet"]
+        fn f(x0: *mut crate::lean_object, x1: u8) -> u8;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(a0), allow_nondep1 as u8) };
+    r != 0
+}
+
+/// `Lean.LocalContext.getAt?` (compiled: `l_Lean_LocalContext_getAt_x3f`)
+pub fn get_at_q(
+    lctx0: &crate::lean::local_context::LocalContext,
+    i1: &crate::Nat,
+) -> crate::Option<crate::lean::local_context::LocalDecl> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_getAt_x3f"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(lctx0), crate::Handle::as_raw(i1)) };
+    unsafe { <crate::Option<crate::lean::local_context::LocalDecl> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalDecl.fvarId` (compiled: `l_Lean_LocalDecl_fvarId`)
+pub fn fvar_id(a0: &crate::lean::local_context::LocalDecl) -> crate::lean::expr::FVarId {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalDecl_fvarId"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(a0)) };
+    unsafe { <crate::lean::expr::FVarId as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalDecl.isAuxDecl` (compiled: `l_Lean_LocalDecl_isAuxDecl`)
+pub fn is_aux_decl(d0: &crate::lean::local_context::LocalDecl) -> bool {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalDecl_isAuxDecl"]
+        fn f(x0: *mut crate::lean_object) -> u8;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(d0)) };
+    r != 0
+}
+
+/// `Lean.LocalContext.setType` (compiled: `l_Lean_LocalContext_setType`)
+pub fn local_context_set_type(
+    lctx0: crate::lean::local_context::LocalContext,
+    fvar_id1: crate::lean::expr::FVarId,
+    r_type2: crate::lean::expr::Expr,
+) -> crate::lean::local_context::LocalContext {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_setType"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(lctx0),
+            crate::Handle::into_raw(fvar_id1),
+            crate::Handle::into_raw(r_type2),
+        )
+    };
+    unsafe { <crate::lean::local_context::LocalContext as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.mkEmpty` (compiled: `lean_mk_empty_local_ctx`)
+pub fn mk_empty(a0: crate::Unit) -> crate::lean::local_context::LocalContext {
+    unsafe extern "C" {
+        #[link_name = "lean_mk_empty_local_ctx"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(a0)) };
+    unsafe { <crate::lean::local_context::LocalContext as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.instInhabitedLocalDeclKind` (compiled: `l_Lean_instInhabitedLocalDeclKind`)
+pub fn inst_inhabited_local_decl_kind() -> u8 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instInhabitedLocalDeclKind"]
+        fn f() -> u8;
+    }
+    let r = unsafe { f() };
+    r
+}
+
+/// `Lean.LocalContext.modifyLocalDecl` (compiled: `l_Lean_LocalContext_modifyLocalDecl`)
+pub fn modify_local_decl(
+    lctx0: crate::lean::local_context::LocalContext,
+    fvar_id1: crate::lean::expr::FVarId,
+    f2: crate::Closure,
+) -> crate::lean::local_context::LocalContext {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_modifyLocalDecl"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(lctx0),
+            crate::Handle::into_raw(fvar_id1),
+            crate::Handle::into_raw(f2),
+        )
+    };
+    unsafe { <crate::lean::local_context::LocalContext as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.instDecidableEqLocalDeclKind` (compiled: `l_Lean_instDecidableEqLocalDeclKind`)
+pub fn inst_decidable_eq_local_decl_kind(
+    a0: crate::lean::local_context::LocalDeclKind,
+    b1: crate::lean::local_context::LocalDeclKind,
+) -> bool {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instDecidableEqLocalDeclKind"]
+        fn f(x0: u8, x1: u8) -> u8;
+    }
+    let r = unsafe { f(a0 as u8, b1 as u8) };
+    r != 0
+}
+
+/// `Lean.LocalContext.mkLocalDecl` (compiled: `l_Lean_LocalContext_mkLocalDecl`)
+pub fn mk_local_decl(
+    lctx0: crate::lean::local_context::LocalContext,
+    fvar_id1: crate::lean::expr::FVarId,
+    user_name2: crate::init::prelude::Name,
+    r_type3: crate::lean::expr::Expr,
+    bi4: crate::lean::expr::BinderInfo,
+    kind5: crate::lean::local_context::LocalDeclKind,
+) -> crate::lean::local_context::LocalContext {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_mkLocalDecl"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: u8,
+            x5: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(lctx0),
+            crate::Handle::into_raw(fvar_id1),
+            crate::Handle::into_raw(user_name2),
+            crate::Handle::into_raw(r_type3),
+            bi4 as u8,
+            kind5 as u8,
+        )
+    };
+    unsafe { <crate::lean::local_context::LocalContext as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.renameUserName` (compiled: `l_Lean_LocalContext_renameUserName`)
+pub fn rename_user_name(
+    lctx0: crate::lean::local_context::LocalContext,
+    from_name1: &crate::init::prelude::Name,
+    to_name2: crate::init::prelude::Name,
+) -> crate::lean::local_context::LocalContext {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_renameUserName"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(lctx0),
+            crate::Handle::as_raw(from_name1),
+            crate::Handle::into_raw(to_name2),
+        )
+    };
+    unsafe { <crate::lean::local_context::LocalContext as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.modifyLocalDecls` (compiled: `l_Lean_LocalContext_modifyLocalDecls`)
+pub fn modify_local_decls(
+    lctx0: crate::lean::local_context::LocalContext,
+    f1: crate::Closure,
+) -> crate::lean::local_context::LocalContext {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_modifyLocalDecls"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(lctx0), crate::Handle::into_raw(f1)) };
+    unsafe { <crate::lean::local_context::LocalContext as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalDecl.isImplementationDetail` (compiled: `l_Lean_LocalDecl_isImplementationDetail`)
+pub fn is_implementation_detail(d0: &crate::lean::local_context::LocalDecl) -> bool {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalDecl_isImplementationDetail"]
+        fn f(x0: *mut crate::lean_object) -> u8;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(d0)) };
+    r != 0
+}
+
+/// `Lean.LocalContext.allM` (compiled: `l_Lean_LocalContext_allM`)
+pub fn all_m<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    lctx2: crate::lean::local_context::LocalContext,
+    p3: crate::Closure,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_allM"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(lctx2),
+            crate::Handle::into_raw(p3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalDecl.userName` (compiled: `l_Lean_LocalDecl_userName`)
+pub fn user_name(a0: &crate::lean::local_context::LocalDecl) -> crate::init::prelude::Name {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalDecl_userName"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(a0)) };
+    unsafe { <crate::init::prelude::Name as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.instInhabitedLocalDecl` (compiled: `l_Lean_instInhabitedLocalDecl`)
+pub fn inst_inhabited_local_decl()
+-> crate::init::prelude::Inhabited<crate::lean::local_context::LocalDecl> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instInhabitedLocalDecl"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::prelude::Inhabited<crate::lean::local_context::LocalDecl> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.LocalDecl.ctorIdx._impl` (compiled: `l_Lean_LocalDecl_ctorIdx___impl`)
+pub fn ctor_idx__impl_(x0: &crate::lean::local_context::LocalDecl) -> crate::Nat {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalDecl_ctorIdx___impl"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(x0)) };
+    unsafe { <crate::Nat as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.isSubPrefixOf` (compiled: `l_Lean_LocalContext_isSubPrefixOf`)
+pub fn is_sub_prefix_of(
+    lctx10: &crate::lean::local_context::LocalContext,
+    lctx21: &crate::lean::local_context::LocalContext,
+    except_f_vars2: &crate::Array<crate::lean::expr::Expr>,
+) -> bool {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_isSubPrefixOf"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+        ) -> u8;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(lctx10),
+            crate::Handle::as_raw(lctx21),
+            crate::Handle::as_raw(except_f_vars2),
+        )
+    };
+    r != 0
+}
+
+/// `Lean.LocalContext.findDeclM?` (compiled: `l_Lean_LocalContext_findDeclM_x3f`)
+pub fn find_decl_m_q<T0: crate::Handle>(
+    inst2: crate::init::prelude::Monad<T0>,
+    lctx3: crate::lean::local_context::LocalContext,
+    f4: crate::Closure,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_findDeclM_x3f"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(lctx3),
+            crate::Handle::into_raw(f4),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.findDeclRev?` (compiled: `l_Lean_LocalContext_findDeclRev_x3f`)
+pub fn find_decl_rev_q<T0: crate::Handle>(
+    lctx1: crate::lean::local_context::LocalContext,
+    f2: crate::Closure,
+) -> crate::Option<T0> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_findDeclRev_x3f"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(lctx1),
+            crate::Handle::into_raw(f2),
+        )
+    };
+    unsafe { <crate::Option<T0> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.setKind` (compiled: `l_Lean_LocalContext_setKind`)
+pub fn local_context_set_kind(
+    lctx0: crate::lean::local_context::LocalContext,
+    fvar_id1: crate::lean::expr::FVarId,
+    kind2: crate::lean::local_context::LocalDeclKind,
+) -> crate::lean::local_context::LocalContext {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_setKind"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(lctx0),
+            crate::Handle::into_raw(fvar_id1),
+            kind2 as u8,
+        )
+    };
+    unsafe { <crate::lean::local_context::LocalContext as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.mkBinding` (compiled: `l_Lean_LocalContext_mkBinding`)
+pub fn mk_binding(
+    is_lambda0: bool,
+    lctx1: crate::lean::local_context::LocalContext,
+    xs2: crate::Array<crate::lean::expr::Expr>,
+    b3: &crate::lean::expr::Expr,
+    used_let_only4: bool,
+    generalize_nondep_let5: bool,
+) -> crate::lean::expr::Expr {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_mkBinding"]
+        fn f(
+            x0: u8,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: u8,
+            x5: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            is_lambda0 as u8,
+            crate::Handle::into_raw(lctx1),
+            crate::Handle::into_raw(xs2),
+            crate::Handle::as_raw(b3),
+            used_let_only4 as u8,
+            generalize_nondep_let5 as u8,
+        )
+    };
+    unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.instReprLocalDeclKind.repr` (compiled: `l_Lean_instReprLocalDeclKind_repr`)
+pub fn repr(
+    x0: crate::lean::local_context::LocalDeclKind,
+    prec1: &crate::Nat,
+) -> crate::init::data::format::basic::Format {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instReprLocalDeclKind_repr"]
+        fn f(x0: u8, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(x0 as u8, crate::Handle::as_raw(prec1)) };
+    unsafe { <crate::init::data::format::basic::Format as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalDecl.cdecl.elim` (compiled: `l_Lean_LocalDecl_cdecl_elim`)
+pub fn cdecl_elim<T0: crate::Handle>(
+    t1: crate::lean::local_context::LocalDecl,
+    cdecl3: crate::Closure,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalDecl_cdecl_elim"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(t1),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(cdecl3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.LocalContext.0.Lean.LocalContext.mkLetDeclExported` (compiled: `lean_local_ctx_mk_let_decl`)
+pub fn mk_let_decl_exported(
+    lctx0: crate::lean::local_context::LocalContext,
+    fvar_id1: crate::lean::expr::FVarId,
+    user_name2: crate::init::prelude::Name,
+    r_type3: crate::lean::expr::Expr,
+    value4: crate::lean::expr::Expr,
+    nondep5: bool,
+) -> crate::lean::local_context::LocalContext {
+    unsafe extern "C" {
+        #[link_name = "lean_local_ctx_mk_let_decl"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(lctx0),
+            crate::Handle::into_raw(fvar_id1),
+            crate::Handle::into_raw(user_name2),
+            crate::Handle::into_raw(r_type3),
+            crate::Handle::into_raw(value4),
+            nondep5 as u8,
+        )
+    };
+    unsafe { <crate::lean::local_context::LocalContext as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalDeclKind.auxDecl.elim` (compiled: `l_Lean_LocalDeclKind_auxDecl_elim`)
+pub fn aux_decl_elim<T0: crate::Handle>(
+    t1: crate::lean::local_context::LocalDeclKind,
+    aux_decl3: &T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalDeclKind_auxDecl_elim"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: u8,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            t1 as u8,
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::as_raw(aux_decl3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.foldl` (compiled: `l_Lean_LocalContext_foldl`)
+pub fn foldl<T0: crate::Handle>(
+    lctx1: crate::lean::local_context::LocalContext,
+    f2: crate::Closure,
+    init3: T0,
+    start4: &crate::Nat,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_foldl"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(lctx1),
+            crate::Handle::into_raw(f2),
+            crate::Handle::into_raw(init3),
+            crate::Handle::as_raw(start4),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.erase` (compiled: `l_Lean_LocalContext_erase`)
+pub fn erase(
+    lctx0: crate::lean::local_context::LocalContext,
+    fvar_id1: &crate::lean::expr::FVarId,
+) -> crate::lean::local_context::LocalContext {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_erase"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(lctx0),
+            crate::Handle::as_raw(fvar_id1),
+        )
+    };
+    unsafe { <crate::lean::local_context::LocalContext as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalDecl.type` (compiled: `l_Lean_LocalDecl_type`)
+pub fn r_type(a0: &crate::lean::local_context::LocalDecl) -> crate::lean::expr::Expr {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalDecl_type"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(a0)) };
+    unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalDeclKind.ctorElim` (compiled: `l_Lean_LocalDeclKind_ctorElim`)
+pub fn local_decl_kind_ctor_elim<T0: crate::Handle>(
+    ctor_idx1: &crate::Nat,
+    t2: crate::lean::local_context::LocalDeclKind,
+    k4: &crate::Obj,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalDeclKind_ctorElim"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: u8,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::as_raw(ctor_idx1),
+            t2 as u8,
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::as_raw(k4),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.all` (compiled: `l_Lean_LocalContext_all`)
+pub fn all(lctx0: crate::lean::local_context::LocalContext, p1: crate::Closure) -> bool {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_all"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> u8;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(lctx0), crate::Handle::into_raw(p1)) };
+    r != 0
+}
+
+/// `Lean.LocalContext.get!` (compiled: `l_Lean_LocalContext_get_x21`)
+pub fn get_bang(
+    lctx0: crate::lean::local_context::LocalContext,
+    fvar_id1: crate::lean::expr::FVarId,
+) -> crate::lean::local_context::LocalDecl {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_get_x21"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(lctx0),
+            crate::Handle::into_raw(fvar_id1),
+        )
+    };
+    unsafe { <crate::lean::local_context::LocalDecl as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalDecl.binderInfo` (compiled: `l_Lean_LocalDecl_binderInfo`)
+pub fn binder_info(a0: &crate::lean::local_context::LocalDecl) -> crate::lean::expr::BinderInfo {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalDecl_binderInfo"]
+        fn f(x0: *mut crate::lean_object) -> u8;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(a0)) };
+    crate::lean::expr::BinderInfo::from_repr(r)
+}
+
+/// `Lean.instInhabitedLocalDeclKind.default` (compiled: `l_Lean_instInhabitedLocalDeclKind_default`)
+pub fn inst_inhabited_local_decl_kind_default() -> crate::lean::local_context::LocalDeclKind {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instInhabitedLocalDeclKind_default"]
+        fn f() -> u8;
+    }
+    let r = unsafe { f() };
+    crate::lean::local_context::LocalDeclKind::from_repr(r)
+}
+
+/// `Lean.LocalContext.any` (compiled: `l_Lean_LocalContext_any`)
+pub fn any(lctx0: crate::lean::local_context::LocalContext, p1: crate::Closure) -> bool {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_any"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> u8;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(lctx0), crate::Handle::into_raw(p1)) };
+    r != 0
+}
+
+/// `Lean.LocalContext.mkAuxDecl` (compiled: `l_Lean_LocalContext_mkAuxDecl`)
+pub fn mk_aux_decl(
+    lctx0: crate::lean::local_context::LocalContext,
+    fvar_id1: crate::lean::expr::FVarId,
+    user_name2: crate::init::prelude::Name,
+    r_type3: crate::lean::expr::Expr,
+    full_name4: crate::init::prelude::Name,
+) -> crate::lean::local_context::LocalContext {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_mkAuxDecl"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(lctx0),
+            crate::Handle::into_raw(fvar_id1),
+            crate::Handle::into_raw(user_name2),
+            crate::Handle::into_raw(r_type3),
+            crate::Handle::into_raw(full_name4),
+        )
+    };
+    unsafe { <crate::lean::local_context::LocalContext as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalDecl.hasExprMVar` (compiled: `l_Lean_LocalDecl_hasExprMVar`)
+pub fn has_expr_m_var(a0: &crate::lean::local_context::LocalDecl) -> bool {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalDecl_hasExprMVar"]
+        fn f(x0: *mut crate::lean_object) -> u8;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(a0)) };
+    r != 0
+}
+
+/// `Lean.getLocalHyps` (compiled: `l_Lean_getLocalHyps`)
+pub fn get_local_hyps<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    inst2: crate::lean::local_context::MonadLCtx<T0>,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_getLocalHyps"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.LocalContext.0.Lean.LocalContext.mkLocalDeclExported` (compiled: `lean_local_ctx_mk_local_decl`)
+pub fn mk_local_decl_exported(
+    lctx0: crate::lean::local_context::LocalContext,
+    fvar_id1: crate::lean::expr::FVarId,
+    user_name2: crate::init::prelude::Name,
+    r_type3: crate::lean::expr::Expr,
+    bi4: crate::lean::expr::BinderInfo,
+) -> crate::lean::local_context::LocalContext {
+    unsafe extern "C" {
+        #[link_name = "lean_local_ctx_mk_local_decl"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(lctx0),
+            crate::Handle::into_raw(fvar_id1),
+            crate::Handle::into_raw(user_name2),
+            crate::Handle::into_raw(r_type3),
+            bi4 as u8,
+        )
+    };
+    unsafe { <crate::lean::local_context::LocalContext as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.mkLambda` (compiled: `l_Lean_LocalContext_mkLambda`)
+pub fn mk_lambda(
+    lctx0: crate::lean::local_context::LocalContext,
+    xs1: &crate::Array<crate::lean::expr::Expr>,
+    b2: &crate::lean::expr::Expr,
+    used_let_only3: bool,
+    generalize_nondep_let4: bool,
+) -> crate::lean::expr::Expr {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_mkLambda"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: u8,
+            x4: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(lctx0),
+            crate::Handle::as_raw(xs1),
+            crate::Handle::as_raw(b2),
+            used_let_only3 as u8,
+            generalize_nondep_let4 as u8,
+        )
+    };
+    unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.findDecl?` (compiled: `l_Lean_LocalContext_findDecl_x3f`)
+pub fn find_decl_q<T0: crate::Handle>(
+    lctx1: crate::lean::local_context::LocalContext,
+    f2: crate::Closure,
+) -> crate::Option<T0> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_findDecl_x3f"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(lctx1),
+            crate::Handle::into_raw(f2),
+        )
+    };
+    unsafe { <crate::Option<T0> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.numIndices` (compiled: `lean_local_ctx_num_indices`)
+pub fn num_indices(lctx0: crate::lean::local_context::LocalContext) -> crate::Nat {
+    unsafe extern "C" {
+        #[link_name = "lean_local_ctx_num_indices"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(lctx0)) };
+    unsafe { <crate::Nat as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.sortFVarsByContextOrder` (compiled: `l_Lean_LocalContext_sortFVarsByContextOrder`)
+pub fn sort_f_vars_by_context_order(
+    lctx0: &crate::lean::local_context::LocalContext,
+    hyps1: crate::Array<crate::lean::expr::FVarId>,
+) -> crate::Array<crate::lean::expr::FVarId> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_sortFVarsByContextOrder"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(lctx0), crate::Handle::into_raw(hyps1)) };
+    unsafe { <crate::Array<crate::lean::expr::FVarId> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalDecl.value?` (compiled: `l_Lean_LocalDecl_value_x3f`)
+pub fn value_q(
+    a0: &crate::lean::local_context::LocalDecl,
+    allow_nondep1: bool,
+) -> crate::Option<crate::lean::expr::Expr> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalDecl_value_x3f"]
+        fn f(x0: *mut crate::lean_object, x1: u8) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(a0), allow_nondep1 as u8) };
+    unsafe { <crate::Option<crate::lean::expr::Expr> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalDecl.toExpr` (compiled: `l_Lean_LocalDecl_toExpr`)
+pub fn to_expr(decl0: crate::lean::local_context::LocalDecl) -> crate::lean::expr::Expr {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalDecl_toExpr"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(decl0)) };
+    unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.isSubPrefixOfAux` (compiled: `l_Lean_LocalContext_isSubPrefixOfAux`)
+pub fn is_sub_prefix_of_aux(
+    a10: &crate::Obj,
+    a21: &crate::Obj,
+    except_f_vars2: &crate::Array<crate::lean::expr::Expr>,
+    i3: crate::Nat,
+    j4: crate::Nat,
+) -> bool {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_isSubPrefixOfAux"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> u8;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(a10),
+            crate::Handle::as_raw(a21),
+            crate::Handle::as_raw(except_f_vars2),
+            crate::Handle::into_raw(i3),
+            crate::Handle::into_raw(j4),
+        )
+    };
+    r != 0
+}
+
+/// `Lean.LocalContext.sanitizeNames` (compiled: `l_Lean_LocalContext_sanitizeNames`)
+pub fn sanitize_names(
+    lctx0: crate::lean::local_context::LocalContext,
+    a1: crate::lean::hygiene::NameSanitizerState,
+) -> crate::Obj {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_sanitizeNames"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(lctx0), crate::Handle::into_raw(a1)) };
+    unsafe { <crate::Obj as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.getFVarIds` (compiled: `l_Lean_LocalContext_getFVarIds`)
+pub fn get_f_var_ids(
+    lctx0: &crate::lean::local_context::LocalContext,
+) -> crate::Array<crate::lean::expr::FVarId> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_getFVarIds"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(lctx0)) };
+    unsafe { <crate::Array<crate::lean::expr::FVarId> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.getUnusedName` (compiled: `l_Lean_LocalContext_getUnusedName`)
+pub fn get_unused_name(
+    lctx0: &crate::lean::local_context::LocalContext,
+    suggestion1: &crate::init::prelude::Name,
+) -> crate::init::prelude::Name {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_getUnusedName"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(lctx0),
+            crate::Handle::as_raw(suggestion1),
+        )
+    };
+    unsafe { <crate::init::prelude::Name as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.getFromUserName!` (compiled: `l_Lean_LocalContext_getFromUserName_x21`)
+pub fn get_from_user_name_bang(
+    lctx0: &crate::lean::local_context::LocalContext,
+    user_name1: crate::init::prelude::Name,
+) -> crate::lean::local_context::LocalDecl {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_getFromUserName_x21"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(lctx0),
+            crate::Handle::into_raw(user_name1),
+        )
+    };
+    unsafe { <crate::lean::local_context::LocalDecl as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.isEmpty` (compiled: `l_Lean_LocalContext_isEmpty`)
+pub fn is_empty(lctx0: &crate::lean::local_context::LocalContext) -> bool {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_isEmpty"]
+        fn f(x0: *mut crate::lean_object) -> u8;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(lctx0)) };
+    r != 0
+}
+
+/// `Lean.instInhabitedLocalContext.default` (compiled: `l_Lean_instInhabitedLocalContext_default`)
+pub fn inst_inhabited_local_context_default() -> crate::lean::local_context::LocalContext {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instInhabitedLocalContext_default"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::lean::local_context::LocalContext as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.findFVar?` (compiled: `l_Lean_LocalContext_findFVar_x3f`)
+pub fn find_f_var_q(
+    lctx0: crate::lean::local_context::LocalContext,
+    e1: &crate::lean::expr::Expr,
+) -> crate::Option<crate::lean::local_context::LocalDecl> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_findFVar_x3f"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(lctx0), crate::Handle::as_raw(e1)) };
+    unsafe { <crate::Option<crate::lean::local_context::LocalDecl> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalContext.replaceFVarId` (compiled: `l_Lean_LocalContext_replaceFVarId`)
+pub fn local_context_replace_f_var_id(
+    fvar_id0: crate::lean::expr::FVarId,
+    e1: crate::lean::expr::Expr,
+    lctx2: crate::lean::local_context::LocalContext,
+) -> crate::lean::local_context::LocalContext {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalContext_replaceFVarId"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(fvar_id0),
+            crate::Handle::into_raw(e1),
+            crate::Handle::into_raw(lctx2),
+        )
+    };
+    unsafe { <crate::lean::local_context::LocalContext as crate::Handle>::from_raw(r) }
+}

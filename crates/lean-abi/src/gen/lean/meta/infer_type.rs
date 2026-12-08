@@ -64,7 +64,8 @@ pub fn infer_argument_types_n(
     m: crate::monad::MetaM<'_>,
     n0: crate::Nat,
     e1: crate::lean::expr::Expr,
-) -> Result<crate::Array<crate::lean::expr::Expr>, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Array<crate::lean::expr::Expr>, crate::lean::exception::Exception>
+{
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_inferArgumentTypesN"]
         fn f(
@@ -97,7 +98,7 @@ pub fn infer_argument_types_n(
 pub fn throw_type_expected<T0: crate::Handle>(
     m: crate::monad::MetaM<'_>,
     r_type1: crate::lean::expr::Expr,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_throwTypeExpected"]
         fn f(
@@ -151,7 +152,7 @@ pub fn r_false_elim<T0: crate::Handle>(
 pub fn is_prop(
     m: crate::monad::MetaM<'_>,
     e0: crate::lean::expr::Expr,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_isProp"]
         fn f(
@@ -179,7 +180,7 @@ pub fn is_prop(
 pub fn throw_function_expected<T0: crate::Handle>(
     m: crate::monad::MetaM<'_>,
     f1: crate::lean::expr::Expr,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_throwFunctionExpected"]
         fn f(
@@ -226,7 +227,7 @@ pub fn process_result(
 pub fn infer_m_var_type(
     m: crate::monad::MetaM<'_>,
     mvar_id0: crate::lean::expr::MVarId,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_InferType_0__Lean_Meta_inferMVarType"]
         fn f(
@@ -254,7 +255,10 @@ pub fn is_arrow_proposition_prime(
     m: crate::monad::MetaM<'_>,
     a0: crate::lean::expr::Expr,
     a1: &crate::Nat,
-) -> Result<crate::lean::meta::infer_type::ArrowPropResult, crate::lean::exception::Exception> {
+) -> core::result::Result<
+    crate::lean::meta::infer_type::ArrowPropResult,
+    crate::lean::exception::Exception,
+> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_InferType_0__Lean_Meta_isArrowProposition_x27"]
         fn f(
@@ -288,7 +292,7 @@ pub fn is_arrow_proposition_prime(
 pub fn infer_lambda_type(
     m: crate::monad::MetaM<'_>,
     e0: crate::lean::expr::Expr,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_InferType_0__Lean_Meta_inferLambdaType"]
         fn f(
@@ -328,7 +332,7 @@ pub fn throw_incorrect_number_of_levels<T0: crate::Handle>(
     m: crate::monad::MetaM<'_>,
     const_name1: crate::init::prelude::Name,
     us2: crate::List<crate::lean::level::Level>,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_throwIncorrectNumberOfLevels"]
         fn f(
@@ -448,7 +452,8 @@ pub fn arrow_domains_n(
     m: crate::monad::MetaM<'_>,
     n0: crate::Nat,
     r_type1: crate::lean::expr::Expr,
-) -> Result<crate::Array<crate::lean::expr::Expr>, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Array<crate::lean::expr::Expr>, crate::lean::exception::Exception>
+{
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_arrowDomainsN"]
         fn f(
@@ -541,7 +546,7 @@ pub fn r_true_elim<T0: crate::Handle>(
 pub fn infer_forall_type(
     m: crate::monad::MetaM<'_>,
     e0: crate::lean::expr::Expr,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_InferType_0__Lean_Meta_inferForallType"]
         fn f(
@@ -569,7 +574,7 @@ pub fn infer_app_type(
     m: crate::monad::MetaM<'_>,
     f0: crate::lean::expr::Expr,
     args1: &crate::Array<crate::lean::expr::Expr>,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_InferType_0__Lean_Meta_inferAppType"]
         fn f(
@@ -598,7 +603,7 @@ pub fn infer_app_type(
 pub fn is_type(
     m: crate::monad::MetaM<'_>,
     e0: crate::lean::expr::Expr,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_isType"]
         fn f(
@@ -626,7 +631,7 @@ pub fn is_type(
 pub fn is_type_former_type(
     m: crate::monad::MetaM<'_>,
     r_type0: crate::lean::expr::Expr,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_isTypeFormerType"]
         fn f(
@@ -654,7 +659,7 @@ pub fn is_type_former_type(
 pub fn get_level(
     m: crate::monad::MetaM<'_>,
     r_type0: crate::lean::expr::Expr,
-) -> Result<crate::lean::level::Level, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::level::Level, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_getLevel"]
         fn f(
@@ -681,7 +686,7 @@ pub fn get_level(
 pub fn infer(
     m: crate::monad::MetaM<'_>,
     e0: crate::lean::expr::Expr,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_InferType_0__Lean_Meta_inferTypeImp_infer"]
         fn f(
@@ -709,7 +714,7 @@ pub fn is_arrow_proposition(
     m: crate::monad::MetaM<'_>,
     e0: crate::lean::expr::Expr,
     n1: &crate::Nat,
-) -> Result<crate::lean::data::l_bool::LBool, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::data::l_bool::LBool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_InferType_0__Lean_Meta_isArrowProposition"]
         fn f(
@@ -739,7 +744,7 @@ pub fn is_arrow_proposition(
 pub fn is_prop_quick(
     m: crate::monad::MetaM<'_>,
     a0: crate::lean::expr::Expr,
-) -> Result<crate::lean::data::l_bool::LBool, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::data::l_bool::LBool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_isPropQuick"]
         fn f(
@@ -785,7 +790,7 @@ pub fn check_prop(
 pub fn infer_f_var_type(
     m: crate::monad::MetaM<'_>,
     fvar_id0: crate::lean::expr::FVarId,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_InferType_0__Lean_Meta_inferFVarType"]
         fn f(
@@ -837,7 +842,8 @@ pub fn bvar_elim<T0: crate::Handle>(
 pub fn type_former_type_level(
     m: crate::monad::MetaM<'_>,
     r_type0: crate::lean::expr::Expr,
-) -> Result<crate::Option<crate::lean::level::Level>, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Option<crate::lean::level::Level>, crate::lean::exception::Exception>
+{
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_typeFormerTypeLevel"]
         fn f(
@@ -869,7 +875,7 @@ pub fn type_former_type_level(
 pub fn throw_unknown_m_var<T0: crate::Handle>(
     m: crate::monad::MetaM<'_>,
     mvar_id1: crate::lean::expr::MVarId,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_throwUnknownMVar"]
         fn f(
@@ -899,7 +905,7 @@ pub fn is_proof_quick_app(
     m: crate::monad::MetaM<'_>,
     a0: crate::lean::expr::Expr,
     a1: crate::Nat,
-) -> Result<crate::lean::data::l_bool::LBool, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::data::l_bool::LBool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_InferType_0__Lean_Meta_isProofQuickApp"]
         fn f(
@@ -930,7 +936,7 @@ pub fn check_infer_type_cache(
     m: crate::monad::MetaM<'_>,
     e0: crate::lean::expr::Expr,
     infer_type1: crate::Obj,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_InferType_0__Lean_Meta_checkInferTypeCache"]
         fn f(
@@ -959,7 +965,7 @@ pub fn check_infer_type_cache(
 pub fn is_prop_former_type(
     m: crate::monad::MetaM<'_>,
     r_type0: crate::lean::expr::Expr,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_isPropFormerType"]
         fn f(
@@ -999,7 +1005,7 @@ pub fn to_l_bool(
 pub fn with_infer_type_config<T0: crate::Handle>(
     m: crate::monad::MetaM<'_>,
     x1: crate::Obj,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_withInferTypeConfig"]
         fn f(
@@ -1029,7 +1035,7 @@ pub fn is_arrow_type(
     m: crate::monad::MetaM<'_>,
     a0: &crate::lean::expr::Expr,
     a1: crate::Nat,
-) -> Result<crate::lean::data::l_bool::LBool, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::data::l_bool::LBool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_InferType_0__Lean_Meta_isArrowType"]
         fn f(
@@ -1060,7 +1066,7 @@ pub fn is_arrow_prop(
     m: crate::monad::MetaM<'_>,
     a0: crate::lean::expr::Expr,
     a1: crate::Nat,
-) -> Result<crate::lean::data::l_bool::LBool, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::data::l_bool::LBool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_InferType_0__Lean_Meta_isArrowProp"]
         fn f(
@@ -1090,7 +1096,7 @@ pub fn is_arrow_prop(
 pub fn is_proof_quick(
     m: crate::monad::MetaM<'_>,
     a0: crate::lean::expr::Expr,
-) -> Result<crate::lean::data::l_bool::LBool, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::data::l_bool::LBool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_isProofQuick"]
         fn f(
@@ -1118,7 +1124,7 @@ pub fn is_proof_quick(
 pub fn infer_type_imp(
     m: crate::monad::MetaM<'_>,
     e0: crate::lean::expr::Expr,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "lean_infer_type"]
         fn f(
@@ -1145,7 +1151,7 @@ pub fn infer_type_imp(
 pub fn is_type_former(
     m: crate::monad::MetaM<'_>,
     e0: crate::lean::expr::Expr,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_isTypeFormer"]
         fn f(
@@ -1204,7 +1210,7 @@ pub fn infer_const_type(
     m: crate::monad::MetaM<'_>,
     c0: crate::init::prelude::Name,
     us1: crate::List<crate::lean::level::Level>,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_InferType_0__Lean_Meta_inferConstType"]
         fn f(
@@ -1262,7 +1268,7 @@ pub fn infer_proj_type(
     struct_name0: crate::init::prelude::Name,
     idx1: crate::Nat,
     e2: crate::lean::expr::Expr,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_InferType_0__Lean_Meta_inferProjType"]
         fn f(
@@ -1330,7 +1336,7 @@ pub fn is_prop_quick_app(
     m: crate::monad::MetaM<'_>,
     a0: crate::lean::expr::Expr,
     a1: crate::Nat,
-) -> Result<crate::lean::data::l_bool::LBool, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::data::l_bool::LBool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_InferType_0__Lean_Meta_isPropQuickApp"]
         fn f(
@@ -1361,7 +1367,7 @@ pub fn is_type_quick_app(
     m: crate::monad::MetaM<'_>,
     a0: crate::lean::expr::Expr,
     a1: crate::Nat,
-) -> Result<crate::lean::data::l_bool::LBool, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::data::l_bool::LBool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_InferType_0__Lean_Meta_isTypeQuickApp"]
         fn f(
@@ -1392,7 +1398,8 @@ pub fn go(
     m: crate::monad::MetaM<'_>,
     r_type0: crate::lean::expr::Expr,
     xs1: crate::Array<crate::lean::expr::Expr>,
-) -> Result<crate::Option<crate::lean::level::Level>, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Option<crate::lean::level::Level>, crate::lean::exception::Exception>
+{
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_InferType_0__Lean_Meta_typeFormerTypeLevel_go"]
         fn f(
@@ -1426,7 +1433,7 @@ pub fn go(
 pub fn is_type_quick(
     m: crate::monad::MetaM<'_>,
     a0: crate::lean::expr::Expr,
-) -> Result<crate::lean::data::l_bool::LBool, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::data::l_bool::LBool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_isTypeQuick"]
         fn f(
@@ -1494,7 +1501,7 @@ pub fn ctor_elim<T0: crate::Handle>(
 pub fn is_proof(
     m: crate::monad::MetaM<'_>,
     e0: crate::lean::expr::Expr,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_isProof"]
         fn f(

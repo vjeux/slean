@@ -1052,3 +1052,3495 @@ impl SynthNormMemoSlot {
         &self.0
     }
 }
+
+// The module's compiled definitions, typed (lean-abi-gen's calls).
+/// `Lean.instReprMetavarKind` (compiled: `l_Lean_instReprMetavarKind`)
+pub fn inst_repr_metavar_kind()
+-> crate::init::data::repr::Repr<crate::Boxed<crate::lean::metavar_context::MetavarKind>> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instReprMetavarKind"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::data::repr::Repr<crate::Boxed<crate::lean::metavar_context::MetavarKind>> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.MetavarKind.isNatural` (compiled: `l_Lean_MetavarKind_isNatural`)
+pub fn is_natural(a0: crate::lean::metavar_context::MetavarKind) -> bool {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarKind_isNatural"]
+        fn f(x0: u8) -> u8;
+    }
+    let r = unsafe { f(a0 as u8) };
+    r != 0
+}
+
+/// `Lean.instantiateMVars` (compiled: `l_Lean_instantiateMVars`)
+pub fn instantiate_m_vars<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    inst2: crate::lean::metavar_context::MonadMCtx<T0>,
+    e3: crate::lean::expr::Expr,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instantiateMVars"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(e3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.findDecl?` (compiled: `l_Lean_MetavarContext_findDecl_x3f`)
+pub fn find_decl_q(
+    mctx0: &crate::lean::metavar_context::MetavarContext,
+    mvar_id1: &crate::lean::expr::MVarId,
+) -> crate::Option<crate::lean::metavar_context::MetavarDecl> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_findDecl_x3f"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(mctx0),
+            crate::Handle::as_raw(mvar_id1),
+        )
+    };
+    unsafe {
+        <crate::Option<crate::lean::metavar_context::MetavarDecl> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.MVarId.isAssignable` (compiled: `l_Lean_MVarId_isAssignable`)
+pub fn is_assignable<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    inst2: crate::lean::metavar_context::MonadMCtx<T0>,
+    mvar_id3: crate::lean::expr::MVarId,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MVarId_isAssignable"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(mvar_id3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.DelayedMetavarAssignment.mvarIdPendingExp` (compiled: `lean_delayed_mvar_assignment_mvar_id_pending`)
+pub fn mvar_id_pending_exp(
+    d0: crate::lean::metavar_context::DelayedMetavarAssignment,
+) -> crate::lean::expr::MVarId {
+    unsafe extern "C" {
+        #[link_name = "lean_delayed_mvar_assignment_mvar_id_pending"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(d0)) };
+    unsafe { <crate::lean::expr::MVarId as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.MetavarContext.0.Lean.DependsOn.dep.visit` (compiled: `l___private_Lean_MetavarContext_0__Lean_DependsOn_dep_visit`)
+pub fn dep_visit(
+    pf0: crate::Closure,
+    pm1: crate::Closure,
+    e2: crate::lean::expr::Expr,
+    a3: crate::lean::metavar_context::DependsOnState,
+) -> crate::Obj {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_MetavarContext_0__Lean_DependsOn_dep_visit"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(pf0),
+            crate::Handle::into_raw(pm1),
+            crate::Handle::into_raw(e2),
+            crate::Handle::into_raw(a3),
+        )
+    };
+    unsafe { <crate::Obj as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.MetavarContext.0.Lean.DependsOn.shouldVisit` (compiled: `l___private_Lean_MetavarContext_0__Lean_DependsOn_shouldVisit`)
+pub fn should_visit(
+    e0: crate::lean::expr::Expr,
+    a1: crate::lean::metavar_context::DependsOnState,
+) -> crate::Obj {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_MetavarContext_0__Lean_DependsOn_shouldVisit"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(e0), crate::Handle::into_raw(a1)) };
+    unsafe { <crate::Obj as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.getExprAssignmentDomain` (compiled: `l_Lean_MetavarContext_getExprAssignmentDomain`)
+pub fn get_expr_assignment_domain(
+    mctx0: &crate::lean::metavar_context::MetavarContext,
+) -> crate::Array<crate::lean::expr::MVarId> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_getExprAssignmentDomain"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(mctx0)) };
+    unsafe { <crate::Array<crate::lean::expr::MVarId> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.getDelayedMVarRoot` (compiled: `l_Lean_getDelayedMVarRoot`)
+pub fn get_delayed_m_var_root<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    inst2: crate::lean::metavar_context::MonadMCtx<T0>,
+    mvar_id3: crate::lean::expr::MVarId,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_getDelayedMVarRoot"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(mvar_id3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.MkBinding.instMonadHashMapCacheAdapterExprStructEqExprM` (compiled: `l_Lean_MetavarContext_MkBinding_instMonadHashMapCacheAdapterExprStructEqExprM`)
+pub fn inst_monad_hash_map_cache_adapter_expr_struct_eq_expr_m()
+-> crate::lean::util::monad_cache::MonadHashMapCacheAdapter<
+    crate::lean::expr::ExprStructEq,
+    crate::lean::expr::Expr,
+    crate::Obj,
+> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_MkBinding_instMonadHashMapCacheAdapterExprStructEqExprM"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::lean::util::monad_cache::MonadHashMapCacheAdapter<
+            crate::lean::expr::ExprStructEq,
+            crate::lean::expr::Expr,
+            crate::Obj,
+        > as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.MetavarContext.getDecl` (compiled: `l_Lean_MetavarContext_getDecl`)
+pub fn get_decl(
+    mctx0: &crate::lean::metavar_context::MetavarContext,
+    mvar_id1: crate::lean::expr::MVarId,
+) -> crate::lean::metavar_context::MetavarDecl {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_getDecl"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(mctx0),
+            crate::Handle::into_raw(mvar_id1),
+        )
+    };
+    unsafe { <crate::lean::metavar_context::MetavarDecl as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.LevelMVarToParam.instMonadCacheExprStructEqExprM` (compiled: `l_Lean_MetavarContext_LevelMVarToParam_instMonadCacheExprStructEqExprM`)
+pub fn inst_monad_cache_expr_struct_eq_expr_m() -> crate::lean::util::monad_cache::MonadCache<
+    crate::lean::expr::ExprStructEq,
+    crate::lean::expr::Expr,
+    crate::Obj,
+> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_LevelMVarToParam_instMonadCacheExprStructEqExprM"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::lean::util::monad_cache::MonadCache<
+            crate::lean::expr::ExprStructEq,
+            crate::lean::expr::Expr,
+            crate::Obj,
+        > as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.instMonadMCtxOfMonadLift` (compiled: `l_Lean_instMonadMCtxOfMonadLift`)
+pub fn inst_monad_m_ctx_of_monad_lift<T0: crate::Handle, T1: crate::Handle>(
+    inst2: crate::init::prelude::MonadLift<T1>,
+    inst3: crate::lean::metavar_context::MonadMCtx<T0>,
+) -> crate::lean::metavar_context::MonadMCtx<T1> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instMonadMCtxOfMonadLift"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(inst3),
+        )
+    };
+    unsafe { <crate::lean::metavar_context::MonadMCtx<T1> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.mkLambda` (compiled: `l_Lean_MetavarContext_mkLambda`)
+pub fn mk_lambda(
+    xs0: &crate::Array<crate::lean::expr::Expr>,
+    e1: crate::lean::expr::Expr,
+    used_only2: bool,
+    used_let_only3: bool,
+    eta_reduce4: bool,
+    generalize_nondep_let5: bool,
+    binder_info_for_m_vars6: crate::lean::expr::BinderInfo,
+    a7: &crate::lean::metavar_context::MkBindingMContext,
+    a8: crate::lean::metavar_context::MkBindingState,
+) -> crate::init::prelude::Result<
+    crate::lean::metavar_context::Exception,
+    crate::lean::metavar_context::MkBindingState,
+    crate::lean::expr::Expr,
+> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_mkLambda"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: u8,
+            x3: u8,
+            x4: u8,
+            x5: u8,
+            x6: u8,
+            x7: *mut crate::lean_object,
+            x8: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(xs0),
+            crate::Handle::into_raw(e1),
+            used_only2 as u8,
+            used_let_only3 as u8,
+            eta_reduce4 as u8,
+            generalize_nondep_let5 as u8,
+            binder_info_for_m_vars6 as u8,
+            crate::Handle::as_raw(a7),
+            crate::Handle::into_raw(a8),
+        )
+    };
+    unsafe {
+        <crate::init::prelude::Result<
+            crate::lean::metavar_context::Exception,
+            crate::lean::metavar_context::MkBindingState,
+            crate::lean::expr::Expr,
+        > as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.MetavarContext.MkBinding.instToStringException` (compiled: `l_Lean_MetavarContext_MkBinding_instToStringException`)
+pub fn inst_to_string_exception()
+-> crate::init::data::to_string::basic::ToString<crate::lean::metavar_context::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_MkBinding_instToStringException"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::data::to_string::basic::ToString<crate::lean::metavar_context::Exception> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.MVarId.isAssignedOrDelayedAssigned` (compiled: `l_Lean_MVarId_isAssignedOrDelayedAssigned`)
+pub fn is_assigned_or_delayed_assigned<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    inst2: crate::lean::metavar_context::MonadMCtx<T0>,
+    mvar_id3: crate::lean::expr::MVarId,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MVarId_isAssignedOrDelayedAssigned"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(mvar_id3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.getDelayedMVarAssignmentCore?` (compiled: `l_Lean_MetavarContext_getDelayedMVarAssignmentCore_x3f`)
+pub fn get_delayed_m_var_assignment_core_q(
+    mctx0: &crate::lean::metavar_context::MetavarContext,
+    mvar_id1: &crate::lean::expr::MVarId,
+) -> crate::Option<crate::lean::metavar_context::DelayedMetavarAssignment> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_getDelayedMVarAssignmentCore_x3f"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(mctx0),
+            crate::Handle::as_raw(mvar_id1),
+        )
+    };
+    unsafe {
+        <crate::Option<crate::lean::metavar_context::DelayedMetavarAssignment> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.MetavarKind.ctorIdx._impl` (compiled: `l_Lean_MetavarKind_ctorIdx___impl`)
+pub fn _impl(x0: crate::lean::metavar_context::MetavarKind) -> crate::Nat {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarKind_ctorIdx___impl"]
+        fn f(x0: u8) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(x0 as u8) };
+    unsafe { <crate::Nat as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.modifyExprMVarDecl` (compiled: `l_Lean_MetavarContext_modifyExprMVarDecl`)
+pub fn modify_expr_m_var_decl(
+    mctx0: crate::lean::metavar_context::MetavarContext,
+    mvar_id1: crate::lean::expr::MVarId,
+    f2: crate::Closure,
+) -> crate::lean::metavar_context::MetavarContext {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_modifyExprMVarDecl"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(mctx0),
+            crate::Handle::into_raw(mvar_id1),
+            crate::Handle::into_raw(f2),
+        )
+    };
+    unsafe { <crate::lean::metavar_context::MetavarContext as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.MetavarContext.0.Lean.DependsOn.instMonadMCtxM` (compiled: `l___private_Lean_MetavarContext_0__Lean_DependsOn_instMonadMCtxM`)
+pub fn depends_on_inst_monad_m_ctx_m() -> crate::lean::metavar_context::MonadMCtx<crate::Obj> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_MetavarContext_0__Lean_DependsOn_instMonadMCtxM"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::lean::metavar_context::MonadMCtx<crate::Obj> as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.getInScope` (compiled: `l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_getInScope`)
+pub fn get_in_scope(
+    lctx0: &crate::lean::local_context::LocalContext,
+    xs1: &crate::Array<crate::lean::expr::Expr>,
+) -> crate::Array<crate::lean::expr::Expr> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_getInScope"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(lctx0), crate::Handle::as_raw(xs1)) };
+    unsafe { <crate::Array<crate::lean::expr::Expr> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.addLevelMVarDecl` (compiled: `l_Lean_MetavarContext_addLevelMVarDecl`)
+pub fn add_level_m_var_decl(
+    mctx0: crate::lean::metavar_context::MetavarContext,
+    mvar_id1: crate::lean::level::LevelMVarId,
+) -> crate::lean::metavar_context::MetavarContext {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_addLevelMVarDecl"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(mctx0),
+            crate::Handle::into_raw(mvar_id1),
+        )
+    };
+    unsafe { <crate::lean::metavar_context::MetavarContext as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.withFreshCache` (compiled: `l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_withFreshCache`)
+pub fn with_fresh_cache<T0: crate::Handle>(
+    x1: crate::Obj,
+    a2: &crate::lean::metavar_context::MkBindingContext,
+    a3: crate::lean::metavar_context::MkBindingState,
+) -> crate::init::prelude::Result<
+    crate::lean::metavar_context::Exception,
+    crate::lean::metavar_context::MkBindingState,
+    T0,
+> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_withFreshCache"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(x1),
+            crate::Handle::as_raw(a2),
+            crate::Handle::into_raw(a3),
+        )
+    };
+    unsafe {
+        <crate::init::prelude::Result<
+            crate::lean::metavar_context::Exception,
+            crate::lean::metavar_context::MkBindingState,
+            T0,
+        > as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.findExprDependsOn` (compiled: `l_Lean_findExprDependsOn`)
+pub fn find_expr_depends_on<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    inst2: crate::lean::metavar_context::MonadMCtx<T0>,
+    e3: crate::lean::expr::Expr,
+    pf4: crate::Closure,
+    pm5: crate::Closure,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_findExprDependsOn"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(e3),
+            crate::Handle::into_raw(pf4),
+            crate::Handle::into_raw(pm5),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.hasAssignedMVar` (compiled: `l_Lean_hasAssignedMVar`)
+pub fn has_assigned_m_var<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    inst2: crate::lean::metavar_context::MonadMCtx<T0>,
+    a3: crate::lean::expr::Expr,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_hasAssignedMVar"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(a3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MVarId.assign` (compiled: `l_Lean_MVarId_assign`)
+pub fn assign<T0: crate::Handle>(
+    inst1: crate::lean::metavar_context::MonadMCtx<T0>,
+    mvar_id2: crate::lean::expr::MVarId,
+    val3: crate::lean::expr::Expr,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MVarId_assign"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(mvar_id2),
+            crate::Handle::into_raw(val3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.instReprMetavarKind.repr` (compiled: `l_Lean_instReprMetavarKind_repr`)
+pub fn repr(
+    x0: crate::lean::metavar_context::MetavarKind,
+    prec1: &crate::Nat,
+) -> crate::init::data::format::basic::Format {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instReprMetavarKind_repr"]
+        fn f(x0: u8, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(x0 as u8, crate::Handle::as_raw(prec1)) };
+    unsafe { <crate::init::data::format::basic::Format as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.setMVarUserName` (compiled: `l_Lean_MetavarContext_setMVarUserName`)
+pub fn set_m_var_user_name(
+    mctx0: crate::lean::metavar_context::MetavarContext,
+    mvar_id1: crate::lean::expr::MVarId,
+    user_name2: crate::init::prelude::Name,
+) -> crate::lean::metavar_context::MetavarContext {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_setMVarUserName"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(mctx0),
+            crate::Handle::into_raw(mvar_id1),
+            crate::Handle::into_raw(user_name2),
+        )
+    };
+    unsafe { <crate::lean::metavar_context::MetavarContext as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.instInhabitedLocalInstance` (compiled: `l_Lean_instInhabitedLocalInstance`)
+pub fn inst_inhabited_local_instance()
+-> crate::init::prelude::Inhabited<crate::lean::metavar_context::LocalInstance> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instInhabitedLocalInstance"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::prelude::Inhabited<crate::lean::metavar_context::LocalInstance> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkLambda'` (compiled: `l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_mkLambda_x27`)
+pub fn mk_lambda_prime(
+    x0: crate::init::prelude::Name,
+    bi1: crate::lean::expr::BinderInfo,
+    t2: crate::lean::expr::Expr,
+    b3: crate::lean::expr::Expr,
+    eta_reduce4: bool,
+) -> crate::lean::expr::Expr {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_mkLambda_x27"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: u8,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(x0),
+            bi1 as u8,
+            crate::Handle::into_raw(t2),
+            crate::Handle::into_raw(b3),
+            eta_reduce4 as u8,
+        )
+    };
+    unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.exprDependsOn` (compiled: `l_Lean_exprDependsOn`)
+pub fn expr_depends_on<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    inst2: crate::lean::metavar_context::MonadMCtx<T0>,
+    e3: crate::lean::expr::Expr,
+    fvar_id4: crate::lean::expr::FVarId,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_exprDependsOn"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(e3),
+            crate::Handle::into_raw(fvar_id4),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MVarId.setFVarBinderInfo` (compiled: `l_Lean_MVarId_setFVarBinderInfo`)
+pub fn m_var_id_set_f_var_binder_info<T0: crate::Handle>(
+    inst1: crate::lean::metavar_context::MonadMCtx<T0>,
+    mvar_id2: crate::lean::expr::MVarId,
+    fvar_id3: crate::lean::expr::FVarId,
+    bi4: crate::lean::expr::BinderInfo,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MVarId_setFVarBinderInfo"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(mvar_id2),
+            crate::Handle::into_raw(fvar_id3),
+            bi4 as u8,
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.instMonadMCtxStateMMetavarContext` (compiled: `l_Lean_instMonadMCtxStateMMetavarContext`)
+pub fn inst_monad_m_ctx_state_m_metavar_context()
+-> crate::lean::metavar_context::MonadMCtx<crate::Obj> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instMonadMCtxStateMMetavarContext"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::lean::metavar_context::MonadMCtx<crate::Obj> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.mkForall` (compiled: `l_Lean_MetavarContext_mkForall`)
+pub fn mk_forall(
+    xs0: &crate::Array<crate::lean::expr::Expr>,
+    e1: crate::lean::expr::Expr,
+    used_only2: bool,
+    used_let_only3: bool,
+    generalize_nondep_let4: bool,
+    binder_info_for_m_vars5: crate::lean::expr::BinderInfo,
+    a6: &crate::lean::metavar_context::MkBindingMContext,
+    a7: crate::lean::metavar_context::MkBindingState,
+) -> crate::init::prelude::Result<
+    crate::lean::metavar_context::Exception,
+    crate::lean::metavar_context::MkBindingState,
+    crate::lean::expr::Expr,
+> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_mkForall"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: u8,
+            x3: u8,
+            x4: u8,
+            x5: u8,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(xs0),
+            crate::Handle::into_raw(e1),
+            used_only2 as u8,
+            used_let_only3 as u8,
+            generalize_nondep_let4 as u8,
+            binder_info_for_m_vars5 as u8,
+            crate::Handle::as_raw(a6),
+            crate::Handle::into_raw(a7),
+        )
+    };
+    unsafe {
+        <crate::init::prelude::Result<
+            crate::lean::metavar_context::Exception,
+            crate::lean::metavar_context::MkBindingState,
+            crate::lean::expr::Expr,
+        > as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `_private.Lean.MetavarContext.0.Lean.DependsOn.dep.visitApp` (compiled: `l___private_Lean_MetavarContext_0__Lean_DependsOn_dep_visitApp`)
+pub fn dep_visit_app(
+    pf0: crate::Closure,
+    pm1: crate::Closure,
+    a2: crate::lean::expr::Expr,
+    a3: crate::lean::metavar_context::DependsOnState,
+) -> crate::Obj {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_MetavarContext_0__Lean_DependsOn_dep_visitApp"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(pf0),
+            crate::Handle::into_raw(pm1),
+            crate::Handle::into_raw(a2),
+            crate::Handle::into_raw(a3),
+        )
+    };
+    unsafe { <crate::Obj as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.instInhabitedMetavarKind.default` (compiled: `l_Lean_instInhabitedMetavarKind_default`)
+pub fn inst_inhabited_metavar_kind_default() -> crate::lean::metavar_context::MetavarKind {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instInhabitedMetavarKind_default"]
+        fn f() -> u8;
+    }
+    let r = unsafe { f() };
+    crate::lean::metavar_context::MetavarKind::from_repr(r)
+}
+
+/// `Lean.assignDelayedMVar` (compiled: `l_Lean_assignDelayedMVar`)
+pub fn assign_delayed_m_var<T0: crate::Handle>(
+    inst1: crate::lean::metavar_context::MonadMCtx<T0>,
+    mvar_id2: crate::lean::expr::MVarId,
+    fvars3: crate::Array<crate::lean::expr::Expr>,
+    mvar_id_pending4: crate::lean::expr::MVarId,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_assignDelayedMVar"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(mvar_id2),
+            crate::Handle::into_raw(fvars3),
+            crate::Handle::into_raw(mvar_id_pending4),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.elimMVarDeps` (compiled: `l_Lean_MetavarContext_elimMVarDeps`)
+pub fn metavar_context_elim_m_var_deps(
+    xs0: &crate::Array<crate::lean::expr::Expr>,
+    e1: crate::lean::expr::Expr,
+    preserve_order2: bool,
+    a3: &crate::lean::metavar_context::MkBindingMContext,
+    a4: crate::lean::metavar_context::MkBindingState,
+) -> crate::init::prelude::Result<
+    crate::lean::metavar_context::Exception,
+    crate::lean::metavar_context::MkBindingState,
+    crate::lean::expr::Expr,
+> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_elimMVarDeps"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: u8,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(xs0),
+            crate::Handle::into_raw(e1),
+            preserve_order2 as u8,
+            crate::Handle::as_raw(a3),
+            crate::Handle::into_raw(a4),
+        )
+    };
+    unsafe {
+        <crate::init::prelude::Result<
+            crate::lean::metavar_context::Exception,
+            crate::lean::metavar_context::MkBindingState,
+            crate::lean::expr::Expr,
+        > as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.MetavarContext.collectForwardDeps` (compiled: `l_Lean_MetavarContext_collectForwardDeps`)
+pub fn metavar_context_collect_forward_deps(
+    to_revert0: crate::Array<crate::lean::expr::Expr>,
+    preserve_order1: bool,
+    generalize_nondep_let2: bool,
+    a3: &crate::lean::metavar_context::MkBindingMContext,
+    a4: crate::lean::metavar_context::MkBindingState,
+) -> crate::init::prelude::Result<
+    crate::lean::metavar_context::Exception,
+    crate::lean::metavar_context::MkBindingState,
+    crate::Array<crate::lean::expr::Expr>,
+> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_collectForwardDeps"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: u8,
+            x2: u8,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(to_revert0),
+            preserve_order1 as u8,
+            generalize_nondep_let2 as u8,
+            crate::Handle::as_raw(a3),
+            crate::Handle::into_raw(a4),
+        )
+    };
+    unsafe {
+        <crate::init::prelude::Result<
+            crate::lean::metavar_context::Exception,
+            crate::lean::metavar_context::MkBindingState,
+            crate::Array<crate::lean::expr::Expr>,
+        > as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.isLevelMVarAssigned` (compiled: `l_Lean_isLevelMVarAssigned`)
+pub fn is_level_m_var_assigned<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    inst2: crate::lean::metavar_context::MonadMCtx<T0>,
+    mvar_id3: crate::lean::level::LevelMVarId,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_isLevelMVarAssigned"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(mvar_id3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.getDelayedMVarAssignment?` (compiled: `l_Lean_getDelayedMVarAssignment_x3f`)
+pub fn get_delayed_m_var_assignment_q<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    inst2: crate::lean::metavar_context::MonadMCtx<T0>,
+    mvar_id3: crate::lean::expr::MVarId,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_getDelayedMVarAssignment_x3f"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(mvar_id3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.LevelMVarToParam.main` (compiled: `l_Lean_MetavarContext_LevelMVarToParam_main`)
+pub fn level_m_var_to_param_main(
+    e0: crate::lean::expr::Expr,
+    a1: &crate::lean::metavar_context::LevelMVarToParamContext,
+    a2: crate::lean::metavar_context::LevelMVarToParamState,
+) -> crate::Obj {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_LevelMVarToParam_main"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::as_raw(a1),
+            crate::Handle::into_raw(a2),
+        )
+    };
+    unsafe { <crate::Obj as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.setMCtx` (compiled: `l_Lean_setMCtx`)
+pub fn set_m_ctx<T0: crate::Handle>(
+    inst1: crate::lean::metavar_context::MonadMCtx<T0>,
+    mctx2: crate::lean::metavar_context::MetavarContext,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_setMCtx"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(mctx2),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.LevelMVarToParam.visitLevel` (compiled: `l_Lean_MetavarContext_LevelMVarToParam_visitLevel`)
+pub fn visit_level(
+    u0: crate::lean::level::Level,
+    a1: &crate::lean::metavar_context::LevelMVarToParamContext,
+    a2: crate::lean::metavar_context::LevelMVarToParamState,
+) -> crate::Obj {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_LevelMVarToParam_visitLevel"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(u0),
+            crate::Handle::as_raw(a1),
+            crate::Handle::into_raw(a2),
+        )
+    };
+    unsafe { <crate::Obj as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.instBEqLocalInstance` (compiled: `l_Lean_instBEqLocalInstance`)
+pub fn inst_b_eq_local_instance()
+-> crate::init::prelude::BEq<crate::lean::metavar_context::LocalInstance> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instBEqLocalInstance"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::prelude::BEq<crate::lean::metavar_context::LocalInstance> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.instMonadMCtxStateRefT'MetavarContextST` (compiled: `l_Lean_instMonadMCtxStateRefT_x27MetavarContextST`)
+pub fn inst_monad_m_ctx_state_ref_t_prime_metavar_context_st()
+-> crate::lean::metavar_context::MonadMCtx<crate::Obj> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instMonadMCtxStateRefT_x27MetavarContextST"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Obj::boxed(0).into_raw()) };
+    unsafe { <crate::lean::metavar_context::MonadMCtx<crate::Obj> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.instInhabitedSynthNormMemoSlot.default` (compiled: `l_Lean_instInhabitedSynthNormMemoSlot_default`)
+pub fn inst_inhabited_synth_norm_memo_slot_default()
+-> crate::lean::metavar_context::SynthNormMemoSlot {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instInhabitedSynthNormMemoSlot_default"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::lean::metavar_context::SynthNormMemoSlot as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.addExprMVarDeclExp` (compiled: `l_Lean_MetavarContext_addExprMVarDeclExp`)
+pub fn add_expr_m_var_decl_exp(
+    mctx0: crate::lean::metavar_context::MetavarContext,
+    mvar_id1: crate::lean::expr::MVarId,
+    user_name2: crate::init::prelude::Name,
+    lctx3: crate::lean::local_context::LocalContext,
+    local_instances4: crate::Array<crate::lean::metavar_context::LocalInstance>,
+    r_type5: crate::lean::expr::Expr,
+    kind6: crate::lean::metavar_context::MetavarKind,
+) -> crate::lean::metavar_context::MetavarContext {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_addExprMVarDeclExp"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(mctx0),
+            crate::Handle::into_raw(mvar_id1),
+            crate::Handle::into_raw(user_name2),
+            crate::Handle::into_raw(lctx3),
+            crate::Handle::into_raw(local_instances4),
+            crate::Handle::into_raw(r_type5),
+            kind6 as u8,
+        )
+    };
+    unsafe { <crate::lean::metavar_context::MetavarContext as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.assignLevelMVarExp` (compiled: `lean_assign_lmvar`)
+pub fn assign_level_m_var_exp(
+    m0: crate::lean::metavar_context::MetavarContext,
+    mvar_id1: crate::lean::level::LevelMVarId,
+    val2: crate::lean::level::Level,
+) -> crate::lean::metavar_context::MetavarContext {
+    unsafe extern "C" {
+        #[link_name = "lean_assign_lmvar"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(m0),
+            crate::Handle::into_raw(mvar_id1),
+            crate::Handle::into_raw(val2),
+        )
+    };
+    unsafe { <crate::lean::metavar_context::MetavarContext as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.getLevelDepth` (compiled: `l_Lean_MetavarContext_getLevelDepth`)
+pub fn get_level_depth(
+    mctx0: &crate::lean::metavar_context::MetavarContext,
+    mvar_id1: crate::lean::level::LevelMVarId,
+) -> crate::Nat {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_getLevelDepth"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(mctx0),
+            crate::Handle::into_raw(mvar_id1),
+        )
+    };
+    unsafe { <crate::Nat as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.LevelMVarToParam.instMonadMCtxM` (compiled: `l_Lean_MetavarContext_LevelMVarToParam_instMonadMCtxM`)
+pub fn level_m_var_to_param_inst_monad_m_ctx_m()
+-> crate::lean::metavar_context::MonadMCtx<crate::Obj> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_LevelMVarToParam_instMonadMCtxM"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::lean::metavar_context::MonadMCtx<crate::Obj> as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.MetavarContext.0.Lean.DependsOn.dep.visitMain` (compiled: `l___private_Lean_MetavarContext_0__Lean_DependsOn_dep_visitMain`)
+pub fn visit_main(
+    pf0: crate::Closure,
+    pm1: crate::Closure,
+    a2: crate::lean::expr::Expr,
+    a3: crate::lean::metavar_context::DependsOnState,
+) -> crate::Obj {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_MetavarContext_0__Lean_DependsOn_dep_visitMain"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(pf0),
+            crate::Handle::into_raw(pm1),
+            crate::Handle::into_raw(a2),
+            crate::Handle::into_raw(a3),
+        )
+    };
+    unsafe { <crate::Obj as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarKind.syntheticOpaque.elim` (compiled: `l_Lean_MetavarKind_syntheticOpaque_elim`)
+pub fn synthetic_opaque_elim<T0: crate::Handle>(
+    t1: crate::lean::metavar_context::MetavarKind,
+    synthetic_opaque3: &T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarKind_syntheticOpaque_elim"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: u8,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            t1 as u8,
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::as_raw(synthetic_opaque3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MVarId.setFVarType` (compiled: `l_Lean_MVarId_setFVarType`)
+pub fn m_var_id_set_f_var_type<T0: crate::Handle>(
+    inst1: crate::lean::metavar_context::MonadMCtx<T0>,
+    mvar_id2: crate::lean::expr::MVarId,
+    fvar_id3: crate::lean::expr::FVarId,
+    r_type4: crate::lean::expr::Expr,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MVarId_setFVarType"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(mvar_id2),
+            crate::Handle::into_raw(fvar_id3),
+            crate::Handle::into_raw(r_type4),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.DelayedMetavarAssignment.fvarsExp` (compiled: `lean_delayed_mvar_assignment_fvars`)
+pub fn fvars_exp(
+    d0: crate::lean::metavar_context::DelayedMetavarAssignment,
+) -> crate::Array<crate::lean::expr::Expr> {
+    unsafe extern "C" {
+        #[link_name = "lean_delayed_mvar_assignment_fvars"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(d0)) };
+    unsafe { <crate::Array<crate::lean::expr::Expr> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarKind.isSyntheticOpaque` (compiled: `l_Lean_MetavarKind_isSyntheticOpaque`)
+pub fn is_synthetic_opaque(a0: crate::lean::metavar_context::MetavarKind) -> bool {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarKind_isSyntheticOpaque"]
+        fn f(x0: u8) -> u8;
+    }
+    let r = unsafe { f(a0 as u8) };
+    r != 0
+}
+
+/// `Lean.MetavarContext.findLevelDecl?` (compiled: `l_Lean_MetavarContext_findLevelDecl_x3f`)
+pub fn find_level_decl_q(
+    mctx0: &crate::lean::metavar_context::MetavarContext,
+    mvar_id1: &crate::lean::level::LevelMVarId,
+) -> crate::Option<crate::lean::metavar_context::LevelMetavarDecl> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_findLevelDecl_x3f"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(mctx0),
+            crate::Handle::as_raw(mvar_id1),
+        )
+    };
+    unsafe {
+        <crate::Option<crate::lean::metavar_context::LevelMetavarDecl> as crate::Handle>::from_raw(
+            r,
+        )
+    }
+}
+
+/// `Lean.instInhabitedLevelMetavarDecl` (compiled: `l_Lean_instInhabitedLevelMetavarDecl`)
+pub fn inst_inhabited_level_metavar_decl()
+-> crate::init::prelude::Inhabited<crate::lean::metavar_context::LevelMetavarDecl> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instInhabitedLevelMetavarDecl"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::prelude::Inhabited<crate::lean::metavar_context::LevelMetavarDecl> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.instantiateLevelMVarsImp` (compiled: `lean_instantiate_level_mvars`)
+pub fn instantiate_level_m_vars_imp(
+    mctx0: crate::lean::metavar_context::MetavarContext,
+    l1: crate::lean::level::Level,
+) -> crate::Prod<crate::lean::metavar_context::MetavarContext, crate::lean::level::Level> {
+    unsafe extern "C" {
+        #[link_name = "lean_instantiate_level_mvars"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(mctx0), crate::Handle::into_raw(l1)) };
+    unsafe {
+        <crate::Prod<crate::lean::metavar_context::MetavarContext, crate::lean::level::Level> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkAuxMVarType.abstractRangeAux` (compiled: `l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_mkAuxMVarType_abstractRangeAux`)
+pub fn abstract_range_aux(
+    xs0: &crate::Array<crate::lean::expr::Expr>,
+    i1: &crate::Nat,
+    e2: crate::lean::expr::Expr,
+    a3: &crate::lean::metavar_context::MkBindingContext,
+    a4: crate::lean::metavar_context::MkBindingState,
+) -> crate::init::prelude::Result<
+    crate::lean::metavar_context::Exception,
+    crate::lean::metavar_context::MkBindingState,
+    crate::lean::expr::Expr,
+> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_mkAuxMVarType_abstractRangeAux"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(xs0),
+            crate::Handle::as_raw(i1),
+            crate::Handle::into_raw(e2),
+            crate::Handle::as_raw(a3),
+            crate::Handle::into_raw(a4),
+        )
+    };
+    unsafe {
+        <crate::init::prelude::Result<
+            crate::lean::metavar_context::Exception,
+            crate::lean::metavar_context::MkBindingState,
+            crate::lean::expr::Expr,
+        > as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.localDeclDependsOn` (compiled: `l_Lean_localDeclDependsOn`)
+pub fn local_decl_depends_on<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    inst2: crate::lean::metavar_context::MonadMCtx<T0>,
+    local_decl3: crate::lean::local_context::LocalDecl,
+    fvar_id4: crate::lean::expr::FVarId,
+    generalize_nondep_let5: bool,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_localDeclDependsOn"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(local_decl3),
+            crate::Handle::into_raw(fvar_id4),
+            generalize_nondep_let5 as u8,
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarKind.ctorElim` (compiled: `l_Lean_MetavarKind_ctorElim`)
+pub fn ctor_elim<T0: crate::Handle>(
+    ctor_idx1: &crate::Nat,
+    t2: crate::lean::metavar_context::MetavarKind,
+    k4: &crate::Obj,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarKind_ctorElim"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: u8,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::as_raw(ctor_idx1),
+            t2 as u8,
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::as_raw(k4),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.modifyExprMVarLCtx` (compiled: `l_Lean_MetavarContext_modifyExprMVarLCtx`)
+pub fn modify_expr_m_var_l_ctx(
+    mctx0: crate::lean::metavar_context::MetavarContext,
+    mvar_id1: crate::lean::expr::MVarId,
+    f2: crate::Closure,
+) -> crate::lean::metavar_context::MetavarContext {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_modifyExprMVarLCtx"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(mctx0),
+            crate::Handle::into_raw(mvar_id1),
+            crate::Handle::into_raw(f2),
+        )
+    };
+    unsafe { <crate::lean::metavar_context::MetavarContext as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.addExprMVarDecl` (compiled: `l_Lean_MetavarContext_addExprMVarDecl`)
+pub fn add_expr_m_var_decl(
+    mctx0: crate::lean::metavar_context::MetavarContext,
+    mvar_id1: crate::lean::expr::MVarId,
+    user_name2: crate::init::prelude::Name,
+    lctx3: crate::lean::local_context::LocalContext,
+    local_instances4: crate::Array<crate::lean::metavar_context::LocalInstance>,
+    r_type5: crate::lean::expr::Expr,
+    kind6: crate::lean::metavar_context::MetavarKind,
+    num_scope_args7: crate::Nat,
+) -> crate::lean::metavar_context::MetavarContext {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_addExprMVarDecl"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: u8,
+            x7: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(mctx0),
+            crate::Handle::into_raw(mvar_id1),
+            crate::Handle::into_raw(user_name2),
+            crate::Handle::into_raw(lctx3),
+            crate::Handle::into_raw(local_instances4),
+            crate::Handle::into_raw(r_type5),
+            kind6 as u8,
+            crate::Handle::into_raw(num_scope_args7),
+        )
+    };
+    unsafe { <crate::lean::metavar_context::MetavarContext as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.MkBinding.instMonadMCtxM` (compiled: `l_Lean_MetavarContext_MkBinding_instMonadMCtxM`)
+pub fn mk_binding_inst_monad_m_ctx_m() -> crate::lean::metavar_context::MonadMCtx<crate::Obj> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_MkBinding_instMonadMCtxM"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::lean::metavar_context::MonadMCtx<crate::Obj> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.isWellFormed` (compiled: `l_Lean_MetavarContext_isWellFormed`)
+pub fn is_well_formed<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    inst2: crate::lean::metavar_context::MonadMCtx<T0>,
+    lctx3: crate::lean::local_context::LocalContext,
+    a4: crate::lean::expr::Expr,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_isWellFormed"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(lctx3),
+            crate::Handle::into_raw(a4),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.MkBinding.reduceLocalContext` (compiled: `l_Lean_MetavarContext_MkBinding_reduceLocalContext`)
+pub fn reduce_local_context(
+    lctx0: crate::lean::local_context::LocalContext,
+    to_revert1: &crate::Array<crate::lean::expr::Expr>,
+) -> crate::lean::local_context::LocalContext {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_MkBinding_reduceLocalContext"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(lctx0),
+            crate::Handle::as_raw(to_revert1),
+        )
+    };
+    unsafe { <crate::lean::local_context::LocalContext as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.MetavarContext.0.Lean.DependsOn.dep` (compiled: `l___private_Lean_MetavarContext_0__Lean_DependsOn_dep`)
+pub fn dep(
+    pf0: crate::Closure,
+    pm1: crate::Closure,
+    e2: crate::lean::expr::Expr,
+    a3: crate::lean::metavar_context::DependsOnState,
+) -> crate::Obj {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_MetavarContext_0__Lean_DependsOn_dep"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(pf0),
+            crate::Handle::into_raw(pm1),
+            crate::Handle::into_raw(e2),
+            crate::Handle::into_raw(a3),
+        )
+    };
+    unsafe { <crate::Obj as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.LocalInstances.erase` (compiled: `l_Lean_LocalInstances_erase`)
+pub fn erase(
+    local_insts0: crate::Array<crate::lean::metavar_context::LocalInstance>,
+    fvar_id1: crate::lean::expr::FVarId,
+) -> crate::Array<crate::lean::metavar_context::LocalInstance> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_LocalInstances_erase"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(local_insts0),
+            crate::Handle::into_raw(fvar_id1),
+        )
+    };
+    unsafe {
+        <crate::Array<crate::lean::metavar_context::LocalInstance> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.MetavarKind.natural.elim` (compiled: `l_Lean_MetavarKind_natural_elim`)
+pub fn natural_elim<T0: crate::Handle>(
+    t1: crate::lean::metavar_context::MetavarKind,
+    natural3: &T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarKind_natural_elim"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: u8,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            t1 as u8,
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::as_raw(natural3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.localDeclDependsOnPred` (compiled: `l_Lean_localDeclDependsOnPred`)
+pub fn local_decl_depends_on_pred<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    inst2: crate::lean::metavar_context::MonadMCtx<T0>,
+    local_decl3: crate::lean::local_context::LocalDecl,
+    pf4: crate::Closure,
+    pm5: crate::Closure,
+    generalize_nondep_let6: bool,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_localDeclDependsOnPred"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(local_decl3),
+            crate::Handle::into_raw(pf4),
+            crate::Handle::into_raw(pm5),
+            generalize_nondep_let6 as u8,
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.levelMVarToParam` (compiled: `l_Lean_MetavarContext_levelMVarToParam`)
+pub fn level_m_var_to_param(
+    mctx0: crate::lean::metavar_context::MetavarContext,
+    already_used_pred1: crate::Closure,
+    except2: crate::Closure,
+    e3: crate::lean::expr::Expr,
+    param_name_prefix4: crate::init::prelude::Name,
+    next_param_idx5: crate::Nat,
+) -> crate::lean::metavar_context::UnivMVarParamResult {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_levelMVarToParam"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(mctx0),
+            crate::Handle::into_raw(already_used_pred1),
+            crate::Handle::into_raw(except2),
+            crate::Handle::into_raw(e3),
+            crate::Handle::into_raw(param_name_prefix4),
+            crate::Handle::into_raw(next_param_idx5),
+        )
+    };
+    unsafe { <crate::lean::metavar_context::UnivMVarParamResult as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MVarId.isAssigned` (compiled: `l_Lean_MVarId_isAssigned`)
+pub fn is_assigned<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    inst2: crate::lean::metavar_context::MonadMCtx<T0>,
+    mvar_id3: crate::lean::expr::MVarId,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MVarId_isAssigned"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(mvar_id3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.isLevelMVarAssignable` (compiled: `l_Lean_isLevelMVarAssignable`)
+pub fn is_level_m_var_assignable<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    inst2: crate::lean::metavar_context::MonadMCtx<T0>,
+    mvar_id3: crate::lean::level::LevelMVarId,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_isLevelMVarAssignable"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(mvar_id3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.LevelMVarToParam.mkParamName` (compiled: `l_Lean_MetavarContext_LevelMVarToParam_mkParamName`)
+pub fn mk_param_name(
+    a0: &crate::lean::metavar_context::LevelMVarToParamContext,
+    a1: crate::lean::metavar_context::LevelMVarToParamState,
+) -> crate::Obj {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_LevelMVarToParam_mkParamName"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(a0), crate::Handle::into_raw(a1)) };
+    unsafe { <crate::Obj as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.MkBinding.collectForwardDeps` (compiled: `l_Lean_MetavarContext_MkBinding_collectForwardDeps`)
+pub fn mk_binding_collect_forward_deps(
+    lctx0: crate::lean::local_context::LocalContext,
+    to_revert1: crate::Array<crate::lean::expr::Expr>,
+    generalize_nondep_let2: bool,
+    a3: &crate::lean::metavar_context::MkBindingContext,
+    a4: crate::lean::metavar_context::MkBindingState,
+) -> crate::init::prelude::Result<
+    crate::lean::metavar_context::Exception,
+    crate::lean::metavar_context::MkBindingState,
+    crate::Array<crate::lean::expr::Expr>,
+> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_MkBinding_collectForwardDeps"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: u8,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(lctx0),
+            crate::Handle::into_raw(to_revert1),
+            generalize_nondep_let2 as u8,
+            crate::Handle::as_raw(a3),
+            crate::Handle::into_raw(a4),
+        )
+    };
+    unsafe {
+        <crate::init::prelude::Result<
+            crate::lean::metavar_context::Exception,
+            crate::lean::metavar_context::MkBindingState,
+            crate::Array<crate::lean::expr::Expr>,
+        > as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.instantiateLCtxMVars` (compiled: `l_Lean_instantiateLCtxMVars`)
+pub fn instantiate_l_ctx_m_vars<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    inst2: crate::lean::metavar_context::MonadMCtx<T0>,
+    lctx3: crate::lean::local_context::LocalContext,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instantiateLCtxMVars"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(lctx3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.MkBinding.revert` (compiled: `l_Lean_MetavarContext_MkBinding_revert`)
+pub fn mk_binding_revert(
+    xs0: &crate::Array<crate::lean::expr::Expr>,
+    mvar_id1: crate::lean::expr::MVarId,
+    a2: &crate::lean::metavar_context::MkBindingContext,
+    a3: crate::lean::metavar_context::MkBindingState,
+) -> crate::init::prelude::Result<
+    crate::lean::metavar_context::Exception,
+    crate::lean::metavar_context::MkBindingState,
+    crate::Prod<crate::lean::expr::Expr, crate::Array<crate::lean::expr::Expr>>,
+> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_MkBinding_revert"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(xs0),
+            crate::Handle::into_raw(mvar_id1),
+            crate::Handle::as_raw(a2),
+            crate::Handle::into_raw(a3),
+        )
+    };
+    unsafe {
+        <crate::init::prelude::Result<
+            crate::lean::metavar_context::Exception,
+            crate::lean::metavar_context::MkBindingState,
+            crate::Prod<crate::lean::expr::Expr, crate::Array<crate::lean::expr::Expr>>,
+        > as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.MetavarContext.getExprAssignmentCore?` (compiled: `l_Lean_MetavarContext_getExprAssignmentCore_x3f`)
+pub fn get_expr_assignment_core_q(
+    m0: &crate::lean::metavar_context::MetavarContext,
+    mvar_id1: &crate::lean::expr::MVarId,
+) -> crate::Option<crate::lean::expr::Expr> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_getExprAssignmentCore_x3f"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(m0), crate::Handle::as_raw(mvar_id1)) };
+    unsafe { <crate::Option<crate::lean::expr::Expr> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.isAnonymousMVar` (compiled: `l_Lean_MetavarContext_isAnonymousMVar`)
+pub fn is_anonymous_m_var(
+    mctx0: &crate::lean::metavar_context::MetavarContext,
+    mvar_id1: &crate::lean::expr::MVarId,
+) -> bool {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_isAnonymousMVar"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> u8;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(mctx0),
+            crate::Handle::as_raw(mvar_id1),
+        )
+    };
+    r != 0
+}
+
+/// `Lean.MetavarContext.mkBinding` (compiled: `l_Lean_MetavarContext_mkBinding`)
+pub fn metavar_context_mk_binding(
+    is_lambda0: bool,
+    xs1: &crate::Array<crate::lean::expr::Expr>,
+    e2: crate::lean::expr::Expr,
+    used_only3: bool,
+    used_let_only4: bool,
+    eta_reduce5: bool,
+    generalize_nondep_let6: bool,
+    binder_info_for_m_vars7: crate::lean::expr::BinderInfo,
+    a8: &crate::lean::metavar_context::MkBindingMContext,
+    a9: crate::lean::metavar_context::MkBindingState,
+) -> crate::init::prelude::Result<
+    crate::lean::metavar_context::Exception,
+    crate::lean::metavar_context::MkBindingState,
+    crate::lean::expr::Expr,
+> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_mkBinding"]
+        fn f(
+            x0: u8,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: u8,
+            x4: u8,
+            x5: u8,
+            x6: u8,
+            x7: u8,
+            x8: *mut crate::lean_object,
+            x9: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            is_lambda0 as u8,
+            crate::Handle::as_raw(xs1),
+            crate::Handle::into_raw(e2),
+            used_only3 as u8,
+            used_let_only4 as u8,
+            eta_reduce5 as u8,
+            generalize_nondep_let6 as u8,
+            binder_info_for_m_vars7 as u8,
+            crate::Handle::as_raw(a8),
+            crate::Handle::into_raw(a9),
+        )
+    };
+    unsafe {
+        <crate::init::prelude::Result<
+            crate::lean::metavar_context::Exception,
+            crate::lean::metavar_context::MkBindingState,
+            crate::lean::expr::Expr,
+        > as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.assignExp` (compiled: `lean_assign_mvar`)
+pub fn assign_exp(
+    m0: crate::lean::metavar_context::MetavarContext,
+    mvar_id1: crate::lean::expr::MVarId,
+    val2: crate::lean::expr::Expr,
+) -> crate::lean::metavar_context::MetavarContext {
+    unsafe extern "C" {
+        #[link_name = "lean_assign_mvar"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(m0),
+            crate::Handle::into_raw(mvar_id1),
+            crate::Handle::into_raw(val2),
+        )
+    };
+    unsafe { <crate::lean::metavar_context::MetavarContext as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.instInhabitedSynthNormMemoSlot` (compiled: `l_Lean_instInhabitedSynthNormMemoSlot`)
+pub fn inst_inhabited_synth_norm_memo_slot()
+-> crate::init::prelude::Inhabited<crate::lean::metavar_context::SynthNormMemoSlot> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instInhabitedSynthNormMemoSlot"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::prelude::Inhabited<crate::lean::metavar_context::SynthNormMemoSlot> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.MetavarContext.MkBinding.elimMVarDeps` (compiled: `l_Lean_MetavarContext_MkBinding_elimMVarDeps`)
+pub fn mk_binding_elim_m_var_deps(
+    xs0: &crate::Array<crate::lean::expr::Expr>,
+    e1: crate::lean::expr::Expr,
+    a2: &crate::lean::metavar_context::MkBindingContext,
+    a3: crate::lean::metavar_context::MkBindingState,
+) -> crate::init::prelude::Result<
+    crate::lean::metavar_context::Exception,
+    crate::lean::metavar_context::MkBindingState,
+    crate::lean::expr::Expr,
+> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_MkBinding_elimMVarDeps"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(xs0),
+            crate::Handle::into_raw(e1),
+            crate::Handle::as_raw(a2),
+            crate::Handle::into_raw(a3),
+        )
+    };
+    unsafe {
+        <crate::init::prelude::Result<
+            crate::lean::metavar_context::Exception,
+            crate::lean::metavar_context::MkBindingState,
+            crate::lean::expr::Expr,
+        > as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.MetavarContext.MkBinding.preserveOrder` (compiled: `l_Lean_MetavarContext_MkBinding_preserveOrder`)
+pub fn preserve_order(
+    a0: &crate::lean::metavar_context::MkBindingContext,
+    a1: crate::lean::metavar_context::MkBindingState,
+) -> crate::init::prelude::Result<
+    crate::lean::metavar_context::Exception,
+    crate::lean::metavar_context::MkBindingState,
+    crate::Boxed<bool>,
+> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_MkBinding_preserveOrder"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(a0), crate::Handle::into_raw(a1)) };
+    unsafe {
+        <crate::init::prelude::Result<
+            crate::lean::metavar_context::Exception,
+            crate::lean::metavar_context::MkBindingState,
+            crate::Boxed<bool>,
+        > as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.MetavarContext.abstractRange` (compiled: `l_Lean_MetavarContext_abstractRange`)
+pub fn metavar_context_abstract_range(
+    e0: crate::lean::expr::Expr,
+    n1: &crate::Nat,
+    xs2: &crate::Array<crate::lean::expr::Expr>,
+    a3: &crate::lean::metavar_context::MkBindingMContext,
+    a4: crate::lean::metavar_context::MkBindingState,
+) -> crate::init::prelude::Result<
+    crate::lean::metavar_context::Exception,
+    crate::lean::metavar_context::MkBindingState,
+    crate::lean::expr::Expr,
+> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_abstractRange"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::as_raw(n1),
+            crate::Handle::as_raw(xs2),
+            crate::Handle::as_raw(a3),
+            crate::Handle::into_raw(a4),
+        )
+    };
+    unsafe {
+        <crate::init::prelude::Result<
+            crate::lean::metavar_context::Exception,
+            crate::lean::metavar_context::MkBindingState,
+            crate::lean::expr::Expr,
+        > as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.MVarId.setFVarKind` (compiled: `l_Lean_MVarId_setFVarKind`)
+pub fn m_var_id_set_f_var_kind<T0: crate::Handle>(
+    inst1: crate::lean::metavar_context::MonadMCtx<T0>,
+    mvar_id2: crate::lean::expr::MVarId,
+    fvar_id3: crate::lean::expr::FVarId,
+    kind4: crate::lean::local_context::LocalDeclKind,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MVarId_setFVarKind"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(mvar_id2),
+            crate::Handle::into_raw(fvar_id3),
+            kind4 as u8,
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.instInhabitedMetavarDecl` (compiled: `l_Lean_instInhabitedMetavarDecl`)
+pub fn inst_inhabited_metavar_decl()
+-> crate::init::prelude::Inhabited<crate::lean::metavar_context::MetavarDecl> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instInhabitedMetavarDecl"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::prelude::Inhabited<crate::lean::metavar_context::MetavarDecl> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.assignLevelMVar` (compiled: `l_Lean_assignLevelMVar`)
+pub fn assign_level_m_var<T0: crate::Handle>(
+    inst1: crate::lean::metavar_context::MonadMCtx<T0>,
+    mvar_id2: crate::lean::level::LevelMVarId,
+    val3: crate::lean::level::Level,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_assignLevelMVar"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(mvar_id2),
+            crate::Handle::into_raw(val3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.elimApp` (compiled: `l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_elimApp`)
+pub fn elim_app(
+    xs0: &crate::Array<crate::lean::expr::Expr>,
+    f1: crate::lean::expr::Expr,
+    args2: crate::Array<crate::lean::expr::Expr>,
+    a3: &crate::lean::metavar_context::MkBindingContext,
+    a4: crate::lean::metavar_context::MkBindingState,
+) -> crate::init::prelude::Result<
+    crate::lean::metavar_context::Exception,
+    crate::lean::metavar_context::MkBindingState,
+    crate::lean::expr::Expr,
+> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_elimApp"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(xs0),
+            crate::Handle::into_raw(f1),
+            crate::Handle::into_raw(args2),
+            crate::Handle::as_raw(a3),
+            crate::Handle::into_raw(a4),
+        )
+    };
+    unsafe {
+        <crate::init::prelude::Result<
+            crate::lean::metavar_context::Exception,
+            crate::lean::metavar_context::MkBindingState,
+            crate::lean::expr::Expr,
+        > as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.instantiateLocalDeclMVars` (compiled: `l_Lean_instantiateLocalDeclMVars`)
+pub fn instantiate_local_decl_m_vars<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    inst2: crate::lean::metavar_context::MonadMCtx<T0>,
+    local_decl3: crate::lean::local_context::LocalDecl,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instantiateLocalDeclMVars"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(local_decl3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.instInhabitedLocalInstance.default` (compiled: `l_Lean_instInhabitedLocalInstance_default`)
+pub fn inst_inhabited_local_instance_default() -> crate::lean::metavar_context::LocalInstance {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instInhabitedLocalInstance_default"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::lean::metavar_context::LocalInstance as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.setFVarType` (compiled: `l_Lean_MetavarContext_setFVarType`)
+pub fn metavar_context_set_f_var_type(
+    mctx0: crate::lean::metavar_context::MetavarContext,
+    mvar_id1: crate::lean::expr::MVarId,
+    fvar_id2: crate::lean::expr::FVarId,
+    r_type3: crate::lean::expr::Expr,
+) -> crate::lean::metavar_context::MetavarContext {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_setFVarType"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(mctx0),
+            crate::Handle::into_raw(mvar_id1),
+            crate::Handle::into_raw(fvar_id2),
+            crate::Handle::into_raw(r_type3),
+        )
+    };
+    unsafe { <crate::lean::metavar_context::MetavarContext as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.MetavarContext.0.Lean.MetavarContext.LevelMVarToParam.main.visitApp` (compiled: `l___private_Lean_MetavarContext_0__Lean_MetavarContext_LevelMVarToParam_main_visitApp`)
+pub fn main_visit_app(
+    f0: crate::lean::expr::Expr,
+    args1: crate::Array<crate::lean::expr::Expr>,
+    a2: &crate::lean::metavar_context::LevelMVarToParamContext,
+    a3: crate::lean::metavar_context::LevelMVarToParamState,
+) -> crate::Obj {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_MetavarContext_0__Lean_MetavarContext_LevelMVarToParam_main_visitApp"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(f0),
+            crate::Handle::into_raw(args1),
+            crate::Handle::as_raw(a2),
+            crate::Handle::into_raw(a3),
+        )
+    };
+    unsafe { <crate::Obj as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MVarId.markInstanceTyped` (compiled: `l_Lean_MVarId_markInstanceTyped`)
+pub fn mark_instance_typed<T0: crate::Handle>(
+    inst1: crate::lean::metavar_context::MonadMCtx<T0>,
+    mvar_id2: crate::lean::expr::MVarId,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MVarId_markInstanceTyped"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(mvar_id2),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.instantiateLevelMVars` (compiled: `l_Lean_instantiateLevelMVars`)
+pub fn instantiate_level_m_vars<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    inst2: crate::lean::metavar_context::MonadMCtx<T0>,
+    l3: crate::lean::level::Level,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instantiateLevelMVars"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(l3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.setFVarBinderInfo` (compiled: `l_Lean_MetavarContext_setFVarBinderInfo`)
+pub fn metavar_context_set_f_var_binder_info(
+    mctx0: crate::lean::metavar_context::MetavarContext,
+    mvar_id1: crate::lean::expr::MVarId,
+    fvar_id2: crate::lean::expr::FVarId,
+    bi3: crate::lean::expr::BinderInfo,
+) -> crate::lean::metavar_context::MetavarContext {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_setFVarBinderInfo"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(mctx0),
+            crate::Handle::into_raw(mvar_id1),
+            crate::Handle::into_raw(fvar_id2),
+            bi3 as u8,
+        )
+    };
+    unsafe { <crate::lean::metavar_context::MetavarContext as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MVarId.isInstanceTyped` (compiled: `l_Lean_MVarId_isInstanceTyped`)
+pub fn is_instance_typed<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    inst2: crate::lean::metavar_context::MonadMCtx<T0>,
+    mvar_id3: crate::lean::expr::MVarId,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MVarId_isInstanceTyped"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(mvar_id3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.getLevelMVarAssignmentExp` (compiled: `lean_get_lmvar_assignment`)
+pub fn get_level_m_var_assignment_exp(
+    m0: crate::lean::metavar_context::MetavarContext,
+    mvar_id1: crate::lean::level::LevelMVarId,
+) -> crate::Option<crate::lean::level::Level> {
+    unsafe extern "C" {
+        #[link_name = "lean_get_lmvar_assignment"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(m0),
+            crate::Handle::into_raw(mvar_id1),
+        )
+    };
+    unsafe { <crate::Option<crate::lean::level::Level> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.MkBinding.mkBinding` (compiled: `l_Lean_MetavarContext_MkBinding_mkBinding`)
+pub fn mk_binding_mk_binding(
+    is_lambda0: bool,
+    lctx1: crate::lean::local_context::LocalContext,
+    xs2: &crate::Array<crate::lean::expr::Expr>,
+    e3: crate::lean::expr::Expr,
+    used_only4: bool,
+    used_let_only5: bool,
+    eta_reduce6: bool,
+    generalize_nondep_let7: bool,
+    a8: &crate::lean::metavar_context::MkBindingContext,
+    a9: crate::lean::metavar_context::MkBindingState,
+) -> crate::init::prelude::Result<
+    crate::lean::metavar_context::Exception,
+    crate::lean::metavar_context::MkBindingState,
+    crate::lean::expr::Expr,
+> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_MkBinding_mkBinding"]
+        fn f(
+            x0: u8,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: u8,
+            x5: u8,
+            x6: u8,
+            x7: u8,
+            x8: *mut crate::lean_object,
+            x9: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            is_lambda0 as u8,
+            crate::Handle::into_raw(lctx1),
+            crate::Handle::as_raw(xs2),
+            crate::Handle::into_raw(e3),
+            used_only4 as u8,
+            used_let_only5 as u8,
+            eta_reduce6 as u8,
+            generalize_nondep_let7 as u8,
+            crate::Handle::as_raw(a8),
+            crate::Handle::into_raw(a9),
+        )
+    };
+    unsafe {
+        <crate::init::prelude::Result<
+            crate::lean::metavar_context::Exception,
+            crate::lean::metavar_context::MkBindingState,
+            crate::lean::expr::Expr,
+        > as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.elim` (compiled: `l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_elim`)
+pub fn mk_binding_elim(
+    xs0: &crate::Array<crate::lean::expr::Expr>,
+    e1: crate::lean::expr::Expr,
+    a2: &crate::lean::metavar_context::MkBindingContext,
+    a3: crate::lean::metavar_context::MkBindingState,
+) -> crate::init::prelude::Result<
+    crate::lean::metavar_context::Exception,
+    crate::lean::metavar_context::MkBindingState,
+    crate::lean::expr::Expr,
+> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_elim"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(xs0),
+            crate::Handle::into_raw(e1),
+            crate::Handle::as_raw(a2),
+            crate::Handle::into_raw(a3),
+        )
+    };
+    unsafe {
+        <crate::init::prelude::Result<
+            crate::lean::metavar_context::Exception,
+            crate::lean::metavar_context::MkBindingState,
+            crate::lean::expr::Expr,
+        > as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.MetavarKind.synthetic.elim` (compiled: `l_Lean_MetavarKind_synthetic_elim`)
+pub fn synthetic_elim<T0: crate::Handle>(
+    t1: crate::lean::metavar_context::MetavarKind,
+    synthetic3: &T0,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarKind_synthetic_elim"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: u8,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            t1 as u8,
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::as_raw(synthetic3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.localDeclDependsOn'` (compiled: `l_Lean_localDeclDependsOn_x27`)
+pub fn local_decl_depends_on_prime<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    inst2: crate::lean::metavar_context::MonadMCtx<T0>,
+    local_decl3: crate::lean::local_context::LocalDecl,
+    x4: crate::lean::expr::Expr,
+    generalize_nondep_let5: bool,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_localDeclDependsOn_x27"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(local_decl3),
+            crate::Handle::into_raw(x4),
+            generalize_nondep_let5 as u8,
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.instHashableLocalInstance` (compiled: `l_Lean_instHashableLocalInstance`)
+pub fn inst_hashable_local_instance()
+-> crate::init::prelude::Hashable<crate::lean::metavar_context::LocalInstance> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instHashableLocalInstance"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::prelude::Hashable<crate::lean::metavar_context::LocalInstance> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.MetavarContext.findLevelIndex?` (compiled: `l_Lean_MetavarContext_findLevelIndex_x3f`)
+pub fn find_level_index_q(
+    mctx0: &crate::lean::metavar_context::MetavarContext,
+    mvar_id1: &crate::lean::level::LevelMVarId,
+) -> crate::Option<crate::Nat> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_findLevelIndex_x3f"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(mctx0),
+            crate::Handle::as_raw(mvar_id1),
+        )
+    };
+    unsafe { <crate::Option<crate::Nat> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.instInhabitedLevelMetavarDecl.default` (compiled: `l_Lean_instInhabitedLevelMetavarDecl_default`)
+pub fn inst_inhabited_level_metavar_decl_default() -> crate::lean::metavar_context::LevelMetavarDecl
+{
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instInhabitedLevelMetavarDecl_default"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::lean::metavar_context::LevelMetavarDecl as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.instInhabitedMetavarContext` (compiled: `l_Lean_instInhabitedMetavarContext`)
+pub fn inst_inhabited_metavar_context()
+-> crate::init::prelude::Inhabited<crate::lean::metavar_context::MetavarContext> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instInhabitedMetavarContext"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::prelude::Inhabited<crate::lean::metavar_context::MetavarContext> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.elimMVar` (compiled: `l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_elimMVar`)
+pub fn elim_m_var(
+    xs0: &crate::Array<crate::lean::expr::Expr>,
+    mvar_id1: crate::lean::expr::MVarId,
+    args2: crate::Array<crate::lean::expr::Expr>,
+    used_let_only3: bool,
+    a4: &crate::lean::metavar_context::MkBindingContext,
+    a5: crate::lean::metavar_context::MkBindingState,
+) -> crate::init::prelude::Result<
+    crate::lean::metavar_context::Exception,
+    crate::lean::metavar_context::MkBindingState,
+    crate::Prod<crate::lean::expr::Expr, crate::Array<crate::lean::expr::Expr>>,
+> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_elimMVar"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: u8,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(xs0),
+            crate::Handle::into_raw(mvar_id1),
+            crate::Handle::into_raw(args2),
+            used_let_only3 as u8,
+            crate::Handle::as_raw(a4),
+            crate::Handle::into_raw(a5),
+        )
+    };
+    unsafe {
+        <crate::init::prelude::Result<
+            crate::lean::metavar_context::Exception,
+            crate::lean::metavar_context::MkBindingState,
+            crate::Prod<crate::lean::expr::Expr, crate::Array<crate::lean::expr::Expr>>,
+        > as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.instInhabitedMetavarKind` (compiled: `l_Lean_instInhabitedMetavarKind`)
+pub fn inst_inhabited_metavar_kind() -> u8 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instInhabitedMetavarKind"]
+        fn f() -> u8;
+    }
+    let r = unsafe { f() };
+    r
+}
+
+/// `Lean.dependsOnPred` (compiled: `l_Lean_dependsOnPred`)
+pub fn depends_on_pred<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    inst2: crate::lean::metavar_context::MonadMCtx<T0>,
+    e3: crate::lean::expr::Expr,
+    pf4: crate::Closure,
+    pm5: crate::Closure,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_dependsOnPred"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(e3),
+            crate::Handle::into_raw(pf4),
+            crate::Handle::into_raw(pm5),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.findLocalDeclDependsOn` (compiled: `l_Lean_findLocalDeclDependsOn`)
+pub fn find_local_decl_depends_on<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    inst2: crate::lean::metavar_context::MonadMCtx<T0>,
+    local_decl3: crate::lean::local_context::LocalDecl,
+    pf4: crate::Closure,
+    pm5: crate::Closure,
+    generalize_nondep_let6: bool,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_findLocalDeclDependsOn"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(local_decl3),
+            crate::Handle::into_raw(pf4),
+            crate::Handle::into_raw(pm5),
+            generalize_nondep_let6 as u8,
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.setMVarType` (compiled: `l_Lean_MetavarContext_setMVarType`)
+pub fn set_m_var_type(
+    mctx0: crate::lean::metavar_context::MetavarContext,
+    mvar_id1: crate::lean::expr::MVarId,
+    r_type2: crate::lean::expr::Expr,
+) -> crate::lean::metavar_context::MetavarContext {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_setMVarType"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(mctx0),
+            crate::Handle::into_raw(mvar_id1),
+            crate::Handle::into_raw(r_type2),
+        )
+    };
+    unsafe { <crate::lean::metavar_context::MetavarContext as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.instantiateMVarDeclMVars` (compiled: `l_Lean_instantiateMVarDeclMVars`)
+pub fn instantiate_m_var_decl_m_vars<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    inst2: crate::lean::metavar_context::MonadMCtx<T0>,
+    mvar_id3: crate::lean::expr::MVarId,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instantiateMVarDeclMVars"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(mvar_id3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkAuxMVarType` (compiled: `l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_mkAuxMVarType`)
+pub fn mk_aux_m_var_type(
+    lctx0: crate::lean::local_context::LocalContext,
+    xs1: &crate::Array<crate::lean::expr::Expr>,
+    kind2: crate::lean::metavar_context::MetavarKind,
+    e3: crate::lean::expr::Expr,
+    used_let_only4: bool,
+    a5: &crate::lean::metavar_context::MkBindingContext,
+    a6: crate::lean::metavar_context::MkBindingState,
+) -> crate::init::prelude::Result<
+    crate::lean::metavar_context::Exception,
+    crate::lean::metavar_context::MkBindingState,
+    crate::lean::expr::Expr,
+> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_mkAuxMVarType"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: u8,
+            x3: *mut crate::lean_object,
+            x4: u8,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(lctx0),
+            crate::Handle::as_raw(xs1),
+            kind2 as u8,
+            crate::Handle::into_raw(e3),
+            used_let_only4 as u8,
+            crate::Handle::as_raw(a5),
+            crate::Handle::into_raw(a6),
+        )
+    };
+    unsafe {
+        <crate::init::prelude::Result<
+            crate::lean::metavar_context::Exception,
+            crate::lean::metavar_context::MkBindingState,
+            crate::lean::expr::Expr,
+        > as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.instantiateMVarsCore` (compiled: `l_Lean_instantiateMVarsCore`)
+pub fn instantiate_m_vars_core(
+    mctx0: crate::lean::metavar_context::MetavarContext,
+    e1: crate::lean::expr::Expr,
+) -> crate::Prod<crate::lean::expr::Expr, crate::lean::metavar_context::MetavarContext> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instantiateMVarsCore"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(mctx0), crate::Handle::into_raw(e1)) };
+    unsafe {
+        <crate::Prod<crate::lean::expr::Expr, crate::lean::metavar_context::MetavarContext> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.MetavarContext.findLevelDepth?` (compiled: `l_Lean_MetavarContext_findLevelDepth_x3f`)
+pub fn find_level_depth_q(
+    mctx0: &crate::lean::metavar_context::MetavarContext,
+    mvar_id1: &crate::lean::level::LevelMVarId,
+) -> crate::Option<crate::Nat> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_findLevelDepth_x3f"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(mctx0),
+            crate::Handle::as_raw(mvar_id1),
+        )
+    };
+    unsafe { <crate::Option<crate::Nat> as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkFreshBinderName` (compiled: `l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_mkFreshBinderName`)
+pub fn mk_fresh_binder_name(
+    n0: crate::init::prelude::Name,
+    a1: &crate::lean::metavar_context::MkBindingContext,
+    a2: crate::lean::metavar_context::MkBindingState,
+) -> crate::init::prelude::Result<
+    crate::lean::metavar_context::Exception,
+    crate::lean::metavar_context::MkBindingState,
+    crate::init::prelude::Name,
+> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_mkFreshBinderName"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(n0),
+            crate::Handle::as_raw(a1),
+            crate::Handle::into_raw(a2),
+        )
+    };
+    unsafe {
+        <crate::init::prelude::Result<
+            crate::lean::metavar_context::Exception,
+            crate::lean::metavar_context::MkBindingState,
+            crate::init::prelude::Name,
+        > as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.getLocalDeclWithSmallestIdx` (compiled: `l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_getLocalDeclWithSmallestIdx`)
+pub fn get_local_decl_with_smallest_idx(
+    lctx0: crate::lean::local_context::LocalContext,
+    xs1: crate::Array<crate::lean::expr::Expr>,
+) -> crate::lean::local_context::LocalDecl {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_getLocalDeclWithSmallestIdx"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(lctx0), crate::Handle::into_raw(xs1)) };
+    unsafe { <crate::lean::local_context::LocalDecl as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.setFVarKind` (compiled: `l_Lean_MetavarContext_setFVarKind`)
+pub fn metavar_context_set_f_var_kind(
+    mctx0: crate::lean::metavar_context::MetavarContext,
+    mvar_id1: crate::lean::expr::MVarId,
+    fvar_id2: crate::lean::expr::FVarId,
+    kind3: crate::lean::local_context::LocalDeclKind,
+) -> crate::lean::metavar_context::MetavarContext {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_setFVarKind"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(mctx0),
+            crate::Handle::into_raw(mvar_id1),
+            crate::Handle::into_raw(fvar_id2),
+            kind3 as u8,
+        )
+    };
+    unsafe { <crate::lean::metavar_context::MetavarContext as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.getLevelDecl` (compiled: `l_Lean_MetavarContext_getLevelDecl`)
+pub fn get_level_decl(
+    mctx0: &crate::lean::metavar_context::MetavarContext,
+    mvar_id1: crate::lean::level::LevelMVarId,
+) -> crate::lean::metavar_context::LevelMetavarDecl {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_getLevelDecl"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(mctx0),
+            crate::Handle::into_raw(mvar_id1),
+        )
+    };
+    unsafe { <crate::lean::metavar_context::LevelMetavarDecl as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.findUserName?` (compiled: `l_Lean_MetavarContext_findUserName_x3f`)
+pub fn find_user_name_q(
+    mctx0: &crate::lean::metavar_context::MetavarContext,
+    user_name1: &crate::init::prelude::Name,
+) -> crate::Option<crate::lean::expr::MVarId> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_findUserName_x3f"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(mctx0),
+            crate::Handle::as_raw(user_name1),
+        )
+    };
+    unsafe { <crate::Option<crate::lean::expr::MVarId> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.setMVarKind` (compiled: `l_Lean_MetavarContext_setMVarKind`)
+pub fn set_m_var_kind(
+    mctx0: crate::lean::metavar_context::MetavarContext,
+    mvar_id1: crate::lean::expr::MVarId,
+    kind2: crate::lean::metavar_context::MetavarKind,
+) -> crate::lean::metavar_context::MetavarContext {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_setMVarKind"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(mctx0),
+            crate::Handle::into_raw(mvar_id1),
+            kind2 as u8,
+        )
+    };
+    unsafe { <crate::lean::metavar_context::MetavarContext as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MVarId.isDelayedAssigned` (compiled: `l_Lean_MVarId_isDelayedAssigned`)
+pub fn is_delayed_assigned<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    inst2: crate::lean::metavar_context::MonadMCtx<T0>,
+    mvar_id3: crate::lean::expr::MVarId,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MVarId_isDelayedAssigned"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(mvar_id3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.hasAssignedLevelMVar` (compiled: `l_Lean_hasAssignedLevelMVar`)
+pub fn has_assigned_level_m_var<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    inst2: crate::lean::metavar_context::MonadMCtx<T0>,
+    a3: crate::lean::level::Level,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_hasAssignedLevelMVar"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(a3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.MkBinding.abstractRange` (compiled: `l_Lean_MetavarContext_MkBinding_abstractRange`)
+pub fn mk_binding_abstract_range(
+    xs0: &crate::Array<crate::lean::expr::Expr>,
+    i1: &crate::Nat,
+    e2: crate::lean::expr::Expr,
+    a3: &crate::lean::metavar_context::MkBindingContext,
+    a4: crate::lean::metavar_context::MkBindingState,
+) -> crate::init::prelude::Result<
+    crate::lean::metavar_context::Exception,
+    crate::lean::metavar_context::MkBindingState,
+    crate::lean::expr::Expr,
+> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_MkBinding_abstractRange"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(xs0),
+            crate::Handle::as_raw(i1),
+            crate::Handle::into_raw(e2),
+            crate::Handle::as_raw(a3),
+            crate::Handle::into_raw(a4),
+        )
+    };
+    unsafe {
+        <crate::init::prelude::Result<
+            crate::lean::metavar_context::Exception,
+            crate::lean::metavar_context::MkBindingState,
+            crate::lean::expr::Expr,
+        > as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkMVarApp` (compiled: `l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_mkMVarApp`)
+pub fn mk_m_var_app(
+    lctx0: crate::lean::local_context::LocalContext,
+    mvar1: crate::lean::expr::Expr,
+    xs2: &crate::Array<crate::lean::expr::Expr>,
+    kind3: crate::lean::metavar_context::MetavarKind,
+) -> crate::lean::expr::Expr {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_mkMVarApp"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(lctx0),
+            crate::Handle::into_raw(mvar1),
+            crate::Handle::as_raw(xs2),
+            kind3 as u8,
+        )
+    };
+    unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.MetavarContext.0.Lean.DependsOn.main` (compiled: `l___private_Lean_MetavarContext_0__Lean_DependsOn_main`)
+pub fn depends_on_main(
+    pf0: crate::Closure,
+    pm1: crate::Closure,
+    e2: crate::lean::expr::Expr,
+    a3: crate::lean::metavar_context::DependsOnState,
+) -> crate::Obj {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_MetavarContext_0__Lean_DependsOn_main"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(pf0),
+            crate::Handle::into_raw(pm1),
+            crate::Handle::into_raw(e2),
+            crate::Handle::into_raw(a3),
+        )
+    };
+    unsafe { <crate::Obj as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.instantiateExprMVarsImp` (compiled: `lean_instantiate_expr_mvars`)
+pub fn instantiate_expr_m_vars_imp(
+    mctx0: crate::lean::metavar_context::MetavarContext,
+    e1: crate::lean::expr::Expr,
+) -> crate::Prod<crate::lean::metavar_context::MetavarContext, crate::lean::expr::Expr> {
+    unsafe extern "C" {
+        #[link_name = "lean_instantiate_expr_mvars"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(mctx0), crate::Handle::into_raw(e1)) };
+    unsafe {
+        <crate::Prod<crate::lean::metavar_context::MetavarContext, crate::lean::expr::Expr> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.MVarId.modifyDecl` (compiled: `l_Lean_MVarId_modifyDecl`)
+pub fn modify_decl<T0: crate::Handle>(
+    inst1: crate::lean::metavar_context::MonadMCtx<T0>,
+    mvar_id2: crate::lean::expr::MVarId,
+    f3: crate::Closure,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MVarId_modifyDecl"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(mvar_id2),
+            crate::Handle::into_raw(f3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.getExprAssignmentExp` (compiled: `lean_get_mvar_assignment`)
+pub fn get_expr_assignment_exp(
+    m0: crate::lean::metavar_context::MetavarContext,
+    mvar_id1: crate::lean::expr::MVarId,
+) -> crate::Option<crate::lean::expr::Expr> {
+    unsafe extern "C" {
+        #[link_name = "lean_get_mvar_assignment"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(m0),
+            crate::Handle::into_raw(mvar_id1),
+        )
+    };
+    unsafe { <crate::Option<crate::lean::expr::Expr> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MVarId.modifyLCtx` (compiled: `l_Lean_MVarId_modifyLCtx`)
+pub fn modify_l_ctx<T0: crate::Handle>(
+    inst1: crate::lean::metavar_context::MonadMCtx<T0>,
+    mvar_id2: crate::lean::expr::MVarId,
+    f3: crate::Closure,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MVarId_modifyLCtx"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(mvar_id2),
+            crate::Handle::into_raw(f3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.dependsOn` (compiled: `l_Lean_dependsOn`)
+pub fn depends_on<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    inst2: crate::lean::metavar_context::MonadMCtx<T0>,
+    e3: crate::lean::expr::Expr,
+    fvar_id4: crate::lean::expr::FVarId,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_dependsOn"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(e3),
+            crate::Handle::into_raw(fvar_id4),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.revert` (compiled: `l_Lean_MetavarContext_revert`)
+pub fn metavar_context_revert(
+    xs0: &crate::Array<crate::lean::expr::Expr>,
+    mvar_id1: crate::lean::expr::MVarId,
+    preserve_order2: bool,
+    a3: &crate::lean::metavar_context::MkBindingMContext,
+    a4: crate::lean::metavar_context::MkBindingState,
+) -> crate::init::prelude::Result<
+    crate::lean::metavar_context::Exception,
+    crate::lean::metavar_context::MkBindingState,
+    crate::Prod<crate::lean::expr::Expr, crate::Array<crate::lean::expr::Expr>>,
+> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_revert"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: u8,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(xs0),
+            crate::Handle::into_raw(mvar_id1),
+            preserve_order2 as u8,
+            crate::Handle::as_raw(a3),
+            crate::Handle::into_raw(a4),
+        )
+    };
+    unsafe {
+        <crate::init::prelude::Result<
+            crate::lean::metavar_context::Exception,
+            crate::lean::metavar_context::MkBindingState,
+            crate::Prod<crate::lean::expr::Expr, crate::Array<crate::lean::expr::Expr>>,
+        > as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.instInhabitedMetavarDecl.default` (compiled: `l_Lean_instInhabitedMetavarDecl_default`)
+pub fn inst_inhabited_metavar_decl_default() -> crate::lean::metavar_context::MetavarDecl {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instInhabitedMetavarDecl_default"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::lean::metavar_context::MetavarDecl as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.getDelayedMVarAssignmentExp` (compiled: `lean_get_delayed_mvar_assignment`)
+pub fn get_delayed_m_var_assignment_exp(
+    mctx0: crate::lean::metavar_context::MetavarContext,
+    mvar_id1: crate::lean::expr::MVarId,
+) -> crate::Option<crate::lean::metavar_context::DelayedMetavarAssignment> {
+    unsafe extern "C" {
+        #[link_name = "lean_get_delayed_mvar_assignment"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(mctx0),
+            crate::Handle::into_raw(mvar_id1),
+        )
+    };
+    unsafe {
+        <crate::Option<crate::lean::metavar_context::DelayedMetavarAssignment> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.exprDependsOn'` (compiled: `l_Lean_exprDependsOn_x27`)
+pub fn expr_depends_on_prime<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    inst2: crate::lean::metavar_context::MonadMCtx<T0>,
+    e3: crate::lean::expr::Expr,
+    x4: crate::lean::expr::Expr,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_exprDependsOn_x27"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(e3),
+            crate::Handle::into_raw(x4),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.incDepth` (compiled: `l_Lean_MetavarContext_incDepth`)
+pub fn inc_depth(
+    mctx0: crate::lean::metavar_context::MetavarContext,
+    allow_level_assignments1: bool,
+) -> crate::lean::metavar_context::MetavarContext {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_incDepth"]
+        fn f(x0: *mut crate::lean_object, x1: u8) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(mctx0),
+            allow_level_assignments1 as u8,
+        )
+    };
+    unsafe { <crate::lean::metavar_context::MetavarContext as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.instantiateExprMVars` (compiled: `l_Lean_instantiateExprMVars`)
+pub fn instantiate_expr_m_vars<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    inst2: crate::lean::metavar_context::MonadMCtx<T0>,
+    e3: crate::lean::expr::Expr,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_instantiateExprMVars"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(e3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.visit` (compiled: `l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_visit`)
+pub fn mk_binding_visit(
+    xs0: &crate::Array<crate::lean::expr::Expr>,
+    e1: crate::lean::expr::Expr,
+    a2: &crate::lean::metavar_context::MkBindingContext,
+    a3: crate::lean::metavar_context::MkBindingState,
+) -> crate::init::prelude::Result<
+    crate::lean::metavar_context::Exception,
+    crate::lean::metavar_context::MkBindingState,
+    crate::lean::expr::Expr,
+> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_visit"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(xs0),
+            crate::Handle::into_raw(e1),
+            crate::Handle::as_raw(a2),
+            crate::Handle::into_raw(a3),
+        )
+    };
+    unsafe {
+        <crate::init::prelude::Result<
+            crate::lean::metavar_context::Exception,
+            crate::lean::metavar_context::MkBindingState,
+            crate::lean::expr::Expr,
+        > as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `Lean.getExprMVarAssignment?` (compiled: `l_Lean_getExprMVarAssignment_x3f`)
+pub fn get_expr_m_var_assignment_q<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    inst2: crate::lean::metavar_context::MonadMCtx<T0>,
+    mvar_id3: crate::lean::expr::MVarId,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_getExprMVarAssignment_x3f"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(mvar_id3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.getLevelMVarAssignment?` (compiled: `l_Lean_getLevelMVarAssignment_x3f`)
+pub fn get_level_m_var_assignment_q<T0: crate::Handle>(
+    inst1: crate::init::prelude::Monad<T0>,
+    inst2: crate::lean::metavar_context::MonadMCtx<T0>,
+    mvar_id3: crate::lean::level::LevelMVarId,
+) -> T0 {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_getLevelMVarAssignment_x3f"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(inst1),
+            crate::Handle::into_raw(inst2),
+            crate::Handle::into_raw(mvar_id3),
+        )
+    };
+    unsafe { <T0 as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.MetavarContext.setMVarUserNameTemporarily` (compiled: `l_Lean_MetavarContext_setMVarUserNameTemporarily`)
+pub fn set_m_var_user_name_temporarily(
+    mctx0: crate::lean::metavar_context::MetavarContext,
+    mvar_id1: crate::lean::expr::MVarId,
+    user_name2: crate::init::prelude::Name,
+) -> crate::lean::metavar_context::MetavarContext {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_MetavarContext_setMVarUserNameTemporarily"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(mctx0),
+            crate::Handle::into_raw(mvar_id1),
+            crate::Handle::into_raw(user_name2),
+        )
+    };
+    unsafe { <crate::lean::metavar_context::MetavarContext as crate::Handle>::from_raw(r) }
+}

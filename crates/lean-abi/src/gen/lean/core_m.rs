@@ -705,7 +705,7 @@ pub fn is_conflict(
 pub fn with_curr_heartbeats_imp<T0: crate::Handle>(
     m: crate::monad::CoreM<'_>,
     x1: crate::Obj,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_CoreM_0__Lean_Core_withCurrHeartbeatsImp"]
         fn f(
@@ -791,7 +791,7 @@ pub fn trace_block<T0: crate::Handle>(
     m: crate::monad::CoreM<'_>,
     tag1: crate::Str,
     t2: crate::Task<T0>,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_traceBlock"]
         fn f(
@@ -817,7 +817,7 @@ pub fn trace_block<T0: crate::Handle>(
 /// `Lean.Core.getAndEmptyMessageLog` (compiled: `l_Lean_Core_getAndEmptyMessageLog`)
 pub fn get_and_empty_message_log(
     m: crate::monad::CoreM<'_>,
-) -> Result<crate::lean::message::MessageLog, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::message::MessageLog, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_getAndEmptyMessageLog"]
         fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
@@ -833,7 +833,7 @@ pub fn with_options_unrestricted<T0: crate::Handle>(
     m: crate::monad::CoreM<'_>,
     f1: crate::Closure,
     x2: crate::Obj,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_withOptionsUnrestricted"]
         fn f(
@@ -861,7 +861,7 @@ pub fn instantiate_type_level_params(
     m: crate::monad::CoreM<'_>,
     c0: crate::lean::declaration::ConstantVal,
     us1: crate::List<crate::lean::level::Level>,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_instantiateTypeLevelParams"]
         fn f(
@@ -915,7 +915,10 @@ pub fn run<T0: crate::Handle>(
     x1: crate::Obj,
     ctx2: crate::lean::core_m::Context,
     s3: crate::lean::core_m::State,
-) -> Result<crate::Prod<T0, crate::lean::core_m::State>, crate::lean::exception::Exception> {
+) -> core::result::Result<
+    crate::Prod<T0, crate::lean::core_m::State>,
+    crate::lean::exception::Exception,
+> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_CoreM_run"]
         fn f(
@@ -946,7 +949,7 @@ pub fn get_recorded_option<T0: crate::Handle>(
     m: crate::monad::CoreM<'_>,
     inst1: crate::lean::data::kv_map::Value<T0>,
     opt2: crate::lean::data::options::Option<T0>,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_getRecordedOption"]
         fn f(
@@ -1023,7 +1026,7 @@ pub fn inst_monad_resolve_name_core_m() -> crate::lean::resolve_name::MonadResol
 pub fn check_system(
     m: crate::monad::CoreM<'_>,
     module_name0: crate::Str,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_checkSystem"]
         fn f(
@@ -1047,7 +1050,7 @@ pub fn record_option_access(
     m: crate::monad::CoreM<'_>,
     name0: crate::init::prelude::Name,
     value1: &crate::Option<crate::lean::data::kv_map::DataValue>,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_CoreM_0__Lean_recordOptionAccess"]
         fn f(
@@ -1103,7 +1106,7 @@ pub fn compile_decl(
     m: crate::monad::CoreM<'_>,
     decl0: crate::lean::declaration::Declaration,
     log_errors1: bool,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_compileDecl"]
         fn f(
@@ -1169,7 +1172,7 @@ pub fn inst_monad_decl_name_generator_core_m()
 pub fn log_message_kind(
     m: crate::monad::CoreM<'_>,
     kind0: crate::init::prelude::Name,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_logMessageKind"]
         fn f(
@@ -1192,7 +1195,7 @@ pub fn log_message_kind(
 /// `Lean.Core.saveState` (compiled: `l_Lean_Core_saveState`)
 pub fn save_state(
     m: crate::monad::CoreM<'_>,
-) -> Result<crate::lean::core_m::SavedState, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::core_m::SavedState, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_saveState"]
         fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
@@ -1249,7 +1252,7 @@ pub fn do_compile(
     m: crate::monad::CoreM<'_>,
     decls0: crate::Array<crate::init::prelude::Name>,
     log_errors1: bool,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_CoreM_0__Lean_compileDecls_doCompile"]
         fn f(
@@ -1296,7 +1299,7 @@ pub fn instantiate_value_level_params(
     c0: &crate::lean::declaration::ConstantInfo,
     us1: crate::List<crate::lean::level::Level>,
     allow_opaque2: bool,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_instantiateValueLevelParams"]
         fn f(
@@ -1335,7 +1338,7 @@ pub fn wrap_async_as_snapshot(
     act1: crate::Closure,
     cancel_tk_2: crate::Option<crate::init::system::cancel_token::CancelToken>,
     desc3: crate::Str,
-) -> Result<crate::Closure, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Closure, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_wrapAsyncAsSnapshot"]
         fn f(
@@ -1364,7 +1367,7 @@ pub fn wrap_async_as_snapshot(
 pub fn mk_fresh_name_imp(
     m: crate::monad::CoreM<'_>,
     n0: crate::init::prelude::Name,
-) -> Result<crate::init::prelude::Name, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::init::prelude::Name, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_CoreM_0__Lean_Core_mkFreshNameImp"]
         fn f(
@@ -1388,7 +1391,7 @@ pub fn try_catch_runtime_ex<T0: crate::Handle>(
     m: crate::monad::CoreM<'_>,
     x1: crate::Obj,
     h2: crate::Closure,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_tryCatchRuntimeEx"]
         fn f(
@@ -1546,7 +1549,7 @@ pub fn catch_internal_ids<T0: crate::Handle>(
 /// `Lean.Core.checkInterrupted` (compiled: `l_Lean_Core_checkInterrupted`)
 pub fn check_interrupted(
     m: crate::monad::CoreM<'_>,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_checkInterrupted"]
         fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
@@ -1570,7 +1573,7 @@ pub fn mk_arrow_n(
     m: crate::monad::CoreM<'_>,
     ds0: &crate::Array<crate::lean::expr::Expr>,
     e1: crate::lean::expr::Expr,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_mkArrowN"]
         fn f(
@@ -1596,7 +1599,7 @@ pub fn run_prime<T0: crate::Handle>(
     x1: crate::Obj,
     ctx2: crate::lean::core_m::Context,
     s3: crate::lean::core_m::State,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_CoreM_run_x27"]
         fn f(
@@ -1667,7 +1670,7 @@ pub fn with_set_option<T0: crate::Handle, T1: crate::Handle>(
 pub fn enable_realizations_for_const(
     m: crate::monad::CoreM<'_>,
     n0: crate::init::prelude::Name,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_enableRealizationsForConst"]
         fn f(
@@ -1770,7 +1773,7 @@ pub fn mk_snapshot_q__auto_1() -> crate::init::prelude::Syntax {
 pub fn modify_recorded_deps(
     m: crate::monad::CoreM<'_>,
     f0: crate::Closure,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_modifyRecordedDeps"]
         fn f(
@@ -1860,7 +1863,7 @@ pub fn get_option_flags<T0: crate::Handle>(
 pub fn set_message_log(
     m: crate::monad::CoreM<'_>,
     messages0: crate::lean::message::MessageLog,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_setMessageLog"]
         fn f(
@@ -1896,7 +1899,7 @@ pub fn compile_decls(
     m: crate::monad::CoreM<'_>,
     decls0: crate::Array<crate::init::prelude::Name>,
     log_errors1: bool,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_compileDecls"]
         fn f(
@@ -1922,7 +1925,7 @@ pub fn map_error_imp<T0: crate::Handle>(
     m: crate::monad::CoreM<'_>,
     x1: crate::Obj,
     f2: crate::Closure,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_CoreM_0__Lean_mapErrorImp"]
         fn f(
@@ -1980,7 +1983,7 @@ pub fn prepend_error<T0: crate::Handle>(
 pub fn restore(
     m: crate::monad::CoreM<'_>,
     b0: &crate::lean::core_m::SavedState,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_SavedState_restore"]
         fn f(
@@ -2004,7 +2007,10 @@ pub fn to_io<T0: crate::Handle>(
     x1: crate::Obj,
     ctx2: crate::lean::core_m::Context,
     s3: crate::lean::core_m::State,
-) -> Result<crate::Prod<T0, crate::lean::core_m::State>, crate::init::system::io_error::Error> {
+) -> core::result::Result<
+    crate::Prod<T0, crate::lean::core_m::State>,
+    crate::init::system::io_error::Error,
+> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_CoreM_toIO"]
         fn f(
@@ -2054,7 +2060,7 @@ pub fn beq(x0: u16, x1: u16) -> bool {
 pub fn mk_fresh_user_name(
     m: crate::monad::CoreM<'_>,
     n0: crate::init::prelude::Name,
-) -> Result<crate::init::prelude::Name, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::init::prelude::Name, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_mkFreshUserName"]
         fn f(
@@ -2097,7 +2103,7 @@ pub fn inst_monad_quotation_core_m() -> crate::init::prelude::MonadQuotation<cra
 pub fn with_consistent_ctx<T0: crate::Handle>(
     m: crate::monad::CoreM<'_>,
     x1: crate::Obj,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_CoreM_0__Lean_Core_withConsistentCtx"]
         fn f(
@@ -2121,7 +2127,7 @@ pub fn with_consistent_ctx<T0: crate::Handle>(
 /// `Lean.Core.getMessageLog` (compiled: `l_Lean_Core_getMessageLog`)
 pub fn get_message_log(
     m: crate::monad::CoreM<'_>,
-) -> Result<crate::lean::message::MessageLog, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::message::MessageLog, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_getMessageLog"]
         fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
@@ -2137,7 +2143,7 @@ pub fn try_catch<T0: crate::Handle>(
     m: crate::monad::CoreM<'_>,
     x1: crate::Obj,
     h2: crate::Closure,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_tryCatch"]
         fn f(
@@ -2200,7 +2206,7 @@ pub fn inst_inhabited_decl_name_generator()
 pub fn modify_inst_level_value_cache(
     m: crate::monad::CoreM<'_>,
     f0: crate::Closure,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_modifyInstLevelValueCache"]
         fn f(
@@ -2311,7 +2317,7 @@ pub fn inst_hashable_option_flags() -> crate::init::prelude::Hashable<crate::Box
 pub fn check_max_heartbeats(
     m: crate::monad::CoreM<'_>,
     module_name0: crate::Str,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_checkMaxHeartbeats"]
         fn f(
@@ -2336,7 +2342,7 @@ pub fn check_max_heartbeats_core(
     module_name0: crate::Str,
     option_name1: crate::init::prelude::Name,
     max2: &crate::Nat,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_checkMaxHeartbeatsCore"]
         fn f(
@@ -2383,7 +2389,7 @@ pub fn compile_decls_ref() -> crate::Obj {
 pub fn modify_cache(
     m: crate::monad::CoreM<'_>,
     f0: crate::Closure,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_modifyCache"]
         fn f(
@@ -2435,7 +2441,7 @@ pub fn mk_aux_decl_name<T0: crate::Handle>(
 pub fn modify_inst_level_type_cache(
     m: crate::monad::CoreM<'_>,
     f0: crate::Closure,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_modifyInstLevelTypeCache"]
         fn f(
@@ -2457,7 +2463,7 @@ pub fn modify_inst_level_type_cache(
 /// `Lean.Core.resetMessageLog` (compiled: `l_Lean_Core_resetMessageLog`)
 pub fn reset_message_log(
     m: crate::monad::CoreM<'_>,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_resetMessageLog"]
         fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
@@ -2471,7 +2477,7 @@ pub fn mk_arrow(
     m: crate::monad::CoreM<'_>,
     d0: crate::lean::expr::Expr,
     b1: crate::lean::expr::Expr,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_mkArrow"]
         fn f(
@@ -2533,7 +2539,7 @@ pub fn throw_max_heartbeat(
     module_name0: crate::init::prelude::Name,
     option_name1: crate::init::prelude::Name,
     max2: &crate::Nat,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_throwMaxHeartbeat"]
         fn f(
@@ -2607,7 +2613,7 @@ pub fn reducible_class_field(f0: u16) -> bool {
 pub fn with_fresh_macro_scope<T0: crate::Handle>(
     m: crate::monad::CoreM<'_>,
     x1: crate::Obj,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_withFreshMacroScope"]
         fn f(
@@ -2696,7 +2702,7 @@ pub fn use_diagnostic_msg() -> crate::lean::message::MessageData {
 pub fn lift_io_core<T0: crate::Handle>(
     m: crate::monad::CoreM<'_>,
     x1: crate::Obj,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_liftIOCore"]
         fn f(
@@ -2732,7 +2738,7 @@ pub fn to_io_prime<T0: crate::Handle>(
     x1: crate::Obj,
     ctx2: crate::lean::core_m::Context,
     s3: crate::lean::core_m::State,
-) -> Result<T0, crate::init::system::io_error::Error> {
+) -> core::result::Result<T0, crate::init::system::io_error::Error> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_CoreM_toIO_x27"]
         fn f(
@@ -2757,7 +2763,7 @@ pub fn to_io_prime<T0: crate::Handle>(
 pub fn log_snapshot_task(
     m: crate::monad::CoreM<'_>,
     task0: crate::lean::language::basic::SnapshotTask<crate::lean::language::basic::SnapshotTree>,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_logSnapshotTask"]
         fn f(
@@ -2841,7 +2847,10 @@ pub fn with_restore_or_save_full<T0: crate::Handle>(
     m: crate::monad::CoreM<'_>,
     reusable_result_1: crate::Option<crate::Prod<T0, crate::lean::core_m::SavedState>>,
     act2: crate::Obj,
-) -> Result<crate::Prod<T0, crate::lean::core_m::SavedState>, crate::lean::exception::Exception> {
+) -> core::result::Result<
+    crate::Prod<T0, crate::lean::core_m::SavedState>,
+    crate::lean::exception::Exception,
+> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_withRestoreOrSaveFull"]
         fn f(
@@ -2873,7 +2882,7 @@ pub fn with_restore_or_save_full<T0: crate::Handle>(
 pub fn run_core_m<T0: crate::Handle>(
     x1: crate::Obj,
     a2: &crate::lean::environment::Context,
-) -> Result<T0, crate::init::system::io_error::Error> {
+) -> core::result::Result<T0, crate::init::system::io_error::Error> {
     unsafe extern "C" {
         #[link_name = "l_Lean_ImportM_runCoreM"]
         fn f(
@@ -2906,7 +2915,7 @@ pub fn next(g0: crate::lean::core_m::DeclNameGenerator) -> crate::lean::core_m::
 pub fn compile_decls_impl(
     m: crate::monad::CoreM<'_>,
     decl_names0: crate::Array<crate::init::prelude::Name>,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_CoreM_0__Lean_compileDeclsImpl"]
         fn f(
@@ -3034,7 +3043,7 @@ pub fn with_at_least_max_rec_depth<T0: crate::Handle>(
 /// `Lean.isDiagnosticsEnabled` (compiled: `l_Lean_isDiagnosticsEnabled`)
 pub fn is_diagnostics_enabled(
     m: crate::monad::CoreM<'_>,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_isDiagnosticsEnabled"]
         fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
@@ -3135,7 +3144,7 @@ pub fn lazy_proj_delta(f0: u16) -> bool {
 /// `Lean.Core.getAndEmptySnapshotTasks` (compiled: `l_Lean_Core_getAndEmptySnapshotTasks`)
 pub fn get_and_empty_snapshot_tasks(
     m: crate::monad::CoreM<'_>,
-) -> Result<
+) -> core::result::Result<
     crate::Array<
         crate::lean::language::basic::SnapshotTask<crate::lean::language::basic::SnapshotTree>,
     >,
@@ -3162,7 +3171,7 @@ pub fn get_and_empty_snapshot_tasks(
 pub fn record_ext_gen_access<T0: crate::Handle>(
     m: crate::monad::CoreM<'_>,
     ext1: crate::lean::environment::EnvExtension<T0>,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_recordExtGenAccess"]
         fn f(
@@ -3188,7 +3197,7 @@ pub fn wrap_async(
     m: crate::monad::CoreM<'_>,
     act2: crate::Closure,
     cancel_tk_3: crate::Option<crate::init::system::cancel_token::CancelToken>,
-) -> Result<crate::Closure, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Closure, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_wrapAsync"]
         fn f(

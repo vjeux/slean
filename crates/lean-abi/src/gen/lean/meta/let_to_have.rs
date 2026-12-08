@@ -122,3 +122,1207 @@ impl State {
         State(unsafe { self.0.with_field(1, crate::obj::into_obj(v), 2, 0) })
     }
 }
+
+// The module's compiled definitions, typed (lean-abi-gen's calls).
+/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.visit` (compiled: `l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_visit`)
+pub fn visit(
+    e0: crate::lean::expr::Expr,
+    a1: &crate::lean::meta::let_to_have::Context,
+    a2: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::let_to_have::State>,
+    a3: &crate::lean::meta::basic::Context,
+    a4: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::basic::State>,
+    a5: &crate::lean::core_m::Context,
+    a6: &crate::init::system::st::Ref<crate::Obj, crate::lean::core_m::State>,
+) -> core::result::Result<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>
+{
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_visit"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::as_raw(a1),
+            crate::Handle::as_raw(a2),
+            crate::Handle::as_raw(a3),
+            crate::Handle::as_raw(a4),
+            crate::Handle::as_raw(a5),
+            crate::Handle::as_raw(a6),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>(
+            r,
+        )
+    }
+}
+
+/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.visitProj` (compiled: `l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_visitProj`)
+pub fn visit_proj(
+    e0: crate::lean::expr::Expr,
+    struct_name1: crate::init::prelude::Name,
+    idx2: crate::Nat,
+    r_struct3: crate::lean::meta::let_to_have::Result,
+    a4: &crate::lean::meta::let_to_have::Context,
+    a5: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::let_to_have::State>,
+    a6: &crate::lean::meta::basic::Context,
+    a7: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::basic::State>,
+    a8: &crate::lean::core_m::Context,
+    a9: &crate::init::system::st::Ref<crate::Obj, crate::lean::core_m::State>,
+) -> core::result::Result<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>
+{
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_visitProj"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+            x8: *mut crate::lean_object,
+            x9: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::into_raw(struct_name1),
+            crate::Handle::into_raw(idx2),
+            crate::Handle::into_raw(r_struct3),
+            crate::Handle::as_raw(a4),
+            crate::Handle::as_raw(a5),
+            crate::Handle::as_raw(a6),
+            crate::Handle::as_raw(a7),
+            crate::Handle::as_raw(a8),
+            crate::Handle::as_raw(a9),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>(
+            r,
+        )
+    }
+}
+
+/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.findCache?` (compiled: `l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_findCache_x3f`)
+pub fn find_cache_q(
+    e0: &crate::lean::expr::Expr,
+    a1: &crate::lean::meta::let_to_have::Context,
+    a2: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::let_to_have::State>,
+    a3: &crate::lean::meta::basic::Context,
+    a4: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::basic::State>,
+    a5: &crate::lean::core_m::Context,
+    a6: &crate::init::system::st::Ref<crate::Obj, crate::lean::core_m::State>,
+) -> core::result::Result<
+    crate::Option<crate::lean::meta::let_to_have::Result>,
+    crate::lean::exception::Exception,
+> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_findCache_x3f"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(e0),
+            crate::Handle::as_raw(a1),
+            crate::Handle::as_raw(a2),
+            crate::Handle::as_raw(a3),
+            crate::Handle::as_raw(a4),
+            crate::Handle::as_raw(a5),
+            crate::Handle::as_raw(a6),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::Option<crate::lean::meta::let_to_have::Result>,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.visitForall.go` (compiled: `l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_visitForall_go`)
+pub fn visit_forall_go(
+    lctx0: crate::lean::local_context::LocalContext,
+    fvars1: crate::Array<crate::lean::expr::Expr>,
+    doms2: crate::Array<crate::lean::meta::let_to_have::Result>,
+    e3: crate::lean::expr::Expr,
+    a4: &crate::lean::meta::let_to_have::Context,
+    a5: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::let_to_have::State>,
+    a6: &crate::lean::meta::basic::Context,
+    a7: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::basic::State>,
+    a8: &crate::lean::core_m::Context,
+    a9: &crate::init::system::st::Ref<crate::Obj, crate::lean::core_m::State>,
+) -> core::result::Result<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>
+{
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_visitForall_go"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+            x8: *mut crate::lean_object,
+            x9: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(lctx0),
+            crate::Handle::into_raw(fvars1),
+            crate::Handle::into_raw(doms2),
+            crate::Handle::into_raw(e3),
+            crate::Handle::as_raw(a4),
+            crate::Handle::as_raw(a5),
+            crate::Handle::as_raw(a6),
+            crate::Handle::as_raw(a7),
+            crate::Handle::as_raw(a8),
+            crate::Handle::as_raw(a9),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>(
+            r,
+        )
+    }
+}
+
+/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.Context.check` (compiled: `l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_Context_check`)
+pub fn check(ctx0: &crate::lean::meta::let_to_have::Context) -> bool {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_Context_check"]
+        fn f(x0: *mut crate::lean_object) -> u8;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(ctx0)) };
+    r != 0
+}
+
+/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.visitConst` (compiled: `l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_visitConst`)
+pub fn visit_const(
+    e0: crate::lean::expr::Expr,
+    a1: &crate::lean::meta::let_to_have::Context,
+    a2: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::let_to_have::State>,
+    a3: &crate::lean::meta::basic::Context,
+    a4: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::basic::State>,
+    a5: &crate::lean::core_m::Context,
+    a6: &crate::init::system::st::Ref<crate::Obj, crate::lean::core_m::State>,
+) -> core::result::Result<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>
+{
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_visitConst"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::as_raw(a1),
+            crate::Handle::as_raw(a2),
+            crate::Handle::as_raw(a3),
+            crate::Handle::as_raw(a4),
+            crate::Handle::as_raw(a5),
+            crate::Handle::as_raw(a6),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>(
+            r,
+        )
+    }
+}
+
+/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.checkCache` (compiled: `l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_checkCache`)
+pub fn check_cache(
+    e0: crate::lean::expr::Expr,
+    m1: crate::Obj,
+    a2: &crate::lean::meta::let_to_have::Context,
+    a3: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::let_to_have::State>,
+    a4: &crate::lean::meta::basic::Context,
+    a5: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::basic::State>,
+    a6: &crate::lean::core_m::Context,
+    a7: &crate::init::system::st::Ref<crate::Obj, crate::lean::core_m::State>,
+) -> core::result::Result<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>
+{
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_checkCache"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::into_raw(m1),
+            crate::Handle::as_raw(a2),
+            crate::Handle::as_raw(a3),
+            crate::Handle::as_raw(a4),
+            crate::Handle::as_raw(a5),
+            crate::Handle::as_raw(a6),
+            crate::Handle::as_raw(a7),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>(
+            r,
+        )
+    }
+}
+
+/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.checkMVar` (compiled: `l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_checkMVar`)
+pub fn check_m_var(
+    mvar_id0: &crate::lean::expr::MVarId,
+    args1: crate::Array<crate::lean::expr::Expr>,
+    a2: &crate::lean::meta::let_to_have::Context,
+    a3: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::let_to_have::State>,
+    a4: &crate::lean::meta::basic::Context,
+    a5: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::basic::State>,
+    a6: &crate::lean::core_m::Context,
+    a7: &crate::init::system::st::Ref<crate::Obj, crate::lean::core_m::State>,
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_checkMVar"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(mvar_id0),
+            crate::Handle::into_raw(args1),
+            crate::Handle::as_raw(a2),
+            crate::Handle::as_raw(a3),
+            crate::Handle::as_raw(a4),
+            crate::Handle::as_raw(a5),
+            crate::Handle::as_raw(a6),
+            crate::Handle::as_raw(a7),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::Unit, crate::lean::exception::Exception>(r) }
+}
+
+/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.visitAppArgs` (compiled: `l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_visitAppArgs`)
+pub fn visit_app_args(
+    e0: crate::lean::expr::Expr,
+    a1: &crate::lean::meta::let_to_have::Context,
+    a2: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::let_to_have::State>,
+    a3: &crate::lean::meta::basic::Context,
+    a4: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::basic::State>,
+    a5: &crate::lean::core_m::Context,
+    a6: &crate::init::system::st::Ref<crate::Obj, crate::lean::core_m::State>,
+) -> core::result::Result<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>
+{
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_visitAppArgs"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::as_raw(a1),
+            crate::Handle::as_raw(a2),
+            crate::Handle::as_raw(a3),
+            crate::Handle::as_raw(a4),
+            crate::Handle::as_raw(a5),
+            crate::Handle::as_raw(a6),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>(
+            r,
+        )
+    }
+}
+
+/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.main` (compiled: `l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_main`)
+pub fn main(
+    m: crate::monad::MetaM<'_>,
+    e0: crate::lean::expr::Expr,
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_main"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.instInhabitedResult` (compiled: `l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_instInhabitedResult`)
+pub fn inst_inhabited_result()
+-> crate::init::prelude::Inhabited<crate::lean::meta::let_to_have::Result> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_instInhabitedResult"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe {
+        <crate::init::prelude::Inhabited<crate::lean::meta::let_to_have::Result> as crate::Handle>::from_raw(r)
+    }
+}
+
+/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.visitDepExpr` (compiled: `l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_visitDepExpr`)
+pub fn visit_dep_expr(
+    e0: crate::lean::expr::Expr,
+    a1: &crate::lean::meta::let_to_have::Context,
+    a2: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::let_to_have::State>,
+    a3: &crate::lean::meta::basic::Context,
+    a4: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::basic::State>,
+    a5: &crate::lean::core_m::Context,
+    a6: &crate::init::system::st::Ref<crate::Obj, crate::lean::core_m::State>,
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_visitDepExpr"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::as_raw(a1),
+            crate::Handle::as_raw(a2),
+            crate::Handle::as_raw(a3),
+            crate::Handle::as_raw(a4),
+            crate::Handle::as_raw(a5),
+            crate::Handle::as_raw(a6),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::Unit, crate::lean::exception::Exception>(r) }
+}
+
+/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.hasDepLet` (compiled: `l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_hasDepLet`)
+pub fn has_dep_let(e0: &crate::lean::expr::Expr) -> bool {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_hasDepLet"]
+        fn f(x0: *mut crate::lean_object) -> u8;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(e0)) };
+    r != 0
+}
+
+/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.visitAppArgs.go` (compiled: `l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_visitAppArgs_go`)
+pub fn visit_app_args_go(
+    e0: crate::lean::expr::Expr,
+    a1: &crate::lean::meta::let_to_have::Context,
+    a2: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::let_to_have::State>,
+    a3: &crate::lean::meta::basic::Context,
+    a4: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::basic::State>,
+    a5: &crate::lean::core_m::Context,
+    a6: &crate::init::system::st::Ref<crate::Obj, crate::lean::core_m::State>,
+) -> core::result::Result<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>
+{
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_visitAppArgs_go"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::as_raw(a1),
+            crate::Handle::as_raw(a2),
+            crate::Handle::as_raw(a3),
+            crate::Handle::as_raw(a4),
+            crate::Handle::as_raw(a5),
+            crate::Handle::as_raw(a6),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>(
+            r,
+        )
+    }
+}
+
+/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.findCacheNoBVars?` (compiled: `l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_findCacheNoBVars_x3f`)
+pub fn find_cache_no_b_vars_q(
+    e0: &crate::lean::expr::Expr,
+    a1: &crate::lean::meta::let_to_have::Context,
+    a2: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::let_to_have::State>,
+    a3: &crate::lean::meta::basic::Context,
+    a4: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::basic::State>,
+    a5: &crate::lean::core_m::Context,
+    a6: &crate::init::system::st::Ref<crate::Obj, crate::lean::core_m::State>,
+) -> core::result::Result<
+    crate::Option<crate::lean::meta::let_to_have::Result>,
+    crate::lean::exception::Exception,
+> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_findCacheNoBVars_x3f"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(e0),
+            crate::Handle::as_raw(a1),
+            crate::Handle::as_raw(a2),
+            crate::Handle::as_raw(a3),
+            crate::Handle::as_raw(a4),
+            crate::Handle::as_raw(a5),
+            crate::Handle::as_raw(a6),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::Option<crate::lean::meta::let_to_have::Result>,
+            crate::lean::exception::Exception,
+        >(r)
+    }
+}
+
+/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.visitType` (compiled: `l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_visitType`)
+pub fn visit_type(
+    e0: crate::lean::expr::Expr,
+    a1: &crate::lean::meta::let_to_have::Context,
+    a2: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::let_to_have::State>,
+    a3: &crate::lean::meta::basic::Context,
+    a4: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::basic::State>,
+    a5: &crate::lean::core_m::Context,
+    a6: &crate::init::system::st::Ref<crate::Obj, crate::lean::core_m::State>,
+) -> core::result::Result<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>
+{
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_visitType"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::as_raw(a1),
+            crate::Handle::as_raw(a2),
+            crate::Handle::as_raw(a3),
+            crate::Handle::as_raw(a4),
+            crate::Handle::as_raw(a5),
+            crate::Handle::as_raw(a6),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>(
+            r,
+        )
+    }
+}
+
+/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.visitMVar` (compiled: `l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_visitMVar`)
+pub fn visit_m_var(
+    e0: crate::lean::expr::Expr,
+    a1: &crate::lean::meta::let_to_have::Context,
+    a2: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::let_to_have::State>,
+    a3: &crate::lean::meta::basic::Context,
+    a4: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::basic::State>,
+    a5: &crate::lean::core_m::Context,
+    a6: &crate::init::system::st::Ref<crate::Obj, crate::lean::core_m::State>,
+) -> core::result::Result<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>
+{
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_visitMVar"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::as_raw(a1),
+            crate::Handle::as_raw(a2),
+            crate::Handle::as_raw(a3),
+            crate::Handle::as_raw(a4),
+            crate::Handle::as_raw(a5),
+            crate::Handle::as_raw(a6),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>(
+            r,
+        )
+    }
+}
+
+/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.visitAppArgs.go'` (compiled: `l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_visitAppArgs_go_x27`)
+pub fn go_prime(
+    e0: crate::lean::expr::Expr,
+    a1: &crate::lean::meta::let_to_have::Context,
+    a2: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::let_to_have::State>,
+    a3: &crate::lean::meta::basic::Context,
+    a4: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::basic::State>,
+    a5: &crate::lean::core_m::Context,
+    a6: &crate::init::system::st::Ref<crate::Obj, crate::lean::core_m::State>,
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_visitAppArgs_go_x27"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::as_raw(a1),
+            crate::Handle::as_raw(a2),
+            crate::Handle::as_raw(a3),
+            crate::Handle::as_raw(a4),
+            crate::Handle::as_raw(a5),
+            crate::Handle::as_raw(a6),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.Result.type` (compiled: `l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_Result_type`)
+pub fn r_type(
+    r0: crate::lean::meta::let_to_have::Result,
+    a1: &crate::lean::meta::let_to_have::Context,
+    a2: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::let_to_have::State>,
+    a3: &crate::lean::meta::basic::Context,
+    a4: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::basic::State>,
+    a5: &crate::lean::core_m::Context,
+    a6: &crate::init::system::st::Ref<crate::Obj, crate::lean::core_m::State>,
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_Result_type"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(r0),
+            crate::Handle::as_raw(a1),
+            crate::Handle::as_raw(a2),
+            crate::Handle::as_raw(a3),
+            crate::Handle::as_raw(a4),
+            crate::Handle::as_raw(a5),
+            crate::Handle::as_raw(a6),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.visitLambdaLet.finalize` (compiled: `l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_visitLambdaLet_finalize`)
+pub fn visit_lambda_let_finalize(
+    fvars0: crate::Array<crate::lean::expr::Expr>,
+    body1: crate::lean::meta::let_to_have::Result,
+    a2: &crate::lean::meta::let_to_have::Context,
+    a3: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::let_to_have::State>,
+    a4: &crate::lean::meta::basic::Context,
+    a5: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::basic::State>,
+    a6: &crate::lean::core_m::Context,
+    a7: &crate::init::system::st::Ref<crate::Obj, crate::lean::core_m::State>,
+) -> core::result::Result<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>
+{
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_visitLambdaLet_finalize"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(fvars0),
+            crate::Handle::into_raw(body1),
+            crate::Handle::as_raw(a2),
+            crate::Handle::as_raw(a3),
+            crate::Handle::as_raw(a4),
+            crate::Handle::as_raw(a5),
+            crate::Handle::as_raw(a6),
+            crate::Handle::as_raw(a7),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>(
+            r,
+        )
+    }
+}
+
+/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.whenCheck` (compiled: `l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_whenCheck`)
+pub fn when_check(
+    e0: crate::lean::expr::Expr,
+    m1: crate::Obj,
+    a2: &crate::lean::meta::let_to_have::Context,
+    a3: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::let_to_have::State>,
+    a4: &crate::lean::meta::basic::Context,
+    a5: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::basic::State>,
+    a6: &crate::lean::core_m::Context,
+    a7: &crate::init::system::st::Ref<crate::Obj, crate::lean::core_m::State>,
+) -> core::result::Result<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>
+{
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_whenCheck"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::into_raw(m1),
+            crate::Handle::as_raw(a2),
+            crate::Handle::as_raw(a3),
+            crate::Handle::as_raw(a4),
+            crate::Handle::as_raw(a5),
+            crate::Handle::as_raw(a6),
+            crate::Handle::as_raw(a7),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>(
+            r,
+        )
+    }
+}
+
+/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.visitLambdaLet.go` (compiled: `l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_visitLambdaLet_go`)
+pub fn visit_lambda_let_go(
+    lctx0: crate::lean::local_context::LocalContext,
+    fvars1: crate::Array<crate::lean::expr::Expr>,
+    e2: crate::lean::expr::Expr,
+    let_f_vars3: crate::List<crate::lean::expr::FVarId>,
+    a4: &crate::lean::meta::let_to_have::Context,
+    a5: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::let_to_have::State>,
+    a6: &crate::lean::meta::basic::Context,
+    a7: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::basic::State>,
+    a8: &crate::lean::core_m::Context,
+    a9: &crate::init::system::st::Ref<crate::Obj, crate::lean::core_m::State>,
+) -> core::result::Result<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>
+{
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_visitLambdaLet_go"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+            x8: *mut crate::lean_object,
+            x9: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(lctx0),
+            crate::Handle::into_raw(fvars1),
+            crate::Handle::into_raw(e2),
+            crate::Handle::into_raw(let_f_vars3),
+            crate::Handle::as_raw(a4),
+            crate::Handle::as_raw(a5),
+            crate::Handle::as_raw(a6),
+            crate::Handle::as_raw(a7),
+            crate::Handle::as_raw(a8),
+            crate::Handle::as_raw(a9),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>(
+            r,
+        )
+    }
+}
+
+/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.visitFVar` (compiled: `l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_visitFVar`)
+pub fn visit_f_var(
+    m: crate::monad::MetaM<'_>,
+    e0: crate::lean::expr::Expr,
+) -> core::result::Result<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>
+{
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_visitFVar"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>(
+            r,
+        )
+    }
+}
+
+/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.visitLambdaLet` (compiled: `l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_visitLambdaLet`)
+pub fn visit_lambda_let(
+    e0: crate::lean::expr::Expr,
+    a1: &crate::lean::meta::let_to_have::Context,
+    a2: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::let_to_have::State>,
+    a3: &crate::lean::meta::basic::Context,
+    a4: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::basic::State>,
+    a5: &crate::lean::core_m::Context,
+    a6: &crate::init::system::st::Ref<crate::Obj, crate::lean::core_m::State>,
+) -> core::result::Result<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>
+{
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_visitLambdaLet"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::as_raw(a1),
+            crate::Handle::as_raw(a2),
+            crate::Handle::as_raw(a3),
+            crate::Handle::as_raw(a4),
+            crate::Handle::as_raw(a5),
+            crate::Handle::as_raw(a6),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>(
+            r,
+        )
+    }
+}
+
+/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.incCount` (compiled: `l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_incCount`)
+pub fn inc_count(
+    a0: &crate::lean::meta::let_to_have::Context,
+    a1: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::let_to_have::State>,
+    a2: &crate::lean::meta::basic::Context,
+    a3: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::basic::State>,
+    a4: &crate::lean::core_m::Context,
+    a5: &crate::init::system::st::Ref<crate::Obj, crate::lean::core_m::State>,
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_incCount"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(a0),
+            crate::Handle::as_raw(a1),
+            crate::Handle::as_raw(a2),
+            crate::Handle::as_raw(a3),
+            crate::Handle::as_raw(a4),
+            crate::Handle::as_raw(a5),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::Unit, crate::lean::exception::Exception>(r) }
+}
+
+/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.visitForall.finalize` (compiled: `l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_visitForall_finalize`)
+pub fn visit_forall_finalize(
+    fvars0: &crate::Array<crate::lean::expr::Expr>,
+    doms1: &crate::Array<crate::lean::meta::let_to_have::Result>,
+    body2: crate::lean::meta::let_to_have::Result,
+    a3: &crate::lean::meta::let_to_have::Context,
+    a4: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::let_to_have::State>,
+    a5: &crate::lean::meta::basic::Context,
+    a6: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::basic::State>,
+    a7: &crate::lean::core_m::Context,
+    a8: &crate::init::system::st::Ref<crate::Obj, crate::lean::core_m::State>,
+) -> core::result::Result<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>
+{
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_visitForall_finalize"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+            x8: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(fvars0),
+            crate::Handle::as_raw(doms1),
+            crate::Handle::into_raw(body2),
+            crate::Handle::as_raw(a3),
+            crate::Handle::as_raw(a4),
+            crate::Handle::as_raw(a5),
+            crate::Handle::as_raw(a6),
+            crate::Handle::as_raw(a7),
+            crate::Handle::as_raw(a8),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>(
+            r,
+        )
+    }
+}
+
+/// `Lean.Meta.letToHave` (compiled: `l_Lean_Meta_letToHave`)
+pub fn let_to_have(
+    m: crate::monad::MetaM<'_>,
+    e0: crate::lean::expr::Expr,
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_letToHave"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::as_raw(m.ctx),
+            crate::Handle::as_raw(m.st),
+            crate::Handle::as_raw(m.core.ctx),
+            crate::Handle::as_raw(m.core.st),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::lean::expr::Expr, crate::lean::exception::Exception>(r) }
+}
+
+/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.withLetFVars` (compiled: `l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_withLetFVars`)
+pub fn with_let_f_vars<T0: crate::Handle>(
+    fvars1: crate::List<crate::lean::expr::FVarId>,
+    m2: crate::Obj,
+    a3: &crate::lean::meta::let_to_have::Context,
+    a4: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::let_to_have::State>,
+    a5: &crate::lean::meta::basic::Context,
+    a6: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::basic::State>,
+    a7: &crate::lean::core_m::Context,
+    a8: &crate::init::system::st::Ref<crate::Obj, crate::lean::core_m::State>,
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_withLetFVars"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+            x8: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Obj::boxed(0).into_raw(),
+            crate::Handle::into_raw(fvars1),
+            crate::Handle::into_raw(m2),
+            crate::Handle::as_raw(a3),
+            crate::Handle::as_raw(a4),
+            crate::Handle::as_raw(a5),
+            crate::Handle::as_raw(a6),
+            crate::Handle::as_raw(a7),
+            crate::Handle::as_raw(a8),
+        )
+    };
+    unsafe { crate::monad::eio::<T0, crate::lean::exception::Exception>(r) }
+}
+
+/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.canSkip` (compiled: `l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_canSkip`)
+pub fn can_skip(e0: &crate::lean::expr::Expr, max_depth1: u32) -> bool {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_canSkip"]
+        fn f(x0: *mut crate::lean_object, x1: u32) -> u8;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(e0), max_depth1) };
+    r != 0
+}
+
+/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.ensureType` (compiled: `l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_ensureType`)
+pub fn ensure_type(
+    r0: crate::lean::meta::let_to_have::Result,
+    a1: &crate::lean::meta::let_to_have::Context,
+    a2: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::let_to_have::State>,
+    a3: &crate::lean::meta::basic::Context,
+    a4: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::basic::State>,
+    a5: &crate::lean::core_m::Context,
+    a6: &crate::init::system::st::Ref<crate::Obj, crate::lean::core_m::State>,
+) -> core::result::Result<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>
+{
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_ensureType"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(r0),
+            crate::Handle::as_raw(a1),
+            crate::Handle::as_raw(a2),
+            crate::Handle::as_raw(a3),
+            crate::Handle::as_raw(a4),
+            crate::Handle::as_raw(a5),
+            crate::Handle::as_raw(a6),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>(
+            r,
+        )
+    }
+}
+
+/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.instCoeResultExpr` (compiled: `l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_instCoeResultExpr`)
+pub fn inst_coe_result_expr() -> crate::init::coe::Coe<crate::lean::expr::Expr> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_instCoeResultExpr"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::init::coe::Coe<crate::lean::expr::Expr> as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.visitApp` (compiled: `l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_visitApp`)
+pub fn visit_app(
+    e0: crate::lean::expr::Expr,
+    f1: crate::lean::meta::let_to_have::Result,
+    a2: crate::lean::meta::let_to_have::Result,
+    a3: &crate::lean::meta::let_to_have::Context,
+    a4: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::let_to_have::State>,
+    a5: &crate::lean::meta::basic::Context,
+    a6: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::basic::State>,
+    a7: &crate::lean::core_m::Context,
+    a8: &crate::init::system::st::Ref<crate::Obj, crate::lean::core_m::State>,
+) -> core::result::Result<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>
+{
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_visitApp"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+            x7: *mut crate::lean_object,
+            x8: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::into_raw(f1),
+            crate::Handle::into_raw(a2),
+            crate::Handle::as_raw(a3),
+            crate::Handle::as_raw(a4),
+            crate::Handle::as_raw(a5),
+            crate::Handle::as_raw(a6),
+            crate::Handle::as_raw(a7),
+            crate::Handle::as_raw(a8),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>(
+            r,
+        )
+    }
+}
+
+/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.visitForall` (compiled: `l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_visitForall`)
+pub fn visit_forall(
+    e0: crate::lean::expr::Expr,
+    a1: &crate::lean::meta::let_to_have::Context,
+    a2: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::let_to_have::State>,
+    a3: &crate::lean::meta::basic::Context,
+    a4: &crate::init::system::st::Ref<crate::Obj, crate::lean::meta::basic::State>,
+    a5: &crate::lean::core_m::Context,
+    a6: &crate::init::system::st::Ref<crate::Obj, crate::lean::core_m::State>,
+) -> core::result::Result<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>
+{
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_visitForall"]
+        fn f(
+            x0: *mut crate::lean_object,
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: *mut crate::lean_object,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(e0),
+            crate::Handle::as_raw(a1),
+            crate::Handle::as_raw(a2),
+            crate::Handle::as_raw(a3),
+            crate::Handle::as_raw(a4),
+            crate::Handle::as_raw(a5),
+            crate::Handle::as_raw(a6),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<crate::lean::meta::let_to_have::Result, crate::lean::exception::Exception>(
+            r,
+        )
+    }
+}
+
+/// `Lean.Meta.LetToHave.instInhabitedResult.default` (compiled: `l_Lean_Meta_LetToHave_instInhabitedResult_default`)
+pub fn default() -> crate::lean::meta::let_to_have::Result {
+    unsafe extern "C" {
+        #[link_name = "l_Lean_Meta_LetToHave_instInhabitedResult_default"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::lean::meta::let_to_have::Result as crate::Handle>::from_raw(r) }
+}

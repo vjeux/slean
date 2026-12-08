@@ -484,7 +484,7 @@ fn function(
                 "_".into()
             };
             (
-                format!("Result<{vty}, {}>", spell(&error)),
+                format!("core::result::Result<{vty}, {}>", spell(&error)),
                 format!(
                     "unsafe {{ crate::monad::eio::<{inner}, {}>(r) }}{map}",
                     spell(&error)

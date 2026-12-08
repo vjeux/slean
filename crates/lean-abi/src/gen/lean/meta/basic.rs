@@ -1673,7 +1673,7 @@ pub fn expose_relevant_universes(
 pub fn record_synth_pending_failure(
     m: crate::monad::MetaM<'_>,
     r_type0: crate::lean::expr::Expr,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_recordSynthPendingFailure"]
         fn f(
@@ -1700,7 +1700,8 @@ pub fn record_synth_pending_failure(
 pub fn pp_expr(
     m: crate::monad::MetaM<'_>,
     e0: crate::lean::expr::Expr,
-) -> Result<crate::init::data::format::basic::Format, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::init::data::format::basic::Format, crate::lean::exception::Exception>
+{
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_ppExpr"]
         fn f(
@@ -1771,7 +1772,7 @@ pub fn with_replace_f_var_id<T0: crate::Handle>(
     fvar_id1: crate::lean::expr::FVarId,
     e2: crate::lean::expr::Expr,
     a3: crate::Obj,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_withReplaceFVarId"]
         fn f(
@@ -1838,7 +1839,7 @@ pub fn forall_telescope_imp<T0: crate::Handle>(
     k2: crate::Closure,
     cleanup_annotations3: bool,
     whnf_type4: bool,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_forallTelescopeImp"]
         fn f(
@@ -1872,7 +1873,7 @@ pub fn forall_telescope_imp<T0: crate::Handle>(
 /// `Lean.Meta.throwIsDefEqStuck` (compiled: `l_Lean_Meta_throwIsDefEqStuck`)
 pub fn throw_is_def_eq_stuck<T0: crate::Handle>(
     m: crate::monad::MetaM<'_>,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_throwIsDefEqStuck"]
         fn f(
@@ -1932,7 +1933,7 @@ pub fn is_level_def_eq_aux(
     m: crate::monad::MetaM<'_>,
     a0: crate::lean::level::Level,
     a1: crate::lean::level::Level,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "lean_is_level_def_eq"]
         fn f(
@@ -1961,7 +1962,7 @@ pub fn is_level_def_eq_aux(
 /// `Lean.Meta.mkFreshLevelMVar` (compiled: `l_Lean_Meta_mkFreshLevelMVar`)
 pub fn mk_fresh_level_m_var(
     m: crate::monad::MetaM<'_>,
-) -> Result<crate::lean::level::Level, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::level::Level, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_mkFreshLevelMVar"]
         fn f(
@@ -2077,7 +2078,7 @@ pub fn instantiate_lambda_with_param_infos(
     e0: crate::lean::expr::Expr,
     args1: &crate::Array<crate::lean::expr::Expr>,
     cleanup_annotations2: bool,
-) -> Result<
+) -> core::result::Result<
     crate::Prod<crate::Array<crate::lean::meta::basic::ExprParamInfo>, crate::lean::expr::Expr>,
     crate::lean::exception::Exception,
 > {
@@ -2124,7 +2125,7 @@ pub fn with_let_decl_imp<T0: crate::Handle>(
     k4: crate::Closure,
     nondep5: bool,
     kind6: crate::lean::local_context::LocalDeclKind,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_withLetDeclImp"]
         fn f(
@@ -2163,7 +2164,7 @@ pub fn with_let_decl_imp<T0: crate::Handle>(
 pub fn whnf_i(
     m: crate::monad::MetaM<'_>,
     e0: crate::lean::expr::Expr,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_whnfI"]
         fn f(
@@ -2195,7 +2196,7 @@ pub fn mk_fresh_expr_m_var_at(
     kind3: crate::lean::metavar_context::MetavarKind,
     user_name4: crate::init::prelude::Name,
     num_scope_args5: crate::Nat,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_mkFreshExprMVarAt"]
         fn f(
@@ -2244,7 +2245,7 @@ pub fn inst_inhabited_state() -> crate::init::prelude::Inhabited<crate::lean::me
 pub fn whnf(
     m: crate::monad::MetaM<'_>,
     a0: crate::lean::expr::Expr,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "lean_whnf"]
         fn f(
@@ -2314,7 +2315,7 @@ pub fn with_config<T0: crate::Handle>(
 pub fn modify_diag(
     m: crate::monad::MetaM<'_>,
     f0: crate::Closure,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_modifyDiag"]
         fn f(
@@ -2377,7 +2378,7 @@ pub fn is_expr_def_eq(
     m: crate::monad::MetaM<'_>,
     t0: crate::lean::expr::Expr,
     s1: crate::lean::expr::Expr,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_isExprDefEq"]
         fn f(
@@ -2409,7 +2410,7 @@ pub fn with_new_local_instances_imp<T0: crate::Handle>(
     fvars1: crate::Array<crate::lean::expr::Expr>,
     i2: crate::Nat,
     k3: crate::Obj,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_withNewLocalInstancesImp"]
         fn f(
@@ -2441,7 +2442,8 @@ pub fn with_new_local_instances_imp<T0: crate::Handle>(
 /// `Lean.Meta.getConfigWithKey` (compiled: `l_Lean_Meta_getConfigWithKey`)
 pub fn get_config_with_key(
     m: crate::monad::MetaM<'_>,
-) -> Result<crate::lean::meta::basic::ConfigWithKey, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::meta::basic::ConfigWithKey, crate::lean::exception::Exception>
+{
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_getConfigWithKey"]
         fn f(
@@ -2495,7 +2497,7 @@ pub fn forall_meta_telescope(
     m: crate::monad::MetaM<'_>,
     e0: crate::lean::expr::Expr,
     kind1: crate::lean::metavar_context::MetavarKind,
-) -> Result<
+) -> core::result::Result<
     crate::Prod<
         crate::Array<crate::lean::expr::Expr>,
         crate::Prod<
@@ -2644,7 +2646,7 @@ pub fn inst_monad_l_ctx_meta_m() -> crate::lean::local_context::MonadLCtx<crate:
 pub fn m_var_id_find_decl_q(
     m: crate::monad::MetaM<'_>,
     mvar_id0: &crate::lean::expr::MVarId,
-) -> Result<
+) -> core::result::Result<
     crate::Option<crate::lean::metavar_context::MetavarDecl>,
     crate::lean::exception::Exception,
 > {
@@ -2679,8 +2681,10 @@ pub fn m_var_id_find_decl_q(
 pub fn get_def_info_temp(
     m: crate::monad::MetaM<'_>,
     info0: crate::lean::declaration::ConstantInfo,
-) -> Result<crate::Option<crate::lean::declaration::ConstantInfo>, crate::lean::exception::Exception>
-{
+) -> core::result::Result<
+    crate::Option<crate::lean::declaration::ConstantInfo>,
+    crate::lean::exception::Exception,
+> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_getDefInfoTemp"]
         fn f(
@@ -2746,7 +2750,7 @@ pub fn forall_telescope<T0: crate::Handle>(
 pub fn throw_unknown<T0: crate::Handle>(
     m: crate::monad::CoreM<'_>,
     fvar_id1: crate::lean::expr::FVarId,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_FVarId_throwUnknown"]
         fn f(
@@ -2784,7 +2788,7 @@ pub fn inst_type_name_fun_info() -> crate::init::dynamic::TypeName<crate::lean::
 pub fn record_unfold(
     m: crate::monad::MetaM<'_>,
     decl_name0: crate::init::prelude::Name,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_recordUnfold"]
         fn f(
@@ -2812,7 +2816,7 @@ pub fn is_let_var(
     m: crate::monad::MetaM<'_>,
     fvar_id0: crate::lean::expr::FVarId,
     allow_nondep1: bool,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_FVarId_isLetVar"]
         fn f(
@@ -2844,7 +2848,7 @@ pub fn mk_fresh_expr_m_var_core(
     r_type0: crate::lean::expr::Expr,
     kind1: crate::lean::metavar_context::MetavarKind,
     user_name2: crate::init::prelude::Name,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_mkFreshExprMVarCore"]
         fn f(
@@ -2876,7 +2880,8 @@ pub fn mk_info_cache_key(
     m: crate::monad::MetaM<'_>,
     expr0: crate::lean::expr::Expr,
     nargs_1: crate::Option<crate::Nat>,
-) -> Result<crate::lean::meta::basic::InfoCacheKey, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::meta::basic::InfoCacheKey, crate::lean::exception::Exception>
+{
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_mkInfoCacheKey"]
         fn f(
@@ -2909,7 +2914,7 @@ pub fn mk_info_cache_key(
 pub fn m_var_id_is_read_only(
     m: crate::monad::MetaM<'_>,
     mvar_id0: crate::lean::expr::MVarId,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_MVarId_isReadOnly"]
         fn f(
@@ -2937,7 +2942,7 @@ pub fn m_var_id_is_read_only(
 pub fn get_level(
     m: crate::monad::MetaM<'_>,
     mvar_id0: crate::lean::level::LevelMVarId,
-) -> Result<crate::Nat, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Nat, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_LMVarId_getLevel"]
         fn f(
@@ -2974,7 +2979,10 @@ pub fn at_matcher() -> bool {
 pub fn is_class_expensive_q(
     m: crate::monad::MetaM<'_>,
     r_type0: crate::lean::expr::Expr,
-) -> Result<crate::Option<crate::init::prelude::Name>, crate::lean::exception::Exception> {
+) -> core::result::Result<
+    crate::Option<crate::init::prelude::Name>,
+    crate::lean::exception::Exception,
+> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_isClassExpensive_x3f"]
         fn f(
@@ -3019,7 +3027,7 @@ pub fn inst_inhabited_def_eq_cache_key()
 pub fn normalize_level(
     m: crate::monad::MetaM<'_>,
     u0: crate::lean::level::Level,
-) -> Result<crate::lean::level::Level, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::level::Level, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_normalizeLevel"]
         fn f(
@@ -3058,7 +3066,7 @@ pub fn inst_inhabited_persistent_synth_instance_cache_default()
 /// `Lean.Meta.resetCache` (compiled: `l_Lean_Meta_resetCache`)
 pub fn reset_cache(
     m: crate::monad::MetaM<'_>,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_resetCache"]
         fn f(
@@ -3108,7 +3116,7 @@ pub fn is_def_eq_no_constant_approx(
     m: crate::monad::MetaM<'_>,
     t0: crate::lean::expr::Expr,
     s1: crate::lean::expr::Expr,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_isDefEqNoConstantApprox"]
         fn f(
@@ -3166,7 +3174,7 @@ pub fn with_assignable_synthetic_opaque<T0: crate::Handle>(
 pub fn synth_pending(
     m: crate::monad::MetaM<'_>,
     a0: crate::lean::expr::MVarId,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "lean_synth_pending"]
         fn f(
@@ -3217,7 +3225,10 @@ pub fn inst_inhabited_proj_reduction_kind() -> u8 {
 pub fn get_kind(
     m: crate::monad::MetaM<'_>,
     mvar_id0: crate::lean::expr::MVarId,
-) -> Result<crate::lean::metavar_context::MetavarKind, crate::lean::exception::Exception> {
+) -> core::result::Result<
+    crate::lean::metavar_context::MetavarKind,
+    crate::lean::exception::Exception,
+> {
     unsafe extern "C" {
         #[link_name = "l_Lean_MVarId_getKind"]
         fn f(
@@ -3246,7 +3257,7 @@ pub fn is_level_def_eq(
     m: crate::monad::MetaM<'_>,
     u0: crate::lean::level::Level,
     v1: crate::lean::level::Level,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_isLevelDefEq"]
         fn f(
@@ -3277,7 +3288,7 @@ pub fn lambda_meta_telescope(
     m: crate::monad::MetaM<'_>,
     e0: &crate::lean::expr::Expr,
     max_m_vars_1: &crate::Option<crate::Nat>,
-) -> Result<
+) -> core::result::Result<
     crate::Prod<
         crate::Array<crate::lean::expr::Expr>,
         crate::Prod<
@@ -3385,7 +3396,7 @@ pub fn with_new_local_instance_imp<T0: crate::Handle>(
     class_name1: crate::init::prelude::Name,
     fvar2: crate::lean::expr::Expr,
     k3: crate::Obj,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_withNewLocalInstanceImp"]
         fn f(
@@ -3419,7 +3430,7 @@ pub fn set_kind(
     m: crate::monad::MetaM<'_>,
     mvar_id0: crate::lean::expr::MVarId,
     kind1: crate::lean::metavar_context::MetavarKind,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_MVarId_setKind"]
         fn f(
@@ -3493,7 +3504,7 @@ pub fn with_local_decls_r_loop<T0: crate::Handle, T3: crate::Handle>(
 pub fn saving_cache_impl<T0: crate::Handle>(
     m: crate::monad::MetaM<'_>,
     x1: crate::Obj,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_savingCacheImpl"]
         fn f(
@@ -3537,7 +3548,7 @@ pub fn with_local_context_imp<T0: crate::Handle>(
     lctx1: crate::lean::local_context::LocalContext,
     local_insts2: crate::Array<crate::lean::metavar_context::LocalInstance>,
     x3: crate::Obj,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_withLocalContextImp"]
         fn f(
@@ -3575,7 +3586,7 @@ pub fn forall_telescope_reducing_aux_aux<T0: crate::Handle>(
     k4: crate::Closure,
     cleanup_annotations5: bool,
     whnf_type_if_reducing6: bool,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_forallTelescopeReducingAuxAux"]
         fn f(
@@ -3684,7 +3695,7 @@ pub fn is_def_eq_d(
     m: crate::monad::MetaM<'_>,
     t0: crate::lean::expr::Expr,
     s1: crate::lean::expr::Expr,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_isDefEqD"]
         fn f(
@@ -3718,7 +3729,7 @@ pub fn lambda_meta_telescope_process(
     bis2: crate::Array<crate::Boxed<crate::lean::expr::BinderInfo>>,
     j3: &crate::Nat,
     r_type4: &crate::lean::expr::Expr,
-) -> Result<
+) -> core::result::Result<
     crate::Prod<
         crate::Array<crate::lean::expr::Expr>,
         crate::Prod<
@@ -3834,7 +3845,7 @@ pub fn with_fresh_cache<T0: crate::Handle>(
 /// `Lean.Meta.resetSynthInstanceCache` (compiled: `l_Lean_Meta_resetSynthInstanceCache`)
 pub fn reset_synth_instance_cache(
     m: crate::monad::MetaM<'_>,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_resetSynthInstanceCache"]
         fn f(
@@ -3859,7 +3870,7 @@ pub fn reset_synth_instance_cache(
 pub fn get_f_var_from_user_name(
     m: crate::monad::MetaM<'_>,
     user_name0: crate::init::prelude::Name,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_getFVarFromUserName"]
         fn f(
@@ -3885,7 +3896,7 @@ pub fn get_f_var_from_user_name(
 /// `Lean.Meta.getNumPostponed` (compiled: `l_Lean_Meta_getNumPostponed`)
 pub fn get_num_postponed(
     m: crate::monad::MetaM<'_>,
-) -> Result<crate::Nat, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Nat, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_getNumPostponed"]
         fn f(
@@ -4008,7 +4019,7 @@ pub fn inst_hashable_def_eq_cache_key__private_1(
 pub fn approx_def_eq_imp<T0: crate::Handle>(
     m: crate::monad::MetaM<'_>,
     x1: crate::Obj,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_approxDefEqImp"]
         fn f(
@@ -4037,7 +4048,7 @@ pub fn approx_def_eq_imp<T0: crate::Handle>(
 pub fn modify_infer_type_cache(
     m: crate::monad::MetaM<'_>,
     f0: crate::Closure,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_modifyInferTypeCache"]
         fn f(
@@ -4064,7 +4075,7 @@ pub fn modify_infer_type_cache(
 pub fn is_inductive_predicate_val(
     m: crate::monad::MetaM<'_>,
     ind_val0: crate::lean::declaration::InductiveVal,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_isInductivePredicateVal"]
         fn f(
@@ -4126,8 +4137,10 @@ pub fn with_local_decl_d<T0: crate::Handle>(
 pub fn f_var_id_find_decl_q(
     m: crate::monad::MetaM<'_>,
     fvar_id0: crate::lean::expr::FVarId,
-) -> Result<crate::Option<crate::lean::local_context::LocalDecl>, crate::lean::exception::Exception>
-{
+) -> core::result::Result<
+    crate::Option<crate::lean::local_context::LocalDecl>,
+    crate::lean::exception::Exception,
+> {
     unsafe extern "C" {
         #[link_name = "l_Lean_FVarId_findDecl_x3f"]
         fn f(
@@ -4158,7 +4171,7 @@ pub fn f_var_id_find_decl_q(
 /// `Lean.Meta.getZetaDeltaFVarIds` (compiled: `l_Lean_Meta_getZetaDeltaFVarIds`)
 pub fn get_zeta_delta_f_var_ids(
     m: crate::monad::MetaM<'_>,
-) -> Result<
+) -> core::result::Result<
     crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId>,
     crate::lean::exception::Exception,
 > {
@@ -4228,7 +4241,7 @@ pub fn with_local_decl_no_local_instance_update<T0: crate::Handle>(
     bi2: crate::lean::expr::BinderInfo,
     r_type3: crate::lean::expr::Expr,
     x4: crate::Closure,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_withLocalDeclNoLocalInstanceUpdate"]
         fn f(
@@ -4274,7 +4287,7 @@ pub fn inst_inhabited_abstract_m_vars_result_default()
 pub fn whnf_at_most_i(
     m: crate::monad::MetaM<'_>,
     e0: crate::lean::expr::Expr,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_whnfAtMostI"]
         fn f(
@@ -4304,7 +4317,7 @@ pub fn forall_telescope_reducing_imp<T0: crate::Handle>(
     k2: crate::Closure,
     cleanup_annotations3: bool,
     whnf_type4: bool,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_forallTelescopeReducingImp"]
         fn f(
@@ -4376,7 +4389,7 @@ pub fn map3_meta_m<T0: crate::Handle>(
 pub fn get_binder_info(
     m: crate::monad::MetaM<'_>,
     fvar_id0: crate::lean::expr::FVarId,
-) -> Result<crate::lean::expr::BinderInfo, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::BinderInfo, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_FVarId_getBinderInfo"]
         fn f(
@@ -4435,7 +4448,8 @@ pub fn prepend_error<T0: crate::Handle>(
 pub fn get_local_decl_from_user_name(
     m: crate::monad::MetaM<'_>,
     user_name0: crate::init::prelude::Name,
-) -> Result<crate::lean::local_context::LocalDecl, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::local_context::LocalDecl, crate::lean::exception::Exception>
+{
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_getLocalDeclFromUserName"]
         fn f(
@@ -4466,7 +4480,8 @@ pub fn get_local_decl_from_user_name(
 pub fn mk_fresh_level_m_vars(
     m: crate::monad::MetaM<'_>,
     num0: crate::Nat,
-) -> Result<crate::List<crate::lean::level::Level>, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::List<crate::lean::level::Level>, crate::lean::exception::Exception>
+{
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_mkFreshLevelMVars"]
         fn f(
@@ -4498,8 +4513,10 @@ pub fn with_restore_or_save_full<T0: crate::Handle>(
     m: crate::monad::MetaM<'_>,
     reusable_result_1: crate::Option<crate::Prod<T0, crate::lean::meta::basic::SavedState>>,
     act2: crate::Obj,
-) -> Result<crate::Prod<T0, crate::lean::meta::basic::SavedState>, crate::lean::exception::Exception>
-{
+) -> core::result::Result<
+    crate::Prod<T0, crate::lean::meta::basic::SavedState>,
+    crate::lean::exception::Exception,
+> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_withRestoreOrSaveFull"]
         fn f(
@@ -4535,7 +4552,7 @@ pub fn with_restore_or_save_full<T0: crate::Handle>(
 pub fn record_def_eq_heuristic(
     m: crate::monad::MetaM<'_>,
     decl_name0: crate::init::prelude::Name,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_recordDefEqHeuristic"]
         fn f(
@@ -4564,7 +4581,7 @@ pub fn replace_f_vars_m(
     e0: crate::lean::expr::Expr,
     fvars1: &crate::Array<crate::lean::expr::Expr>,
     vs2: &crate::Array<crate::lean::expr::Expr>,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Expr_replaceFVarsM"]
         fn f(
@@ -4601,7 +4618,7 @@ pub fn realize_value<T0: crate::Handle, T1: crate::Handle>(
     for_const6: crate::init::prelude::Name,
     key7: T0,
     realize8: crate::Obj,
-) -> Result<T1, crate::lean::exception::Exception> {
+) -> core::result::Result<T1, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_realizeValue"]
         fn f(
@@ -4710,7 +4727,7 @@ pub fn checked_assign(
     m: crate::monad::MetaM<'_>,
     mvar_id0: crate::lean::expr::MVarId,
     val1: crate::lean::expr::Expr,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "lean_checked_assign"]
         fn f(
@@ -4765,7 +4782,7 @@ pub fn yes_with_delta_i_elim<T0: crate::Handle>(
 pub fn process_postponed_step(
     m: crate::monad::MetaM<'_>,
     exception_on_failure0: bool,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_processPostponedStep"]
         fn f(
@@ -4809,7 +4826,7 @@ pub fn with_aux_decl_imp<T0: crate::Handle>(
     r_type2: crate::lean::expr::Expr,
     decl_name3: crate::init::prelude::Name,
     k4: crate::Closure,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_withAuxDeclImp"]
         fn f(
@@ -4856,7 +4873,7 @@ pub fn inst_inhabited_info_cache_key()
 /// `Lean.Meta.shouldReduceReducibleOnly` (compiled: `l_Lean_Meta_shouldReduceReducibleOnly`)
 pub fn should_reduce_reducible_only(
     m: crate::monad::MetaM<'_>,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_shouldReduceReducibleOnly"]
         fn f(
@@ -4883,7 +4900,7 @@ pub fn is_expr_def_eq_aux(
     m: crate::monad::MetaM<'_>,
     a0: crate::lean::expr::Expr,
     a1: crate::lean::expr::Expr,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "lean_is_expr_def_eq"]
         fn f(
@@ -4923,7 +4940,7 @@ pub fn inst_inhabited_expr_param_info_default() -> crate::lean::meta::basic::Exp
 pub fn is_class_quick_const_q(
     m: crate::monad::MetaM<'_>,
     const_name0: crate::init::prelude::Name,
-) -> Result<
+) -> core::result::Result<
     crate::lean::data::l_option::LOption<crate::init::prelude::Name>,
     crate::lean::exception::Exception,
 > {
@@ -4984,7 +5001,7 @@ pub fn forall_meta_telescope_reducing_aux(
     reducing1: bool,
     max_m_vars_2: crate::Option<crate::Nat>,
     kind3: crate::lean::metavar_context::MetavarKind,
-) -> Result<
+) -> core::result::Result<
     crate::Prod<
         crate::Array<crate::lean::expr::Expr>,
         crate::Prod<
@@ -5038,7 +5055,7 @@ pub fn map_forall_telescope_prime(
     m: crate::monad::MetaM<'_>,
     f0: crate::Closure,
     forall_term1: crate::lean::expr::Expr,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_mapForallTelescope_x27"]
         fn f(
@@ -5067,7 +5084,7 @@ pub fn map_forall_telescope_prime(
 pub fn mk_level_stuck_error_message(
     m: crate::monad::MetaM<'_>,
     entry0: crate::lean::meta::basic::PostponedEntry,
-) -> Result<crate::lean::message::MessageData, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::message::MessageData, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_mkLevelStuckErrorMessage"]
         fn f(
@@ -5134,7 +5151,7 @@ pub fn set_user_name(
     m: crate::monad::MetaM<'_>,
     mvar_id0: crate::lean::expr::MVarId,
     new_user_name1: crate::init::prelude::Name,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_MVarId_setUserName"]
         fn f(
@@ -5163,7 +5180,7 @@ pub fn set_user_name(
 pub fn restore(
     m: crate::monad::MetaM<'_>,
     b0: crate::lean::meta::basic::SavedState,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_SavedState_restore"]
         fn f(
@@ -5191,7 +5208,7 @@ pub fn abstract_m(
     m: crate::monad::MetaM<'_>,
     e0: crate::lean::expr::Expr,
     xs1: &crate::Array<crate::lean::expr::Expr>,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Expr_abstractM"]
         fn f(
@@ -5221,7 +5238,7 @@ pub fn with_m_var_context_imp<T0: crate::Handle>(
     m: crate::monad::MetaM<'_>,
     mvar_id1: crate::lean::expr::MVarId,
     x2: crate::Obj,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_withMVarContextImp"]
         fn f(
@@ -5253,7 +5270,7 @@ pub fn is_def_eq_guarded(
     m: crate::monad::MetaM<'_>,
     t0: crate::lean::expr::Expr,
     s1: crate::lean::expr::Expr,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_isDefEqGuarded"]
         fn f(
@@ -5307,7 +5324,7 @@ pub fn inst_inhabited_postponed_entry()
 pub fn is_inductive_predicate(
     m: crate::monad::MetaM<'_>,
     decl_name0: crate::init::prelude::Name,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_isInductivePredicate"]
         fn f(
@@ -5373,7 +5390,7 @@ pub fn process_postponed_r_loop(
     m: crate::monad::MetaM<'_>,
     may_postpone0: bool,
     exception_on_failure1: bool,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_processPostponed_loop"]
         fn f(
@@ -5403,7 +5420,8 @@ pub fn process_postponed_r_loop(
 pub fn f_var_id_get_decl(
     m: crate::monad::MetaM<'_>,
     fvar_id0: crate::lean::expr::FVarId,
-) -> Result<crate::lean::local_context::LocalDecl, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::local_context::LocalDecl, crate::lean::exception::Exception>
+{
     unsafe extern "C" {
         #[link_name = "l_Lean_FVarId_getDecl"]
         fn f(
@@ -5528,7 +5546,7 @@ pub fn with_tracking_zeta_delta<T0: crate::Handle>(
 pub fn whnf_forall(
     m: crate::monad::MetaM<'_>,
     e0: crate::lean::expr::Expr,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_whnfForall"]
         fn f(
@@ -5586,7 +5604,7 @@ pub fn with_at_least_transparency<T0: crate::Handle>(
 pub fn record_unfold_axiom(
     m: crate::monad::MetaM<'_>,
     decl_name0: crate::init::prelude::Name,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_recordUnfoldAxiom"]
         fn f(
@@ -5790,7 +5808,8 @@ pub fn collect_forward_deps(
     to_revert0: crate::Array<crate::lean::expr::Expr>,
     preserve_order1: bool,
     generalize_nondep_let2: bool,
-) -> Result<crate::Array<crate::lean::expr::Expr>, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Array<crate::lean::expr::Expr>, crate::lean::exception::Exception>
+{
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_collectForwardDeps"]
         fn f(
@@ -5829,7 +5848,7 @@ pub fn mk_fresh_expr_m_var_with_id_core(
     kind2: crate::lean::metavar_context::MetavarKind,
     user_name3: crate::init::prelude::Name,
     num_scope_args4: crate::Nat,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_mkFreshExprMVarWithIdCore"]
         fn f(
@@ -6014,7 +6033,10 @@ pub fn set_synth_norm_memo(
 /// `Lean.Meta.getTransparency` (compiled: `l_Lean_Meta_getTransparency`)
 pub fn get_transparency(
     m: crate::monad::MetaM<'_>,
-) -> Result<crate::init::meta_types::TransparencyMode, crate::lean::exception::Exception> {
+) -> core::result::Result<
+    crate::init::meta_types::TransparencyMode,
+    crate::lean::exception::Exception,
+> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_getTransparency"]
         fn f(
@@ -6049,7 +6071,7 @@ pub fn lambda_telescope_imp_process<T0: crate::Handle>(
     lctx8: crate::lean::local_context::LocalContext,
     fvars9: crate::Array<crate::lean::expr::Expr>,
     e10: crate::lean::expr::Expr,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_lambdaTelescopeImp_process"]
         fn f(
@@ -6148,7 +6170,8 @@ pub fn can_unfold_predicate_config_default() -> bool {
 /// `Lean.Meta.getPPContext` (compiled: `l_Lean_Meta_getPPContext`)
 pub fn get_pp_context(
     m: crate::monad::MetaM<'_>,
-) -> Result<crate::lean::data::pp_context::PPContext, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::data::pp_context::PPContext, crate::lean::exception::Exception>
+{
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_getPPContext"]
         fn f(
@@ -6178,7 +6201,7 @@ pub fn get_pp_context(
 pub fn whnf_d(
     m: crate::monad::MetaM<'_>,
     e0: crate::lean::expr::Expr,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_whnfD"]
         fn f(
@@ -6206,7 +6229,7 @@ pub fn with_existing_local_decls_imp<T0: crate::Handle>(
     m: crate::monad::MetaM<'_>,
     decls1: crate::List<crate::lean::local_context::LocalDecl>,
     k2: crate::Obj,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_withExistingLocalDeclsImp"]
         fn f(
@@ -6237,7 +6260,7 @@ pub fn with_existing_local_decls_imp<T0: crate::Handle>(
 pub fn get_type(
     m: crate::monad::MetaM<'_>,
     fvar_id0: crate::lean::expr::FVarId,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_FVarId_getType"]
         fn f(
@@ -6264,7 +6287,7 @@ pub fn get_type(
 pub fn lm_var_id_is_read_only(
     m: crate::monad::MetaM<'_>,
     mvar_id0: crate::lean::level::LevelMVarId,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_LMVarId_isReadOnly"]
         fn f(
@@ -6349,7 +6372,7 @@ pub fn lambda_telescope_imp<T0: crate::Handle>(
     max_f_vars_6: &crate::Option<crate::Nat>,
     k7: crate::Closure,
     cleanup_annotations8: bool,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_lambdaTelescopeImp"]
         fn f(
@@ -6392,7 +6415,7 @@ pub fn lambda_telescope_imp<T0: crate::Handle>(
 pub fn add_zeta_delta_f_var_id(
     m: crate::monad::MetaM<'_>,
     fvar_id0: crate::lean::expr::FVarId,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_addZetaDeltaFVarId"]
         fn f(
@@ -6418,7 +6441,7 @@ pub fn add_zeta_delta_f_var_id(
 /// `Lean.Meta.shouldReduceAll` (compiled: `l_Lean_Meta_shouldReduceAll`)
 pub fn should_reduce_all(
     m: crate::monad::MetaM<'_>,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_shouldReduceAll"]
         fn f(
@@ -6448,7 +6471,7 @@ pub fn mk_let_f_vars(
     used_let_only2: bool,
     generalize_nondep_let3: bool,
     binder_info_for_m_vars4: crate::lean::expr::BinderInfo,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_mkLetFVars"]
         fn f(
@@ -6484,7 +6507,8 @@ pub fn mk_def_eq_cache_key(
     m: crate::monad::MetaM<'_>,
     lhs0: crate::lean::expr::Expr,
     rhs1: crate::lean::expr::Expr,
-) -> Result<crate::lean::meta::basic::DefEqCacheKey, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::meta::basic::DefEqCacheKey, crate::lean::exception::Exception>
+{
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_mkDefEqCacheKey"]
         fn f(
@@ -6518,7 +6542,7 @@ pub fn mk_def_eq_cache_key(
 pub fn mk_fun_unit(
     m: crate::monad::MetaM<'_>,
     a0: crate::lean::expr::Expr,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_mkFunUnit"]
         fn f(
@@ -6628,7 +6652,7 @@ pub fn set_synth_cache_unsafe_1(
 /// `Lean.Meta.getResetPostponed` (compiled: `l_Lean_Meta_getResetPostponed`)
 pub fn get_reset_postponed(
     m: crate::monad::MetaM<'_>,
-) -> Result<
+) -> core::result::Result<
     crate::lean::data::persistent_array::PersistentArray<crate::lean::meta::basic::PostponedEntry>,
     crate::lean::exception::Exception,
 > {
@@ -6675,7 +6699,7 @@ pub fn mk_fresh_expr_m_var_impl(
     type_0: crate::Option<crate::lean::expr::Expr>,
     kind1: crate::lean::metavar_context::MetavarKind,
     user_name2: crate::init::prelude::Name,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_mkFreshExprMVarImpl"]
         fn f(
@@ -6814,7 +6838,7 @@ pub fn is_list_level_def_eq_aux(
     m: crate::monad::MetaM<'_>,
     a0: crate::List<crate::lean::level::Level>,
     a1: crate::List<crate::lean::level::Level>,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_isListLevelDefEqAux"]
         fn f(
@@ -6844,7 +6868,7 @@ pub fn is_list_level_def_eq_aux(
 pub fn is_read_only_or_synthetic_opaque(
     m: crate::monad::MetaM<'_>,
     mvar_id0: crate::lean::expr::MVarId,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_MVarId_isReadOnlyOrSyntheticOpaque"]
         fn f(
@@ -6876,7 +6900,7 @@ pub fn with_local_decl_imp<T0: crate::Handle>(
     r_type3: crate::lean::expr::Expr,
     k4: crate::Closure,
     kind5: crate::lean::local_context::LocalDeclKind,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_withLocalDeclImp"]
         fn f(
@@ -6951,7 +6975,7 @@ pub fn inst_monad_meta_m() -> crate::init::prelude::Monad<crate::Obj> {
 pub fn lift_mk_binding_m<T0: crate::Handle>(
     m: crate::monad::MetaM<'_>,
     x1: crate::Obj,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_liftMkBindingM"]
         fn f(
@@ -7049,7 +7073,7 @@ pub fn config_with_key__private_1(config0: &crate::lean::meta::basic::Config) ->
 pub fn run_core_m<T0: crate::Handle>(
     pp_ctx1: crate::lean::data::pp_context::PPContext,
     x2: crate::Obj,
-) -> Result<T0, crate::init::system::io_error::Error> {
+) -> core::result::Result<T0, crate::init::system::io_error::Error> {
     unsafe extern "C" {
         #[link_name = "l_Lean_PPContext_runCoreM"]
         fn f(
@@ -7073,7 +7097,7 @@ pub fn map_forall_telescope(
     m: crate::monad::MetaM<'_>,
     f0: crate::Closure,
     forall_term1: crate::lean::expr::Expr,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_mapForallTelescope"]
         fn f(
@@ -7102,7 +7126,8 @@ pub fn map_forall_telescope(
 pub fn get_param_names(
     m: crate::monad::MetaM<'_>,
     decl_name0: crate::init::prelude::Name,
-) -> Result<crate::Array<crate::init::prelude::Name>, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Array<crate::init::prelude::Name>, crate::lean::exception::Exception>
+{
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_getParamNames"]
         fn f(
@@ -7146,7 +7171,7 @@ pub fn realize_const(
     for_const0: crate::init::prelude::Name,
     const_name1: crate::init::prelude::Name,
     realize2: crate::Obj,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_realizeConst"]
         fn f(
@@ -7187,7 +7212,7 @@ pub fn inst_inhabited_info_cache_key_default() -> crate::lean::meta::basic::Info
 pub fn is_synthetic_m_var(
     m: crate::monad::MetaM<'_>,
     e0: &crate::lean::expr::Expr,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_isSyntheticMVar"]
         fn f(
@@ -7214,7 +7239,7 @@ pub fn is_synthetic_m_var(
 /// `Lean.Meta.getConfig` (compiled: `l_Lean_Meta_getConfig`)
 pub fn get_config(
     m: crate::monad::MetaM<'_>,
-) -> Result<crate::lean::meta::basic::Config, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::meta::basic::Config, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_getConfig"]
         fn f(
@@ -7253,7 +7278,7 @@ pub fn inst_inhabited_persistent_synth_instance_cache()
 /// `Lean.Meta.resetUnfoldAxiom` (compiled: `l_Lean_Meta_resetUnfoldAxiom`)
 pub fn reset_unfold_axiom(
     m: crate::monad::MetaM<'_>,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_resetUnfoldAxiom"]
         fn f(
@@ -7296,7 +7321,7 @@ pub fn forall_telescope_reducing_aux_aux_process<T0: crate::Handle>(
     fvars7: crate::Array<crate::lean::expr::Expr>,
     j8: crate::Nat,
     r_type9: crate::lean::expr::Expr,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_forallTelescopeReducingAuxAux_process"]
         fn f(
@@ -7341,7 +7366,7 @@ pub fn forall_telescope_reducing_aux_aux_process<T0: crate::Handle>(
 pub fn is_class_quick_q(
     m: crate::monad::MetaM<'_>,
     a0: crate::lean::expr::Expr,
-) -> Result<
+) -> core::result::Result<
     crate::lean::data::l_option::LOption<crate::init::prelude::Name>,
     crate::lean::exception::Exception,
 > {
@@ -7421,7 +7446,7 @@ pub fn forall_meta_bounded_telescope(
     e0: crate::lean::expr::Expr,
     max_m_vars1: crate::Nat,
     kind2: crate::lean::metavar_context::MetavarKind,
-) -> Result<
+) -> core::result::Result<
     crate::Prod<
         crate::Array<crate::lean::expr::Expr>,
         crate::Prod<
@@ -7472,7 +7497,7 @@ pub fn forall_meta_bounded_telescope(
 pub fn mk_level_error_message(
     m: crate::monad::MetaM<'_>,
     entry0: crate::lean::meta::basic::PostponedEntry,
-) -> Result<crate::lean::message::MessageData, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::message::MessageData, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_mkLevelErrorMessage"]
         fn f(
@@ -7539,7 +7564,7 @@ pub fn mk_fresh_expr_m_var_at_core(
     kind4: crate::lean::metavar_context::MetavarKind,
     user_name5: crate::init::prelude::Name,
     num_scope_args6: crate::Nat,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_mkFreshExprMVarAtCore"]
         fn f(
@@ -7617,7 +7642,7 @@ pub fn with_local_decl<T0: crate::Handle>(
 /// `Lean.Meta.resetDefEqPermCaches` (compiled: `l_Lean_Meta_resetDefEqPermCaches`)
 pub fn reset_def_eq_perm_caches(
     m: crate::monad::MetaM<'_>,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_resetDefEqPermCaches"]
         fn f(
@@ -7656,7 +7681,7 @@ pub fn instantiate_lambda_aux(
     ps0: &crate::Array<crate::lean::expr::Expr>,
     i1: crate::Nat,
     e2: crate::lean::expr::Expr,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_instantiateLambdaAux"]
         fn f(
@@ -7732,7 +7757,7 @@ pub fn checkpoint_def_eq(
     m: crate::monad::MetaM<'_>,
     x0: crate::Obj,
     may_postpone1: bool,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_checkpointDefEq"]
         fn f(
@@ -7851,7 +7876,7 @@ pub fn fvars_size_lt_max_f_vars(
 pub fn modify_def_eq_perm_cache(
     m: crate::monad::MetaM<'_>,
     f0: crate::Closure,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_modifyDefEqPermCache"]
         fn f(
@@ -7889,7 +7914,7 @@ pub fn map_error_imp<T0: crate::Handle>(
     m: crate::monad::MetaM<'_>,
     x1: crate::Obj,
     f2: crate::Closure,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_mapErrorImp"]
         fn f(
@@ -7920,7 +7945,8 @@ pub fn map_error_imp<T0: crate::Handle>(
 pub fn mk_fresh_level_m_vars_for(
     m: crate::monad::MetaM<'_>,
     info0: &crate::lean::declaration::ConstantInfo,
-) -> Result<crate::List<crate::lean::level::Level>, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::List<crate::lean::level::Level>, crate::lean::exception::Exception>
+{
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_mkFreshLevelMVarsFor"]
         fn f(
@@ -7994,7 +8020,10 @@ pub fn with_let_decl<T0: crate::Handle>(
 pub fn m_var_id_get_decl(
     m: crate::monad::MetaM<'_>,
     mvar_id0: crate::lean::expr::MVarId,
-) -> Result<crate::lean::metavar_context::MetavarDecl, crate::lean::exception::Exception> {
+) -> core::result::Result<
+    crate::lean::metavar_context::MetavarDecl,
+    crate::lean::exception::Exception,
+> {
     unsafe extern "C" {
         #[link_name = "l_Lean_MVarId_getDecl"]
         fn f(
@@ -8058,7 +8087,8 @@ pub fn realize_const_realize_and_report(
 pub fn get_f_var_local_decl(
     m: crate::monad::MetaM<'_>,
     fvar0: &crate::lean::expr::Expr,
-) -> Result<crate::lean::local_context::LocalDecl, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::local_context::LocalDecl, crate::lean::exception::Exception>
+{
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_getFVarLocalDecl"]
         fn f(
@@ -8120,7 +8150,7 @@ pub fn mk_fresh_expr_m_var_with_id(
     type_1: crate::Option<crate::lean::expr::Expr>,
     kind2: crate::lean::metavar_context::MetavarKind,
     user_name3: crate::init::prelude::Name,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_mkFreshExprMVarWithId"]
         fn f(
@@ -8155,7 +8185,7 @@ pub fn mk_fresh_expr_m_var(
     type_0: crate::Option<crate::lean::expr::Expr>,
     kind1: crate::lean::metavar_context::MetavarKind,
     user_name2: crate::init::prelude::Name,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_mkFreshExprMVar"]
         fn f(
@@ -8227,7 +8257,7 @@ pub fn abstract_range_m(
     e0: crate::lean::expr::Expr,
     n1: &crate::Nat,
     xs2: &crate::Array<crate::lean::expr::Expr>,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Expr_abstractRangeM"]
         fn f(
@@ -8271,7 +8301,7 @@ pub fn inst_inhabited_config_with_key()
 pub fn run_meta_m<T0: crate::Handle>(
     pp_ctx1: crate::lean::data::pp_context::PPContext,
     x2: crate::Obj,
-) -> Result<T0, crate::init::system::io_error::Error> {
+) -> core::result::Result<T0, crate::init::system::io_error::Error> {
     unsafe extern "C" {
         #[link_name = "l_Lean_PPContext_runMetaM"]
         fn f(
@@ -8303,7 +8333,7 @@ pub fn inst_inhabited_context_default() -> crate::lean::meta::basic::Context {
 /// `Lean.Meta.getLocalInstances` (compiled: `l_Lean_Meta_getLocalInstances`)
 pub fn get_local_instances(
     m: crate::monad::MetaM<'_>,
-) -> Result<
+) -> core::result::Result<
     crate::Array<crate::lean::metavar_context::LocalInstance>,
     crate::lean::exception::Exception,
 > {
@@ -8400,7 +8430,7 @@ pub fn with_new_m_ctx_depth_imp<T0: crate::Handle>(
     m: crate::monad::MetaM<'_>,
     allow_level_assignments1: bool,
     x2: crate::Obj,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_withNewMCtxDepthImp"]
         fn f(
@@ -8473,7 +8503,7 @@ pub fn or_else<T0: crate::Handle>(
     m: crate::monad::MetaM<'_>,
     x1: crate::Obj,
     y2: crate::Closure,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_orElse"]
         fn f(
@@ -8505,7 +8535,7 @@ pub fn is_expr_def_eq_guarded(
     m: crate::monad::MetaM<'_>,
     a0: crate::lean::expr::Expr,
     b1: crate::lean::expr::Expr,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_isExprDefEqGuarded"]
         fn f(
@@ -8563,7 +8593,7 @@ pub fn without_modifying_m_ctx<T0: crate::Handle>(
 pub fn modify_cache(
     m: crate::monad::MetaM<'_>,
     f0: crate::Closure,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_modifyCache"]
         fn f(
@@ -8643,7 +8673,7 @@ pub fn set_type(
     m: crate::monad::MetaM<'_>,
     mvar_id0: crate::lean::expr::MVarId,
     r_type1: crate::lean::expr::Expr,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_MVarId_setType"]
         fn f(
@@ -8672,7 +8702,7 @@ pub fn set_type(
 pub fn get_user_name(
     m: crate::monad::MetaM<'_>,
     fvar_id0: crate::lean::expr::FVarId,
-) -> Result<crate::init::prelude::Name, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::init::prelude::Name, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_FVarId_getUserName"]
         fn f(
@@ -8704,7 +8734,7 @@ pub fn mk_forall_f_vars(
     used_let_only3: bool,
     generalize_nondep_let4: bool,
     binder_info_for_m_vars5: crate::lean::expr::BinderInfo,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_mkForallFVars"]
         fn f(
@@ -8743,7 +8773,10 @@ pub fn run<T0: crate::Handle>(
     x1: crate::Obj,
     ctx2: crate::lean::meta::basic::Context,
     s3: crate::lean::meta::basic::State,
-) -> Result<crate::Prod<T0, crate::lean::meta::basic::State>, crate::lean::exception::Exception> {
+) -> core::result::Result<
+    crate::Prod<T0, crate::lean::meta::basic::State>,
+    crate::lean::exception::Exception,
+> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_MetaM_run"]
         fn f(
@@ -8790,7 +8823,7 @@ pub fn orelse_merge_errors_imp<T0: crate::Handle>(
     y2: crate::Obj,
     merge_ref3: crate::Closure,
     merge_msg4: crate::Closure,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_orelseMergeErrorsImp"]
         fn f(
@@ -8918,7 +8951,7 @@ pub fn forall_meta_telescope_reducing(
     e0: crate::lean::expr::Expr,
     max_m_vars_1: crate::Option<crate::Nat>,
     kind2: crate::lean::metavar_context::MetavarKind,
-) -> Result<
+) -> core::result::Result<
     crate::Prod<
         crate::Array<crate::lean::expr::Expr>,
         crate::Prod<
@@ -8995,7 +9028,7 @@ pub fn with_new_binder_infos_imp<T0: crate::Handle>(
         crate::Prod<crate::lean::expr::FVarId, crate::Boxed<crate::lean::expr::BinderInfo>>,
     >,
     k2: crate::Obj,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_withNewBinderInfosImp"]
         fn f(
@@ -9070,7 +9103,10 @@ pub fn set_synth_cache(
 pub fn mk_expr_config_cache_key(
     m: crate::monad::MetaM<'_>,
     expr0: crate::lean::expr::Expr,
-) -> Result<crate::lean::meta::basic::ExprConfigCacheKey, crate::lean::exception::Exception> {
+) -> core::result::Result<
+    crate::lean::meta::basic::ExprConfigCacheKey,
+    crate::lean::exception::Exception,
+> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_mkExprConfigCacheKey"]
         fn f(
@@ -9104,7 +9140,7 @@ pub fn elim_m_var_deps(
     xs0: &crate::Array<crate::lean::expr::Expr>,
     e1: crate::lean::expr::Expr,
     preserve_order2: bool,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_elimMVarDeps"]
         fn f(
@@ -9159,7 +9195,7 @@ pub fn set_all_diag_ranges(
 pub fn instantiate_m_vars_if_m_var_app(
     m: crate::monad::MetaM<'_>,
     e0: crate::lean::expr::Expr,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instantiateMVarsIfMVarApp"]
         fn f(
@@ -9188,7 +9224,7 @@ pub fn instantiate_forall_with_param_infos(
     e0: crate::lean::expr::Expr,
     args1: &crate::Array<crate::lean::expr::Expr>,
     cleanup_annotations2: bool,
-) -> Result<
+) -> core::result::Result<
     crate::Prod<crate::Array<crate::lean::meta::basic::ExprParamInfo>, crate::lean::expr::Expr>,
     crate::lean::exception::Exception,
 > {
@@ -9230,7 +9266,7 @@ pub fn instantiate_forall_with_param_infos(
 pub fn modify_def_eq_transient_cache(
     m: crate::monad::MetaM<'_>,
     f0: crate::Closure,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_modifyDefEqTransientCache"]
         fn f(
@@ -9291,7 +9327,7 @@ pub fn with_local_instances_imp<T0: crate::Handle>(
     m: crate::monad::MetaM<'_>,
     decls1: &crate::List<crate::lean::local_context::LocalDecl>,
     k2: crate::Obj,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_withLocalInstancesImp"]
         fn f(
@@ -9322,7 +9358,10 @@ pub fn with_local_instances_imp<T0: crate::Handle>(
 pub fn is_class_q(
     m: crate::monad::MetaM<'_>,
     r_type0: crate::lean::expr::Expr,
-) -> Result<crate::Option<crate::init::prelude::Name>, crate::lean::exception::Exception> {
+) -> core::result::Result<
+    crate::Option<crate::init::prelude::Name>,
+    crate::lean::exception::Exception,
+> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_isClass_x3f"]
         fn f(
@@ -9487,7 +9526,7 @@ pub fn forall_telescope_reducing_aux<T0: crate::Handle>(
     k3: crate::Closure,
     cleanup_annotations4: bool,
     whnf_type5: bool,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_forallTelescopeReducingAux"]
         fn f(
@@ -9537,7 +9576,7 @@ pub fn inst_inhabited_context() -> crate::init::prelude::Inhabited<crate::lean::
 pub fn modify_postponed(
     m: crate::monad::MetaM<'_>,
     f0: crate::Closure,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_modifyPostponed"]
         fn f(
@@ -9590,7 +9629,7 @@ pub fn with_inst_implicit_as_implicit<T0: crate::Handle>(
     m: crate::monad::MetaM<'_>,
     xs1: &crate::Array<crate::lean::expr::Expr>,
     k2: crate::Obj,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_withInstImplicitAsImplicit"]
         fn f(
@@ -9662,7 +9701,7 @@ pub fn with_implicit_binder_infos<T0: crate::Handle>(
 pub fn has_forward_deps(
     m: crate::monad::MetaM<'_>,
     fvar_id0: crate::lean::expr::FVarId,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_FVarId_hasForwardDeps"]
         fn f(
@@ -9696,7 +9735,7 @@ pub fn forall_meta_telescope_reducing_aux_process(
     bis4: crate::Array<crate::Boxed<crate::lean::expr::BinderInfo>>,
     j5: crate::Nat,
     r_type6: crate::lean::expr::Expr,
-) -> Result<
+) -> core::result::Result<
     crate::Prod<
         crate::Array<crate::lean::expr::Expr>,
         crate::Prod<
@@ -9756,7 +9795,7 @@ pub fn mk_level_error_message_core(
     m: crate::monad::MetaM<'_>,
     header0: crate::Str,
     entry1: crate::lean::meta::basic::PostponedEntry,
-) -> Result<crate::lean::message::MessageData, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::message::MessageData, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_mkLevelErrorMessageCore"]
         fn f(
@@ -9787,7 +9826,7 @@ pub fn mk_level_error_message_core(
 pub fn instantiate_m_vars_profiling(
     m: crate::monad::MetaM<'_>,
     e0: crate::lean::expr::Expr,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instantiateMVarsProfiling"]
         fn f(
@@ -9830,7 +9869,7 @@ pub fn to_io<T0: crate::Handle>(
     s_core3: crate::lean::core_m::State,
     ctx4: crate::lean::meta::basic::Context,
     s5: crate::lean::meta::basic::State,
-) -> Result<
+) -> core::result::Result<
     crate::Prod<T0, crate::Prod<crate::lean::core_m::State, crate::lean::meta::basic::State>>,
     crate::init::system::io_error::Error,
 > {
@@ -9870,7 +9909,7 @@ pub fn to_io<T0: crate::Handle>(
 pub fn record_instance(
     m: crate::monad::MetaM<'_>,
     decl_name0: crate::init::prelude::Name,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_recordInstance"]
         fn f(
@@ -9898,7 +9937,7 @@ pub fn set_inline_attribute(
     m: crate::monad::MetaM<'_>,
     decl_name0: crate::init::prelude::Name,
     kind1: crate::lean::compiler::inline_attrs::InlineAttributeKind,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_setInlineAttribute"]
         fn f(
@@ -9927,7 +9966,8 @@ pub fn set_inline_attribute(
 pub fn sort_f_var_ids(
     m: crate::monad::MetaM<'_>,
     fvar_ids0: crate::Array<crate::lean::expr::FVarId>,
-) -> Result<crate::Array<crate::lean::expr::FVarId>, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Array<crate::lean::expr::FVarId>, crate::lean::exception::Exception>
+{
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_sortFVarIds"]
         fn f(
@@ -9959,7 +9999,7 @@ pub fn sort_f_var_ids(
 pub fn use_eta_struct(
     m: crate::monad::MetaM<'_>,
     induct_name0: &crate::init::prelude::Name,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_useEtaStruct"]
         fn f(
@@ -10001,7 +10041,7 @@ pub fn mk_fresh_type_m_var(
     m: crate::monad::MetaM<'_>,
     kind0: crate::lean::metavar_context::MetavarKind,
     user_name1: crate::init::prelude::Name,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_mkFreshTypeMVar"]
         fn f(
@@ -10030,8 +10070,10 @@ pub fn mk_fresh_type_m_var(
 pub fn get_theorem_info(
     m: crate::monad::MetaM<'_>,
     info0: crate::lean::declaration::ConstantInfo,
-) -> Result<crate::Option<crate::lean::declaration::ConstantInfo>, crate::lean::exception::Exception>
-{
+) -> core::result::Result<
+    crate::Option<crate::lean::declaration::ConstantInfo>,
+    crate::lean::exception::Exception,
+> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_getTheoremInfo"]
         fn f(
@@ -10078,7 +10120,7 @@ pub fn run_prime<T0: crate::Handle>(
     x1: crate::Obj,
     ctx2: crate::lean::meta::basic::Context,
     s3: crate::lean::meta::basic::State,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_MetaM_run_x27"]
         fn f(
@@ -10170,8 +10212,10 @@ pub fn with_in_type_class_resolution<T0: crate::Handle>(
 pub fn is_inductive_predicate_q(
     m: crate::monad::MetaM<'_>,
     decl_name0: crate::init::prelude::Name,
-) -> Result<crate::Option<crate::lean::declaration::InductiveVal>, crate::lean::exception::Exception>
-{
+) -> core::result::Result<
+    crate::Option<crate::lean::declaration::InductiveVal>,
+    crate::lean::exception::Exception,
+> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_isInductivePredicate_x3f"]
         fn f(
@@ -10202,7 +10246,7 @@ pub fn is_inductive_predicate_q(
 /// `Lean.Meta.getPostponed` (compiled: `l_Lean_Meta_getPostponed`)
 pub fn get_postponed(
     m: crate::monad::MetaM<'_>,
-) -> Result<
+) -> core::result::Result<
     crate::lean::data::persistent_array::PersistentArray<crate::lean::meta::basic::PostponedEntry>,
     crate::lean::exception::Exception,
 > {
@@ -10274,7 +10318,10 @@ pub fn forall_telescope_reducing<T0: crate::Handle>(
 pub fn is_class_imp_q(
     m: crate::monad::MetaM<'_>,
     r_type0: crate::lean::expr::Expr,
-) -> Result<crate::Option<crate::init::prelude::Name>, crate::lean::exception::Exception> {
+) -> core::result::Result<
+    crate::Option<crate::init::prelude::Name>,
+    crate::lean::exception::Exception,
+> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_isClassImp_x3f"]
         fn f(
@@ -10307,7 +10354,7 @@ pub fn is_def_eq_i(
     m: crate::monad::MetaM<'_>,
     t0: crate::lean::expr::Expr,
     s1: crate::lean::expr::Expr,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_isDefEqI"]
         fn f(
@@ -10337,7 +10384,7 @@ pub fn is_def_eq_i(
 pub fn infer_type(
     m: crate::monad::MetaM<'_>,
     a0: crate::lean::expr::Expr,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "lean_infer_type"]
         fn f(
@@ -10374,8 +10421,10 @@ pub fn inst_add_message_context_meta_m() -> crate::lean::message::AddMessageCont
 pub fn get_const_temp_q(
     m: crate::monad::MetaM<'_>,
     const_name0: crate::init::prelude::Name,
-) -> Result<crate::Option<crate::lean::declaration::ConstantInfo>, crate::lean::exception::Exception>
-{
+) -> core::result::Result<
+    crate::Option<crate::lean::declaration::ConstantInfo>,
+    crate::lean::exception::Exception,
+> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_getConstTemp_x3f"]
         fn f(
@@ -10408,7 +10457,7 @@ pub fn is_def_eq(
     m: crate::monad::MetaM<'_>,
     t0: crate::lean::expr::Expr,
     s1: crate::lean::expr::Expr,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_isDefEq"]
         fn f(
@@ -10454,7 +10503,7 @@ pub fn mk_lambda_f_vars(
     eta_reduce4: bool,
     generalize_nondep_let5: bool,
     binder_info_for_m_vars6: crate::lean::expr::BinderInfo,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_mkLambdaFVars"]
         fn f(
@@ -10493,7 +10542,10 @@ pub fn mk_lambda_f_vars(
 pub fn is_class_app_q(
     m: crate::monad::MetaM<'_>,
     r_type0: &crate::lean::expr::Expr,
-) -> Result<crate::Option<crate::init::prelude::Name>, crate::lean::exception::Exception> {
+) -> core::result::Result<
+    crate::Option<crate::init::prelude::Name>,
+    crate::lean::exception::Exception,
+> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_isClassApp_x3f"]
         fn f(
@@ -10536,7 +10588,7 @@ pub fn instantiate_lambda(
     m: crate::monad::MetaM<'_>,
     e0: crate::lean::expr::Expr,
     ps1: &crate::Array<crate::lean::expr::Expr>,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instantiateLambda"]
         fn f(
@@ -10565,7 +10617,7 @@ pub fn instantiate_lambda(
 pub fn full_approx_def_eq_imp<T0: crate::Handle>(
     m: crate::monad::MetaM<'_>,
     x1: crate::Obj,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_fullApproxDefEqImp"]
         fn f(
@@ -10595,7 +10647,7 @@ pub fn instantiate_forall(
     m: crate::monad::MetaM<'_>,
     e0: crate::lean::expr::Expr,
     ps1: &crate::Array<crate::lean::expr::Expr>,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instantiateForall"]
         fn f(
@@ -10664,7 +10716,7 @@ pub fn without_proof_irrelevance<T0: crate::Handle>(
 pub fn mk_const_with_fresh_m_var_levels(
     m: crate::monad::MetaM<'_>,
     decl_name0: crate::init::prelude::Name,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_mkConstWithFreshMVarLevels"]
         fn f(
@@ -10693,7 +10745,7 @@ pub fn set_postponed(
     postponed0: crate::lean::data::persistent_array::PersistentArray<
         crate::lean::meta::basic::PostponedEntry,
     >,
-) -> Result<crate::Unit, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Unit, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_setPostponed"]
         fn f(
@@ -10734,7 +10786,7 @@ pub fn forall_bounded_telescope_imp<T0: crate::Handle>(
     k3: crate::Closure,
     cleanup_annotations4: bool,
     whnf_type5: bool,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_forallBoundedTelescopeImp"]
         fn f(
@@ -10808,7 +10860,10 @@ pub fn is_explicit(p0: &crate::lean::meta::basic::ParamInfo) -> bool {
 pub fn pp_expr_with_infos(
     m: crate::monad::MetaM<'_>,
     e0: crate::lean::expr::Expr,
-) -> Result<crate::lean::util::pp_ext::FormatWithInfos, crate::lean::exception::Exception> {
+) -> core::result::Result<
+    crate::lean::util::pp_ext::FormatWithInfos,
+    crate::lean::exception::Exception,
+> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_ppExprWithInfos"]
         fn f(
@@ -10855,7 +10910,7 @@ pub fn with_new_f_var<T0: crate::Handle>(
     fvar1: crate::lean::expr::Expr,
     fvar_type2: crate::lean::expr::Expr,
     k3: crate::Closure,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_withNewFVar"]
         fn f(
@@ -10903,7 +10958,7 @@ pub fn instantiate_forall_aux(
     ps0: &crate::Array<crate::lean::expr::Expr>,
     i1: crate::Nat,
     e2: crate::lean::expr::Expr,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_instantiateForallAux"]
         fn f(
@@ -11000,7 +11055,7 @@ pub fn with_implicit<T0: crate::Handle>(
 /// `Lean.Meta.saveState` (compiled: `l_Lean_Meta_saveState`)
 pub fn save_state(
     m: crate::monad::MetaM<'_>,
-) -> Result<crate::lean::meta::basic::SavedState, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::meta::basic::SavedState, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_saveState"]
         fn f(
@@ -11068,7 +11123,8 @@ pub fn get_value_q(
     m: crate::monad::MetaM<'_>,
     fvar_id0: crate::lean::expr::FVarId,
     allow_nondep1: bool,
-) -> Result<crate::Option<crate::lean::expr::Expr>, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::Option<crate::lean::expr::Expr>, crate::lean::exception::Exception>
+{
     unsafe extern "C" {
         #[link_name = "l_Lean_FVarId_getValue_x3f"]
         fn f(
@@ -11101,7 +11157,7 @@ pub fn get_value_q(
 pub fn whnf_r(
     m: crate::monad::MetaM<'_>,
     e0: crate::lean::expr::Expr,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_whnfR"]
         fn f(
@@ -11157,7 +11213,7 @@ pub fn with_primed_names_imp<T0: crate::Handle>(
     m: crate::monad::MetaM<'_>,
     xs1: crate::Array<crate::lean::expr::Expr>,
     k2: crate::Obj,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_withPrimedNamesImp"]
         fn f(
@@ -11188,7 +11244,7 @@ pub fn with_primed_names_imp<T0: crate::Handle>(
 pub fn eta_expand(
     m: crate::monad::MetaM<'_>,
     e0: crate::lean::expr::Expr,
-) -> Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
+) -> core::result::Result<crate::lean::expr::Expr, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_etaExpand"]
         fn f(
@@ -11216,7 +11272,7 @@ pub fn with_m_ctx_imp<T0: crate::Handle>(
     m: crate::monad::MetaM<'_>,
     mctx1: crate::lean::metavar_context::MetavarContext,
     x2: crate::Obj,
-) -> Result<T0, crate::lean::exception::Exception> {
+) -> core::result::Result<T0, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_withMCtxImp"]
         fn f(
@@ -11248,7 +11304,7 @@ pub fn process_postponed(
     m: crate::monad::MetaM<'_>,
     may_postpone0: bool,
     exception_on_failure1: bool,
-) -> Result<bool, crate::lean::exception::Exception> {
+) -> core::result::Result<bool, crate::lean::exception::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_processPostponed"]
         fn f(
