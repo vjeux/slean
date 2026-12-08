@@ -182,6 +182,79 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_meta_sym_exprptr = "Lean.Meta.Sym.ExprPtr";
+    initializers runtime_initialize_Lean_Meta_Sym_ExprPtr, meta_initialize_Lean_Meta_Sym_ExprPtr, initialize_Lean_Meta_Sym_ExprPtr;
+    imports [
+        Lean_Expr: runtime_initialize_Lean_Expr, initialize_Lean_Expr;
+    ];
+    phases runtime [runtime_initialize_Lean_Expr] meta [];
+    forward [
+        l_Lean_Meta_Sym_hashPtrExpr(O) -> u64; // Lean.Meta.Sym.hashPtrExpr def (@& Object) : UInt64
+        l_Lean_Meta_Sym_hashPtrExpr___boxed(O) -> O; // Lean.Meta.Sym.hashPtrExpr (boxed)
+        l_Lean_Meta_Sym_hashPtrExpr_unsafe__1(O) -> u64; // Lean.Meta.Sym.hashPtrExpr.unsafe_1 def (@& Object) : UInt64
+        l_Lean_Meta_Sym_hashPtrExpr_unsafe__1___boxed(O) -> O; // Lean.Meta.Sym.hashPtrExpr.unsafe_1 (boxed)
+        l_Lean_Meta_Sym_instBEqExprPtr___lam__0___boxed(O, O) -> O; // Lean.Meta.Sym.instBEqExprPtr._lam_0 (boxed)
+        l_Lean_Meta_Sym_instHashableExprPtr___lam__0___boxed(O) -> O; // Lean.Meta.Sym.instHashableExprPtr._lam_0 (boxed)
+    ];
+    aliases [l_Lean_Meta_Sym_instBEqExprPtr, l_Lean_Meta_Sym_instHashableExprPtr];
+    globals [];
+    scalar_globals [];
+    port "Lean.Meta.Sym.isSameExpr" = crate::expr_ptr::is_same_expr {
+        fn l_Lean_Meta_Sym_isSameExpr(x0: &lean_types::lean::expr::Expr, x1: &lean_types::lean::expr::Expr) -> bool;
+        boxed l_Lean_Meta_Sym_isSameExpr___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_sym_infertype = "Lean.Meta.Sym.InferType";
+    initializers runtime_initialize_Lean_Meta_Sym_InferType, meta_initialize_Lean_Meta_Sym_InferType, initialize_Lean_Meta_Sym_InferType;
+    imports [
+        Lean_Meta_Sym_SymM: runtime_initialize_Lean_Meta_Sym_SymM, initialize_Lean_Meta_Sym_SymM;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_SymM] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Meta.Sym.inferType" = crate::infer_type::infer_type {
+        fn l_Lean_Meta_Sym_inferType(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::SymM<'_>;
+        boxed l_Lean_Meta_Sym_inferType___boxed;
+    }
+    port "Lean.Meta.Sym.getLevel" = crate::infer_type::get_level {
+        fn l_Lean_Meta_Sym_getLevel(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::level::Level via lean_types::monad::SymM<'_>;
+        boxed l_Lean_Meta_Sym_getLevel___boxed;
+        red_arg l_Lean_Meta_Sym_getLevel___redArg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void) boxed l_Lean_Meta_Sym_getLevel___redArg___boxed;
+    }
+    port "Lean.Meta.Sym.mkEqRefl" = crate::infer_type::mk_eq_refl {
+        fn l_Lean_Meta_Sym_mkEqRefl(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::SymM<'_>;
+        boxed l_Lean_Meta_Sym_mkEqRefl___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_sym_instantiatemvarss = "Lean.Meta.Sym.InstantiateMVarsS";
+    initializers runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, meta_initialize_Lean_Meta_Sym_InstantiateMVarsS, initialize_Lean_Meta_Sym_InstantiateMVarsS;
+    imports [
+        Lean_Meta_Sym_SymM: runtime_initialize_Lean_Meta_Sym_SymM, initialize_Lean_Meta_Sym_SymM;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_SymM] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Meta.Sym.instantiateMVarsS" = crate::instantiate_mvars_s::instantiate_mvars_s {
+        fn l_Lean_Meta_Sym_instantiateMVarsS(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::SymM<'_>;
+        boxed l_Lean_Meta_Sym_instantiateMVarsS___boxed;
+    }
+    port "Lean.Meta.Sym.instantiateMVarsIfMVarAppS" = crate::instantiate_mvars_s::instantiate_mvars_if_mvar_app_s {
+        fn l_Lean_Meta_Sym_instantiateMVarsIfMVarAppS(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::SymM<'_>;
+        boxed l_Lean_Meta_Sym_instantiateMVarsIfMVarAppS___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_meta_sym_isclass = "Lean.Meta.Sym.IsClass";
     initializers runtime_initialize_Lean_Meta_Sym_IsClass, meta_initialize_Lean_Meta_Sym_IsClass, initialize_Lean_Meta_Sym_IsClass;
     imports [
@@ -264,6 +337,24 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_meta_sym_maxfvar = "Lean.Meta.Sym.MaxFVar";
+    initializers runtime_initialize_Lean_Meta_Sym_MaxFVar, meta_initialize_Lean_Meta_Sym_MaxFVar, initialize_Lean_Meta_Sym_MaxFVar;
+    imports [
+        Lean_Meta_Sym_SymM: runtime_initialize_Lean_Meta_Sym_SymM, initialize_Lean_Meta_Sym_SymM;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_SymM] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lean.Meta.Sym.getMaxFVar?" = crate::max_fvar::entry_get_max_fvar {
+        fn l_Lean_Meta_Sym_getMaxFVar_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Option<lean_types::lean::expr::FVarId> via lean_types::monad::SymM<'_>;
+        boxed l_Lean_Meta_Sym_getMaxFVar_x3f___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_meta_sym_offset = "Lean.Meta.Sym.Offset";
     initializers runtime_initialize_Lean_Meta_Sym_Offset, meta_initialize_Lean_Meta_Sym_Offset, initialize_Lean_Meta_Sym_Offset;
     imports [
@@ -314,5 +405,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_meta_sym_arith_poly, lean_meta_sym_arith_varrename, lean_meta_sym_eta, lean_meta_sym_isclass, lean_meta_sym_litvalues, lean_meta_sym_offset];
+    entry_points [lean_meta_sym_arith_poly, lean_meta_sym_arith_varrename, lean_meta_sym_eta, lean_meta_sym_exprptr, lean_meta_sym_infertype, lean_meta_sym_instantiatemvarss, lean_meta_sym_isclass, lean_meta_sym_litvalues, lean_meta_sym_maxfvar, lean_meta_sym_offset];
 }

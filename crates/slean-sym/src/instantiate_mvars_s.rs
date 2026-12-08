@@ -1,105 +1,48 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Sym/InstantiateMVarsS.lean` (Copyright Amazon.com, Inc.
 //! or its affiliates, Apache 2.0): metavariable instantiation with a maximally shared result.
+//!
+//! Safe code over lean-types handles, calling compiled Lean through lean-calls; its C entries are
+//! generated (`ports.txt`, `gen/exports.rs`).
 
-use crate::monad::{SymM, SymResult};
-use crate::sym_call;
-use lean_abi::lean::meta::basic::State as MetaState;
-use lean_abi::lean::metavar_context::MetavarContext;
-use lean_abi::{Handle, lean_object};
-use slean_rt::lean::*;
+use lean_calls::lean::meta::sym::sym_m::share_common;
+use lean_calls::lean::metavar_context::instantiate_m_vars_core;
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::monad::{MetaM, SymM};
+use lean_types::prelude::*;
 
-type O = *mut lean_object;
+type Res<T> = Result<T, Exception>;
 
-const MODULE: &str = "Lean.Meta.Sym.InstantiateMVarsS";
-
-unsafe extern "C" {
-    fn l_Lean_instantiateMVarsCore(mctx: O, e: O) -> O;
-    fn l_Lean_Meta_Sym_shareCommon(e: O, a: O, b: O, c: O, d: O, e2: O, f: O) -> O;
-}
-
-fn has_mvar(e: O) -> bool {
-    let e = unsafe { &*(&e as *const O as *const slean_leanobj::obj::Expr) };
-    e.has_mvar()
-}
-
-/// `instantiateMVars e` in `MetaM` (`e` owned): the metavariable context updated in place.
-fn instantiate_mvars(s: &SymM, e: O) -> O {
-    if !has_mvar(e) {
+/// `instantiateMVars e` in `MetaM` (Lean/MetavarContext.lean): the metavariable context updated.
+fn instantiate_mvars(m: &mut MetaM<'_>, e: Expr) -> Expr {
+    if !(e.has_expr_mvar() || e.has_level_mvar()) {
         return e;
     }
-    unsafe {
-        let st = s.meta.st.as_raw();
-        let ms = MetaState::from_raw(lean_st_ref_get(st));
-        let mctx = ms.mctx().clone();
-        drop(ms);
-        let pair = l_Lean_instantiateMVarsCore(mctx.into_raw(), e);
-        let r = lean_ctor_get(pair, 0);
-        let mctx = lean_ctor_get(pair, 1);
-        lean_inc(r);
-        lean_inc(mctx);
-        lean_dec(pair);
-        let ms = MetaState::from_raw(lean_st_ref_take(st));
-        let ms = ms.with_mctx(MetavarContext::from_raw(mctx));
-        lean_dec(lean_st_ref_put(st, ms.into_raw()));
-        r
-    }
-}
-
-/// `instantiateMVarsS e` (`e` owned).
-pub fn instantiate_mvars_s(s: &SymM, e: O) -> SymResult<O> {
-    if !has_mvar(e) {
-        return Ok(e);
-    }
-    let r = instantiate_mvars(s, e);
-    sym_call!(s, l_Lean_Meta_Sym_shareCommon(r)).map(lean_abi::Obj::into_raw)
-}
-
-/// The head of `e`'s application spine (`Expr.getAppFn`).
-fn get_app_fn(mut e: O) -> O {
-    while unsafe { lean_obj_tag(e) } == 5 {
-        e = unsafe { lean_ctor_get(e, 0) };
-    }
+    let mctx = m.with_state(|st| st.mctx().clone());
+    let r = instantiate_m_vars_core(mctx, e);
+    let (e, mctx) = (r.fst().clone(), r.snd().clone());
+    m.state().update(|st| st.with_mctx(mctx));
     e
 }
 
-/// `instantiateMVarsIfMVarAppS e` (`e` owned).
-pub fn instantiate_mvars_if_mvar_app_s(s: &SymM, e: O) -> SymResult<O> {
-    // `Expr.mvar` is constructor 2.
-    if unsafe { lean_obj_tag(get_app_fn(e)) } == 2 {
+/// `instantiateMVarsS e`: `e` with its metavariables instantiated, maximally shared.
+pub fn instantiate_mvars_s(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
+    if !(e.has_expr_mvar() || e.has_level_mvar()) {
+        return Ok(e);
+    }
+    let e = instantiate_mvars(s.inner_mut(), e);
+    share_common(s, e)
+}
+
+/// `instantiateMVarsIfMVarAppS e`: only when the head of `e` is a metavariable.
+pub fn instantiate_mvars_if_mvar_app_s(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
+    let mut f = &e;
+    while let ExprView::App { r#fn, .. } = f.view() {
+        f = r#fn;
+    }
+    if matches!(f.view(), ExprView::Mvar { .. }) {
         instantiate_mvars_s(s, e)
     } else {
         Ok(e)
     }
-}
-
-crate::sym_entry!(MODULE, "Lean.Meta.Sym.instantiateMVarsS",
-    fn l_Lean_Meta_Sym_instantiateMVarsS(e), boxed l_Lean_Meta_Sym_instantiateMVarsS___boxed, s,
-    owned [e], borrowed [], instantiate_mvars_s(&s, e));
-crate::sym_entry!(MODULE, "Lean.Meta.Sym.instantiateMVarsIfMVarAppS",
-    fn l_Lean_Meta_Sym_instantiateMVarsIfMVarAppS(e), boxed l_Lean_Meta_Sym_instantiateMVarsIfMVarAppS___boxed, s,
-    owned [e], borrowed [], instantiate_mvars_if_mvar_app_s(&s, e));
-
-slean_leanobj::module_init! {
-    module: MODULE,
-    names: runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, meta_initialize_Lean_Meta_Sym_InstantiateMVarsS, initialize_Lean_Meta_Sym_InstantiateMVarsS;
-    imports: [
-        Lean_Meta_Sym_SymM: runtime_initialize_Lean_Meta_Sym_SymM, initialize_Lean_Meta_Sym_SymM,
-    ];
-    globals: [];
-    aliases: [];
-    runtime: |_| None;
-    meta: |_| None;
-}
-
-/// Every entry point, referenced from the binary so the linker keeps them.
-pub fn entry_points() -> Vec<*const ()> {
-    vec![
-        l_Lean_Meta_Sym_instantiateMVarsS as *const (),
-        l_Lean_Meta_Sym_instantiateMVarsS___boxed as *const (),
-        l_Lean_Meta_Sym_instantiateMVarsIfMVarAppS as *const (),
-        l_Lean_Meta_Sym_instantiateMVarsIfMVarAppS___boxed as *const (),
-        runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS as *const (),
-        meta_initialize_Lean_Meta_Sym_InstantiateMVarsS as *const (),
-        initialize_Lean_Meta_Sym_InstantiateMVarsS as *const (),
-    ]
 }

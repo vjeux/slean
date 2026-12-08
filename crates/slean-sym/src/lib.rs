@@ -11,7 +11,6 @@ pub mod exports;
 
 pub mod alpha_share_common;
 pub mod arith;
-mod entry;
 pub mod eta;
 pub mod expr_match;
 pub mod expr_ptr;
@@ -30,11 +29,7 @@ pub mod simp;
 pub fn entry_points() -> Vec<*const ()> {
     let mut v = exports::entry_points();
     v.extend(arith::to_expr::entry_points());
-    v.extend(expr_ptr::entry_points());
     v.extend(alpha_share_common::entry_points());
     v.extend(simp::discr_tree::entry_points());
-    v.extend(max_fvar::entry_points());
-    v.extend(infer_type::entry_points());
-    v.extend(instantiate_mvars_s::entry_points());
     v
 }

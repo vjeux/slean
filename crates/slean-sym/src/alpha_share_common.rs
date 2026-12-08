@@ -6,7 +6,7 @@
 //! `Std.HashMap ExprPtr Expr`. Both stay Lean's layout: compiled callers inline
 //! `shareCommonAlpha` and build and take apart these states themselves.
 
-use crate::expr_ptr::hash_ptr_expr;
+use crate::expr_ptr::hash_ptr_raw;
 use lean_abi::Handle;
 use lean_abi::lean::meta::sym::alpha_share_common::Context;
 use slean_leanobj::compiled::O;
@@ -63,7 +63,7 @@ fn hash_child(e: O) -> u64 {
     if is_atom(tag(e)) {
         expr_hash(e)
     } else {
-        hash_ptr_expr(e)
+        hash_ptr_raw(e)
     }
 }
 

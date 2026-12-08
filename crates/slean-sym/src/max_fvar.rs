@@ -1,210 +1,121 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Sym/MaxFVar.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0): the maximal free variable of a term, cached by address in
 //! `Sym.State.maxFVar`.
+//!
+//! Safe code over lean-types handles and lean-containers, calling compiled Lean through
+//! lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
-use crate::expr_ptr::EXPR_PTR;
-use crate::monad::{SymM, SymResult, eio};
-use lean_abi::lean::meta::sym::sym_m::SymState;
-use lean_abi::lean::metavar_context::MetavarDecl;
-use lean_abi::monad::MetaM;
-use lean_abi::{Handle, Obj, lean_object};
-use slean_leanobj::containers::phash_map;
-use slean_leanobj::statics::ObjOnce;
-use slean_rt::lean::*;
+use lean_calls::lean::local_context::{fvar_id as decl_fvar_id, index as decl_index, last_decl};
+use lean_calls::lean::meta::basic::{f_var_id_get_decl, m_var_id_get_decl};
+use lean_containers::PersistentHashMapExt;
+use lean_obj::Value;
+use lean_types::Option as LOption;
+use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::{Expr, ExprView, FVarId};
+use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::monad::{MetaM, SymM};
+use lean_types::prelude::*;
 
-type O = *mut lean_object;
+type Res<T> = Result<T, Exception>;
+type Cache = PersistentHashMap<ExprPtr, LOption<FVarId>>;
 
-const MODULE: &str = "Lean.Meta.Sym.MaxFVar";
-
-unsafe extern "C" {
-    fn l_Lean_FVarId_getDecl(fvar_id: O, ctx: O, st: O, cctx: O, cst: O) -> O;
-    fn l_Lean_LocalDecl_index(decl: O) -> O;
-    fn l_Lean_MVarId_getDecl(mvar_id: O, ctx: O, st: O, cctx: O, cst: O) -> O;
-    fn l_Lean_LocalContext_lastDecl(lctx: O) -> O;
-    fn l_Lean_LocalDecl_fvarId(decl: O) -> O;
-}
-
-fn tag(e: O) -> u32 {
-    unsafe { lean_obj_tag(e) }
-}
-
-fn field(e: O, i: u32) -> O {
-    unsafe { lean_ctor_get(e, i) }
-}
-
-fn some(v: O) -> O {
-    unsafe {
-        let o = lean_alloc_ctor(1, 1, 0);
-        lean_ctor_set(o, 0, v);
-        o
+/// `max fvarId1? fvarId2?` (private): the later of the two in the local context.
+fn max(m: &mut MetaM<'_>, a: LOption<FVarId>, b: LOption<FVarId>) -> Res<LOption<FVarId>> {
+    let Some(x) = a.get() else { return Ok(b) };
+    let Some(y) = b.get() else { return Ok(a) };
+    if x == y {
+        return Ok(a);
     }
+    let d1 = f_var_id_get_decl(m, x.clone())?;
+    let d2 = f_var_id_get_decl(m, y.clone())?;
+    Ok(if decl_index(&d1) > decl_index(&d2) {
+        a
+    } else {
+        b
+    })
 }
 
-/// A `MetaM` call's value.
-fn meta_call(m: &MetaM, f: unsafe extern "C" fn(O, O, O, O, O) -> O, a: O) -> SymResult<Obj> {
-    let [c, s, cc, cs] = m.abi_args();
-    unsafe { eio(f(a, c, s, cc, cs)) }
-}
-
-/// `max fvarId1? fvarId2?`: the later of the two in the local context (`Option FVarId`, owned).
-fn max(m: &MetaM, a: O, b: O) -> SymResult<O> {
-    unsafe {
-        if lean_is_scalar(a) {
-            return Ok(b);
-        }
-        if lean_is_scalar(b) {
-            return Ok(a);
-        }
-        let (x, y) = (field(a, 0), field(b, 0));
-        if lean_name_eq(x, y) != 0 {
-            lean_dec(b);
-            return Ok(a);
-        }
-        lean_inc(x);
-        let d1 = meta_call(m, l_Lean_FVarId_getDecl, x);
-        let d1 = match d1 {
-            Ok(d) => d,
-            Err(e) => {
-                lean_dec(a);
-                lean_dec(b);
-                return Err(e);
-            }
-        };
-        lean_inc(y);
-        let d2 = match meta_call(m, l_Lean_FVarId_getDecl, y) {
-            Ok(d) => d,
-            Err(e) => {
-                lean_dec(a);
-                lean_dec(b);
-                return Err(e);
-            }
-        };
-        let i1 = Obj::from_raw(l_Lean_LocalDecl_index(d1.as_raw()));
-        let i2 = Obj::from_raw(l_Lean_LocalDecl_index(d2.as_raw()));
-        if lean_nat_dec_lt(i2.as_raw(), i1.as_raw()) != 0 {
-            lean_dec(b);
-            Ok(a)
-        } else {
-            lean_dec(a);
-            Ok(b)
-        }
+/// `check e k` (private): `k`'s answer for `e`, cached by `e`'s address when `e` has free
+/// variables or metavariables, and `none` otherwise.
+fn check(
+    s: &mut SymM<'_>,
+    e: &Expr,
+    k: impl FnOnce(&mut SymM<'_>) -> Res<LOption<FVarId>>,
+) -> Res<LOption<FVarId>> {
+    if !(e.has_fvar() || e.has_expr_mvar() || e.has_level_mvar()) {
+        return Ok(LOption::none());
     }
-}
-
-static EMPTY_ENTRIES: ObjOnce = ObjOnce::new();
-
-fn has_fvar_or_mvar(e: O) -> bool {
-    let e = unsafe { &*(&e as *const O as *const slean_leanobj::obj::Expr) };
-    e.has_fvar() || e.has_mvar()
-}
-
-/// `check e k`: the cached maximal free variable of `e`, or `k`'s, cached; `none` when `e` has no
-/// free or meta variables.
-fn check(s: &SymM, e: O, k: impl FnOnce() -> SymResult<O>) -> SymResult<O> {
-    if !has_fvar_or_mvar(e) {
-        return Ok(lean_box(0));
+    let key = ExprPtr::mk(e.clone());
+    let cached = s.with_state(|st| Cache::cast_ref(st.max_f_var()).find(&key).cloned());
+    if let Some(v) = cached {
+        return Ok(v);
     }
-    unsafe {
-        let st = SymState::from_raw(lean_st_ref_get(s.st.as_raw()));
-        let r = phash_map::find(&EXPR_PTR, st.max_f_var().as_raw(), e);
-        drop(st);
-        if !lean_is_scalar(r) {
-            let v = field(r, 0);
-            lean_inc(v);
-            lean_dec(r);
-            return Ok(v);
-        }
-        let v = k()?;
-        let st = SymState::from_raw(lean_st_ref_take(s.st.as_raw()));
-        let m = st.max_f_var().clone().into_raw();
-        let st = st.with_max_f_var(Obj::boxed(0));
-        lean_inc(e);
-        lean_inc(v);
-        let m = phash_map::insert(&EXPR_PTR, phash_map::REUSE, &EMPTY_ENTRIES, m, e, v);
-        let st = st.with_max_f_var(Obj::from_raw(m));
-        lean_dec(lean_st_ref_put(s.st.as_raw(), st.into_raw()));
-        Ok(v)
-    }
+    let v = k(s)?;
+    let mut st = s.state();
+    st.update(|st| {
+        let cache = Cache::from_obj(st.max_f_var().clone()).insert(key, v.clone());
+        st.with_max_f_var(cache.into_obj())
+    });
+    Ok(v)
 }
 
-/// `getMaxFVar? e`.
-pub fn get_max_fvar(s: &SymM, e: O) -> SymResult<O> {
-    let rec = |x: O| get_max_fvar(s, x);
-    let m = s.meta;
-    match tag(e) {
-        // `.fvar fvarId`
-        1 => {
-            let id = field(e, 0);
-            unsafe { lean_inc(id) };
-            Ok(some(id))
-        }
-        // `.const`, `.bvar`, `.sort`, `.lit`
-        0 | 3 | 4 | 9 => Ok(lean_box(0)),
-        5 => check(s, e, || {
-            let f = rec(field(e, 0))?;
-            let a = rec(field(e, 1))?;
-            max(&m, f, a)
+/// `getMaxFVar? e`: the maximal free variable occurring in `e`, assuming the local context has
+/// every free variable of `e`.
+pub fn get_max_fvar(e: &Expr, s: &mut SymM<'_>) -> Res<LOption<FVarId>> {
+    match e.view() {
+        ExprView::Fvar { fvar_id } => Ok(LOption::some(fvar_id.clone())),
+        ExprView::Const { .. }
+        | ExprView::Bvar { .. }
+        | ExprView::Sort { .. }
+        | ExprView::Lit { .. } => Ok(LOption::none()),
+        ExprView::App { r#fn, arg } => check(s, e, |s| {
+            let a = get_max_fvar(r#fn, s)?;
+            let b = get_max_fvar(arg, s)?;
+            max(s.inner_mut(), a, b)
         }),
-        11 => check(s, e, || rec(field(e, 2))),
-        6 | 7 => check(s, e, || {
-            let d = rec(field(e, 1))?;
-            let b = rec(field(e, 2))?;
-            max(&m, d, b)
+        ExprView::Proj { r#struct, .. } => check(s, e, |s| get_max_fvar(r#struct, s)),
+        ExprView::Lam {
+            binder_type, body, ..
+        }
+        | ExprView::ForallE {
+            binder_type, body, ..
+        } => check(s, e, |s| {
+            let a = get_max_fvar(binder_type, s)?;
+            let b = get_max_fvar(body, s)?;
+            max(s.inner_mut(), a, b)
         }),
-        8 => check(s, e, || {
-            let t = rec(field(e, 1))?;
-            let v = rec(field(e, 2))?;
-            let tv = max(&m, t, v)?;
-            let b = rec(field(e, 3))?;
-            max(&m, tv, b)
+        ExprView::LetE {
+            r#type,
+            value,
+            body,
+            ..
+        } => check(s, e, |s| {
+            let t = get_max_fvar(r#type, s)?;
+            let v = get_max_fvar(value, s)?;
+            let tv = max(s.inner_mut(), t, v)?;
+            let b = get_max_fvar(body, s)?;
+            max(s.inner_mut(), tv, b)
         }),
-        10 => check(s, e, || rec(field(e, 1))),
-        // `.mvar mvarId`
-        _ => check(s, e, || unsafe {
-            let id = field(e, 0);
-            lean_inc(id);
-            let decl = meta_call(&m, l_Lean_MVarId_getDecl, id)?;
-            let decl = MetavarDecl::from_raw(decl.into_raw());
+        // `.mdata _ e => check e do getMaxFVar? e`: the pattern's `e` is the annotated term.
+        ExprView::Mdata { expr, .. } => check(s, expr, |s| get_max_fvar(expr, s)),
+        ExprView::Mvar { mvar_id } => check(s, e, |s| {
+            let decl = m_var_id_get_decl(s.inner_mut(), mvar_id.clone())?;
             let lctx = decl.lctx();
-            if lctx.decls().size().small() == Some(0) {
-                return Ok(lean_box(0));
+            if lctx.decls().size().is_zero() {
+                return Ok(LOption::none());
             }
-            let last = Obj::from_raw(l_Lean_LocalContext_lastDecl(lctx.as_raw()));
-            if last.is_scalar() {
-                unreachable!("SymM local contexts do not have holes");
-            }
-            Ok(some(l_Lean_LocalDecl_fvarId(field(last.as_raw(), 0))))
+            // SymM local contexts have no holes.
+            let last = last_decl(lctx);
+            let last = last
+                .get()
+                .expect("a local context with declarations has a last one");
+            Ok(LOption::some(decl_fvar_id(last)))
         }),
     }
 }
 
-crate::sym_entry!(MODULE, "Lean.Meta.Sym.getMaxFVar?",
-fn l_Lean_Meta_Sym_getMaxFVar_x3f(e), boxed l_Lean_Meta_Sym_getMaxFVar_x3f___boxed, s,
-owned [e], borrowed [], {
-    let r = get_max_fvar(&s, e);
-    lean_dec(e);
-    r
-});
-
-slean_leanobj::module_init! {
-    module: MODULE,
-    names: runtime_initialize_Lean_Meta_Sym_MaxFVar, meta_initialize_Lean_Meta_Sym_MaxFVar, initialize_Lean_Meta_Sym_MaxFVar;
-    imports: [
-        Lean_Meta_Sym_SymM: runtime_initialize_Lean_Meta_Sym_SymM, initialize_Lean_Meta_Sym_SymM,
-    ];
-    globals: [];
-    aliases: [];
-    runtime: |_| None;
-    meta: |_| None;
-}
-
-/// Every entry point, referenced from the binary so the linker keeps them.
-pub fn entry_points() -> Vec<*const ()> {
-    vec![
-        l_Lean_Meta_Sym_getMaxFVar_x3f as *const (),
-        l_Lean_Meta_Sym_getMaxFVar_x3f___boxed as *const (),
-        runtime_initialize_Lean_Meta_Sym_MaxFVar as *const (),
-        meta_initialize_Lean_Meta_Sym_MaxFVar as *const (),
-        initialize_Lean_Meta_Sym_MaxFVar as *const (),
-    ]
+/// The C entry's signature (gen/exports.rs): the monad handle first, `e` owned.
+pub fn entry_get_max_fvar(s: &mut SymM<'_>, e: Expr) -> Res<LOption<FVarId>> {
+    get_max_fvar(&e, s)
 }
