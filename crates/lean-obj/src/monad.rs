@@ -266,6 +266,20 @@ impl<'a, C: Value, S: Value, I: MonadHandle> Layer<'a, C, S, I> {
 
     /// The state, taken out of its cell until the guard drops (also during unwinding). The guard
     /// borrows the handle mutably, so nothing calls into Lean meanwhile.
+    ///
+    /// spec 003 FR6: using the handle (as every call into Lean does) while a guard is held does
+    /// not compile:
+    ///
+    /// ```compile_fail
+    /// use lean_obj::Obj;
+    /// use lean_obj::monad::{Io, Layer};
+    /// fn call_into_lean(_m: &mut Layer<'_, Obj, Obj, Io<'_>>) {}
+    /// fn f(m: &mut Layer<'_, Obj, Obj, Io<'_>>) {
+    ///     let guard = m.state();
+    ///     call_into_lean(m);
+    ///     drop(guard);
+    /// }
+    /// ```
     pub fn state(&mut self) -> StateGuard<'_, S> {
         self.st.guard()
     }

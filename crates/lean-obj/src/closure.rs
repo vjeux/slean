@@ -140,6 +140,21 @@ impl Closure {
     }
 
     /// A function of `arity` arguments; `f` gets them owned.
+    ///
+    /// spec 003 FR7: a closure handed to Lean cannot capture a monad handle (it must be
+    /// `'static`):
+    ///
+    /// ```compile_fail
+    /// use lean_obj::Obj;
+    /// use lean_obj::closure::Closure;
+    /// use lean_obj::monad::{Io, Layer};
+    /// fn f(m: &mut Layer<'_, Obj, Obj, Io<'_>>) -> Closure {
+    ///     Closure::from_fn(1, move |args| {
+    ///         let _handle = &m;
+    ///         args[0].clone()
+    ///     })
+    /// }
+    /// ```
     pub fn from_fn(arity: usize, f: impl Fn(Vec<Obj>) -> Obj + 'static) -> Closure {
         Closure::from_boxed(arity, Box::new(f))
     }

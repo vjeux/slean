@@ -37,12 +37,12 @@ slean works directly on Lean's reference-counted objects. Rust keeps that memory
 | FR3 | `cargo xtask unsafe-report --check` (GLUE: lean-obj macro invocations only); `glue_files_hold_macro_invocations_only` | CI, unit |
 | FR4 | `constructors_take_exactly_their_arguments_references` | unit |
 | FR5 | `a_wrong_shape_panics`; `out_of_range_fields_panic`; `out_of_range_scalars_panic`; `ctor_fields_and_scalars_are_checked` | unit |
-| FR6 | TODO: `compile_fail` doctest calling into Lean while a state guard is held | unit |
-| FR7 | TODO: `compile_fail` doctest capturing a handle in `Closure::from_fn` | unit |
+| FR6 | `Layer::state` (its `compile_fail` doctest uses the handle while a guard is held); positive control `positive_controls_compile` | unit |
+| FR7 | `Closure::from_fn` (its `compile_fail` doctest captures a handle); positive control `positive_controls_compile` | unit |
 | FR8 | `Shared` (its `compile_fail` doctest sends an `Obj` to a thread); `shared_values_cross_threads_with_balanced_counts`; `make_mut_on_a_shared_value_copies`; `persistent_holds_only_count_zero_objects` | unit |
 | FR9 | `catching_lets_the_panic_unwind`; TODO: a test that a panic in an export aborts with its message | unit |
 | FR10 | `oracle lean-tests-smoke` (run with the toolchain of cargo xtask slean --memcheck, spec 010); `inc_of_a_freed_object_aborts_with_a_report`; `double_free_aborts_with_a_report` | integration, unit |
-| FR11 | TODO: lint against matching `Err(_)` on `Exception` | CI |
+| FR11 | `review: cargo xtask lint-exceptions (36 findings in 7 crates on Dec 8 as their owners migrate; it joins CI at zero)` | review |
 
 ## Decision log
 
