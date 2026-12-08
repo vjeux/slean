@@ -105,7 +105,7 @@ fn main() {
         b.len()
     );
     let mut why: Vec<_> = why.into_iter().collect();
-    why.sort_by(|x, y| y.1.cmp(&x.1));
+    why.sort_by_key(|w| std::cmp::Reverse(w.1));
     for (w, n) in why {
         println!("  {n:6}  {w}");
     }
