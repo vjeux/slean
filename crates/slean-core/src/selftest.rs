@@ -35,6 +35,8 @@ pub fn entry_points() -> Vec<*const ()> {
         l_SleanCore_nameMapInsert as *const (),
         l_SleanCore_nameMapFind as *const (),
         l_SleanCore_nameMapErase as *const (),
+        l_SleanCore_nameHashMapInsert as *const (),
+        l_SleanCore_nameHashMapGet as *const (),
     ]
 }
 
@@ -42,4 +44,16 @@ pub fn entry_points() -> Vec<*const ()> {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn l_SleanCore_nameMapErase(_alpha: Obj, t: Obj, k: Obj) -> Obj {
     unsafe { tree_map::erase(crate::name::quick_cmp, k, t) }
+}
+
+/// `fun (m : Std.HashMap Name α) (k : Name) (v : α) => m.insert k v` in Rust (all owned).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanCore_nameHashMapInsert(_alpha: Obj, m: Obj, k: Obj, v: Obj) -> Obj {
+    unsafe { crate::std_data::hash_map::insert(&crate::std_data::hash_map::NAME, m, k, v) }
+}
+
+/// `fun (m : Std.HashMap Name α) (k : Name) => m.get? k` in Rust (borrowed).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanCore_nameHashMapGet(_alpha: Obj, m: Obj, k: Obj) -> Obj {
+    unsafe { crate::std_data::hash_map::get_opt(&crate::std_data::hash_map::NAME, m, k) }
 }

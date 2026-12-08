@@ -872,6 +872,7 @@ dependencies = [
 name = "slean-core"
 version = "0.1.0"
 dependencies = [
+ "slean-leanobj",
  "slean-rt",
 ]
 
