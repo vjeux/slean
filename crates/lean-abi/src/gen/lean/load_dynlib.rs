@@ -11,3 +11,121 @@ pub mod init {
         unsafe { lean_box(0) }
     }
 }
+// The module's compiled definitions, typed (lean-abi-gen's calls).
+/// `Lean.Dynlib.get?` (compiled: `lean_dynlib_get`)
+pub fn get_q(dynlib0: &crate::Obj, sym1: &crate::Str) -> crate::Option<crate::Obj> {
+    unsafe extern "C" {
+        #[link_name = "lean_dynlib_get"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(dynlib0), crate::Handle::as_raw(sym1)) };
+    unsafe { <crate::Option<crate::Obj> as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.LoadDynlib.0.Lean.DynlibImpl` (compiled: `l___private_Lean_LoadDynlib_0__Lean_DynlibImpl`)
+pub fn dynlib_impl() -> crate::init::prelude::Subtype<crate::Obj, crate::Obj> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_LoadDynlib_0__Lean_DynlibImpl"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::init::prelude::Subtype<crate::Obj, crate::Obj> as crate::Handle>::from_raw(r) }
+}
+
+/// `_private.Lean.LoadDynlib.0.Lean.loadDynlib.unsafe_1` (compiled: `l___private_Lean_LoadDynlib_0__Lean_loadDynlib_unsafe__1`)
+pub fn unsafe_1(dynlib0: crate::Obj) -> crate::Obj {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_LoadDynlib_0__Lean_loadDynlib_unsafe__1"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(dynlib0)) };
+    unsafe { <crate::Obj as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Dynlib.Symbol.runAsInit` (compiled: `lean_dynlib_symbol_run_as_init`)
+pub fn run_as_init(
+    dynlib0: &crate::Obj,
+    sym1: &crate::Obj,
+) -> core::result::Result<crate::Unit, crate::init::system::io_error::Error> {
+    unsafe extern "C" {
+        #[link_name = "lean_dynlib_symbol_run_as_init"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(dynlib0), crate::Handle::as_raw(sym1)) };
+    unsafe { crate::monad::eio::<crate::Unit, crate::init::system::io_error::Error>(r) }
+}
+
+/// `Lean.loadPlugin` (compiled: `lean_load_plugin`)
+pub fn load_plugin(
+    path0: crate::init::system::file_path::FilePath,
+    init_fn_1: crate::Option<crate::Str>,
+) -> core::result::Result<crate::Unit, crate::init::system::io_error::Error> {
+    unsafe extern "C" {
+        #[link_name = "lean_load_plugin"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::into_raw(path0),
+            crate::Handle::into_raw(init_fn_1),
+        )
+    };
+    unsafe { crate::monad::eio::<crate::Unit, crate::init::system::io_error::Error>(r) }
+}
+
+/// `_private.Lean.LoadDynlib.0.Lean.loadPlugin.unsafe_7` (compiled: `l___private_Lean_LoadDynlib_0__Lean_loadPlugin_unsafe__7`)
+pub fn unsafe_7(
+    dynlib0: &crate::Obj,
+    sym1: &crate::Obj,
+) -> core::result::Result<crate::Unit, crate::init::system::io_error::Error> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_LoadDynlib_0__Lean_loadPlugin_unsafe__7"]
+        fn f(x0: *mut crate::lean_object, x1: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(dynlib0), crate::Handle::as_raw(sym1)) };
+    unsafe { crate::monad::eio::<crate::Unit, crate::init::system::io_error::Error>(r) }
+}
+
+/// `Lean.loadDynlib` (compiled: `lean_load_dynlib`)
+pub fn load_dynlib(
+    path0: crate::init::system::file_path::FilePath,
+) -> core::result::Result<crate::Unit, crate::init::system::io_error::Error> {
+    unsafe extern "C" {
+        #[link_name = "lean_load_dynlib"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(path0)) };
+    unsafe { crate::monad::eio::<crate::Unit, crate::init::system::io_error::Error>(r) }
+}
+
+/// `_private.Lean.LoadDynlib.0.Lean.loadPlugin.unsafe_4` (compiled: `l___private_Lean_LoadDynlib_0__Lean_loadPlugin_unsafe__4`)
+pub fn unsafe_4(dynlib0: crate::Obj) -> crate::Obj {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_LoadDynlib_0__Lean_loadPlugin_unsafe__4"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(dynlib0)) };
+    unsafe { <crate::Obj as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.Dynlib.load` (compiled: `lean_dynlib_load`)
+pub fn load(
+    path0: &crate::init::system::file_path::FilePath,
+) -> core::result::Result<crate::Obj, crate::init::system::io_error::Error> {
+    unsafe extern "C" {
+        #[link_name = "lean_dynlib_load"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(path0)) };
+    unsafe { crate::monad::eio::<crate::Obj, crate::init::system::io_error::Error>(r) }
+}
+
+/// `_private.Lean.LoadDynlib.0.Lean.Dynlib.SymbolImpl` (compiled: `l___private_Lean_LoadDynlib_0__Lean_Dynlib_SymbolImpl`)
+pub fn symbol_impl(dynlib0: &crate::Obj) -> crate::init::prelude::Subtype<crate::Obj, crate::Obj> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_LoadDynlib_0__Lean_Dynlib_SymbolImpl"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::as_raw(dynlib0)) };
+    unsafe { <crate::init::prelude::Subtype<crate::Obj, crate::Obj> as crate::Handle>::from_raw(r) }
+}

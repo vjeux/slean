@@ -20,6 +20,7 @@ pub fn entry_points() -> Vec<*const ()> {
     v.extend(slean_core::selftest::entry_points());
     // The new-style ports of slean-core (PORT-DESIGN.md).
     v.extend(slean_core::scoped_env_extension::entry_points());
+    v.extend(slean_core::environment::entry_points());
     v.shrink_to_fit();
     v
 }

@@ -11,3 +11,9 @@ Lean.Meta.LetToHave
 Lean.Meta.Tactic.Util
 Lean.Meta.Tactic.Replace
 Lean.Meta.Tactic.Revert
+Lean.Environment
+Lean.Util.Path
+Lean.CompactedRegion
+Lean.ImportingFlag
+Lean.Util.Profile
+Lean.LoadDynlib

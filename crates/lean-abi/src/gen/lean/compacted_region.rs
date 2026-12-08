@@ -83,3 +83,84 @@ pub mod init {
         unsafe { lean_box(0) }
     }
 }
+// The module's compiled definitions, typed (lean-abi-gen's calls).
+/// `Lean.CompactedRegion.save` (compiled: `lean_compacted_region_save`)
+pub fn save<T0: crate::Handle>(
+    fname1: &crate::init::system::file_path::FilePath,
+    key2: &crate::init::prelude::Name,
+    data3: &T0,
+    dep_regions4: &crate::Array<crate::lean::compacted_region::CompactedRegion>,
+    prev5: crate::Option<crate::Obj>,
+    allow_closures6: bool,
+) -> core::result::Result<crate::Obj, crate::init::system::io_error::Error> {
+    unsafe extern "C" {
+        #[link_name = "lean_compacted_region_save"]
+        fn f(
+            x1: *mut crate::lean_object,
+            x2: *mut crate::lean_object,
+            x3: *mut crate::lean_object,
+            x4: *mut crate::lean_object,
+            x5: *mut crate::lean_object,
+            x6: u8,
+        ) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(fname1),
+            crate::Handle::as_raw(key2),
+            crate::Handle::as_raw(data3),
+            crate::Handle::as_raw(dep_regions4),
+            crate::Handle::into_raw(prev5),
+            allow_closures6 as u8,
+        )
+    };
+    unsafe { crate::monad::eio::<crate::Obj, crate::init::system::io_error::Error>(r) }
+}
+
+/// `_private.Lean.CompactedRegion.0.Lean.CompactorSpec` (compiled: `l___private_Lean_CompactedRegion_0__Lean_CompactorSpec`)
+pub fn compactor_spec() -> crate::init::prelude::Subtype<crate::Obj, crate::Obj> {
+    unsafe extern "C" {
+        #[link_name = "l___private_Lean_CompactedRegion_0__Lean_CompactorSpec"]
+        fn f() -> *mut crate::lean_object;
+    }
+    let r = unsafe { f() };
+    unsafe { <crate::init::prelude::Subtype<crate::Obj, crate::Obj> as crate::Handle>::from_raw(r) }
+}
+
+/// `Lean.CompactedRegion.read` (compiled: `lean_compacted_region_read`)
+pub fn read<T0: crate::Handle>(
+    fname1: &crate::init::system::file_path::FilePath,
+    dep_regions2: &crate::Array<crate::lean::compacted_region::CompactedRegion>,
+) -> core::result::Result<
+    crate::Prod<T0, crate::lean::compacted_region::CompactedRegion>,
+    crate::init::system::io_error::Error,
+> {
+    unsafe extern "C" {
+        #[link_name = "lean_compacted_region_read"]
+        fn f(x1: *mut crate::lean_object, x2: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe {
+        f(
+            crate::Handle::as_raw(fname1),
+            crate::Handle::as_raw(dep_regions2),
+        )
+    };
+    unsafe {
+        crate::monad::eio::<
+            crate::Prod<T0, crate::lean::compacted_region::CompactedRegion>,
+            crate::init::system::io_error::Error,
+        >(r)
+    }
+}
+
+/// `Lean.CompactedRegion.free` (compiled: `lean_compacted_region_free`)
+pub fn free(
+    region0: crate::lean::compacted_region::CompactedRegion,
+) -> core::result::Result<crate::Unit, crate::init::system::io_error::Error> {
+    unsafe extern "C" {
+        #[link_name = "lean_compacted_region_free"]
+        fn f(x0: *mut crate::lean_object) -> *mut crate::lean_object;
+    }
+    let r = unsafe { f(crate::Handle::into_raw(region0)) };
+    unsafe { crate::monad::eio::<crate::Unit, crate::init::system::io_error::Error>(r) }
+}
