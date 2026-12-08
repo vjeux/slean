@@ -835,6 +835,7 @@ dependencies = [
  "rayon",
  "serde_json",
  "slean-ir",
+ "slean-olean",
  "slean-panic",
  "slean-record",
  "slean-term",

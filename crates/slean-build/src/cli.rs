@@ -135,6 +135,9 @@ pub fn main(args: &[String]) -> i32 {
         eprintln!("error: build failed");
         return 1;
     }
+    if report.built > 0 && !opts.dry_run && !opts.no_build {
+        refresh_region_archives(&plan);
+    }
     if aot && !opts.dry_run && !opts.no_build {
         let t = Instant::now();
         match crate::aot::build(&plan, opts.jobs) {
@@ -153,6 +156,25 @@ pub fn main(args: &[String]) -> i32 {
         }
     }
     0
+}
+
+/// Refreshes the region archive of every library directory the plan builds into (slean-olean's
+/// `archive::refresh`, which only writes where copies share blocks or with
+/// `SLEAN_REGION_ARCHIVES=build`, and touches no `.olean` or trace): a failure is reported and
+/// the build still succeeds.
+fn refresh_region_archives(plan: &Plan) {
+    let mut dirs: Vec<PathBuf> = plan
+        .modules
+        .iter()
+        .map(|m| plan.ws.packages[m.pkg].lean_lib_dir())
+        .collect();
+    dirs.sort();
+    dirs.dedup();
+    for d in dirs {
+        if let Err(e) = slean_olean::archive::refresh(&d, slean_olean::archive::Policy::WhenCheap) {
+            eprintln!("warning: region archive of {}: {e}", d.display());
+        }
+    }
 }
 
 fn usage_error(msg: &str) -> i32 {
