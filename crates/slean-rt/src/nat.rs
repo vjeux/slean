@@ -419,6 +419,21 @@ pub unsafe fn mpz_value(o: *mut lean_object) -> Big {
     }
 }
 
+/// The header of a heap MPZ object: Lean's heap `mpz_object` keeps its limbs in GMP's memory, so
+/// its `m_cs_sz` (what `lean_object_byte_size` and `lean_object_data_byte_size` report) is
+/// `sizeof(mpz_object)` whatever the value, while a compacted one (.olean) records
+/// `sizeof(mpz_object) + 8 * limbs`. `lean_sharecommon_eq` compares those sizes first, so it never
+/// unifies a heap bignum with an .olean one; sharing, and the heartbeats of code that compares
+/// shared terms, depend on it (Lean's `ShareCommon.shareCommon'` of a declaration with a big
+/// literal: tests/elab/trivial_uint.lean).
+#[inline(always)]
+unsafe fn set_heap_mpz_header(o: *mut lean_object) {
+    unsafe {
+        lean_set_st_header(o, LeanMPZ as u32, 0);
+        (*o).m_cs_sz = MPZ_HEADER as u16;
+    }
+}
+
 /// Allocates an MPZ object for a nonzero value with limbs inline. Counts one heartbeat, like
 /// Lean's `alloc_mpz` (one small-object allocation; GMP's limb allocation does not count).
 pub unsafe fn alloc_mpz(b: &Big) -> lean_obj_res {
@@ -431,7 +446,7 @@ pub unsafe fn alloc_mpz(b: &Big) -> lean_obj_res {
             crate::alloc::lean_inc_heartbeat();
             lean_alloc_object(sz)
         };
-        lean_set_st_header(o, LeanMPZ as u32, 0);
+        set_heap_mpz_header(o);
         let m = o as *mut mpz_object;
         (*m).m_alloc = n as i32;
         (*m).m_size = if b.neg { -(n as i32) } else { n as i32 };
@@ -568,7 +583,7 @@ unsafe fn alloc_mpz_limbs(neg: bool, mag: &[u64]) -> lean_obj_res {
             crate::alloc::lean_inc_heartbeat();
             lean_alloc_object(sz)
         };
-        lean_set_st_header(o, LeanMPZ as u32, 0);
+        set_heap_mpz_header(o);
         let m = o as *mut mpz_object;
         (*m).m_alloc = n as i32;
         (*m).m_size = if neg { -(n as i32) } else { n as i32 };
@@ -1380,6 +1395,31 @@ mod tests {
         let (q, rem) = divrem_mag(&r, &b);
         assert_eq!(q, a);
         assert!(rem.is_empty());
+    }
+
+    /// Heap bignums report Lean's heap `mpz_object` size, so `lean_sharecommon_eq` unifies two
+    /// heap bignums of equal value but never a heap one with a compacted (.olean) one, as in Lean.
+    #[cfg(feature = "abi")]
+    #[test]
+    fn heap_mpz_sizes_like_lean() {
+        unsafe {
+            let a = alloc_mpz(&big("18446744073709551616"));
+            let b = alloc_mpz(&big("18446744073709551616"));
+            assert_eq!(crate::object::lean_object_byte_size(a), 24);
+            assert_eq!(crate::object::lean_object_data_byte_size(a), 24);
+            assert_eq!(crate::sharecommon::lean_sharecommon_eq(a, b), 1);
+            // A compacted bignum records 24 + 8 * limbs (two limbs here).
+            let c = alloc_mpz(&big("18446744073709551616"));
+            (*c).m_cs_sz = 24 + 8 * 2;
+            assert_eq!(crate::sharecommon::lean_sharecommon_eq(a, c), 0);
+            assert_eq!(
+                crate::sharecommon::lean_sharecommon_hash(a),
+                crate::sharecommon::lean_sharecommon_hash(c)
+            );
+            for o in [a, b, c] {
+                free_mpz(o);
+            }
+        }
     }
 }
 
