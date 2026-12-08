@@ -51,9 +51,10 @@ pub const USAGE: &str =
       a Lean stage-1 build directory (--lean-build, default target/lean4/build/release/stage1),
       against lean/lean.h in --include (default crates/slean-rt/include). Writes
       lib/lib<Pkg>.a, link-args.txt (for SLEAN_LINK_ARGS) and lake-link-args.txt (for
-      SLEAN_LAKE_LINK_ARGS) to --out (default target/slean). --runtime slean links slean-rt as
-      the runtime (the `slean-runtime` feature of slean-cli and slean-lake) and none of Lean's
-      C++ but CaDiCaL and its bindings; the default, lean, links Lean's C++ runtime and library.
+      SLEAN_LAKE_LINK_ARGS) to --out (default target/slean). --runtime slean (the default) links
+      slean-rt as the runtime (the `slean-runtime` feature of slean-cli and slean-lake) and none
+      of Lean's C++ but CaDiCaL and its bindings; --runtime lean links Lean's C++ runtime and
+      library instead.
   slean [stdlib flags] [--toolchain-base DIR]
       `stdlib`, then `cargo build --release -p slean-cli -p slean-lake` linked with its
       output, then a toolchain directory target/slean-toolchain (bin/lean = slean, bin/lake =
@@ -234,10 +235,10 @@ fn lean_build_dir(args: &Args) -> Result<PathBuf, String> {
     }
 }
 
-/// `--runtime lean|slean`: the runtime `slean` and slean's `lake` link, Lean's C++ runtime and
-/// library (default) or slean-rt (the `slean-runtime` feature of `slean-cli` and `slean-lake`).
+/// `--runtime lean|slean`: the runtime `slean` and slean's `lake` link, slean-rt (default: the
+/// `slean-runtime` feature of `slean-cli` and `slean-lake`) or Lean's C++ runtime and library.
 fn slean_runtime(args: &Args) -> Result<bool, String> {
-    match args.value("runtime").unwrap_or("lean") {
+    match args.value("runtime").unwrap_or("slean") {
         "lean" => Ok(false),
         "slean" => Ok(true),
         r => Err(format!("--runtime {r}: expected lean or slean")),
