@@ -782,23 +782,6 @@ unsafe fn task_finished_for_pair(t: *mut lean_object) -> bool {
 mod structural_tests {
     use super::*;
 
-    /// spec 004 FR2: a monadic call's state digests see every task as running, so two runs
-    /// whose tasks finished at different times (or computed through different objects) compare
-    /// equal; elsewhere a finished task is digested by its value.
-    #[test]
-    fn state_digests_see_tasks_as_running() {
-        unsafe {
-            let t1 = slean_rt::task::lean_task_pure(lean_box(1));
-            let t2 = slean_rt::task::lean_task_pure(lean_box(2));
-            let s1 = ctor(0, &[t1]);
-            let s2 = ctor(0, &[t2]);
-            let d = |s| structural(s, std::ptr::null_mut(), &mut FxHashMap::default());
-            assert_ne!(d(s1), d(s2), "finished tasks are digested by value");
-            assert_eq!(with_opaque_tasks(|| d(s1)), with_opaque_tasks(|| d(s2)));
-            lean_dec(s1);
-            lean_dec(s2);
-        }
-    }
 
     unsafe fn ctor(tag: u32, fields: &[*mut lean_object]) -> *mut lean_object {
         unsafe {
@@ -838,6 +821,18 @@ mod structural_tests {
             for o in [shared, unshared, other, other_tag, new, old] {
                 lean_dec(o);
             }
+            // spec 004 FR2: a monadic call's state digests see every task as running, so two
+            // runs whose tasks finished at different times (or computed through different
+            // objects) compare equal; elsewhere a finished task is digested by its value.
+            let t1 = slean_rt::task::lean_task_pure(lean_box(1));
+            let t2 = slean_rt::task::lean_task_pure(lean_box(2));
+            let s1 = ctor(0, &[t1]);
+            let s2 = ctor(0, &[t2]);
+            let d = |s| structural(s, std::ptr::null_mut(), &mut FxHashMap::default());
+            assert_ne!(d(s1), d(s2), "finished tasks are digested by value");
+            assert_eq!(with_opaque_tasks(|| d(s1)), with_opaque_tasks(|| d(s2)));
+            lean_dec(s1);
+            lean_dec(s2);
         }
     }
 }
