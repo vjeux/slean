@@ -47,6 +47,10 @@ fn pair(a: V, b: V) -> (u32, u32) {
 /// opaque constant before unfolding them.
 const ABBREV_PROBE: u64 = 1024;
 
+/// Steps for comparing the arguments of two applications of the same regular definition
+/// before reducing either side ([`Vk::def_eq_core`]).
+const EARLY_PROBE: u64 = 16384;
+
 /// Forms lazy delta keeps from the side it unfolds, to meet the other side on a shared
 /// head (nano-lean's `met_past`).
 const PAST: usize = 4;
@@ -156,6 +160,27 @@ impl Vk<'_> {
             }
             if self.is_const(w, self.names.bool_true) {
                 return Ok(true);
+            }
+        }
+        // Two applications of the same definition: their arguments first, within a budget
+        // (nano-lean's early argument probe), before reducing either side.
+        if let (Some((a, la, ka)), Some((b, lb, kb))) = (self.const_head(t), self.const_head(s))
+            && a == b
+            && ka == kb
+            && ka > 0
+            && let Some((_, h)) = self.delta_info(t)
+            && self.levels_equiv(la, lb)
+        {
+            let key = pair(t, s);
+            if !self.deq_fail.contains(&key) {
+                let budget = match h {
+                    ReducibilityHints::Regular(_) => EARLY_PROBE,
+                    _ => ABBREV_PROBE,
+                };
+                if self.probe(budget, |k| k.def_eq_args(t, s))? == Some(true) {
+                    return Ok(true);
+                }
+                self.deq_fail.insert(key);
             }
         }
         let mut t_n = super::dbg_scope!(self, "whnf_core1", self.whnf_core(t, true))?;
