@@ -1,23 +1,600 @@
-//! Tasks and promises.
-//!
-//! This first version has no task manager: like Lean's runtime when it runs without one
-//! (`lean_init_task_manager_using(0)`), `Task.spawn` and `Task.map` run their closure immediately
-//! and every task is created finished. The threaded task manager (Lean's `task_manager` in
-//! `src/runtime/object.cpp`, Apache 2.0) replaces it behind the same functions.
+//! Tasks and promises: Lean's task manager (a priority queue of tasks run by a pool of worker
+//! threads, plus dedicated threads for priorities above `LEAN_MAX_PRIO`), ported from the
+//! `task_manager` of `src/runtime/object.cpp` (Lean 4, Apache 2.0). Without a task manager
+//! (`lean_init_task_manager_using(0)`), tasks run immediately, as in Lean.
 
 use crate::abi;
 use crate::lean::*;
+use core::cell::{Cell, UnsafeCell};
 use core::ffi::c_void;
-use core::sync::atomic::{AtomicPtr, Ordering};
+use core::ptr::null_mut;
+use core::sync::atomic::{AtomicPtr, AtomicU8, Ordering};
+use std::collections::VecDeque;
+use std::sync::{Condvar, Mutex, MutexGuard};
+
+/// See `Task.Priority.max`.
+const LEAN_MAX_PRIO: u32 = 8;
+const LEAN_SYNC_PRIO: u32 = u32::MAX;
+
+thread_local! {
+    static CURRENT_TASK: Cell<*mut lean_task_object> = const { Cell::new(null_mut()) };
+}
+
+struct TaskPtr(*mut lean_task_object);
+unsafe impl Send for TaskPtr {}
+
+struct State {
+    std_workers: Vec<std::thread::JoinHandle<()>>,
+    idle_std_workers: u32,
+    max_std_workers: u32,
+    num_dedicated_workers: u32,
+    queues: [VecDeque<*mut lean_task_object>; LEAN_MAX_PRIO as usize + 1],
+    queues_size: u32,
+    max_prio: u32,
+    shutting_down: bool,
+}
+
+pub(crate) struct TaskManager {
+    mutex: Mutex<()>,
+    state: UnsafeCell<State>,
+    queue_cv: Condvar,
+    task_finished_cv: Condvar,
+    dedicated_finished_cv: Condvar,
+}
+
+unsafe impl Sync for TaskManager {}
+
+/// A held (or temporarily released) task manager lock, like C++'s `unique_lock`.
+struct Lock<'a> {
+    m: &'a Mutex<()>,
+    g: Option<MutexGuard<'a, ()>>,
+}
+
+impl<'a> Lock<'a> {
+    fn new(m: &'a Mutex<()>) -> Lock<'a> {
+        Lock {
+            m,
+            g: Some(m.lock().unwrap_or_else(|e| e.into_inner())),
+        }
+    }
+    fn unlock(&mut self) {
+        self.g = None;
+    }
+    fn lock(&mut self) {
+        self.g = Some(self.m.lock().unwrap_or_else(|e| e.into_inner()));
+    }
+    fn wait(&mut self, cv: &Condvar) {
+        let g = self.g.take().unwrap();
+        self.g = Some(cv.wait(g).unwrap_or_else(|e| e.into_inner()));
+    }
+}
+
+static mut TASK_MANAGER: *mut TaskManager = null_mut();
+
+#[inline(always)]
+fn tm() -> Option<&'static TaskManager> {
+    unsafe {
+        let p = *(&raw const TASK_MANAGER);
+        if p.is_null() { None } else { Some(&*p) }
+    }
+}
+
+unsafe fn alloc_task_imp(c: lean_obj_arg, prio: u32, keep_alive: bool) -> *mut lean_task_imp {
+    unsafe {
+        let imp = lean_alloc_small_object(core::mem::size_of::<lean_task_imp>() as u32)
+            as *mut lean_task_imp;
+        imp.write(lean_task_imp {
+            m_closure: c,
+            m_head_dep: null_mut(),
+            m_next_dep: null_mut(),
+            m_prio: prio,
+            m_canceled: AtomicU8::new(0),
+            m_keep_alive: keep_alive as u8,
+            m_deleted: 0,
+        });
+        imp
+    }
+}
+
+unsafe fn free_task_imp(imp: *mut lean_task_imp) {
+    unsafe { lean_free_small_object(imp as *mut lean_object) }
+}
+
+unsafe fn free_task(t: *mut lean_task_object) {
+    unsafe {
+        let imp = (*t).m_imp.load(Ordering::Relaxed);
+        if !imp.is_null() {
+            free_task_imp(imp);
+        }
+        lean_free_small_object(t as *mut lean_object);
+    }
+}
+
+#[inline(always)]
+unsafe fn imp_of(t: *mut lean_task_object) -> *mut lean_task_imp {
+    unsafe { (*t).m_imp.load(Ordering::Relaxed) }
+}
+
+impl TaskManager {
+    #[allow(clippy::mut_from_ref)]
+    unsafe fn st(&self) -> &mut State {
+        unsafe { &mut *self.state.get() }
+    }
+
+    unsafe fn dequeue(&self) -> *mut lean_task_object {
+        unsafe {
+            let st = self.st();
+            let q = &mut st.queues[st.max_prio as usize];
+            let r = q.pop_front().unwrap();
+            st.queues_size -= 1;
+            if q.is_empty() {
+                while st.max_prio > 0 {
+                    st.max_prio -= 1;
+                    if !st.queues[st.max_prio as usize].is_empty() {
+                        break;
+                    }
+                }
+            }
+            r
+        }
+    }
+
+    unsafe fn enqueue_core(&'static self, lock: &mut Lock, t: *mut lean_task_object) {
+        unsafe {
+            let prio = (*imp_of(t)).m_prio;
+            if prio == LEAN_SYNC_PRIO {
+                self.run_task(lock, t);
+                return;
+            }
+            if prio > LEAN_MAX_PRIO {
+                self.spawn_dedicated_worker(t);
+                return;
+            }
+            let st = self.st();
+            if prio > st.max_prio {
+                st.max_prio = prio;
+            }
+            st.queues[prio as usize].push_back(t);
+            st.queues_size += 1;
+            if st.idle_std_workers == 0 && (st.std_workers.len() as u32) < st.max_std_workers {
+                self.spawn_worker();
+            } else {
+                self.queue_cv.notify_one();
+            }
+        }
+    }
+
+    unsafe fn deactivate_task_core(&self, lock: &mut Lock, t: *mut lean_task_object) {
+        unsafe {
+            let imp = imp_of(t);
+            let c = (*imp).m_closure;
+            let mut it = (*imp).m_head_dep;
+            (*imp).m_closure = null_mut();
+            (*imp).m_head_dep = null_mut();
+            (*imp).m_deleted = 1;
+            (*imp).m_canceled.store(1, Ordering::Relaxed);
+            lock.unlock();
+            while !it.is_null() {
+                let next = (*imp_of(it)).m_next_dep;
+                free_task(it);
+                it = next;
+            }
+            if !c.is_null() {
+                lean_dec_ref(c);
+            }
+            lock.lock();
+        }
+    }
+
+    unsafe fn spawn_worker(&'static self) {
+        unsafe {
+            let st = self.st();
+            if st.shutting_down {
+                return;
+            }
+            let h = std::thread::Builder::new()
+                .stack_size(crate::init::thread_stack_size())
+                .spawn(move || self.worker_main())
+                .expect("failed to create thread");
+            st.std_workers.push(h);
+        }
+    }
+
+    fn worker_main(&'static self) {
+        let _guard = crate::stack_overflow::StackGuard::new();
+        let mut lock = Lock::new(&self.mutex);
+        unsafe {
+            self.st().idle_std_workers += 1;
+            loop {
+                let st = self.st();
+                if st.queues_size == 0 {
+                    if st.shutting_down {
+                        break;
+                    }
+                    lock.wait(&self.queue_cv);
+                    continue;
+                }
+                // Throttle when the maximum was decreased by `task_get` (not during shutdown).
+                if !st.shutting_down
+                    && st.std_workers.len() as u32 - st.idle_std_workers >= st.max_std_workers
+                {
+                    lock.wait(&self.queue_cv);
+                    continue;
+                }
+                let t = self.dequeue();
+                self.st().idle_std_workers -= 1;
+                self.run_task(&mut lock, t);
+                self.st().idle_std_workers += 1;
+                crate::init::reset_heartbeat();
+            }
+            self.st().idle_std_workers -= 1;
+        }
+    }
+
+    unsafe fn spawn_dedicated_worker(&'static self, t: *mut lean_task_object) {
+        unsafe {
+            self.st().num_dedicated_workers += 1;
+            let tp = TaskPtr(t);
+            std::thread::Builder::new()
+                .stack_size(crate::init::thread_stack_size())
+                .spawn(move || {
+                    let tp = tp;
+                    let _guard = crate::stack_overflow::StackGuard::new();
+                    let mut lock = Lock::new(&self.mutex);
+                    self.run_task(&mut lock, tp.0);
+                    self.st().num_dedicated_workers -= 1;
+                    self.dedicated_finished_cv.notify_all();
+                })
+                .expect("failed to create thread");
+        }
+    }
+
+    unsafe fn run_task(&'static self, lock: &mut Lock, t: *mut lean_task_object) {
+        unsafe {
+            let imp = imp_of(t);
+            if (*imp).m_deleted != 0 {
+                free_task(t);
+                return;
+            }
+            crate::init::reset_heartbeat();
+            let prev = CURRENT_TASK.with(|c| c.replace(t));
+            let c = (*imp).m_closure;
+            (*imp).m_closure = null_mut();
+            lock.unlock();
+            let v = lean_apply_1(c, lean_box(0));
+            // If deactivation was delayed by `m_keep_alive`, deactivate after the final execution.
+            if !v.is_null() && (*imp).m_keep_alive != 0 {
+                lean_dec_ref(t as *mut lean_object);
+            }
+            lock.lock();
+            CURRENT_TASK.with(|cur| cur.set(prev));
+            if (*imp).m_deleted != 0 {
+                lock.unlock();
+                if !v.is_null() {
+                    lean_dec(v);
+                }
+                free_task(t);
+                lock.lock();
+            } else if !v.is_null() {
+                self.resolve_core(lock, t, v);
+            } else {
+                // `bind` task has not finished yet, re-add as dependency of nested task.
+                let c = (*imp).m_closure;
+                lock.unlock();
+                self.add_dep(lean_to_task(*lean_closure_arg_cptr(c)), t);
+                lock.lock();
+            }
+        }
+    }
+
+    unsafe fn resolve_core(
+        &'static self,
+        lock: &mut Lock,
+        t: *mut lean_task_object,
+        v: lean_obj_arg,
+    ) {
+        unsafe {
+            lean_mark_mt(v);
+            (*t).m_value.store(v, Ordering::Release);
+            let imp = (*t).m_imp.swap(null_mut(), Ordering::Relaxed);
+            self.handle_finished(lock, imp);
+            free_task_imp(imp);
+            self.task_finished_cv.notify_all();
+        }
+    }
+
+    unsafe fn handle_finished(&'static self, lock: &mut Lock, imp: *mut lean_task_imp) {
+        unsafe {
+            let mut it = (*imp).m_head_dep;
+            (*imp).m_head_dep = null_mut();
+            while !it.is_null() {
+                let it_imp = imp_of(it);
+                if (*imp).m_canceled.load(Ordering::Relaxed) != 0 {
+                    (*it_imp).m_canceled.store(1, Ordering::Relaxed);
+                }
+                let next = (*it_imp).m_next_dep;
+                (*it_imp).m_next_dep = null_mut();
+                if (*it_imp).m_deleted != 0 {
+                    free_task(it);
+                } else {
+                    self.enqueue_core(lock, it);
+                }
+                it = next;
+            }
+        }
+    }
+
+    unsafe fn wait_any_check(task_list: lean_obj_arg) -> *mut lean_object {
+        unsafe {
+            let mut it = task_list;
+            while !lean_is_scalar(it) {
+                let head = lean_ctor_get(it, 0);
+                if !(*lean_to_task(head))
+                    .m_value
+                    .load(Ordering::Acquire)
+                    .is_null()
+                {
+                    return head;
+                }
+                it = lean_ctor_get(it, 1);
+            }
+            null_mut()
+        }
+    }
+
+    unsafe fn enqueue(&'static self, t: *mut lean_task_object) {
+        let mut lock = Lock::new(&self.mutex);
+        unsafe { self.enqueue_core(&mut lock, t) };
+    }
+
+    unsafe fn resolve(&'static self, t: *mut lean_task_object, v: lean_obj_arg) {
+        unsafe {
+            if !(*t).m_value.load(Ordering::Acquire).is_null() {
+                lean_dec(v);
+                return;
+            }
+            let mut lock = Lock::new(&self.mutex);
+            if !(*t).m_value.load(Ordering::Acquire).is_null() {
+                lock.unlock();
+                lean_dec(v);
+                return;
+            }
+            self.resolve_core(&mut lock, t, v);
+        }
+    }
+
+    unsafe fn add_dep(&'static self, t1: *mut lean_task_object, t2: *mut lean_task_object) {
+        unsafe {
+            if !(*t1).m_value.load(Ordering::Acquire).is_null() {
+                self.enqueue(t2);
+                return;
+            }
+            let mut lock = Lock::new(&self.mutex);
+            if !(*t1).m_value.load(Ordering::Acquire).is_null() {
+                self.enqueue_core(&mut lock, t2);
+                return;
+            }
+            (*imp_of(t2)).m_next_dep = (*imp_of(t1)).m_head_dep;
+            (*imp_of(t1)).m_head_dep = t2;
+        }
+    }
+
+    unsafe fn wait_for(&'static self, t: *mut lean_task_object) {
+        unsafe {
+            if !(*t).m_value.load(Ordering::Acquire).is_null() {
+                return;
+            }
+            let mut lock = Lock::new(&self.mutex);
+            if !(*t).m_value.load(Ordering::Acquire).is_null() {
+                return;
+            }
+            // see `Task.get`
+            let cur = CURRENT_TASK.with(|c| c.get());
+            let cur_prio = if cur.is_null() {
+                None
+            } else {
+                Some((*imp_of(cur)).m_prio)
+            };
+            let in_pool = cur_prio.is_some_and(|p| p <= LEAN_MAX_PRIO);
+            if cur_prio == Some(LEAN_SYNC_PRIO) {
+                crate::object::lean_panic(
+                    c"`Task.get` called from a `(sync := true)` task".as_ptr(),
+                    false,
+                );
+            }
+            if in_pool {
+                let st = self.st();
+                st.max_std_workers += 1;
+                if st.idle_std_workers == 0 {
+                    self.spawn_worker();
+                } else {
+                    self.queue_cv.notify_one();
+                }
+            }
+            while (*t).m_value.load(Ordering::Acquire).is_null() {
+                lock.wait(&self.task_finished_cv);
+            }
+            if in_pool {
+                self.st().max_std_workers -= 1;
+            }
+        }
+    }
+
+    unsafe fn wait_any(&'static self, task_list: lean_obj_arg) -> *mut lean_object {
+        unsafe {
+            let t = Self::wait_any_check(task_list);
+            if !t.is_null() {
+                return t;
+            }
+            let mut lock = Lock::new(&self.mutex);
+            loop {
+                let t = Self::wait_any_check(task_list);
+                if !t.is_null() {
+                    return t;
+                }
+                lock.wait(&self.task_finished_cv);
+            }
+        }
+    }
+
+    unsafe fn deactivate_task(&'static self, t: *mut lean_task_object) {
+        unsafe {
+            let mut lock = Lock::new(&self.mutex);
+            let v = (*t).m_value.load(Ordering::Acquire);
+            if !v.is_null() {
+                lock.unlock();
+                lean_dec(v);
+                free_task(t);
+            } else {
+                self.deactivate_task_core(&mut lock, t);
+            }
+        }
+    }
+
+    unsafe fn cancel(&self, t: *mut lean_task_object) {
+        let _lock = Lock::new(&self.mutex);
+        unsafe {
+            let imp = imp_of(t);
+            if !imp.is_null() {
+                (*imp).m_canceled.store(1, Ordering::Relaxed);
+            }
+        }
+    }
+
+    fn shutting_down(&self) -> bool {
+        unsafe { self.st().shutting_down }
+    }
+
+    unsafe fn get_task_state(&self, t: *mut lean_task_object) -> u8 {
+        let _lock = Lock::new(&self.mutex);
+        unsafe {
+            let imp = imp_of(t);
+            if imp.is_null() {
+                LEAN_TASK_STATE_FINISHED
+            } else if !(*imp).m_closure.is_null() {
+                LEAN_TASK_STATE_WAITING
+            } else {
+                LEAN_TASK_STATE_RUNNING
+            }
+        }
+    }
+
+    fn shutdown(&self) {
+        {
+            let _lock = Lock::new(&self.mutex);
+            unsafe { self.st().shutting_down = true };
+        }
+        self.queue_cv.notify_all();
+        let workers = {
+            let _lock = Lock::new(&self.mutex);
+            unsafe { core::mem::take(&mut self.st().std_workers) }
+        };
+        for w in workers {
+            let _ = w.join();
+        }
+        let mut lock = Lock::new(&self.mutex);
+        while unsafe { self.st().num_dedicated_workers } != 0 {
+            lock.wait(&self.dedicated_finished_cv);
+        }
+    }
+}
 
 #[abi]
-pub extern "C-unwind" fn lean_init_task_manager() {}
+pub extern "C-unwind" fn lean_init_task_manager_using(num_workers: u32) {
+    if num_workers == 0 {
+        return;
+    }
+    let m = Box::new(TaskManager {
+        mutex: Mutex::new(()),
+        state: UnsafeCell::new(State {
+            std_workers: Vec::new(),
+            idle_std_workers: 0,
+            max_std_workers: num_workers,
+            num_dedicated_workers: 0,
+            queues: Default::default(),
+            queues_size: 0,
+            max_prio: 0,
+            shutting_down: false,
+        }),
+        queue_cv: Condvar::new(),
+        task_finished_cv: Condvar::new(),
+        dedicated_finished_cv: Condvar::new(),
+    });
+    unsafe { TASK_MANAGER = Box::into_raw(m) };
+}
+
+fn get_lean_num_threads() -> u32 {
+    if let Ok(n) = std::env::var("LEAN_NUM_THREADS") {
+        // `atoi`: leading digits, 0 if none
+        let digits: String = n
+            .trim_start()
+            .chars()
+            .take_while(|c| c.is_ascii_digit())
+            .collect();
+        return digits.parse().unwrap_or(0);
+    }
+    std::thread::available_parallelism()
+        .map(|n| n.get() as u32)
+        .unwrap_or(1)
+}
 
 #[abi]
-pub extern "C-unwind" fn lean_init_task_manager_using(_num_workers: u32) {}
+pub extern "C-unwind" fn lean_init_task_manager() {
+    lean_init_task_manager_using(get_lean_num_threads());
+}
 
 #[abi]
-pub extern "C-unwind" fn lean_finalize_task_manager() {}
+pub extern "C-unwind" fn lean_finalize_task_manager() {
+    unsafe {
+        let p = *(&raw const TASK_MANAGER);
+        if !p.is_null() {
+            (*p).shutdown();
+            // Workers have exited; the manager itself stays allocated (late frees of tasks may
+            // still reach `deactivate_task`, which then finds no manager).
+            TASK_MANAGER = null_mut();
+        }
+    }
+}
+
+pub(crate) unsafe fn deactivate_task(t: *mut lean_task_object) {
+    unsafe {
+        match tm() {
+            Some(m) => m.deactivate_task(t),
+            None => {
+                let v = (*t).m_value.load(Ordering::Acquire);
+                if !v.is_null() {
+                    lean_dec(v);
+                }
+                free_task(t);
+            }
+        }
+    }
+}
+
+#[inline(always)]
+unsafe fn set_task_header(o: *mut lean_object) {
+    unsafe {
+        lean_internal_set_rc(o, -1);
+        (*o).m_tag = LeanTask;
+        (*o).m_other = 0;
+        (*o).m_cs_sz = 0;
+    }
+}
+
+unsafe fn alloc_task(c: lean_obj_arg, prio: u32, keep_alive: bool) -> *mut lean_task_object {
+    unsafe {
+        lean_mark_mt(c);
+        let o = lean_alloc_small_object(core::mem::size_of::<lean_task_object>() as u32);
+        set_task_header(o);
+        let t = lean_to_task(o);
+        (&raw mut (*t).m_value).write(AtomicPtr::new(null_mut()));
+        (&raw mut (*t).m_imp).write(AtomicPtr::new(alloc_task_imp(c, prio, keep_alive)));
+        if keep_alive {
+            lean_inc_ref(o);
+        }
+        t
+    }
+}
 
 unsafe fn alloc_task_value(v: lean_obj_arg) -> *mut lean_task_object {
     unsafe {
@@ -25,33 +602,44 @@ unsafe fn alloc_task_value(v: lean_obj_arg) -> *mut lean_task_object {
         lean_set_st_header(o, LeanTask as u32, 0);
         let t = lean_to_task(o);
         (&raw mut (*t).m_value).write(AtomicPtr::new(v));
-        (&raw mut (*t).m_imp).write(AtomicPtr::new(core::ptr::null_mut()));
+        (&raw mut (*t).m_imp).write(AtomicPtr::new(null_mut()));
         t
     }
 }
 
-unsafe fn free_task(t: *mut lean_task_object) {
+unsafe fn mk_closure_2_1(f: *mut c_void, a: lean_obj_arg) -> lean_obj_res {
     unsafe {
-        let imp = (*t).m_imp.load(Ordering::Relaxed);
-        if !imp.is_null() {
-            lean_free_small_object(imp as *mut lean_object);
-        }
-        lean_free_small_object(t as *mut lean_object);
+        let c = lean_alloc_closure(f, 2, 1);
+        lean_closure_set(c, 0, a);
+        c
     }
 }
 
-pub(crate) unsafe fn deactivate_task(t: *mut lean_task_object) {
+unsafe fn mk_closure_3_2(f: *mut c_void, a1: lean_obj_arg, a2: lean_obj_arg) -> lean_obj_res {
     unsafe {
-        let v = (*t).m_value.load(Ordering::Acquire);
-        if !v.is_null() {
-            lean_dec(v);
-        }
-        free_task(t);
+        let c = lean_alloc_closure(f, 3, 2);
+        lean_closure_set(c, 0, a1);
+        lean_closure_set(c, 1, a2);
+        c
     }
 }
 
-pub(crate) unsafe fn deactivate_promise(_p: *mut lean_promise_object) {
-    lean_internal_panic(c"slean-rt: promises need the task manager (not implemented yet)".as_ptr());
+#[abi]
+pub unsafe extern "C-unwind" fn lean_task_spawn_core(
+    c: lean_obj_arg,
+    prio: u32,
+    keep_alive: bool,
+) -> lean_obj_res {
+    unsafe {
+        match tm() {
+            None => lean_task_pure(lean_apply_1(c, lean_box(0))),
+            Some(m) => {
+                let t = alloc_task(c, prio, keep_alive);
+                m.enqueue(t);
+                t as lean_obj_res
+            }
+        }
+    }
 }
 
 #[abi]
@@ -59,58 +647,248 @@ pub unsafe extern "C-unwind" fn lean_task_pure(a: lean_obj_arg) -> lean_obj_res 
     unsafe { alloc_task_value(a) as lean_obj_res }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_task_spawn_core(
-    c: lean_obj_arg,
-    _prio: u32,
-    _keep_alive: bool,
+unsafe extern "C-unwind" fn task_map_fn(
+    f: lean_obj_arg,
+    t: lean_obj_arg,
+    _w: lean_obj_arg,
 ) -> lean_obj_res {
-    unsafe { lean_task_pure(lean_apply_1(c, lean_box(0))) }
+    unsafe {
+        let v = (*lean_to_task(t)).m_value.load(Ordering::Acquire);
+        lean_inc(v);
+        lean_dec_ref(t);
+        lean_apply_1(f, v)
+    }
 }
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_task_map_core(
     f: lean_obj_arg,
     t: lean_obj_arg,
-    _prio: u32,
-    _sync: bool,
-    _keep_alive: bool,
+    prio: u32,
+    sync: bool,
+    keep_alive: bool,
 ) -> lean_obj_res {
-    unsafe { lean_task_pure(lean_apply_1(f, lean_task_get_own(t))) }
+    unsafe {
+        match tm() {
+            Some(m) if !(sync && !(*lean_to_task(t)).m_value.load(Ordering::Acquire).is_null()) => {
+                let c = mk_closure_3_2(task_map_fn as *mut c_void, f, t);
+                let nt = alloc_task(c, if sync { LEAN_SYNC_PRIO } else { prio }, keep_alive);
+                m.add_dep(lean_to_task(t), nt);
+                nt as lean_obj_res
+            }
+            _ => lean_task_pure(lean_apply_1(f, lean_task_get_own(t))),
+        }
+    }
+}
+
+#[abi]
+pub unsafe extern "C-unwind" fn lean_task_get(t: b_lean_obj_arg) -> b_lean_obj_res {
+    unsafe {
+        let v = (*lean_to_task(t)).m_value.load(Ordering::Acquire);
+        if !v.is_null() {
+            return v;
+        }
+        match tm() {
+            Some(m) => m.wait_for(lean_to_task(t)),
+            None => lean_internal_panic(
+                c"Task.get on an unfinished task without a task manager".as_ptr(),
+            ),
+        }
+        (*lean_to_task(t)).m_value.load(Ordering::Acquire)
+    }
+}
+
+unsafe extern "C-unwind" fn task_bind_fn2(t: lean_obj_arg, _w: lean_obj_arg) -> lean_obj_res {
+    unsafe {
+        let v = (*lean_to_task(t)).m_value.load(Ordering::Acquire);
+        lean_inc(v);
+        lean_dec_ref(t);
+        v
+    }
+}
+
+unsafe extern "C-unwind" fn task_bind_fn1(
+    x: lean_obj_arg,
+    f: lean_obj_arg,
+    _w: lean_obj_arg,
+) -> lean_obj_res {
+    unsafe {
+        let v = (*lean_to_task(x)).m_value.load(Ordering::Acquire);
+        lean_inc(v);
+        lean_dec_ref(x);
+        let new_task = lean_apply_1(f, v);
+        let v = (*lean_to_task(new_task)).m_value.load(Ordering::Acquire);
+        if !v.is_null() {
+            lean_inc(v);
+            lean_dec_ref(new_task);
+            v
+        } else {
+            let cur = CURRENT_TASK.with(|c| c.get());
+            let imp = imp_of(cur);
+            let c = mk_closure_2_1(task_bind_fn2 as *mut c_void, new_task);
+            lean_mark_mt(c);
+            (*imp).m_closure = c;
+            // notify the queue that the task did not finish yet
+            null_mut()
+        }
+    }
 }
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_task_bind_core(
     x: lean_obj_arg,
     f: lean_obj_arg,
-    _prio: u32,
-    _sync: bool,
-    _keep_alive: bool,
+    prio: u32,
+    sync: bool,
+    keep_alive: bool,
 ) -> lean_obj_res {
-    unsafe { lean_apply_1(f, lean_task_get_own(x)) }
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_task_get(t: b_lean_obj_arg) -> b_lean_obj_res {
-    unsafe { (*lean_to_task(t)).m_value.load(Ordering::Acquire) }
+    unsafe {
+        match tm() {
+            Some(m) if !(sync && !(*lean_to_task(x)).m_value.load(Ordering::Acquire).is_null()) => {
+                let c = mk_closure_3_2(task_bind_fn1 as *mut c_void, x, f);
+                let nt = alloc_task(c, if sync { LEAN_SYNC_PRIO } else { prio }, keep_alive);
+                m.add_dep(lean_to_task(x), nt);
+                nt as lean_obj_res
+            }
+            _ => lean_apply_1(f, lean_task_get_own(x)),
+        }
+    }
 }
 
 #[abi]
 pub extern "C-unwind" fn lean_io_check_canceled_core() -> bool {
-    false
+    let t = CURRENT_TASK.with(|c| c.get());
+    if t.is_null() {
+        return false;
+    }
+    unsafe {
+        (*imp_of(t)).m_canceled.load(Ordering::Relaxed) != 0
+            || tm().is_some_and(|m| m.shutting_down())
+    }
 }
 
 #[abi]
-pub extern "C-unwind" fn lean_io_cancel_core(_t: b_lean_obj_arg) {}
+pub unsafe extern "C-unwind" fn lean_io_cancel_core(t: b_lean_obj_arg) {
+    unsafe {
+        if !(*lean_to_task(t)).m_value.load(Ordering::Acquire).is_null() {
+            return;
+        }
+        if let Some(m) = tm() {
+            m.cancel(lean_to_task(t));
+        }
+    }
+}
 
 #[abi]
-pub extern "C-unwind" fn lean_io_get_task_state_core(_t: b_lean_obj_arg) -> u8 {
-    LEAN_TASK_STATE_FINISHED
+pub unsafe extern "C-unwind" fn lean_io_get_task_state_core(t: b_lean_obj_arg) -> u8 {
+    unsafe {
+        let o = lean_to_task(t);
+        if imp_of(o).is_null() {
+            return LEAN_TASK_STATE_FINISHED;
+        }
+        match tm() {
+            Some(m) => m.get_task_state(o),
+            None => LEAN_TASK_STATE_FINISHED,
+        }
+    }
 }
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_io_wait_any_core(task_list: b_lean_obj_arg) -> b_lean_obj_res {
-    unsafe { lean_ctor_get(task_list, 0) }
+    unsafe {
+        match tm() {
+            Some(m) => m.wait_any(task_list),
+            None => TaskManager::wait_any_check(task_list),
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Promises
+
+unsafe fn mk_option_some(v: lean_obj_arg) -> lean_obj_res {
+    unsafe {
+        let r = lean_alloc_ctor(1, 1, 0);
+        lean_ctor_set(r, 0, v);
+        r
+    }
+}
+
+#[abi]
+pub unsafe extern "C-unwind" fn lean_io_promise_new() -> lean_obj_res {
+    unsafe {
+        if tm().is_none() {
+            lean_internal_panic(
+                c"`IO.Promise.new` called before the task manager is running; this typically happens when called (directly or transitively, e.g. via `IO.CancelToken.new`) from an `initialize` block. Construct lazily on first use instead."
+                    .as_ptr(),
+            );
+        }
+        let o = lean_alloc_small_object(core::mem::size_of::<lean_task_object>() as u32);
+        set_task_header(o);
+        let t = lean_to_task(o);
+        (&raw mut (*t).m_value).write(AtomicPtr::new(null_mut()));
+        (&raw mut (*t).m_imp).write(AtomicPtr::new(alloc_task_imp(null_mut(), 0, false)));
+        let p = lean_alloc_small_object(core::mem::size_of::<lean_promise_object>() as u32);
+        lean_set_st_header(p, LeanPromise as u32, 0);
+        // the promise owns one task token
+        (*lean_to_promise(p)).m_result = t;
+        p
+    }
+}
+
+#[abi]
+pub unsafe extern "C-unwind" fn lean_io_promise_resolve(
+    value: lean_obj_arg,
+    promise: b_lean_obj_arg,
+) -> lean_obj_res {
+    unsafe {
+        let m = tm().unwrap_or_else(|| {
+            lean_internal_panic(c"promise resolved without a task manager".as_ptr())
+        });
+        m.resolve((*lean_to_promise(promise)).m_result, mk_option_some(value));
+    }
+    lean_box(0)
+}
+
+#[abi]
+pub unsafe extern "C-unwind" fn lean_io_promise_result_opt(
+    promise: b_lean_obj_arg,
+) -> lean_obj_res {
+    unsafe {
+        let t = (*lean_to_promise(promise)).m_result as lean_obj_res;
+        lean_inc_ref(t);
+        t
+    }
+}
+
+pub(crate) unsafe fn deactivate_promise(p: *mut lean_promise_object) {
+    unsafe {
+        if let Some(m) = tm() {
+            m.resolve((*p).m_result, lean_box(0));
+        }
+        lean_dec_ref((*p).m_result as lean_obj_res);
+        lean_free_small_object(p as *mut lean_object);
+    }
+}
+
+#[abi]
+pub unsafe extern "C-unwind" fn lean_option_get_or_block(o: lean_obj_arg) -> lean_obj_res {
+    unsafe {
+        if !lean_is_scalar(o) {
+            let v = lean_ctor_get(o, 0);
+            lean_inc(v);
+            lean_dec(o);
+            return v;
+        }
+        crate::object::lean_panic(
+            c"PANIC: Promise.result!: promise has been dropped without ever being resolved"
+                .as_ptr(),
+            true,
+        );
+        loop {
+            std::thread::sleep(std::time::Duration::from_secs(u64::MAX));
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -173,14 +951,14 @@ pub extern "C-unwind" fn lean_io_check_canceled() -> u8 {
 }
 
 #[abi]
-pub extern "C-unwind" fn lean_io_cancel(t: b_lean_obj_arg) -> lean_obj_res {
-    lean_io_cancel_core(t);
+pub unsafe extern "C-unwind" fn lean_io_cancel(t: b_lean_obj_arg) -> lean_obj_res {
+    unsafe { lean_io_cancel_core(t) };
     lean_box(0)
 }
 
 #[abi]
-pub extern "C-unwind" fn lean_io_get_task_state(t: b_lean_obj_arg) -> u8 {
-    lean_io_get_task_state_core(t)
+pub unsafe extern "C-unwind" fn lean_io_get_task_state(t: b_lean_obj_arg) -> u8 {
+    unsafe { lean_io_get_task_state_core(t) }
 }
 
 #[abi]
@@ -195,52 +973,5 @@ pub unsafe extern "C-unwind" fn lean_io_wait_any(task_list: b_lean_obj_arg) -> l
         let v = lean_task_get(t);
         lean_inc(v);
         v
-    }
-}
-
-#[abi]
-pub extern "C-unwind" fn lean_io_promise_new() -> lean_obj_res {
-    lean_internal_panic(
-        c"`IO.Promise.new` called before the task manager is running; this typically happens when called (directly or transitively, e.g. via `IO.CancelToken.new`) from an `initialize` block. Construct lazily on first use instead."
-            .as_ptr(),
-    )
-}
-
-#[abi]
-pub extern "C-unwind" fn lean_io_promise_resolve(
-    _value: lean_obj_arg,
-    _promise: b_lean_obj_arg,
-) -> lean_obj_res {
-    lean_internal_panic(c"slean-rt: promises need the task manager (not implemented yet)".as_ptr())
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_promise_result_opt(
-    promise: b_lean_obj_arg,
-) -> lean_obj_res {
-    unsafe {
-        let t = (*lean_to_promise(promise)).m_result as lean_obj_res;
-        lean_inc_ref(t);
-        t
-    }
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_option_get_or_block(o: lean_obj_arg) -> lean_obj_res {
-    unsafe {
-        if !lean_is_scalar(o) {
-            let v = lean_ctor_get(o, 0);
-            lean_inc(v);
-            lean_dec(o);
-            return v;
-        }
-        crate::object::lean_panic(
-            c"PANIC: Promise.result!: promise has been dropped without ever being resolved"
-                .as_ptr(),
-            true,
-        );
-        loop {
-            std::thread::sleep(std::time::Duration::from_secs(u64::MAX));
-        }
     }
 }

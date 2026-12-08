@@ -182,3 +182,23 @@ pub unsafe extern "C-unwind" fn lean_libuv_version(_: lean_obj_arg) -> lean_obj_
 pub unsafe extern "C-unwind" fn lean_openssl_version(_: lean_obj_arg) -> lean_obj_res {
     unsafe { lean_unsigned_to_nat(0x30600000) }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Interrupt heartbeats (`src/runtime/interrupt.cpp`): a per-thread step counter, separate from the
+// allocation heartbeats, that native code checks against `maxHeartbeat`; reset for each task.
+
+thread_local! {
+    static INTERRUPT_HEARTBEAT: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
+}
+
+pub fn reset_heartbeat() {
+    INTERRUPT_HEARTBEAT.with(|h| h.set(0));
+}
+
+pub fn inc_heartbeat() {
+    INTERRUPT_HEARTBEAT.with(|h| h.set(h.get() + 1));
+}
+
+pub fn get_max_heartbeat() -> usize {
+    MAX_HEARTBEAT.load(Ordering::Relaxed)
+}

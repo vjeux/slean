@@ -31,6 +31,7 @@ pub mod hash;
 pub mod init;
 pub mod io;
 pub mod lean;
+pub mod mutex;
 pub mod nat;
 pub mod object;
 pub mod stack_overflow;

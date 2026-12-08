@@ -28,13 +28,6 @@ stubs! {
     lean_io_process_child_try_wait, lean_io_process_child_wait,
     lean_io_process_spawn,
 
-    // mutexes and condition variables (R2)
-    lean_io_basemutex_new, lean_io_basemutex_lock, lean_io_basemutex_try_lock, lean_io_basemutex_unlock,
-    lean_io_baserecmutex_new, lean_io_baserecmutex_lock, lean_io_baserecmutex_try_lock,
-    lean_io_baserecmutex_unlock, lean_io_basesharedmutex_new, lean_io_basesharedmutex_read,
-    lean_io_basesharedmutex_try_read, lean_io_basesharedmutex_try_write, lean_io_basesharedmutex_unlock_read,
-    lean_io_basesharedmutex_unlock_write, lean_io_basesharedmutex_write, lean_io_condvar_new,
-    lean_io_condvar_notify_all, lean_io_condvar_notify_one, lean_io_condvar_wait,
     // CaDiCaL SAT solver bindings
     lean_cadical_signature, lean_cadical_solver_active, lean_cadical_solver_add, lean_cadical_solver_assume,
     lean_cadical_solver_clause, lean_cadical_solver_conclude, lean_cadical_solver_configurations,
