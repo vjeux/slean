@@ -89,6 +89,20 @@ declarations; `sleanHookKeyedEndValue` takes any plain-data key. A module's impo
 (`getModuleEntries`, `getModuleIREntries`) are the same on every elaboration of the module, so
 reading them is not recorded (`sleanHookStructuralEndOn`).
 
+## 0040-slean-import-image.patch
+
+For the runtime track (R3, heap images): `Lean.Elab.processHeaderCore` (`Lean/Elab/Import.lean`)
+imports through `importModulesWithImage`. For a persistent environment (`leakEnv`) with
+initializers enabled, after `importModulesCore` it asks `Lean.importImageLoad`
+(`@[extern "slean_import_image_load"]`, `Lean/Environment.lean`) for the environment an earlier
+identical import built, keyed by the imports, options, trust level, import level, the module
+closure and its regions (`ImportState.imageKey`). On a hit `finalizeImport` is skipped and the
+imported modules' initializers run as with `--incr-load` (`runInitAttrsForModules`); on a miss
+`finalizeImport` runs and its result is offered to `Lean.importImageSave`. The C defaults in
+`runtime/object.cpp` answer `none` and `false`, so the patched Lean imports as before; slean
+links slean-image's definitions (see `crates/slean-image` for the cache, its key and its
+variables, e.g. `SLEAN_IMAGES=0`).
+
 ## Stacking
 
 Each patch is made on top of the ones before it, and `lean-build` keeps the working tree at

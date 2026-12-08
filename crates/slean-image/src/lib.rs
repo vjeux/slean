@@ -13,7 +13,8 @@
 //! region file's identity (path, size, mtime, device, inode) and base address, and the identity
 //! of the running binary and its loaded libraries. Images live in `$SLEAN_IMAGE_DIR`, else
 //! `$XDG_CACHE_HOME/slean/images`, else `~/.cache/slean/images`; `SLEAN_IMAGES=0` disables them,
-//! and `SLEAN_IMAGE_STATS` prints what each saved image holds and costs.
+//! `SLEAN_IMAGE_STATS` prints what each saved image holds and costs, and `SLEAN_IMAGE_LOG=<file>`
+//! appends one line per lookup and save (hit, miss, reject, marker, save, save-failed).
 //! An image is written the second time its key misses (the first miss leaves a marker), so
 //! one-off imports cost nothing (`SLEAN_IMAGES=always` writes it on the first miss); the directory is kept under `$SLEAN_IMAGE_MAX_BYTES` (default
 //! 20 GiB) by evicting the least recently used images.
@@ -401,6 +402,17 @@ pub fn import_image_path(fingerprint: &str) -> Option<PathBuf> {
     Some(image_dir()?.join(format!("{fingerprint}.img")))
 }
 
+/// Appends `<event> <fingerprint> <pid>` to `$SLEAN_IMAGE_LOG`, if set (one `write` in append mode,
+/// so concurrent processes do not interleave lines).
+fn log_event(event: &str, fp: &str) {
+    let Some(log) = std::env::var_os("SLEAN_IMAGE_LOG") else {
+        return;
+    };
+    if let Ok(mut f) = std::fs::File::options().append(true).create(true).open(log) {
+        let _ = f.write_all(format!("{event} {fp} {}\n", std::process::id()).as_bytes());
+    }
+}
+
 /// Marks `path` as just used (its modification time orders eviction).
 fn touch(path: &Path) {
     if let Ok(f) = std::fs::File::options().append(true).open(path) {
@@ -463,7 +475,15 @@ pub unsafe extern "C" fn slean_import_image_load(
             let fp = import_fingerprint(imports, opts, trust_level, flags, module_names, regions)
                 .ok()?;
             let path = dir.join(format!("{fp}.img"));
-            let env = load_image(&path, &fp, dep_regions(regions))?;
+            if !path.exists() {
+                log_event("miss", &fp);
+                return None;
+            }
+            let Some(env) = load_image(&path, &fp, dep_regions(regions)) else {
+                log_event("reject", &fp);
+                return None;
+            };
+            log_event("hit", &fp);
             touch(&path);
             Some(env)
         })();
@@ -508,6 +528,7 @@ pub unsafe extern "C" fn slean_import_image_save(
             if !always && !seen.exists() {
                 std::fs::create_dir_all(seen.parent()?).ok()?;
                 std::fs::write(&seen, b"").ok()?;
+                log_event("marker", &fp);
                 return None;
             }
             if std::env::var_os("SLEAN_IMAGE_STATS").is_some() {
@@ -516,7 +537,14 @@ pub unsafe extern "C" fn slean_import_image_save(
                 eprintln!("slean-image census ({:?}): {c:?}", t.elapsed());
             }
             let t = std::time::Instant::now();
-            save_image(&path, &fp, env, dep_regions(regions)).ok()?;
+            if let Err(e) = save_image(&path, &fp, env, dep_regions(regions)) {
+                log_event("save-failed", &fp);
+                if std::env::var_os("SLEAN_IMAGE_STATS").is_some() {
+                    eprintln!("slean-image: not saved: {e}");
+                }
+                return None;
+            }
+            log_event("save", &fp);
             if std::env::var_os("SLEAN_IMAGE_STATS").is_some() {
                 let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
                 eprintln!("slean-image: saved {size} bytes in {:?}", t.elapsed());
