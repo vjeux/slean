@@ -619,7 +619,7 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Message", "olean/db"),
     ("Lean.Exception", "olean/db"),
     ("Lean.Log", "olean/db"),
-    ("Lean.Elab.Deriving", "oracle"),
+    ("Lean.Elab.Deriving", "tactics"),
     ("Lean.Data", "olean/db"),
     ("Lean.Util", "olean/db"),
     ("Lean.PrettyPrinter", "olean/db"),
@@ -635,8 +635,14 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.Elab.Tactic.Grind", "kernel"),
     ("LeanChecker", "kernel"),
     ("Lean.Meta.Sym", "kernel perf"),
-    ("Lean.Meta.Tactic.BVDecide", "kernel perf"),
-    ("Lean.Elab.Tactic.BVDecide", "kernel perf"),
+    // bv_decide: the SAT side is kernel perf's, the frontend (normalization, reflection, the
+    // tactic itself) is tactics' (coordinator, Dec 8).
+    ("Lean.Meta.Tactic.BVDecide.LRAT", "kernel perf"),
+    ("Lean.Meta.Tactic.BVDecide.External", "kernel perf"),
+    ("Lean.Meta.Tactic.BVDecide.Counterexample", "kernel perf"),
+    ("Lean.Meta.Tactic.BVDecide.Prover", "kernel perf"),
+    ("Lean.Meta.Tactic.BVDecide", "tactics"),
+    ("Lean.Elab.Tactic.BVDecide", "tactics"),
     ("Lean.Cadical", "kernel perf"),
     ("LeanExport", "kernel perf"),
     ("Lean.Meta.Tactic.Simp", "elaborator core"),
@@ -735,6 +741,18 @@ fn downstream_api(
         let _ = writeln!(md, "| {o} | {n} | {v} | {i} |");
     }
     let _ = writeln!(md);
+    let (by_area, most) =
+        crate::downstream_summary::tables(&crate::downstream_summary::reference_sysroot()?)?;
+    let _ = writeln!(
+        md,
+        "By area (`cargo xtask downstream-summary`; areas by defining module; data = inductive types, constructors, recursors and structure projections, from the toolchain's .olean files; *value refs only* = mentioned in downstream types and values but never called from downstream compiled code):\n"
+    );
+    let _ = writeln!(md, "{by_area}");
+    let _ = writeln!(
+        md,
+        "The 30 most referenced (*downstream declarations*: per library the larger of its value and IR counts, a lower bound of their union, summed over the libraries):\n"
+    );
+    let _ = writeln!(md, "{most}");
     let _ = writeln!(md, "| Area | Declarations used | Value refs | IR refs |");
     let _ = writeln!(md, "|---|--:|--:|--:|");
     let mut areas: Vec<_> = per_area.into_iter().collect();

@@ -24,7 +24,7 @@ Lines: all lines; code: lines with code (no blank, comment or doc-comment lines)
 
 | Part | Modules | Lines | Code |
 |---|--:|--:|--:|
-| Lean's implementation (`src/Lean`) | 1258 | 290397 | 189004 |
+| Lean's implementation (`src/Lean`) | 1258 | 290412 | 189010 |
 | Lake (`src/lake`) | 166 | 31995 | 19823 |
 | LeanExport | 3 | 1026 | 835 |
 | Init (stays Lean) | 668 | 216532 | 140909 |
@@ -38,7 +38,7 @@ For comparison, Lean's C++ (`.cpp` and `.h`):
 | `src/initialize` | 2 | 177 |
 | `src/kernel` | 34 | 7556 |
 | `src/library` | 38 | 5912 |
-| `src/runtime` | 83 | 18087 |
+| `src/runtime` | 83 | 18097 |
 | `src/shell` | 2 | 85 |
 | `src/util` | 32 | 3006 |
 
@@ -66,7 +66,7 @@ Totals per subtree of `src/Lean` (each directory with its root module, e.g. `Lea
 | `Lean/DocString` | 11 | 7239 | 4059 |
 | `Lean/Linter` | 34 | 4030 | 2444 |
 | `Lean/Server` | 45 | 13258 | 9980 |
-| `Lean/Language` | 5 | 1773 | 933 |
+| `Lean/Language` | 5 | 1788 | 939 |
 | `Lean/Widget` | 10 | 1517 | 962 |
 | `Lean/Data` | 67 | 13160 | 7388 |
 | `Lean/Util` | 45 | 4107 | 2627 |
@@ -81,16 +81,15 @@ Who ports what ([PLAN.md](PLAN.md), "The Rust port"), by module prefix (`OWNERS`
 
 | Owner | Modules | Code |
 |---|--:|--:|
-| frontend | 203 | 38086 |
+| frontend | 203 | 38092 |
 | build | 221 | 30765 |
+| tactics | 229 | 29030 |
 | elaborator core | 151 | 24668 |
 | kernel | 191 | 23942 |
-| tactics | 185 | 22479 |
 | IR | 121 | 18698 |
 | olean/db | 137 | 17511 |
-| kernel perf | 128 | 16224 |
 | runtime | 71 | 14541 |
-| oracle | 16 | 1913 |
+| kernel perf | 100 | 11586 |
 | stays Lean | 1167 | 280660 |
 
 ## Areas, in import order
@@ -137,11 +136,11 @@ Areas are directories, split while larger than 12000 code lines (`dir/*.lean`: t
 | `Lean/Elab/Command` | 3 | 1321 | 850 | 138 | 119–139 | frontend |
 | `lake/Lake/CLI` | 15 | 6524 | 4172 | 138 | 75–182 | build |
 | `Lean/Elab/*.lean` | 71 | 24390 | 16113 | 139 | 81–178 | frontend |
-| `Lean/Language` | 5 | 1773 | 933 | 139 | 95–141 | frontend |
+| `Lean/Language` | 5 | 1788 | 939 | 139 | 95–141 | frontend |
 | `Lean/Linter` | 34 | 4030 | 2444 | 139 | 84–148 | runtime |
 | `Lean/PostprocessTraces` | 5 | 704 | 316 | 140 | 139–141 | frontend |
 | `Lean/Elab/ConfigEval` | 12 | 2082 | 1258 | 141 | 3–143 | frontend |
-| `Lean/Elab/Deriving` | 16 | 2477 | 1913 | 141 | 140–142 | oracle |
+| `Lean/Elab/Deriving` | 16 | 2477 | 1913 | 141 | 140–142 | tactics |
 | `Lean/Server` | 45 | 13258 | 9980 | 141 | 1–151 | build |
 | `lake/Lake/DSL` | 14 | 1469 | 835 | 141 | 84–142 | build |
 | `Lean/LibrarySuggestions` | 6 | 1001 | 560 | 142 | 140–144 | tactics |
@@ -151,13 +150,13 @@ Areas are directories, split while larger than 12000 code lines (`dir/*.lean`: t
 | `lake/Lake/Load` | 11 | 2673 | 1824 | 143 | 91–148 | build |
 | `(drivers)` | 4 | 425 | 291 | 144 | 74–182 | IR 170, kernel 114, build 7 |
 | `Lean/Elab/BuiltinDo` | 12 | 1501 | 1106 | 145 | 144–147 | frontend |
-| `Lean/Elab/Tactic/*.lean` | 54 | 10433 | 7040 | 146 | 120–177 | tactics 6880, kernel perf 160 |
+| `Lean/Elab/Tactic/*.lean` | 54 | 10433 | 7040 | 146 | 120–177 | tactics |
 | `Lean/Elab/Tactic/Conv` | 11 | 1009 | 760 | 148 | 147–173 | tactics |
 | `Lean/Meta/Tactic/AC` | 2 | 254 | 203 | 148 | 147–148 | tactics |
 | `Lean/Meta/Tactic/Grind/*.lean` | 68 | 15842 | 10301 | 153 | 18–168 | kernel |
 | `Lean/Meta/Tactic/Grind/BVDecide` | 2 | 51 | 21 | 154 | 153–154 | kernel |
 | `Lean/Meta/Tactic/Grind/Order` | 8 | 1416 | 969 | 155 | 153–159 | kernel |
-| `Lean/Meta/Tactic/BVDecide` | 40 | 8106 | 5749 | 157 | 92–174 | kernel perf |
+| `Lean/Meta/Tactic/BVDecide` | 40 | 8106 | 5749 | 157 | 92–174 | tactics 4478, kernel perf 1271 |
 | `Lean/Meta/Tactic/Grind/AC` | 14 | 1795 | 1383 | 157 | 64–160 | kernel |
 | `Lean/Meta/Tactic/Grind/Arith` | 69 | 11434 | 8212 | 157 | 6–166 | kernel |
 | `Lean/Elab/Tactic/VCGen` | 17 | 3566 | 2013 | 168 | 109–175 | tactics |
@@ -194,10 +193,11 @@ From [`porting/downstream-api.json`](porting/downstream-api.json) (`cargo xtask 
 | frontend | 1451 | 64353 | 25863 |
 | olean/db | 1330 | 43623 | 40601 |
 | elaborator core | 733 | 25367 | 9760 |
-| tactics | 323 | 3305 | 1790 |
+| tactics | 344 | 3452 | 1844 |
 | runtime | 292 | 1328 | 1331 |
 | build | 174 | 1198 | 353 |
 | IR | 41 | 63 | 77 |
+| kernel | 5 | 18 | 3 |
 
 By area (`cargo xtask downstream-summary`; areas by defining module; data = inductive types, constructors, recursors and structure projections, from the toolchain's .olean files; *value refs only* = mentioned in downstream types and values but never called from downstream compiled code):
 
@@ -258,8 +258,6 @@ The 30 most referenced (*downstream declarations*: per library the larger of its
 | 28 | `Lean.addMessageContextFull` | 1135 | 1135 | 5 |
 | 29 | `Lean.MessageData.ofFormat` | 1132 | 1132 | 228 |
 | 30 | `Lean.MonadError.mk` | 1119 | 0 | 1119 |
-| oracle | 21 | 147 | 54 |
-| kernel | 5 | 18 | 3 |
 
 | Area | Declarations used | Value refs | IR refs |
 |---|--:|--:|--:|

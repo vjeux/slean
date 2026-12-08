@@ -2,16 +2,20 @@
 //! downstream libraries use) counted by area, data vs function, and how they are referenced
 //! (only in values vs from compiled code), plus the most referenced declarations.
 
+use crate::util;
 use serde_json::Value;
 use slean_olean::closure::SearchPath;
 use slean_olean::decode::ConstantInfo;
 use slean_term::{ExprId, ExprView, Frozen, Terms};
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
 
 pub const USAGE: &str = "  downstream-summary
       porting/downstream-api.json's declarations by area, data (types, constructors, recursors,
       projections) vs functions, and value-only vs compiled references; the 30 most referenced.
-      Kinds come from the toolchain's .olean files ($LEAN_SYSROOT/lib/lean).
+      Kinds come from Lean v4.36.0's .olean files ($LEAN_SYSROOT, else elan's toolchain).
+      `cargo xtask porting` puts both tables in PORTING.md's downstream section.
 ";
 
 fn area(m: &str) -> &'static str {
@@ -143,14 +147,38 @@ fn sum(v: &Value) -> u64 {
         .map_or(0, |o| o.values().filter_map(Value::as_u64).sum())
 }
 
+/// Lean v4.36.0's toolchain, whose .olean files give the declarations' kinds: `$LEAN_SYSROOT`, else
+/// elan's copy.
+pub fn reference_sysroot() -> Result<PathBuf, String> {
+    if let Some(p) = std::env::var_os("LEAN_SYSROOT") {
+        return Ok(PathBuf::from(p));
+    }
+    let home = std::env::var_os("HOME").ok_or("set LEAN_SYSROOT")?;
+    let p = PathBuf::from(home).join(".elan/toolchains/leanprover--lean4---v4.36.0");
+    if p.join("lib").join("lean").is_dir() {
+        Ok(p)
+    } else {
+        Err(format!(
+            "Lean v4.36.0 not found at {} (set LEAN_SYSROOT)",
+            p.display()
+        ))
+    }
+}
+
 pub fn run(_args: impl Iterator<Item = String>) -> Result<(), String> {
-    let text = std::fs::read_to_string("porting/downstream-api.json").map_err(|e| e.to_string())?;
+    let (areas, top) = tables(&reference_sysroot()?)?;
+    print!("{areas}\n{top}");
+    Ok(())
+}
+
+/// The two tables, as markdown: porting/downstream-api.json's declarations by area, and the 30
+/// most referenced (PORTING.md's downstream section includes both).
+pub fn tables(sysroot: &Path) -> Result<(String, String), String> {
+    let path = util::repo_root().join("porting/downstream-api.json");
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
     let json: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
     let decls = json["declarations"].as_array().ok_or("no declarations")?;
-    let root = std::env::var("LEAN_SYSROOT").map_err(|_| "set LEAN_SYSROOT")?;
-    let search = SearchPath::new(vec![
-        std::path::PathBuf::from(root).join("lib").join("lean"),
-    ]);
+    let search = SearchPath::new(vec![sysroot.join("lib").join("lean")]);
     let mods = [vec!["Lean".to_string()], vec!["Lake".to_string()]];
     let env = slean_olean::export::load(&search, &mods).map_err(|e| e.to_string())?;
     let t = &env.store;
@@ -204,14 +232,17 @@ pub fn run(_args: impl Iterator<Item = String>) -> Result<(), String> {
             .sum();
         top.push((modules, ir, val, name.to_string()));
     }
-    println!(
+    let mut areas = String::new();
+    let _ = writeln!(
+        areas,
         "| area | decls | data | functions | theorems | not found | value refs only | IR refs |"
     );
-    println!("|---|--:|--:|--:|--:|--:|--:|--:|");
+    let _ = writeln!(areas, "|---|--:|--:|--:|--:|--:|--:|--:|");
     let mut tot = [0u64; 6];
     for (a, r) in &rows {
         let n = r[0] + r[1] + r[2] + r[3];
-        println!(
+        let _ = writeln!(
+            areas,
             "| {a} | {n} | {} | {} | {} | {} | {} | {} |",
             r[0], r[1], r[2], r[3], r[4], r[5]
         );
@@ -220,15 +251,20 @@ pub fn run(_args: impl Iterator<Item = String>) -> Result<(), String> {
         }
     }
     let n = tot[0] + tot[1] + tot[2] + tot[3];
-    println!(
+    let _ = writeln!(
+        areas,
         "| total | {n} | {} | {} | {} | {} | {} | {} |",
         tot[0], tot[1], tot[2], tot[3], tot[4], tot[5]
     );
     top.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.3.cmp(&b.3)));
-    println!("\n| # | declaration | downstream declarations | IR refs | value refs |");
-    println!("|--:|---|--:|--:|--:|");
+    let mut most = String::new();
+    let _ = writeln!(
+        most,
+        "| # | declaration | downstream declarations | IR refs | value refs |"
+    );
+    let _ = writeln!(most, "|--:|---|--:|--:|--:|");
     for (i, (m, ir, val, name)) in top.iter().take(30).enumerate() {
-        println!("| {} | `{name}` | {m} | {ir} | {val} |", i + 1);
+        let _ = writeln!(most, "| {} | `{name}` | {m} | {ir} | {val} |", i + 1);
     }
-    Ok(())
+    Ok((areas, most))
 }
