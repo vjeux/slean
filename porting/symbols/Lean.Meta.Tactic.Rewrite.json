@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Tactic.Rewrite", "symbols": [
+{"boxed":null,"by_library":{"Lean":5,"Mathlib":2},"decl":"Lean.Meta.Tactic.Rewrite","form":"init","modules":7,"references":7,"symbol":"initialize_Lean_Meta_Tactic_Rewrite"},
+{"boxed":"l_Lean_MVarId_rewrite___boxed","by_library":{"Lean":7,"Mathlib":3},"decl":"Lean.MVarId.rewrite","form":"call","modules":8,"references":10,"symbol":"l_Lean_MVarId_rewrite"}
+]}

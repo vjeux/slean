@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs.String", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs.String","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Meta_Tactic_Cbv_BuiltinCbvSimprocs_String"}
+]}

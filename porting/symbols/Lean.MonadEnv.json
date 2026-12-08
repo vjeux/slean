@@ -1,0 +1,15 @@
+{"module": "Lean.MonadEnv", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.MonadEnv","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_MonadEnv"},
+{"boxed":null,"by_library":{"Aesop":1,"Batteries":1,"Lean":3},"decl":"Lean.evalConstCheck._redArg","form":"call","modules":5,"references":5,"symbol":"l_Lean_evalConstCheck___redArg"},
+{"boxed":"l_Lean_evalConst___redArg___boxed","by_library":{"Lean":1,"Mathlib":2},"decl":"Lean.evalConst._redArg","form":"call","modules":3,"references":3,"symbol":"l_Lean_evalConst___redArg"},
+{"boxed":null,"by_library":{"Batteries":1,"Lean":3},"decl":"Lean.getConstInfo._redArg","form":"call","modules":3,"references":4,"symbol":"l_Lean_getConstInfo___redArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.getConstVal._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_getConstVal___redArg"},
+{"boxed":"l_Lean_isInductiveCore___boxed","by_library":{"Lean":14,"Mathlib":2,"Plausible":2},"decl":"Lean.isInductiveCore","form":"call","modules":18,"references":18,"symbol":"l_Lean_isInductiveCore"},
+{"boxed":null,"by_library":{"Aesop":2,"Lean":31,"Mathlib":8,"Plausible":2},"decl":"Lean.isInductiveCore?","form":"call","modules":38,"references":43,"symbol":"l_Lean_isInductiveCore_x3f"},
+{"boxed":"l_Lean_isRecCore___boxed","by_library":{"Batteries":2,"ImportGraph":1,"Lean":8,"Mathlib":9},"decl":"Lean.isRecCore","form":"call","modules":20,"references":20,"symbol":"l_Lean_isRecCore"},
+{"boxed":null,"by_library":{"Lean":1,"Mathlib":1},"decl":"Lean.isRec._redArg","form":"call","modules":2,"references":2,"symbol":"l_Lean_isRec___redArg"},
+{"boxed":null,"by_library":{"Lean":2,"Mathlib":1},"decl":"Lean.mkConstWithLevelParams._redArg","form":"call","modules":3,"references":3,"symbol":"l_Lean_mkConstWithLevelParams___redArg"},
+{"boxed":null,"by_library":{"Aesop":2,"Batteries":2,"Lean":7},"decl":"Lean.setEnv._redArg","form":"call","modules":6,"references":11,"symbol":"l_Lean_setEnv___redArg"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.withEnv._redArg","form":"call","modules":2,"references":3,"symbol":"l_Lean_withEnv___redArg"},
+{"boxed":null,"by_library":{"Aesop":2,"Batteries":1,"Lean":17,"Mathlib":2},"decl":"Lean.hasCompileError","form":"extern","modules":21,"references":22,"symbol":"lean_has_compile_error"}
+]}

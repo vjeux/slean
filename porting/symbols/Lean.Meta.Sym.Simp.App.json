@@ -1,0 +1,12 @@
+{"module": "Lean.Meta.Sym.Simp.App", "symbols": [
+{"boxed":null,"by_library":{"Lean":9},"decl":"Lean.Meta.Sym.Simp.App","form":"init","modules":9,"references":9,"symbol":"initialize_Lean_Meta_Sym_Simp_App"},
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Sym.Simp.mkCongrArg._boxed","form":"closure","modules":1,"references":4,"symbol":"l_Lean_Meta_Sym_Simp_mkCongrArg___boxed"},
+{"boxed":"l_Lean_Meta_Sym_Simp_mkCongrArg___redArg___boxed","by_library":{"Lean":7},"decl":"Lean.Meta.Sym.Simp.mkCongrArg._redArg","form":"call","modules":3,"references":7,"symbol":"l_Lean_Meta_Sym_Simp_mkCongrArg___redArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Simp.mkCongr._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Simp_mkCongr___boxed"},
+{"boxed":"l_Lean_Meta_Sym_Simp_mkCongr___redArg___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.Sym.Simp.mkCongr._redArg","form":"call","modules":3,"references":3,"symbol":"l_Lean_Meta_Sym_Simp_mkCongr___redArg"},
+{"boxed":"l_Lean_Meta_Sym_Simp_propagateOverApplied___boxed","by_library":{"Lean":6},"decl":"Lean.Meta.Sym.Simp.propagateOverApplied","form":"call","modules":2,"references":6,"symbol":"l_Lean_Meta_Sym_Simp_propagateOverApplied"},
+{"boxed":"l_Lean_Meta_Sym_Simp_simpAppArgRange___boxed","by_library":{"Lean":5},"decl":"Lean.Meta.Sym.Simp.simpAppArgRange","form":"call","modules":4,"references":5,"symbol":"l_Lean_Meta_Sym_Simp_simpAppArgRange"},
+{"boxed":"l_Lean_Meta_Sym_Simp_simpAppArgs___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Simp.simpAppArgs","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Simp_simpAppArgs"},
+{"boxed":"l_Lean_Meta_Sym_Simp_simpInterlaced___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Simp.simpInterlaced","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Simp_simpInterlaced"},
+{"boxed":"l_Lean_Meta_Sym_Simp_simpOverApplied___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Sym.Simp.simpOverApplied","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Sym_Simp_simpOverApplied"}
+]}

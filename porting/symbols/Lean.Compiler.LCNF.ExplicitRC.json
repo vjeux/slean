@@ -1,0 +1,4 @@
+{"module": "Lean.Compiler.LCNF.ExplicitRC", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.ExplicitRC","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Compiler_LCNF_ExplicitRC"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.explicitRc","form":"global","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_explicitRc"}
+]}

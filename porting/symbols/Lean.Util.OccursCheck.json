@@ -1,0 +1,3 @@
+{"module": "Lean.Util.OccursCheck", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Util.OccursCheck","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Util_OccursCheck"}
+]}

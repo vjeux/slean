@@ -1,0 +1,9 @@
+{"module": "Lean.Meta.Sym.Arith.DenoteExpr", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Sym.Arith.DenoteExpr","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_Sym_Arith_DenoteExpr"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Meta.Sym.Arith.denoteMon._redArg","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_Sym_Arith_denoteMon___redArg"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Sym.Arith.denoteNum._redArg","form":"call","modules":2,"references":3,"symbol":"l_Lean_Meta_Sym_Arith_denoteNum___redArg"},
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Sym.Arith.denotePoly._redArg","form":"call","modules":1,"references":4,"symbol":"l_Lean_Meta_Sym_Arith_denotePoly___redArg"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Meta.Sym.Arith.denotePower._redArg","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_Sym_Arith_denotePower___redArg"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Meta.Sym.Arith.denoteRingExpr'._redArg","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_Sym_Arith_denoteRingExpr_x27___redArg"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"_private.Lean.Meta.Sym.Arith.DenoteExpr.0.Lean.Meta.Sym.Arith.denoteRingExprCore.go._redArg","form":"call","modules":1,"references":2,"symbol":"l___private_Lean_Meta_Sym_Arith_DenoteExpr_0__Lean_Meta_Sym_Arith_denoteRingExprCore_go___redArg"}
+]}

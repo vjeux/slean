@@ -1,0 +1,5 @@
+{"module": "Lean.LabelAttribute", "symbols": [
+{"boxed":null,"by_library":{"Lean":2,"Mathlib":2},"decl":"Lean.LabelAttribute","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_LabelAttribute"},
+{"boxed":"l_Lean_labelled___boxed","by_library":{"Lean":1},"decl":"Lean.labelled","form":"call","modules":1,"references":1,"symbol":"l_Lean_labelled"},
+{"boxed":"l_Lean_registerLabelAttr___boxed","by_library":{"Mathlib":2},"decl":"Lean.registerLabelAttr","form":"call","modules":2,"references":2,"symbol":"l_Lean_registerLabelAttr"}
+]}

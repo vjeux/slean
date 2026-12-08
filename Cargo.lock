@@ -568,6 +568,7 @@ version = "0.0.0"
 dependencies = [
  "rayon",
  "rustc-hash",
+ "serde_json",
  "slean-db",
  "slean-ir",
  "slean-olean",

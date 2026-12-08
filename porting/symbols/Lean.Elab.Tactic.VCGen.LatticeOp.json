@@ -1,0 +1,5 @@
+{"module": "Lean.Elab.Tactic.VCGen.LatticeOp", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.Tactic.VCGen.LatticeOp","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Elab_Tactic_VCGen_LatticeOp"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.Tactic.VCGen.latticeOps","form":"global","modules":1,"references":1,"symbol":"l_Lean_Elab_Tactic_VCGen_latticeOps"},
+{"boxed":"l_Lean_Elab_Tactic_VCGen_mkLatticeOpRule___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Tactic.VCGen.mkLatticeOpRule","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Tactic_VCGen_mkLatticeOpRule"}
+]}

@@ -1,0 +1,4 @@
+{"module": "Lean.Elab.PreDefinition.WF.Rel", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.PreDefinition.WF.Rel","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Elab_PreDefinition_WF_Rel"},
+{"boxed":"l_Lean_Elab_WF_elabWFRel___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.WF.elabWFRel._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_WF_elabWFRel___redArg"}
+]}

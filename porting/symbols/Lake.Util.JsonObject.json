@@ -1,0 +1,6 @@
+{"module": "Lake.Util.JsonObject", "symbols": [
+{"boxed":null,"by_library":{"Lake":7},"decl":"Lake.Util.JsonObject","form":"init","modules":7,"references":7,"symbol":"initialize_Lake_Util_JsonObject"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.JsonObject.fromJson?","form":"closure","modules":1,"references":1,"symbol":"l_Lake_JsonObject_fromJson_x3f"},
+{"boxed":"l_Lake_JsonObject_getJson_x3f___boxed","by_library":{"Lake":69},"decl":"Lake.JsonObject.getJson?","form":"call","modules":6,"references":69,"symbol":"l_Lake_JsonObject_getJson_x3f"},
+{"boxed":null,"by_library":{"Lake":18},"decl":"Lake.JsonObject.insertJson","form":"call","modules":3,"references":18,"symbol":"l_Lake_JsonObject_insertJson"}
+]}

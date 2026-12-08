@@ -1,0 +1,4 @@
+{"module": "Lean.Elab.Tactic.Meta", "symbols": [
+{"boxed":null,"by_library":{"Lean":6,"LeanSearchClient":2,"Mathlib":1},"decl":"Lean.Elab.Tactic.Meta","form":"init","modules":9,"references":9,"symbol":"initialize_Lean_Elab_Tactic_Meta"},
+{"boxed":"l_Lean_Elab_runTactic___boxed","by_library":{"Lean":6,"LeanSearchClient":1,"Mathlib":3},"decl":"Lean.Elab.runTactic","form":"call","modules":8,"references":10,"symbol":"l_Lean_Elab_runTactic"}
+]}

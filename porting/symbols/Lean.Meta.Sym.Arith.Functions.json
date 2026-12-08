@@ -1,0 +1,20 @@
+{"module": "Lean.Meta.Sym.Arith.Functions", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Sym.Arith.Functions","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_Sym_Arith_Functions"},
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Meta.Sym.Arith.getAddFn._redArg","form":"call","modules":4,"references":6,"symbol":"l_Lean_Meta_Sym_Arith_getAddFn___redArg"},
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Sym.Arith.getAddFn'._redArg","form":"call","modules":3,"references":4,"symbol":"l_Lean_Meta_Sym_Arith_getAddFn_x27___redArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Arith.getDivFn._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Arith_getDivFn___redArg"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Sym.Arith.getIntCastFn._redArg","form":"call","modules":3,"references":3,"symbol":"l_Lean_Meta_Sym_Arith_getIntCastFn___redArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Arith.getIntSMulFn._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Arith_getIntSMulFn___redArg"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Meta.Sym.Arith.getInvFn._redArg","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_Sym_Arith_getInvFn___redArg"},
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Meta.Sym.Arith.getMulFn._redArg","form":"call","modules":3,"references":5,"symbol":"l_Lean_Meta_Sym_Arith_getMulFn___redArg"},
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Sym.Arith.getMulFn'._redArg","form":"call","modules":3,"references":4,"symbol":"l_Lean_Meta_Sym_Arith_getMulFn_x27___redArg"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Sym.Arith.getNatCastFn._redArg","form":"call","modules":3,"references":3,"symbol":"l_Lean_Meta_Sym_Arith_getNatCastFn___redArg"},
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Sym.Arith.getNatCastFn'._redArg","form":"call","modules":3,"references":4,"symbol":"l_Lean_Meta_Sym_Arith_getNatCastFn_x27___redArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Arith.getNatSMulFn._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Arith_getNatSMulFn___redArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Arith.getNatSMulFn'._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Arith_getNatSMulFn_x27___redArg"},
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Sym.Arith.getNegFn._redArg","form":"call","modules":3,"references":4,"symbol":"l_Lean_Meta_Sym_Arith_getNegFn___redArg"},
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Sym.Arith.getPowFn._redArg","form":"call","modules":3,"references":4,"symbol":"l_Lean_Meta_Sym_Arith_getPowFn___redArg"},
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Sym.Arith.getPowFn'._redArg","form":"call","modules":3,"references":4,"symbol":"l_Lean_Meta_Sym_Arith_getPowFn_x27___redArg"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Sym.Arith.getSubFn._redArg","form":"call","modules":3,"references":3,"symbol":"l_Lean_Meta_Sym_Arith_getSubFn___redArg"},
+{"boxed":"l___private_Lean_Meta_Sym_Arith_Functions_0__Lean_Meta_Sym_Arith_checkInst___boxed","by_library":{"Lean":71},"decl":"_private.Lean.Meta.Sym.Arith.Functions.0.Lean.Meta.Sym.Arith.checkInst","form":"call","modules":11,"references":71,"symbol":"l___private_Lean_Meta_Sym_Arith_Functions_0__Lean_Meta_Sym_Arith_checkInst"}
+]}

@@ -1,0 +1,13 @@
+{"module": "Lean.Data.Lsp.Communication", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Data.Lsp.Communication","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Data_Lsp_Communication"},
+{"boxed":"l_Lean_IO_FS_Stream_readLspMessage___boxed","by_library":{"Lean":23},"decl":"Lean.IO.FS.Stream.readLspMessage","form":"call","modules":4,"references":23,"symbol":"l_Lean_IO_FS_Stream_readLspMessage"},
+{"boxed":"l_Lean_IO_FS_Stream_readLspMessageAsString___boxed","by_library":{"Lean":1},"decl":"Lean.IO.FS.Stream.readLspMessageAsString","form":"call","modules":1,"references":1,"symbol":"l_Lean_IO_FS_Stream_readLspMessageAsString"},
+{"boxed":"l_Lean_IO_FS_Stream_readLspRequestAs___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.IO.FS.Stream.readLspRequestAs._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_IO_FS_Stream_readLspRequestAs___redArg"},
+{"boxed":"l_Lean_IO_FS_Stream_writeLspMessage___boxed","by_library":{"Lean":35},"decl":"Lean.IO.FS.Stream.writeLspMessage","form":"call","modules":4,"references":35,"symbol":"l_Lean_IO_FS_Stream_writeLspMessage"},
+{"boxed":"l_Lean_IO_FS_Stream_writeLspNotification___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.IO.FS.Stream.writeLspNotification._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_IO_FS_Stream_writeLspNotification___redArg"},
+{"boxed":"l_Lean_IO_FS_Stream_writeLspRequest___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.IO.FS.Stream.writeLspRequest._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_IO_FS_Stream_writeLspRequest___redArg"},
+{"boxed":"l_Lean_IO_FS_Stream_writeLspResponseError___boxed","by_library":{"Lean":1},"decl":"Lean.IO.FS.Stream.writeLspResponseError","form":"call","modules":1,"references":1,"symbol":"l_Lean_IO_FS_Stream_writeLspResponseError"},
+{"boxed":"l_Lean_IO_FS_Stream_writeLspResponse___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.IO.FS.Stream.writeLspResponse._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_IO_FS_Stream_writeLspResponse___redArg"},
+{"boxed":"l_Lean_IO_FS_Stream_writeSerializedLspMessage___boxed","by_library":{"Lean":3},"decl":"Lean.IO.FS.Stream.writeSerializedLspMessage","form":"call","modules":2,"references":3,"symbol":"l_Lean_IO_FS_Stream_writeSerializedLspMessage"},
+{"boxed":"l___private_Lean_Data_Lsp_Communication_0__Lean_IO_FS_Stream_readLspHeader___boxed","by_library":{"Lean":4},"decl":"_private.Lean.Data.Lsp.Communication.0.Lean.IO.FS.Stream.readLspHeader","form":"call","modules":2,"references":4,"symbol":"l___private_Lean_Data_Lsp_Communication_0__Lean_IO_FS_Stream_readLspHeader"}
+]}

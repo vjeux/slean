@@ -1,0 +1,7 @@
+{"module": "Lean.Elab.Term", "symbols": [
+{"boxed":null,"by_library":{"Lake":1,"Lean":13,"Mathlib":3,"ProofWidgets":1},"decl":"Lean.Elab.Term","form":"init","modules":18,"references":18,"symbol":"initialize_Lean_Elab_Term"},
+{"boxed":"l_Lean_Elab_Term_expandDeclId___boxed","by_library":{"Lean":4},"decl":"Lean.Elab.Term.expandDeclId","form":"call","modules":4,"references":4,"symbol":"l_Lean_Elab_Term_expandDeclId"},
+{"boxed":"l_Lean_Elab_addBuiltinIncrementalElab___boxed","by_library":{"Lean":16},"decl":"Lean.Elab.addBuiltinIncrementalElab","form":"call","modules":4,"references":16,"symbol":"l_Lean_Elab_addBuiltinIncrementalElab"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Elab.builtinIncrementalElabs","form":"global","modules":2,"references":2,"symbol":"l_Lean_Elab_builtinIncrementalElabs"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Elab.incrementalAttr","form":"global","modules":2,"references":2,"symbol":"l_Lean_Elab_incrementalAttr"}
+]}

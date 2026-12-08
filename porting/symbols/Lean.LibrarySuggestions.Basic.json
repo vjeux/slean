@@ -1,0 +1,11 @@
+{"module": "Lean.LibrarySuggestions.Basic", "symbols": [
+{"boxed":null,"by_library":{"Lean":7},"decl":"Lean.LibrarySuggestions.Basic","form":"init","modules":7,"references":7,"symbol":"initialize_Lean_LibrarySuggestions_Basic"},
+{"boxed":"l_Lean_Expr_relevantConstants___boxed","by_library":{"Lean":2},"decl":"Lean.Expr.relevantConstants","form":"call","modules":1,"references":2,"symbol":"l_Lean_Expr_relevantConstants"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.LibrarySuggestions.Selector.filterGrindAnnotated._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_LibrarySuggestions_Selector_filterGrindAnnotated___boxed"},
+{"boxed":"l_Lean_LibrarySuggestions_Selector_intersperse___boxed","by_library":{"Lean":1},"decl":"Lean.LibrarySuggestions.Selector.intersperse","form":"call","modules":1,"references":1,"symbol":"l_Lean_LibrarySuggestions_Selector_intersperse"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.LibrarySuggestions.currentFile._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_LibrarySuggestions_currentFile___boxed"},
+{"boxed":"l_Lean_LibrarySuggestions_isDeniedPremise___boxed","by_library":{"Lean":2},"decl":"Lean.LibrarySuggestions.isDeniedPremise","form":"call","modules":2,"references":2,"symbol":"l_Lean_LibrarySuggestions_isDeniedPremise"},
+{"boxed":"l_Lean_LibrarySuggestions_select___boxed","by_library":{"Lean":5},"decl":"Lean.LibrarySuggestions.select","form":"call","modules":4,"references":5,"symbol":"l_Lean_LibrarySuggestions_select"},
+{"boxed":"l_Lean_MVarId_getRelevantConstants___boxed","by_library":{"Lean":2},"decl":"Lean.MVarId.getRelevantConstants","form":"call","modules":2,"references":2,"symbol":"l_Lean_MVarId_getRelevantConstants"},
+{"boxed":"l___private_Lean_LibrarySuggestions_Basic_0__Lean_Expr_FoldRelevantConstantsImpl_relevantConstantsOfEachUnsafe___boxed","by_library":{"Lean":1},"decl":"_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.relevantConstantsOfEachUnsafe","form":"call","modules":1,"references":1,"symbol":"l___private_Lean_LibrarySuggestions_Basic_0__Lean_Expr_FoldRelevantConstantsImpl_relevantConstantsOfEachUnsafe"}
+]}

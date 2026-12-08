@@ -1,0 +1,8 @@
+{"module": "Lean.Meta.DiscrTree.Types", "symbols": [
+{"boxed":null,"by_library":{"Aesop":1,"Lean":1,"Mathlib":1},"decl":"Lean.Meta.DiscrTree.Types","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_DiscrTree_Types"},
+{"boxed":"l_Lean_Meta_DiscrTree_Key_hash___boxed","by_library":{"Aesop":16,"Batteries":3,"Lean":31,"Mathlib":11},"decl":"Lean.Meta.DiscrTree.Key.hash","form":"call","modules":28,"references":61,"symbol":"l_Lean_Meta_DiscrTree_Key_hash"},
+{"boxed":null,"by_library":{"Aesop":2,"Batteries":2,"Lean":2},"decl":"Lean.Meta.DiscrTree.Key.hash._boxed","form":"closure","modules":6,"references":6,"symbol":"l_Lean_Meta_DiscrTree_Key_hash___boxed"},
+{"boxed":"l_Lean_Meta_DiscrTree_instBEqKey_beq___boxed","by_library":{"Aesop":30,"Batteries":7,"Lean":82,"Mathlib":29},"decl":"Lean.Meta.DiscrTree.instBEqKey.beq","form":"call","modules":29,"references":148,"symbol":"l_Lean_Meta_DiscrTree_instBEqKey_beq"},
+{"boxed":null,"by_library":{"Aesop":2,"Batteries":2,"Lean":3},"decl":"Lean.Meta.DiscrTree.instBEqKey.beq._boxed","form":"closure","modules":7,"references":7,"symbol":"l_Lean_Meta_DiscrTree_instBEqKey_beq___boxed"},
+{"boxed":"l_Lean_Meta_DiscrTree_instReprKey_repr___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.DiscrTree.instReprKey.repr","form":"call","modules":1,"references":3,"symbol":"l_Lean_Meta_DiscrTree_instReprKey_repr"}
+]}

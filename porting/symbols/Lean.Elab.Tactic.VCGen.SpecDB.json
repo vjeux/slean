@@ -1,0 +1,8 @@
+{"module": "Lean.Elab.Tactic.VCGen.SpecDB", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Elab.Tactic.VCGen.SpecDB","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Elab_Tactic_VCGen_SpecDB"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheorem.global?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Tactic_VCGen_SpecAttr_SpecTheorem_global_x3f"},
+{"boxed":"l_Lean_Elab_Tactic_VCGen_SpecAttr_SpecTheorem_instantiate___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheorem.instantiate","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Tactic_VCGen_SpecAttr_SpecTheorem_instantiate"},
+{"boxed":"l_Lean_Elab_Tactic_VCGen_SpecAttr_SpecTheorems_findSpecs___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheorems.findSpecs","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Tactic_VCGen_SpecAttr_SpecTheorems_findSpecs"},
+{"boxed":"l_Lean_Elab_Tactic_VCGen_addSimpSpecs___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Tactic.VCGen.addSimpSpecs","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Tactic_VCGen_addSimpSpecs"},
+{"boxed":"l_Lean_Meta_Sym_Pattern_shareCommon___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Pattern.shareCommon","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Pattern_shareCommon"}
+]}

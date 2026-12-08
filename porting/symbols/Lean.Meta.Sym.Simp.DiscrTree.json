@@ -1,0 +1,6 @@
+{"module": "Lean.Meta.Sym.Simp.DiscrTree", "symbols": [
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Meta.Sym.Simp.DiscrTree","form":"init","modules":6,"references":6,"symbol":"initialize_Lean_Meta_Sym_Simp_DiscrTree"},
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Meta.Sym.Pattern.mkDiscrTreeKeys","form":"call","modules":5,"references":5,"symbol":"l_Lean_Meta_Sym_Pattern_mkDiscrTreeKeys"},
+{"boxed":"l_Lean_Meta_Sym_getMatchWithExtra___redArg___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.Sym.getMatchWithExtra._redArg","form":"call","modules":2,"references":3,"symbol":"l_Lean_Meta_Sym_getMatchWithExtra___redArg"},
+{"boxed":"l_Lean_Meta_Sym_getMatch___redArg___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.Sym.getMatch._redArg","form":"call","modules":4,"references":4,"symbol":"l_Lean_Meta_Sym_getMatch___redArg"}
+]}

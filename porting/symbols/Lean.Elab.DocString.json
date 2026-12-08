@@ -1,0 +1,22 @@
+{"module": "Lean.Elab.DocString", "symbols": [
+{"boxed":null,"by_library":{"Lean":4,"Mathlib":1},"decl":"Lean.Elab.DocString","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Elab_DocString"},
+{"boxed":"l_Lean_Doc_DocArg_ofSyntax___boxed","by_library":{"Lean":11,"Mathlib":2},"decl":"Lean.Doc.DocArg.ofSyntax","form":"call","modules":3,"references":13,"symbol":"l_Lean_Doc_DocArg_ofSyntax"},
+{"boxed":"l_Lean_Doc_DocArg_syntax___boxed","by_library":{"Lean":9,"Mathlib":2},"decl":"Lean.Doc.DocArg.syntax","form":"call","modules":3,"references":11,"symbol":"l_Lean_Doc_DocArg_syntax"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Doc.DocM.execForModule._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Doc_DocM_execForModule___boxed"},
+{"boxed":"l_Lean_Doc_DocM_execForModule___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Doc.DocM.execForModule._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Doc_DocM_execForModule___redArg"},
+{"boxed":"l_Lean_Doc_DocM_exec___redArg___boxed","by_library":{"Lean":3},"decl":"Lean.Doc.DocM.exec._redArg","form":"call","modules":1,"references":3,"symbol":"l_Lean_Doc_DocM_exec___redArg"},
+{"boxed":"l_Lean_Doc_addBuiltinCodeBlockExpander___boxed","by_library":{"Lean":3},"decl":"Lean.Doc.addBuiltinCodeBlockExpander","form":"call","modules":1,"references":3,"symbol":"l_Lean_Doc_addBuiltinCodeBlockExpander"},
+{"boxed":"l_Lean_Doc_addBuiltinCodeBlockSuggester___boxed","by_library":{"Lean":2},"decl":"Lean.Doc.addBuiltinCodeBlockSuggester","form":"call","modules":1,"references":2,"symbol":"l_Lean_Doc_addBuiltinCodeBlockSuggester"},
+{"boxed":"l_Lean_Doc_addBuiltinCodeSuggester___boxed","by_library":{"Lean":11},"decl":"Lean.Doc.addBuiltinCodeSuggester","form":"call","modules":2,"references":11,"symbol":"l_Lean_Doc_addBuiltinCodeSuggester"},
+{"boxed":"l_Lean_Doc_addBuiltinCommandExpander___boxed","by_library":{"Lean":2},"decl":"Lean.Doc.addBuiltinCommandExpander","form":"call","modules":1,"references":2,"symbol":"l_Lean_Doc_addBuiltinCommandExpander"},
+{"boxed":"l_Lean_Doc_addBuiltinRoleExpander___boxed","by_library":{"Lean":18},"decl":"Lean.Doc.addBuiltinRoleExpander","form":"call","modules":2,"references":18,"symbol":"l_Lean_Doc_addBuiltinRoleExpander"},
+{"boxed":"l_Lean_Doc_addDeferredCheck___redArg___boxed","by_library":{"Lean":2},"decl":"Lean.Doc.addDeferredCheck._redArg","form":"call","modules":2,"references":2,"symbol":"l_Lean_Doc_addDeferredCheck___redArg"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Doc.elabBlocks._boxed","form":"closure","modules":2,"references":3,"symbol":"l_Lean_Doc_elabBlocks___boxed"},
+{"boxed":"l_Lean_Doc_elabInline___boxed","by_library":{"Lean":1,"Mathlib":1},"decl":"Lean.Doc.elabInline","form":"call","modules":2,"references":2,"symbol":"l_Lean_Doc_elabInline"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Doc.elabModSnippet._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Doc_elabModSnippet___boxed"},
+{"boxed":"l_Lean_Doc_noMoreArgs___boxed","by_library":{"Lean":23,"Mathlib":4},"decl":"Lean.Doc.noMoreArgs","form":"call","modules":3,"references":27,"symbol":"l_Lean_Doc_noMoreArgs"},
+{"boxed":"l_Lean_Doc_registerDocMVar___boxed","by_library":{"Lean":4},"decl":"Lean.Doc.registerDocMVar","form":"call","modules":1,"references":4,"symbol":"l_Lean_Doc_registerDocMVar"},
+{"boxed":"l_Lean_Doc_takeFlag___boxed","by_library":{"Lean":9},"decl":"Lean.Doc.takeFlag","form":"call","modules":1,"references":9,"symbol":"l_Lean_Doc_takeFlag"},
+{"boxed":null,"by_library":{"Lean":8},"decl":"_private.Lean.Elab.DocString.0.Lean.Doc.asNamed","form":"call","modules":2,"references":8,"symbol":"l___private_Lean_Elab_DocString_0__Lean_Doc_asNamed"},
+{"boxed":"l___private_Lean_Elab_DocString_0__Lean_Doc_severityHint___boxed","by_library":{"Lean":3},"decl":"_private.Lean.Elab.DocString.0.Lean.Doc.severityHint","form":"call","modules":1,"references":3,"symbol":"l___private_Lean_Elab_DocString_0__Lean_Doc_severityHint"}
+]}

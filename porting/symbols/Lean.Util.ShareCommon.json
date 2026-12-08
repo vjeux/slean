@@ -1,0 +1,5 @@
+{"module": "Lean.Util.ShareCommon", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Util.ShareCommon","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Util_ShareCommon"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.ShareCommon.objectFactory","form":"global","modules":1,"references":1,"symbol":"l_Lean_ShareCommon_objectFactory"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.ShareCommon.shareCommon._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_ShareCommon_shareCommon___redArg"}
+]}

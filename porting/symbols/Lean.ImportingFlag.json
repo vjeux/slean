@@ -1,0 +1,7 @@
+{"module": "Lean.ImportingFlag", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.ImportingFlag","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_ImportingFlag"},
+{"boxed":"l_Lean_initializing___boxed","by_library":{"Lean":49},"decl":"Lean.initializing","form":"call","modules":23,"references":49,"symbol":"l_Lean_initializing"},
+{"boxed":"l_Lean_isInitializerExecutionEnabled___boxed","by_library":{"Lean":2},"decl":"Lean.isInitializerExecutionEnabled","form":"call","modules":1,"references":2,"symbol":"l_Lean_isInitializerExecutionEnabled"},
+{"boxed":"l_Lean_withImporting___redArg___boxed","by_library":{"Lean":2},"decl":"Lean.withImporting._redArg","form":"call","modules":2,"references":2,"symbol":"l_Lean_withImporting___redArg"},
+{"boxed":"l_Lean_enableInitializersExecution___boxed","by_library":{"Lean":2},"decl":"Lean.enableInitializersExecution","form":"call","modules":1,"references":2,"symbol":"lean_enable_initializer_execution"}
+]}

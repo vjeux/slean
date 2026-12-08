@@ -1,0 +1,8 @@
+{"module": "Lean.Elab.PreDefinition.Structural.BRecOn", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.PreDefinition.Structural.BRecOn","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Elab_PreDefinition_Structural_BRecOn"},
+{"boxed":"l_Lean_Elab_Structural_inferBRecOnFTypes___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Structural.inferBRecOnFTypes","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Structural_inferBRecOnFTypes"},
+{"boxed":"l_Lean_Elab_Structural_mkBRecOnApp___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Structural.mkBRecOnApp","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Structural_mkBRecOnApp"},
+{"boxed":"l_Lean_Elab_Structural_mkBRecOnConst___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Structural.mkBRecOnConst","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Structural_mkBRecOnConst"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.Structural.mkBRecOnF._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Elab_Structural_mkBRecOnF___boxed"},
+{"boxed":"l_Lean_Elab_Structural_mkBRecOnMotive___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Structural.mkBRecOnMotive","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Structural_mkBRecOnMotive"}
+]}

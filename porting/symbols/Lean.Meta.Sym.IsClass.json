@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Sym.IsClass", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Sym.IsClass","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_Sym_IsClass"},
+{"boxed":"l_Lean_Meta_Sym_isClass_x3f___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.Sym.isClass?","form":"call","modules":3,"references":3,"symbol":"l_Lean_Meta_Sym_isClass_x3f"}
+]}

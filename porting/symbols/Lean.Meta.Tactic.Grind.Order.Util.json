@@ -1,0 +1,11 @@
+{"module": "Lean.Meta.Tactic.Grind.Order.Util", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Tactic.Grind.Order.Util","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_Tactic_Grind_Order_Util"},
+{"boxed":"l_Lean_Meta_Grind_Order_Cnstr_getWeight___redArg___boxed","by_library":{"Lean":5},"decl":"Lean.Meta.Grind.Order.Cnstr.getWeight._redArg","form":"call","modules":2,"references":5,"symbol":"l_Lean_Meta_Grind_Order_Cnstr_getWeight___redArg"},
+{"boxed":"l_Lean_Meta_Grind_Order_Cnstr_pp___redArg___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.Grind.Order.Cnstr.pp._redArg","form":"call","modules":1,"references":4,"symbol":"l_Lean_Meta_Grind_Order_Cnstr_pp___redArg"},
+{"boxed":"l_Lean_Meta_Grind_Order_ToPropagate_pp___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Order.ToPropagate.pp._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Order_ToPropagate_pp___redArg"},
+{"boxed":"l_Lean_Meta_Grind_Order_Weight_add___boxed","by_library":{"Lean":5},"decl":"Lean.Meta.Grind.Order.Weight.add","form":"call","modules":2,"references":5,"symbol":"l_Lean_Meta_Grind_Order_Weight_add"},
+{"boxed":"l_Lean_Meta_Grind_Order_Weight_compare___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Order.Weight.compare","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Order_Weight_compare"},
+{"boxed":"l_Lean_Meta_Grind_Order_Weight_isNeg___boxed","by_library":{"Lean":5},"decl":"Lean.Meta.Grind.Order.Weight.isNeg","form":"call","modules":2,"references":5,"symbol":"l_Lean_Meta_Grind_Order_Weight_isNeg"},
+{"boxed":"l_Lean_Meta_Grind_Order_Weight_isZero___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.Order.Weight.isZero","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_Grind_Order_Weight_isZero"},
+{"boxed":"l_Lean_Meta_Grind_Order_instDecidableLEWeight___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.Order.instDecidableLEWeight","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Grind_Order_instDecidableLEWeight"}
+]}

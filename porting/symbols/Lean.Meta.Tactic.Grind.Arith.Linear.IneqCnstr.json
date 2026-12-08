@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.Tactic.Grind.Arith.Linear.IneqCnstr", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Tactic.Grind.Arith.Linear.IneqCnstr","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_Tactic_Grind_Arith_Linear_IneqCnstr"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Linear_IneqCnstr_assert___boxed","by_library":{"Lean":11},"decl":"Lean.Meta.Grind.Arith.Linear.IneqCnstr.assert","form":"call","modules":2,"references":11,"symbol":"l_Lean_Meta_Grind_Arith_Linear_IneqCnstr_assert"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Linear_propagateIneq___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.Grind.Arith.Linear.propagateIneq","form":"call","modules":1,"references":4,"symbol":"l_Lean_Meta_Grind_Arith_Linear_propagateIneq"}
+]}

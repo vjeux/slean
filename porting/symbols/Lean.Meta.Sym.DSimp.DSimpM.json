@@ -1,0 +1,7 @@
+{"module": "Lean.Meta.Sym.DSimp.DSimpM", "symbols": [
+{"boxed":null,"by_library":{"Lean":16},"decl":"Lean.Meta.Sym.DSimp.DSimpM","form":"init","modules":16,"references":16,"symbol":"initialize_Lean_Meta_Sym_DSimp_DSimpM"},
+{"boxed":"l_Lean_Meta_Sym_DSimp_DSimpM_run___redArg___boxed","by_library":{"Lean":5},"decl":"Lean.Meta.Sym.DSimp.DSimpM.run._redArg","form":"call","modules":3,"references":5,"symbol":"l_Lean_Meta_Sym_DSimp_DSimpM_run___redArg"},
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Meta.Sym.DSimp.dsimp._boxed","form":"closure","modules":3,"references":5,"symbol":"l_Lean_Meta_Sym_DSimp_dsimp___boxed"},
+{"boxed":"l_Lean_Meta_Sym_DSimp_instInhabitedDSimpM___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Sym.DSimp.instInhabitedDSimpM._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_DSimp_instInhabitedDSimpM___redArg"},
+{"boxed":null,"by_library":{"Lean":10},"decl":"Lean.Meta.Sym.DSimp.dsimp","form":"extern","modules":5,"references":10,"symbol":"lean_sym_dsimp"}
+]}

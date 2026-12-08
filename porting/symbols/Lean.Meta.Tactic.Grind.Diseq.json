@@ -1,0 +1,6 @@
+{"module": "Lean.Meta.Tactic.Grind.Diseq", "symbols": [
+{"boxed":null,"by_library":{"Lean":9},"decl":"Lean.Meta.Tactic.Grind.Diseq","form":"init","modules":9,"references":9,"symbol":"initialize_Lean_Meta_Tactic_Grind_Diseq"},
+{"boxed":"l_Lean_Meta_Grind_mkDiseqProof___boxed","by_library":{"Lean":16},"decl":"Lean.Meta.Grind.mkDiseqProof","form":"call","modules":7,"references":16,"symbol":"l_Lean_Meta_Grind_mkDiseqProof"},
+{"boxed":"l_Lean_Meta_Grind_mkDiseqProofUsing___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.Grind.mkDiseqProofUsing","form":"call","modules":1,"references":4,"symbol":"l_Lean_Meta_Grind_mkDiseqProofUsing"},
+{"boxed":"l_Lean_Meta_Grind_mkDiseqProof_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.mkDiseqProof?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_mkDiseqProof_x3f"}
+]}

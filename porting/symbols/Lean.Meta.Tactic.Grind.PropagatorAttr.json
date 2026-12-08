@@ -1,0 +1,6 @@
+{"module": "Lean.Meta.Tactic.Grind.PropagatorAttr", "symbols": [
+{"boxed":null,"by_library":{"Lean":11},"decl":"Lean.Meta.Tactic.Grind.PropagatorAttr","form":"init","modules":11,"references":11,"symbol":"initialize_Lean_Meta_Tactic_Grind_PropagatorAttr"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Grind.builtinPropagatorsRef","form":"global","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_builtinPropagatorsRef"},
+{"boxed":"l_Lean_Meta_Grind_registerBuiltinDownwardPropagator___boxed","by_library":{"Lean":19},"decl":"Lean.Meta.Grind.registerBuiltinDownwardPropagator","form":"call","modules":7,"references":19,"symbol":"l_Lean_Meta_Grind_registerBuiltinDownwardPropagator"},
+{"boxed":"l_Lean_Meta_Grind_registerBuiltinUpwardPropagator___boxed","by_library":{"Lean":50},"decl":"Lean.Meta.Grind.registerBuiltinUpwardPropagator","form":"call","modules":6,"references":50,"symbol":"l_Lean_Meta_Grind_registerBuiltinUpwardPropagator"}
+]}

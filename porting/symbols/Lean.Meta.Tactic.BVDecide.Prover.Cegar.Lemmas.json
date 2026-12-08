@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Tactic.BVDecide.Prover.Cegar.Lemmas", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Tactic.BVDecide.Prover.Cegar.Lemmas","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Lemmas"},
+{"boxed":"l_Lean_Meta_Tactic_BVDecide_Cegar_processNewHyps___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Tactic.BVDecide.Cegar.processNewHyps","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Tactic_BVDecide_Cegar_processNewHyps"}
+]}

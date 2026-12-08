@@ -1,0 +1,7 @@
+{"module": "Lean.Meta.Match.Match", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Match.Match","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_Match_Match"},
+{"boxed":"l_Lean_Meta_Match_getMkMatcherInputInContext___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.Match.getMkMatcherInputInContext","form":"call","modules":1,"references":4,"symbol":"l_Lean_Meta_Match_getMkMatcherInputInContext"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Match.match.maxCounterExamples","form":"global","modules":1,"references":1,"symbol":"l_Lean_Meta_Match_match_maxCounterExamples"},
+{"boxed":"l_Lean_Meta_Match_mkMatcher___boxed","by_library":{"Lean":9,"Mathlib":1},"decl":"Lean.Meta.Match.mkMatcher","form":"call","modules":5,"references":10,"symbol":"l_Lean_Meta_Match_mkMatcher"},
+{"boxed":"l_Lean_Meta_Match_withMkMatcherInput___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Match.withMkMatcherInput._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Match_withMkMatcherInput___redArg"}
+]}

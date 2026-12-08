@@ -1,0 +1,7 @@
+{"module": "Lean.Elab.PreDefinition.Structural.RecArgInfo", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Elab.PreDefinition.Structural.RecArgInfo","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Elab_PreDefinition_Structural_RecArgInfo"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.Structural.RecArgInfo.indicesAndRecArgPos","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Structural_RecArgInfo_indicesAndRecArgPos"},
+{"boxed":null,"by_library":{"Lean":8},"decl":"Lean.Elab.Structural.RecArgInfo.pickIndicesMajor","form":"call","modules":3,"references":8,"symbol":"l_Lean_Elab_Structural_RecArgInfo_pickIndicesMajor"},
+{"boxed":null,"by_library":{"Lean":8},"decl":"Lean.Elab.Structural.instInhabitedRecArgInfo.default","form":"global","modules":5,"references":8,"symbol":"l_Lean_Elab_Structural_instInhabitedRecArgInfo_default"},
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Elab.Structural.instReprRecArgInfo.repr._redArg","form":"call","modules":2,"references":5,"symbol":"l_Lean_Elab_Structural_instReprRecArgInfo_repr___redArg"}
+]}

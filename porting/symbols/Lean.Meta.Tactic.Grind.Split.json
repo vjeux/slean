@@ -1,0 +1,7 @@
+{"module": "Lean.Meta.Tactic.Grind.Split", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Tactic.Grind.Split","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_Tactic_Grind_Split"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Action.splitCore._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Action_splitCore___boxed"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Grind.Action.splitNext._boxed","form":"closure","modules":3,"references":3,"symbol":"l_Lean_Meta_Grind_Action_splitNext___boxed"},
+{"boxed":"l_Lean_Meta_Grind_checkSplitStatus___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.Grind.checkSplitStatus","form":"call","modules":2,"references":3,"symbol":"l_Lean_Meta_Grind_checkSplitStatus"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Meta.Grind.getSplitCandidateAnchors._boxed","form":"closure","modules":2,"references":2,"symbol":"l_Lean_Meta_Grind_getSplitCandidateAnchors___boxed"}
+]}

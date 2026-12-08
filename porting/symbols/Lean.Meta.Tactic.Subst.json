@@ -1,0 +1,14 @@
+{"module": "Lean.Meta.Tactic.Subst", "symbols": [
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Meta.Tactic.Subst","form":"init","modules":6,"references":6,"symbol":"initialize_Lean_Meta_Tactic_Subst"},
+{"boxed":"l_Lean_Meta_heqToEq___boxed","by_library":{"Lean":9},"decl":"Lean.Meta.heqToEq","form":"call","modules":5,"references":9,"symbol":"l_Lean_Meta_heqToEq"},
+{"boxed":"l_Lean_Meta_introSubstEq___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.introSubstEq","form":"call","modules":3,"references":3,"symbol":"l_Lean_Meta_introSubstEq"},
+{"boxed":"l_Lean_Meta_subst___boxed","by_library":{"Lean":1,"Mathlib":2},"decl":"Lean.Meta.subst","form":"call","modules":3,"references":3,"symbol":"l_Lean_Meta_subst"},
+{"boxed":"l_Lean_Meta_substCore___boxed","by_library":{"Lean":5,"Mathlib":2},"decl":"Lean.Meta.substCore","form":"call","modules":5,"references":7,"symbol":"l_Lean_Meta_substCore"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.substCore._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_substCore___boxed"},
+{"boxed":"l_Lean_Meta_substCore_x3f___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.substCore?","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_substCore_x3f"},
+{"boxed":"l_Lean_Meta_substEq___boxed","by_library":{"Lean":6},"decl":"Lean.Meta.substEq","form":"call","modules":5,"references":6,"symbol":"l_Lean_Meta_substEq"},
+{"boxed":"l_Lean_Meta_substVar_x3f___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.substVar?","form":"call","modules":1,"references":4,"symbol":"l_Lean_Meta_substVar_x3f"},
+{"boxed":"l_Lean_Meta_substVars___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.substVars","form":"call","modules":3,"references":3,"symbol":"l_Lean_Meta_substVars"},
+{"boxed":"l_Lean_Meta_subst_x3f___boxed","by_library":{"Aesop":1,"Lean":4},"decl":"Lean.Meta.subst?","form":"call","modules":2,"references":5,"symbol":"l_Lean_Meta_subst_x3f"},
+{"boxed":"l_Lean_Meta_trySubst___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.trySubst","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_trySubst"}
+]}

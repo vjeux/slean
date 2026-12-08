@@ -1,0 +1,15 @@
+{"module": "Lean.Meta.Sym.DSimp.Reduce", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Sym.DSimp.Reduce","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_Sym_DSimp_Reduce"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Sym.DSimp.beta._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_DSimp_beta___boxed"},
+{"boxed":"l_Lean_Meta_Sym_DSimp_beta___redArg___boxed","by_library":{"Lean":5},"decl":"Lean.Meta.Sym.DSimp.beta._redArg","form":"call","modules":4,"references":5,"symbol":"l_Lean_Meta_Sym_DSimp_beta___redArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Sym.DSimp.dsimpMatch._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_DSimp_dsimpMatch___boxed"},
+{"boxed":"l_Lean_Meta_Sym_DSimp_dsimpMatch___redArg___boxed","by_library":{"Lean":5},"decl":"Lean.Meta.Sym.DSimp.dsimpMatch._redArg","form":"call","modules":3,"references":5,"symbol":"l_Lean_Meta_Sym_DSimp_dsimpMatch___redArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Sym.DSimp.dsimpProj._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_DSimp_dsimpProj___boxed"},
+{"boxed":"l_Lean_Meta_Sym_DSimp_dsimpProj___redArg___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.Sym.DSimp.dsimpProj._redArg","form":"call","modules":3,"references":3,"symbol":"l_Lean_Meta_Sym_DSimp_dsimpProj___redArg"},
+{"boxed":"l_Lean_Meta_Sym_DSimp_unfold___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Sym.DSimp.unfold._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_DSimp_unfold___redArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Sym.DSimp.zetaDeltaAll._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_DSimp_zetaDeltaAll___boxed"},
+{"boxed":"l_Lean_Meta_Sym_DSimp_zetaDeltaAll___redArg___boxed","by_library":{"Lean":6},"decl":"Lean.Meta.Sym.DSimp.zetaDeltaAll._redArg","form":"call","modules":4,"references":6,"symbol":"l_Lean_Meta_Sym_DSimp_zetaDeltaAll___redArg"},
+{"boxed":"l_Lean_Meta_Sym_DSimp_zetaDelta___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Sym.DSimp.zetaDelta._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_DSimp_zetaDelta___redArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Sym.DSimp.zeta._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_DSimp_zeta___boxed"},
+{"boxed":"l_Lean_Meta_Sym_DSimp_zeta___redArg___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.Sym.DSimp.zeta._redArg","form":"call","modules":3,"references":4,"symbol":"l_Lean_Meta_Sym_DSimp_zeta___redArg"}
+]}

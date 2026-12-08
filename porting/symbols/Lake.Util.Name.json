@@ -1,0 +1,6 @@
+{"module": "Lake.Util.Name", "symbols": [
+{"boxed":null,"by_library":{"Lake":11},"decl":"Lake.Util.Name","form":"init","modules":10,"references":11,"symbol":"initialize_Lake_Util_Name"},
+{"boxed":null,"by_library":{"Lake":17},"decl":"Lake.Name.eraseHead","form":"call","modules":2,"references":17,"symbol":"l_Lake_Name_eraseHead"},
+{"boxed":"l_Lake_Name_quoteFrom___boxed","by_library":{"Lake":39},"decl":"Lake.Name.quoteFrom","form":"call","modules":6,"references":39,"symbol":"l_Lake_Name_quoteFrom"},
+{"boxed":null,"by_library":{"Lake":6},"decl":"Lake.stringToLegalOrSimpleName","form":"call","modules":1,"references":6,"symbol":"l_Lake_stringToLegalOrSimpleName"}
+]}

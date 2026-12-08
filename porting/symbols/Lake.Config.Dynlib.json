@@ -1,0 +1,5 @@
+{"module": "Lake.Config.Dynlib", "symbols": [
+{"boxed":null,"by_library":{"Lake":4},"decl":"Lake.Config.Dynlib","form":"init","modules":4,"references":4,"symbol":"initialize_Lake_Config_Dynlib"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.Dynlib.dir?","form":"call","modules":1,"references":1,"symbol":"l_Lake_Dynlib_dir_x3f"},
+{"boxed":null,"by_library":{"Lake":10},"decl":"Lake.instReprDynlib.repr._redArg","form":"call","modules":2,"references":10,"symbol":"l_Lake_instReprDynlib_repr___redArg"}
+]}

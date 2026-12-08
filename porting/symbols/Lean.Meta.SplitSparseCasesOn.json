@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.SplitSparseCasesOn", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.SplitSparseCasesOn","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Meta_SplitSparseCasesOn"},
+{"boxed":"l_Lean_Meta_reduceSparseCasesOn___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.reduceSparseCasesOn","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_reduceSparseCasesOn"},
+{"boxed":"l_Lean_Meta_splitSparseCasesOn___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.splitSparseCasesOn","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_splitSparseCasesOn"}
+]}

@@ -1,0 +1,4 @@
+{"module": "Lean.Util.CollectLevelMVars", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Util.CollectLevelMVars","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Util_CollectLevelMVars"},
+{"boxed":null,"by_library":{"Aesop":6,"Lean":8},"decl":"Lean.collectLevelMVars","form":"call","modules":10,"references":14,"symbol":"l_Lean_collectLevelMVars"}
+]}

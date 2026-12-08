@@ -1,0 +1,8 @@
+{"module": "Lean.Elab.Tactic.VCGen.Context", "symbols": [
+{"boxed":null,"by_library":{"Lean":9},"decl":"Lean.Elab.Tactic.VCGen.Context","form":"init","modules":9,"references":9,"symbol":"initialize_Lean_Elab_Tactic_VCGen_Context"},
+{"boxed":"l_Lean_Elab_Tactic_VCGen_Scope_collectLocalSpecs___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Tactic.VCGen.Scope.collectLocalSpecs","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Tactic_VCGen_Scope_collectLocalSpecs"},
+{"boxed":"l_Lean_Elab_Tactic_VCGen_burnOne___redArg___boxed","by_library":{"Lean":3},"decl":"Lean.Elab.Tactic.VCGen.burnOne._redArg","form":"call","modules":1,"references":3,"symbol":"l_Lean_Elab_Tactic_VCGen_burnOne___redArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.Tactic.VCGen.instInhabitedFrameEntry.default","form":"global","modules":1,"references":1,"symbol":"l_Lean_Elab_Tactic_VCGen_instInhabitedFrameEntry_default"},
+{"boxed":"l_Lean_Elab_Tactic_VCGen_mkBackwardRules___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Tactic.VCGen.mkBackwardRules","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Tactic_VCGen_mkBackwardRules"},
+{"boxed":"l_Lean_Elab_Tactic_VCGen_outOfFuel___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Tactic.VCGen.outOfFuel._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Tactic_VCGen_outOfFuel___redArg"}
+]}

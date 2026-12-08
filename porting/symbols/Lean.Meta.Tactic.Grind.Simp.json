@@ -1,0 +1,8 @@
+{"module": "Lean.Meta.Tactic.Grind.Simp", "symbols": [
+{"boxed":null,"by_library":{"Lean":19},"decl":"Lean.Meta.Tactic.Grind.Simp","form":"init","modules":19,"references":19,"symbol":"initialize_Lean_Meta_Tactic_Grind_Simp"},
+{"boxed":"l_Lean_Meta_Grind_dsimpCore___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.dsimpCore","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_dsimpCore"},
+{"boxed":"l_Lean_Meta_Grind_preprocessLight___redArg___boxed","by_library":{"Lean":16},"decl":"Lean.Meta.Grind.preprocessLight._redArg","form":"call","modules":11,"references":16,"symbol":"l_Lean_Meta_Grind_preprocessLight___redArg"},
+{"boxed":"l_Lean_Meta_Grind_pushNewFact___boxed","by_library":{"Lean":12},"decl":"Lean.Meta.Grind.pushNewFact","form":"call","modules":5,"references":12,"symbol":"l_Lean_Meta_Grind_pushNewFact"},
+{"boxed":"l_Lean_Meta_Grind_simpCore___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.simpCore","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Grind_simpCore"},
+{"boxed":"l_Lean_Meta_Grind_symNorm___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.symNorm","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_symNorm"}
+]}

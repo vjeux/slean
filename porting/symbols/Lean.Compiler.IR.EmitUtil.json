@@ -1,0 +1,7 @@
+{"module": "Lean.Compiler.IR.EmitUtil", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Compiler.IR.EmitUtil","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Compiler_IR_EmitUtil"},
+{"boxed":"l_Lean_IR_collectUsedDecls___boxed","by_library":{"Lean":1},"decl":"Lean.IR.collectUsedDecls","form":"call","modules":1,"references":1,"symbol":"l_Lean_IR_collectUsedDecls"},
+{"boxed":"l_Lean_IR_isTailCallTo___boxed","by_library":{"Lean":1},"decl":"Lean.IR.isTailCallTo","form":"call","modules":1,"references":1,"symbol":"l_Lean_IR_isTailCallTo"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.IR.mkVarJPMaps","form":"call","modules":1,"references":1,"symbol":"l_Lean_IR_mkVarJPMaps"},
+{"boxed":"l_Lean_IR_usesModuleFrom___boxed","by_library":{"Lean":1},"decl":"Lean.IR.usesModuleFrom","form":"call","modules":1,"references":1,"symbol":"l_Lean_IR_usesModuleFrom"}
+]}

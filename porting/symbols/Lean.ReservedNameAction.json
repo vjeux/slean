@@ -1,0 +1,11 @@
+{"module": "Lean.ReservedNameAction", "symbols": [
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.ReservedNameAction","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_ReservedNameAction"},
+{"boxed":"l_Lean_executeReservedNameAction___boxed","by_library":{"Lean":4,"Mathlib":1},"decl":"Lean.executeReservedNameAction","form":"call","modules":4,"references":5,"symbol":"l_Lean_executeReservedNameAction"},
+{"boxed":null,"by_library":{"Batteries":1},"decl":"Lean.executeReservedNameAction._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_executeReservedNameAction___boxed"},
+{"boxed":"l_Lean_realizeGlobalConst___boxed","by_library":{"Lean":1},"decl":"Lean.realizeGlobalConst","form":"call","modules":1,"references":1,"symbol":"l_Lean_realizeGlobalConst"},
+{"boxed":"l_Lean_realizeGlobalConstNoOverload___boxed","by_library":{"Lean":25,"Mathlib":2},"decl":"Lean.realizeGlobalConstNoOverload","form":"call","modules":18,"references":27,"symbol":"l_Lean_realizeGlobalConstNoOverload"},
+{"boxed":"l_Lean_realizeGlobalConstNoOverloadCore___boxed","by_library":{"Lean":4},"decl":"Lean.realizeGlobalConstNoOverloadCore","form":"call","modules":3,"references":4,"symbol":"l_Lean_realizeGlobalConstNoOverloadCore"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.realizeGlobalConstNoOverload._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_realizeGlobalConstNoOverload___boxed"},
+{"boxed":"l_Lean_realizeGlobalName___boxed","by_library":{"Lean":2},"decl":"Lean.realizeGlobalName","form":"call","modules":2,"references":2,"symbol":"l_Lean_realizeGlobalName"},
+{"boxed":"l_Lean_registerReservedNameAction___boxed","by_library":{"Lean":13},"decl":"Lean.registerReservedNameAction","form":"call","modules":11,"references":13,"symbol":"l_Lean_registerReservedNameAction"}
+]}

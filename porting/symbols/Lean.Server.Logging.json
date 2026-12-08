@@ -1,0 +1,7 @@
+{"module": "Lean.Server.Logging", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Server.Logging","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Server_Logging"},
+{"boxed":"l_Lean_Server_Logging_LogConfig_ofLspLogConfig___boxed","by_library":{"Lean":1},"decl":"Lean.Server.Logging.LogConfig.ofLspLogConfig","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_Logging_LogConfig_ofLspLogConfig"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Server.Logging.instInhabitedMessageMethod.default","form":"global","modules":1,"references":1,"symbol":"l_Lean_Server_Logging_instInhabitedMessageMethod_default"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Server.Logging.messageMethod?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_Logging_messageMethod_x3f"},
+{"boxed":"l_Lean_Server_Logging_writeLogEntry___boxed","by_library":{"Lean":1},"decl":"Lean.Server.Logging.writeLogEntry","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_Logging_writeLogEntry"}
+]}

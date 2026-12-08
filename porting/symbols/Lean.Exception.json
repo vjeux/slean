@@ -1,0 +1,18 @@
+{"module": "Lean.Exception", "symbols": [
+{"boxed":null,"by_library":{"Aesop":1,"Batteries":6,"Lean":5,"Mathlib":1,"Plausible":1},"decl":"Lean.Exception","form":"init","modules":14,"references":14,"symbol":"initialize_Lean_Exception"},
+{"boxed":"l_Lean_Exception_getRef___boxed","by_library":{"Batteries":1,"Lake":2,"Lean":9},"decl":"Lean.Exception.getRef","form":"call","modules":10,"references":12,"symbol":"l_Lean_Exception_getRef"},
+{"boxed":"l_Lean_Exception_isInterrupt___boxed","by_library":{"Aesop":42,"Batteries":27,"ImportGraph":2,"Lake":1,"Lean":861,"LeanSearchClient":1,"Mathlib":440,"Plausible":6,"ProofWidgets":3,"Qq":4},"decl":"Lean.Exception.isInterrupt","form":"call","modules":385,"references":1387,"symbol":"l_Lean_Exception_isInterrupt"},
+{"boxed":"l_Lean_Exception_isMaxRecDepth___boxed","by_library":{"Lean":8},"decl":"Lean.Exception.isMaxRecDepth","form":"call","modules":4,"references":8,"symbol":"l_Lean_Exception_isMaxRecDepth"},
+{"boxed":null,"by_library":{"Aesop":15,"Batteries":4,"ImportGraph":2,"Lake":2,"Lean":156,"Mathlib":86,"ProofWidgets":1},"decl":"Lean.Exception.toMessageData","form":"call","modules":128,"references":266,"symbol":"l_Lean_Exception_toMessageData"},
+{"boxed":null,"by_library":{"Aesop":14,"Batteries":1,"Lake":2,"Lean":43,"Mathlib":21,"Plausible":1},"decl":"Lean.instAddErrorMessageContextOfAddMessageContextOfMonad._redArg","form":"call","modules":55,"references":82,"symbol":"l_Lean_instAddErrorMessageContextOfAddMessageContextOfMonad___redArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.instInhabitedException","form":"global","modules":1,"references":1,"symbol":"l_Lean_instInhabitedException"},
+{"boxed":null,"by_library":{"Batteries":1,"Lean":28,"Mathlib":13,"ProofWidgets":1},"decl":"Lean.interruptExceptionId","form":"global","modules":37,"references":43,"symbol":"l_Lean_interruptExceptionId"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.ofExcept._redArg","form":"call","modules":2,"references":3,"symbol":"l_Lean_ofExcept___redArg"},
+{"boxed":null,"by_library":{"Lake":12,"Lean":55,"Mathlib":2},"decl":"Lean.throwErrorAt._redArg","form":"call","modules":15,"references":69,"symbol":"l_Lean_throwErrorAt___redArg"},
+{"boxed":null,"by_library":{"Aesop":48,"Batteries":3,"Lean":117,"Mathlib":45,"Plausible":2},"decl":"Lean.throwError._redArg","form":"call","modules":85,"references":215,"symbol":"l_Lean_throwError___redArg"},
+{"boxed":null,"by_library":{"Lean":4,"Mathlib":3},"decl":"Lean.throwInterruptException._redArg","form":"call","modules":5,"references":7,"symbol":"l_Lean_throwInterruptException___redArg"},
+{"boxed":null,"by_library":{"Aesop":2,"Batteries":1,"Lean":3},"decl":"Lean.throwMaxRecDepthAt._redArg","form":"call","modules":6,"references":6,"symbol":"l_Lean_throwMaxRecDepthAt___redArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.throwUnknownConstantAt._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_throwUnknownConstantAt___redArg"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.throwUnknownConstant._redArg","form":"call","modules":1,"references":3,"symbol":"l_Lean_throwUnknownConstant___redArg"},
+{"boxed":null,"by_library":{"Aesop":6,"Batteries":16,"ImportGraph":2,"Lean":220,"Mathlib":52,"ProofWidgets":1},"decl":"Lean.unknownIdentifierMessageTag","form":"global","modules":254,"references":297,"symbol":"l_Lean_unknownIdentifierMessageTag"}
+]}

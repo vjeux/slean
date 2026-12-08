@@ -1,0 +1,9 @@
+{"module": "Lean.DeclarationRange", "symbols": [
+{"boxed":null,"by_library":{"Batteries":1,"Lean":4,"Mathlib":1},"decl":"Lean.DeclarationRange","form":"init","modules":6,"references":6,"symbol":"initialize_Lean_DeclarationRange"},
+{"boxed":"l_Lean_addBuiltinDeclarationRanges___boxed","by_library":{"Lean":542},"decl":"Lean.addBuiltinDeclarationRanges","form":"call","modules":99,"references":542,"symbol":"l_Lean_addBuiltinDeclarationRanges"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.addDeclarationRanges._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_addDeclarationRanges___redArg"},
+{"boxed":null,"by_library":{"Batteries":2,"ImportGraph":1,"Lean":3,"Mathlib":5},"decl":"Lean.builtinDeclRanges","form":"global","modules":11,"references":11,"symbol":"l_Lean_builtinDeclRanges"},
+{"boxed":null,"by_library":{"Batteries":5,"ImportGraph":3,"Lean":22,"Mathlib":12},"decl":"Lean.declRangeExt","form":"global","modules":35,"references":42,"symbol":"l_Lean_declRangeExt"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.findDeclarationRangesCore?._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_findDeclarationRangesCore_x3f___redArg"},
+{"boxed":null,"by_library":{"Batteries":1},"decl":"Lean.findDeclarationRanges?._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_findDeclarationRanges_x3f___redArg"}
+]}

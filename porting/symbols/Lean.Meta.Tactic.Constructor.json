@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.Tactic.Constructor", "symbols": [
+{"boxed":null,"by_library":{"Lean":3,"Mathlib":1},"decl":"Lean.Meta.Tactic.Constructor","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_Tactic_Constructor"},
+{"boxed":"l_Lean_MVarId_constructor___boxed","by_library":{"Lean":1,"Mathlib":4},"decl":"Lean.MVarId.constructor","form":"call","modules":3,"references":5,"symbol":"l_Lean_MVarId_constructor"},
+{"boxed":"l_Lean_MVarId_constructorCore___boxed","by_library":{"Lean":1},"decl":"Lean.MVarId.constructorCore","form":"call","modules":1,"references":1,"symbol":"l_Lean_MVarId_constructorCore"}
+]}

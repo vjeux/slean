@@ -1,0 +1,6 @@
+{"module": "Lean.Meta.CasesInfo", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.CasesInfo","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Meta_CasesInfo"},
+{"boxed":"l_Lean_CasesInfo_numAlts___boxed","by_library":{"Lean":1},"decl":"Lean.CasesInfo.numAlts","form":"call","modules":1,"references":1,"symbol":"l_Lean_CasesInfo_numAlts"},
+{"boxed":"l_Lean_getCasesInfo_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.getCasesInfo?","form":"call","modules":1,"references":1,"symbol":"l_Lean_getCasesInfo_x3f"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.instInhabitedCasesAltInfo.default","form":"global","modules":1,"references":1,"symbol":"l_Lean_instInhabitedCasesAltInfo_default"}
+]}

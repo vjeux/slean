@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Sym.DSimp.Result", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Sym.DSimp.Result","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_Sym_DSimp_Result"},
+{"boxed":"l_Lean_Meta_Sym_DSimp_Result_getResultExpr___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Sym.DSimp.Result.getResultExpr","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_DSimp_Result_getResultExpr"}
+]}

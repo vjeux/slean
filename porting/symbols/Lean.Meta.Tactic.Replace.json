@@ -1,0 +1,13 @@
+{"module": "Lean.Meta.Tactic.Replace", "symbols": [
+{"boxed":null,"by_library":{"Lean":20,"Mathlib":1},"decl":"Lean.Meta.Tactic.Replace","form":"init","modules":21,"references":21,"symbol":"initialize_Lean_Meta_Tactic_Replace"},
+{"boxed":"l_Lean_MVarId_change___boxed","by_library":{"Lean":1,"Mathlib":5},"decl":"Lean.MVarId.change","form":"call","modules":6,"references":6,"symbol":"l_Lean_MVarId_change"},
+{"boxed":"l_Lean_MVarId_changeLocalDecl___boxed","by_library":{"Lean":2,"Mathlib":5},"decl":"Lean.MVarId.changeLocalDecl","form":"call","modules":5,"references":7,"symbol":"l_Lean_MVarId_changeLocalDecl"},
+{"boxed":"l_Lean_MVarId_clearValue___boxed","by_library":{"Lean":1},"decl":"Lean.MVarId.clearValue","form":"call","modules":1,"references":1,"symbol":"l_Lean_MVarId_clearValue"},
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.MVarId.clearValue._boxed","form":"closure","modules":1,"references":4,"symbol":"l_Lean_MVarId_clearValue___boxed"},
+{"boxed":"l_Lean_MVarId_modifyTargetEqLHS___boxed","by_library":{"Lean":3},"decl":"Lean.MVarId.modifyTargetEqLHS","form":"call","modules":2,"references":3,"symbol":"l_Lean_MVarId_modifyTargetEqLHS"},
+{"boxed":"l_Lean_MVarId_replace___boxed","by_library":{"Lean":7,"Mathlib":4},"decl":"Lean.MVarId.replace","form":"call","modules":11,"references":11,"symbol":"l_Lean_MVarId_replace"},
+{"boxed":"l_Lean_MVarId_replaceLocalDeclDefEq___boxed","by_library":{"Lean":10},"decl":"Lean.MVarId.replaceLocalDeclDefEq","form":"call","modules":6,"references":10,"symbol":"l_Lean_MVarId_replaceLocalDeclDefEq"},
+{"boxed":"l_Lean_MVarId_replaceTargetDefEq___boxed","by_library":{"Lean":28,"Mathlib":6},"decl":"Lean.MVarId.replaceTargetDefEq","form":"call","modules":22,"references":34,"symbol":"l_Lean_MVarId_replaceTargetDefEq"},
+{"boxed":"l_Lean_MVarId_replaceTargetEq___boxed","by_library":{"Lean":13,"Mathlib":4},"decl":"Lean.MVarId.replaceTargetEq","form":"call","modules":15,"references":17,"symbol":"l_Lean_MVarId_replaceTargetEq"},
+{"boxed":"l_Lean_MVarId_withReverted___redArg___boxed","by_library":{"Lean":3,"Mathlib":1},"decl":"Lean.MVarId.withReverted._redArg","form":"call","modules":3,"references":4,"symbol":"l_Lean_MVarId_withReverted___redArg"}
+]}

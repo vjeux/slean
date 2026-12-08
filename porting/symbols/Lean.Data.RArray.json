@@ -1,0 +1,7 @@
+{"module": "Lean.Data.RArray", "symbols": [
+{"boxed":null,"by_library":{"Lean":9},"decl":"Lean.Data.RArray","form":"init","modules":9,"references":9,"symbol":"initialize_Lean_Data_RArray"},
+{"boxed":null,"by_library":{"Lean":3,"Mathlib":1},"decl":"Lean.RArray.ofArray._redArg","form":"call","modules":4,"references":4,"symbol":"l_Lean_RArray_ofArray___redArg"},
+{"boxed":"l_Lean_RArray_ofFn___redArg___boxed","by_library":{"Lean":12},"decl":"Lean.RArray.ofFn._redArg","form":"call","modules":6,"references":12,"symbol":"l_Lean_RArray_ofFn___redArg"},
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.RArray.toExpr._boxed","form":"closure","modules":1,"references":4,"symbol":"l_Lean_RArray_toExpr___boxed"},
+{"boxed":"l_Lean_RArray_toExpr___redArg___boxed","by_library":{"Lean":24,"Mathlib":1},"decl":"Lean.RArray.toExpr._redArg","form":"call","modules":10,"references":25,"symbol":"l_Lean_RArray_toExpr___redArg"}
+]}

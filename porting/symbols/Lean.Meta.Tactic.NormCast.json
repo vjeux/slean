@@ -1,0 +1,6 @@
+{"module": "Lean.Meta.Tactic.NormCast", "symbols": [
+{"boxed":null,"by_library":{"Lean":2,"Mathlib":2},"decl":"Lean.Meta.Tactic.NormCast","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_Tactic_NormCast"},
+{"boxed":"l_Lean_Meta_NormCast_addElim___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.NormCast.addElim","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_NormCast_addElim"},
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Meta.NormCast.normCastExt","form":"global","modules":1,"references":5,"symbol":"l_Lean_Meta_NormCast_normCastExt"},
+{"boxed":null,"by_library":{"Lean":1,"Mathlib":2},"decl":"Lean.Meta.NormCast.pushCastExt","form":"global","modules":3,"references":3,"symbol":"l_Lean_Meta_NormCast_pushCastExt"}
+]}

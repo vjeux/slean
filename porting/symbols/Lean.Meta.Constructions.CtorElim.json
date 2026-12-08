@@ -1,0 +1,6 @@
+{"module": "Lean.Meta.Constructions.CtorElim", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Constructions.CtorElim","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_Constructions_CtorElim"},
+{"boxed":"l_Lean_mkConstructorElimName___boxed","by_library":{"Lean":2},"decl":"Lean.mkConstructorElimName","form":"call","modules":2,"references":2,"symbol":"l_Lean_mkConstructorElimName"},
+{"boxed":"l_Lean_mkCtorElim___boxed","by_library":{"Lean":1},"decl":"Lean.mkCtorElim","form":"call","modules":1,"references":1,"symbol":"l_Lean_mkCtorElim"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.mkCtorElimName","form":"call","modules":1,"references":2,"symbol":"l_Lean_mkCtorElimName"}
+]}

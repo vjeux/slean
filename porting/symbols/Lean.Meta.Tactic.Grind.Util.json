@@ -1,0 +1,20 @@
+{"module": "Lean.Meta.Tactic.Grind.Util", "symbols": [
+{"boxed":null,"by_library":{"Lean":18},"decl":"Lean.Meta.Tactic.Grind.Util","form":"init","modules":18,"references":18,"symbol":"initialize_Lean_Meta_Tactic_Grind_Util"},
+{"boxed":"l_Lean_MVarId_betaReduce___boxed","by_library":{"Lean":1},"decl":"Lean.MVarId.betaReduce","form":"call","modules":1,"references":1,"symbol":"l_Lean_MVarId_betaReduce"},
+{"boxed":"l_Lean_MVarId_byContra_x3f___boxed","by_library":{"Lean":4},"decl":"Lean.MVarId.byContra?","form":"call","modules":4,"references":4,"symbol":"l_Lean_MVarId_byContra_x3f"},
+{"boxed":"l_Lean_MVarId_clearImplDetails___boxed","by_library":{"Lean":1},"decl":"Lean.MVarId.clearImplDetails","form":"call","modules":1,"references":1,"symbol":"l_Lean_MVarId_clearImplDetails"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.MVarId.clearImplDetails._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_MVarId_clearImplDetails___boxed"},
+{"boxed":"l_Lean_MVarId_instantiateGoalMVars___boxed","by_library":{"Lean":1},"decl":"Lean.MVarId.instantiateGoalMVars","form":"call","modules":1,"references":1,"symbol":"l_Lean_MVarId_instantiateGoalMVars"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.MVarId.instantiateGoalMVars._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_MVarId_instantiateGoalMVars___boxed"},
+{"boxed":"l_Lean_MVarId_unfoldReducible___boxed","by_library":{"Lean":1},"decl":"Lean.MVarId.unfoldReducible","form":"call","modules":1,"references":1,"symbol":"l_Lean_MVarId_unfoldReducible"},
+{"boxed":"l_Lean_Meta_Grind_addPreMatchCondSimproc___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.addPreMatchCondSimproc","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_addPreMatchCondSimproc"},
+{"boxed":"l_Lean_Meta_Grind_eraseIrrelevantMData___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.Grind.eraseIrrelevantMData","form":"call","modules":3,"references":4,"symbol":"l_Lean_Meta_Grind_eraseIrrelevantMData"},
+{"boxed":"l_Lean_Meta_Grind_foldProjs___boxed","by_library":{"Lean":6},"decl":"Lean.Meta.Grind.foldProjs","form":"call","modules":3,"references":6,"symbol":"l_Lean_Meta_Grind_foldProjs"},
+{"boxed":"l_Lean_Meta_Grind_getBinOp___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.getBinOp","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Grind_getBinOp"},
+{"boxed":"l_Lean_Meta_Grind_isDIte___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.Grind.isDIte","form":"call","modules":2,"references":3,"symbol":"l_Lean_Meta_Grind_isDIte"},
+{"boxed":"l_Lean_Meta_Grind_isIte___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.Grind.isIte","form":"call","modules":2,"references":3,"symbol":"l_Lean_Meta_Grind_isIte"},
+{"boxed":"l_Lean_Meta_Grind_isMatchCond___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.isMatchCond","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Grind_isMatchCond"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Grind.markAsPreMatchCond","form":"call","modules":3,"references":3,"symbol":"l_Lean_Meta_Grind_markAsPreMatchCond"},
+{"boxed":"l_Lean_Meta_Grind_replacePreMatchCond___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.replacePreMatchCond","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_replacePreMatchCond"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Meta.Grind.normalize","form":"extern","modules":1,"references":2,"symbol":"lean_grind_normalize"}
+]}

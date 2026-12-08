@@ -1,0 +1,4 @@
+{"module": "Lake.Reservoir", "symbols": [
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.Reservoir","form":"init","modules":1,"references":1,"symbol":"initialize_Lake_Reservoir"},
+{"boxed":"l_Lake_Reservoir_pkgApiUrl___boxed","by_library":{"Lake":1},"decl":"Lake.Reservoir.pkgApiUrl","form":"call","modules":1,"references":1,"symbol":"l_Lake_Reservoir_pkgApiUrl"}
+]}

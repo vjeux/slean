@@ -1,0 +1,4 @@
+{"module": "Lean.Elab.Tactic.RenameInaccessibles", "symbols": [
+{"boxed":null,"by_library":{"Batteries":1,"Lean":2},"decl":"Lean.Elab.Tactic.RenameInaccessibles","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Elab_Tactic_RenameInaccessibles"},
+{"boxed":"l_Lean_Elab_Tactic_renameInaccessibles___boxed","by_library":{"Batteries":2,"Lean":4},"decl":"Lean.Elab.Tactic.renameInaccessibles","form":"call","modules":3,"references":6,"symbol":"l_Lean_Elab_Tactic_renameInaccessibles"}
+]}

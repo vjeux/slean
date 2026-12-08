@@ -1,0 +1,16 @@
+{"module": "Lean.Elab.InfoTree.Basic", "symbols": [
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Elab.InfoTree.Basic","form":"init","modules":2,"references":2,"symbol":"initialize_Lean_Elab_InfoTree_Basic"},
+{"boxed":"l_Lean_Elab_CompletionInfo_lctx___boxed","by_library":{"Lean":2},"decl":"Lean.Elab.CompletionInfo.lctx","form":"call","modules":2,"references":2,"symbol":"l_Lean_Elab_CompletionInfo_lctx"},
+{"boxed":"l_Lean_Elab_CompletionInfo_stx___boxed","by_library":{"Lean":2},"decl":"Lean.Elab.CompletionInfo.stx","form":"call","modules":1,"references":2,"symbol":"l_Lean_Elab_CompletionInfo_stx"},
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Elab.InfoState.substituteLazy","form":"call","modules":4,"references":6,"symbol":"l_Lean_Elab_InfoState_substituteLazy"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Elab.InfoTree.addTrailing","form":"call","modules":2,"references":2,"symbol":"l_Lean_Elab_InfoTree_addTrailing"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Elab.InfoTree.addTrailing?","form":"call","modules":1,"references":2,"symbol":"l_Lean_Elab_InfoTree_addTrailing_x3f"},
+{"boxed":null,"by_library":{"Batteries":1,"Lean":2},"decl":"Lean.Elab.InfoTree.findInfo?","form":"call","modules":3,"references":3,"symbol":"l_Lean_Elab_InfoTree_findInfo_x3f"},
+{"boxed":"l_Lean_Elab_InfoTree_substitute___boxed","by_library":{"Aesop":1,"Lean":20,"Mathlib":6},"decl":"Lean.Elab.InfoTree.substitute","form":"call","modules":26,"references":27,"symbol":"l_Lean_Elab_InfoTree_substitute"},
+{"boxed":"l_Lean_Elab_Info_stx___boxed","by_library":{"Batteries":2,"Lean":24},"decl":"Lean.Elab.Info.stx","form":"call","modules":11,"references":26,"symbol":"l_Lean_Elab_Info_stx"},
+{"boxed":null,"by_library":{"Lean":10},"decl":"Lean.Elab.Info.toElabInfo?","form":"call","modules":3,"references":10,"symbol":"l_Lean_Elab_Info_toElabInfo_x3f"},
+{"boxed":"l_Lean_Elab_Info_updateContext_x3f___boxed","by_library":{"Lean":24,"Mathlib":5},"decl":"Lean.Elab.Info.updateContext?","form":"call","modules":16,"references":29,"symbol":"l_Lean_Elab_Info_updateContext_x3f"},
+{"boxed":null,"by_library":{"Batteries":1,"Lean":21,"Mathlib":5},"decl":"Lean.Elab.PartialContextInfo.mergeIntoOuter?","form":"call","modules":17,"references":27,"symbol":"l_Lean_Elab_PartialContextInfo_mergeIntoOuter_x3f"},
+{"boxed":null,"by_library":{"Lean":7},"decl":"Lean.Elab.mkLinterInfoGroupNode","form":"call","modules":1,"references":7,"symbol":"l_Lean_Elab_mkLinterInfoGroupNode"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Elab.pushInfoChild","form":"call","modules":1,"references":2,"symbol":"l_Lean_Elab_pushInfoChild"}
+]}

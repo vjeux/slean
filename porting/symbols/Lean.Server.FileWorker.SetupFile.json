@@ -1,0 +1,4 @@
+{"module": "Lean.Server.FileWorker.SetupFile", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Server.FileWorker.SetupFile","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Server_FileWorker_SetupFile"},
+{"boxed":"l_Lean_Server_FileWorker_setupFile___boxed","by_library":{"Lean":1},"decl":"Lean.Server.FileWorker.setupFile","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_FileWorker_setupFile"}
+]}

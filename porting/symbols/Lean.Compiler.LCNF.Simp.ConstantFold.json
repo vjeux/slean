@@ -1,0 +1,4 @@
+{"module": "Lean.Compiler.LCNF.Simp.ConstantFold", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.Simp.ConstantFold","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Compiler_LCNF_Simp_ConstantFold"},
+{"boxed":"l_Lean_Compiler_LCNF_Simp_ConstantFold_foldConstants___boxed","by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.Simp.ConstantFold.foldConstants","form":"call","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_Simp_ConstantFold_foldConstants"}
+]}

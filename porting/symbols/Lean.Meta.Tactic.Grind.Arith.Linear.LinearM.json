@@ -1,0 +1,8 @@
+{"module": "Lean.Meta.Tactic.Grind.Arith.Linear.LinearM", "symbols": [
+{"boxed":null,"by_library":{"Lean":10},"decl":"Lean.Meta.Tactic.Grind.Arith.Linear.LinearM","form":"init","modules":10,"references":10,"symbol":"initialize_Lean_Meta_Tactic_Grind_Arith_Linear_LinearM"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Linear_LinearM_getRing___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.Grind.Arith.Linear.LinearM.getRing","form":"call","modules":1,"references":4,"symbol":"l_Lean_Meta_Grind_Arith_Linear_LinearM_getRing"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Linear_LinearM_getStruct___boxed","by_library":{"Lean":143},"decl":"Lean.Meta.Grind.Arith.Linear.LinearM.getStruct","form":"call","modules":13,"references":143,"symbol":"l_Lean_Meta_Grind_Arith_Linear_LinearM_getStruct"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Linear_get_x27___redArg___boxed","by_library":{"Lean":14},"decl":"Lean.Meta.Grind.Arith.Linear.get'._redArg","form":"call","modules":6,"references":14,"symbol":"l_Lean_Meta_Grind_Arith_Linear_get_x27___redArg"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Linear_throwNotRing___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Arith.Linear.throwNotRing._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Arith_Linear_throwNotRing___redArg"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Linear_withRingM___redArg___boxed","by_library":{"Lean":12},"decl":"Lean.Meta.Grind.Arith.Linear.withRingM._redArg","form":"call","modules":5,"references":12,"symbol":"l_Lean_Meta_Grind_Arith_Linear_withRingM___redArg"}
+]}

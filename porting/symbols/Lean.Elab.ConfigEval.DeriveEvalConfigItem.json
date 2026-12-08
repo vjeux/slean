@@ -1,0 +1,5 @@
+{"module": "Lean.Elab.ConfigEval.DeriveEvalConfigItem", "symbols": [
+{"boxed":null,"by_library":{"Batteries":1,"Lean":2},"decl":"Lean.Elab.ConfigEval.DeriveEvalConfigItem","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Elab_ConfigEval_DeriveEvalConfigItem"},
+{"boxed":"l_Lean_Elab_ConfigEval_defEvalConfigItem___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.ConfigEval.defEvalConfigItem","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_ConfigEval_defEvalConfigItem"},
+{"boxed":"l_Lean_Elab_ConfigEval_evalBoolItem___boxed","by_library":{"Batteries":9,"Lean":190,"Mathlib":51,"Plausible":6},"decl":"Lean.Elab.ConfigEval.evalBoolItem","form":"call","modules":30,"references":256,"symbol":"l_Lean_Elab_ConfigEval_evalBoolItem"}
+]}

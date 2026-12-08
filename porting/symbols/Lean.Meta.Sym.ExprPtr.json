@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.Sym.ExprPtr", "symbols": [
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Meta.Sym.ExprPtr","form":"init","modules":6,"references":6,"symbol":"initialize_Lean_Meta_Sym_ExprPtr"},
+{"boxed":null,"by_library":{"Lean":13},"decl":"Lean.Meta.Sym.instBEqExprPtr._lam_0._boxed","form":"closure","modules":13,"references":13,"symbol":"l_Lean_Meta_Sym_instBEqExprPtr___lam__0___boxed"},
+{"boxed":null,"by_library":{"Lean":13},"decl":"Lean.Meta.Sym.instHashableExprPtr._lam_0._boxed","form":"closure","modules":13,"references":13,"symbol":"l_Lean_Meta_Sym_instHashableExprPtr___lam__0___boxed"}
+]}

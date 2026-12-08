@@ -1,0 +1,17 @@
+{"module": "Lean.Server.ServerTask", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Server.ServerTask","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Server_ServerTask"},
+{"boxed":"l_Lean_Server_ServerTask_BaseIO_asTask___redArg___boxed","by_library":{"Lean":4},"decl":"Lean.Server.ServerTask.BaseIO.asTask._redArg","form":"call","modules":2,"references":4,"symbol":"l_Lean_Server_ServerTask_BaseIO_asTask___redArg"},
+{"boxed":"l_Lean_Server_ServerTask_EIO_asTask___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Server.ServerTask.EIO.asTask._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_ServerTask_EIO_asTask___redArg"},
+{"boxed":"l_Lean_Server_ServerTask_EIO_bindTaskCheap___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Server.ServerTask.EIO.bindTaskCheap._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_ServerTask_EIO_bindTaskCheap___redArg"},
+{"boxed":"l_Lean_Server_ServerTask_EIO_bindTaskCostly___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Server.ServerTask.EIO.bindTaskCostly._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_ServerTask_EIO_bindTaskCostly___redArg"},
+{"boxed":"l_Lean_Server_ServerTask_EIO_mapTaskCheap___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Server.ServerTask.EIO.mapTaskCheap._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_ServerTask_EIO_mapTaskCheap___redArg"},
+{"boxed":"l_Lean_Server_ServerTask_EIO_mapTaskCostly___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Server.ServerTask.EIO.mapTaskCostly._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_ServerTask_EIO_mapTaskCostly___redArg"},
+{"boxed":"l_Lean_Server_ServerTask_IO_asTask___redArg___boxed","by_library":{"Lean":19},"decl":"Lean.Server.ServerTask.IO.asTask._redArg","form":"call","modules":3,"references":19,"symbol":"l_Lean_Server_ServerTask_IO_asTask___redArg"},
+{"boxed":"l_Lean_Server_ServerTask_IO_mapTaskCheap___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Server.ServerTask.IO.mapTaskCheap._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_ServerTask_IO_mapTaskCheap___redArg"},
+{"boxed":"l_Lean_Server_ServerTask_IO_mapTaskCostly___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Server.ServerTask.IO.mapTaskCostly._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_ServerTask_IO_mapTaskCostly___redArg"},
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Server.ServerTask.bindCheap._redArg","form":"call","modules":3,"references":6,"symbol":"l_Lean_Server_ServerTask_bindCheap___redArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Server.ServerTask.bindCostly._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_ServerTask_bindCostly___redArg"},
+{"boxed":"l_Lean_Server_ServerTask_hasFinished___redArg___boxed","by_library":{"Lean":5},"decl":"Lean.Server.ServerTask.hasFinished._redArg","form":"call","modules":3,"references":5,"symbol":"l_Lean_Server_ServerTask_hasFinished___redArg"},
+{"boxed":null,"by_library":{"Lean":45,"ProofWidgets":1},"decl":"Lean.Server.ServerTask.mapCheap._redArg","form":"call","modules":12,"references":46,"symbol":"l_Lean_Server_ServerTask_mapCheap___redArg"},
+{"boxed":"l_Lean_Server_ServerTask_waitAny___redArg___boxed","by_library":{"Lean":4},"decl":"Lean.Server.ServerTask.waitAny._redArg","form":"call","modules":3,"references":4,"symbol":"l_Lean_Server_ServerTask_waitAny___redArg"}
+]}

@@ -1,0 +1,6 @@
+{"module": "Lean.Meta.Tactic.Cbv.ControlFlow", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Tactic.Cbv.ControlFlow","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Meta_Tactic_Cbv_ControlFlow"},
+{"boxed":"l_Lean_Meta_Tactic_Cbv_reduceRecMatcher___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Tactic.Cbv.reduceRecMatcher","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Tactic_Cbv_reduceRecMatcher"},
+{"boxed":"l_Lean_Meta_Tactic_Cbv_tryMatcher___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Tactic.Cbv.tryMatcher","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Tactic_Cbv_tryMatcher"},
+{"boxed":"l_Lean_Meta_Tactic_Cbv_withCbvOpaqueGuard___redArg___boxed","by_library":{"Lean":6},"decl":"Lean.Meta.Tactic.Cbv.withCbvOpaqueGuard._redArg","form":"call","modules":1,"references":6,"symbol":"l_Lean_Meta_Tactic_Cbv_withCbvOpaqueGuard___redArg"}
+]}

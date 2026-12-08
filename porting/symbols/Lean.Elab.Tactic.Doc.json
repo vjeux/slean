@@ -1,0 +1,4 @@
+{"module": "Lean.Elab.Tactic.Doc", "symbols": [
+{"boxed":null,"by_library":{"Lean":3,"Mathlib":1},"decl":"Lean.Elab.Tactic.Doc","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Elab_Tactic_Doc"},
+{"boxed":"l_Lean_Elab_Tactic_Doc_allTacticDocs___boxed","by_library":{"Lean":3,"Mathlib":2},"decl":"Lean.Elab.Tactic.Doc.allTacticDocs","form":"call","modules":3,"references":5,"symbol":"l_Lean_Elab_Tactic_Doc_allTacticDocs"}
+]}

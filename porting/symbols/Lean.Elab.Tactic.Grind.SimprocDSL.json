@@ -1,0 +1,9 @@
+{"module": "Lean.Elab.Tactic.Grind.SimprocDSL", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Elab.Tactic.Grind.SimprocDSL","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Elab_Tactic_Grind_SimprocDSL"},
+{"boxed":"l_Lean_Elab_Tactic_Grind_elabSymDischarger___boxed","by_library":{"Lean":3},"decl":"Lean.Elab.Tactic.Grind.elabSymDischarger","form":"call","modules":2,"references":3,"symbol":"l_Lean_Elab_Tactic_Grind_elabSymDischarger"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.Tactic.Grind.elabSymDischarger._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Elab_Tactic_Grind_elabSymDischarger___boxed"},
+{"boxed":"l_Lean_Elab_Tactic_Grind_elabSymSimproc___boxed","by_library":{"Lean":6},"decl":"Lean.Elab.Tactic.Grind.elabSymSimproc","form":"call","modules":2,"references":6,"symbol":"l_Lean_Elab_Tactic_Grind_elabSymSimproc"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.Tactic.Grind.elabSymSimproc._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Elab_Tactic_Grind_elabSymSimproc___boxed"},
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Elab.Tactic.Grind.symDischargerElabAttribute","form":"global","modules":1,"references":4,"symbol":"l_Lean_Elab_Tactic_Grind_symDischargerElabAttribute"},
+{"boxed":null,"by_library":{"Lean":12},"decl":"Lean.Elab.Tactic.Grind.symSimprocElabAttribute","form":"global","modules":1,"references":12,"symbol":"l_Lean_Elab_Tactic_Grind_symSimprocElabAttribute"}
+]}

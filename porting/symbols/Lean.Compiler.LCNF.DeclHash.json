@@ -1,0 +1,4 @@
+{"module": "Lean.Compiler.LCNF.DeclHash", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.DeclHash","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Compiler_LCNF_DeclHash"},
+{"boxed":"l_Lean_Compiler_LCNF_instHashableDecl_hash___boxed","by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.instHashableDecl.hash","form":"call","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_instHashableDecl_hash"}
+]}

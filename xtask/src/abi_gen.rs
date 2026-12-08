@@ -7,6 +7,11 @@ use std::path::PathBuf;
 pub const USAGE: &str = "  abi-gen [--stats TYPE...]
       Generate crates/lean-abi from Lean v4.36.0's .olean files ($LEAN_SYSROOT); --stats prints
       the layout data read and the Rust type of each field of the named types.
+  abi-gen --scan-symbols --mathlib <mathlib4 checkout> [--out porting/symbols]
+      The symbol inventory (PORT-DESIGN.md 2): every symbol of Lean's implementation that other
+      modules' compiled code references, from the IR of Init, Std, Lean, Lake ($LEAN_SYSROOT)
+      and the checkout's built libraries: <out>/<Module>.json per module of Lean and Lake, and
+      <out>/summary.json for every defining module.
 ";
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -14,6 +19,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let sysroot = PathBuf::from(
         std::env::var_os("LEAN_SYSROOT").ok_or("set LEAN_SYSROOT to Lean v4.36.0's toolchain")?,
     );
+    if args.iter().any(|a| a == "--scan-symbols") {
+        return scan_symbols(&args, &sysroot);
+    }
     let start = std::time::Instant::now();
     let mut tdb = TypeDb::load(&sysroot.join("lib").join("lean"))?;
     eprintln!(
@@ -129,4 +137,79 @@ pub fn grep_layouts(tdb: &TypeDb, pat: &str) {
             l.cidx, l.num_objs, l.num_usize, l.scalar_size, l.fields
         );
     }
+}
+
+/// The module roots of a build directory: its top-level `.olean` files.
+fn roots_of(lib: &std::path::Path) -> Vec<String> {
+    let mut v: Vec<String> = std::fs::read_dir(lib)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let p = e.path();
+            (p.extension().is_some_and(|x| x == "olean"))
+                .then(|| p.file_stem().map(|s| s.to_string_lossy().into_owned()))
+                .flatten()
+        })
+        .collect();
+    v.sort();
+    v
+}
+
+/// `--scan-symbols`: the symbol inventory of [`lean_abi_gen::calls::scan_symbols`].
+fn scan_symbols(args: &[String], sysroot: &std::path::Path) -> Result<(), String> {
+    let opt = |key: &str| {
+        args.iter()
+            .position(|a| a == key)
+            .and_then(|i| args.get(i + 1).cloned())
+    };
+    let mathlib = PathBuf::from(opt("--mathlib").ok_or("--scan-symbols needs --mathlib <dir>")?);
+    let out = PathBuf::from(opt("--out").unwrap_or_else(|| "porting/symbols".to_string()));
+    let core = sysroot.join("lib").join("lean");
+    let mut search = vec![core.clone(), mathlib.join(".lake/build/lib/lean")];
+    let packages = mathlib.join(".lake/packages");
+    let mut pkgs: Vec<PathBuf> = std::fs::read_dir(&packages)
+        .map_err(|e| format!("{}: {e}", packages.display()))?
+        .flatten()
+        .map(|e| e.path().join(".lake/build/lib/lean"))
+        .filter(|p| p.is_dir())
+        .collect();
+    pkgs.sort();
+    search.extend(pkgs);
+    let mut roots: Vec<String> = ["Init", "Std", "Lean", "Lake"].map(String::from).to_vec();
+    for dir in &search[1..] {
+        roots.extend(roots_of(dir));
+    }
+    roots.dedup();
+    let start = std::time::Instant::now();
+    let inv = lean_abi_gen::calls::scan_symbols(&roots, &search)?;
+    let symbols: usize = inv.by_module.values().map(|m| m.len()).sum();
+    eprintln!(
+        "abi-gen: {} modules, {} IR declarations, {} referenced symbols in {} defining modules ({:.1} s)",
+        inv.modules.len(),
+        inv.decls,
+        symbols,
+        inv.by_module.len(),
+        start.elapsed().as_secs_f64()
+    );
+    let rev = std::process::Command::new("git")
+        .arg("-C")
+        .arg(&mathlib)
+        .args(["rev-parse", "HEAD"])
+        .output()
+        .ok()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default();
+    let source = serde_json::json!({
+        "lean": "v4.36.0",
+        "mathlib_commit": rev,
+        "libraries": search[1..].iter().filter_map(|d| d.ancestors().nth(4)).map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned())).collect::<Vec<_>>(),
+        "command": "cargo xtask abi-gen --scan-symbols --mathlib <mathlib4 at mathlib_commit>",
+    });
+    let written = inv.write(&out, &["Lean", "Lake"], source)?;
+    eprintln!(
+        "abi-gen: wrote {written} module files and summary.json to {}",
+        out.display()
+    );
+    Ok(())
 }

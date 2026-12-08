@@ -1,0 +1,4 @@
+{"module": "Lean.Elab.Eval", "symbols": [
+{"boxed":null,"by_library":{"Lake":1,"Lean":6,"Mathlib":2},"decl":"Lean.Elab.Eval","form":"init","modules":9,"references":9,"symbol":"initialize_Lean_Elab_Eval"},
+{"boxed":"l_Lean_Elab_Term_evalTerm___redArg___boxed","by_library":{"Lake":2,"Lean":7,"Mathlib":10,"ProofWidgets":1},"decl":"Lean.Elab.Term.evalTerm._redArg","form":"call","modules":7,"references":20,"symbol":"l_Lean_Elab_Term_evalTerm___redArg"}
+]}

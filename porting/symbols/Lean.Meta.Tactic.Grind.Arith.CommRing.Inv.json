@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.Tactic.Grind.Arith.CommRing.Inv", "symbols": [
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Meta.Tactic.Grind.Arith.CommRing.Inv","form":"init","modules":2,"references":2,"symbol":"initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Inv"},
+{"boxed":"l_Lean_Meta_Grind_Arith_CommRing_checkInvariants___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.Grind.Arith.CommRing.checkInvariants","form":"call","modules":1,"references":3,"symbol":"l_Lean_Meta_Grind_Arith_CommRing_checkInvariants"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Arith.CommRing.checkInvariants._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Arith_CommRing_checkInvariants___boxed"}
+]}

@@ -1,0 +1,4 @@
+{"module": "Lake.Util.Casing", "symbols": [
+{"boxed":null,"by_library":{"Lake":2,"Mathlib":1},"decl":"Lake.Util.Casing","form":"init","modules":3,"references":3,"symbol":"initialize_Lake_Util_Casing"},
+{"boxed":null,"by_library":{"Mathlib":2},"decl":"Lake.toUpperCamelCase","form":"call","modules":1,"references":2,"symbol":"l_Lake_toUpperCamelCase"}
+]}

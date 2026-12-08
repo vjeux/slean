@@ -1,0 +1,8 @@
+{"module": "Lean.Meta.Sym.Simp.Forall", "symbols": [
+{"boxed":null,"by_library":{"Lean":8},"decl":"Lean.Meta.Sym.Simp.Forall","form":"init","modules":8,"references":8,"symbol":"initialize_Lean_Meta_Sym_Simp_Forall"},
+{"boxed":"l_Lean_Meta_Sym_Simp_simpArrowTelescope___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Sym.Simp.simpArrowTelescope","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Sym_Simp_simpArrowTelescope"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Meta.Sym.Simp.simpArrowTelescope._boxed","form":"closure","modules":2,"references":2,"symbol":"l_Lean_Meta_Sym_Simp_simpArrowTelescope___boxed"},
+{"boxed":"l_Lean_Meta_Sym_Simp_simpExistsPropDomain___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Sym.Simp.simpExistsPropDomain","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_Sym_Simp_simpExistsPropDomain"},
+{"boxed":"l_Lean_Meta_Sym_Simp_simpForall___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Simp.simpForall","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Simp_simpForall"},
+{"boxed":"l_Lean_Meta_Sym_Simp_simpForall_x27___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Simp.simpForall'","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Simp_simpForall_x27"}
+]}

@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.Sym.Simp.EvalGround", "symbols": [
+{"boxed":null,"by_library":{"Lean":7},"decl":"Lean.Meta.Sym.Simp.EvalGround","form":"init","modules":7,"references":7,"symbol":"initialize_Lean_Meta_Sym_Simp_EvalGround"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Meta.Sym.Simp.evalGround._boxed","form":"closure","modules":2,"references":2,"symbol":"l_Lean_Meta_Sym_Simp_evalGround___boxed"},
+{"boxed":"l___private_Lean_Meta_Sym_Simp_EvalGround_0__Lean_Meta_Sym_Simp_evalGroundCore___redArg___boxed","by_library":{"Lean":7},"decl":"_private.Lean.Meta.Sym.Simp.EvalGround.0.Lean.Meta.Sym.Simp.evalGroundCore._redArg","form":"call","modules":6,"references":7,"symbol":"l___private_Lean_Meta_Sym_Simp_EvalGround_0__Lean_Meta_Sym_Simp_evalGroundCore___redArg"}
+]}

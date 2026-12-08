@@ -1,0 +1,5 @@
+{"module": "Lean.Elab.WhereFinally", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.WhereFinally","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Elab_WhereFinally"},
+{"boxed":"l_Lean_Elab_WhereFinallyView_isNone___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.WhereFinallyView.isNone","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_WhereFinallyView_isNone"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.WhereFinallyView.none","form":"global","modules":1,"references":1,"symbol":"l_Lean_Elab_WhereFinallyView_none"}
+]}

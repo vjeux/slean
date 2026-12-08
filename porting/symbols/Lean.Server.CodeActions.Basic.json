@@ -1,0 +1,6 @@
+{"module": "Lean.Server.CodeActions.Basic", "symbols": [
+{"boxed":null,"by_library":{"Batteries":1,"Lean":3,"Mathlib":1},"decl":"Lean.Server.CodeActions.Basic","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Server_CodeActions_Basic"},
+{"boxed":"l_Lean_Server_addBuiltinCodeActionProvider___boxed","by_library":{"Lean":3},"decl":"Lean.Server.addBuiltinCodeActionProvider","form":"call","modules":2,"references":3,"symbol":"l_Lean_Server_addBuiltinCodeActionProvider"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Server.instFromJsonCodeActionResolveData.fromJson","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_instFromJsonCodeActionResolveData_fromJson"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Server.instToJsonCodeActionResolveData.toJson","form":"call","modules":1,"references":3,"symbol":"l_Lean_Server_instToJsonCodeActionResolveData_toJson"}
+]}

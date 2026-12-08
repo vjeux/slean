@@ -1,0 +1,7 @@
+{"module": "Lean.Meta.Tactic.BVDecide.Reflect.ReifiedBVExpr", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Tactic.BVDecide.Reflect.ReifiedBVExpr","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVExpr"},
+{"boxed":"l_Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_getNatOrBvValue_x3f___redArg___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.getNatOrBvValue?._redArg","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_getNatOrBvValue_x3f___redArg"},
+{"boxed":"l_Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_mkBVConst___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.mkBVConst._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_mkBVConst___redArg"},
+{"boxed":null,"by_library":{"Lean":7},"decl":"Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.mkBVRefl","form":"call","modules":2,"references":7,"symbol":"l_Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_mkBVRefl"},
+{"boxed":"l_Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_mkEvalExpr___boxed","by_library":{"Lean":11},"decl":"Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.mkEvalExpr","form":"call","modules":2,"references":11,"symbol":"l_Lean_Meta_Tactic_BVDecide_ReifiedBVExpr_mkEvalExpr"}
+]}

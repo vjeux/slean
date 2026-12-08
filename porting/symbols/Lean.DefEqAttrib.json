@@ -1,0 +1,7 @@
+{"module": "Lean.DefEqAttrib", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.DefEqAttrib","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_DefEqAttrib"},
+{"boxed":null,"by_library":{"Lean":2,"Mathlib":1},"decl":"Lean.backwardDefeqAttr","form":"global","modules":3,"references":3,"symbol":"l_Lean_backwardDefeqAttr"},
+{"boxed":null,"by_library":{"Lean":4,"Mathlib":1},"decl":"Lean.backward.defeqAttrib.useBackward","form":"global","modules":3,"references":5,"symbol":"l_Lean_backward_defeqAttrib_useBackward"},
+{"boxed":null,"by_library":{"Lean":5,"Mathlib":1},"decl":"Lean.defeqAttr","form":"global","modules":4,"references":6,"symbol":"l_Lean_defeqAttr"},
+{"boxed":"l_Lean_inferDefEqAttr___boxed","by_library":{"Lean":8,"Mathlib":3},"decl":"Lean.inferDefEqAttr","form":"call","modules":9,"references":11,"symbol":"l_Lean_inferDefEqAttr"}
+]}

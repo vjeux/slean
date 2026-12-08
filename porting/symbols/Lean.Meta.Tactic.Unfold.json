@@ -1,0 +1,8 @@
+{"module": "Lean.Meta.Tactic.Unfold", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Tactic.Unfold","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_Tactic_Unfold"},
+{"boxed":"l_Lean_Meta_unfold___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.unfold","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_unfold"},
+{"boxed":"l_Lean_Meta_unfoldLocalDecl___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.unfoldLocalDecl","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_unfoldLocalDecl"},
+{"boxed":"l_Lean_Meta_unfoldTarget___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.unfoldTarget","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_unfoldTarget"},
+{"boxed":"l_Lean_Meta_zetaDeltaLocalDecl___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.zetaDeltaLocalDecl","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_zetaDeltaLocalDecl"},
+{"boxed":"l_Lean_Meta_zetaDeltaTarget___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.zetaDeltaTarget","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_zetaDeltaTarget"}
+]}

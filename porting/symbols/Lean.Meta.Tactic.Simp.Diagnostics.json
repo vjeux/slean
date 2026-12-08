@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.Tactic.Simp.Diagnostics", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Tactic.Simp.Diagnostics","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_Tactic_Simp_Diagnostics"},
+{"boxed":"l_Lean_Meta_Simp_mkDiagMessages___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Simp.mkDiagMessages","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Simp_mkDiagMessages"},
+{"boxed":"l_Lean_Meta_Simp_reportDiag___boxed","by_library":{"Lean":5},"decl":"Lean.Meta.Simp.reportDiag","form":"call","modules":2,"references":5,"symbol":"l_Lean_Meta_Simp_reportDiag"}
+]}

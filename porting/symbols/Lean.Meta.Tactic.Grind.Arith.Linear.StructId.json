@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.Tactic.Grind.Arith.Linear.StructId", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Tactic.Grind.Arith.Linear.StructId","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_Tactic_Grind_Arith_Linear_StructId"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Linear_getNatStructId_x3f___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.Arith.Linear.getNatStructId?","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Grind_Arith_Linear_getNatStructId_x3f"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Linear_getStructId_x3f___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.Grind.Arith.Linear.getStructId?","form":"call","modules":3,"references":3,"symbol":"l_Lean_Meta_Grind_Arith_Linear_getStructId_x3f"}
+]}

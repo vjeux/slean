@@ -1,0 +1,9 @@
+{"module": "Lean.Compiler.LCNF.PrettyPrinter", "symbols": [
+{"boxed":null,"by_library":{"Lean":7},"decl":"Lean.Compiler.LCNF.PrettyPrinter","form":"init","modules":7,"references":7,"symbol":"initialize_Lean_Compiler_LCNF_PrettyPrinter"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Compiler.LCNF.PP.ppFVar._boxed","form":"closure","modules":1,"references":2,"symbol":"l_Lean_Compiler_LCNF_PP_ppFVar___boxed"},
+{"boxed":"l_Lean_Compiler_LCNF_PP_ppFVar___redArg___boxed","by_library":{"Lean":11},"decl":"Lean.Compiler.LCNF.PP.ppFVar._redArg","form":"call","modules":1,"references":11,"symbol":"l_Lean_Compiler_LCNF_PP_ppFVar___redArg"},
+{"boxed":"l_Lean_Compiler_LCNF_PP_run___redArg___boxed","by_library":{"Lean":3},"decl":"Lean.Compiler.LCNF.PP.run._redArg","form":"call","modules":1,"references":3,"symbol":"l_Lean_Compiler_LCNF_PP_run___redArg"},
+{"boxed":"l_Lean_Compiler_LCNF_ppCode___boxed","by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.ppCode","form":"call","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_ppCode"},
+{"boxed":"l_Lean_Compiler_LCNF_ppDecl___boxed","by_library":{"Lean":4},"decl":"Lean.Compiler.LCNF.ppDecl","form":"call","modules":3,"references":4,"symbol":"l_Lean_Compiler_LCNF_ppDecl"},
+{"boxed":"l_Lean_Compiler_LCNF_ppDecl_x27___boxed","by_library":{"Lean":2},"decl":"Lean.Compiler.LCNF.ppDecl'","form":"call","modules":1,"references":2,"symbol":"l_Lean_Compiler_LCNF_ppDecl_x27"}
+]}

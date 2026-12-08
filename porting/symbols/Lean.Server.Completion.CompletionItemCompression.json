@@ -1,0 +1,4 @@
+{"module": "Lean.Server.Completion.CompletionItemCompression", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Server.Completion.CompletionItemCompression","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Server_Completion_CompletionItemCompression"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Lsp.ResolvableCompletionList.compressFast._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Lsp_ResolvableCompletionList_compressFast___boxed"}
+]}

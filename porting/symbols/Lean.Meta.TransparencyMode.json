@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.TransparencyMode", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.TransparencyMode","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Meta_TransparencyMode"},
+{"boxed":"l_Lean_Meta_TransparencyMode_lt___boxed","by_library":{"Aesop":1,"Lean":40,"Mathlib":6,"Qq":7},"decl":"Lean.Meta.TransparencyMode.lt","form":"call","modules":16,"references":54,"symbol":"l_Lean_Meta_TransparencyMode_lt"},
+{"boxed":"l_Lean_Meta_TransparencyMode_toString___boxed","by_library":{"Lean":9},"decl":"Lean.Meta.TransparencyMode.toString","form":"call","modules":1,"references":9,"symbol":"l_Lean_Meta_TransparencyMode_toString"}
+]}

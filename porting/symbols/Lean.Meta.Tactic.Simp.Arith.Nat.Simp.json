@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.Tactic.Simp.Arith.Nat.Simp", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Tactic.Simp.Arith.Nat.Simp","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Meta_Tactic_Simp_Arith_Nat_Simp"},
+{"boxed":"l_Lean_Meta_Simp_Arith_Nat_simpCnstr_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Simp.Arith.Nat.simpCnstr?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Simp_Arith_Nat_simpCnstr_x3f"},
+{"boxed":"l_Lean_Meta_Simp_Arith_Nat_simpExpr_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Simp.Arith.Nat.simpExpr?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Simp_Arith_Nat_simpExpr_x3f"}
+]}

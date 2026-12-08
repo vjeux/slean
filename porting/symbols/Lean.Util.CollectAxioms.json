@@ -1,0 +1,8 @@
+{"module": "Lean.Util.CollectAxioms", "symbols": [
+{"boxed":null,"by_library":{"Lean":1,"Mathlib":2},"decl":"Lean.Util.CollectAxioms","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Util_CollectAxioms"},
+{"boxed":null,"by_library":{"Lean":2,"Mathlib":1},"decl":"_private.Lean.Util.CollectAxioms.0.Lean.CollectAxioms.collectAndGet._boxed","form":"closure","modules":3,"references":3,"symbol":"l___private_Lean_Util_CollectAxioms_0__Lean_CollectAxioms_collectAndGet___boxed"},
+{"boxed":null,"by_library":{"Lean":2,"Mathlib":1},"decl":"_private.Lean.Util.CollectAxioms.0.Lean.CollectAxioms.runM","form":"call","modules":3,"references":3,"symbol":"l___private_Lean_Util_CollectAxioms_0__Lean_CollectAxioms_runM"},
+{"boxed":null,"by_library":{"Lean":2,"Mathlib":1},"decl":"_private.Lean.Util.CollectAxioms.0.Lean.ExportedAxiomsState.find?._boxed","form":"closure","modules":3,"references":3,"symbol":"l___private_Lean_Util_CollectAxioms_0__Lean_ExportedAxiomsState_find_x3f___boxed"},
+{"boxed":null,"by_library":{"Lean":2,"Mathlib":1},"decl":"_private.Lean.Util.CollectAxioms.0.Lean.exportedAxiomsExt","form":"global","modules":3,"references":3,"symbol":"l___private_Lean_Util_CollectAxioms_0__Lean_exportedAxiomsExt"},
+{"boxed":null,"by_library":{"Lean":2,"Mathlib":1},"decl":"_private.Lean.Util.CollectAxioms.0.Lean.instInhabitedExportedAxiomsState","form":"global","modules":3,"references":3,"symbol":"l___private_Lean_Util_CollectAxioms_0__Lean_instInhabitedExportedAxiomsState"}
+]}

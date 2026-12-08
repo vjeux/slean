@@ -1,0 +1,11 @@
+{"module": "Lean.Data.NameTrie", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Data.NameTrie","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Data_NameTrie"},
+{"boxed":"l_Lean_NamePart_cmp___boxed","by_library":{"Lean":1},"decl":"Lean.NamePart.cmp","form":"call","modules":1,"references":1,"symbol":"l_Lean_NamePart_cmp"},
+{"boxed":"l_Lean_NameTrie_find_x3f___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.NameTrie.find?._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_NameTrie_find_x3f___redArg"},
+{"boxed":"l_Lean_NameTrie_insert___redArg___boxed","by_library":{"Lean":2},"decl":"Lean.NameTrie.insert._redArg","form":"call","modules":2,"references":2,"symbol":"l_Lean_NameTrie_insert___redArg"},
+{"boxed":"l_Lean_NameTrie_matchingToArray___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.NameTrie.matchingToArray._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_NameTrie_matchingToArray___redArg"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.NameTrie.toArray._redArg","form":"call","modules":1,"references":2,"symbol":"l_Lean_NameTrie_toArray___redArg"},
+{"boxed":"l_Lean_instBEqNamePart_beq___boxed","by_library":{"Lean":4},"decl":"Lean.instBEqNamePart.beq","form":"call","modules":1,"references":4,"symbol":"l_Lean_instBEqNamePart_beq"},
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.instInhabitedNamePart.default","form":"global","modules":1,"references":5,"symbol":"l_Lean_instInhabitedNamePart_default"},
+{"boxed":"l___private_Lean_Data_NameTrie_0__Lean_toKey___boxed","by_library":{"Lean":1},"decl":"_private.Lean.Data.NameTrie.0.Lean.toKey","form":"call","modules":1,"references":1,"symbol":"l___private_Lean_Data_NameTrie_0__Lean_toKey"}
+]}

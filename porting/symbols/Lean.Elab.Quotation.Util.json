@@ -1,0 +1,8 @@
+{"module": "Lean.Elab.Quotation.Util", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Elab.Quotation.Util","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Elab_Quotation_Util"},
+{"boxed":"l_Lean_Elab_Term_Quotation_getAntiquotKindSpec_x3f___boxed","by_library":{"Lean":2},"decl":"Lean.Elab.Term.Quotation.getAntiquotKindSpec?","form":"call","modules":1,"references":2,"symbol":"l_Lean_Elab_Term_Quotation_getAntiquotKindSpec_x3f"},
+{"boxed":"l_Lean_Elab_Term_Quotation_getAntiquotationIds___boxed","by_library":{"Lean":2},"decl":"Lean.Elab.Term.Quotation.getAntiquotationIds","form":"call","modules":1,"references":2,"symbol":"l_Lean_Elab_Term_Quotation_getAntiquotationIds"},
+{"boxed":"l_Lean_Elab_Term_Quotation_getPatternVars___boxed","by_library":{"Lean":2},"decl":"Lean.Elab.Term.Quotation.getPatternVars","form":"call","modules":2,"references":2,"symbol":"l_Lean_Elab_Term_Quotation_getPatternVars"},
+{"boxed":"l_Lean_Elab_Term_Quotation_getPatternsVars___boxed","by_library":{"Lean":5},"decl":"Lean.Elab.Term.Quotation.getPatternsVars","form":"call","modules":3,"references":5,"symbol":"l_Lean_Elab_Term_Quotation_getPatternsVars"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Elab.Term.Quotation.hygiene","form":"global","modules":2,"references":2,"symbol":"l_Lean_Elab_Term_Quotation_hygiene"}
+]}

@@ -1,0 +1,5 @@
+{"module": "Lean.Compiler.LCNF.Util", "symbols": [
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Compiler.LCNF.Util","form":"init","modules":6,"references":6,"symbol":"initialize_Lean_Compiler_LCNF_Util"},
+{"boxed":"l_Lean_Compiler_LCNF_getCtorArity_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.getCtorArity?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_getCtorArity_x3f"},
+{"boxed":"l_Lean_Compiler_LCNF_isRuntimeBuiltinType___boxed","by_library":{"Lean":6},"decl":"Lean.Compiler.LCNF.isRuntimeBuiltinType","form":"call","modules":4,"references":6,"symbol":"l_Lean_Compiler_LCNF_isRuntimeBuiltinType"}
+]}

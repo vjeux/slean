@@ -1,0 +1,17 @@
+{"module": "Lean.Meta.Sym.Arith.Poly", "symbols": [
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Meta.Sym.Arith.Poly","form":"init","modules":6,"references":6,"symbol":"initialize_Lean_Meta_Sym_Arith_Poly"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Grind.CommRing.Mon.div","form":"call","modules":1,"references":3,"symbol":"l_Lean_Grind_CommRing_Mon_div"},
+{"boxed":"l_Lean_Grind_CommRing_Mon_divides___boxed","by_library":{"Lean":2},"decl":"Lean.Grind.CommRing.Mon.divides","form":"call","modules":2,"references":2,"symbol":"l_Lean_Grind_CommRing_Mon_divides"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Grind.CommRing.Mon.lcm","form":"call","modules":1,"references":1,"symbol":"l_Lean_Grind_CommRing_Mon_lcm"},
+{"boxed":"l_Lean_Grind_CommRing_Mon_sharesVar___boxed","by_library":{"Lean":1},"decl":"Lean.Grind.CommRing.Mon.sharesVar","form":"call","modules":1,"references":1,"symbol":"l_Lean_Grind_CommRing_Mon_sharesVar"},
+{"boxed":"l_Lean_Grind_CommRing_Poly_checkCoeffs___boxed","by_library":{"Lean":1},"decl":"Lean.Grind.CommRing.Poly.checkCoeffs","form":"call","modules":1,"references":1,"symbol":"l_Lean_Grind_CommRing_Poly_checkCoeffs"},
+{"boxed":"l_Lean_Grind_CommRing_Poly_checkNoUnitMon___boxed","by_library":{"Lean":1},"decl":"Lean.Grind.CommRing.Poly.checkNoUnitMon","form":"call","modules":1,"references":1,"symbol":"l_Lean_Grind_CommRing_Poly_checkNoUnitMon"},
+{"boxed":"l_Lean_Grind_CommRing_Poly_degree___boxed","by_library":{"Lean":6},"decl":"Lean.Grind.CommRing.Poly.degree","form":"call","modules":4,"references":6,"symbol":"l_Lean_Grind_CommRing_Poly_degree"},
+{"boxed":"l_Lean_Grind_CommRing_Poly_divides___boxed","by_library":{"Lean":1},"decl":"Lean.Grind.CommRing.Poly.divides","form":"call","modules":1,"references":1,"symbol":"l_Lean_Grind_CommRing_Poly_divides"},
+{"boxed":"l_Lean_Grind_CommRing_Poly_getConst___boxed","by_library":{"Lean":2},"decl":"Lean.Grind.CommRing.Poly.getConst","form":"call","modules":1,"references":2,"symbol":"l_Lean_Grind_CommRing_Poly_getConst"},
+{"boxed":"l_Lean_Grind_CommRing_Poly_isZero___boxed","by_library":{"Lean":1},"decl":"Lean.Grind.CommRing.Poly.isZero","form":"call","modules":1,"references":1,"symbol":"l_Lean_Grind_CommRing_Poly_isZero"},
+{"boxed":"l_Lean_Grind_CommRing_Poly_lc___boxed","by_library":{"Lean":2},"decl":"Lean.Grind.CommRing.Poly.lc","form":"call","modules":1,"references":2,"symbol":"l_Lean_Grind_CommRing_Poly_lc"},
+{"boxed":"l_Lean_Grind_CommRing_Poly_lm___boxed","by_library":{"Lean":2},"decl":"Lean.Grind.CommRing.Poly.lm","form":"call","modules":1,"references":2,"symbol":"l_Lean_Grind_CommRing_Poly_lm"},
+{"boxed":"l_Lean_Grind_CommRing_Poly_numTerms___boxed","by_library":{"Lean":3},"decl":"Lean.Grind.CommRing.Poly.numTerms","form":"call","modules":2,"references":3,"symbol":"l_Lean_Grind_CommRing_Poly_numTerms"},
+{"boxed":null,"by_library":{"Lean":18},"decl":"Lean.Grind.CommRing.Poly.toExpr","form":"call","modules":2,"references":18,"symbol":"l_Lean_Grind_CommRing_Poly_toExpr"}
+]}

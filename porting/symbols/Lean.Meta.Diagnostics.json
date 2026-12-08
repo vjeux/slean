@@ -1,0 +1,7 @@
+{"module": "Lean.Meta.Diagnostics", "symbols": [
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Meta.Diagnostics","form":"init","modules":6,"references":6,"symbol":"initialize_Lean_Meta_Diagnostics"},
+{"boxed":"l_Lean_Meta_DiagSummary_isEmpty___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.DiagSummary.isEmpty","form":"call","modules":1,"references":4,"symbol":"l_Lean_Meta_DiagSummary_isEmpty"},
+{"boxed":"l_Lean_Meta_appendSection___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.appendSection","form":"call","modules":1,"references":4,"symbol":"l_Lean_Meta_appendSection"},
+{"boxed":"l_Lean_Meta_mkDiagSummary___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.mkDiagSummary","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_mkDiagSummary"},
+{"boxed":"l_Lean_Meta_reportDiag___boxed","by_library":{"Lean":7},"decl":"Lean.Meta.reportDiag","form":"call","modules":4,"references":7,"symbol":"l_Lean_Meta_reportDiag"}
+]}

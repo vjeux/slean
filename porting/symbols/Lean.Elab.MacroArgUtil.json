@@ -1,0 +1,4 @@
+{"module": "Lean.Elab.MacroArgUtil", "symbols": [
+{"boxed":null,"by_library":{"Lean":3,"Mathlib":1},"decl":"Lean.Elab.MacroArgUtil","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Elab_MacroArgUtil"},
+{"boxed":"l_Lean_Elab_Command_expandMacroArg___boxed","by_library":{"Lean":3,"Mathlib":1},"decl":"Lean.Elab.Command.expandMacroArg","form":"call","modules":4,"references":4,"symbol":"l_Lean_Elab_Command_expandMacroArg"}
+]}

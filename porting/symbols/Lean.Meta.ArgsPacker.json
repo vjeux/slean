@@ -1,0 +1,14 @@
+{"module": "Lean.Meta.ArgsPacker", "symbols": [
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Meta.ArgsPacker","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Meta_ArgsPacker"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.ArgsPacker.arities","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_ArgsPacker_arities"},
+{"boxed":"l_Lean_Meta_ArgsPacker_curry___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.ArgsPacker.curry","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_ArgsPacker_curry"},
+{"boxed":"l_Lean_Meta_ArgsPacker_curryParam___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.ArgsPacker.curryParam._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_ArgsPacker_curryParam___redArg"},
+{"boxed":"l_Lean_Meta_ArgsPacker_curryProj___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.ArgsPacker.curryProj","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_ArgsPacker_curryProj"},
+{"boxed":"l_Lean_Meta_ArgsPacker_numFuncs___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.ArgsPacker.numFuncs","form":"call","modules":2,"references":3,"symbol":"l_Lean_Meta_ArgsPacker_numFuncs"},
+{"boxed":"l_Lean_Meta_ArgsPacker_onlyOneUnary___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.ArgsPacker.onlyOneUnary","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_ArgsPacker_onlyOneUnary"},
+{"boxed":"l_Lean_Meta_ArgsPacker_pack___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.ArgsPacker.pack","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_ArgsPacker_pack"},
+{"boxed":"l_Lean_Meta_ArgsPacker_uncurry___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.ArgsPacker.uncurry","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_ArgsPacker_uncurry"},
+{"boxed":"l_Lean_Meta_ArgsPacker_uncurryND___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.ArgsPacker.uncurryND","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_ArgsPacker_uncurryND"},
+{"boxed":"l_Lean_Meta_ArgsPacker_uncurryType___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.ArgsPacker.uncurryType","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_ArgsPacker_uncurryType"},
+{"boxed":"l_Lean_Meta_ArgsPacker_unpack___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.ArgsPacker.unpack","form":"call","modules":3,"references":4,"symbol":"l_Lean_Meta_ArgsPacker_unpack"}
+]}

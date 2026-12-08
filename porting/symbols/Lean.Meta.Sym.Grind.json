@@ -1,0 +1,12 @@
+{"module": "Lean.Meta.Sym.Grind", "symbols": [
+{"boxed":null,"by_library":{"Lean":7},"decl":"Lean.Meta.Sym.Grind","form":"init","modules":7,"references":7,"symbol":"initialize_Lean_Meta_Sym_Grind"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Goal.apply._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Goal_apply___boxed"},
+{"boxed":"l_Lean_Meta_Grind_Goal_internalizeAll___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.Goal.internalizeAll","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_Grind_Goal_internalizeAll"},
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Grind.Goal.internalizeAll._boxed","form":"closure","modules":1,"references":4,"symbol":"l_Lean_Meta_Grind_Goal_internalizeAll___boxed"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Goal.internalize._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Goal_internalize___boxed"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Goal.introN._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Goal_introN___boxed"},
+{"boxed":"l_Lean_Meta_Grind_Goal_intros___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Goal.intros","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Goal_intros"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Meta.Grind.Goal.intros._boxed","form":"closure","modules":1,"references":2,"symbol":"l_Lean_Meta_Grind_Goal_intros___boxed"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Goal.mkSymSimpDischarger._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Goal_mkSymSimpDischarger___boxed"},
+{"boxed":"l_Lean_Meta_Grind_Goal_mkSymSimpDischarger___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Goal.mkSymSimpDischarger._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Goal_mkSymSimpDischarger___redArg"}
+]}

@@ -1,0 +1,12 @@
+{"module": "Lean.Compiler.InitAttr", "symbols": [
+{"boxed":null,"by_library":{"Lean":13},"decl":"Lean.Compiler.InitAttr","form":"init","modules":13,"references":13,"symbol":"initialize_Lean_Compiler_InitAttr"},
+{"boxed":"l_Lean_declareBuiltin___boxed","by_library":{"Lean":24},"decl":"Lean.declareBuiltin","form":"call","modules":16,"references":24,"symbol":"l_Lean_declareBuiltin"},
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.getBuiltinInitFnNameFor?","form":"call","modules":4,"references":4,"symbol":"l_Lean_getBuiltinInitFnNameFor_x3f"},
+{"boxed":"l_Lean_getRegularInitAttrModIdxs___boxed","by_library":{"Lean":1},"decl":"Lean.getRegularInitAttrModIdxs","form":"call","modules":1,"references":1,"symbol":"l_Lean_getRegularInitAttrModIdxs"},
+{"boxed":"l_Lean_hasInitAttr___boxed","by_library":{"Lean":3},"decl":"Lean.hasInitAttr","form":"call","modules":3,"references":3,"symbol":"l_Lean_hasInitAttr"},
+{"boxed":"l_Lean_isIOUnitBuiltinInitFn___boxed","by_library":{"Lean":1},"decl":"Lean.isIOUnitBuiltinInitFn","form":"call","modules":1,"references":1,"symbol":"l_Lean_isIOUnitBuiltinInitFn"},
+{"boxed":"l_Lean_isIOUnitInitFn___boxed","by_library":{"Lean":2},"decl":"Lean.isIOUnitInitFn","form":"call","modules":2,"references":2,"symbol":"l_Lean_isIOUnitInitFn"},
+{"boxed":null,"by_library":{"Batteries":1,"Lean":8,"Mathlib":6},"decl":"Lean.regularInitAttr","form":"global","modules":15,"references":15,"symbol":"l_Lean_regularInitAttr"},
+{"boxed":"l_Lean_runInitAttrsForModules___boxed","by_library":{"Lean":2},"decl":"Lean.runInitAttrsForModules","form":"call","modules":1,"references":2,"symbol":"l_Lean_runInitAttrsForModules"},
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.getInitFnNameFor?","form":"call","modules":5,"references":5,"symbol":"lean_get_init_fn_name_for"}
+]}

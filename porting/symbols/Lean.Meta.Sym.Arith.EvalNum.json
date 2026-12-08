@@ -1,0 +1,7 @@
+{"module": "Lean.Meta.Sym.Arith.EvalNum", "symbols": [
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Meta.Sym.Arith.EvalNum","form":"init","modules":6,"references":6,"symbol":"initialize_Lean_Meta_Sym_Arith_EvalNum"},
+{"boxed":"l_Lean_Meta_Sym_Arith_checkExp___boxed","by_library":{"Lean":6},"decl":"Lean.Meta.Sym.Arith.checkExp","form":"call","modules":2,"references":6,"symbol":"l_Lean_Meta_Sym_Arith_checkExp"},
+{"boxed":"l_Lean_Meta_Sym_Arith_evalNat_x3f___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Sym.Arith.evalNat?","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_Sym_Arith_evalNat_x3f"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Meta.Sym.Arith.evalNat?._boxed","form":"closure","modules":2,"references":2,"symbol":"l_Lean_Meta_Sym_Arith_evalNat_x3f___boxed"},
+{"boxed":"l_Lean_Meta_Sym_Arith_isOffset_x3f___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Sym.Arith.isOffset?","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Sym_Arith_isOffset_x3f"}
+]}

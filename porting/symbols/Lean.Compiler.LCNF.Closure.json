@@ -1,0 +1,6 @@
+{"module": "Lean.Compiler.LCNF.Closure", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Compiler.LCNF.Closure","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Compiler_LCNF_Closure"},
+{"boxed":"l_Lean_Compiler_LCNF_Closure_collectArg___boxed","by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.Closure.collectArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_Closure_collectArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.Closure.collectFunDecl._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_Closure_collectFunDecl___boxed"},
+{"boxed":"l_Lean_Compiler_LCNF_Closure_run___redArg___boxed","by_library":{"Lean":2},"decl":"Lean.Compiler.LCNF.Closure.run._redArg","form":"call","modules":2,"references":2,"symbol":"l_Lean_Compiler_LCNF_Closure_run___redArg"}
+]}

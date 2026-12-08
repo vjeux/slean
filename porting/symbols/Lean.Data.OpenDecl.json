@@ -1,0 +1,5 @@
+{"module": "Lean.Data.OpenDecl", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Data.OpenDecl","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Data_OpenDecl"},
+{"boxed":null,"by_library":{"Mathlib":2},"decl":"Lean.removeRoot","form":"call","modules":2,"references":2,"symbol":"l_Lean_removeRoot"},
+{"boxed":null,"by_library":{"Batteries":2,"Lean":33,"Mathlib":12},"decl":"Lean.rootNamespace","form":"global","modules":19,"references":47,"symbol":"l_Lean_rootNamespace"}
+]}

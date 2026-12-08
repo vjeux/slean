@@ -1,0 +1,10 @@
+{"module": "Lean.Util.MonadCache", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Util.MonadCache","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Util_MonadCache"},
+{"boxed":null,"by_library":{"Aesop":3,"Lean":6},"decl":"Lean.MonadCacheT.instMonadControl._redArg","form":"call","modules":3,"references":9,"symbol":"l_Lean_MonadCacheT_instMonadControl___redArg"},
+{"boxed":null,"by_library":{"Aesop":2,"Lean":2},"decl":"Lean.MonadCacheT.instMonadExceptOf._redArg","form":"call","modules":2,"references":4,"symbol":"l_Lean_MonadCacheT_instMonadExceptOf___redArg"},
+{"boxed":null,"by_library":{"Aesop":4,"Lean":2},"decl":"Lean.MonadCacheT.instMonadLift._aux_1._boxed","form":"closure","modules":3,"references":6,"symbol":"l_Lean_MonadCacheT_instMonadLift___aux__1___boxed"},
+{"boxed":null,"by_library":{"Aesop":1},"decl":"Lean.MonadCacheT.instMonadRef._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_MonadCacheT_instMonadRef___redArg"},
+{"boxed":null,"by_library":{"Aesop":3,"Lean":2},"decl":"Lean.MonadCacheT.instMonad._aux_13._boxed","form":"closure","modules":2,"references":5,"symbol":"l_Lean_MonadCacheT_instMonad___aux__13___boxed"},
+{"boxed":null,"by_library":{"Aesop":13,"Batteries":1,"Lean":8,"Mathlib":2},"decl":"Lean.MonadCacheT.instMonad._redArg","form":"call","modules":9,"references":24,"symbol":"l_Lean_MonadCacheT_instMonad___redArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.MonadStateCacheT.instMonad._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_MonadStateCacheT_instMonad___redArg"}
+]}

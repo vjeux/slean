@@ -1,0 +1,10 @@
+{"module": "Lean.Server.CodeActions.UnknownIdentifier", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Server.CodeActions.UnknownIdentifier","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Server_CodeActions_UnknownIdentifier"},
+{"boxed":"l_Lean_Server_FileWorker_handleResolveImportAllUnknownIdentifiersCodeAction_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.Server.FileWorker.handleResolveImportAllUnknownIdentifiersCodeAction?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_FileWorker_handleResolveImportAllUnknownIdentifiersCodeAction_x3f"},
+{"boxed":"l_Lean_Server_FileWorker_handleUnknownIdentifierCodeAction___boxed","by_library":{"Lean":1},"decl":"Lean.Server.FileWorker.handleUnknownIdentifierCodeAction","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_FileWorker_handleUnknownIdentifierCodeAction"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Server.FileWorker.importAllUnknownIdentifiersCodeAction","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_FileWorker_importAllUnknownIdentifiersCodeAction"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Server.FileWorker.importAllUnknownIdentifiersProvider","form":"global","modules":1,"references":1,"symbol":"l_Lean_Server_FileWorker_importAllUnknownIdentifiersProvider"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Server.FileWorker.importUnknownIdentifiersProvider","form":"global","modules":1,"references":1,"symbol":"l_Lean_Server_FileWorker_importUnknownIdentifiersProvider"},
+{"boxed":"l_Lean_Server_FileWorker_waitAllUnknownIdentifierMessageRanges___boxed","by_library":{"Lean":2},"decl":"Lean.Server.FileWorker.waitAllUnknownIdentifierMessageRanges","form":"call","modules":1,"references":2,"symbol":"l_Lean_Server_FileWorker_waitAllUnknownIdentifierMessageRanges"},
+{"boxed":"l_Lean_Server_FileWorker_waitUnknownIdentifierRanges___boxed","by_library":{"Lean":1},"decl":"Lean.Server.FileWorker.waitUnknownIdentifierRanges","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_FileWorker_waitUnknownIdentifierRanges"}
+]}

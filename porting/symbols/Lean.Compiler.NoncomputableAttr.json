@@ -1,0 +1,6 @@
+{"module": "Lean.Compiler.NoncomputableAttr", "symbols": [
+{"boxed":null,"by_library":{"Batteries":1,"ImportGraph":1,"Lean":8,"Mathlib":1},"decl":"Lean.Compiler.NoncomputableAttr","form":"init","modules":11,"references":11,"symbol":"initialize_Lean_Compiler_NoncomputableAttr"},
+{"boxed":null,"by_library":{"Batteries":1,"Lean":5,"Mathlib":1},"decl":"Lean.addNoncomputable","form":"call","modules":7,"references":7,"symbol":"l_Lean_addNoncomputable"},
+{"boxed":"l_Lean_isNoncomputable___boxed","by_library":{"ImportGraph":2,"Lean":6,"Mathlib":1},"decl":"Lean.isNoncomputable","form":"call","modules":6,"references":9,"symbol":"l_Lean_isNoncomputable"},
+{"boxed":null,"by_library":{"ImportGraph":2,"Lean":3,"Mathlib":1},"decl":"Lean.noncomputableExt","form":"global","modules":4,"references":6,"symbol":"l_Lean_noncomputableExt"}
+]}
