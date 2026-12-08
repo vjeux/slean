@@ -190,44 +190,65 @@ impl Eqv {
     }
 }
 
-/// One `Std.HashMap` under construction: per bucket, (key, value) in insertion order.
+/// One `Std.HashMap` under construction, as chained flat arrays: each bucket's entries from
+/// its head (the newest, as in its `AssocList`) through `next`.
 struct Map {
-    buckets: Vec<Vec<(Obj, Obj)>>,
-    size: usize,
+    /// Per bucket: its newest entry + 1, or 0.
+    heads: Vec<u32>,
+    keys: Vec<Obj>,
+    vals: Vec<Obj>,
+    hashes: Vec<u64>,
+    /// Per entry: the next (older) entry of its bucket + 1, or 0.
+    next: Vec<u32>,
 }
 
 impl Map {
     fn with_capacity(capacity: usize) -> Map {
         let n = (capacity * 4 / 3).next_power_of_two();
         Map {
-            buckets: vec![Vec::new(); n],
-            size: 0,
+            heads: vec![0; n],
+            keys: Vec::with_capacity(capacity),
+            vals: Vec::with_capacity(capacity),
+            hashes: Vec::with_capacity(capacity),
+            next: Vec::with_capacity(capacity),
         }
     }
 
-    unsafe fn bucket(&self, k: Obj) -> usize {
-        unsafe { (scramble_hash(name_hash(k)) as usize) & (self.buckets.len() - 1) }
+    fn bucket(&self, h: u64) -> usize {
+        (scramble_hash(h) as usize) & (self.heads.len() - 1)
+    }
+
+    /// The entry of key `k` (hash `h`).
+    unsafe fn find(&self, k: Obj, h: u64) -> Option<usize> {
+        let mut e = self.heads[self.bucket(h)];
+        while e != 0 {
+            let i = (e - 1) as usize;
+            // SAFETY: keys are names.
+            if self.hashes[i] == h && unsafe { name_eq(self.keys[i], k) } {
+                return Some(i);
+            }
+            e = self.next[i];
+        }
+        None
     }
 
     unsafe fn get(&self, k: Obj) -> Option<Obj> {
-        unsafe {
-            let b = self.bucket(k);
-            self.buckets[b]
-                .iter()
-                .find(|(x, _)| name_eq(*x, k))
-                .map(|e| e.1)
-        }
+        unsafe { self.find(k, name_hash(k)).map(|i| self.vals[i]) }
     }
 
     /// `insertIfNew`; returns the value already present, if any.
     unsafe fn insert_if_new(&mut self, k: Obj, v: Obj) -> Option<Obj> {
         unsafe {
-            let b = self.bucket(k);
-            if let Some(e) = self.buckets[b].iter().find(|(x, _)| name_eq(*x, k)) {
-                return Some(e.1);
+            let h = name_hash(k);
+            if let Some(i) = self.find(k, h) {
+                return Some(self.vals[i]);
             }
-            self.buckets[b].push((k, v));
-            self.size += 1;
+            let b = self.bucket(h);
+            self.keys.push(k);
+            self.vals.push(v);
+            self.hashes.push(h);
+            self.next.push(self.heads[b]);
+            self.heads[b] = self.keys.len() as u32;
             None
         }
     }
@@ -235,36 +256,48 @@ impl Map {
     /// `insert` of a key already present: key and value replaced in place.
     unsafe fn replace(&mut self, k: Obj, v: Obj) {
         unsafe {
-            let b = self.bucket(k);
-            let e = self.buckets[b]
-                .iter_mut()
-                .find(|(x, _)| name_eq(*x, k))
+            let i = self
+                .find(k, name_hash(k))
                 .expect("replace of a present key");
-            *e = (k, v);
+            self.keys[i] = k;
+            self.vals[i] = v;
+        }
+    }
+
+    /// The entries of bucket `b`, from its head.
+    fn chain(&self, b: usize, out: &mut Vec<usize>) {
+        out.clear();
+        let mut e = self.heads[b];
+        while e != 0 {
+            out.push((e - 1) as usize);
+            e = self.next[(e - 1) as usize];
         }
     }
 
     /// The map as a Lean object (`Raw`: size, buckets), with new references to keys and values.
+    /// Entries are consed in insertion order onto their bucket's list, which gives each bucket
+    /// its `AssocList` (newest first) in one sequential pass.
     unsafe fn to_lean(&self) -> Obj {
         unsafe {
-            let n = self.buckets.len();
+            let n = self.heads.len();
             let arr = lean_alloc_array(n, n);
-            for (i, b) in self.buckets.iter().enumerate() {
-                // The newest entry is the head.
-                let mut list = lean_box(0);
-                for &(k, v) in b {
-                    let c = lean_alloc_ctor(1, 3, 0);
-                    lean_inc(k);
-                    lean_inc(v);
-                    lean_ctor_set(c, 0, k);
-                    lean_ctor_set(c, 1, v);
-                    lean_ctor_set(c, 2, list);
-                    list = c;
-                }
-                *lean_array_cptr(arr).add(i) = list;
+            let lists = lean_array_cptr(arr);
+            for b in 0..n {
+                *lists.add(b) = lean_box(0);
+            }
+            for i in 0..self.keys.len() {
+                let (k, v) = (self.keys[i], self.vals[i]);
+                let b = self.bucket(self.hashes[i]);
+                let c = lean_alloc_ctor(1, 3, 0);
+                lean_inc(k);
+                lean_inc(v);
+                lean_ctor_set(c, 0, k);
+                lean_ctor_set(c, 1, v);
+                lean_ctor_set(c, 2, *lists.add(b));
+                *lists.add(b) = c;
             }
             let raw = lean_alloc_ctor(0, 2, 0);
-            lean_ctor_set(raw, 0, lean_usize_to_nat(self.size));
+            lean_ctor_set(raw, 0, lean_usize_to_nat(self.keys.len()));
             lean_ctor_set(raw, 1, arr);
             raw
         }
@@ -272,10 +305,13 @@ impl Map {
 
     /// Every entry in `fold` order (buckets in order, each list from its head).
     pub fn fold_order(&self) -> Vec<(Obj, Obj)> {
-        self.buckets
-            .iter()
-            .flat_map(|b| b.iter().rev().copied())
-            .collect()
+        let mut out = Vec::with_capacity(self.keys.len());
+        let mut chain = Vec::new();
+        for b in 0..self.heads.len() {
+            self.chain(b, &mut chain);
+            out.extend(chain.iter().map(|&i| (self.keys[i], self.vals[i])));
+        }
+        out
     }
 }
 
@@ -509,6 +545,9 @@ pub unsafe extern "C" fn slean_import_const_maps(
     public_data: Obj,
 ) -> Obj {
     unsafe {
+        if !port_enabled("Lean.Environment") {
+            return lean_box(0);
+        }
         let items = |a: Obj| -> Vec<Obj> {
             (0..lean_array_size(a))
                 .map(|i| lean_array_get_core(a, i))
@@ -533,5 +572,22 @@ pub unsafe extern "C" fn slean_import_const_maps(
                 some
             }
         }
+    }
+}
+
+/// Whether the Rust port of `module` is in use: `SLEAN_RUST=<modules|all|none>` (PORTING.md,
+/// "Switching"; default all). A hook of a module that is switched off returns to Lean's code.
+pub fn port_enabled(module: &str) -> bool {
+    static SWITCH: std::sync::OnceLock<Option<Vec<String>>> = std::sync::OnceLock::new();
+    let s = SWITCH.get_or_init(|| {
+        let v = std::env::var("SLEAN_RUST").ok()?;
+        match v.as_str() {
+            "" | "all" => None,
+            _ => Some(v.split(',').map(|m| m.trim().to_string()).collect()),
+        }
+    });
+    match s {
+        None => true,
+        Some(list) => list.iter().any(|m| m == module || m == "all"),
     }
 }
