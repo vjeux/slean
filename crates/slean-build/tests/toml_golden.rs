@@ -31,17 +31,23 @@ fn toml_test_suite_matches_lake() {
         let bytes = std::fs::read(src.join(file)).unwrap();
         let input = String::from_utf8(bytes).unwrap().replace("\r\n", "\n");
         let got = match parse(&input) {
-            Ok(_) => None,
+            Ok(_) => match slean_build::lake::toml::load(&input) {
+                Ok(_) => None,
+                Err(errs) => {
+                    let (pos, msg) = &errs[0];
+                    let (l, c) = line_col(&input, *pos);
+                    Some(format!("elab {l}:{c} {msg}").replace('\n', "\\n"))
+                }
+            },
             Err((pos, e)) => {
                 let (l, c) = line_col(&input, pos);
                 Some(format!("parse {l}:{c} {e}").replace('\n', "\\n"))
             }
         };
         checked += 1;
-        let ok = match (&got, want.starts_with("parse ")) {
-            (Some(g), true) => g == want,
-            (None, false) => true,
-            _ => false,
+        let ok = match &got {
+            Some(g) => g == want,
+            None => want == "ok",
         };
         if !ok {
             mismatches.push(format!(
