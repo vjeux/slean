@@ -70,7 +70,7 @@ unsafe extern "C-unwind" {
 
 unsafe extern "C" {
     static mut stdin: *mut libc::FILE;
-    static mut stdout: *mut libc::FILE;
+    pub(crate) static mut stdout: *mut libc::FILE;
     static mut stderr: *mut libc::FILE;
     fn flockfile(f: *mut libc::FILE);
     fn funlockfile(f: *mut libc::FILE);
@@ -1235,4 +1235,48 @@ mod init_for_tests {
         lean_mk_io_error_unsupported_operation,
         lean_mk_io_user_error,
     );
+}
+
+/// `allocprof {α : Type} (msg : @& String) (fn : IO α) : IO α`: allocation statistics are not
+/// collected (as in Lean's release builds, without `LEAN_RUNTIME_STATS`).
+#[abi]
+pub unsafe extern "C-unwind" fn lean_io_allocprof(
+    msg: b_lean_obj_arg,
+    f: lean_obj_arg,
+) -> lean_obj_res {
+    unsafe {
+        let res = lean_apply_1(f, lean_io_mk_world());
+        let mut out = lean_string_bytes(msg).to_vec();
+        out.extend_from_slice(b"\nAllocation profiling data is not available, compile lean using `-D RUNTIME_STATS=ON`\n");
+        io_eprintln(crate::string::mk_string_from_bytes(&out));
+        res
+    }
+}
+
+/// `ByteSlice` equality: `{ byteArray, start, stop }` views compared bytewise.
+#[abi]
+pub unsafe extern "C-unwind" fn lean_byteslice_beq(a: b_lean_obj_arg, b: b_lean_obj_arg) -> u8 {
+    unsafe {
+        if a == b {
+            return 1;
+        }
+        let view = |s: b_lean_obj_arg| {
+            let arr = lean_ctor_get(s, 0);
+            let (start, end) = (
+                lean_unbox(lean_ctor_get(s, 1)),
+                lean_unbox(lean_ctor_get(s, 2)),
+            );
+            (arr, start, end - start)
+        };
+        let ((xa, sa, na), (xb, sb, nb)) = (view(a), view(b));
+        if na != nb {
+            return 0;
+        }
+        if na == 0 {
+            return 1;
+        }
+        let pa = core::slice::from_raw_parts(lean_sarray_cptr(xa).add(sa), na);
+        let pb = core::slice::from_raw_parts(lean_sarray_cptr(xb).add(sb), na);
+        (pa == pb) as u8
+    }
 }

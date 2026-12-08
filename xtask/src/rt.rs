@@ -15,11 +15,14 @@ use std::time::Duration;
 use crate::util::{Args, par_map, repo_root};
 
 pub const USAGE: &str =
-    "  rt-tests --lean-src <lean4 checkout> [--pile compile|compile_bench] [--filter TEXT]
-           [--runtime slean|lean] [--bench] [--jobs N] [--verbose] [--keep DIR]
+    "  rt-tests --lean-src <lean4 checkout> [--pile compile|compile_bench | --dir DIR] [--filter TEXT]
+           [--runtime slean|lean] [--bench] [--jobs N] [--verbose] [--keep DIR] [--update-expected]
       Compile each test of a Lean test pile with Lean v4.36.0 to C, link it with slean-rt
       (or Lean's own runtime with --runtime lean) and Lean's prebuilt Init/Std, and check its
-      output and exit code like Lean's suite. --bench uses the benchmark sizes.
+      output and exit code like Lean's suite. --bench uses the benchmark sizes. --dir runs the
+      .lean files of another directory (slean-rt's own: crates/slean-rt/tests/lean).
+      --update-expected (with --runtime lean only) writes each test's .out.expected from the
+      output of Lean's own runtime.
 ";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -204,6 +207,7 @@ struct Ctx {
     tmp: PathBuf,
     bench: bool,
     timeout: Duration,
+    update_expected: bool,
 }
 
 fn run_tool(cmd: &mut Command, what: &str) -> Result<(), String> {
@@ -321,6 +325,9 @@ fn run_test_core(ctx: &Ctx, file: &str, test: &Path) -> Result<Outcome, String> 
     let (code, out) = run_capture(run, &work.join("out.produced"), ctx.timeout, init.max_stack)?;
     let out = normalize(&out);
     if !ctx.bench && !with_suffix(test, ".out.ignored").exists() {
+        if ctx.update_expected {
+            std::fs::write(with_suffix(test, ".out.expected"), &out).map_err(|e| e.to_string())?;
+        }
         let expected =
             std::fs::read_to_string(with_suffix(test, ".out.expected")).unwrap_or_default();
         let norm = |s: &str| s.replace("\r\n", "\n");
@@ -364,21 +371,46 @@ fn toolchain_dir() -> Result<PathBuf, String> {
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(
         args,
-        &["lean-src", "pile", "filter", "runtime", "jobs", "keep"],
+        &[
+            "lean-src", "pile", "dir", "filter", "runtime", "jobs", "keep",
+        ],
     )?;
     args.check(&[
-        "lean-src", "pile", "filter", "runtime", "jobs", "verbose", "bench", "keep",
+        "lean-src",
+        "pile",
+        "dir",
+        "filter",
+        "runtime",
+        "jobs",
+        "verbose",
+        "bench",
+        "keep",
+        "update-expected",
     ])?;
     let lean_src = PathBuf::from(
         args.value("lean-src")
             .ok_or_else(|| format!("--lean-src is required\n{USAGE}"))?,
     );
-    let pile = args.value("pile").unwrap_or("compile");
+    let dir = args.value("dir").map(PathBuf::from);
+    let pile = match &dir {
+        Some(d) => d
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+        None => args.value("pile").unwrap_or("compile").to_string(),
+    };
     let runtime_slean = match args.value("runtime").unwrap_or("slean") {
         "slean" => true,
         "lean" => false,
         r => return Err(format!("--runtime: unknown runtime {r}")),
     };
+    let update_expected = args.has("update-expected");
+    if update_expected && runtime_slean {
+        return Err(
+            "--update-expected takes expected outputs from Lean's runtime: add --runtime lean"
+                .to_string(),
+        );
+    }
     let root = repo_root();
     if runtime_slean {
         let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
@@ -396,7 +428,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         None => std::env::temp_dir().join(format!("slean-rt-tests-{}", std::process::id())),
     };
     let ctx = Ctx {
-        pile: lean_src.join("tests").join(pile),
+        pile: dir
+            .clone()
+            .unwrap_or_else(|| lean_src.join("tests").join(&pile)),
         toolchain: toolchain_dir()?,
         runtime_slean,
         rt_lib: root.join("target/release/libslean_rt.a"),
@@ -404,26 +438,36 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         tmp: tmp.clone(),
         bench: args.has("bench"),
         timeout: Duration::from_secs(600),
+        update_expected,
     };
-    // Tests are the tracked `.lean` files: tests write scratch files (git-ignored) into the pile.
-    let ls = Command::new("git")
-        .arg("-C")
-        .arg(&lean_src)
-        .args(["ls-files", "--", &format!("tests/{pile}")])
-        .output()
-        .map_err(|e| format!("git ls-files: {e}"))?;
-    if !ls.status.success() {
-        return Err(format!("git ls-files failed in {}", lean_src.display()));
-    }
-    let mut files: Vec<String> = String::from_utf8_lossy(&ls.stdout)
-        .lines()
-        .filter_map(|l| {
-            l.strip_prefix(&format!("tests/{pile}/"))
-                .map(str::to_string)
-        })
-        .filter(|n| n.ends_with(".lean") && !n.contains('/'))
-        .filter(|n| args.value("filter").is_none_or(|f| n.contains(f)))
-        .collect();
+    let mut files: Vec<String> = if let Some(d) = &dir {
+        std::fs::read_dir(d)
+            .map_err(|e| format!("{}: {e}", d.display()))?
+            .flatten()
+            .filter_map(|e| e.file_name().into_string().ok())
+            .filter(|n| n.ends_with(".lean"))
+            .collect()
+    } else {
+        // Tests are the tracked `.lean` files: tests write scratch files (git-ignored) into the pile.
+        let ls = Command::new("git")
+            .arg("-C")
+            .arg(&lean_src)
+            .args(["ls-files", "--", &format!("tests/{pile}")])
+            .output()
+            .map_err(|e| format!("git ls-files: {e}"))?;
+        if !ls.status.success() {
+            return Err(format!("git ls-files failed in {}", lean_src.display()));
+        }
+        String::from_utf8_lossy(&ls.stdout)
+            .lines()
+            .filter_map(|l| {
+                l.strip_prefix(&format!("tests/{pile}/"))
+                    .map(str::to_string)
+            })
+            .filter(|n| n.ends_with(".lean") && !n.contains('/'))
+            .collect()
+    };
+    files.retain(|n| args.value("filter").is_none_or(|f| n.contains(f)));
     files.sort();
     let results = par_map(&files, crate::util::jobs(&args), |f| run_test(&ctx, f));
     if args.value("keep").is_none() {
@@ -606,6 +650,7 @@ pub fn bench(args: impl Iterator<Item = String>) -> Result<(), String> {
         tmp: tmp.clone(),
         bench: true,
         timeout: Duration::from_secs(1800),
+        update_expected: false,
     };
     let mut files: Vec<String> = std::fs::read_dir(&ctx.pile)
         .map_err(|e| e.to_string())?

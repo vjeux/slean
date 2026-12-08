@@ -18,16 +18,6 @@ macro_rules! stubs {
 }
 
 stubs! {
-    // share-common (R2)
-    lean_sharecommon_eq, lean_sharecommon_hash, lean_sharecommon_quick, lean_state_sharecommon,
-    // byte slices
-    lean_byteslice_beq,
-    // file system and processes (R2)
-    lean_io_allocprof,
-    lean_io_process_child_kill, lean_io_process_child_pid, lean_io_process_child_take_stdin,
-    lean_io_process_child_try_wait, lean_io_process_child_wait,
-    lean_io_process_spawn,
-
     // CaDiCaL SAT solver bindings
     lean_cadical_signature, lean_cadical_solver_active, lean_cadical_solver_add, lean_cadical_solver_assume,
     lean_cadical_solver_clause, lean_cadical_solver_conclude, lean_cadical_solver_configurations,

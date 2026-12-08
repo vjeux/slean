@@ -34,6 +34,8 @@ pub mod lean;
 pub mod mutex;
 pub mod nat;
 pub mod object;
+pub mod process;
+pub mod sharecommon;
 pub mod stack_overflow;
 pub mod string;
 pub mod stubs;
