@@ -163,6 +163,7 @@ pub unsafe fn monadic(
                 format!("state {index}: {lean} words of changes"),
                 format!("state {index}: {port} words of changes (differs)"),
             ),
+            Mismatch::Heartbeats { .. } if !port::compares_heartbeats(module) => continue,
             Mismatch::Heartbeats { lean, port } => {
                 (format!("{lean} heartbeats"), format!("{port} heartbeats"))
             }

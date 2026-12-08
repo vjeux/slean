@@ -86,6 +86,25 @@ pub unsafe fn original<F: Copy>(symbol: &str) -> F {
 
 static CALLS: AtomicU64 = AtomicU64::new(0);
 
+/// Modules whose code never runs under a heartbeat budget (Lake outside `Lake.DSL`, the server's
+/// IO-level code): their ports are written from the Lean source and need not allocate like the
+/// compiled code, so their cross-checks compare results and sharing, not heartbeats. Each such
+/// port registers its module with [`without_heartbeat_budget`], from its initializer.
+static UNBUDGETED: std::sync::Mutex<Vec<&'static str>> = std::sync::Mutex::new(Vec::new());
+
+/// Marks `module`'s code as never running under a heartbeat budget (see [`UNBUDGETED`]).
+pub fn without_heartbeat_budget(module: &'static str) {
+    let mut m = UNBUDGETED.lock().unwrap();
+    if !m.contains(&module) {
+        m.push(module);
+    }
+}
+
+/// Whether cross-checks of `module` compare heartbeats (see [`without_heartbeat_budget`]).
+pub fn compares_heartbeats(module: &str) -> bool {
+    !UNBUDGETED.lock().unwrap().contains(&module)
+}
+
 /// Logs a mismatch to `SLEAN_RUST_CHECK_LOG` (or stderr).
 pub fn log_mismatch(module: &str, function: &str, call: u64, expected: &str, actual: &str) {
     let esc = |s: &str| {
@@ -152,7 +171,7 @@ pub fn object(
     if shape_l != shape_r {
         log_mismatch(module, function, call, &digest(&shape_l), &digest(&shape_r));
     }
-    if h3 - h2 != h1 - h0 {
+    if h3 - h2 != h1 - h0 && compares_heartbeats(module) {
         log_mismatch(
             module,
             function,
@@ -184,7 +203,7 @@ pub fn scalar<T: PartialEq + std::fmt::Debug>(
     if l != r {
         log_mismatch(module, function, call, &format!("{l:?}"), &format!("{r:?}"));
     }
-    if h2 - h1 != h1 - h0 {
+    if h2 - h1 != h1 - h0 && compares_heartbeats(module) {
         log_mismatch(
             module,
             function,

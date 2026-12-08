@@ -120,6 +120,41 @@ fn signatures(dir: &Path, jobs: usize) -> Result<BTreeMap<String, String>, Strin
     Ok(out)
 }
 
+pub const PORT_SIGS_USAGE: &str = "  port-sigs --lib <lib/lean> <Module>...
+      For porting a module: its declarations that other modules can call (not private, not the
+      compiler's closed terms, lambdas or specializations), with their compiled signatures
+      (parameter types, borrow marks: `@&` is borrowed, result type), read from <Module>.ir in
+      --lib (for example a stage1 build's lib/lean).
+";
+
+/// `cargo xtask port-sigs`: see [`PORT_SIGS_USAGE`].
+pub fn port_sigs(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let mut lib = None;
+    let mut modules = Vec::new();
+    let mut args = args;
+    while let Some(a) = args.next() {
+        match a.as_str() {
+            "--lib" => lib = Some(PathBuf::from(args.next().ok_or("--lib needs a value")?)),
+            m if !m.starts_with('-') => modules.push(m.to_string()),
+            _ => return Err(format!("unknown argument {a}\n{PORT_SIGS_USAGE}")),
+        }
+    }
+    let lib = lib.ok_or_else(|| format!("--lib is required\n{PORT_SIGS_USAGE}"))?;
+    for m in &modules {
+        let file = lib.join(m.replace('.', "/")).with_extension("ir");
+        let ir =
+            slean_ir::load::read_ir_file(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+        println!("{m}:");
+        for d in &ir.decls {
+            let name = d.name().to_string();
+            if !module_internal(&name) {
+                println!("  {name} {}", signature(d));
+            }
+        }
+    }
+    Ok(())
+}
+
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut base = None;
     let mut patched = None;

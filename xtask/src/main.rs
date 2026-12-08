@@ -29,6 +29,7 @@ fn usage() -> String {
     let tasks = [
         lean_build::USAGE,
         lean_patches::USAGE,
+        lean_patches::PORT_SIGS_USAGE,
         stdlib::USAGE,
         stdlib::CPP_USAGE,
         EXTERNS_USAGE,
@@ -59,6 +60,7 @@ fn main() {
         Some("lean-deps") => lean_build::deps(args),
         Some("lean-build") => lean_build::build(args),
         Some("lean-patches-check") => lean_patches::run(args),
+        Some("port-sigs") => lean_patches::port_sigs(args),
         Some("stdlib") => stdlib::run(args),
         Some("slean") => stdlib::build_slean(args),
         Some("cpp-usage") => stdlib::cpp_usage(args),

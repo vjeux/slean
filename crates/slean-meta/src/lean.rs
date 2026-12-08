@@ -318,7 +318,7 @@ pub fn object(
                 &digest(&words_port),
             );
         }
-        if h3 - h2 != h1 - h0 {
+        if h3 - h2 != h1 - h0 && slean_leanobj::port::compares_heartbeats(module) {
             slean_leanobj::port::log_mismatch(
                 module,
                 function,
@@ -363,7 +363,7 @@ pub fn scalar<T: PartialEq + std::fmt::Debug>(
                 &format!("{r:?}"),
             );
         }
-        if h2 - h1 != h1 - h0 {
+        if h2 - h1 != h1 - h0 && slean_leanobj::port::compares_heartbeats(module) {
             slean_leanobj::port::log_mismatch(
                 module,
                 function,

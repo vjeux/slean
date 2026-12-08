@@ -895,6 +895,9 @@ name = "slean-lake"
 version = "0.0.0"
 dependencies = [
  "slean-frontend",
+ "slean-leanobj",
+ "slean-meta",
+ "slean-rt",
 ]
 
 [[package]]

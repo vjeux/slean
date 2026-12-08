@@ -221,10 +221,12 @@ fn out_dir(args: &Args) -> PathBuf {
         .unwrap_or_else(|| util::repo_root().join("target/slean"))
 }
 
-/// The C symbols defined by the Rust crates `slean` links (the workspace packages `slean-cli`
-/// depends on, transitively), read from their rlibs in a dev-profile build: the release
-/// profile's LTO makes rlibs hold LLVM bitcode without symbol tables. The symbols are the same
-/// in both profiles, and the scan sees exactly what is compiled (macros and cfg included).
+/// The C symbols defined by the Rust crates `slean` and slean's `lake` link (the workspace
+/// packages `slean-cli` and `slean-lake` depend on, transitively), read from their rlibs in a
+/// dev-profile build: the release profile's LTO makes rlibs hold LLVM bitcode without symbol
+/// tables. The symbols are the same in both profiles, and the scan sees exactly what is compiled
+/// (macros and cfg included). Lake's ports live in `slean-lake`, which only `lake` links, and
+/// only `lake` links Lake's modules.
 fn rust_defined_symbols(cargo: &str) -> Result<BTreeSet<String>, String> {
     let root = util::repo_root();
     let out = Command::new(cargo)
@@ -233,14 +235,17 @@ fn rust_defined_symbols(cargo: &str) -> Result<BTreeSet<String>, String> {
             "build",
             "-p",
             "slean-cli",
+            "-p",
+            "slean-lake",
             "--message-format=json-render-diagnostics",
         ])
         .env_remove("SLEAN_LINK_ARGS")
+        .env_remove("SLEAN_LAKE_LINK_ARGS")
         .stderr(std::process::Stdio::inherit())
         .output()
         .map_err(|e| e.to_string())?;
     if !out.status.success() {
-        return Err("cargo build -p slean-cli (without the frontend) failed".into());
+        return Err("cargo build -p slean-cli -p slean-lake (without the frontend) failed".into());
     }
     let workspace = format!("path+file://{}", root.display());
     let mut symbols = BTreeSet::new();
@@ -487,13 +492,18 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     }
     let mut ported: BTreeSet<&str> = BTreeSet::new();
     let mut originals = Vec::new();
-    for u in units.iter().filter(|u| SLEAN_PACKAGES.contains(&u.package)) {
+    // Lake's ported modules' originals: only slean's `lake` links Lake.
+    let mut lake_originals = Vec::new();
+    for u in units
+        .iter()
+        .filter(|u| SLEAN_PACKAGES.contains(&u.package) || u.package == "Lake")
+    {
         let defs = crate::symbols::object_definitions(&u.o)?;
         let covered: Vec<&String> = defs.iter().filter(|s| replaced.contains(*s)).collect();
         if covered.is_empty() {
             continue;
         }
-        if u.package != "Lean" {
+        if u.package != "Lean" && u.package != "Lake" {
             return Err(format!(
                 "{} is defined in Rust, but {} stays Lean: {}",
                 u.module,
@@ -552,7 +562,11 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
             return Err(format!("objcopy failed for {}", u.o.display()));
         }
         ported.insert(&u.module);
-        originals.push(orig);
+        if u.package == "Lake" {
+            lake_originals.push(orig);
+        } else {
+            originals.push(orig);
+        }
     }
     if !ported.is_empty() {
         eprintln!(
@@ -601,6 +615,9 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     if !originals.is_empty() {
         groups.push(("LeanOriginals".into(), originals));
     }
+    if !lake_originals.is_empty() {
+        groups.push(("LakeOriginals".into(), lake_originals));
+    }
     for (name, members) in &groups {
         let lib = lib_dir.join(format!("lib{name}.a"));
         let rsp = lib_dir.join(format!("lib{name}.rsp"));
@@ -630,7 +647,10 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         if SLEAN_PACKAGES.contains(&name.as_str()) || name == "LeanOriginals" {
             archives.push(lib.clone());
         }
-        if LAKE_PACKAGES.contains(&name.as_str()) || name == "LeanOriginals" {
+        if LAKE_PACKAGES.contains(&name.as_str())
+            || name == "LeanOriginals"
+            || name == "LakeOriginals"
+        {
             lake_archives.push(lib);
         }
     }

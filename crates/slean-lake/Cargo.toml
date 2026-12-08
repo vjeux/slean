@@ -6,9 +6,16 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[lib]
+path = "src/lib.rs"
+
 [[bin]]
 name = "lake"
 path = "src/main.rs"
 
 [dependencies]
 slean-frontend = { path = "../slean-frontend" }
+slean-leanobj = { path = "../slean-leanobj" }
+slean-meta = { path = "../slean-meta" }
+# API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
+slean-rt = { path = "../slean-rt" }
