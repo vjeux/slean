@@ -18,6 +18,7 @@ pub mod export;
 pub mod fetch;
 pub mod hash;
 pub mod normalize;
+pub mod perf;
 pub mod pool;
 pub mod process;
 pub mod report;

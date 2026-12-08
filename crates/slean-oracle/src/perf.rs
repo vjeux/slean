@@ -1,0 +1,537 @@
+//! Performance tracking (`cargo xtask perf`): retired user-space instructions and wall time of
+//! slean against the reference Lean on the oracle's items, written as a results table in the
+//! repository (`perf/README.md`, one JSON file per run in `perf/results/`).
+//!
+//! Every run measures one process at a time with `perf stat -e instructions:u`, alternating the
+//! two sides round after round (so that slow drifts of the machine affect both alike), keeps the
+//! best of the rounds, and reads the reference toolchain's `lib/lean` into the page cache before
+//! each measured process, so that the disk is not measured. Only results that the oracle checks
+//! are compared: slean is measured on an item only if it passes the item, the reference only if
+//! it meets the item's own expectation.
+//!
+//! The machine description and the page-cache warming are adapted from lean-bench's runner
+//! (`runner/src/machine.rs`, `runner/src/run.rs`; https://github.com/vjeux/lean-bench, Apache-2.0,
+//! Copyright 2026 Christopher Chedeau).
+
+use crate::corpus::{self, Ctx, Item, Mode, Status, Task};
+use crate::process::{self, Exit, Spec, Usage};
+use crate::toolchain;
+use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
+use std::fmt::Write as _;
+use std::path::Path;
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct Machine {
+    /// A name given with `--machine-id`, to tell machines apart.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    pub cpu: String,
+    pub logical_cpus: usize,
+    pub physical_cores: usize,
+    pub memory_gib: f64,
+    pub os: String,
+    pub kernel: String,
+}
+
+fn read(path: &str) -> String {
+    std::fs::read_to_string(path).unwrap_or_default()
+}
+
+/// The machine, without its host name.
+pub fn describe_machine(id: Option<String>) -> Machine {
+    let cpuinfo = read("/proc/cpuinfo");
+    let field = |l: &str, k: &str| {
+        l.strip_prefix(k)
+            .map(|r| r.trim_start_matches([' ', '\t', ':']).trim().to_string())
+    };
+    let cpu = cpuinfo
+        .lines()
+        .find_map(|l| field(l, "model name"))
+        .unwrap_or_else(|| "unknown".into());
+    let mut cores = HashSet::new();
+    let (mut phys, mut core) = (String::new(), String::new());
+    for l in cpuinfo.lines() {
+        if let Some(v) = field(l, "physical id") {
+            phys = v;
+        } else if let Some(v) = field(l, "core id") {
+            core = v;
+        } else if l.trim().is_empty() && !core.is_empty() {
+            cores.insert((phys.clone(), core.clone()));
+        }
+    }
+    let logical = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(0);
+    let mem_kb: f64 = read("/proc/meminfo")
+        .lines()
+        .find_map(|l| l.strip_prefix("MemTotal:"))
+        .and_then(|v| v.trim().trim_end_matches("kB").trim().parse().ok())
+        .unwrap_or(0.0);
+    let os = read("/etc/os-release")
+        .lines()
+        .find_map(|l| l.strip_prefix("PRETTY_NAME="))
+        .map(|v| v.trim_matches('"').to_string())
+        .unwrap_or_else(|| std::env::consts::OS.to_string());
+    Machine {
+        id,
+        cpu,
+        logical_cpus: logical,
+        physical_cores: if cores.is_empty() {
+            logical
+        } else {
+            cores.len()
+        },
+        memory_gib: (mem_kb / 1024.0 / 1024.0 * 10.0).round() / 10.0,
+        os,
+        kernel: read("/proc/sys/kernel/osrelease")
+            .trim()
+            .split('-')
+            .next()
+            .unwrap_or("")
+            .to_string(),
+    }
+}
+
+/// Reads the files Lean loads from `dir` (a toolchain's `lib/lean`): everything but static
+/// libraries and `.ilean` files.
+fn warm(dir: &Path) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for e in entries.flatten() {
+        let path = e.path();
+        match e.file_type() {
+            Ok(t) if t.is_dir() => warm(&path),
+            Ok(t) if t.is_file() && !path.extension().is_some_and(|x| x == "a" || x == "ilean") => {
+                if let Ok(mut f) = std::fs::File::open(&path) {
+                    let _ = std::io::copy(&mut f, &mut std::io::sink());
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn warm_file(path: &Path) {
+    if let Ok(mut f) = std::fs::File::open(path) {
+        let _ = std::io::copy(&mut f, &mut std::io::sink());
+    }
+}
+
+/// The best (smallest) of a side's rounds, per measure.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug)]
+pub struct Best {
+    pub instructions: u64,
+    pub wall_s: f64,
+    pub user_s: f64,
+    pub sys_s: f64,
+    pub max_rss_kb: u64,
+    pub major_faults: u64,
+}
+
+impl Best {
+    fn of(runs: &[Usage]) -> Option<Best> {
+        if runs.is_empty() {
+            return None;
+        }
+        let minf = |f: fn(&Usage) -> f64| runs.iter().map(f).fold(f64::INFINITY, f64::min);
+        let minu = |f: fn(&Usage) -> u64| runs.iter().map(f).min().unwrap_or(0);
+        Some(Best {
+            instructions: minu(|u| u.instructions.unwrap_or(0)),
+            wall_s: minf(|u| u.wall_s),
+            user_s: minf(|u| u.user_s),
+            sys_s: minf(|u| u.sys_s),
+            max_rss_kb: minu(|u| u.max_rss_kb),
+            major_faults: minu(|u| u.major_faults),
+        })
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct PerfItem {
+    pub corpus: String,
+    pub id: String,
+    pub mode: Mode,
+    pub reference: Option<Best>,
+    pub slean: Option<Best>,
+    /// Why a side was not measured, or why a measured run was dropped.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct PerfReport {
+    /// UTC, `YYYY-MM-DDTHH:MM:SSZ`.
+    pub date: String,
+    /// The slean commit measured (`git rev-parse --short HEAD` of the checkout).
+    pub commit: String,
+    /// Hash of the slean binary.
+    pub slean: String,
+    pub reference: String,
+    pub machine: Machine,
+    pub runs: u32,
+    pub items: Vec<PerfItem>,
+}
+
+/// Seconds since the Unix epoch as a UTC time `YYYY-MM-DDTHH:MM:SSZ` (Howard Hinnant's civil
+/// date algorithm).
+pub fn utc(secs: u64) -> String {
+    let days = (secs / 86400) as i64;
+    let rem = secs % 86400;
+    let z = days + 719468;
+    let era = z.div_euclid(146097);
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = if m <= 2 { y + 1 } else { y };
+    format!(
+        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z",
+        rem / 3600,
+        rem % 3600 / 60,
+        rem % 60
+    )
+}
+
+/// The commands of one measured run of one side of an item: untimed setup steps (`lake build`
+/// of a `lake-exe` program), the measured command, and its expected exit code. Made anew for
+/// every run, since a `lake build` program needs a fresh copy of its project.
+fn run_specs(ctx: &Ctx, item: &Item, slean_side: bool) -> Result<(Vec<Spec>, Spec, i32), String> {
+    match &item.task {
+        Task::Kernel(t) => {
+            let expected = match t.expected {
+                corpus::Outcome::Reject => 1,
+                _ => 0,
+            };
+            let spec = if slean_side {
+                let sl = ctx.slean.as_ref().ok_or("slean is not run")?;
+                toolchain::clean_env(Spec::new(&sl.bin, &ctx.work))
+                    .arg("check")
+                    .arg(&t.export)
+            } else {
+                ctx.reference
+                    .spec("leanchecker", &ctx.work)
+                    .arg("--from-export")
+                    .arg(&t.export)
+            };
+            Ok((vec![], spec.timeout(t.timeout), expected))
+        }
+        Task::Cmd(t) => {
+            let (bin, _) = corpus::cmd_side(ctx, slean_side)?;
+            let dir = corpus::cmd_dir(ctx, item, t, slean_side)?;
+            let setup = t
+                .setup
+                .iter()
+                .map(|s| corpus::cmd_step_spec(t, s, &bin, &dir))
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok((setup, corpus::cmd_step_spec(t, &t.step, &bin, &dir)?, 0))
+        }
+        _ => Err(format!("{}: not a kernel or command item", item.id)),
+    }
+}
+
+fn measurable(item: &Item) -> bool {
+    matches!(item.task, Task::Kernel(_) | Task::Cmd(_))
+}
+
+/// Measures `items` (with their corpus names): checks them with the oracle first (cached), then
+/// `runs` interleaved rounds.
+pub fn measure(
+    ctx: &Ctx,
+    items: &[(String, Item)],
+    runs: u32,
+    commit: &str,
+    machine: Machine,
+) -> Result<PerfReport, String> {
+    // The oracle decides which sides may be compared.
+    let jobs: Vec<crate::pool::Job<&Item>> = items
+        .iter()
+        .map(|(_, i)| crate::pool::Job {
+            item: i,
+            cost: i.cost,
+            serial: false,
+        })
+        .collect();
+    let checked = crate::pool::run("perf: oracle checks", jobs, ctx.jobs, |item| {
+        corpus::check(ctx, item, None)
+    });
+    let mut out: Vec<PerfItem> = vec![];
+    // Which sides are measured, per item: [reference, slean].
+    let mut measured: Vec<[bool; 2]> = vec![];
+    for ((corpus_name, item), res) in items.iter().zip(&checked) {
+        let mut notes = vec![];
+        let reference = measurable(item) && res.reference_ok == Some(true);
+        if !reference {
+            notes.push(format!(
+                "reference not measured: it does not meet the item's expectation: {}",
+                res.reference_detail
+            ));
+        }
+        let slean = measurable(item) && ctx.slean.is_some() && res.status == Status::Pass;
+        if ctx.slean.is_some() && !slean {
+            notes.push(format!(
+                "slean not measured: {}{}",
+                res.status.name(),
+                res.decline_reason
+                    .as_ref()
+                    .map(|r| format!(" ({r})"))
+                    .unwrap_or_default()
+            ));
+        }
+        out.push(PerfItem {
+            corpus: corpus_name.clone(),
+            id: item.id.clone(),
+            mode: item.mode(),
+            reference: None,
+            slean: None,
+            notes,
+        });
+        measured.push([reference, slean]);
+    }
+    let lib = ctx.reference.dir.join("lib").join("lean");
+    let mut usages: Vec<[Vec<Usage>; 2]> = items.iter().map(|_| [vec![], vec![]]).collect();
+    let total = measured
+        .iter()
+        .map(|m| m.iter().filter(|x| **x).count())
+        .sum::<usize>()
+        * runs as usize;
+    let mut done = 0;
+    for round in 0..runs {
+        for (k, (_, item)) in items.iter().enumerate() {
+            for s in 0..2 {
+                if !measured[k][s] {
+                    continue;
+                }
+                done += 1;
+                let side = if s == 0 { "reference" } else { "slean" };
+                eprintln!(
+                    "  perf [{done}/{total}] round {} {side} {} {}",
+                    round + 1,
+                    out[k].corpus,
+                    out[k].id
+                );
+                let (setup, mut spec, expected) = run_specs(ctx, item, s == 1)?;
+                let log = ctx.log(
+                    "perf",
+                    &format!("{}-{}-{side}-{}", out[k].corpus, out[k].id, round + 1),
+                );
+                std::fs::create_dir_all(log.parent().unwrap()).map_err(|e| e.to_string())?;
+                let mut failed = None;
+                for (i, st) in setup.iter().enumerate() {
+                    let o = process::run(st, &log.with_extension(format!("setup{i}.log")))?;
+                    if o.exit != Exit::Code(0) {
+                        failed = Some(format!("setup step failed ({})", o.exit));
+                        break;
+                    }
+                }
+                if failed.is_none() {
+                    warm(&lib);
+                    if let Some(sl) = &ctx.slean {
+                        warm_file(&sl.bin);
+                    }
+                    spec.perf = true;
+                    let o = process::run(&spec, &log)?;
+                    if o.exit != Exit::Code(expected) {
+                        failed = Some(format!(
+                            "{} where the oracle saw exit code {expected}; log {}",
+                            o.exit,
+                            log.display()
+                        ));
+                    } else {
+                        usages[k][s].push(o.usage);
+                    }
+                }
+                if let Some(why) = failed {
+                    out[k]
+                        .notes
+                        .push(format!("{side} run {} dropped: {why}", round + 1));
+                    measured[k][s] = false;
+                    usages[k][s].clear();
+                }
+            }
+        }
+    }
+    for (k, item) in out.iter_mut().enumerate() {
+        item.reference = Best::of(&usages[k][0]);
+        item.slean = Best::of(&usages[k][1]);
+    }
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    Ok(PerfReport {
+        date: utc(now),
+        commit: commit.to_string(),
+        slean: ctx
+            .slean
+            .as_ref()
+            .map(|s| s.id.hex()[..12].to_string())
+            .unwrap_or_default(),
+        reference: ctx.reference.version.clone(),
+        machine,
+        runs,
+        items: out,
+    })
+}
+
+fn giga(n: u64) -> String {
+    if n >= 1_000_000_000 {
+        format!("{:.2} G", n as f64 / 1e9)
+    } else {
+        format!("{:.1} M", n as f64 / 1e6)
+    }
+}
+
+fn geomean(v: &[f64]) -> Option<f64> {
+    if v.is_empty() {
+        None
+    } else {
+        Some((v.iter().map(|x| x.ln()).sum::<f64>() / v.len() as f64).exp())
+    }
+}
+
+/// The geometric means of slean's ratios to the reference (instructions, wall time) and how many
+/// items both sides were measured on.
+pub fn summary(r: &PerfReport) -> (usize, Option<f64>, Option<f64>) {
+    let (mut ins, mut wall) = (vec![], vec![]);
+    for i in &r.items {
+        if let (Some(a), Some(b)) = (i.reference, i.slean) {
+            if a.instructions > 0 && b.instructions > 0 {
+                ins.push(b.instructions as f64 / a.instructions as f64);
+            }
+            if a.wall_s > 0.0 && b.wall_s > 0.0 {
+                wall.push(b.wall_s / a.wall_s);
+            }
+        }
+    }
+    (ins.len(), geomean(&ins), geomean(&wall))
+}
+
+/// The Markdown page of the latest report and the history of all of them (oldest first).
+pub fn table(latest: &PerfReport, history: &[PerfReport]) -> String {
+    let mut s = String::new();
+    let _ = writeln!(s, "# Performance\n");
+    let _ = writeln!(
+        s,
+        "slean against the reference Lean v4.36.0 on the oracle's items, measured with `cargo xtask perf`: retired user-space instructions (`perf stat -e instructions:u`) and wall time, one process at a time, the two sides alternating round after round, best of {} rounds, with the reference toolchain's `lib/lean` read into the page cache before every measured process. A side is measured on an item only if the oracle accepts its result there (slean passes the item, the reference meets the item's own expectation); a dash means it was not measured, for the reason in the notes. Ratios are slean / Lean: below 1 is faster.\n",
+        latest.runs
+    );
+    let m = &latest.machine;
+    let _ = writeln!(
+        s,
+        "Latest run: {}, slean commit `{}`, {}; machine{}: {}, {} logical CPUs, {} GiB, {}, Linux {}.\n",
+        latest.date,
+        latest.commit,
+        latest.reference,
+        m.id.as_ref().map(|i| format!(" {i}")).unwrap_or_default(),
+        m.cpu,
+        m.logical_cpus,
+        m.memory_gib,
+        m.os,
+        m.kernel
+    );
+    let mut groups: Vec<(String, Mode)> = latest
+        .items
+        .iter()
+        .map(|i| (i.corpus.clone(), i.mode))
+        .collect();
+    groups.dedup();
+    let mut seen = HashSet::new();
+    groups.retain(|g| seen.insert(g.clone()));
+    for (corpus, mode) in groups {
+        let what = match mode {
+            Mode::Kernel => "kernel (`leanchecker --from-export` against `slean check`)",
+            Mode::Elab => "programs (`lean` against slean)",
+            Mode::Decls => "declarations",
+        };
+        let _ = writeln!(s, "## {corpus}: {what}\n");
+        let _ = writeln!(
+            s,
+            "| item | Lean instructions | slean instructions | ratio | Lean wall | slean wall | ratio | Lean max RSS |"
+        );
+        let _ = writeln!(s, "|---|--:|--:|--:|--:|--:|--:|--:|");
+        let mut notes = vec![];
+        for i in latest
+            .items
+            .iter()
+            .filter(|i| i.corpus == corpus && i.mode == mode)
+        {
+            let cell = |b: Option<Best>, f: &dyn Fn(Best) -> String| {
+                b.map(f).unwrap_or_else(|| "—".into())
+            };
+            let ratio = |a: Option<f64>, b: Option<f64>| match (a, b) {
+                (Some(a), Some(b)) if a > 0.0 => format!("{:.3}", b / a),
+                _ => "—".into(),
+            };
+            let _ = writeln!(
+                s,
+                "| {} | {} | {} | {} | {} | {} | {} | {} |",
+                i.id,
+                cell(i.reference, &|b| giga(b.instructions)),
+                cell(i.slean, &|b| giga(b.instructions)),
+                ratio(
+                    i.reference.map(|b| b.instructions as f64),
+                    i.slean.map(|b| b.instructions as f64)
+                ),
+                cell(i.reference, &|b| format!("{:.2} s", b.wall_s)),
+                cell(i.slean, &|b| format!("{:.2} s", b.wall_s)),
+                ratio(i.reference.map(|b| b.wall_s), i.slean.map(|b| b.wall_s)),
+                cell(i.reference, &|b| format!(
+                    "{:.0} MB",
+                    b.max_rss_kb as f64 / 1024.0
+                )),
+            );
+            for n in &i.notes {
+                notes.push(format!("{}: {n}", i.id));
+            }
+        }
+        if !notes.is_empty() {
+            let _ = writeln!(s, "\n<details><summary>Notes ({})</summary>\n", notes.len());
+            for n in notes {
+                let _ = writeln!(s, "- {}", n.replace('\n', " "));
+            }
+            let _ = writeln!(s, "\n</details>");
+        }
+        let _ = writeln!(s);
+    }
+    let _ = writeln!(s, "## History\n");
+    let _ = writeln!(
+        s,
+        "| date | commit | items compared | instructions (geometric mean of ratios) | wall time (geometric mean of ratios) |"
+    );
+    let _ = writeln!(s, "|---|---|--:|--:|--:|");
+    for r in history {
+        let (n, ins, wall) = summary(r);
+        let f = |x: Option<f64>| x.map(|v| format!("{v:.3}")).unwrap_or_else(|| "—".into());
+        let _ = writeln!(
+            s,
+            "| {} | `{}` | {n} | {} | {} |",
+            r.date,
+            r.commit,
+            f(ins),
+            f(wall)
+        );
+    }
+    s
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dates() {
+        assert_eq!(utc(0), "1970-01-01T00:00:00Z");
+        assert_eq!(utc(1796716800), "2026-12-08T08:00:00Z");
+    }
+
+    #[test]
+    fn geometric_means() {
+        assert!((geomean(&[0.5, 2.0]).unwrap() - 1.0).abs() < 1e-12);
+        assert_eq!(geomean(&[]), None);
+    }
+}

@@ -1133,8 +1133,9 @@ fn step_string(s: &Step) -> String {
         .join(" ")
 }
 
-fn run_cmd_side(ctx: &Ctx, item: &Item, t: &CmdTask, slean_side: bool) -> Result<CmdRun, String> {
-    let (bin, side_id) = match (&ctx.slean, slean_side) {
+/// The `bin` directory of a side for command items, and the side's identity.
+pub fn cmd_side(ctx: &Ctx, slean_side: bool) -> Result<(PathBuf, H), String> {
+    Ok(match (&ctx.slean, slean_side) {
         (Some(sl), true) => (
             ctx.slean_toolchain()?.join("bin"),
             KeyBuilder::new("slean-side")
@@ -1143,7 +1144,58 @@ fn run_cmd_side(ctx: &Ctx, item: &Item, t: &CmdTask, slean_side: bool) -> Result
                 .finish(),
         ),
         _ => (ctx.reference.dir.join("bin"), ctx.reference_id),
+    })
+}
+
+/// The directory a command item runs in on one side: a fresh copy of its directory, or the
+/// directory itself.
+pub fn cmd_dir(ctx: &Ctx, item: &Item, t: &CmdTask, slean_side: bool) -> Result<PathBuf, String> {
+    if !t.copy {
+        return Ok(t.dir.clone());
+    }
+    let safe: String = item
+        .id
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+        .collect();
+    let d = ctx
+        .work
+        .join("runs")
+        .join("cmd")
+        .join(if slean_side { "slean" } else { "reference" })
+        .join(safe);
+    crate::fetch::remove_tree(&d)?;
+    crate::fetch::copy_tree(&t.dir, &d, &[".lake"])?;
+    Ok(d)
+}
+
+/// One step of a command item on one side (`bin` from [`cmd_side`], `dir` from [`cmd_dir`]).
+pub fn cmd_step_spec(t: &CmdTask, s: &Step, bin: &Path, dir: &Path) -> Result<Spec, String> {
+    let program = match &s.program {
+        Program::Tool(Tool::Lean) => bin.join("lean"),
+        Program::Tool(Tool::Lake) => bin.join("lake"),
+        Program::Exe(p) => dir.join(p),
     };
+    let mut path = std::ffi::OsString::from(bin);
+    if let Some(p) = std::env::var_os("PATH") {
+        path.push(":");
+        path.push(p);
+    }
+    let mut spec = toolchain::clean_env(Spec::new(program, dir))
+        .args(&s.args)
+        .env("PATH", path)
+        .timeout(t.timeout);
+    if !t.lean_path.is_empty() {
+        spec = spec.env(
+            "LEAN_PATH",
+            std::env::join_paths(&t.lean_path).map_err(|e| e.to_string())?,
+        );
+    }
+    Ok(spec)
+}
+
+fn run_cmd_side(ctx: &Ctx, item: &Item, t: &CmdTask, slean_side: bool) -> Result<CmdRun, String> {
+    let (bin, side_id) = cmd_side(ctx, slean_side)?;
     let mut k = KeyBuilder::new("cmd");
     k.hash(side_id)
         .str(&item.id)
@@ -1170,24 +1222,7 @@ fn run_cmd_side(ctx: &Ctx, item: &Item, t: &CmdTask, slean_side: bool) -> Result
     if let Some(r) = ctx.cache.get::<CmdRun>(ns, &key) {
         return Ok(r);
     }
-    let dir = if t.copy {
-        let safe: String = item
-            .id
-            .chars()
-            .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
-            .collect();
-        let d = ctx
-            .work
-            .join("runs")
-            .join("cmd")
-            .join(if slean_side { "slean" } else { "reference" })
-            .join(safe);
-        crate::fetch::remove_tree(&d)?;
-        crate::fetch::copy_tree(&t.dir, &d, &[".lake"])?;
-        d
-    } else {
-        t.dir.clone()
-    };
+    let dir = cmd_dir(ctx, item, t, slean_side)?;
     let trace = ctx
         .work
         .join("tmp")
@@ -1195,29 +1230,13 @@ fn run_cmd_side(ctx: &Ctx, item: &Item, t: &CmdTask, slean_side: bool) -> Result
         .join(format!("{key}.txt"));
     std::fs::create_dir_all(trace.parent().unwrap()).map_err(|e| e.to_string())?;
     let _ = std::fs::remove_file(&trace);
-    let lean_path = std::env::join_paths(&t.lean_path).map_err(|e| e.to_string())?;
-    let mk = |s: &Step| -> Spec {
-        let program = match &s.program {
-            Program::Tool(Tool::Lean) => bin.join("lean"),
-            Program::Tool(Tool::Lake) => bin.join("lake"),
-            Program::Exe(p) => dir.join(p),
-        };
-        let mut path = std::ffi::OsString::from(&bin);
-        if let Some(p) = std::env::var_os("PATH") {
-            path.push(":");
-            path.push(p);
-        }
-        let mut spec = toolchain::clean_env(Spec::new(program, &dir))
-            .args(&s.args)
-            .env("PATH", path)
-            .timeout(t.timeout);
-        if !t.lean_path.is_empty() {
-            spec = spec.env("LEAN_PATH", &lean_path);
-        }
-        if slean_side {
-            spec = spec.env("SLEAN_TRACE", &trace);
-        }
-        spec
+    let mk = |s: &Step| -> Result<Spec, String> {
+        let spec = cmd_step_spec(t, s, &bin, &dir)?;
+        Ok(if slean_side {
+            spec.env("SLEAN_TRACE", &trace)
+        } else {
+            spec
+        })
     };
     let log = ctx.log(ns, &item.id);
     std::fs::create_dir_all(log.parent().unwrap()).map_err(|e| e.to_string())?;
@@ -1230,7 +1249,7 @@ fn run_cmd_side(ctx: &Ctx, item: &Item, t: &CmdTask, slean_side: bool) -> Result
     let mut run = None;
     for (i, s) in t.setup.iter().enumerate() {
         let slog = log.with_extension(format!("setup{i}.log"));
-        let o = process::run(&mk(s), &slog)?;
+        let o = process::run(&mk(s)?, &slog)?;
         if o.exit != Exit::Code(0) {
             let output = read(&slog);
             run = Some(CmdRun {
@@ -1251,7 +1270,7 @@ fn run_cmd_side(ctx: &Ctx, item: &Item, t: &CmdTask, slean_side: bool) -> Result
     let run = match run {
         Some(r) => r,
         None => {
-            let o = process::run(&mk(&t.step), &log)?;
+            let o = process::run(&mk(&t.step)?, &log)?;
             let raw = read(&log);
             CmdRun {
                 setup_error: None,

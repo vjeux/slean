@@ -1,0 +1,185 @@
+//! `cargo xtask perf`: instructions and wall time of slean against the reference Lean on the
+//! oracle's items, written to `perf/results/` and `perf/README.md` (see slean-oracle's `perf`).
+
+use crate::oracle::{build_slean, repo_root, work_dir};
+use clap::Parser;
+use slean_oracle::corpora::{self, Options};
+use slean_oracle::corpus::{Ctx, Item, Mode};
+use slean_oracle::perf::{self, PerfReport};
+use slean_oracle::process;
+use slean_oracle::slean::Slean;
+use slean_oracle::toolchain::Reference;
+use std::path::PathBuf;
+
+pub const USAGE: &str =
+    "  perf [--corpus C] [--filter S] [--runs N] [--slean BIN] [--no-write] [...]
+      Measure instructions and wall time of slean against the reference Lean v4.36.0 on the
+      oracle's items (default: lean-bench), and write perf/results/<date>-<commit>.json and
+      the table perf/README.md. `cargo xtask perf --help` lists the options.
+";
+
+#[derive(Parser)]
+#[command(
+    name = "cargo xtask perf",
+    about = "Measure slean against the reference Lean on the oracle's items"
+)]
+struct PerfArgs {
+    /// Corpora whose kernel and program items are measured (default: lean-bench).
+    #[arg(long)]
+    corpus: Vec<String>,
+    /// Only items whose id contains one of these substrings.
+    #[arg(long)]
+    filter: Vec<String>,
+    /// Skip items whose id contains one of these substrings.
+    #[arg(long)]
+    exclude: Vec<String>,
+    /// Only these modes: kernel, elab (both by default).
+    #[arg(long)]
+    mode: Vec<String>,
+    /// Rounds: each side runs this many times per item, alternating; the best is kept.
+    #[arg(long, default_value_t = 3)]
+    runs: u32,
+    /// The slean binary (default: build `slean` in release mode).
+    #[arg(long)]
+    slean: Option<PathBuf>,
+    /// Only measure the reference.
+    #[arg(long)]
+    reference_only: bool,
+    /// Also items that need large downloads or long builds.
+    #[arg(long)]
+    full: bool,
+    /// A name for the machine in the results.
+    #[arg(long)]
+    machine_id: Option<String>,
+    /// Print the table without writing perf/.
+    #[arg(long)]
+    no_write: bool,
+    /// Parallel jobs for the oracle checks that come first (measurements run one at a time).
+    #[arg(long, short)]
+    jobs: Option<usize>,
+    /// The oracle's work directory (default: $SLEAN_ORACLE_DIR, or ~/.cache/slean-oracle).
+    #[arg(long)]
+    work_dir: Option<PathBuf>,
+}
+
+fn git(args: &[&str]) -> String {
+    std::process::Command::new("git")
+        .args(args)
+        .current_dir(repo_root())
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default()
+}
+
+pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let argv = std::iter::once("cargo xtask perf".to_string()).chain(args);
+    let a = match PerfArgs::try_parse_from(argv) {
+        Ok(a) => a,
+        Err(e) => e.exit(),
+    };
+    process::install_signal_handlers();
+    let work = work_dir(a.work_dir);
+    std::fs::create_dir_all(&work).map_err(|e| format!("{}: {e}", work.display()))?;
+    let work = work.canonicalize().map_err(|e| e.to_string())?;
+    let reference = Reference::locate(None, false, &work.join("logs"))?;
+    let slean = if a.reference_only {
+        None
+    } else {
+        Some(Slean::new(&match a.slean {
+            Some(p) => p,
+            None => build_slean()?,
+        })?)
+    };
+    let jobs = a.jobs.unwrap_or_else(|| {
+        std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(1)
+    });
+    let ctx = Ctx::new(work.clone(), jobs, reference, slean, false, true)?;
+    let modes = a
+        .mode
+        .iter()
+        .map(|m| Mode::parse(m))
+        .collect::<Result<Vec<_>, _>>()?;
+    let opts = Options {
+        full: a.full,
+        filter: a.filter,
+        exclude: a.exclude,
+    };
+    let names = if a.corpus.is_empty() {
+        vec!["lean-bench".to_string()]
+    } else {
+        a.corpus
+    };
+    let mut items: Vec<(String, Item)> = vec![];
+    for name in &names {
+        let c = corpora::by_name(name).ok_or_else(|| format!("unknown corpus {name:?}"))?;
+        eprintln!("perf: preparing {name}");
+        for i in c.prepare(&ctx, &opts)?.items {
+            let mode = i.mode();
+            let kind_ok = matches!(
+                i.task,
+                slean_oracle::corpus::Task::Kernel(_) | slean_oracle::corpus::Task::Cmd(_)
+            );
+            if kind_ok && (modes.is_empty() || modes.contains(&mode)) {
+                items.push((name.clone(), i));
+            }
+        }
+    }
+    let mut commit = git(&["rev-parse", "--short=12", "HEAD"]);
+    if !git(&["status", "--porcelain", "--untracked-files=no"]).is_empty() {
+        commit.push_str("-dirty");
+    }
+    let report = perf::measure(
+        &ctx,
+        &items,
+        a.runs,
+        &commit,
+        perf::describe_machine(a.machine_id),
+    )?;
+    ctx.save_file_hashes()?;
+    let dir = repo_root().join("perf");
+    let results = dir.join("results");
+    let mut history: Vec<PerfReport> = vec![];
+    if let Ok(entries) = std::fs::read_dir(&results) {
+        for e in entries.flatten() {
+            if e.path().extension().is_some_and(|x| x == "json") {
+                let text = std::fs::read(e.path()).map_err(|e| e.to_string())?;
+                history.push(
+                    serde_json::from_slice(&text)
+                        .map_err(|err| format!("{}: {err}", e.path().display()))?,
+                );
+            }
+        }
+    }
+    history.push(report.clone());
+    history.sort_by(|x, y| x.date.cmp(&y.date));
+    let page = perf::table(&report, &history);
+    if a.no_write {
+        println!("{page}");
+        return Ok(());
+    }
+    let name = format!("{}-{}.json", report.date.replace(':', ""), report.commit);
+    let file = results.join(name);
+    slean_oracle::cache::write_atomic(
+        &file,
+        &serde_json::to_vec_pretty(&report).map_err(|e| e.to_string())?,
+    )?;
+    slean_oracle::cache::write_atomic(&dir.join("README.md"), page.as_bytes())?;
+    let (n, ins, wall) = perf::summary(&report);
+    println!(
+        "perf: {} items, {n} compared; geometric mean of slean/Lean: instructions {}, wall {}",
+        report.items.len(),
+        ins.map(|v| format!("{v:.3}")).unwrap_or_else(|| "—".into()),
+        wall.map(|v| format!("{v:.3}"))
+            .unwrap_or_else(|| "—".into())
+    );
+    println!(
+        "wrote {} and {}",
+        file.display(),
+        dir.join("README.md").display()
+    );
+    Ok(())
+}

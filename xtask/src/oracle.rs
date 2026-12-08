@@ -75,14 +75,14 @@ struct OracleArgs {
     details: usize,
 }
 
-fn repo_root() -> PathBuf {
+pub fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .expect("xtask lives in the workspace")
         .to_path_buf()
 }
 
-fn build_slean() -> Result<PathBuf, String> {
+pub fn build_slean() -> Result<PathBuf, String> {
     let root = repo_root();
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let status = std::process::Command::new(cargo)
@@ -103,7 +103,7 @@ fn build_slean() -> Result<PathBuf, String> {
     Ok(root.join("target").join("release").join("slean"))
 }
 
-fn work_dir(explicit: Option<PathBuf>) -> PathBuf {
+pub fn work_dir(explicit: Option<PathBuf>) -> PathBuf {
     explicit
         .or_else(|| std::env::var_os("SLEAN_ORACLE_DIR").map(PathBuf::from))
         .unwrap_or_else(|| {
