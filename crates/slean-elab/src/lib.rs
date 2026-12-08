@@ -9,6 +9,7 @@
 pub mod error_utils;
 pub mod error_utils_safe;
 pub mod legacy;
+pub mod rec_app_syntax;
 
 /// Every port's exported symbols, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
