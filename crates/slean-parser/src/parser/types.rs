@@ -1278,6 +1278,8 @@ macro_rules! globals {
 }
 
 globals!(
+    l_Lean_Parser_InputContext_endPos__valid___autoParam,
+    l_Lean_Parser_InputContext_mk___auto__1,
     l_Lean_Parser_maxPrec,
     l_Lean_Parser_argPrec,
     l_Lean_Parser_leadPrec,
@@ -1407,6 +1409,30 @@ unsafe fn init_globals() {
     }
 }
 
+/// `InputContext.endPos_valid._autoParam` (Types.lean: `endPos_valid : endPos ≤ inputString.rawEndPos
+/// := by simp`): the syntax of the tactic block `simp`, which `InputContext.mk._auto_1` shares.
+fn input_context_end_pos_valid_auto() -> Syntax {
+    let node =
+        |k: Name, args: Vec<Syntax>| Syntax::node(SourceInfo::none(), k, Array::from_vec(args));
+    let tac = |n: &str| Name::of(&["Lean", "Parser", "Tactic", n]);
+    let null = |args: Vec<Syntax>| node(Name::of(&["null"]), args);
+    let simp = node(
+        tac("simp"),
+        vec![
+            Syntax::atom(SourceInfo::none(), Str::new("simp")),
+            node(tac("optConfig"), vec![null(vec![])]),
+            null(vec![]),
+            null(vec![]),
+            null(vec![]),
+            null(vec![]),
+        ],
+    );
+    node(
+        tac("tacticSeq"),
+        vec![node(tac("tacticSeq1Indented"), vec![null(vec![simp])])],
+    )
+}
+
 /// The doc string `@[builtin_doc]` registers for `withCache` (`withCacheFn`'s).
 const WITH_CACHE_DOC: &str = "Run `p` and record result in parser cache for any further invocation with this `parserName`, parser context, and parser state.\n`p` cannot access syntax stack elements pushed before the invocation in order to make caching independent of parser history.\nAs this excludes trailing parsers from being cached, we also reset `lhsPrec`, which is not read but set by leading parsers, to 0\nin order to increase cache hits. Finally, `errorMsg` is also reset to `none` as a leading parser should not be called in the first\nplace if there was an error.";
 
@@ -1419,6 +1445,8 @@ slean_leanobj::module_init! {
         Init_Data_String_OrderInstances: runtime_initialize_Init_Data_String_OrderInstances, initialize_Init_Data_String_OrderInstances
     ];
     globals: [
+        l_Lean_Parser_InputContext_endPos__valid___autoParam,
+        l_Lean_Parser_InputContext_mk___auto__1,
         l_Lean_Parser_maxPrec,
         l_Lean_Parser_argPrec,
         l_Lean_Parser_leadPrec,
@@ -1455,7 +1483,15 @@ slean_leanobj::module_init! {
             Some(r)
         }
     };
-    meta: |_builtin| None;
+    // the original's meta initializer sets the auto parameter of `InputContext.endPos_valid`, which
+    // structure instances that omit the field elaborate (Mathlib's linters build `InputContext`s)
+    meta: |_builtin| unsafe {
+        let tac = input_context_end_pos_valid_auto().into_raw();
+        lean_mark_persistent(tac);
+        l_Lean_Parser_InputContext_endPos__valid___autoParam = tac;
+        l_Lean_Parser_InputContext_mk___auto__1 = tac;
+        None
+    };
 }
 
 /// Every entry point, referenced from the binary so the linker keeps them.
