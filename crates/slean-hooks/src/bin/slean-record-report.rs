@@ -12,6 +12,8 @@ struct Command {
     pos: u64,
     syntax: String,
     reads: Vec<(String, String)>,
+    /// The names of read keys, when the log has them (`SLEAN_RECORD_NAMES=1`).
+    names: HashMap<String, String>,
 }
 
 fn load(path: &str) -> Result<Vec<Command>, String> {
@@ -19,18 +21,21 @@ fn load(path: &str) -> Result<Vec<Command>, String> {
     let mut out = Vec::new();
     for (i, line) in text.lines().enumerate() {
         let v: Value = serde_json::from_str(line).map_err(|e| format!("{path}:{}: {e}", i + 1))?;
-        let reads = v["reads"]
-            .as_array()
-            .map(|a| {
-                a.iter()
-                    .filter_map(|r| Some((r[0].as_str()?.to_string(), r[1].as_str()?.to_string())))
-                    .collect()
-            })
-            .unwrap_or_default();
+        let empty = Vec::new();
+        let arr = v["reads"].as_array().unwrap_or(&empty);
+        let reads = arr
+            .iter()
+            .filter_map(|r| Some((r[0].as_str()?.to_string(), r[1].as_str()?.to_string())))
+            .collect();
+        let names = arr
+            .iter()
+            .filter_map(|r| Some((r[0].as_str()?.to_string(), r[2].as_str()?.to_string())))
+            .collect();
         out.push(Command {
             pos: v["pos"].as_u64().unwrap_or(0),
             syntax: v["syntax"].as_str().unwrap_or("").to_string(),
             reads,
+            names,
         });
     }
     Ok(out)
@@ -88,6 +93,10 @@ fn main() {
             Some((k, _)) => {
                 invalidated += 1;
                 let kind = k.split(' ').next().unwrap_or(k).to_string();
+                let kind = match o.names.get(k) {
+                    Some(n) => format!("{kind} {n}"),
+                    None => kind,
+                };
                 let detail = if now.contains_key(k.as_str()) {
                     "changed"
                 } else {

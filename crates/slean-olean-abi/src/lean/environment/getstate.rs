@@ -22,13 +22,95 @@ pub(super) unsafe fn record_read(env_ext: Obj) {
     }
 }
 
-/// Records a write of the `EnvExtension`'s state (every write path, delegated ones included).
+/// Records a write of the `EnvExtension`'s state (every write path, delegated ones included). For
+/// an extension whose state the environment keeps locally (`base.private.extensions`, the
+/// `local` and main-thread `mainOnly` modes), slean_record also gets the state before the write,
+/// to tell a command's net no-op writes (a scope pushed and popped) at its end.
 #[inline]
-pub(super) unsafe fn record_write(env_ext: Obj) {
+pub(super) unsafe fn record_write(env_ext: Obj, env: Obj) {
     if slean_record::recording_enabled() {
-        slean_record::write_ext(unsafe {
-            slean_leanobj::fingerprint::name_fp(lean_ctor_get(env_ext, NAME))
-        });
+        let fp = unsafe { slean_leanobj::fingerprint::name_fp(lean_ctor_get(env_ext, NAME)) };
+        if ENTRY_WRITE.with(|e| e.take()) == Some(fp) {
+            return;
+        }
+        match unsafe { local_state(env_ext, env) } {
+            Some((idx, before)) => unsafe {
+                STATE_FNS.call_once(|| {
+                    slean_record::set_state_fns(slean_record::StateFns {
+                        ext_state: |env, idx| state_at(env as Obj, idx) as *mut c_void,
+                        dec: |o| lean_dec(o as Obj),
+                    })
+                });
+                lean_inc(before);
+                slean_record::write_ext_state(fp, idx, before as *mut c_void);
+            },
+            None => slean_record::write_ext(fp),
+        }
+    }
+}
+
+use std::ffi::c_void;
+
+/// Records an entry added to a `PersistentEnvExtension` (its `toEnvExtension` is `env_ext`):
+/// the extension's version then moves by the entry's content ([`slean_record::write_ext_entry`]).
+/// When the write is `delegated` to Lean's compiled `addEntry`, the state write it makes next
+/// (through the ported `modifyStateCore`) is that same entry, so it is not recorded again.
+#[inline]
+pub(super) unsafe fn record_entry(env_ext: Obj, entry: Obj, delegated: bool) {
+    if slean_record::recording_enabled() {
+        let fp = unsafe { slean_leanobj::fingerprint::name_fp(lean_ctor_get(env_ext, NAME)) };
+        let efp = unsafe { slean_record::entry_fp(entry as *const u8) };
+        slean_record::write_ext_entry(fp, efp);
+        if delegated && efp.is_some() {
+            ENTRY_WRITE.with(|e| e.set(Some(fp)));
+        }
+    }
+}
+
+thread_local! {
+    /// The extension whose delegated `addEntry` is about to write its state (see
+    /// [`record_entry`]); any next write on the thread clears it.
+    static ENTRY_WRITE: std::cell::Cell<Option<u128>> = const { std::cell::Cell::new(None) };
+}
+
+static STATE_FNS: std::sync::Once = std::sync::Once::new();
+
+/// Where `state_at` reads a state from: `env.checked.get.extensions` (the `sync` mode) rather
+/// than `env.base.private.extensions`, flagged in the index passed to slean_record.
+const CHECKED: usize = 1 << 40;
+
+/// The state at `idx` (see [`CHECKED`]), borrowed; null out of range.
+unsafe fn state_at(env: Obj, idx: usize) -> Obj {
+    unsafe {
+        let exts = if idx & CHECKED != 0 {
+            lean_ctor_get(lean_task_get(lean_ctor_get(env, 2)), 3)
+        } else {
+            lean_ctor_get(lean_ctor_get(lean_ctor_get(env, 0), 0), 3)
+        };
+        let i = idx & !CHECKED;
+        if i < lean_array_size(exts) {
+            lean_array_get_core(exts, i)
+        } else {
+            std::ptr::null_mut()
+        }
+    }
+}
+
+/// The index (see [`CHECKED`]) and current state of an extension whose state the environment
+/// keeps in its own extension states: `env.base.private.extensions` for the `local` and
+/// main-thread `mainOnly` modes, `env.checked.get.extensions` for `sync`.
+unsafe fn local_state(env_ext: Obj, env: Obj) -> Option<(usize, Obj)> {
+    unsafe {
+        // `AsyncMode`: sync (0), local (1), mainOnly (2), async (3).
+        let mode = lean_obj_tag(lean_ctor_get(env_ext, 2));
+        let local = mode == 1 || (mode == 2 && lean_is_scalar(lean_ctor_get(env, 4)));
+        let idx = lean_ctor_get(env_ext, 0);
+        if !(local || mode == 0) || !lean_is_scalar(idx) {
+            return None;
+        }
+        let idx = lean_unbox(idx) | if mode == 0 { CHECKED } else { 0 };
+        let s = state_at(env, idx);
+        (!s.is_null()).then_some((idx, s))
     }
 }
 

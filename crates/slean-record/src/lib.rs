@@ -6,6 +6,10 @@
 //! Recording is per thread: a frame is current on the thread that runs its query, and runtime
 //! tasks install their spawning frame (or a frame of their own) with [`with_frame`]. When no frame
 //! is current, [`record`] is one thread-local load and a branch.
+//!
+//! Debugging: `SLEAN_RECORD_NAMES=1` keeps names for fingerprints (shown in `SLEAN_RECORD_LOG`),
+//! `SLEAN_RECORD_NOOP_DEBUG=1` prints how each state write was versioned (no-op, content diff, or
+//! by the command's inputs), `SLEAN_RECORD_FRAMELESS_DEBUG=1` prints writes made outside frames.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -81,6 +85,16 @@ pub struct Recording {
     pub writes: Vec<Read>,
     /// The constants the query added, by name fingerprint ([`const_added`]).
     pub added: Vec<Fp>,
+    /// For each extension the query wrote through [`write_ext_state`]: its index among the
+    /// environment's extension states and its state before the query's first write (an owned
+    /// object reference, as an address), for telling net no-op writes at the query's end.
+    pub states_before: Vec<(Fp, usize, usize)>,
+    /// The entries the query added to persistent extensions ([`write_ext_entry`]), in order:
+    /// (extension, entry fingerprint).
+    pub entries: Vec<(Fp, Fp)>,
+    /// The extensions the query wrote other than by adding entries (their versions then come
+    /// from the query's inputs).
+    pub opaque: Vec<Fp>,
 }
 
 impl Read {
@@ -154,6 +168,9 @@ struct FrameState {
     written: HashMap<Read, ()>,
     writes: Vec<Read>,
     added: Vec<Fp>,
+    states_before: Vec<(Fp, usize, usize)>,
+    entries: Vec<(Fp, Fp)>,
+    opaque: Vec<Fp>,
 }
 
 /// A recording frame. Cloning shares the frame, also across threads (for tasks spawned inside
@@ -173,6 +190,9 @@ impl Frame {
             written: HashMap::new(),
             writes: Vec::new(),
             added: Vec::new(),
+            states_before: Vec::new(),
+            entries: Vec::new(),
+            opaque: Vec::new(),
         })))
     }
 
@@ -182,6 +202,9 @@ impl Frame {
             reads: st.reads.clone(),
             writes: st.writes.clone(),
             added: st.added.clone(),
+            states_before: st.states_before.clone(),
+            entries: st.entries.clone(),
+            opaque: st.opaque.clone(),
         }
     }
 }
@@ -340,12 +363,405 @@ pub fn write_ext(ext: Fp) {
     }
     if active() {
         wrote(Read::Ext { ext });
+        CURRENT.with(|c| {
+            if let Some(frame) = c.borrow().last() {
+                let mut st = frame.0.lock().unwrap();
+                if !st.opaque.contains(&ext) {
+                    st.opaque.push(ext);
+                }
+            }
+        });
     } else {
+        if std::env::var_os("SLEAN_RECORD_FRAMELESS_DEBUG").is_some() {
+            eprintln!(
+                "slean-record: frameless write of {:?}",
+                hint_of(&Read::Ext { ext })
+            );
+        }
         let mut g = EXT_VERSIONS.lock().unwrap();
         let m = g.get_or_insert_with(HashMap::new);
         let v = m.get(&ext).copied().unwrap_or(0);
         m.insert(ext, mix(v, frameless_fp(ext), ext));
     }
+}
+
+/// An entry added to the persistent extension `ext` (`PersistentEnvExtension.addEntry`), with
+/// its content fingerprint ([`entry_fp`]; `None` for an entry that cannot be fingerprinted, which
+/// counts as any other write): when a command's only writes to `ext` add entries, its version
+/// moves by the entries' contents, in order, rather than by the command's inputs, so a command
+/// that is re-elaborated but adds the same entries leaves the same version.
+pub fn write_ext_entry(ext: Fp, entry: Option<Fp>) {
+    let Some(efp) = entry else {
+        return write_ext(ext);
+    };
+    if !recording_enabled() {
+        return;
+    }
+    if active() {
+        wrote(Read::Ext { ext });
+        CURRENT.with(|c| {
+            if let Some(frame) = c.borrow().last() {
+                frame.0.lock().unwrap().entries.push((ext, efp));
+            }
+        });
+    } else {
+        let mut g = EXT_VERSIONS.lock().unwrap();
+        let m = g.get_or_insert_with(HashMap::new);
+        let v = m.get(&ext).copied().unwrap_or(0);
+        m.insert(ext, mix(v, efp, ext));
+    }
+}
+
+/// A structural fingerprint of a Lean object (an extension entry): constructor tags, fields and
+/// scalar bytes, arrays, strings, recursively, with shared subobjects hashed once; `None` past a
+/// budget of 50,000 distinct objects or for objects that only have an identity (closures,
+/// thunks, tasks, references, big numbers, external objects). Layout as in [`obj_eq`].
+///
+/// # Safety
+/// `o` must be a valid Lean object (or scalar).
+pub unsafe fn entry_fp(o: *const u8) -> Option<Fp> {
+    let mut memo = HashMap::new();
+    let mut budget = 50_000;
+    unsafe { hash_obj(o, &mut memo, &mut budget) }
+}
+
+/// The structural hash behind [`entry_fp`], sharing `memo` and `budget` across calls.
+unsafe fn hash_obj(o: *const u8, memo: &mut HashMap<usize, Fp>, budget: &mut usize) -> Option<Fp> {
+    unsafe fn go(o: *const u8, memo: &mut HashMap<usize, Fp>, budget: &mut usize) -> Option<Fp> {
+        unsafe {
+            if (o as usize) & 1 == 1 {
+                return Some(mix(1, o as usize as u128, 0));
+            }
+            if let Some(&f) = memo.get(&(o as usize)) {
+                return Some(f);
+            }
+            if *budget == 0 {
+                return None;
+            }
+            *budget -= 1;
+            let tag = *o.add(7);
+            let word = |off: usize| *(o.add(off) as *const usize);
+            let mut b: Vec<u8> = vec![tag];
+            match tag {
+                0..=244 => {
+                    let n = *o.add(6) as usize;
+                    let size = *(o.add(4) as *const u16) as usize;
+                    b.push(n as u8);
+                    for i in 0..n {
+                        let f = go(*(o.add(8 + 8 * i) as *const *const u8), memo, budget)?;
+                        b.extend_from_slice(&f.to_le_bytes());
+                    }
+                    let start = 8 + 8 * n;
+                    if size > start {
+                        b.extend_from_slice(std::slice::from_raw_parts(o.add(start), size - start));
+                    }
+                }
+                246 => {
+                    let n = word(8);
+                    b.extend_from_slice(&n.to_le_bytes());
+                    for i in 0..n {
+                        let f = go(*(o.add(24 + 8 * i) as *const *const u8), memo, budget)?;
+                        b.extend_from_slice(&f.to_le_bytes());
+                    }
+                }
+                248 => {
+                    let (elem, n) = (*o.add(6) as usize, word(8));
+                    b.push(elem as u8);
+                    b.extend_from_slice(std::slice::from_raw_parts(o.add(24), n * elem));
+                }
+                249 => {
+                    let n = word(8);
+                    b.extend_from_slice(std::slice::from_raw_parts(o.add(32), n));
+                }
+                _ => return None,
+            }
+            let f = fp_bytes(&b);
+            memo.insert(o as usize, f);
+            Some(f)
+        }
+    }
+    unsafe { go(o, memo, budget) }
+}
+
+/// A fingerprint of how `after` differs from `before` (a state after and before a command's
+/// writes): the two are walked in parallel; where they are the same object the walk stops and
+/// only records that, and where they differ it records the new node's tag and scalars and
+/// recurses into corresponding fields (or hashes the new subtree whole when the shapes differ).
+/// Equal before-states with equal diffs give equal after-states, so a version moved by the diff
+/// is sound. `Some(None)`: no difference at all; `None`: past the budget or not hashable.
+///
+/// # Safety
+/// `after` and `before` must be valid Lean objects (or scalars).
+pub unsafe fn diff_fp(after: *const u8, before: *const u8) -> Option<Option<Fp>> {
+    unsafe fn go(
+        a: *const u8,
+        b: *const u8,
+        memo: &mut HashMap<usize, Fp>,
+        budget: &mut usize,
+    ) -> Option<Option<Fp>> {
+        unsafe {
+            if a == b {
+                return Some(None);
+            }
+            let whole = |memo: &mut HashMap<usize, Fp>, budget: &mut usize| {
+                hash_obj(a, memo, budget).map(|f| Some(mix(2, f, 0)))
+            };
+            if (a as usize) & 1 == 1 || (b as usize) & 1 == 1 {
+                return whole(memo, budget);
+            }
+            if *budget == 0 {
+                return None;
+            }
+            *budget -= 1;
+            let (ta, tb) = (*a.add(7), *b.add(7));
+            let same_shape = ta == tb
+                && match ta {
+                    0..=244 => {
+                        *a.add(6) == *b.add(6)
+                            && *(a.add(4) as *const u16) == *(b.add(4) as *const u16)
+                    }
+                    246 => *(a.add(8) as *const usize) == *(b.add(8) as *const usize),
+                    _ => false,
+                };
+            if !same_shape {
+                return whole(memo, budget);
+            }
+            let (n, first) = if ta == 246 {
+                (*(a.add(8) as *const usize), 24)
+            } else {
+                (*a.add(6) as usize, 8)
+            };
+            let mut buf: Vec<u8> = vec![3, ta];
+            let mut changed = false;
+            for i in 0..n {
+                let fa = *(a.add(first + 8 * i) as *const *const u8);
+                let fb = *(b.add(first + 8 * i) as *const *const u8);
+                match go(fa, fb, memo, budget)? {
+                    None => buf.push(0),
+                    Some(f) => {
+                        changed = true;
+                        buf.push(1);
+                        buf.extend_from_slice(&f.to_le_bytes());
+                    }
+                }
+            }
+            if ta <= 244 {
+                let size = *(a.add(4) as *const u16) as usize;
+                let start = 8 + 8 * n;
+                if size > start {
+                    let sa = std::slice::from_raw_parts(a.add(start), size - start);
+                    changed |= sa != std::slice::from_raw_parts(b.add(start), size - start);
+                    buf.extend_from_slice(sa);
+                }
+            }
+            Some(changed.then(|| fp_bytes(&buf)))
+        }
+    }
+    let mut memo = HashMap::new();
+    let mut budget = 100_000;
+    unsafe { go(after, before, &mut memo, &mut budget) }
+}
+/// `Lean.Environment` port) to tell net no-op writes: an extension's state in an environment,
+/// borrowed (null when the index is out of range), and releasing an object reference.
+#[derive(Clone, Copy)]
+pub struct StateFns {
+    pub ext_state: unsafe fn(env: *mut std::ffi::c_void, idx: usize) -> *mut std::ffi::c_void,
+    pub dec: unsafe fn(*mut std::ffi::c_void),
+}
+
+static STATE_FNS: std::sync::OnceLock<StateFns> = std::sync::OnceLock::new();
+
+/// Registers [`StateFns`] (once; later calls are ignored).
+pub fn set_state_fns(f: StateFns) {
+    let _ = STATE_FNS.set(f);
+}
+
+/// A write of the extension `ext`'s state, given its index among the environment's extension
+/// states and its state before the write (`before`, an owned reference, which slean-record
+/// releases): at the end of the frame's command, a state structurally equal to the one before the
+/// command's first write makes the command's writes of it a net no-op (a scope pushed and popped,
+/// say), so that its version stays ([`write_ext`] otherwise).
+///
+/// # Safety
+/// `before` must be an owned Lean object reference, and [`set_state_fns`] must have been called.
+pub unsafe fn write_ext_state(ext: Fp, idx: usize, before: *mut std::ffi::c_void) {
+    let kept = recording_enabled()
+        && CURRENT.with(|c| {
+            let c = c.borrow();
+            let Some(frame) = c.last() else { return false };
+            let mut st = frame.0.lock().unwrap();
+            if st.written.contains_key(&Read::Ext { ext }) {
+                return false;
+            }
+            st.states_before.push((ext, idx, before as usize));
+            true
+        });
+    if !kept && let Some(f) = STATE_FNS.get() {
+        unsafe { (f.dec)(before) };
+    }
+    write_ext(ext);
+}
+
+/// Structural equality of two Lean objects, short-circuiting on identical pointers (so states
+/// that share most of their structure compare in time proportional to what differs), within
+/// `budget` nodes; `false` when the budget runs out or for objects compared by identity only
+/// (closures, thunks, tasks, references, big numbers, external objects). Layout of lean.h
+/// (v4.36): an 8-byte header with `m_cs_sz` (object size) at 4, `m_other` (object fields) at 6
+/// and `m_tag` at 7; arrays (246) hold their size at 8 and elements from 24; scalar arrays (248)
+/// their element size in `m_other`, size at 8 and data from 24; strings (249) their byte size at
+/// 8 and bytes from 32.
+///
+/// # Safety
+/// `a` and `b` must be valid Lean objects (or scalars).
+pub unsafe fn obj_eq(a: *const u8, b: *const u8, budget: &mut usize) -> bool {
+    unsafe {
+        if a == b {
+            return true;
+        }
+        if (a as usize) & 1 == 1 || (b as usize) & 1 == 1 || *budget == 0 {
+            return false;
+        }
+        *budget -= 1;
+        let tag = *a.add(7);
+        if tag != *b.add(7) {
+            return false;
+        }
+        let word = |o: *const u8, off: usize| *(o.add(off) as *const usize);
+        let ptr = |o: *const u8, off: usize| *(o.add(off) as *const *const u8);
+        match tag {
+            0..=244 => {
+                let n = *a.add(6) as usize;
+                let size = *(a.add(4) as *const u16) as usize;
+                if n != *b.add(6) as usize || size != *(b.add(4) as *const u16) as usize {
+                    return false;
+                }
+                for i in 0..n {
+                    if !obj_eq(ptr(a, 8 + 8 * i), ptr(b, 8 + 8 * i), budget) {
+                        return false;
+                    }
+                }
+                let start = 8 + 8 * n;
+                size <= start
+                    || std::slice::from_raw_parts(a.add(start), size - start)
+                        == std::slice::from_raw_parts(b.add(start), size - start)
+            }
+            246 => {
+                let n = word(a, 8);
+                if n != word(b, 8) {
+                    return false;
+                }
+                (0..n).all(|i| obj_eq(ptr(a, 24 + 8 * i), ptr(b, 24 + 8 * i), budget))
+            }
+            248 => {
+                let elem = *a.add(6) as usize;
+                let n = word(a, 8);
+                elem == *b.add(6) as usize
+                    && n == word(b, 8)
+                    && std::slice::from_raw_parts(a.add(24), n * elem)
+                        == std::slice::from_raw_parts(b.add(24), n * elem)
+            }
+            249 => {
+                let n = word(a, 8);
+                n == word(b, 8)
+                    && std::slice::from_raw_parts(a.add(32), n)
+                        == std::slice::from_raw_parts(b.add(32), n)
+            }
+            _ => false,
+        }
+    }
+}
+
+/// Where two objects first differ, for debugging [`obj_eq`]: the path of field indices from
+/// the roots and the tags (or scalar values) found there; `None` when they are equal.
+///
+/// # Safety
+/// As [`obj_eq`].
+pub unsafe fn obj_diff_path(a: *const u8, b: *const u8, depth: usize) -> Option<String> {
+    unsafe {
+        let mut budget = 100_000;
+        if obj_eq(a, b, &mut budget) {
+            return None;
+        }
+        let desc = |o: *const u8| {
+            if (o as usize) & 1 == 1 {
+                format!("scalar {}", (o as usize) >> 1)
+            } else {
+                format!(
+                    "tag {} objs {} size {}",
+                    *o.add(7),
+                    *o.add(6),
+                    *(o.add(4) as *const u16)
+                )
+            }
+        };
+        if depth == 0
+            || (a as usize) & 1 == 1
+            || (b as usize) & 1 == 1
+            || *a.add(7) != *b.add(7)
+            || *a.add(7) > 244
+        {
+            return Some(format!("[{}] vs [{}]", desc(a), desc(b)));
+        }
+        let n = (*a.add(6)).min(*b.add(6)) as usize;
+        for i in 0..n {
+            let fa = *(a.add(8 + 8 * i) as *const *const u8);
+            let fb = *(b.add(8 + 8 * i) as *const *const u8);
+            if let Some(p) = obj_diff_path(fa, fb, depth - 1) {
+                return Some(format!("{}.{i} {p}", *a.add(7)));
+            }
+        }
+        Some(format!("scalars of [{}] vs [{}]", desc(a), desc(b)))
+    }
+}
+
+/// Versions the state writes of a finished command by content: for each extension whose state
+/// before the command's first write was kept ([`write_ext_state`]), its state at the command's
+/// end (in `env`) is compared with it ([`diff_fp`]): unchanged drops the write (a net no-op, such
+/// as a scope pushed and popped), a fingerprinted change counts like an added entry, and anything
+/// else stays a write versioned by the command's inputs. Releases the kept states and returns how
+/// many writes were net no-ops.
+///
+/// # Safety
+/// `env` must be the environment the command ended with.
+pub unsafe fn drop_noop_writes(rec: &mut Recording, env: *mut std::ffi::c_void) -> usize {
+    let Some(f) = STATE_FNS.get().copied() else {
+        return 0;
+    };
+    let mut noop = Vec::new();
+    let debug = std::env::var_os("SLEAN_RECORD_NOOP_DEBUG").is_some();
+    for &(ext, idx, before) in &rec.states_before.clone() {
+        let after = unsafe { (f.ext_state)(env, idx) };
+        let diff = if after.is_null() {
+            None
+        } else {
+            unsafe { diff_fp(after as *const u8, before as *const u8) }
+        };
+        if debug {
+            eprintln!(
+                "slean-record: state write of {:?}: {}",
+                hint_of(&Read::Ext { ext }),
+                match diff {
+                    Some(None) => "no-op".to_string(),
+                    Some(Some(d)) => format!("diff {d:032x}"),
+                    None => "opaque".to_string(),
+                }
+            );
+        }
+        match diff {
+            Some(None) => noop.push(ext),
+            // The state's change, by content: like an added entry.
+            Some(Some(d)) => {
+                rec.opaque.retain(|e| *e != ext);
+                rec.entries.push((ext, d));
+            }
+            None => {}
+        }
+        unsafe { (f.dec)(before as *mut std::ffi::c_void) };
+    }
+    rec.states_before.clear();
+    rec.writes
+        .retain(|w| !matches!(w, Read::Ext { ext } if noop.contains(ext)));
+    noop.len()
 }
 
 /// The file added the constant `name` (by name fingerprint; Lean's `registerConstAdded`): its
@@ -397,8 +813,15 @@ pub fn finish(syntax: Fp, rec: &Recording) -> Fp {
         let m = g.get_or_insert_with(HashMap::new);
         for w in &rec.writes {
             if let Read::Ext { ext } = *w {
-                let v = m.get(&ext).copied().unwrap_or(0);
-                m.insert(ext, mix(v, input, ext));
+                let mut v = m.get(&ext).copied().unwrap_or(0);
+                if rec.opaque.contains(&ext) {
+                    v = mix(v, input, ext);
+                } else {
+                    for &(_, efp) in rec.entries.iter().filter(|(e, _)| *e == ext) {
+                        v = mix(v, efp, ext);
+                    }
+                }
+                m.insert(ext, v);
             }
         }
     }
@@ -581,6 +1004,11 @@ pub fn hint(fp: Fp, text: String) {
         .insert(fp, text);
 }
 
+/// The name kept for a fingerprint by [`hint`], if any (`SLEAN_RECORD_NAMES=1`).
+pub fn hint_text(fp: Fp) -> Option<String> {
+    HINTS.lock().unwrap().as_ref()?.get(&fp).cloned()
+}
+
 fn hint_of(read: &Read) -> Option<String> {
     let key = match read {
         Read::Const { name, .. } => *name,
@@ -591,7 +1019,7 @@ fn hint_of(read: &Read) -> Option<String> {
 }
 
 /// One logged command: its byte position, its reads (with what they saw) and its writes.
-fn log_line(pos: usize, syntax: Fp, input: Fp, rec: &Recording) -> String {
+fn log_line(pos: usize, syntax: Fp, input: Fp, noop: usize, rec: &Recording) -> String {
     let reads: Vec<String> = rec
         .reads
         .iter()
@@ -608,10 +1036,18 @@ fn log_line(pos: usize, syntax: Fp, input: Fp, rec: &Recording) -> String {
     let writes: Vec<String> = rec
         .writes
         .iter()
-        .map(|w| format!("\"{}\"", format!("{w:?}").replace('"', "'")))
+        .map(|w| {
+            let how = match w {
+                Read::Ext { ext } if rec.opaque.contains(ext) => " opaque",
+                Read::Ext { ext } if rec.entries.iter().any(|(e, _)| e == ext) => " entries",
+                _ => "",
+            };
+            let name = hint_of(w).map(|h| format!(" {h}")).unwrap_or_default();
+            format!("\"{}{how}{name}\"", format!("{w:?}").replace('"', "'"))
+        })
         .collect();
     format!(
-        "{{\"pos\":{pos},\"syntax\":\"{syntax:032x}\",\"input\":\"{input:032x}\",\"added\":{},\"reads\":[{}],\"writes\":[{}]}}\n",
+        "{{\"pos\":{pos},\"syntax\":\"{syntax:032x}\",\"input\":\"{input:032x}\",\"added\":{},\"noop\":{noop},\"reads\":[{}],\"writes\":[{}]}}\n",
         rec.added.len(),
         reads.join(","),
         writes.join(",")
@@ -720,15 +1156,18 @@ pub unsafe extern "C" fn slean_record_command_end(
     s: *mut std::ffi::c_void,
 ) -> *mut std::ffi::c_void {
     if let Some(log) = record_log()
-        && let Some(rec) = pop_frame()
+        && let Some(mut rec) = pop_frame()
     {
         use std::io::Write;
         let syntax = COMMANDS.with(|c| c.borrow_mut().pop()).unwrap_or(0);
+        // `Command.State.env` is the state's first field.
+        let env = unsafe { *((s as *const u8).add(8) as *const *mut std::ffi::c_void) };
+        let noop = unsafe { drop_noop_writes(&mut rec, env) };
         let input = finish(syntax, &rec);
         let _ = log
             .lock()
             .unwrap()
-            .write_all(log_line(unbox_nat(pos), syntax, input, &rec).as_bytes());
+            .write_all(log_line(unbox_nat(pos), syntax, input, noop, &rec).as_bytes());
     }
     s
 }
@@ -875,6 +1314,107 @@ mod tests {
         let w = ext_version(5);
         write_ext(5);
         assert_ne!(ext_version(5), w);
+        clear_exts();
+    }
+
+    /// A constructor object laid out as lean.h does (8-byte header: size, field count, tag; then
+    /// the fields, then scalar bytes), kept alive by the returned buffer.
+    fn ctor(tag: u8, fields: &[*const u8], scalars: &[u8]) -> Box<[u64]> {
+        let size = 8 + 8 * fields.len() + scalars.len();
+        let mut b = vec![0u64; size.div_ceil(8)].into_boxed_slice();
+        let p = b.as_mut_ptr() as *mut u8;
+        unsafe {
+            *(p as *mut i32) = 1;
+            *(p.add(4) as *mut u16) = size as u16;
+            *p.add(6) = fields.len() as u8;
+            *p.add(7) = tag;
+            for (i, f) in fields.iter().enumerate() {
+                *(p.add(8 + 8 * i) as *mut *const u8) = *f;
+            }
+            std::ptr::copy_nonoverlapping(
+                scalars.as_ptr(),
+                p.add(8 + 8 * fields.len()),
+                scalars.len(),
+            );
+        }
+        b
+    }
+
+    fn ptr(b: &[u64]) -> *const u8 {
+        b.as_ptr() as *const u8
+    }
+
+    fn boxed(n: usize) -> *const u8 {
+        (n << 1 | 1) as *const u8
+    }
+
+    #[test]
+    fn entry_fingerprints_are_structural() {
+        let leaf1 = ctor(1, &[boxed(3)], &[7]);
+        let leaf2 = ctor(1, &[boxed(3)], &[7]);
+        let a = ctor(0, &[ptr(&leaf1), ptr(&leaf1)], &[]);
+        let b = ctor(0, &[ptr(&leaf2), ptr(&leaf1)], &[]);
+        let c = ctor(0, &[ptr(&leaf2), boxed(4)], &[]);
+        let fa = unsafe { entry_fp(ptr(&a)) };
+        assert!(fa.is_some());
+        // Separately built, equal content: equal fingerprints; different content: different.
+        assert_eq!(fa, unsafe { entry_fp(ptr(&b)) });
+        assert_ne!(fa, unsafe { entry_fp(ptr(&c)) });
+        // A closure (tag 245) has only an identity.
+        let clo = ctor(245, &[], &[]);
+        assert_eq!(unsafe { entry_fp(ptr(&clo)) }, None);
+    }
+
+    #[test]
+    fn state_diffs_see_only_what_changed() {
+        let shared = ctor(1, &[boxed(1)], &[]);
+        let before = ctor(0, &[ptr(&shared), boxed(2)], &[]);
+        let same = ctor(0, &[ptr(&shared), boxed(2)], &[]);
+        let after = ctor(0, &[ptr(&shared), boxed(3)], &[]);
+        // A rebuilt root over the same fields and scalars is no change.
+        assert_eq!(unsafe { diff_fp(ptr(&same), ptr(&before)) }, Some(None));
+        assert_eq!(unsafe { diff_fp(ptr(&before), ptr(&before)) }, Some(None));
+        let d = unsafe { diff_fp(ptr(&after), ptr(&before)) }.unwrap();
+        assert!(d.is_some());
+        // The same change made in another run (other objects, equal content) diffs the same.
+        let shared2 = ctor(1, &[boxed(1)], &[]);
+        let before2 = ctor(0, &[ptr(&shared2), boxed(2)], &[]);
+        let after2 = ctor(0, &[ptr(&shared2), boxed(3)], &[]);
+        assert_eq!(unsafe { diff_fp(ptr(&after2), ptr(&before2)) }, Some(d));
+        // A different change diffs differently.
+        let other = ctor(0, &[ptr(&shared), boxed(4)], &[]);
+        assert_ne!(unsafe { diff_fp(ptr(&other), ptr(&before)) }, Some(d));
+    }
+
+    #[test]
+    fn entry_writes_version_by_content() {
+        let _g = GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
+        clear_exts();
+        let command = |entry: Fp, opaque: bool| {
+            recording(|| {
+                write_ext_entry(21, Some(entry));
+                if opaque {
+                    write_ext(21);
+                }
+            })
+            .1
+        };
+        // Different commands (syntax 1 and 2) adding the same entry reach the same version.
+        finish(1, &command(100, false));
+        let v = ext_version(21);
+        clear_exts();
+        finish(2, &command(100, false));
+        assert_eq!(ext_version(21), v);
+        // Another entry, another version; an opaque write versions by the command's inputs.
+        clear_exts();
+        finish(1, &command(101, false));
+        assert_ne!(ext_version(21), v);
+        clear_exts();
+        finish(1, &command(100, true));
+        let w = ext_version(21);
+        clear_exts();
+        finish(2, &command(100, true));
+        assert_ne!(ext_version(21), w);
         clear_exts();
     }
 
