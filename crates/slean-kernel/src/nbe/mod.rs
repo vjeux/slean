@@ -70,6 +70,8 @@ pub(crate) struct Stats {
     pub def_eq_misses: u64,
     pub unfolds: u64,
     pub sessions: u64,
+    /// New values by tag (Sort, Nat, NatBig, Str, Pi, PiTyped, Lam, Const, FVar, Proj, App).
+    pub new_by_tag: [u64; 11],
 }
 
 impl Stats {
@@ -88,6 +90,9 @@ impl Stats {
         self.def_eq_misses += o.def_eq_misses;
         self.unfolds += o.unfolds;
         self.sessions += o.sessions;
+        for (a, b) in self.new_by_tag.iter_mut().zip(&o.new_by_tag) {
+            *a += b;
+        }
     }
 }
 
@@ -101,6 +106,12 @@ type MemoKey = (u32, u32, u32);
 
 /// Values a worker makes room for up front (its tables grow from there).
 const INITIAL_VALUES: usize = 1 << 20;
+
+/// Entries of the direct-mapped cache of term supports.
+const SUPPORT_CACHE: usize = 1 << 16;
+
+/// Entries of the direct-mapped cache of trimmed environments.
+const TRIM_CACHE: usize = 1 << 14;
 
 /// The table hash of a 32-bit hash (hashbrown takes its bucket from the low bits and its
 /// tag from the high ones, so both must depend on all 32).
@@ -139,13 +150,23 @@ pub(crate) struct Vk<'a> {
     /// Free variables by type and value, for reuse by binders not in scope.
     canon: FxHashMap<(V, V), Vec<u32>>,
     // Memos.
-    eval_memo: FxHashMap<(u32, u32, u32), V>,
+    eval_memo: FxHashMap<MemoKey, V>,
+    /// Open evaluations ([`eval::EVAL_OPEN`] direct-mapped entries: term, environment,
+    /// substitution, value).
+    eval_open: Vec<(u32, u32, u32, u32)>,
+    /// Closed evaluations, direct-mapped by term ([`eval::EVAL_CLOSED`]): term,
+    /// substitution, value.
+    eval_closed: Vec<(u32, u32, u32)>,
     /// Inference results: [check mode, infer only] by (term, environment, substitution),
     /// with the universe parameters a check-mode result depends on.
     infer_memo: [FxHashMap<MemoKey, (V, LevelsId)>; 2],
     deq_memo: FxHashMap<(u32, u32), bool>,
-    /// The loose bound variables of terms ([`Vk::support`]).
+    /// The loose bound variables of terms ([`Vk::support`]), with a direct-mapped cache in
+    /// front (term ids are dense, so the low bits index it).
     support_memo: FxHashMap<u32, u64>,
+    support_cache: Vec<(u32, u64)>,
+    /// Trimmed environments by environment and support ([`Vk::trim`]), direct-mapped.
+    trim_cache: Vec<(u32, u64, u32)>,
     /// Scratch for [`Vk::same`]: value pairs and term pairs visited.
     same_seen: std::cell::RefCell<rustc_hash::FxHashSet<(u32, u32)>>,
     same_seen_terms: std::cell::RefCell<rustc_hash::FxHashSet<(conv::Side, conv::Side, u32)>>,
@@ -226,9 +247,13 @@ impl<'a> Vk<'a> {
             budget_hit: false,
             canon: FxHashMap::default(),
             eval_memo: FxHashMap::default(),
+            eval_open: vec![(u32::MAX, 0, 0, 0); eval::EVAL_OPEN],
+            eval_closed: vec![(u32::MAX, 0, 0); eval::EVAL_CLOSED],
             infer_memo: [FxHashMap::default(), FxHashMap::default()],
             deq_memo: FxHashMap::default(),
             support_memo: FxHashMap::default(),
+            support_cache: vec![(u32::MAX, 0); SUPPORT_CACHE],
+            trim_cache: vec![(u32::MAX, 0, 0); TRIM_CACHE],
             same_seen: Default::default(),
             same_seen_terms: Default::default(),
             deq_fail: Default::default(),
@@ -294,10 +319,19 @@ impl<'a> Vk<'a> {
         self.budget_hit = false;
         self.canon.clear();
         self.eval_memo.clear();
+        for e in self.eval_open.iter_mut() {
+            e.0 = u32::MAX;
+        }
+        for e in self.eval_closed.iter_mut() {
+            e.0 = u32::MAX;
+        }
         self.infer_memo[0].clear();
         self.infer_memo[1].clear();
         self.deq_memo.clear();
         self.deq_fail.clear();
+        for e in self.trim_cache.iter_mut() {
+            e.0 = u32::MAX;
+        }
         self.const_ty.clear();
         self.delta.clear();
         self.rules.clear();
@@ -426,6 +460,7 @@ impl<'a> Vk<'a> {
     #[inline(never)]
     fn intern_new(&mut self, n: Node, h32: u32, h: u64) -> V {
         self.stats.new_values += 1;
+        self.stats.new_by_tag[n.tag as usize] += 1;
         let id = self.vals.len() as u32;
         assert!(id < u32::MAX - 2, "the worker's value arena is full");
         self.vals.push(n);
@@ -588,10 +623,20 @@ impl<'a> Vk<'a> {
         if k == 0 {
             return 0;
         }
+        if k == 1 {
+            // The only loose variable is the innermost one.
+            return 1;
+        }
         if k > 63 {
             return UNKNOWN;
         }
+        let slot = (e.0 as usize) & (SUPPORT_CACHE - 1);
+        let (id, m) = self.support_cache[slot];
+        if id == e.0 {
+            return m;
+        }
         if let Some(&m) = self.support_memo.get(&e.0) {
+            self.support_cache[slot] = (e.0, m);
             return m;
         }
         let or = |a: u64, b: u64| {
@@ -620,6 +665,7 @@ impl<'a> Vk<'a> {
             _ => 0,
         };
         self.support_memo.insert(e.0, m);
+        self.support_cache[(e.0 as usize) & (SUPPORT_CACHE - 1)] = (e.0, m);
         m
     }
 
@@ -640,6 +686,11 @@ impl<'a> Vk<'a> {
         if len == k && mask == full {
             return env;
         }
+        let slot = (mix2(u64::from(env.0), mask) as usize) & (TRIM_CACHE - 1);
+        let (ce, cm, cr) = self.trim_cache[slot];
+        if ce == env.0 && cm == mask {
+            return EnvId(cr);
+        }
         let mut vals: smallvec::SmallVec<[V; 16]> = smallvec::SmallVec::new();
         let mut cur = env;
         for i in 0..k {
@@ -659,6 +710,7 @@ impl<'a> Vk<'a> {
         for &v in vals.iter().rev() {
             out = self.push(out, v);
         }
+        self.trim_cache[slot] = (env.0, mask, out.0);
         out
     }
 

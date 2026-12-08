@@ -8,6 +8,20 @@ use super::Vk;
 use super::value::*;
 use crate::tc::{R, reject};
 
+/// Entries of the direct-mapped memo of open evaluations. Lossy: a value is recomputed
+/// (into the same hash-consed value) when its entry was taken by another.
+pub(super) const EVAL_OPEN: usize = 1 << 18;
+
+/// Entries of the direct-mapped cache in front of the memo of closed evaluations (term
+/// ids are dense, so their low bits index it).
+pub(super) const EVAL_CLOSED: usize = 1 << 16;
+
+#[inline(always)]
+fn open_slot(e: ExprId, env: EnvId, sub: Sub) -> usize {
+    let h = mix2(u64::from(e.0) | (u64::from(sub.0) << 32), u64::from(env.0));
+    (h as usize) & (EVAL_OPEN - 1)
+}
+
 impl Vk<'_> {
     /// The value of the term `e` in `env`, with universe substitution `sub`.
     #[inline]
@@ -21,15 +35,33 @@ impl Vk<'_> {
         } else {
             env
         };
-        if let Some(&v) = self.eval_memo.get(&(e.0, env.0, sub.0)) {
-            self.stats.evals += 1;
-            return Ok(v);
-        }
         self.stats.evals += 1;
+        if env == EnvId::EMPTY {
+            let slot = (e.0 as usize) & (EVAL_CLOSED - 1);
+            let c = self.eval_closed[slot];
+            if c.0 == e.0 && c.1 == sub.0 {
+                return Ok(V(c.2));
+            }
+            if let Some(&v) = self.eval_memo.get(&(e.0, env.0, sub.0)) {
+                self.eval_closed[slot] = (e.0, sub.0, v.0);
+                return Ok(v);
+            }
+        } else {
+            let slot = open_slot(e, env, sub);
+            let c = self.eval_open[slot];
+            if c.0 == e.0 && c.1 == env.0 && c.2 == sub.0 {
+                return Ok(V(c.3));
+            }
+        }
         self.stats.eval_misses += 1;
         self.guard()?;
         let v = self.eval_miss(e, n, env, sub)?;
-        self.eval_memo.insert((e.0, env.0, sub.0), v);
+        if env == EnvId::EMPTY {
+            self.eval_memo.insert((e.0, env.0, sub.0), v);
+            self.eval_closed[(e.0 as usize) & (EVAL_CLOSED - 1)] = (e.0, sub.0, v.0);
+        } else {
+            self.eval_open[open_slot(e, env, sub)] = (e.0, env.0, sub.0, v.0);
+        }
         Ok(v)
     }
 

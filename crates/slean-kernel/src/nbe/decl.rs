@@ -16,6 +16,12 @@ use crate::{CheckError, CheckOptions, CheckReport};
 /// Options of [`check_export_nbe`] (the same as the reference checker's).
 pub type NbeOptions = CheckOptions;
 
+/// Whether `SLEAN_NBE_STATS=decl` asks for the operation counts of each declaration.
+fn per_decl_stats() -> bool {
+    static S: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *S.get_or_init(|| std::env::var("SLEAN_NBE_STATS").as_deref() == Ok("decl"))
+}
+
 impl Vk<'_> {
     /// Starts checking a declaration with universe parameters `ps`.
     fn begin(&mut self, ps: &[NameId]) {
@@ -85,7 +91,26 @@ impl Vk<'_> {
 
     /// Checks an axiom, safe definition, theorem or safe opaque constant.
     pub(crate) fn check_constant(&mut self, c: &ConstantInfo) -> R<()> {
+        let before = per_decl_stats().then_some(self.stats);
         let r = self.check_constant_inner(c);
+        if let Some(b) = before {
+            let s = self.stats;
+            eprintln!(
+                "nbe-decl {} evals {} eval_misses {} new_values {} pushes {} new_envs {} infers {} infer_misses {} def_eqs {} def_eq_misses {} whnfs {} unfolds {}",
+                self.name_str(c.cval().name),
+                s.evals - b.evals,
+                s.eval_misses - b.eval_misses,
+                s.new_values - b.new_values,
+                s.pushes - b.pushes,
+                s.new_envs - b.new_envs,
+                s.infers - b.infers,
+                s.infer_misses - b.infer_misses,
+                s.def_eqs - b.def_eqs,
+                s.def_eq_misses - b.def_eq_misses,
+                s.whnfs - b.whnfs,
+                s.unfolds - b.unfolds,
+            );
+        }
         if self.debug && !self.debug_unfold_counts.is_empty() {
             let mut counts: Vec<(u64, NameId)> = self
                 .debug_unfold_counts
