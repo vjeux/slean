@@ -44,9 +44,14 @@ const CFLAGS: &[&str] = &[
     "-Wno-unused-command-line-argument",
 ];
 
+/// `--coverage`: every function of Lean's generated C calls a coverage hook on entry, with a
+/// table of the functions' addresses (crates/slean-coverage records them for the oracle's test
+/// selection).
+const COVERAGE_CFLAG: &str = "-fsanitize-coverage=func,trace-pc-guard,pc-table";
+
 pub const USAGE: &str =
     "  stdlib [--lean-build DIR] [--include DIR] [--out DIR] [--cc CC] [--ar AR] [--jobs N]
-         [--runtime lean|slean]
+         [--runtime lean|slean] [--coverage]
       Compile Lean's generated C for Init/Std/Lean/LeanExport/Lake, found in the lib/temp of
       a Lean stage-1 build directory (--lean-build, default target/lean4/build/release/stage1),
       against lean/lean.h in --include (default crates/slean-rt/include). Writes
@@ -54,7 +59,10 @@ pub const USAGE: &str =
       SLEAN_LAKE_LINK_ARGS) to --out (default target/slean). --runtime slean (the default) links
       slean-rt as the runtime (the `slean-runtime` feature of slean-cli and slean-lake) and none
       of Lean's C++ but CaDiCaL and its bindings; --runtime lean links Lean's C++ runtime and
-      library instead.
+      library instead. --coverage compiles the C with function coverage hooks
+      (-fsanitize-coverage) into target/slean-coverage; `slean --coverage` builds slean and lake
+      with crates/slean-coverage into target/coverage and the toolchain
+      target/slean-coverage-toolchain (for `cargo xtask oracle coverage`).
   slean [stdlib flags] [--toolchain-base DIR]
       `stdlib`, then `cargo build --release -p slean-cli -p slean-lake` linked with its
       output, then a toolchain directory target/slean-toolchain (bin/lean = slean, bin/lake =
@@ -93,7 +101,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         "runtime",
     ];
     let args = Args::parse(args, &flags)?;
-    args.check(&flags)?;
+    args.check(&[&flags[..], &["coverage"]].concat())?;
     compile(&args, &BTreeSet::new()).map(|_| ())
 }
 
@@ -110,48 +118,70 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         "runtime",
     ];
     let args = Args::parse(args, &flags)?;
-    args.check(&flags)?;
+    args.check(&[&flags[..], &["coverage"]].concat())?;
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
+    let coverage = args.has("coverage");
     // The C symbols slean's Rust crates define replace Lean's C++ definitions.
     let features: &[&str] = if slean_runtime(&args)? {
         &["--features", "slean-runtime"]
     } else {
         &[]
     };
+    if coverage && features.is_empty() {
+        return Err("--coverage needs --runtime slean (its hooks are Rust)".into());
+    }
     let rust_symbols = rust_defined_symbols(&cargo, !features.is_empty())?;
     let link_file = compile(&args, &rust_symbols)?;
+    let root = util::repo_root();
+    // A coverage build has its own Cargo target directory and toolchain, beside the normal ones.
+    let target = root.join(if coverage {
+        "target/coverage"
+    } else {
+        "target"
+    });
+    let features: Vec<&str> = if coverage {
+        vec!["--features", "slean-runtime,coverage"]
+    } else {
+        features.to_vec()
+    };
     let status = Command::new(&cargo)
-        .current_dir(util::repo_root())
+        .current_dir(&root)
         .args(["build", "--release", "-p", "slean-cli"])
-        .args(features)
+        .args(&features)
+        .env("CARGO_TARGET_DIR", &target)
         .env("SLEAN_LINK_ARGS", &link_file)
         .status()
         .map_err(|e| e.to_string())?;
     if !status.success() {
         return Err("cargo build -p slean-cli failed".into());
     }
-    let root = util::repo_root();
-    let slean = root.join("target/release/slean");
+    let slean = target.join("release/slean");
     eprintln!("slean: {}", slean.display());
     // slean's `lake`: Lake's code linked like `slean`'s (crates/slean-lake).
     let lake_link = link_file.with_file_name("lake-link-args.txt");
     let status = Command::new(&cargo)
         .current_dir(&root)
         .args(["build", "--release", "-p", "slean-lake"])
-        .args(features)
+        .args(&features)
+        .env("CARGO_TARGET_DIR", &target)
         .env("SLEAN_LAKE_LINK_ARGS", &lake_link)
         .status()
         .map_err(|e| e.to_string())?;
     if !status.success() {
         return Err("cargo build -p slean-lake failed".into());
     }
-    let lake = root.join("target/release/lake");
+    let lake = target.join("release/lake");
     eprintln!("lake: {}", lake.display());
     let base = match args.value("toolchain-base") {
         Some(d) => PathBuf::from(d),
         None => official_toolchain().unwrap_or(lean_build_dir(&args)?),
     };
-    let toolchain = assemble_toolchain(&slean, &lake, &base, &root.join("target/slean-toolchain"))?;
+    let toolchain_dir = root.join(if coverage {
+        "target/slean-coverage-toolchain"
+    } else {
+        "target/slean-toolchain"
+    });
+    let toolchain = assemble_toolchain(&slean, &lake, &base, &toolchain_dir)?;
     eprintln!(
         "toolchain: {} (`elan toolchain link slean {}`, then `lean +slean` / `lake +slean`)",
         toolchain.display(),
@@ -247,9 +277,13 @@ fn slean_runtime(args: &Args) -> Result<bool, String> {
 
 /// The output directory: `--out`, default `target/slean`.
 fn out_dir(args: &Args) -> PathBuf {
-    args.value("out")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| util::repo_root().join("target/slean"))
+    args.value("out").map(PathBuf::from).unwrap_or_else(|| {
+        util::repo_root().join(if args.has("coverage") {
+            "target/slean-coverage"
+        } else {
+            "target/slean"
+        })
+    })
 }
 
 /// The C symbols defined by the Rust crates `slean` and slean's `lake` link (the workspace
@@ -414,6 +448,9 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     // newer than their object.
     let mut flags: Vec<String> = CFLAGS.iter().map(|s| s.to_string()).collect();
     flags.push(format!("-I{}", include.display()));
+    if args.has("coverage") {
+        flags.push(COVERAGE_CFLAG.to_string());
+    }
     let stamp_path = out.join("obj/flags.txt");
     let stamp = format!("{cc}\n{}\n", flags.join("\n"));
     let force = std::fs::read_to_string(&stamp_path).ok().as_deref() != Some(stamp.as_str());

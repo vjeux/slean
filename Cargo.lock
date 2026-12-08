@@ -858,6 +858,7 @@ dependencies = [
  "lean-abi",
  "serde_json",
  "slean-build",
+ "slean-coverage",
  "slean-export",
  "slean-frontend",
  "slean-grind",
@@ -879,6 +880,13 @@ version = "0.1.0"
 dependencies = [
  "slean-leanobj",
  "slean-rt",
+]
+
+[[package]]
+name = "slean-coverage"
+version = "0.0.0"
+dependencies = [
+ "libc",
 ]
 
 [[package]]
@@ -1000,6 +1008,7 @@ name = "slean-lake"
 version = "0.0.0"
 dependencies = [
  "slean-build",
+ "slean-coverage",
  "slean-frontend",
  "slean-leanobj",
  "slean-panic",

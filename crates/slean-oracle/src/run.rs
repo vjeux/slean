@@ -45,7 +45,10 @@ fn make_sides(
     let tools = crate::tools::prepare(ctx)?;
     notes.extend(tools.notes.iter().cloned());
     let runs = ctx.work.join("runs").join(corpus);
-    let ref_tree = runs.join("reference");
+    // Equal-length paths for the two trees: Lean writes absolute source paths into some build
+    // outputs (Lake's lint log), and the slean side's are compared with its path replaced by the
+    // reference's (`corpus::SLEAN_TREE`), which keeps the layout of the bytes.
+    let ref_tree = runs.join(corpus::REFERENCE_TREE);
     make_tree(tree, &ref_tree)?;
     let ref_tc = corpus::test_toolchain(ctx, None, tree.toolchain_src.as_deref())?;
     let reference = ScriptSide {
@@ -60,7 +63,7 @@ fn make_sides(
         None => None,
         Some(sl) => {
             let tc = corpus::test_toolchain(ctx, Some(sl), tree.toolchain_src.as_deref())?;
-            let slean_tree = runs.join("slean");
+            let slean_tree = runs.join(corpus::SLEAN_TREE);
             make_tree(tree, &slean_tree)?;
             Some(ScriptSide {
                 vars: lean_tests::test_vars(&slean_tree, &tree.src, &tc),
@@ -117,7 +120,15 @@ pub fn run(
         .items
         .into_iter()
         .filter(|i| modes.is_empty() || modes.contains(&i.mode()))
+        .filter(|i| {
+            opts.affected
+                .as_ref()
+                .is_none_or(|(tests, _)| tests.contains(&i.id))
+        })
         .collect();
+    if let Some((_, what)) = &opts.affected {
+        notes.push(format!("{what}: {} item(s) of this corpus", items.len()));
+    }
     let has_scripts = items.iter().any(|i| i.mode() == Mode::Elab);
     let sides = match (&prepared.script_tree, has_scripts) {
         (Some(tree), true) => Some(make_sides(ctx, corpus.name(), tree, &mut notes)?),

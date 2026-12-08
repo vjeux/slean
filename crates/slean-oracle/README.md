@@ -34,6 +34,8 @@ of differing `.olean` files). `cargo xtask perf` measures speed on the same item
 | Corpus | Items | Modes |
 |---|---|---|
 | `lean-tests-smoke` | every 15th test of `lean-tests` (305), for quick checks | elab |
+| `tc-unifier-traces` | the week-4 checkpoint: the 51 tests of `lean-tests` that trace type class resolution or the unifier (`trace.Meta.synthInstance…`, `trace.Meta.synthPending…`, `trace.Meta.isDefEq…`) | elab |
+| `slean-tests` | slean's own dedicated Lean tests (`tests/lean/**/*.lean`: environment branching and realizations, restore rules, parser recovery), each `lean -o F.olean F.lean` in a fresh copy; output and .olean bytes compared | elab |
 | `lean-tests` | Lean v4.36.0's own test suite (`tests/`, `doc/examples`), run by its own scripts: elab, elab_fail, elab_bench, compile, compile_bench, docparse, server, server_interactive, misc, misc_dir, pkg, and Lake's tests. The reference passes all 4563 (two Lake tests disabled upstream, which exit before running anything, are left out). | elab |
 | `arena` | the Lean Kernel Arena's tests, exports built like the arena's `lka.py` does; `--full` adds the real-world projects (Mathlib, cslib, …). The reference's verdicts equal those of the arena's own `official` checker on all 272 default tests. | kernel |
 | `lean-core` | the toolchain's own library (Init, Std, Lean, Lake, …) exported with `leanexport` | kernel, decls |
@@ -106,6 +108,23 @@ core programs, the runtime track's `#hb` probe, and test files for ported code i
 
 ## Quick checks and variants
 
+- Choosing tests by the code a change reaches (PORT-DESIGN.md 5): `cargo xtask slean --coverage`
+  builds a slean whose compiled Lean code records each function it enters (Lean's generated C
+  with `-fsanitize-coverage=func,trace-pc-guard,pc-table`, hooks in crates/slean-coverage; its
+  own target directory and toolchain, `target/slean-coverage-toolchain`). `cargo xtask oracle
+  coverage --slean target/slean-coverage-toolchain/bin/lean` runs Lean's tests with it, each
+  test's processes writing their reached functions to the test's own directory, and builds the
+  index: for each Lean module, the tests that enter any of its compiled functions, minus what
+  every process reaches (the functions of a baseline that only starts, imports `Init`, imports
+  `Lean` and starts Lake: module initializers and the import path); `--index-only` rebuilds the
+  index from the last run's files. Measured at a92eef2: 4,562 of 4,563 tests write coverage;
+  2,027 modules are reached beyond the baseline, by a median of 114 tests (612 modules by at
+  most 50; Lean.Elab.Deriving.SizeOf 27, Lean.Elab.Tactic.Omega.Frontend 570, the unifier and
+  type class resolution by almost all). Then any
+  corpus of Lean's tests takes `--affected Lean.Meta.SynthInstance,Lean.Elab.Deriving.*` (module
+  names, a trailing `*` for a prefix) or `--affected-by origin/main` (the Lean files named in the
+  comments of the Rust files changed since that revision) and runs only those tests. The index
+  is of the code before the port: rebuild it when Lean's code moves, not for each port.
 - `lean-tests-smoke`: every 15th test of Lean's suite (305 of 4563, from every directory), about
   four minutes on 40 cores; the full `lean-tests` stays the landing bar.
 - `--variant KEY=VALUE` (repeatable) with `--variant-base KEY=VALUE`: runs the corpus with the

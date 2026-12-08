@@ -44,6 +44,11 @@ fn run(_argc: c_int, _argv: *mut *mut c_char) -> i32 {
     1
 }
 
+// The coverage hooks Lean's instrumented C calls (`cargo xtask slean --coverage`); linked only
+// when named.
+#[cfg(feature = "coverage")]
+use slean_coverage as _;
+
 fn main() {
     slean_panic::install_hook();
     use std::os::unix::ffi::OsStrExt;

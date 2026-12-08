@@ -23,12 +23,17 @@ lean-abi = { path = "../lean-abi" }
 slean-term = { path = "../slean-term" }
 # Only with `slean-runtime`; the other crates use its API, bound to whichever runtime is linked.
 slean-rt = { path = "../slean-rt", optional = true }
+# Only with `coverage` (`cargo xtask slean --coverage`, the oracle's test selection).
+slean-coverage = { path = "../slean-coverage", optional = true }
 
 [features]
 # slean-rt as the runtime (`cargo xtask slean --runtime slean`): the runtime's C ABI, the `lean`
 # executable's startup and Rust's global allocator come from slean-rt, and none of Lean's C++ is
 # linked but CaDiCaL's bindings.
 slean-runtime = ["dep:slean-rt", "slean-rt/lean-lib"]
+# Function coverage hooks for Lean's C compiled with -fsanitize-coverage (`cargo xtask slean
+# --coverage`): the oracle maps tests to the code they reach.
+coverage = ["dep:slean-coverage"]
 
 [dev-dependencies]
 serde_json = "1"

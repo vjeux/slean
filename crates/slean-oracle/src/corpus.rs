@@ -340,6 +340,10 @@ pub struct Ctx {
     pub logs: PathBuf,
     file_hashes: Mutex<HashMap<PathBuf, (u64, i128, H)>>,
     slean_tc: std::sync::OnceLock<Result<PathBuf, String>>,
+    /// `cargo xtask oracle coverage`: each item's slean runs write their reached functions under
+    /// `<dir>/<hash of the item id>/` (`SLEAN_COVERAGE_DIR`), and slean results are neither read
+    /// from nor written to the cache.
+    pub coverage: Option<PathBuf>,
 }
 
 impl Ctx {
@@ -374,6 +378,7 @@ impl Ctx {
             logs,
             file_hashes: Mutex::new(HashMap::new()),
             slean_tc: std::sync::OnceLock::new(),
+            coverage: None,
         };
         ctx.load_file_hashes();
         Ok(ctx)
@@ -432,6 +437,13 @@ impl Ctx {
             .unwrap()
             .insert(path.to_path_buf(), (size, mtime, h));
         Ok(h)
+    }
+
+    /// Where an item's slean runs write their coverage (`cargo xtask oracle coverage`).
+    pub fn coverage_dir_of(&self, id: &str) -> Option<PathBuf> {
+        self.coverage
+            .as_ref()
+            .map(|d| d.join(crate::coverage::item_key(id)))
     }
 
     /// A fresh log file path for one run.
@@ -786,19 +798,29 @@ struct ScriptRun {
 const ARTIFACT_EXTENSIONS: &[&str] =
     &[".olean", ".olean.server", ".olean.private", ".ilean", ".ir"];
 
+/// The names of the two sides' script trees (`runs/<corpus>/<name>`): the same length, so that
+/// the slean side's build outputs can be compared with its tree's path replaced by the
+/// reference's without shifting their layout (Lean writes absolute source paths into some, e.g.
+/// Lake's lint log).
+pub const REFERENCE_TREE: &str = "side-ref";
+pub const SLEAN_TREE: &str = "side-sln";
+
 /// The build outputs under `dir` modified at or after `since` whose file name starts with
-/// `stem` (all of them when `stem` is empty): relative path → SHA-256. Directories named `.git`
-/// are skipped.
+/// `stem` (all of them when `stem` is empty): relative path → hash of the bytes, each
+/// occurrence of `rewrite.0` replaced by `rewrite.1` (the same length) first. Directories named
+/// `.git` are skipped.
 pub fn collect_artifacts(
     dir: &Path,
     since: std::time::SystemTime,
     stem: &str,
+    rewrite: Option<(&[u8], &[u8])>,
 ) -> BTreeMap<String, String> {
     fn walk(
         root: &Path,
         d: &Path,
         since: std::time::SystemTime,
         stem: &str,
+        rewrite: Option<(&[u8], &[u8])>,
         out: &mut BTreeMap<String, String>,
     ) {
         let Ok(entries) = std::fs::read_dir(d) else {
@@ -809,7 +831,7 @@ pub fn collect_artifacts(
             let Ok(ft) = e.file_type() else { continue };
             if ft.is_dir() {
                 if e.file_name() != ".git" {
-                    walk(root, &p, since, stem, out);
+                    walk(root, &p, since, stem, rewrite, out);
                 }
                 continue;
             }
@@ -824,19 +846,39 @@ pub fn collect_artifacts(
             if !fresh {
                 continue;
             }
-            if let Ok(h) = crate::hash::file(&p) {
-                let rel = p
-                    .strip_prefix(root)
-                    .unwrap_or(&p)
-                    .to_string_lossy()
-                    .to_string();
-                out.insert(rel, h.hex());
+            let Ok(mut bytes) = std::fs::read(&p) else {
+                continue;
+            };
+            if let Some((from, to)) = rewrite {
+                replace_bytes(&mut bytes, from, to);
             }
+            let rel = p
+                .strip_prefix(root)
+                .unwrap_or(&p)
+                .to_string_lossy()
+                .to_string();
+            out.insert(rel, crate::hash::bytes(&bytes).hex());
         }
     }
     let mut out = BTreeMap::new();
-    walk(dir, dir, since, stem, &mut out);
+    walk(dir, dir, since, stem, rewrite, &mut out);
     out
+}
+
+/// Replaces each occurrence of `from` by `to` (the same length) in place.
+fn replace_bytes(bytes: &mut [u8], from: &[u8], to: &[u8]) {
+    if from.is_empty() || from.len() != to.len() || from == to {
+        return;
+    }
+    let mut i = 0;
+    while i + from.len() <= bytes.len() {
+        if &bytes[i..i + from.len()] == from {
+            bytes[i..i + from.len()].copy_from_slice(to);
+            i += from.len();
+        } else {
+            i += 1;
+        }
+    }
 }
 
 /// The differences between two sides' build outputs, one line per file (none: identical).
@@ -1025,7 +1067,9 @@ fn run_script(
         "reference-script"
     };
     let key = script_key(ctx, side, t, src_tree)?;
-    if let Some(r) = ctx.cache.get::<ScriptRun>(ns, &key) {
+    // A coverage run must run slean: its results are not cached.
+    let cached = !(side.is_slean && ctx.coverage.is_some());
+    if cached && let Some(r) = ctx.cache.get::<ScriptRun>(ns, &key) {
         return Ok(r);
     }
     let with_env = side.tree.join("tests").join("with_oracle_env.sh");
@@ -1083,6 +1127,9 @@ fn run_script(
         std::fs::create_dir_all(trace.parent().unwrap()).map_err(|e| e.to_string())?;
         let _ = std::fs::remove_file(&trace);
         spec = spec.env("SLEAN_TRACE", &trace);
+        if let Some(d) = ctx.coverage_dir_of(&item.id) {
+            spec = spec.env("SLEAN_COVERAGE_DIR", d);
+        }
         if let Some(sl) = &ctx.slean {
             spec = sl.apply(spec);
         }
@@ -1124,7 +1171,25 @@ fn run_script(
         ScriptKind::Dir { dir } | ScriptKind::Lake { dir } => (side.tree.join(dir), String::new()),
     };
     let o = process::run(&spec, &log)?;
-    let artifacts = collect_artifacts(&out_dir, started, &out_stem);
+    // The slean tree's path in its outputs reads as the reference tree's (same length).
+    let tree_paths = (side.is_slean && side.tree.file_name().is_some_and(|n| n == SLEAN_TREE))
+        .then(|| {
+            (
+                side.tree.to_string_lossy().to_string(),
+                side.tree
+                    .with_file_name(REFERENCE_TREE)
+                    .to_string_lossy()
+                    .to_string(),
+            )
+        });
+    let artifacts = collect_artifacts(
+        &out_dir,
+        started,
+        &out_stem,
+        tree_paths
+            .as_ref()
+            .map(|(s, r)| (s.as_bytes(), r.as_bytes())),
+    );
     let produced = t
         .produced
         .as_ref()
@@ -1149,7 +1214,7 @@ fn run_script(
         declined,
         artifacts,
     };
-    if r.exit != Exit::Timeout {
+    if r.exit != Exit::Timeout && cached {
         ctx.cache.put(ns, &key, &r)?;
     }
     Ok(r)
@@ -1620,7 +1685,9 @@ fn run_cmd_side(ctx: &Ctx, item: &Item, t: &CmdTask, slean_side: bool) -> Result
     } else {
         "reference-cmd"
     };
-    if let Some(r) = ctx.cache.get::<CmdRun>(ns, &key) {
+    // A coverage run must run slean: its results are not cached.
+    let cached = !(slean_side && ctx.coverage.is_some());
+    if cached && let Some(r) = ctx.cache.get::<CmdRun>(ns, &key) {
         return Ok(r);
     }
     let dir = cmd_dir(ctx, item, t, slean_side)?;
@@ -1631,10 +1698,17 @@ fn run_cmd_side(ctx: &Ctx, item: &Item, t: &CmdTask, slean_side: bool) -> Result
         .join(format!("{key}.txt"));
     std::fs::create_dir_all(trace.parent().unwrap()).map_err(|e| e.to_string())?;
     let _ = std::fs::remove_file(&trace);
+    let coverage = ctx.coverage_dir_of(&item.id);
     let mk = |s: &Step| -> Result<Spec, String> {
         let spec = cmd_step_spec(t, s, &bin, &dir)?;
         Ok(match (&ctx.slean, slean_side) {
-            (Some(sl), true) => sl.apply(spec.env("SLEAN_TRACE", &trace)),
+            (Some(sl), true) => {
+                let spec = sl.apply(spec.env("SLEAN_TRACE", &trace));
+                match &coverage {
+                    Some(d) => spec.env("SLEAN_COVERAGE_DIR", d),
+                    None => spec,
+                }
+            }
             _ => reference_padding(ctx, true)
                 .into_iter()
                 .fold(spec, |s, (k, v)| s.env(k, v)),
@@ -1693,7 +1767,7 @@ fn run_cmd_side(ctx: &Ctx, item: &Item, t: &CmdTask, slean_side: bool) -> Result
                 },
                 exercised: exercised(()),
                 artifacts: if t.copy {
-                    collect_artifacts(&dir, started, "")
+                    collect_artifacts(&dir, started, "", None)
                 } else {
                     BTreeMap::new()
                 },
@@ -1701,7 +1775,7 @@ fn run_cmd_side(ctx: &Ctx, item: &Item, t: &CmdTask, slean_side: bool) -> Result
         }
     };
     let _ = std::fs::remove_file(&trace);
-    if run.exit != Exit::Timeout {
+    if run.exit != Exit::Timeout && cached {
         ctx.cache.put(ns, &key, &run)?;
     }
     Ok(run)
@@ -1959,12 +2033,12 @@ mod tests {
         std::fs::write(dir.join("Bar.olean"), b"c").unwrap();
         std::fs::write(dir.join("notes.txt"), b"d").unwrap();
         // Only fresh build outputs, and with a stem only those named after it.
-        let all = collect_artifacts(&dir, since, "");
+        let all = collect_artifacts(&dir, since, "", None);
         assert_eq!(
             all.keys().collect::<Vec<_>>(),
             vec!["Bar.olean", "Foo.olean", "sub/Foo.ilean"]
         );
-        let foo = collect_artifacts(&dir, since, "Foo");
+        let foo = collect_artifacts(&dir, since, "Foo", None);
         assert_eq!(foo.len(), 2);
         let mut other = all.clone();
         other.insert("Foo.olean".into(), "changed".into());
@@ -1979,6 +2053,13 @@ mod tests {
             ]
         );
         assert!(artifact_differences(&all, &all).is_empty());
+        // The slean tree's path, written into an output, reads as the reference tree's.
+        std::fs::write(dir.join("Lint.olean"), b"x/runs/c/side-sln/t/Main.lean y").unwrap();
+        let s = collect_artifacts(&dir, since, "Lint", Some((b"/side-sln/", b"/side-ref/")));
+        std::fs::write(dir.join("Lint.olean"), b"x/runs/c/side-ref/t/Main.lean y").unwrap();
+        let r = collect_artifacts(&dir, since, "Lint", None);
+        assert_eq!(s, r);
+        assert_eq!(REFERENCE_TREE.len(), SLEAN_TREE.len());
         let _ = std::fs::remove_dir_all(&dir);
     }
     #[test]

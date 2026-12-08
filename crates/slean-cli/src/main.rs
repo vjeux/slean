@@ -34,6 +34,11 @@ fn unsupported(reason: &str) -> ! {
     std::process::exit(2);
 }
 
+// The coverage hooks Lean's instrumented C calls (`cargo xtask slean --coverage`); linked only
+// when named.
+#[cfg(feature = "coverage")]
+use slean_coverage as _;
+
 fn main() {
     slean_panic::install_hook();
     let args: Vec<std::ffi::OsString> = std::env::args_os().collect();

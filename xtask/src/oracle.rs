@@ -48,6 +48,24 @@ struct OracleArgs {
     /// Run timing-sensitive corpora (`heartbeats`) even when the machine is busy at the start.
     #[arg(long)]
     busy_ok: bool,
+    /// Only the tests that reach these Lean modules (comma-separated; a trailing `*` matches a
+    /// prefix), from the coverage index that `cargo xtask oracle coverage` builds.
+    #[arg(long)]
+    affected: Option<String>,
+    /// Only the tests that reach the Lean modules named in the comments of the Rust files
+    /// changed since this revision (e.g. origin/main), from the coverage index.
+    #[arg(long)]
+    affected_by: Option<String>,
+    /// `coverage`: the corpus to run with the coverage build (default lean-tests).
+    #[arg(long)]
+    coverage_corpus: Option<String>,
+    /// `coverage`: the coverage build's object directory (default target/slean-coverage/obj).
+    #[arg(long)]
+    coverage_obj: Option<PathBuf>,
+    /// `coverage`: build the index from the coverage files of an earlier run of the same binary,
+    /// without running the tests again.
+    #[arg(long)]
+    index_only: bool,
     /// The slean binary to check (default: build `slean` in release mode and use it).
     #[arg(long)]
     slean: Option<PathBuf>,
@@ -303,11 +321,16 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         );
         return Ok(());
     }
-    let corpus = corpora::by_name(&a.corpus).ok_or_else(|| {
+    let corpus_name = if a.corpus == "coverage" {
+        a.coverage_corpus.as_deref().unwrap_or("lean-tests")
+    } else {
+        a.corpus.as_str()
+    };
+    let corpus = corpora::by_name(corpus_name).ok_or_else(|| {
         let names: Vec<&str> = corpora::all().iter().map(|c| c.name()).collect();
         format!(
             "unknown corpus {:?} (known: {})",
-            a.corpus,
+            corpus_name,
             names.join(", ")
         )
     })?;
@@ -376,11 +399,57 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             n
         }
     });
+    // `--affected` / `--affected-by`: only the tests the coverage index says reach the modules.
+    let affected = if a.affected.is_none() && a.affected_by.is_none() {
+        None
+    } else {
+        let index = slean_oracle::coverage::Index::load(&work)?;
+        let mut patterns: Vec<String> = a
+            .affected
+            .iter()
+            .flat_map(|l| l.split(','))
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect();
+        if let Some(rev) = &a.affected_by {
+            let named = slean_oracle::coverage::modules_changed_since(&repo_root(), rev)?;
+            if named.is_empty() && patterns.is_empty() {
+                return Err(format!(
+                    "--affected-by {rev}: the Rust files changed since {rev} name no Lean source file (a port's comment names it, e.g. Lean/Meta/InferType.lean)"
+                ));
+            }
+            patterns.extend(named);
+        }
+        let (tests, matched) = index.select(&patterns);
+        if matched.is_empty() {
+            return Err(format!(
+                "no module of the coverage index matches {}",
+                patterns.join(", ")
+            ));
+        }
+        let shown: Vec<&str> = matched.iter().take(12).map(|s| s.as_str()).collect();
+        Some((
+            tests,
+            format!(
+                "coverage selection (index of unix {}, {} tests, binary {}): the tests reaching {}{}",
+                index.created,
+                index.tests,
+                &index.binary[..index.binary.len().min(12)],
+                shown.join(", "),
+                if matched.len() > shown.len() {
+                    format!(" and {} more modules", matched.len() - shown.len())
+                } else {
+                    String::new()
+                }
+            ),
+        ))
+    };
     let opts = Options {
         full: a.full,
         filter: a.filter.clone(),
         exclude: a.exclude.clone(),
         busy_ok: a.busy_ok,
+        affected,
     };
     // A context whose slean (if any) runs with `extra` added to its environment.
     let make_ctx = |extra: Vec<(String, String)>| -> Result<Ctx, String> {
@@ -453,6 +522,77 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         Ok(total)
     };
     let var = |k: &str, v: &str| (k.to_string(), v.to_string());
+    if a.corpus == "coverage" {
+        // Lean's tests with the coverage build: which tests reach which modules.
+        let Some(b) = &bin else {
+            return Err(
+                "coverage needs --slean: the coverage build's lean (target/slean-coverage-toolchain/bin/lean, from `cargo xtask slean --coverage`)"
+                    .into(),
+            );
+        };
+        let binary = slean_oracle::hash::file(b)?.hex();
+        let runs = work.join("coverage").join("runs").join(&binary);
+        let ids: Vec<String> = if a.index_only {
+            // The items of the corpus, as prepared now.
+            corpus
+                .prepare(&make_ctx(vec![])?, &opts)?
+                .items
+                .into_iter()
+                .map(|i| i.id)
+                .collect()
+        } else {
+            let _ = std::fs::remove_dir_all(&runs);
+            let mut ctx = make_ctx(vec![])?;
+            ctx.coverage = Some(runs.clone());
+            let r = run::run(&ctx, corpus.as_ref(), &opts, &modes)?;
+            println!("coverage run: {}", r.summary(a.details));
+            r.results.iter().map(|x| x.id.clone()).collect()
+        };
+        let obj = a
+            .coverage_obj
+            .clone()
+            .unwrap_or_else(|| repo_root().join("target/slean-coverage/obj"));
+        let lean_abs = b
+            .canonicalize()
+            .map_err(|e| format!("{}: {e}", b.display()))?;
+        let lake = lean_abs.with_file_name("lake");
+        let _ = std::fs::remove_dir_all(runs.join(slean_oracle::coverage::BASELINE));
+        slean_oracle::coverage::baseline_runs(&runs, &lean_abs, &lake)?;
+        let index = slean_oracle::coverage::build_index(&runs, &obj, &ids, corpus.name(), &binary)?;
+        let path = slean_oracle::coverage::Index::path(&work);
+        let json = serde_json::to_string(&index).map_err(|e| e.to_string())?;
+        slean_oracle::cache::write_atomic(&path, json.as_bytes())?;
+        let mut sizes: Vec<usize> = index.modules.values().map(|t| t.len()).collect();
+        sizes.sort_unstable();
+        let median = sizes.get(sizes.len() / 2).copied().unwrap_or(0);
+        println!(
+            "coverage index: {} (binary {}): {} of {} tests wrote coverage; {} modules reached; tests per module: median {median}, max {}",
+            path.display(),
+            &binary[..12],
+            index.tests,
+            ids.len(),
+            index.modules.len(),
+            sizes.last().copied().unwrap_or(0)
+        );
+        if !index.without_coverage.is_empty() {
+            println!(
+                "tests without coverage ({}): {}",
+                index.without_coverage.len(),
+                index
+                    .without_coverage
+                    .iter()
+                    .take(a.details)
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            );
+        }
+        return if index.tests == 0 {
+            Err("no test wrote coverage: is --slean the coverage build?".into())
+        } else {
+            Ok(())
+        };
+    }
     if a.images {
         if bin.is_none() {
             return Err("--images needs slean (not --reference-only)".into());

@@ -292,6 +292,14 @@ impl Corpus for LeanBench {
                 )),
             }
         }
+        // `bv_decide` at core/BvDecide.lean:132 needs about its 10 s default SAT timeout: under
+        // parallel load it times out on either side (the runtime track's report), so the
+        // program's items run alone.
+        for it in &mut items {
+            if it.id == "core/bv-decide" {
+                it.serial = true;
+            }
+        }
         Ok(Prepared {
             items,
             script_tree: None,

@@ -20,7 +20,11 @@ slean-frontend = { path = "../slean-frontend" }
 slean-leanobj = { path = "../slean-leanobj" }
 # API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
 slean-rt = { path = "../slean-rt" }
+# Only with `coverage` (`cargo xtask slean --coverage`), as for `slean-cli`.
+slean-coverage = { path = "../slean-coverage", optional = true }
 
 [features]
 # slean-rt as the runtime (`cargo xtask slean --runtime slean`), as for `slean-cli`.
 slean-runtime = ["slean-rt/lean-lib"]
+# Function coverage hooks (`cargo xtask slean --coverage`), as for `slean-cli`.
+coverage = ["dep:slean-coverage"]
