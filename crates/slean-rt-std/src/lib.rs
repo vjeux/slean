@@ -5,5 +5,6 @@
 
 #![forbid(unsafe_code)]
 
+pub mod array;
 pub mod nat;
 pub mod string;
