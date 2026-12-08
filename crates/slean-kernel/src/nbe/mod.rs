@@ -46,6 +46,7 @@ mod infer;
 mod value;
 mod whnf;
 
+pub use self::Supports as TermSupports;
 pub use decl::{NbeOptions, Worker, check_export_nbe};
 
 use hashbrown::HashTable;
@@ -171,8 +172,49 @@ type MemoKey = (u32, u32, u32);
 /// Values a worker makes room for up front (its tables grow from there).
 const INITIAL_VALUES: usize = 1 << 20;
 
-/// Entries of the direct-mapped cache of term supports.
-const SUPPORT_CACHE: usize = 1 << 16;
+/// The loose bound variables of each expression of a store, as bit masks, computed when
+/// first asked and shared by the workers of one check: bit `i` for `#i`, `u64::MAX`
+/// (unknown) when one is beyond 62, and 0 for "not computed yet" (the mask of an open
+/// term has the bit of its loose range, so it is never 0; closed terms need no entry).
+/// The table starts as zero pages, so only the entries asked for take memory.
+pub struct Supports(Vec<std::sync::atomic::AtomicU64>);
+
+impl Supports {
+    /// An empty table for the expressions of `store`.
+    pub fn new(store: &Frozen) -> Supports {
+        let zeros: Vec<u64> = vec![0; store.expr_capacity() as usize];
+        let mut zeros = std::mem::ManuallyDrop::new(zeros);
+        // SAFETY: `AtomicU64` has the size, alignment and bit validity of `u64`, and the
+        // vector's buffer, length and capacity move to the new vector unchanged.
+        let table = unsafe {
+            Vec::from_raw_parts(
+                zeros.as_mut_ptr() as *mut std::sync::atomic::AtomicU64,
+                zeros.len(),
+                zeros.capacity(),
+            )
+        };
+        Supports(table)
+    }
+}
+
+/// The capacity of the support memo of terms outside the shared table (local terms).
+const SUPPORT_CACHE: usize = 1 << 10;
+
+/// A worker's support table: shared by the workers of a check, or its own.
+enum SupportsRef<'a> {
+    Shared(&'a Supports),
+    Own(Supports),
+}
+
+impl SupportsRef<'_> {
+    #[inline(always)]
+    fn table(&self) -> &[std::sync::atomic::AtomicU64] {
+        match self {
+            SupportsRef::Shared(s) => &s.0,
+            SupportsRef::Own(s) => &s.0,
+        }
+    }
+}
 
 /// Entries of the direct-mapped cache of trimmed environments.
 const TRIM_CACHE: usize = 1 << 14;
@@ -239,8 +281,9 @@ pub(crate) struct Vk<'a> {
     /// with the universe parameters a check-mode result depends on.
     infer_memo: [FxHashMap<MemoKey, (V, LevelsId)>; 2],
     deq_memo: FxHashMap<(u32, u32), bool>,
-    /// The loose bound variables of terms ([`Vk::support`]), with a direct-mapped cache in
-    /// front (term ids are dense, so the low bits index it).
+    /// The loose bound variables of terms ([`Vk::support`]): the shared table of the
+    /// store's terms, and a memo with a direct-mapped cache for terms outside it.
+    supports: SupportsRef<'a>,
     support_memo: FxHashMap<u32, u64>,
     support_cache: Vec<(u32, u64)>,
     /// Trimmed environments by environment and support ([`Vk::trim`]), direct-mapped.
@@ -305,7 +348,18 @@ struct WellKnown {
 }
 
 impl<'a> Vk<'a> {
+    /// A worker with its own support table (see [`Vk::with_supports`]).
     pub fn new(base: &'a Frozen, env: &'a Env) -> Vk<'a> {
+        Vk::make(base, env, SupportsRef::Own(Supports::new(base)))
+    }
+
+    /// A worker sharing the support table of `base`'s terms with the other workers of a
+    /// check.
+    pub fn with_supports(base: &'a Frozen, env: &'a Env, supports: &'a Supports) -> Vk<'a> {
+        Vk::make(base, env, SupportsRef::Shared(supports))
+    }
+
+    fn make(base: &'a Frozen, env: &'a Env, supports: SupportsRef<'a>) -> Vk<'a> {
         let mut st = base.local();
         let names = Names::new(&mut st);
         let mut vk = Vk {
@@ -337,6 +391,7 @@ impl<'a> Vk<'a> {
             infer_cache: vec![infer::InferEntry::EMPTY; infer::INFER_CACHE],
             infer_memo: [FxHashMap::default(), FxHashMap::default()],
             deq_memo: FxHashMap::default(),
+            supports,
             support_memo: FxHashMap::default(),
             support_cache: vec![(u32::MAX, 0); SUPPORT_CACHE],
             trim_cache: vec![(u32::MAX, 0, 0); TRIM_CACHE],
@@ -901,14 +956,22 @@ impl<'a> Vk<'a> {
         if k > 63 {
             return UNKNOWN;
         }
-        let slot = (e.0 as usize) & (SUPPORT_CACHE - 1);
-        let (id, m) = self.support_cache[slot];
-        if id == e.0 {
-            return m;
-        }
-        if let Some(&m) = self.support_memo.get(&e.0) {
-            self.support_cache[slot] = (e.0, m);
-            return m;
+        let cell = self.supports.table().get(e.0 as usize);
+        if let Some(c) = cell {
+            let m = c.load(std::sync::atomic::Ordering::Relaxed);
+            if m != 0 {
+                return m;
+            }
+        } else {
+            let slot = (e.0 as usize) & (SUPPORT_CACHE - 1);
+            let (id, m) = self.support_cache[slot];
+            if id == e.0 {
+                return m;
+            }
+            if let Some(&m) = self.support_memo.get(&e.0) {
+                self.support_cache[slot] = (e.0, m);
+                return m;
+            }
         }
         let or = |a: u64, b: u64| {
             if a == UNKNOWN || b == UNKNOWN {
@@ -935,8 +998,12 @@ impl<'a> Vk<'a> {
             ExprView::Proj(_, _, x) | ExprView::MData(_, x) => self.support(x),
             _ => 0,
         };
-        self.support_memo.insert(e.0, m);
-        self.support_cache[(e.0 as usize) & (SUPPORT_CACHE - 1)] = (e.0, m);
+        if let Some(c) = self.supports.table().get(e.0 as usize) {
+            c.store(m, std::sync::atomic::Ordering::Relaxed);
+        } else {
+            self.support_memo.insert(e.0, m);
+            self.support_cache[(e.0 as usize) & (SUPPORT_CACHE - 1)] = (e.0, m);
+        }
         m
     }
 

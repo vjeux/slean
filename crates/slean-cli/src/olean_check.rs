@@ -143,6 +143,9 @@ pub fn main(args: &[String]) -> i32 {
     let next = AtomicUsize::new(0);
     let failures: Mutex<Vec<(usize, Failure, String)>> = Mutex::new(Vec::new());
     let slowest: Mutex<Vec<(Duration, usize)>> = Mutex::new(Vec::new());
+    // The evaluation-based workers share one table of term supports.
+    let supports = slean_kernel::nbe::TermSupports::new(store);
+    let supports = &supports;
     std::thread::scope(|s| {
         let mut handles = Vec::new();
         for i in 0..threads {
@@ -152,7 +155,7 @@ pub fn main(args: &[String]) -> i32 {
                 .stack_size(tc::STACK_SIZE)
                 .spawn_scoped(s, move || {
                     let mut w = nbe.then(|| {
-                        let mut w = slean_kernel::nbe::Worker::new(store, env);
+                        let mut w = slean_kernel::nbe::Worker::with_supports(store, env, supports);
                         w.set_stack_room(tc::STACK_SIZE);
                         w
                     });

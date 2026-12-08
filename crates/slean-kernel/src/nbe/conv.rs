@@ -104,7 +104,10 @@ impl Vk<'_> {
         if let Some(&true) = self.deq_memo.get(&pair(t, s)) {
             return Ok(Some(true));
         }
-        let same = self.same_top(t, s);
+        // A structural comparison first, for values other than closures (two closures go
+        // to `def_eq_binding`, which compares their bodies under one local anyway).
+        let closure = |g: Tag| matches!(g, Tag::Lam | Tag::Pi | Tag::PiTyped);
+        let same = !(closure(self.tag(t)) && closure(self.tag(s))) && self.same_top(t, s);
         stat!(self.same_calls);
         if same {
             stat!(self.same_hits);
