@@ -47,6 +47,8 @@ pub fn lake_summary(
         for f in &report.failed {
             println!("- {f}");
         }
+        // Lake's CLI after a failed build.
+        eprintln!("error: build failed");
         return 1;
     }
     let n = plan.lake_job_count();

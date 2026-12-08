@@ -764,6 +764,26 @@ impl Plan {
         self.lake_pkgs
     }
 
+    /// A failed module job as Lake reports it: `✖ [k/N] Building M (time)`, then its whole log.
+    fn lake_report_failed(&self, k: usize, name: &str, ms: u64, log: &[LogEntry]) {
+        let icon = lake_icon(log.iter().map(|e| e.level.as_str())).unwrap_or('✖');
+        let index = self.lake_pkg_count() + 2 * k - 1;
+        let time = if ms > 0 {
+            format!(" ({})", lake_format_time(ms))
+        } else {
+            String::new()
+        };
+        let mut out = format!(
+            "{icon} [{index}/{}] Building {name}{time}\n",
+            self.lake_job_count()
+        );
+        for e in log {
+            out.push_str(&format!("{}: {}\n", e.level, e.message));
+        }
+        use std::io::Write;
+        let _ = std::io::stdout().lock().write_all(out.as_bytes());
+    }
+
     /// A module job as Lake's monitor reports it (`reportJob`): shown when it was built (with
     /// its time) or its log has entries at `info` or above (`trace` too when verbose), then the
     /// log. `k` counts modules finished; Lake's index also counts the packages' `extraDep` jobs
@@ -1234,7 +1254,9 @@ impl Plan {
                     let _ = done[i].set(d);
                 }
                 Err(e) => {
-                    eprintln!("error: {}: {e}", self.modules[i].name);
+                    if !opts.lake_output {
+                        eprintln!("error: {}: {e}", self.modules[i].name);
+                    }
                     let _ = done[i].set(Done {
                         status: Status::Failed,
                         export: None,
@@ -1458,7 +1480,19 @@ impl Plan {
             ));
         }
         let start = Instant::now();
-        let log = self.run_lean(i, &info, done, lean_path, opts.lake_output)?;
+        let mut fail_log = Vec::new();
+        let log = match self.run_lean(i, &info, done, lean_path, opts.lake_output, &mut fail_log) {
+            Ok(log) => log,
+            Err(e) => {
+                if opts.lake_output && !fail_log.is_empty() {
+                    // Lake's report of a failed job: its log replayed at trace level.
+                    let k = finished.fetch_add(1, Ordering::Relaxed) + 1;
+                    let ms = start.elapsed().as_millis() as u64;
+                    self.lake_report_failed(k, &m.name.to_string(), ms, &fail_log);
+                }
+                return Err(e);
+            }
+        };
         let _ = measured.set(start.elapsed().as_millis() as u64);
         let out = self.outputs(i, true, true)?;
         let tf = TraceFile {
@@ -1507,6 +1541,7 @@ impl Plan {
         done: &[OnceLock<Done>],
         lean_path: &str,
         quiet: bool,
+        fail_log: &mut Vec<LogEntry>,
     ) -> Result<Vec<LogEntry>, String> {
         let m = &self.modules[i];
         let p = &self.ws.packages[m.pkg];
@@ -1604,9 +1639,16 @@ impl Plan {
         }
         let code = out.status.code().unwrap_or(-1);
         if code == 1 && has_errors {
+            *fail_log = log;
             return Err("Lean reported errors".into());
         } else if code != 0 || has_errors {
-            return Err(format!("Lean exited with code {code}"));
+            let msg = format!("Lean exited with code {code}");
+            log.push(LogEntry {
+                level: "error".into(),
+                message: msg.clone(),
+            });
+            *fail_log = log;
+            return Err(msg);
         }
         Ok(log)
     }
