@@ -1,6 +1,6 @@
 # slean: how the Rust port is structured
 
-Status: proposal for vjeux's review (Dec 8), revised after a review by the seven agents who did the first round of porting. All slean code work is paused until it's agreed.
+Status: agreed with vjeux (Dec 8). Memory safety is governed by [SAFETY.md](SAFETY.md) (agreed the same day): it defines the object API, the generated layer and where `unsafe` may appear, and wins wherever the two documents differ.
 
 ## In one paragraph
 
