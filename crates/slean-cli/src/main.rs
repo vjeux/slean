@@ -121,6 +121,10 @@ struct CheckArgs {
     only: Vec<String>,
     /// Print the times of this many slowest declarations.
     slowest: usize,
+    /// The evaluation-based checker (`nbe`) or the reference port (`ref`).
+    nbe: bool,
+    /// Print the declarations in flight every this many seconds.
+    progress: Option<u64>,
 }
 
 fn parse_check_args(args: &[String]) -> Result<CheckArgs, String> {
@@ -129,6 +133,8 @@ fn parse_check_args(args: &[String]) -> Result<CheckArgs, String> {
     let mut stats = false;
     let mut only = Vec::new();
     let mut slowest = 0;
+    let mut nbe = true;
+    let mut progress = None;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -137,6 +143,15 @@ fn parse_check_args(args: &[String]) -> Result<CheckArgs, String> {
                 threads = v.parse().map_err(|_| format!("bad thread count {v:?}"))?;
             }
             "--stats" => stats = true,
+            "--progress" => {
+                let v = it.next().ok_or("--progress needs a number of seconds")?;
+                progress = Some(v.parse().map_err(|_| format!("bad seconds {v:?}"))?);
+            }
+            "--kernel" => match it.next().map(String::as_str) {
+                Some("nbe") => nbe = true,
+                Some("ref") => nbe = false,
+                v => return Err(format!("--kernel takes nbe or ref, not {v:?}")),
+            },
             "--only" => only.push(it.next().ok_or("--only needs a declaration name")?.clone()),
             "--slowest" => {
                 let v = it.next().ok_or("--slowest needs a count")?;
@@ -156,6 +171,8 @@ fn parse_check_args(args: &[String]) -> Result<CheckArgs, String> {
         stats,
         only,
         slowest,
+        nbe,
+        progress,
     })
 }
 
@@ -203,8 +220,13 @@ fn check(args: &[String]) -> i32 {
         threads: a.threads,
         only,
         slowest: a.slowest,
+        progress: a.progress,
     };
-    let report = slean_kernel::check_export_with(&export.store, &export.decls, &opts);
+    let report = if a.nbe {
+        slean_kernel::nbe::check_export_nbe(&export.store, &export.decls, &opts)
+    } else {
+        slean_kernel::check_export_with(&export.store, &export.decls, &opts)
+    };
     let result = report.result;
     if a.stats {
         eprintln!("checked in {:.2?}", t1.elapsed());

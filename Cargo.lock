@@ -874,11 +874,13 @@ dependencies = [
 name = "slean-kernel"
 version = "0.0.0"
 dependencies = [
+ "hashbrown 0.17.2",
  "num-bigint",
  "num-integer",
  "num-traits",
  "rustc-hash",
  "slean-term",
+ "smallvec",
 ]
 
 [[package]]

@@ -1,0 +1,856 @@
+//! The evaluation-based checker: normalization by evaluation over hash-consed values.
+//!
+//! The kernel's logic is Lean 4's (`src/kernel/type_checker.cpp`, `inductive.cpp`, v4.36.0,
+//! as ported in [`crate::tc`]); what changes is the representation. Terms are never built:
+//! a term is evaluated in an environment of values into a weak-head form (a value), with
+//! closures for binders, so beta reduction is an environment push and universe
+//! instantiation is a substitution carried by the closure. Values, environments and
+//! substitutions are hash-consed per worker, so the same computation is the same id, and
+//! weak head normal forms and types are memoized on values. A worker keeps its values from
+//! one declaration to the next (a session): declarations are checked in increasing order,
+//! and every fact about a value stays true in later declarations.
+//!
+//! The design follows the fastest kernels of the Lean Kernel Arena: nano-lean (Stephen
+//! Diehl, MIT) and Gruszka (jasisz, MIT/Apache-2.0), whose documentation describes the
+//! value representation, sessions and canonical free variables used here; no code is
+//! copied from them.
+
+mod conv;
+mod decl;
+mod eval;
+mod infer;
+mod value;
+mod whnf;
+
+pub use decl::{NbeOptions, Worker, check_export_nbe};
+
+use hashbrown::HashTable;
+use rustc_hash::FxHashMap;
+use slean_term::decl::*;
+use slean_term::*;
+
+use crate::env::Env;
+use crate::names::Names;
+use crate::tc::{R, decline, reject};
+use value::*;
+
+/// Runs `$e` with `$label` on the diagnostic context stack (`SLEAN_DEBUG_UNFOLD`).
+macro_rules! dbg_scope {
+    ($self:ident, $label:expr, $e:expr) => {{
+        if $self.debug {
+            $self.debug_ctx.push($label);
+        }
+        let r = $e;
+        if $self.debug {
+            $self.debug_ctx.pop();
+        }
+        r
+    }};
+}
+pub(crate) use dbg_scope;
+
+/// Room kept free below the recursion limit.
+const STACK_MARGIN: usize = 32 << 20;
+
+/// Operation counts of a worker (printed with `SLEAN_NBE_STATS=1`).
+#[derive(Default, Clone, Copy, Debug)]
+pub(crate) struct Stats {
+    pub evals: u64,
+    pub eval_misses: u64,
+    pub interns: u64,
+    pub new_values: u64,
+    pub pushes: u64,
+    pub new_envs: u64,
+    pub infers: u64,
+    pub infer_misses: u64,
+    pub whnfs: u64,
+    pub whnf_misses: u64,
+    pub def_eqs: u64,
+    pub def_eq_misses: u64,
+    pub unfolds: u64,
+    pub sessions: u64,
+}
+
+impl Stats {
+    pub(crate) fn add(&mut self, o: &Stats) {
+        self.evals += o.evals;
+        self.eval_misses += o.eval_misses;
+        self.interns += o.interns;
+        self.new_values += o.new_values;
+        self.pushes += o.pushes;
+        self.new_envs += o.new_envs;
+        self.infers += o.infers;
+        self.infer_misses += o.infer_misses;
+        self.whnfs += o.whnfs;
+        self.whnf_misses += o.whnf_misses;
+        self.def_eqs += o.def_eqs;
+        self.def_eq_misses += o.def_eq_misses;
+        self.unfolds += o.unfolds;
+        self.sessions += o.sessions;
+    }
+}
+
+/// Values a worker keeps before starting a new session. Small sessions are faster: on
+/// Mathlib's oleans (39 threads), 2^20 checks in 13.2 s with 24 GB where 2^24 took 19.0 s
+/// with 59 GB.
+const SESSION_VALUES: usize = 1 << 20;
+
+/// A memo key: a term, an environment and a substitution.
+type MemoKey = (u32, u32, u32);
+
+/// Values a worker makes room for up front (its tables grow from there).
+const INITIAL_VALUES: usize = 1 << 20;
+
+/// The table hash of a 32-bit hash (hashbrown takes its bucket from the low bits and its
+/// tag from the high ones, so both must depend on all 32).
+#[inline(always)]
+fn spread(h: u32) -> u64 {
+    u64::from(h).wrapping_mul(0x9e37_79b9_7f4a_7c15)
+}
+
+/// One worker of the evaluation-based checker.
+pub(crate) struct Vk<'a> {
+    base: &'a Frozen,
+    /// Levels, level lists and big numerals made by the checker.
+    st: Local<'a>,
+    env: &'a Env,
+    /// Constants of order `< limit` are visible.
+    limit: u32,
+    names: Names,
+    // Values.
+    vals: Vec<Node>,
+    memo: Vec<Memo>,
+    /// Value ids with the high half of their hash.
+    val_index: HashTable<(u32, u32)>,
+    envs: Vec<EnvNode>,
+    env_index: HashTable<(u32, u32)>,
+    subs: Vec<SubEntry>,
+    sub_index: FxHashMap<SubEntry, u32>,
+    // Free variables.
+    lctx: Vec<LocalDecl>,
+    in_scope: Vec<bool>,
+    /// The free variables in scope, innermost last.
+    scope: Vec<V>,
+    /// Steps left to the innermost [`Vk::probe`] (`u64::MAX` outside one), and whether
+    /// one ran out.
+    budget: u64,
+    budget_hit: bool,
+    /// Free variables by type and value, for reuse by binders not in scope.
+    canon: FxHashMap<(V, V), Vec<u32>>,
+    // Memos.
+    eval_memo: FxHashMap<(u32, u32, u32), V>,
+    /// Inference results: [check mode, infer only] by (term, environment, substitution),
+    /// with the universe parameters a check-mode result depends on.
+    infer_memo: [FxHashMap<MemoKey, (V, LevelsId)>; 2],
+    deq_memo: FxHashMap<(u32, u32), bool>,
+    /// The loose bound variables of terms ([`Vk::support`]).
+    support_memo: FxHashMap<u32, u64>,
+    /// Scratch for [`Vk::same`]: value pairs and term pairs visited.
+    same_seen: std::cell::RefCell<rustc_hash::FxHashSet<(u32, u32)>>,
+    same_seen_terms: std::cell::RefCell<rustc_hash::FxHashSet<(conv::Side, conv::Side, u32)>>,
+    /// Same-head applications whose arguments were found different (lazy delta).
+    deq_fail: rustc_hash::FxHashSet<(u32, u32)>,
+    const_ty: FxHashMap<(NameId, LevelsId), V>,
+    delta: FxHashMap<(NameId, LevelsId), V>,
+    rules: FxHashMap<(NameId, u32, LevelsId), V>,
+    sub_level: FxHashMap<(u32, LevelId), LevelId>,
+    sub_levels: FxHashMap<(u32, LevelsId), LevelsId>,
+    level_eq: FxHashMap<(LevelId, LevelId), bool>,
+    // The declaration being checked.
+    /// Its universe parameters as `Param` levels.
+    uparams: LevelsId,
+    uparam_names: Vec<NameId>,
+    /// Bumped when a check depends on the universe parameters in scope.
+    scoped: u64,
+    /// Lean's `eager_reduce` mode (an argument `eagerReduce _ _` is being checked).
+    eager: bool,
+    debug_unfolds: u64,
+    /// Counters for `SLEAN_NBE_STATS`.
+    pub(crate) stats: Stats,
+    /// Diagnostics (`SLEAN_DEBUG_UNFOLD`): the values being brought to whnf, and the
+    /// operations in progress.
+    debug: bool,
+    debug_stack: Vec<V>,
+    debug_ctx: Vec<&'static str>,
+    debug_pairs: Vec<(V, V)>,
+    // Well-known values.
+    w: WellKnown,
+    // Recursion limit.
+    stack_base: usize,
+    stack_limit: usize,
+}
+
+/// Values the checker refers to.
+struct WellKnown {
+    nat: V,
+    nat_zero: V,
+    nat_succ: V,
+    string: V,
+    bool_true: V,
+    bool_false: V,
+    /// A placeholder for arguments nothing reads.
+    dummy: V,
+    sort0: V,
+    sort1: V,
+}
+
+impl<'a> Vk<'a> {
+    pub fn new(base: &'a Frozen, env: &'a Env) -> Vk<'a> {
+        let mut st = base.local();
+        let names = Names::new(&mut st);
+        let mut vk = Vk {
+            base,
+            st,
+            env,
+            limit: u32::MAX,
+            names,
+            vals: Vec::with_capacity(INITIAL_VALUES),
+            memo: Vec::with_capacity(INITIAL_VALUES),
+            val_index: HashTable::with_capacity(INITIAL_VALUES),
+            envs: Vec::with_capacity(INITIAL_VALUES / 2),
+            env_index: HashTable::with_capacity(INITIAL_VALUES / 2),
+            subs: Vec::new(),
+            sub_index: FxHashMap::default(),
+            lctx: Vec::new(),
+            in_scope: Vec::new(),
+            scope: Vec::new(),
+            budget: u64::MAX,
+            budget_hit: false,
+            canon: FxHashMap::default(),
+            eval_memo: FxHashMap::default(),
+            infer_memo: [FxHashMap::default(), FxHashMap::default()],
+            deq_memo: FxHashMap::default(),
+            support_memo: FxHashMap::default(),
+            same_seen: Default::default(),
+            same_seen_terms: Default::default(),
+            deq_fail: Default::default(),
+            const_ty: FxHashMap::default(),
+            delta: FxHashMap::default(),
+            rules: FxHashMap::default(),
+            sub_level: FxHashMap::default(),
+            sub_levels: FxHashMap::default(),
+            level_eq: FxHashMap::default(),
+            uparams: LevelsId::EMPTY,
+            uparam_names: Vec::new(),
+            scoped: 0,
+            eager: false,
+            debug_unfolds: 0,
+            stats: Stats::default(),
+            debug: std::env::var_os("SLEAN_DEBUG_UNFOLD").is_some(),
+            debug_stack: Vec::new(),
+            debug_ctx: Vec::new(),
+            debug_pairs: Vec::new(),
+            w: WellKnown {
+                nat: V::NONE,
+                nat_zero: V::NONE,
+                nat_succ: V::NONE,
+                string: V::NONE,
+                bool_true: V::NONE,
+                bool_false: V::NONE,
+                dummy: V::NONE,
+                sort0: V::NONE,
+                sort1: V::NONE,
+            },
+            stack_base: 0,
+            stack_limit: 0,
+        };
+        vk.start_session();
+        vk.set_stack_room(4 << 20);
+        vk
+    }
+
+    /// Drops every value and memo.
+    pub fn reset_session(&mut self) {
+        self.stats.sessions += 1;
+        self.st.clear();
+        self.names = Names::new(&mut self.st);
+        self.start_session();
+    }
+
+    fn start_session(&mut self) {
+        self.vals.clear();
+        self.memo.clear();
+        self.val_index.clear();
+        self.envs.clear();
+        self.env_index.clear();
+        self.subs.clear();
+        self.sub_index.clear();
+        self.lctx.clear();
+        self.in_scope.clear();
+        self.scope.clear();
+        self.budget = u64::MAX;
+        self.budget_hit = false;
+        self.canon.clear();
+        self.eval_memo.clear();
+        self.infer_memo[0].clear();
+        self.infer_memo[1].clear();
+        self.deq_memo.clear();
+        self.deq_fail.clear();
+        self.const_ty.clear();
+        self.delta.clear();
+        self.rules.clear();
+        self.sub_level.clear();
+        self.sub_levels.clear();
+        self.level_eq.clear();
+        self.envs.push(EnvNode {
+            head: V::NONE,
+            tail: EnvId::EMPTY,
+            len: 0,
+            open: false,
+        });
+        self.subs.push(SubEntry {
+            params: LevelsId::EMPTY,
+            values: LevelsId::EMPTY,
+        });
+        let n = self.names.clone();
+        self.w.nat = self.mk_const(n.nat, LevelsId::EMPTY);
+        self.w.nat_zero = self.mk_const(n.nat_zero, LevelsId::EMPTY);
+        self.w.nat_succ = self.mk_const(n.nat_succ, LevelsId::EMPTY);
+        self.w.string = self.mk_const(n.string, LevelsId::EMPTY);
+        self.w.bool_true = self.mk_const(n.bool_true, LevelsId::EMPTY);
+        self.w.bool_false = self.mk_const(n.bool_false, LevelsId::EMPTY);
+        let dont_care = self.st.mk_name_from_dotted("dontcare");
+        self.w.dummy = self.mk_const(dont_care, LevelsId::EMPTY);
+        self.w.sort0 = self.mk_sort(LevelId::ZERO);
+        let one = self.st.mk_succ(LevelId::ZERO);
+        self.w.sort1 = self.mk_sort(one);
+    }
+
+    /// Whether the session holds enough values to start a new one.
+    pub fn session_full(&self) -> bool {
+        self.vals.len() > SESSION_VALUES || self.st.num_local_exprs() > SESSION_VALUES
+    }
+
+    /// Declares that the current thread's stack has `bytes` of room left.
+    pub fn set_stack_room(&mut self, bytes: usize) {
+        let marker = 0u8;
+        self.stack_base = std::hint::black_box(&marker) as *const u8 as usize;
+        self.stack_limit = bytes.saturating_sub(STACK_MARGIN).max(1 << 20);
+    }
+
+    #[inline(always)]
+    fn guard(&self) -> R<()> {
+        let marker = 0u8;
+        let sp = std::hint::black_box(&marker) as *const u8 as usize;
+        if self.stack_base.saturating_sub(sp) > self.stack_limit {
+            return decline("deep recursion");
+        }
+        Ok(())
+    }
+
+    // -------------------------------------------------------------------------------------
+    // Terms and constants
+    // -------------------------------------------------------------------------------------
+
+    #[inline(always)]
+    fn ex(&self, e: ExprId) -> &'a ExprNode {
+        self.base.expr(e)
+    }
+
+    /// The constant named `n`, if visible.
+    #[inline]
+    fn decl(&self, n: NameId) -> Option<&'a ConstantInfo> {
+        let env: &'a Env = self.env;
+        match env.get(n) {
+            Some(e) if e.order < self.limit => Some(&e.info),
+            _ => None,
+        }
+    }
+
+    fn name_str(&self, n: NameId) -> String {
+        self.st.name_to_string(n)
+    }
+
+    // -------------------------------------------------------------------------------------
+    // Values
+    // -------------------------------------------------------------------------------------
+
+    #[inline(always)]
+    fn node(&self, v: V) -> Node {
+        // SAFETY: value ids are only made by `intern`, and the arena only grows within a
+        // session (ids of an earlier session are never used after a reset).
+        unsafe { *self.vals.get_unchecked(v.0 as usize) }
+    }
+
+    #[inline(always)]
+    fn tag(&self, v: V) -> Tag {
+        self.node(v).tag
+    }
+
+    #[inline(always)]
+    fn open(&self, v: V) -> bool {
+        self.node(v).open
+    }
+
+    #[inline(always)]
+    fn memo(&self, v: V) -> &Memo {
+        // SAFETY: as in `node`.
+        unsafe { self.memo.get_unchecked(v.0 as usize) }
+    }
+
+    #[inline(always)]
+    fn memo_mut(&mut self, v: V) -> &mut Memo {
+        // SAFETY: as in `node`.
+        unsafe { self.memo.get_unchecked_mut(v.0 as usize) }
+    }
+
+    /// The unique value with this content.
+    #[inline]
+    fn intern(&mut self, n: Node) -> V {
+        self.stats.interns += 1;
+        let h32 = (n.hash() >> 32) as u32;
+        let h = spread(h32);
+        let vals = &self.vals;
+        if let Some(&(id, _)) = self
+            .val_index
+            .find(h, |&(id, k)| k == h32 && vals[id as usize] == n)
+        {
+            return V(id);
+        }
+        self.stats.new_values += 1;
+        let id = self.vals.len() as u32;
+        assert!(id < u32::MAX - 2, "the worker's value arena is full");
+        self.vals.push(n);
+        self.memo.push(Memo::EMPTY);
+        self.val_index
+            .insert_unique(h, (id, h32), |&(_, k)| spread(k));
+        V(id)
+    }
+
+    fn mk_sort(&mut self, l: LevelId) -> V {
+        self.intern(Node::new(Tag::Sort, false, l.0, 0, 0, 0))
+    }
+
+    fn mk_const(&mut self, c: NameId, ls: LevelsId) -> V {
+        self.intern(Node::new(Tag::Const, false, c.0, ls.0, 0, 0))
+    }
+
+    fn mk_nat_small(&mut self, v: u64) -> V {
+        self.intern(Node::new(Tag::Nat, false, v as u32, (v >> 32) as u32, 0, 0))
+    }
+
+    fn mk_nat(&mut self, v: &num_bigint::BigUint) -> V {
+        let mut digits = v.iter_u64_digits();
+        if digits.len() <= 1 {
+            return self.mk_nat_small(digits.next().unwrap_or(0));
+        }
+        let id = self.st.intern_big_nat(v.clone());
+        self.intern(Node::new(Tag::NatBig, false, id.0, 0, 0, 0))
+    }
+
+    fn mk_str(&mut self, s: StrId) -> V {
+        self.intern(Node::new(Tag::Str, false, s.0, 0, 0, 0))
+    }
+
+    fn mk_fvar(&mut self, i: u32) -> V {
+        self.intern(Node::new(Tag::FVar, true, i, 0, 0, 0))
+    }
+
+    /// `f a` for a neutral `f` (a constant, free variable, projection or application of one).
+    fn mk_app(&mut self, f: V, a: V) -> V {
+        let n = self.node(f);
+        let (head, nargs) = if n.tag == Tag::App {
+            (n.c, n.d + 1)
+        } else {
+            (f.0, 1)
+        };
+        let open = n.open || self.open(a);
+        self.intern(Node::new(Tag::App, open, f.0, a.0, head, nargs))
+    }
+
+    fn mk_apps(&mut self, mut f: V, args: &[V]) -> V {
+        for &a in args {
+            f = self.mk_app(f, a);
+        }
+        f
+    }
+
+    /// The head of a neutral value and the number of its arguments.
+    #[inline]
+    fn head(&self, v: V) -> (V, u32) {
+        let n = self.node(v);
+        if n.tag == Tag::App {
+            (V(n.c), n.d)
+        } else {
+            (v, 0)
+        }
+    }
+
+    /// The arguments of a neutral value, appended to `out` in order.
+    fn args_into(&self, v: V, out: &mut Vec<V>) {
+        let start = out.len();
+        let mut cur = v;
+        loop {
+            let n = self.node(cur);
+            if n.tag != Tag::App {
+                break;
+            }
+            out.push(V(n.b));
+            cur = V(n.a);
+        }
+        out[start..].reverse();
+    }
+
+    fn args(&self, v: V) -> Vec<V> {
+        let mut out = Vec::new();
+        self.args_into(v, &mut out);
+        out
+    }
+
+    /// The constant at the head of a value, with its levels and number of arguments.
+    #[inline]
+    fn const_head(&self, v: V) -> Option<(NameId, LevelsId, u32)> {
+        let (h, k) = self.head(v);
+        let n = self.node(h);
+        (n.tag == Tag::Const).then_some((NameId(n.a), LevelsId(n.b), k))
+    }
+
+    fn is_const(&self, v: V, c: NameId) -> bool {
+        let n = self.node(v);
+        n.tag == Tag::Const && n.a == c.0
+    }
+
+    // -------------------------------------------------------------------------------------
+    // Environments
+    // -------------------------------------------------------------------------------------
+
+    fn push(&mut self, env: EnvId, v: V) -> EnvId {
+        self.stats.pushes += 1;
+        let h32 = (mix2(u64::from(v.0), u64::from(env.0)) >> 32) as u32;
+        let h = spread(h32);
+        let envs = &self.envs;
+        if let Some(&(id, _)) = self.env_index.find(h, |&(id, k)| {
+            k == h32 && envs[id as usize].head == v && envs[id as usize].tail == env
+        }) {
+            return EnvId(id);
+        }
+        self.stats.new_envs += 1;
+        let t = self.envs[env.0 as usize];
+        let id = self.envs.len() as u32;
+        self.envs.push(EnvNode {
+            head: v,
+            tail: env,
+            len: t.len + 1,
+            open: t.open || self.open(v),
+        });
+        self.env_index
+            .insert_unique(h, (id, h32), |&(_, k)| spread(k));
+        EnvId(id)
+    }
+
+    /// The value of bound variable `i`.
+    #[inline]
+    fn env_get(&self, env: EnvId, i: u32) -> R<V> {
+        let mut e = env;
+        let mut k = i;
+        loop {
+            let n = &self.envs[e.0 as usize];
+            if n.len == 0 {
+                return reject("unexpected loose bound variable");
+            }
+            if k == 0 {
+                return Ok(n.head);
+            }
+            k -= 1;
+            e = n.tail;
+        }
+    }
+
+    #[inline]
+    fn env_open(&self, env: EnvId) -> bool {
+        self.envs[env.0 as usize].open
+    }
+
+    /// The loose bound variables `e` reads, as a bit mask; `u64::MAX` (unknown) when one of
+    /// them, or of its subterms', is beyond 62.
+    fn support(&mut self, e: ExprId) -> u64 {
+        const UNKNOWN: u64 = u64::MAX;
+        let n = self.ex(e);
+        let k = n.loose_bvar_range();
+        if k == 0 {
+            return 0;
+        }
+        if k > 63 {
+            return UNKNOWN;
+        }
+        if let Some(&m) = self.support_memo.get(&e.0) {
+            return m;
+        }
+        let or = |a: u64, b: u64| {
+            if a == UNKNOWN || b == UNKNOWN {
+                UNKNOWN
+            } else {
+                a | b
+            }
+        };
+        let under = |b: u64| if b == UNKNOWN { UNKNOWN } else { b >> 1 };
+        let m = match n.view() {
+            ExprView::BVar(i) => 1u64 << i,
+            ExprView::App(f, a) => {
+                let (x, y) = (self.support(f), self.support(a));
+                or(x, y)
+            }
+            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
+                let (x, y) = (self.support(t), self.support(b));
+                or(x, under(y))
+            }
+            ExprView::Let(_, t, v, b, _) => {
+                let (x, y, z) = (self.support(t), self.support(v), self.support(b));
+                or(or(x, y), under(z))
+            }
+            ExprView::Proj(_, _, x) | ExprView::MData(_, x) => self.support(x),
+            _ => 0,
+        };
+        self.support_memo.insert(e.0, m);
+        m
+    }
+
+    /// The environment a closure of `e` keeps: the slots `e` reads, with a placeholder in
+    /// the others and nothing beyond, so closures of the same term over the same values
+    /// are the same value.
+    fn trim(&mut self, env: EnvId, e: ExprId) -> EnvId {
+        let k = self.ex(e).loose_bvar_range();
+        if k == 0 {
+            return EnvId::EMPTY;
+        }
+        let mask = self.support(e);
+        if mask == u64::MAX {
+            return env;
+        }
+        let full = (1u64 << k) - 1;
+        let len = self.envs[env.0 as usize].len;
+        if len == k && mask == full {
+            return env;
+        }
+        let mut vals: smallvec::SmallVec<[V; 16]> = smallvec::SmallVec::new();
+        let mut cur = env;
+        for i in 0..k {
+            let n = self.envs[cur.0 as usize];
+            if n.len == 0 {
+                // A loose variable beyond the environment: keep it so the error surfaces.
+                return env;
+            }
+            vals.push(if mask & (1 << i) != 0 {
+                n.head
+            } else {
+                self.w.dummy
+            });
+            cur = n.tail;
+        }
+        let mut out = EnvId::EMPTY;
+        for &v in vals.iter().rev() {
+            out = self.push(out, v);
+        }
+        out
+    }
+
+    // -------------------------------------------------------------------------------------
+    // Universe levels
+    // -------------------------------------------------------------------------------------
+
+    /// The substitution of `params` (names) by `values`.
+    fn mk_sub(&mut self, params: &[NameId], values: LevelsId) -> Sub {
+        if params.is_empty() {
+            return Sub::ID;
+        }
+        let ps: Vec<LevelId> = params.iter().map(|&p| self.st.mk_param(p)).collect();
+        let ps = self.st.intern_levels(&ps);
+        if ps == values {
+            return Sub::ID;
+        }
+        let e = SubEntry { params: ps, values };
+        if let Some(&s) = self.sub_index.get(&e) {
+            return Sub(s);
+        }
+        let s = self.subs.len() as u32;
+        self.subs.push(e);
+        self.sub_index.insert(e, s);
+        Sub(s)
+    }
+
+    fn subst_level(&mut self, sub: Sub, l: LevelId) -> LevelId {
+        if sub == Sub::ID || !self.st.level(l).has_param() {
+            return l;
+        }
+        if let Some(&r) = self.sub_level.get(&(sub.0, l)) {
+            return r;
+        }
+        let e = self.subs[sub.0 as usize];
+        let ps: Vec<NameId> = self
+            .st
+            .levels(e.params)
+            .iter()
+            .map(|&p| match self.st.level_view(p) {
+                LevelView::Param(n) => n,
+                _ => unreachable!("substitution parameters are parameters"),
+            })
+            .collect();
+        let vs: Vec<LevelId> = self.st.levels(e.values).to_vec();
+        let r = crate::level::LevelOps::instantiate_level(&mut self.st, l, &ps, &vs);
+        self.sub_level.insert((sub.0, l), r);
+        r
+    }
+
+    fn subst_levels(&mut self, sub: Sub, ls: LevelsId) -> LevelsId {
+        if sub == Sub::ID || ls == LevelsId::EMPTY {
+            return ls;
+        }
+        if let Some(&r) = self.sub_levels.get(&(sub.0, ls)) {
+            return r;
+        }
+        let old: Vec<LevelId> = self.st.levels(ls).to_vec();
+        let new: Vec<LevelId> = old.iter().map(|&l| self.subst_level(sub, l)).collect();
+        let r = self.st.intern_levels(&new);
+        self.sub_levels.insert((sub.0, ls), r);
+        r
+    }
+
+    fn level_equiv(&mut self, a: LevelId, b: LevelId) -> bool {
+        if a == b {
+            return true;
+        }
+        let key = if a.0 <= b.0 { (a, b) } else { (b, a) };
+        if let Some(&r) = self.level_eq.get(&key) {
+            return r;
+        }
+        let r = crate::level::LevelOps::level_equiv(&mut self.st, a, b);
+        self.level_eq.insert(key, r);
+        r
+    }
+
+    fn levels_equiv(&mut self, a: LevelsId, b: LevelsId) -> bool {
+        if a == b {
+            return true;
+        }
+        let (la, lb) = (self.st.levels(a).to_vec(), self.st.levels(b).to_vec());
+        la.len() == lb.len() && la.iter().zip(&lb).all(|(&x, &y)| self.level_equiv(x, y))
+    }
+
+    /// Rejects a level that mentions a universe parameter the declaration does not have.
+    fn check_level(&mut self, l: LevelId) -> R<()> {
+        if !self.st.level(l).has_param() {
+            return Ok(());
+        }
+        self.scoped += 1;
+        if let Some(p) = crate::level::LevelOps::undef_param(&self.st, l, &self.uparam_names) {
+            return reject(format!(
+                "invalid reference to undefined universe level parameter '{}'",
+                self.name_str(p)
+            ));
+        }
+        Ok(())
+    }
+
+    // -------------------------------------------------------------------------------------
+    // Free variables
+    // -------------------------------------------------------------------------------------
+
+    /// A free variable of type `ty` (and value `val` for a `let`) not in scope: an earlier
+    /// one of the same type and value when there is one, so that its memos are found again.
+    /// Close it with [`Vk::close`].
+    fn open_local(&mut self, ty: V, val: V) -> V {
+        let fv = self.open_local_inner(ty, val);
+        self.scope.push(fv);
+        fv
+    }
+
+    fn open_local_inner(&mut self, ty: V, val: V) -> V {
+        if let Some(list) = self.canon.get(&(ty, val)) {
+            for &i in list {
+                if !self.in_scope[i as usize] {
+                    self.in_scope[i as usize] = true;
+                    return self.mk_fvar(i);
+                }
+            }
+        }
+        let i = self.lctx.len() as u32;
+        self.lctx.push(LocalDecl { ty, val });
+        self.in_scope.push(true);
+        self.canon.entry((ty, val)).or_default().push(i);
+        self.mk_fvar(i)
+    }
+
+    fn close(&mut self, fv: V) {
+        let n = self.node(fv);
+        debug_assert_eq!(n.tag, Tag::FVar);
+        debug_assert_eq!(self.scope.last(), Some(&fv), "locals close in order");
+        self.scope.pop();
+        self.in_scope[n.a as usize] = false;
+    }
+
+    /// One step of a bounded computation ([`Vk::probe`]); free outside one.
+    #[inline(always)]
+    fn tick(&mut self) -> R<()> {
+        if self.budget != u64::MAX {
+            if self.budget == 0 {
+                self.budget_hit = true;
+                return decline("probe budget exhausted");
+            }
+            self.budget -= 1;
+        }
+        Ok(())
+    }
+
+    /// Runs `f` with at most `ticks` steps (and no more than an enclosing probe has
+    /// left): `None` when they run out. Everything `f` learnt before that stays true;
+    /// the locals it opened are closed.
+    fn probe<T>(&mut self, ticks: u64, f: impl FnOnce(&mut Self) -> R<T>) -> R<Option<T>> {
+        let outer = self.budget;
+        let mine = ticks.min(outer);
+        let (depth, eager) = (self.scope.len(), self.eager);
+        self.budget = mine;
+        let r = f(self);
+        let used = mine - self.budget;
+        self.budget = if outer == u64::MAX {
+            u64::MAX
+        } else {
+            outer - used
+        };
+        match r {
+            Ok(v) => Ok(Some(v)),
+            Err(e) if self.budget_hit => {
+                while self.scope.len() > depth {
+                    let fv = *self.scope.last().expect("nonempty");
+                    self.close(fv);
+                }
+                self.eager = eager;
+                if mine < outer {
+                    self.budget_hit = false;
+                    Ok(None)
+                } else {
+                    Err(e)
+                }
+            }
+            Err(e) => Err(e),
+        }
+    }
+
+    /// A short rendering of a value, for messages (`depth` limits nesting).
+    pub(crate) fn pp(&self, v: V, depth: u32) -> String {
+        if depth == 0 {
+            return "…".into();
+        }
+        let n = self.node(v);
+        match n.tag {
+            Tag::Sort => format!("Sort#{}", n.a),
+            Tag::Nat => format!("{}", u64::from(n.a) | (u64::from(n.b) << 32)),
+            Tag::NatBig => format!("{}", self.st.nat(NatId(n.a))),
+            Tag::Str => format!("{:?}", self.st.str(StrId(n.a))),
+            Tag::Pi | Tag::PiTyped => format!("(Π {} …)", self.pp(V(n.d), depth - 1)),
+            Tag::Lam => "(fun …)".into(),
+            Tag::Const => self.name_str(NameId(n.a)),
+            Tag::FVar => format!("x{}", n.a),
+            Tag::Proj => format!("{}.{}", self.pp(V(n.c), depth - 1), n.b + 1),
+            Tag::App => {
+                let (h, _) = self.head(v);
+                let mut s = format!("({}", self.pp(h, depth));
+                for a in self.args(v) {
+                    s.push(' ');
+                    s.push_str(&self.pp(a, depth - 1));
+                }
+                s.push(')');
+                s
+            }
+        }
+    }
+}

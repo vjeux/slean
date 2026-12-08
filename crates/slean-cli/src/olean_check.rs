@@ -1,4 +1,4 @@
-//! `slean check --olean --roots=A,B <search dir>... [--modules=X,Y] [-j THREADS] [--stats]`:
+//! `slean check --olean --roots=A,B <search dir>... [--modules=X,Y] [-j THREADS] [--kernel nbe|ref] [--stats]`:
 //! re-verify every declaration of the .olean files of an import closure with slean's kernel
 //! (with `--modules`, only the declarations of those modules; the others are trusted).
 //!
@@ -23,7 +23,9 @@ const SESSION_EXPRS: usize = 1 << 22;
 const CHUNK: usize = 16;
 
 fn usage(msg: &str) -> i32 {
-    eprintln!("usage: slean check --olean --roots=A,B <search dir>... [-j THREADS] [--stats]");
+    eprintln!(
+        "usage: slean check --olean --roots=A,B <search dir>... [-j THREADS] [--kernel nbe|ref] [--stats]"
+    );
     eprintln!("slean: unsupported: {msg}");
     2
 }
@@ -43,6 +45,8 @@ pub fn main(args: &[String]) -> i32 {
     let mut dirs = Vec::new();
     let mut threads = std::thread::available_parallelism().map_or(4, |n| n.get());
     let mut stats = false;
+    // The evaluation-based checker (`--kernel nbe`, the default) or the reference port.
+    let mut nbe = true;
     let mut only: Option<Vec<slean_olean::closure::ModName>> = None;
     let mut it = args.iter();
     while let Some(a) = it.next() {
@@ -58,6 +62,11 @@ pub fn main(args: &[String]) -> i32 {
                 }
             }
             "--stats" => stats = true,
+            "--kernel" => match it.next().map(String::as_str) {
+                Some("nbe") => nbe = true,
+                Some("ref") => nbe = false,
+                v => return usage(&format!("--kernel takes nbe or ref, not {v:?}")),
+            },
             s if s.starts_with("--roots=") => {
                 roots.extend(s["--roots=".len()..].split(',').map(mod_name));
             }
@@ -142,8 +151,16 @@ pub fn main(args: &[String]) -> i32 {
                 .name(format!("slean-kernel-{i}"))
                 .stack_size(tc::STACK_SIZE)
                 .spawn_scoped(s, move || {
-                    let mut tc = Checker::new(store, env);
-                    tc.set_stack_room(tc::STACK_SIZE - tc::STACK_MARGIN);
+                    let mut w = nbe.then(|| {
+                        let mut w = slean_kernel::nbe::Worker::new(store, env);
+                        w.set_stack_room(tc::STACK_SIZE);
+                        w
+                    });
+                    let mut tc = (!nbe).then(|| {
+                        let mut tc = Checker::new(store, env);
+                        tc.set_stack_room(tc::STACK_SIZE - tc::STACK_MARGIN);
+                        tc
+                    });
                     let mut mine: Vec<(Duration, usize)> = Vec::new();
                     loop {
                         let start = next.fetch_add(CHUNK, Ordering::Relaxed);
@@ -151,11 +168,17 @@ pub fn main(args: &[String]) -> i32 {
                             break;
                         }
                         for &k in &todo[start..(start + CHUNK).min(todo.len())] {
-                            if tc.st.num_local_exprs() > SESSION_EXPRS {
+                            if let Some(tc) = &mut tc
+                                && tc.st.num_local_exprs() > SESSION_EXPRS
+                            {
                                 tc.reset_session();
                             }
                             let t = Instant::now();
-                            let r = check_decl(&mut tc, decls, k);
+                            let r = match (&mut w, &mut tc) {
+                                (Some(w), _) => w.check(decls, k),
+                                (None, Some(tc)) => check_decl(tc, decls, k),
+                                (None, None) => unreachable!("one checker per worker"),
+                            };
                             mine.push((t.elapsed(), k));
                             if let Err(e) = r {
                                 failures.lock().unwrap_or_else(|p| p.into_inner()).push((
@@ -163,7 +186,12 @@ pub fn main(args: &[String]) -> i32 {
                                     e.failure,
                                     e.msg.clone(),
                                 ));
-                                tc.reset_session();
+                                if let Some(w) = &mut w {
+                                    w.reset();
+                                }
+                                if let Some(tc) = &mut tc {
+                                    tc.reset_session();
+                                }
                             }
                         }
                     }

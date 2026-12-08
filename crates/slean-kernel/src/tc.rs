@@ -1863,6 +1863,22 @@ impl<'a> Checker<'a> {
     }
 
     fn lazy_delta_reduction_step(&mut self, t_n: &mut ExprId, s_n: &mut ExprId) -> R<Status> {
+        if crate::trace_delta() {
+            let h = |c: &Self, e: ExprId| match c.view(c.st.app_head(e)) {
+                ExprView::Const(n, _) => c.st.name_to_string(n),
+                v => format!("{:?}", std::mem::discriminant(&v)),
+            };
+            let hint = |c: &Self, e: ExprId| c.is_delta(e).map(|d| format!("{:?}", hints_of(&d)));
+            eprintln!(
+                "delta {} {} =?= {} {} [{:?} {:?}]",
+                h(self, *t_n),
+                self.st.app_num_args(*t_n),
+                h(self, *s_n),
+                self.st.app_num_args(*s_n),
+                hint(self, *t_n),
+                hint(self, *s_n)
+            );
+        }
         let d_t = self.is_delta(*t_n);
         let d_s = self.is_delta(*s_n);
         match (d_t, d_s) {

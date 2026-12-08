@@ -18,6 +18,7 @@ mod expr;
 pub mod inductive;
 mod level;
 pub mod names;
+pub mod nbe;
 pub mod tc;
 
 pub use env::Env;
@@ -43,7 +44,7 @@ impl std::fmt::Display for CheckError {
     }
 }
 
-fn decl_name(d: &ExportDecl) -> Option<NameId> {
+pub(crate) fn decl_name(d: &ExportDecl) -> Option<NameId> {
     match d {
         ExportDecl::Constant(c) => Some(c.name()),
         ExportDecl::Inductive { types, .. } => types.first().map(|t| t.cval.name),
@@ -126,6 +127,8 @@ pub struct CheckOptions {
     pub only: Option<Vec<usize>>,
     /// Report the time of this many slowest declarations.
     pub slowest: usize,
+    /// Print the declarations in flight every this many seconds (evaluation-based checker).
+    pub progress: Option<u64>,
 }
 
 impl Default for CheckOptions {
@@ -134,6 +137,7 @@ impl Default for CheckOptions {
             threads: 1,
             only: None,
             slowest: 0,
+            progress: None,
         }
     }
 }
@@ -285,8 +289,14 @@ pub fn check_export_with(store: &Frozen, decls: &[ExportDecl], opts: &CheckOptio
     }
 }
 
+/// Whether `SLEAN_TRACE_DELTA` asks for a trace of lazy delta steps (diagnostics).
+pub(crate) fn trace_delta() -> bool {
+    static T: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *T.get_or_init(|| std::env::var_os("SLEAN_TRACE_DELTA").is_some())
+}
+
 /// Keeps the `n` largest times, sorted slowest first.
-fn keep_slowest(v: &mut Vec<(f64, usize)>, n: usize) {
+pub(crate) fn keep_slowest(v: &mut Vec<(f64, usize)>, n: usize) {
     v.sort_by(|a, b| b.0.total_cmp(&a.0));
     v.truncate(n);
 }

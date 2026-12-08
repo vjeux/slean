@@ -1,0 +1,696 @@
+//! Weak head normal forms of values: projections, iota (recursors, K-like recursors,
+//! structure eta of the major premise), quotients, delta and `Nat` literal arithmetic.
+//!
+//! Follows Lean 4's `type_checker.cpp` and `inductive.h` (v4.36.0), as ported in
+//! [`crate::tc`].
+
+use num_bigint::BigUint;
+use num_traits::{One, ToPrimitive, Zero};
+use slean_term::decl::*;
+use slean_term::*;
+
+use super::Vk;
+use super::value::*;
+use crate::tc::{R, reject};
+
+/// Upper bound on the bytes of numerals the kernel computes (Lean's `LEAN_NAT_MAX_SIZE`).
+const NAT_MAX_SIZE: usize = 128 * 1024 * 1024;
+
+fn nat_bytes(v: &BigUint) -> usize {
+    (v.bits() as usize).div_ceil(8)
+}
+
+impl<'a> Vk<'a> {
+    /// `whnf_core`: projections, iota, quotients and `let` variables, no delta. With
+    /// `cheap_proj`, the structure of a projection is only brought to `whnf_core`.
+    pub(super) fn whnf_core(&mut self, v: V, cheap_proj: bool) -> R<V> {
+        let n = self.node(v);
+        match n.tag {
+            Tag::App | Tag::Proj => {}
+            Tag::FVar => {
+                if self.lctx[n.a as usize].val.is_none() {
+                    return Ok(v);
+                }
+            }
+            _ => return Ok(v),
+        }
+        let m = self.memo(v).whnf_core;
+        if !m.is_none() {
+            return Ok(m);
+        }
+        self.guard()?;
+        let r = self.whnf_core_miss(v, cheap_proj)?;
+        if !cheap_proj {
+            self.memo_mut(v).whnf_core = r;
+        }
+        Ok(r)
+    }
+
+    fn whnf_core_miss(&mut self, v: V, cheap_proj: bool) -> R<V> {
+        self.tick()?;
+        let (h, _) = self.head(v);
+        let hn = self.node(h);
+        match hn.tag {
+            Tag::FVar => {
+                let val = self.lctx[hn.a as usize].val;
+                if val.is_none() {
+                    return Ok(v);
+                }
+                let args = self.args(v);
+                let r = self.apply(val, &args)?;
+                self.whnf_core(r, cheap_proj)
+            }
+            Tag::Proj => {
+                let x = if cheap_proj {
+                    self.whnf_core(V(hn.c), cheap_proj)?
+                } else {
+                    self.whnf(V(hn.c))?
+                };
+                let Some(f) = self.reduce_proj_core(NameId(hn.a), hn.b, x)? else {
+                    return Ok(v);
+                };
+                let args = self.args(v);
+                let r = self.apply(f, &args)?;
+                self.whnf_core(r, cheap_proj)
+            }
+            Tag::Const => match self.reduce_recursor(v)? {
+                Some(r) => self.whnf_core(r, cheap_proj),
+                None => Ok(v),
+            },
+            _ => Ok(v),
+        }
+    }
+
+    /// The field of a structure value in weak head normal form (Lean's
+    /// `reduce_proj_core`).
+    pub(super) fn reduce_proj_core(&mut self, s: NameId, i: u32, mut x: V) -> R<Option<V>> {
+        if self.tag(x) == Tag::Str {
+            let c = self.str_to_ctor(x)?;
+            x = self.whnf(c)?;
+        }
+        Ok(self.proj_field(s, i, x))
+    }
+
+    /// Weak head normal form.
+    pub(super) fn whnf(&mut self, v: V) -> R<V> {
+        let n = self.node(v);
+        match n.tag {
+            Tag::Const | Tag::App | Tag::Proj => {}
+            Tag::FVar => {
+                if self.lctx[n.a as usize].val.is_none() {
+                    return Ok(v);
+                }
+            }
+            _ => return Ok(v),
+        }
+        let m = self.memo(v).whnf;
+        self.stats.whnfs += 1;
+        if !m.is_none() {
+            return Ok(m);
+        }
+        self.stats.whnf_misses += 1;
+        self.guard()?;
+        if self.debug {
+            self.debug_stack.push(v);
+        }
+        let mut t = v;
+        let r = loop {
+            let t1 = match self.whnf_core(t, false) {
+                Ok(x) => x,
+                Err(e) => {
+                    if self.debug {
+                        self.debug_stack.pop();
+                    }
+                    return Err(e);
+                }
+            };
+            if let Some(r) = self.reduce_nat(t1)? {
+                break r;
+            }
+            match self.unfold(t1)? {
+                Some(next) => {
+                    let m = self.memo(next).whnf;
+                    if !m.is_none() {
+                        break m;
+                    }
+                    t = next;
+                }
+                None => break t1,
+            }
+        };
+        if self.debug {
+            self.debug_stack.pop();
+        }
+        self.memo_mut(v).whnf = r;
+        Ok(r)
+    }
+
+    /// The definition or theorem at the head of `v`, if it can be unfolded, with its hints.
+    pub(super) fn delta_info(&self, v: V) -> Option<(&'a ConstantInfo, ReducibilityHints)> {
+        let (c, ls, _) = self.const_head(v)?;
+        let d = self.decl(c)?;
+        let hints = match d {
+            ConstantInfo::Defn(x) => x.hints,
+            ConstantInfo::Thm(_) => ReducibilityHints::Opaque,
+            _ => return None,
+        };
+        (self.st.levels(ls).len() == d.cval().level_params.len()).then_some((d, hints))
+    }
+
+    /// Delta: the value with its head definition unfolded (`unfold_definition`).
+    pub(super) fn unfold(&mut self, v: V) -> R<Option<V>> {
+        let m = self.memo(v).unfold;
+        if m == NO_UNFOLD {
+            return Ok(None);
+        }
+        if !m.is_none() {
+            return Ok(Some(m));
+        }
+        let r = self.unfold_miss(v)?;
+        self.stats.unfolds += 1;
+        self.memo_mut(v).unfold = r.unwrap_or(NO_UNFOLD);
+        Ok(r)
+    }
+
+    fn unfold_miss(&mut self, v: V) -> R<Option<V>> {
+        self.tick()?;
+        let Some((c, ls, _)) = self.const_head(v) else {
+            return Ok(None);
+        };
+        let Some((d, _)) = self.delta_info(v) else {
+            return Ok(None);
+        };
+        if self.debug {
+            self.debug_unfolds += 1;
+            if self.debug_unfolds.is_multiple_of(100_000) {
+                eprintln!(
+                    "unfold #{} {} ({} values): {}",
+                    self.debug_unfolds,
+                    self.name_str(c),
+                    self.vals.len(),
+                    self.pp(v, 4)
+                );
+                for &w in self.debug_stack.iter().take(4) {
+                    eprintln!("  in whnf of {}", self.pp(w, 6));
+                }
+                eprintln!("  context: {:?}", self.debug_ctx);
+                for &(a, b) in self.debug_pairs.iter().take(3) {
+                    eprintln!(
+                        "  lazy delta: {}\n     =?= {}",
+                        self.pp(a, 5),
+                        self.pp(b, 5)
+                    );
+                }
+                if std::env::var_os("SLEAN_DEBUG_PANIC").is_some() {
+                    panic!("debug stop");
+                }
+            }
+        }
+        let value = d.value().expect("definitions and theorems have values");
+        let f = match self.delta.get(&(c, ls)) {
+            Some(&f) => f,
+            None => {
+                let sub = self.mk_sub(&d.cval().level_params, ls);
+                let f = self.eval(value, EnvId::EMPTY, sub)?;
+                self.delta.insert((c, ls), f);
+                f
+            }
+        };
+        let args = self.args(v);
+        Ok(Some(self.apply(f, &args)?))
+    }
+
+    // -------------------------------------------------------------------------------------
+    // Recursors and quotients
+    // -------------------------------------------------------------------------------------
+
+    fn reduce_recursor(&mut self, v: V) -> R<Option<V>> {
+        let Some((c, ls, nargs)) = self.const_head(v) else {
+            return Ok(None);
+        };
+        let Some(d) = self.decl(c) else {
+            return Ok(None);
+        };
+        match d {
+            ConstantInfo::Rec(r) => self.reduce_ind_rec(r, ls, nargs, v),
+            ConstantInfo::Quot(q) => self.reduce_quot(q.kind, v),
+            _ => Ok(None),
+        }
+    }
+
+    fn reduce_quot(&mut self, kind: QuotKind, v: V) -> R<Option<V>> {
+        let (mk_pos, arg_pos) = match kind {
+            QuotKind::Lift => (5, 3),
+            QuotKind::Ind => (4, 3),
+            _ => return Ok(None),
+        };
+        let args = self.args(v);
+        if args.len() <= mk_pos {
+            return Ok(None);
+        }
+        let mk = self.whnf(args[mk_pos])?;
+        match self.const_head(mk) {
+            Some((c, _, 3)) if c == self.names.quot_mk => {}
+            _ => return Ok(None),
+        }
+        let a = V(self.node(mk).b);
+        let mut rest = vec![a];
+        rest.extend_from_slice(&args[mk_pos + 1..]);
+        Ok(Some(self.apply(args[arg_pos], &rest)?))
+    }
+
+    /// The inductive type of a recursor's major premise, read from its type.
+    fn major_induct(&self, r: &RecursorVal) -> Option<NameId> {
+        let n = r.num_params + r.num_motives + r.num_minors + r.num_indices;
+        let mut t = r.cval.ty;
+        for _ in 0..n {
+            match self.ex(t).view() {
+                ExprView::Pi(_, _, b, _) => t = b,
+                _ => return None,
+            }
+        }
+        let ExprView::Pi(_, d, _, _) = self.ex(t).view() else {
+            return None;
+        };
+        match self.ex(self.base.app_head(d)).view() {
+            ExprView::Const(c, _) => Some(c),
+            _ => None,
+        }
+    }
+
+    fn reduce_ind_rec(&mut self, r: &RecursorVal, ls: LevelsId, nargs: u32, v: V) -> R<Option<V>> {
+        let major_idx = (r.num_params + r.num_motives + r.num_minors + r.num_indices) as usize;
+        if major_idx >= nargs as usize {
+            return Ok(None);
+        }
+        let args = self.args(v);
+        let mut major = args[major_idx];
+        if r.k {
+            major = self.ctor_when_k(r, major)?;
+        }
+        // Structure eta before reducing the major premise, as in Lean after lean4 PR #15351
+        // (the result is the same, and a major without a weak head normal form reduces).
+        if self.tag(major) != Tag::Str
+            && let Some(induct) = self.major_induct(r)
+        {
+            major = self.ctor_when_structure(induct, major)?;
+        }
+        if self.debug {
+            self.debug_ctx.push("iota-major");
+        }
+        let mw = self.whnf(major);
+        if self.debug {
+            self.debug_ctx.pop();
+        }
+        major = mw?;
+        match self.tag(major) {
+            Tag::Nat | Tag::NatBig => major = self.nat_to_ctor(major)?,
+            Tag::Str => {
+                let c = self.str_to_ctor(major)?;
+                major = self.whnf(c)?;
+            }
+            _ => {}
+        }
+        let Some((ctor, _, k)) = self.const_head(major) else {
+            return Ok(None);
+        };
+        let Some(ri) = r.rules.iter().position(|x| x.ctor == ctor) else {
+            return Ok(None);
+        };
+        let rule = &r.rules[ri];
+        if rule.nfields > k || self.st.levels(ls).len() != r.cval.level_params.len() {
+            return Ok(None);
+        }
+        let rhs = match self.rules.get(&(r.cval.name, ri as u32, ls)) {
+            Some(&f) => f,
+            None => {
+                let sub = self.mk_sub(&r.cval.level_params, ls);
+                let f = self.eval(rule.rhs, EnvId::EMPTY, sub)?;
+                self.rules.insert((r.cval.name, ri as u32, ls), f);
+                f
+            }
+        };
+        let nprefix = (r.num_params + r.num_motives + r.num_minors) as usize;
+        let margs = self.args(major);
+        let mut all: Vec<V> = Vec::with_capacity(args.len() + rule.nfields as usize);
+        all.extend_from_slice(&args[..nprefix]);
+        all.extend_from_slice(&margs[margs.len() - rule.nfields as usize..]);
+        all.extend_from_slice(&args[major_idx + 1..]);
+        Ok(Some(self.apply(rhs, &all)?))
+    }
+
+    /// `to_cnstr_when_K`: for a K-like recursor, the major premise becomes the nullary
+    /// constructor when its type agrees.
+    fn ctor_when_k(&mut self, r: &RecursorVal, e: V) -> R<V> {
+        let t = self.type_of(e)?;
+        let app_type = self.whnf(t)?;
+        let Some((i, ls, _)) = self.const_head(app_type) else {
+            return Ok(e);
+        };
+        if Some(i) != self.major_induct(r) {
+            return Ok(e);
+        }
+        let ctor = match self.decl(i) {
+            Some(ConstantInfo::Induct(iv)) => match iv.ctors.first() {
+                Some(&c) => c,
+                None => return Ok(e),
+            },
+            _ => return Ok(e),
+        };
+        let targs = self.args(app_type);
+        if targs.len() < r.num_params as usize {
+            return Ok(e);
+        }
+        let c = self.mk_const(ctor, ls);
+        let new_ctor = self.mk_apps(c, &targs[..r.num_params as usize]);
+        let new_type = self.type_of(new_ctor)?;
+        if !self.def_eq(app_type, new_type)? {
+            return Ok(e);
+        }
+        Ok(new_ctor)
+    }
+
+    /// Lean's `is_non_rec_structure`... as `is_structure_like` with no recursion.
+    pub(super) fn structure_ctor(&self, i: NameId) -> Option<&ConstructorVal> {
+        match self.decl(i) {
+            Some(ConstantInfo::Induct(v))
+                if v.ctors.len() == 1 && v.num_indices == 0 && !v.is_rec =>
+            {
+                match self.decl(v.ctors[0]) {
+                    Some(ConstantInfo::Ctor(c)) => Some(c),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
+    }
+
+    /// `to_cnstr_when_structure`: eta-expands a major premise of a structure type.
+    fn ctor_when_structure(&mut self, induct: NameId, e: V) -> R<V> {
+        let Some(cv) = self.structure_ctor(induct) else {
+            return Ok(e);
+        };
+        let (ctor, np, nf) = (cv.cval.name, cv.num_params, cv.num_fields);
+        if let Some((c, _, _)) = self.const_head(e)
+            && matches!(self.decl(c), Some(ConstantInfo::Ctor(_)))
+        {
+            return Ok(e);
+        }
+        let t = self.type_of(e)?;
+        let e_type = self.whnf(t)?;
+        let Some((i, ls, _)) = self.const_head(e_type) else {
+            return Ok(e);
+        };
+        if i != induct {
+            return Ok(e);
+        }
+        if self.is_prop(e_type)? {
+            return Ok(e);
+        }
+        let targs = self.args(e_type);
+        let c = self.mk_const(ctor, ls);
+        let mut r = self.mk_apps(c, &targs[..(np as usize).min(targs.len())]);
+        for k in 0..nf {
+            let p = self.proj(induct, k, e);
+            r = self.mk_app(r, p);
+        }
+        Ok(r)
+    }
+
+    // -------------------------------------------------------------------------------------
+    // Literals
+    // -------------------------------------------------------------------------------------
+
+    /// The value of a `Nat` literal.
+    pub(super) fn nat_value(&self, v: V) -> Option<BigUint> {
+        let n = self.node(v);
+        match n.tag {
+            Tag::Nat => Some(BigUint::from(u64::from(n.a) | (u64::from(n.b) << 32))),
+            Tag::NatBig => Some(self.st.nat(NatId(n.a)).clone()),
+            _ => None,
+        }
+    }
+
+    /// The small value of a `Nat` literal below 2^64.
+    #[inline]
+    pub(super) fn nat_small(&self, v: V) -> Option<u64> {
+        let n = self.node(v);
+        (n.tag == Tag::Nat).then(|| u64::from(n.a) | (u64::from(n.b) << 32))
+    }
+
+    /// `nat_lit_to_constructor`
+    pub(super) fn nat_to_ctor(&mut self, v: V) -> R<V> {
+        let x = self.nat_value(v).expect("a natural number literal");
+        if x.is_zero() {
+            return Ok(self.w.nat_zero);
+        }
+        let p = self.mk_nat(&(x - 1u32));
+        Ok(self.mk_app(self.w.nat_succ, p))
+    }
+
+    /// `string_lit_to_constructor`
+    pub(super) fn str_to_ctor(&mut self, v: V) -> R<V> {
+        let s = StrId(self.node(v).a);
+        let chars: Vec<u32> = self.st.str(s).chars().map(|c| c as u32).collect();
+        let n = self.names.clone();
+        let zero_list = self.st.intern_levels(&[LevelId::ZERO]);
+        let char_ty = self.mk_const(n.char_, LevelsId::EMPTY);
+        let nil = self.mk_const(n.list_nil, zero_list);
+        let cons = self.mk_const(n.list_cons, zero_list);
+        let of_nat = self.mk_const(n.char_of_nat, LevelsId::EMPTY);
+        let mut r = self.mk_app(nil, char_ty);
+        let cons_char = self.mk_app(cons, char_ty);
+        for &c in chars.iter().rev() {
+            let lit = self.mk_nat_small(u64::from(c));
+            let ch = self.mk_app(of_nat, lit);
+            let x = self.mk_app(cons_char, ch);
+            r = self.mk_app(x, r);
+        }
+        let of_list = self.mk_const(n.string_of_list, LevelsId::EMPTY);
+        Ok(self.mk_app(of_list, r))
+    }
+
+    fn is_nat_lit_ext(&self, v: V) -> bool {
+        v == self.w.nat_zero || matches!(self.tag(v), Tag::Nat | Tag::NatBig)
+    }
+
+    fn nat_lit_ext_value(&self, v: V) -> BigUint {
+        if v == self.w.nat_zero {
+            BigUint::zero()
+        } else {
+            self.nat_value(v).expect("a literal")
+        }
+    }
+
+    fn check_nat_size(&self, bytes: usize) -> R<()> {
+        if bytes > NAT_MAX_SIZE {
+            return reject(
+                "the kernel refused a `Nat` numeral because its size exceeds the maximum",
+            );
+        }
+        Ok(())
+    }
+
+    fn count_arg(&self, v: &BigUint, op: &str) -> R<u32> {
+        match v.to_u32() {
+            Some(k) => Ok(k),
+            None => reject(format!(
+                "the kernel refused to evaluate `{op}` because its second argument does not fit in a 32-bit unsigned integer"
+            )),
+        }
+    }
+
+    /// Which `Nat` operation the kernel computes on literals a constant is (`reduce_nat`).
+    fn nat_op(&self, c: NameId) -> Option<u8> {
+        let n = &self.names;
+        let ops = [
+            n.nat_add,
+            n.nat_sub,
+            n.nat_mul,
+            n.nat_pow,
+            n.nat_gcd,
+            n.nat_mod,
+            n.nat_div,
+            n.nat_beq,
+            n.nat_ble,
+            n.nat_land,
+            n.nat_lor,
+            n.nat_xor,
+            n.nat_shift_left,
+            n.nat_shift_right,
+        ];
+        ops.iter().position(|&x| x == c).map(|i| i as u8)
+    }
+
+    /// `reduce_nat`: `Nat.succ` and the binary operations on literals.
+    pub(super) fn reduce_nat(&mut self, v: V) -> R<Option<V>> {
+        let n = self.node(v);
+        if n.tag != Tag::App {
+            return Ok(None);
+        }
+        let (f, arg) = (V(n.a), V(n.b));
+        if n.d == 1 {
+            if f != self.w.nat_succ {
+                return Ok(None);
+            }
+            let a = self.whnf(arg)?;
+            if !self.is_nat_lit_ext(a) {
+                return Ok(None);
+            }
+            if let Some(x) = self.nat_small(a)
+                && x < u64::MAX
+            {
+                return Ok(Some(self.mk_nat_small(x + 1)));
+            }
+            let x = self.nat_lit_ext_value(a) + 1u32;
+            self.check_nat_size(nat_bytes(&x))?;
+            return Ok(Some(self.mk_nat(&x)));
+        }
+        if n.d != 2 {
+            return Ok(None);
+        }
+        let fnode = self.node(f);
+        let op_v = V(fnode.a);
+        let on = self.node(op_v);
+        if on.tag != Tag::Const || on.b != LevelsId::EMPTY.0 {
+            return Ok(None);
+        }
+        let Some(which) = self.nat_op(NameId(on.a)) else {
+            return Ok(None);
+        };
+        let a1 = self.whnf(V(fnode.b))?;
+        if !self.is_nat_lit_ext(a1) {
+            return Ok(None);
+        }
+        let a2 = self.whnf(arg)?;
+        if !self.is_nat_lit_ext(a2) {
+            return Ok(None);
+        }
+        // Small operands: machine arithmetic when the result fits.
+        let small = |x: V| {
+            if x == self.w.nat_zero {
+                Some(0)
+            } else {
+                self.nat_small(x)
+            }
+        };
+        if let (Some(x), Some(y)) = (small(a1), small(a2)) {
+            let r = match which {
+                0 => x.checked_add(y),
+                1 => Some(x.saturating_sub(y)),
+                2 => x.checked_mul(y),
+                4 => Some(gcd(x, y)),
+                5 => Some(if y == 0 { x } else { x % y }),
+                6 => Some(x.checked_div(y).unwrap_or(0)),
+                7 => {
+                    return Ok(Some(if x == y {
+                        self.w.bool_true
+                    } else {
+                        self.w.bool_false
+                    }));
+                }
+                8 => {
+                    return Ok(Some(if x <= y {
+                        self.w.bool_true
+                    } else {
+                        self.w.bool_false
+                    }));
+                }
+                9 => Some(x & y),
+                10 => Some(x | y),
+                11 => Some(x ^ y),
+                13 => Some(if y >= 64 { 0 } else { x >> y }),
+                _ => None,
+            };
+            if let Some(r) = r {
+                return Ok(Some(self.mk_nat_small(r)));
+            }
+        }
+        let v1 = self.nat_lit_ext_value(a1);
+        let v2 = self.nat_lit_ext_value(a2);
+        let r = match which {
+            0 => {
+                let r = v1 + v2;
+                self.check_nat_size(nat_bytes(&r))?;
+                r
+            }
+            1 => {
+                if v1 >= v2 {
+                    v1 - v2
+                } else {
+                    BigUint::zero()
+                }
+            }
+            2 => {
+                let r = v1 * v2;
+                self.check_nat_size(nat_bytes(&r))?;
+                r
+            }
+            3 => {
+                let k = self.count_arg(&v2, "Nat.pow")?;
+                if v1 > BigUint::one() && k != 0 && nat_bytes(&v1) > NAT_MAX_SIZE / k as usize {
+                    return reject(
+                        "the kernel refused to evaluate `Nat.pow` because the result would exceed the maximum numeral size",
+                    );
+                }
+                v1.pow(k)
+            }
+            4 => num_integer::Integer::gcd(&v1, &v2),
+            5 => {
+                if v2.is_zero() {
+                    v1
+                } else {
+                    v1 % v2
+                }
+            }
+            6 => {
+                if v2.is_zero() {
+                    BigUint::zero()
+                } else {
+                    v1 / v2
+                }
+            }
+            7 => {
+                return Ok(Some(if v1 == v2 {
+                    self.w.bool_true
+                } else {
+                    self.w.bool_false
+                }));
+            }
+            8 => {
+                return Ok(Some(if v1 <= v2 {
+                    self.w.bool_true
+                } else {
+                    self.w.bool_false
+                }));
+            }
+            9 => v1 & v2,
+            10 => v1 | v2,
+            11 => v1 ^ v2,
+            12 => {
+                if !v1.is_zero() {
+                    let k = self.count_arg(&v2, "Nat.shiftLeft")?;
+                    self.check_nat_size(nat_bytes(&v1) + k as usize / 8 + 1)?;
+                    v1 << k as usize
+                } else {
+                    BigUint::zero()
+                }
+            }
+            13 => match v2.to_u64() {
+                Some(k) if k < v1.bits() => v1 >> k as usize,
+                _ => BigUint::zero(),
+            },
+            _ => unreachable!(),
+        };
+        Ok(Some(self.mk_nat(&r)))
+    }
+}
+
+fn gcd(mut a: u64, mut b: u64) -> u64 {
+    while b != 0 {
+        let t = a % b;
+        a = b;
+        b = t;
+    }
+    a
+}
