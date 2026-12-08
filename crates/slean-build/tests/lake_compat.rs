@@ -76,6 +76,7 @@ fn slean(tc: &Toolchain, dir: &Path, dry_run: bool) -> (usize, usize, Vec<String
         rehash: false,
         no_build: false,
         verbose: false,
+        quiet: false,
         dry_run,
         lake_output: false,
     });

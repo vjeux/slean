@@ -51,6 +51,10 @@ pub fn lake_summary(
         eprintln!("error: build failed");
         return 1;
     }
+    // `BuildConfig.showProgress`: off when quiet (no success summary).
+    if opts.quiet {
+        return 0;
+    }
     let n = plan.lake_job_count();
     let jobs = if n == 1 {
         "1 job".to_string()
@@ -77,6 +81,7 @@ pub fn main(args: &[String]) -> i32 {
         rehash: false,
         no_build: false,
         verbose: false,
+        quiet: false,
         dry_run: false,
         lake_output: false,
     };
@@ -357,6 +362,7 @@ pub fn setup_file_in(
         rehash: false,
         no_build,
         verbose: false,
+        quiet: false,
         dry_run: false,
         lake_output: false,
     };

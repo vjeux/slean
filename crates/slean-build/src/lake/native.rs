@@ -67,8 +67,20 @@ fn try_native(args: &[String]) -> Result<i32, String> {
     if !inv.opts.other.is_empty() {
         return Err(format!("option {}", inv.opts.other[0]));
     }
-    if inv.opts.wants_help || inv.opts.json || inv.opts.quiet || inv.opts.config_file.is_some() {
-        return Err("option -h/-J/-q/-f".into());
+    if inv.opts.wants_help || inv.opts.json || inv.opts.config_file.is_some() {
+        return Err("option -h/-J/-f".into());
+    }
+    // Lake's verbose monitor shows every job (`minAction := .unknown`) in completion order, and
+    // on a terminal it draws its progress line in ANSI (`useAnsi`); the native report covers
+    // neither yet.
+    if inv.opts.verbose {
+        return Err("option -v".into());
+    }
+    {
+        use std::io::IsTerminal;
+        if std::io::stdout().is_terminal() {
+            return Err("terminal".into());
+        }
     }
     let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
     if dir.join("lakefile.lean").exists() || !dir.join("lakefile.toml").is_file() {
@@ -107,6 +119,7 @@ fn try_native(args: &[String]) -> Result<i32, String> {
         rehash: inv.opts.rehash,
         no_build: inv.opts.no_build,
         verbose: inv.opts.verbose,
+        quiet: inv.opts.quiet,
         dry_run: false,
         lake_output: true,
     };

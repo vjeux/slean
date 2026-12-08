@@ -406,6 +406,8 @@ pub struct BuildOptions {
     /// Fail instead of building anything out of date (Lake's `--no-build`).
     pub no_build: bool,
     pub verbose: bool,
+    /// Lake's `-q`: only warnings and errors, no progress and no success summary.
+    pub quiet: bool,
     /// Only compute and report traces; never write or build.
     pub dry_run: bool,
     /// Report jobs as Lake does (`Lake.Build.Run`'s monitor, on stdout): its job count, line
@@ -893,9 +895,19 @@ impl Plan {
         let shown: Vec<&LogEntry> = pre
             .iter()
             .chain(log.iter())
-            .filter(|e| opts.verbose || e.level != "trace")
+            .filter(|e| {
+                // Lake's `outLv` (`Verbosity.minLogLv`): trace when verbose, warning when quiet.
+                if opts.verbose {
+                    true
+                } else if opts.quiet {
+                    e.level == "warning" || e.level == "error"
+                } else {
+                    e.level != "trace"
+                }
+            })
             .collect();
-        if ms.is_none() && shown.is_empty() {
+        // Without output, a job shows only as progress, which quiet turns off.
+        if shown.is_empty() && (ms.is_none() || opts.quiet) {
             return;
         }
         let icon = lake_icon(shown.iter().map(|e| e.level.as_str())).unwrap_or('✔');

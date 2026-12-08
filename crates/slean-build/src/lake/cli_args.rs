@@ -115,8 +115,9 @@ impl Invocation {
 
     fn short(&mut self, c: char, args: &mut Vec<String>) -> Result<(), Unparsed> {
         match c {
-            'q' => self.opts.quiet = true,
-            'v' => self.opts.verbose = true,
+            // Lake's `verbosity`: the last of `-q` and `-v` wins.
+            'q' => (self.opts.quiet, self.opts.verbose) = (true, false),
+            'v' => (self.opts.quiet, self.opts.verbose) = (false, true),
             'h' => self.opts.wants_help = true,
             'H' => self.opts.rehash = true,
             'J' => self.opts.json = true,
@@ -135,8 +136,8 @@ impl Invocation {
 
     fn long(&mut self, name: &str, args: &mut Vec<String>) -> Result<(), Unparsed> {
         match name {
-            "--quiet" => self.opts.quiet = true,
-            "--verbose" => self.opts.verbose = true,
+            "--quiet" => (self.opts.quiet, self.opts.verbose) = (true, false),
+            "--verbose" => (self.opts.quiet, self.opts.verbose) = (false, true),
             "--help" => self.opts.wants_help = true,
             "--no-build" => self.opts.no_build = true,
             "--rehash" => self.opts.rehash = true,
