@@ -42,7 +42,7 @@ slean works directly on Lean's reference-counted objects. Rust keeps that memory
 | FR7 | `Closure::from_fn` (its `compile_fail` doctest captures a handle); positive control `positive_controls_compile` | unit |
 | FR8 | `Shared` (its `compile_fail` doctest sends an `Obj` to a thread); `shared_values_cross_threads_with_balanced_counts`; `make_mut_on_a_shared_value_copies`; `persistent_holds_only_count_zero_objects` | unit |
 | FR9 | `catching_lets_the_panic_unwind`; TODO: a test that a panic in an export aborts with its message | unit |
-| FR10 | `oracle lean-tests-smoke` (run with the toolchain of cargo xtask slean --memcheck, spec 010); `inc_of_a_freed_object_aborts_with_a_report`; `double_free_aborts_with_a_report` | integration, unit |
+| FR10 | `xtask batch-check`; `memory_reports_are_recognized`; `oracle lean-tests-smoke` (run with the toolchain of cargo xtask slean --memcheck, spec 010); `inc_of_a_freed_object_aborts_with_a_report`; `double_free_aborts_with_a_report` | CI, integration, unit |
 | FR11 | `review: cargo xtask lint-exceptions (joins CI once its findings reach zero)` | review |
 | FR12 | `conversions_give_consuming_runtime_functions_their_own_reference` | unit |
 
@@ -61,6 +61,6 @@ Generated code never transliterates Lean's compiled code: module initializers ru
 Decided by vjeux, Dec 8 ("do it"). Until every crate is migrated:
 - The porting crates' `unsafe` budgets are frozen at their Dec 8 counts and only go down; a crate that reaches 0 moves to the forbid list.
 - The legacy ports from the first attempt count as tier 1 until they are rewritten or deleted, by Dec 11.
-- `slean-hooks`, the recorder injected into the reference Lean for measurements, is tier 1 and is not linked into slean.
+- `slean-hooks`, the recorder injected into the reference Lean for measurements, and `slean-coverage`, the development-only coverage instrumentation, are tier 1 and are not linked into slean.
 
 Dec 8, 2026.
