@@ -195,12 +195,83 @@ impl Corpus for Arena {
         }
         items.retain(|i: &Item| opts.selects(&i.id));
         items.sort_by(|a, b| a.id.cmp(&b.id));
+        // Every export must be the arena's own, byte for byte.
+        let expected = arena_exports();
+        let mut checked = 0;
+        let mut mismatches = vec![];
+        for i in &items {
+            let Task::Kernel(k) = &i.task else { continue };
+            let Some((sha, _)) = expected.get(i.id.as_str()) else {
+                mismatches.push(format!("{}: not in the arena's results", i.id));
+                continue;
+            };
+            let mine = sha256_cached(&k.export)?;
+            checked += 1;
+            if mine != *sha {
+                mismatches.push(format!(
+                    "{}: sha256 {mine}, the arena's {sha} ({})",
+                    i.id,
+                    k.export.display()
+                ));
+            }
+        }
+        if !mismatches.is_empty() {
+            return Err(format!(
+                "{} of {checked} arena exports differ from the arena's own (its results at {}):\n{}",
+                mismatches.len(),
+                &REV[..7],
+                mismatches.join("\n")
+            ));
+        }
+        notes.push(format!(
+            "all {checked} exports are byte for byte the arena's own (sha256 as in its results at {})",
+            &REV[..7]
+        ));
         Ok(Prepared {
             items,
             script_tree: None,
             notes,
         })
     }
+}
+
+/// The arena's exports at `REV`: test → (sha256, Lean version), from its published results
+/// (`results.json` of the arena's run at that revision: `name`, `sha256`, `lean4export_version`
+/// and `lean_version` of every test).
+fn arena_exports() -> BTreeMap<&'static str, (&'static str, &'static str)> {
+    include_str!("../../data/arena-7ef9802-exports.tsv")
+        .lines()
+        .filter_map(|l| {
+            let mut f = l.split('\t');
+            Some((f.next()?, (f.next()?, f.nth(1)?)))
+        })
+        .collect()
+}
+
+/// The sha256 of a file, remembered next to it (`<file>.sha256`, valid while the file is not
+/// newer than it).
+fn sha256_cached(path: &Path) -> Result<String, String> {
+    use sha2::{Digest, Sha256};
+    let memo = PathBuf::from(format!("{}.sha256", path.display()));
+    let mtime = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+    if let (Some(a), Some(b)) = (mtime(path), mtime(&memo))
+        && a <= b
+        && let Ok(s) = std::fs::read_to_string(&memo)
+    {
+        return Ok(s.trim().to_string());
+    }
+    let mut f = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut h = Sha256::new();
+    std::io::copy(&mut f, &mut h).map_err(|e| format!("{}: {e}", path.display()))?;
+    let s = format!("{:x}", h.finalize());
+    // A memo next to a file of the arena's checkout would dirty it; those are not memoized.
+    if !path
+        .components()
+        .any(|c| c.as_os_str() == "lean-kernel-arena")
+    {
+        crate::cache::write_atomic(&memo, s.as_bytes())?;
+    }
+    Ok(s)
 }
 
 /// Identity of the build a test needs: its kind and every input of the build.
@@ -455,4 +526,19 @@ fn setup_source(root: &Path, t: &Test, src: &Path, logs: &Path) -> Result<(), St
         std::fs::create_dir_all(src).map_err(|e| e.to_string())?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn expected_exports_are_those_of_rev() {
+        // The data file is named after the revision whose results it holds.
+        assert!(REV.starts_with("7ef9802"));
+        let e = arena_exports();
+        assert_eq!(e.len(), 278);
+        assert!(e.values().all(|(sha, _)| sha.len() == 64));
+        assert_eq!(e["mathlib"].1, "4.36.0");
+    }
 }

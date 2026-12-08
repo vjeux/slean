@@ -429,37 +429,40 @@ pub fn summary(r: &PerfReport) -> (usize, Option<f64>, Option<f64>) {
 }
 
 /// The Markdown page of the latest report and the history of all of them (oldest first).
-pub fn table(latest: &PerfReport, history: &[PerfReport]) -> String {
-    let mut s = String::new();
-    let _ = writeln!(s, "# Performance\n");
-    let _ = writeln!(
-        s,
-        "slean against the reference Lean v4.36.0 on the oracle's items, measured with `cargo xtask perf`: retired user-space instructions (`perf stat -e instructions:u`) and wall time, one process at a time, the two sides alternating round after round, best of {} rounds, with the reference toolchain's `lib/lean` read into the page cache before every measured process. A side is measured on an item only if the oracle accepts its result there (slean passes the item, the reference meets the item's own expectation); a dash means it was not measured, for the reason in the notes. Ratios are slean / Lean: below 1 is faster.\n",
-        latest.runs
-    );
-    let m = &latest.machine;
-    let _ = writeln!(
-        s,
-        "Latest run: {}, slean commit `{}`, {}; machine{}: {}, {} logical CPUs, {} GiB, {}, Linux {}.\n",
-        latest.date,
-        latest.commit,
-        latest.reference,
-        m.id.as_ref().map(|i| format!(" {i}")).unwrap_or_default(),
+fn machine_line(m: &Machine) -> String {
+    format!(
+        "{}{}, {} logical CPUs, {} GiB, {}, Linux {}",
+        m.id.as_ref().map(|i| format!("{i}: ")).unwrap_or_default(),
         m.cpu,
         m.logical_cpus,
         m.memory_gib,
         m.os,
         m.kernel
+    )
+}
+
+/// The Markdown page of the results: for every corpus and mode, the items of the latest run
+/// that measured it (runs of different corpora compose), then the history of all runs
+/// (`history` sorted oldest first).
+pub fn table(history: &[PerfReport]) -> String {
+    let mut s = String::new();
+    let _ = writeln!(s, "# Performance\n");
+    let _ = writeln!(
+        s,
+        "slean against the reference Lean v4.36.0 on the oracle's items, measured with `cargo xtask perf`: retired user-space instructions (`perf stat -e instructions:u`, summed over all threads) and wall time, one process at a time, the two sides alternating round after round, best of N rounds, with the reference toolchain's `lib/lean` read into the page cache before every measured process. A side is measured on an item only if the oracle accepts its result there (slean passes the item, the reference meets the item's own expectation); a dash means it was not measured, for the reason in the notes. Ratios are slean / Lean: below 1 is faster.\n"
     );
-    let mut groups: Vec<(String, Mode)> = latest
-        .items
-        .iter()
-        .map(|i| (i.corpus.clone(), i.mode))
-        .collect();
-    groups.dedup();
-    let mut seen = HashSet::new();
-    groups.retain(|g| seen.insert(g.clone()));
-    for (corpus, mode) in groups {
+    // (corpus, mode) → the latest report measuring it.
+    let mut groups: Vec<((String, Mode), &PerfReport)> = vec![];
+    for r in history {
+        for i in &r.items {
+            let g = (i.corpus.clone(), i.mode);
+            match groups.iter_mut().find(|(k, _)| *k == g) {
+                Some((_, rep)) => *rep = r,
+                None => groups.push((g, r)),
+            }
+        }
+    }
+    for ((corpus, mode), r) in groups {
         let what = match mode {
             Mode::Kernel => {
                 "kernel (exports: `leanchecker --from-export` against `slean check`; `olean/…`: `leanchecker --fresh` against `slean check --olean`)"
@@ -471,11 +474,21 @@ pub fn table(latest: &PerfReport, history: &[PerfReport]) -> String {
         let _ = writeln!(s, "## {corpus}: {what}\n");
         let _ = writeln!(
             s,
-            "| item | Lean instructions | slean instructions | ratio | Lean wall | slean wall | ratio | Lean max RSS |"
+            "Run of {}, slean commit `{}`, best of {} rounds; {}; machine: {}.\n",
+            r.date,
+            r.commit,
+            r.runs,
+            r.reference,
+            machine_line(&r.machine)
         );
-        let _ = writeln!(s, "|---|--:|--:|--:|--:|--:|--:|--:|");
+        let _ = writeln!(
+            s,
+            "| item | Lean instructions | slean instructions | ratio | Lean wall | slean wall | ratio | Lean max RSS | slean max RSS |"
+        );
+        let _ = writeln!(s, "|---|--:|--:|--:|--:|--:|--:|--:|--:|");
         let mut notes = vec![];
-        for i in latest
+        let (mut ins, mut wall) = (vec![], vec![]);
+        for i in r
             .items
             .iter()
             .filter(|i| i.corpus == corpus && i.mode == mode)
@@ -487,9 +500,18 @@ pub fn table(latest: &PerfReport, history: &[PerfReport]) -> String {
                 (Some(a), Some(b)) if a > 0.0 => format!("{:.3}", b / a),
                 _ => "—".into(),
             };
+            if let (Some(a), Some(b)) = (i.reference, i.slean) {
+                if a.instructions > 0 && b.instructions > 0 {
+                    ins.push(b.instructions as f64 / a.instructions as f64);
+                }
+                if a.wall_s > 0.0 && b.wall_s > 0.0 {
+                    wall.push(b.wall_s / a.wall_s);
+                }
+            }
+            let mb = |b: Best| format!("{:.0} MB", b.max_rss_kb as f64 / 1024.0);
             let _ = writeln!(
                 s,
-                "| {} | {} | {} | {} | {} | {} | {} | {} |",
+                "| {} | {} | {} | {} | {} | {} | {} | {} | {} |",
                 i.id,
                 cell(i.reference, &|b| giga(b.instructions)),
                 cell(i.slean, &|b| giga(b.instructions)),
@@ -500,14 +522,19 @@ pub fn table(latest: &PerfReport, history: &[PerfReport]) -> String {
                 cell(i.reference, &|b| format!("{:.2} s", b.wall_s)),
                 cell(i.slean, &|b| format!("{:.2} s", b.wall_s)),
                 ratio(i.reference.map(|b| b.wall_s), i.slean.map(|b| b.wall_s)),
-                cell(i.reference, &|b| format!(
-                    "{:.0} MB",
-                    b.max_rss_kb as f64 / 1024.0
-                )),
+                cell(i.reference, &mb),
+                cell(i.slean, &mb),
             );
             for n in &i.notes {
                 notes.push(format!("{}: {n}", i.id));
             }
+        }
+        if let (Some(gi), Some(gw)) = (geomean(&ins), geomean(&wall)) {
+            let _ = writeln!(
+                s,
+                "\nGeometric mean of the ratios over the {} items both sides were measured on: instructions {gi:.3}, wall time {gw:.3}.",
+                ins.len()
+            );
         }
         if !notes.is_empty() {
             let _ = writeln!(s, "\n<details><summary>Notes ({})</summary>\n", notes.len());
@@ -521,17 +548,22 @@ pub fn table(latest: &PerfReport, history: &[PerfReport]) -> String {
     let _ = writeln!(s, "## History\n");
     let _ = writeln!(
         s,
-        "| date | commit | items compared | instructions (geometric mean of ratios) | wall time (geometric mean of ratios) |"
+        "| date | commit | corpora | items compared | instructions (geometric mean of ratios) | wall time (geometric mean of ratios) |"
     );
-    let _ = writeln!(s, "|---|---|--:|--:|--:|");
+    let _ = writeln!(s, "|---|---|---|--:|--:|--:|");
     for r in history {
         let (n, ins, wall) = summary(r);
+        let mut corpora: Vec<&str> = r.items.iter().map(|i| i.corpus.as_str()).collect();
+        corpora.dedup();
+        let mut seen = HashSet::new();
+        corpora.retain(|c| seen.insert(*c));
         let f = |x: Option<f64>| x.map(|v| format!("{v:.3}")).unwrap_or_else(|| "—".into());
         let _ = writeln!(
             s,
-            "| {} | `{}` | {n} | {} | {} |",
+            "| {} | `{}` | {} | {n} | {} | {} |",
             r.date,
             r.commit,
+            corpora.join(", "),
             f(ins),
             f(wall)
         );

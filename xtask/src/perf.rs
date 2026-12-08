@@ -156,7 +156,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     history.push(report.clone());
     history.sort_by(|x, y| x.date.cmp(&y.date));
-    let page = perf::table(&report, &history);
+    let page = perf::table(&history);
     if a.no_write {
         println!("{page}");
         return Ok(());
