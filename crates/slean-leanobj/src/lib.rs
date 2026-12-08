@@ -33,6 +33,7 @@ pub mod inductive;
 pub mod instantiate;
 pub mod level;
 pub mod loose_bvars;
+pub mod meta_m;
 pub mod obj;
 pub mod port;
 pub mod replace;

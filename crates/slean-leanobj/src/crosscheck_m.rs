@@ -55,6 +55,9 @@ pub struct Checked {
     /// Lean's result (owned).
     pub result: *mut lean_object,
     pub mismatches: Vec<Mismatch>,
+    /// Under `SLEAN_RUST_CHECK_VERBOSE`: for each differing result or state, its words around
+    /// the first difference (Lean's, the port's).
+    pub details: Vec<(String, String, String)>,
 }
 
 /// Runs `port` and then `lean` (Lean's original) from the same states (the values of `refs`) and
@@ -86,12 +89,14 @@ pub unsafe fn compare(
             lean_inc(s);
             lean_dec(lean_st_ref_put(r, s));
         }
-        let before_lean = heartbeats();
+        // Lean's run starts from the port's heartbeat count, so both see the same budget: a
+        // `maxHeartbeats` limit near the end of a command otherwise stops only the second run.
+        set_heartbeats(start);
         for &o in owned {
             lean_inc(o);
         }
         let r_lean = lean();
-        let h_lean = heartbeats() - before_lean;
+        let h_lean = heartbeats() - start;
         let words_lean = serialize_value(r_lean);
         let states_lean = serialize_states(refs, &snapshot);
         // A heartbeat difference is confirmed by one more run of the port from the same state
@@ -103,6 +108,7 @@ pub unsafe fn compare(
                 lean_inc(s);
                 lean_dec(lean_st_ref_put(r, s));
             }
+            set_heartbeats(start);
             let warm = port::warm_heartbeats(owned, || lean_dec(port()));
             for (&r, s) in refs.iter().zip(after) {
                 lean_dec(lean_st_ref_put(r, s));
@@ -115,6 +121,19 @@ pub unsafe fn compare(
         }
         for s in snapshot {
             lean_dec(s);
+        }
+        let mut details = Vec::new();
+        if std::env::var_os("SLEAN_RUST_CHECK_VERBOSE").is_some() {
+            if words_lean != words_port {
+                let (a, b) = first_difference(&words_lean, &words_port);
+                details.push(("result".to_string(), a, b));
+            }
+            for (index, (a, b)) in states_lean.iter().zip(&states_port).enumerate() {
+                if a != b {
+                    let (a, b) = first_difference(a, b);
+                    details.push((format!("state {index}"), a, b));
+                }
+            }
         }
         let mut mismatches = Vec::new();
         if words_lean != words_port {
@@ -142,6 +161,7 @@ pub unsafe fn compare(
         Checked {
             result: r_lean,
             mismatches,
+            details,
         }
     }
 }
@@ -168,6 +188,15 @@ pub unsafe fn monadic(
     }
     let call = CALLS.fetch_add(1, Ordering::Relaxed);
     let c = unsafe { compare(refs, owned, port, lean) };
+    for (what, a, b) in &c.details {
+        port::log_mismatch(
+            module,
+            function,
+            call,
+            &format!("{what}: {a}"),
+            &format!("{what}: {b}"),
+        );
+    }
     for m in &c.mismatches {
         let (expected, actual) = match m {
             Mismatch::Result { lean, port } => (
@@ -220,8 +249,10 @@ pub unsafe fn serialize_value(o: *mut lean_object) -> Vec<u64> {
 
 /// [`crate::crosscheck::serialize_diff`] (nodes written on first visit, back references after,
 /// positions identical to `old` written as one marker) with structural closures and thunks.
-/// Every node whose reference count is not 1 gets an id, so concurrent changes to the counts of
-/// thread-shared objects do not change the serialization.
+/// Every node gets an id, whatever its reference count: the counts are not the same in the two
+/// runs (the second runs after the first's effects outside the compared states, e.g. on objects
+/// they share), and counting the first visit of a node with one reference as "no id" made equal
+/// states serialize differently (even with Lean's own function in both runs).
 ///
 /// # Safety
 /// `new` and `old` are valid Lean objects or boxed scalars (`old` may be null).
@@ -240,14 +271,12 @@ pub unsafe fn serialize_value_diff(
         return;
     }
     unsafe {
-        if lean_internal_get_rc(new) != 1 {
-            if let Some(id) = ids.get(&(new as usize)) {
-                out.extend([1, *id]);
-                return;
-            }
-            let id = ids.len() as u64;
-            ids.insert(new as usize, id);
+        if let Some(id) = ids.get(&(new as usize)) {
+            out.extend([1, *id]);
+            return;
         }
+        let id = ids.len() as u64;
+        ids.insert(new as usize, id);
         let tag = lean_ptr_tag(new);
         out.push(2 + tag as u64);
         let same_kind = !old.is_null() && !lean_is_scalar(old) && lean_ptr_tag(old) == tag;
@@ -484,4 +513,23 @@ mod tests {
             lean_dec(c);
         }
     }
+}
+
+/// The words of `a` and `b` around their first difference, in hexadecimal.
+fn first_difference(a: &[u64], b: &[u64]) -> (String, String) {
+    let i = a.iter().zip(b).take_while(|(x, y)| x == y).count();
+    let all = std::env::var("SLEAN_RUST_CHECK_VERBOSE").is_ok_and(|v| v == "all");
+    let start = if all { 0 } else { i.saturating_sub(8) };
+    let show = |w: &[u64]| {
+        let end = if all { w.len() } else { (i + 24).min(w.len()) };
+        let words: Vec<String> = w[start.min(end)..end]
+            .iter()
+            .map(|x| format!("{x:x}"))
+            .collect();
+        format!(
+            "from word {start} (first difference at {i}): {}",
+            words.join(" ")
+        )
+    };
+    (show(a), show(b))
 }

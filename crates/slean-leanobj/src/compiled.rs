@@ -302,6 +302,21 @@ use crate::obj::ObjRef;
 pub struct Cell(O);
 
 impl Cell {
+    /// A new cell for a constructor of `n` object fields, not yet built: compiled code's
+    /// allocation of a constructor whose fields come later (a monadic function's `ok` result,
+    /// say, which [`ret`] stands for).
+    pub fn fresh(n: u32) -> Cell {
+        // SAFETY: a fresh constructor; its fields are null until `build` sets them, and
+        // dropping the cell frees it without reading them.
+        unsafe {
+            let c = lean_alloc_ctor(0, n, 0);
+            for i in 0..n {
+                lean_ctor_set(c, i, std::ptr::null_mut());
+            }
+            Cell(c)
+        }
+    }
+
     /// [`build`] in this cell: the constructor `tag` with `fields` (owned).
     pub fn build<const N: usize>(self, tag: u8, fields: [ObjRef; N]) -> ObjRef {
         let c = self.0;
@@ -376,4 +391,92 @@ pub fn boxed(n: usize) -> ObjRef {
 pub fn tag(o: &ObjRef) -> u32 {
     // SAFETY: a valid object or scalar.
     unsafe { lean_obj_tag(o.raw()) }
+}
+
+// ---------------------------------------------------------------------------------------------
+// `IO` / `EStateM` results on references: what monadic compiled code (`IO`, `CoreM`, `MetaM`,
+// every `ReaderT`/`StateRefT` stack over `EIO`) does with the result of each call it makes.
+
+/// A value a monadic call returned, with the result cell it came in when that was exclusive:
+/// compiled code builds a later constructor of one field in it (its own result, often), and so
+/// does a port through [`Cell::build`] / [`io_ok_in`]; dropping the cell frees it.
+pub struct Got {
+    pub value: ObjRef,
+    pub cell: Option<Cell>,
+}
+
+/// An exception a monadic call threw, with its result cell: passed up unchanged, as compiled
+/// code passes the callee's error result up (`io_result` rebuilds it in the same cell).
+pub struct Thrown {
+    pub exception: ObjRef,
+    pub cell: Option<Cell>,
+}
+
+impl Thrown {
+    /// A new exception thrown here (its result cell is allocated when the result is built).
+    pub fn new(exception: ObjRef) -> Thrown {
+        Thrown {
+            exception,
+            cell: None,
+        }
+    }
+}
+
+/// The outcome of a monadic computation in a port.
+pub type M<T> = Result<T, Thrown>;
+
+/// Takes the result (owned) of a call to compiled monadic code apart.
+pub fn io_get(r: ObjRef) -> M<Got> {
+    let ok = tag(&r) == 0;
+    let ([v], cell) = take_ref::<1>(r);
+    if ok {
+        Ok(Got { value: v, cell })
+    } else {
+        Err(Thrown { exception: v, cell })
+    }
+}
+
+/// [`io_get`] when the cell is not reused: the value, the cell freed (compiled code's
+/// `lean_dec_ref_known` of the result after taking its field).
+pub fn io_value(r: ObjRef) -> M<ObjRef> {
+    io_get(r).map(|g| g.value)
+}
+
+/// `EStateM.Result.ok v` in `cell` when there is one (compiled code reusing a callee's result
+/// cell), else in a new allocation.
+pub fn io_ok_in(cell: Option<Cell>, v: ObjRef) -> ObjRef {
+    build_ref(cell, 0, [v])
+}
+
+/// `return v` at the end of a compiled monadic function that has no cell to reuse: Lean allocates
+/// the `ok` result here, which the caller then frees or reuses.
+pub fn ret(v: ObjRef) -> M<Got> {
+    Ok(Got {
+        value: v,
+        cell: Some(Cell::fresh(1)),
+    })
+}
+
+/// `return v` in the result cell `cell` of an earlier call (compiled code's reuse), or a fresh
+/// one when there is none.
+pub fn ret_in(cell: Option<Cell>, v: ObjRef) -> M<Got> {
+    Ok(Got {
+        value: v,
+        cell: Some(cell.unwrap_or_else(|| Cell::fresh(1))),
+    })
+}
+
+impl Got {
+    /// The port's entry-point result for this value: `ok` in its cell.
+    pub fn into_result(self) -> ObjRef {
+        io_ok_in(self.cell, self.value)
+    }
+}
+
+/// An entry point's result: `ok` in the value's cell, or the error result in the exception's.
+pub fn io_result_of(r: M<Got>) -> ObjRef {
+    match r {
+        Ok(g) => g.into_result(),
+        Err(t) => build_ref(t.cell, 1, [t.exception]),
+    }
 }
