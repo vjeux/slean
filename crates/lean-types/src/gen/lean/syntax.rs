@@ -337,6 +337,16 @@ impl TraverserApi for Traverser {
     }
 }
 
+/// `Hash`/`Eq` of [`Range`] from Lean's derived instances (spec 026 FR8).
+impl lean_obj::HashEq for kinds::Range {
+    fn lean_hash(o: &lean_obj::Obj) -> u64 {
+        lean_glue::instances::l_Lean_Syntax_instHashableRange_hash(o)
+    }
+    fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+        lean_glue::instances::l_Lean_Syntax_instBEqRange_beq(a, b)
+    }
+}
+
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct MonadTraverser<T0>(core::marker::PhantomData<fn() -> (T0,)>);

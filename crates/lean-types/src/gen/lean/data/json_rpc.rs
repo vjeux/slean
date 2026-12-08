@@ -956,6 +956,16 @@ impl<T0: lean_obj::Value> ResponseErrorApi<T0> for ResponseError<T0> {
     }
 }
 
+/// `Hash`/`Eq` of [`RequestID`] from Lean's derived instances (spec 026 FR8).
+impl lean_obj::HashEq for kinds::RequestID {
+    fn lean_hash(o: &lean_obj::Obj) -> u64 {
+        lean_glue::instances::l_Lean_JsonRpc_instHashableRequestID_hash(o)
+    }
+    fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+        lean_glue::instances::l_Lean_JsonRpc_instBEqRequestID_beq(a, b)
+    }
+}
+
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Message;

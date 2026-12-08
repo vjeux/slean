@@ -63,23 +63,5 @@ impl HashEq for expr_kinds::Expr {
     }
 }
 
-impl HashEq for expr_kinds::MVarId {
-    fn lean_hash(o: &Obj) -> u64 {
-        lean_glue::instances::l_Lean_instHashableMVarId_hash(o)
-    }
-    fn lean_beq(a: &Obj, b: &Obj) -> bool {
-        lean_glue::instances::l_Lean_instBEqMVarId_beq(a, b)
-    }
-}
-
-impl HashEq for expr_kinds::FVarId {
-    fn lean_hash(o: &Obj) -> u64 {
-        lean_glue::instances::l_Lean_instHashableFVarId_hash(o)
-    }
-    fn lean_beq(a: &Obj, b: &Obj) -> bool {
-        lean_glue::instances::l_Lean_instBEqFVarId_beq(a, b)
-    }
-}
-
 #[allow(dead_code)]
 fn _uses(_: &LString, _: &Nat) {}

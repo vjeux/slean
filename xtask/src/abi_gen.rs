@@ -1088,6 +1088,7 @@ fn safe_views(sysroot: &std::path::Path) -> Result<(), String> {
     let mut tdb = TypeDb::load(&lib)?;
     let (views, markers) = tdb.emit_safe_views(&|m: &str| !m.starts_with("Lake"));
     let mut code = views.files.clone();
+    let derived = derived_hash_eq(&tdb, &lib, &markers, &mut code)?;
     for (m, k) in &markers {
         code.entry(m.clone()).or_default().push_str(&format!(
             "/// The kind markers of this module's types (`lean_obj::Kind`).\npub mod kinds {{\n{k}}}\n"
@@ -1158,34 +1159,11 @@ fn safe_views(sysroot: &std::path::Path) -> Result<(), String> {
                 "a: &lean_obj::Obj, b: &lean_obj::Obj",
                 "bool"
             ),
-            (
-                "Lean.instHashableMVarId.hash",
-                "l_Lean_instHashableMVarId_hash",
-                "x: &lean_obj::Obj",
-                "u64"
-            ),
-            (
-                "Lean.instBEqMVarId.beq",
-                "l_Lean_instBEqMVarId_beq",
-                "a: &lean_obj::Obj, b: &lean_obj::Obj",
-                "bool"
-            ),
-            (
-                "Lean.instHashableFVarId.hash",
-                "l_Lean_instHashableFVarId_hash",
-                "x: &lean_obj::Obj",
-                "u64"
-            ),
-            (
-                "Lean.instBEqFVarId.beq",
-                "l_Lean_instBEqFVarId_beq",
-                "a: &lean_obj::Obj, b: &lean_obj::Obj",
-                "bool"
-            ),
         ]
         .iter()
         .map(|(d, s, ps, r)| format!("    /// `{d}`\n    pub fn {s}({ps}) -> {r} = \"{s}\";\n"))
         .collect::<String>()
+            + &derived
     );
     std::fs::write("crates/lean-glue/src/instances.rs", instances).map_err(|e| e.to_string())?;
     let status = std::process::Command::new("cargo")
@@ -1203,4 +1181,103 @@ fn safe_views(sysroot: &std::path::Path) -> Result<(), String> {
         t0.elapsed().as_secs_f64()
     );
     Ok(())
+}
+
+/// Hash/Eq from derived instances (spec 026 FR8): for every non-generic emitted type `N` whose
+/// module compiles `<ns>.instHashable<L>.hash` and `<ns>.instBEq<L>.beq` (what `deriving
+/// Hashable, BEq` names them), a `HashEq` impl in the type's module calling them through
+/// lean-glue. Returns the glue lines.
+fn derived_hash_eq(
+    tdb: &TypeDb,
+    lib: &std::path::Path,
+    markers: &std::collections::BTreeMap<String, String>,
+    code: &mut std::collections::BTreeMap<String, String>,
+) -> Result<String, String> {
+    use slean_ir::types::{Decl, IrType};
+    let search = vec![lib.to_path_buf()];
+    // Hand-written in lean-types' hash_eq.rs (their instances are externs or computed fields).
+    let hand = ["Lean.Name", "Lean.Level", "Lean.Expr"];
+    let mut glue = String::new();
+    let mut decls_of: std::collections::BTreeMap<String, rustc_hash::FxHashMap<String, Decl>> =
+        Default::default();
+    let mut names: Vec<String> = tdb.emitted.iter().flatten().cloned().collect();
+    names.sort();
+    for n in names {
+        if hand.contains(&n.as_str()) || n.contains("_@") || n.starts_with("_private") {
+            continue;
+        }
+        let Some(ind) = tdb.inductive(&n) else {
+            continue;
+        };
+        let Some(path) = tdb.view_path(&n) else {
+            continue;
+        };
+        let rust = path.rsplit("::").next().unwrap_or_default().to_string();
+        let non_generic = markers
+            .get(&ind.module)
+            .is_some_and(|m| m.lines().any(|l| l.trim() == format!("pub struct {rust};")));
+        if !non_generic {
+            continue;
+        }
+        let (ns, last) = match n.rsplit_once('.') {
+            Some((ns, last)) => (format!("{ns}."), last.to_string()),
+            None => (String::new(), n.clone()),
+        };
+        let hash_fn = format!("{ns}instHashable{last}.hash");
+        let beq_fn = format!("{ns}instBEq{last}.beq");
+        if !decls_of.contains_key(&ind.module) {
+            let ir = lean_abi_gen::calls::module_ir(&search, &ind.module)?;
+            decls_of.insert(
+                ind.module.clone(),
+                ir.decls
+                    .into_iter()
+                    .map(|d| (d.name().to_string(), d))
+                    .collect(),
+            );
+        }
+        let decls = &decls_of[&ind.module];
+        let (
+            Some(Decl::Fdecl {
+                params: hp, ty: ht, ..
+            }),
+            Some(Decl::Fdecl {
+                params: bp, ty: bt, ..
+            }),
+        ) = (decls.get(&hash_fn), decls.get(&beq_fn))
+        else {
+            continue;
+        };
+        if hp.len() != 1 || *ht != IrType::UInt64 || bp.len() != 2 || *bt != IrType::UInt8 {
+            continue;
+        }
+        let arg = |borrow: bool, x: &str| {
+            if borrow {
+                format!("{x}: &lean_obj::Obj")
+            } else {
+                format!("{x}: lean_obj::Obj")
+            }
+        };
+        let pass = |borrow: bool, x: &str| {
+            if borrow {
+                x.to_string()
+            } else {
+                format!("{x}.clone()")
+            }
+        };
+        let hsym = slean_ir::name::Name::from_dotted(&hash_fn).mangle("l_");
+        let bsym = slean_ir::name::Name::from_dotted(&beq_fn).mangle("l_");
+        glue.push_str(&format!(
+            "    /// `{hash_fn}`\n    pub fn {hsym}({}) -> u64 = \"{hsym}\";\n    /// `{beq_fn}`\n    pub fn {bsym}({}, {}) -> bool = \"{bsym}\";\n",
+            arg(hp[0].borrow, "x"),
+            arg(bp[0].borrow, "a"),
+            arg(bp[1].borrow, "b")
+        ));
+        code.entry(ind.module.clone()).or_default().push_str(&format!(
+            "/// `Hash`/`Eq` of [`{rust}`] from Lean's derived instances (spec 026 FR8).\nimpl lean_obj::HashEq for kinds::{rust} {{\n    fn lean_hash(o: &lean_obj::Obj) -> u64 {{\n        lean_glue::instances::{hsym}({})\n    }}\n    fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {{\n        lean_glue::instances::{bsym}({}, {})\n    }}\n}}\n\n",
+            pass(hp[0].borrow, "o"),
+            pass(bp[0].borrow, "a"),
+            pass(bp[1].borrow, "b")
+        ));
+    }
+    Ok(glue)
 }

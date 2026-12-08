@@ -2744,6 +2744,26 @@ impl SignatureApi for Signature {
     }
 }
 
+/// `Hash`/`Eq` of [`CtorInfo`] from Lean's derived instances (spec 026 FR8).
+impl lean_obj::HashEq for kinds::CtorInfo {
+    fn lean_hash(o: &lean_obj::Obj) -> u64 {
+        lean_glue::instances::l_Lean_Compiler_LCNF_instHashableCtorInfo_hash(o)
+    }
+    fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+        lean_glue::instances::l_Lean_Compiler_LCNF_instBEqCtorInfo_beq(a, b)
+    }
+}
+
+/// `Hash`/`Eq` of [`LitValue`] from Lean's derived instances (spec 026 FR8).
+impl lean_obj::HashEq for kinds::LitValue {
+    fn lean_hash(o: &lean_obj::Obj) -> u64 {
+        lean_glue::instances::l_Lean_Compiler_LCNF_instHashableLitValue_hash(o)
+    }
+    fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+        lean_glue::instances::l_Lean_Compiler_LCNF_instBEqLitValue_beq(a, b)
+    }
+}
+
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Alt;

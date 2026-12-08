@@ -2133,6 +2133,26 @@ impl VarIdApi for VarId {
     }
 }
 
+/// `Hash`/`Eq` of [`JoinPointId`] from Lean's derived instances (spec 026 FR8).
+impl lean_obj::HashEq for kinds::JoinPointId {
+    fn lean_hash(o: &lean_obj::Obj) -> u64 {
+        lean_glue::instances::l_Lean_IR_instHashableJoinPointId_hash(o)
+    }
+    fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+        lean_glue::instances::l_Lean_IR_instBEqJoinPointId_beq(a, b)
+    }
+}
+
+/// `Hash`/`Eq` of [`VarId`] from Lean's derived instances (spec 026 FR8).
+impl lean_obj::HashEq for kinds::VarId {
+    fn lean_hash(o: &lean_obj::Obj) -> u64 {
+        lean_glue::instances::l_Lean_IR_instHashableVarId_hash(o)
+    }
+    fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+        lean_glue::instances::l_Lean_IR_instBEqVarId_beq(a, b)
+    }
+}
+
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct AlphaEqv<T0>(core::marker::PhantomData<fn() -> (T0,)>);

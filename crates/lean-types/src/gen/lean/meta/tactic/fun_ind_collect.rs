@@ -223,6 +223,16 @@ impl SeenCallsApi for SeenCalls {
     }
 }
 
+/// `Hash`/`Eq` of [`Call`] from Lean's derived instances (spec 026 FR8).
+impl lean_obj::HashEq for kinds::Call {
+    fn lean_hash(o: &lean_obj::Obj) -> u64 {
+        lean_glue::instances::l_Lean_Meta_FunInd_instHashableCall_hash(o)
+    }
+    fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+        lean_glue::instances::l_Lean_Meta_FunInd_instBEqCall_beq(a, b)
+    }
+}
+
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Call;
