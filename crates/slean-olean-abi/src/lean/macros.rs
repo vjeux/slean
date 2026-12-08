@@ -36,7 +36,7 @@ macro_rules! entry {
             slean_leanobj::port::object(
                 MODULE,
                 $decl,
-                slean_leanobj::crosscheck::Shape::Custom(&crate::lean::write_delta),
+                slean_leanobj::crosscheck::Shape::Custom(&slean_core::check::write_delta),
                 &[$($o),*],
                 || unsafe { $body },
                 || unsafe { slean_leanobj::original!(F, stringify!($name))($($a),*) },

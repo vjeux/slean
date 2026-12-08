@@ -350,3 +350,28 @@ pub unsafe fn pop(t: Obj) -> Obj {
         }
     }
 }
+
+/// `foldl` order: every element of `t` (borrowed), the trie's leaves left to right, then the
+/// tail; `f` receives each element borrowed.
+pub unsafe fn for_each(t: Obj, f: &mut impl FnMut(Obj)) {
+    unsafe fn node(n: Obj, f: &mut impl FnMut(Obj)) {
+        unsafe {
+            let cs = lean_ctor_get(n, 0);
+            for i in 0..lean_array_size(cs) {
+                let c = lean_array_get_core(cs, i);
+                if lean_ptr_tag(n) == 0 {
+                    node(c, f);
+                } else {
+                    f(c);
+                }
+            }
+        }
+    }
+    unsafe {
+        node(lean_ctor_get(t, 0), f);
+        let tail = lean_ctor_get(t, 1);
+        for i in 0..lean_array_size(tail) {
+            f(lean_array_get_core(tail, i));
+        }
+    }
+}

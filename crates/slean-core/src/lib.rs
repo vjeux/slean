@@ -6,9 +6,11 @@
 
 #![allow(clippy::missing_safety_doc)]
 
+pub mod check;
 pub mod data;
 pub mod legacy;
 pub mod name;
+pub mod scoped_env_extension;
 pub mod selftest;
 pub mod std_data;
 
