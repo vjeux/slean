@@ -13,7 +13,6 @@ pub mod env_extension;
 pub mod environment;
 pub mod legacy;
 pub mod name;
-pub mod scoped_env_extension;
 pub mod selftest;
 pub mod std_data;
 

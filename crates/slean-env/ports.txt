@@ -1,0 +1,18 @@
+# Ported Lean declarations and their Rust functions (paths from this crate's root).
+# `cargo xtask abi-gen --exports --lean-build <dir>` generates src/gen/exports.rs from this list.
+Lean.ScopedEnvExtension.Descr.tracksScopes = scoped_env_extension::tracks_scopes
+Lean.ScopedEnvExtension.Descr.noteScopeChange = scoped_env_extension::note_scope_change
+Lean.ScopedEnvExtension.ScopedEntries.insert = scoped_env_extension::scoped_entries_insert
+Lean.ScopedEnvExtension.addEntryFn = scoped_env_extension::add_entry_fn
+Lean.ScopedEnvExtension.exportEntriesFn = scoped_env_extension::export_entries_fn
+Lean.ScopedEnvExtension.pushScope = scoped_env_extension::push_scope
+Lean.ScopedEnvExtension.popScope = scoped_env_extension::pop_scope
+Lean.ScopedEnvExtension.setDelimitsLocal = scoped_env_extension::set_delimits_local
+Lean.ScopedEnvExtension.addEntry = scoped_env_extension::add_entry
+Lean.ScopedEnvExtension.addScopedEntry = scoped_env_extension::add_scoped_entry
+Lean.stateStackModify = scoped_env_extension::state_stack_modify
+Lean.ScopedEnvExtension.addLocalEntry = scoped_env_extension::add_local_entry
+Lean.ScopedEnvExtension.addCore = scoped_env_extension::add_core
+Lean.ScopedEnvExtension.getState = scoped_env_extension::get_state
+Lean.ScopedEnvExtension.activateScoped = scoped_env_extension::activate_scoped
+Lean.ScopedEnvExtension.modifyState = scoped_env_extension::modify_state

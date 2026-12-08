@@ -1036,6 +1036,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "slean-env"
+version = "0.0.0"
+dependencies = [
+ "lean-calls",
+ "lean-containers",
+ "lean-obj",
+ "lean-types",
+ "slean-leanobj",
+ "slean-rt",
+]
+
+[[package]]
 name = "slean-export"
 version = "0.0.0"
 dependencies = [
@@ -1199,6 +1211,7 @@ dependencies = [
  "libc",
  "rustc-hash",
  "slean-core",
+ "slean-env",
  "slean-leanobj",
  "slean-olean",
  "slean-record",
