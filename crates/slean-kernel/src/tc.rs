@@ -1,0 +1,1996 @@
+//! The type checker: type inference, weak head normalization and definitional equality.
+//!
+//! A port of Lean 4's `src/kernel/type_checker.cpp` (v4.36.0), with the recursor and
+//! quotient reduction of `inductive.h` and `quot.h`, on hash-consed terms: caches are
+//! keyed by 32-bit ids and structural equality is id equality.
+
+use std::ops::Deref;
+use std::rc::Rc;
+
+use num_bigint::BigUint;
+use num_traits::{One, ToPrimitive, Zero};
+use rustc_hash::{FxHashMap, FxHashSet};
+use slean_term::decl::*;
+use slean_term::*;
+
+use crate::env::Env;
+use crate::expr::*;
+use crate::level::LevelOps;
+use crate::names::Names;
+
+/// How a check failed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Failure {
+    /// The input is wrong: Lean's kernel throws an exception.
+    Reject,
+    /// slean cannot decide (a resource limit); never a verdict.
+    Decline,
+}
+
+/// A kernel error.
+#[derive(Clone, Debug)]
+pub struct KernelError {
+    /// Rejection or decline.
+    pub failure: Failure,
+    /// What went wrong.
+    pub msg: String,
+}
+
+impl std::fmt::Display for KernelError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.msg)
+    }
+}
+
+/// Result of a kernel operation.
+pub type R<T> = Result<T, Box<KernelError>>;
+
+/// A rejection.
+pub fn reject<T>(msg: impl Into<String>) -> R<T> {
+    Err(Box::new(KernelError {
+        failure: Failure::Reject,
+        msg: msg.into(),
+    }))
+}
+
+/// A decline.
+pub fn decline<T>(msg: impl Into<String>) -> R<T> {
+    Err(Box::new(KernelError {
+        failure: Failure::Decline,
+        msg: msg.into(),
+    }))
+}
+
+/// Upper bound on the bytes of numerals the kernel computes (Lean's
+/// `LEAN_NAT_MAX_SIZE` default).
+const NAT_MAX_SIZE: usize = 128 * 1024 * 1024;
+
+/// Room a checker assumes it has on a thread it did not set up (see `set_stack_room`).
+const DEFAULT_STACK_ROOM: usize = 4 << 20;
+/// The stack size kernel threads should get (virtual memory; pages are committed as used).
+pub const STACK_SIZE: usize = 4 << 30;
+/// Stack kept free below the recursion limit.
+pub const STACK_MARGIN: usize = 32 << 20;
+
+/// A local declaration (free variable).
+#[derive(Clone, Copy, Debug)]
+pub struct LocalDecl {
+    /// User-facing name.
+    pub name: NameId,
+    /// Type.
+    pub ty: ExprId,
+    /// Value of a `let` variable.
+    pub value: Option<ExprId>,
+    /// Binder info.
+    pub bi: BinderInfo,
+}
+
+/// A constant found in the environment or in the overlay of an inductive block being
+/// added.
+pub enum CRef<'e> {
+    /// From the shared environment.
+    Env(&'e ConstantInfo),
+    /// From the overlay.
+    Over(Rc<ConstantInfo>),
+}
+
+impl Deref for CRef<'_> {
+    type Target = ConstantInfo;
+    fn deref(&self) -> &ConstantInfo {
+        match self {
+            CRef::Env(c) => c,
+            CRef::Over(c) => c,
+        }
+    }
+}
+
+enum Status {
+    Continue,
+    Unknown,
+    Equal,
+    Diff,
+}
+
+/// Lean's `compare` on reducibility hints: negative unfolds the left side.
+fn compare_hints(h1: ReducibilityHints, h2: ReducibilityHints) -> i32 {
+    use ReducibilityHints::*;
+    match (h1, h2) {
+        (Regular(a), Regular(b)) => {
+            if a == b {
+                0
+            } else if a > b {
+                -1
+            } else {
+                1
+            }
+        }
+        (Opaque, Opaque) | (Abbrev, Abbrev) => 0,
+        (Opaque, _) => 1,
+        (_, Opaque) => -1,
+        (Abbrev, _) => -1,
+        (_, Abbrev) => 1,
+    }
+}
+
+fn hints_of(c: &ConstantInfo) -> ReducibilityHints {
+    match c {
+        ConstantInfo::Defn(d) => d.hints,
+        _ => ReducibilityHints::Opaque,
+    }
+}
+
+#[inline]
+fn pair_key(a: ExprId, b: ExprId) -> u64 {
+    let (x, y) = if a.raw() <= b.raw() {
+        (a.raw(), b.raw())
+    } else {
+        (b.raw(), a.raw())
+    };
+    (u64::from(x) << 32) | u64::from(y)
+}
+
+/// The size in bytes of a natural number, as Lean's `lean_nat_size_in_bytes` bounds it.
+fn nat_bytes(v: &BigUint) -> usize {
+    (v.bits() as usize).div_ceil(8)
+}
+
+/// One kernel worker: a term store overlay, caches and a local context.
+pub struct Checker<'a> {
+    /// The term store.
+    pub st: Local<'a>,
+    /// The shared environment.
+    pub env: &'a Env,
+    /// Well-known names.
+    pub names: Names,
+    /// Constants of order `< limit` are visible.
+    pub limit: u32,
+    /// Constants of the inductive block being added.
+    pub overlay: FxHashMap<NameId, Rc<ConstantInfo>>,
+    /// Free variables, indexed by their id.
+    pub lctx: Vec<LocalDecl>,
+    /// Universe parameters allowed in the declaration being checked (`None`: any).
+    pub lparams: Option<Vec<NameId>>,
+    /// Safety of the declaration being checked.
+    pub safety: DefinitionSafety,
+    eager_reduce: bool,
+    infer_cache: [FxHashMap<u32, ExprId>; 2],
+    whnf_core_cache: FxHashMap<u32, ExprId>,
+    whnf_cache: FxHashMap<u32, ExprId>,
+    unfold_cache: FxHashMap<u32, ExprId>,
+    success: FxHashSet<u64>,
+    failure: FxHashSet<u64>,
+    depth: u32,
+    stack_base: usize,
+    stack_limit: usize,
+    e: WellKnown,
+}
+
+/// Well-known expressions of the current store view.
+struct WellKnown {
+    nat: ExprId,
+    nat_zero: ExprId,
+    nat_succ: ExprId,
+    nat_ops: [ExprId; 14],
+    string: ExprId,
+    string_of_list: ExprId,
+    char_of_nat: ExprId,
+    list_nil_char: ExprId,
+    list_cons_char: ExprId,
+    bool_true: ExprId,
+    bool_false: ExprId,
+    dont_care: ExprId,
+}
+
+impl WellKnown {
+    fn new(st: &mut Local<'_>, n: &Names) -> WellKnown {
+        let c = |st: &mut Local<'_>, name: NameId| st.mk_const(name, LevelsId::EMPTY);
+        let zero_list = st.intern_levels(&[LevelId::ZERO]);
+        let char_ty = c(st, n.char_);
+        let nil = st.mk_const(n.list_nil, zero_list);
+        let cons = st.mk_const(n.list_cons, zero_list);
+        let dont_care_name = st.mk_name_from_dotted("dontcare");
+        WellKnown {
+            nat: c(st, n.nat),
+            nat_zero: c(st, n.nat_zero),
+            nat_succ: c(st, n.nat_succ),
+            nat_ops: [
+                c(st, n.nat_add),
+                c(st, n.nat_sub),
+                c(st, n.nat_mul),
+                c(st, n.nat_pow),
+                c(st, n.nat_gcd),
+                c(st, n.nat_mod),
+                c(st, n.nat_div),
+                c(st, n.nat_beq),
+                c(st, n.nat_ble),
+                c(st, n.nat_land),
+                c(st, n.nat_lor),
+                c(st, n.nat_xor),
+                c(st, n.nat_shift_left),
+                c(st, n.nat_shift_right),
+            ],
+            string: c(st, n.string),
+            string_of_list: c(st, n.string_of_list),
+            char_of_nat: c(st, n.char_of_nat),
+            list_nil_char: st.mk_app(nil, char_ty),
+            list_cons_char: st.mk_app(cons, char_ty),
+            bool_true: c(st, n.bool_true),
+            bool_false: c(st, n.bool_false),
+            dont_care: c(st, dont_care_name),
+        }
+    }
+}
+
+impl<'a> Checker<'a> {
+    /// A checker over `base` and `env`.
+    pub fn new(base: &'a Frozen, env: &'a Env) -> Checker<'a> {
+        let mut st = base.local();
+        let names = Names::new(&mut st);
+        let e = WellKnown::new(&mut st, &names);
+        let mut c = Checker {
+            st,
+            env,
+            names,
+            limit: u32::MAX,
+            overlay: FxHashMap::default(),
+            lctx: Vec::new(),
+            lparams: None,
+            safety: DefinitionSafety::Safe,
+            eager_reduce: false,
+            infer_cache: [FxHashMap::default(), FxHashMap::default()],
+            whnf_core_cache: FxHashMap::default(),
+            whnf_cache: FxHashMap::default(),
+            unfold_cache: FxHashMap::default(),
+            success: FxHashSet::default(),
+            failure: FxHashSet::default(),
+            depth: 0,
+            stack_base: 0,
+            stack_limit: 0,
+            e,
+        };
+        c.set_stack_room(DEFAULT_STACK_ROOM);
+        c
+    }
+
+    /// Drops every local term and every cache (local ids become invalid).
+    pub fn reset_session(&mut self) {
+        self.clear_caches();
+        self.lctx.clear();
+        self.overlay.clear();
+        self.st.clear();
+        self.names = Names::new(&mut self.st);
+        self.e = WellKnown::new(&mut self.st, &self.names);
+    }
+
+    /// Clears the caches (but keeps local terms).
+    pub fn clear_caches(&mut self) {
+        self.infer_cache[0].clear();
+        self.infer_cache[1].clear();
+        self.whnf_core_cache.clear();
+        self.whnf_cache.clear();
+        self.unfold_cache.clear();
+        self.success.clear();
+        self.failure.clear();
+    }
+
+    /// Clears the caches whose entries depend on the declaration being checked.
+    pub fn begin_declaration(&mut self, lparams: Option<Vec<NameId>>, safety: DefinitionSafety) {
+        self.infer_cache[0].clear();
+        self.lparams = lparams;
+        self.safety = safety;
+        self.eager_reduce = false;
+    }
+
+    // -----------------------------------------------------------------------------
+    // Environment access
+    // -----------------------------------------------------------------------------
+
+    /// The constant named `n`, if visible.
+    #[inline]
+    pub fn find_const(&self, n: NameId) -> Option<CRef<'a>> {
+        if !self.overlay.is_empty()
+            && let Some(c) = self.overlay.get(&n)
+        {
+            return Some(CRef::Over(c.clone()));
+        }
+        let env: &'a Env = self.env;
+        match env.get(n) {
+            Some(e) if e.order < self.limit => Some(CRef::Env(&e.info)),
+            _ => None,
+        }
+    }
+
+    /// The constant named `n`, or an "unknown constant" rejection.
+    pub fn get_const(&self, n: NameId) -> R<CRef<'a>> {
+        match self.find_const(n) {
+            Some(c) => Ok(c),
+            None => reject(format!("unknown constant '{}'", self.st.name_to_string(n))),
+        }
+    }
+
+    /// Whether `n` is a visible constructor.
+    fn is_constructor(&self, n: NameId) -> bool {
+        matches!(self.find_const(n).as_deref(), Some(ConstantInfo::Ctor(_)))
+    }
+
+    /// Lean's `is_non_rec_structure`.
+    pub fn is_non_rec_structure(&self, n: NameId) -> bool {
+        match self.find_const(n).as_deref() {
+            Some(ConstantInfo::Induct(v)) => v.ctors.len() == 1 && v.num_indices == 0 && !v.is_rec,
+            _ => false,
+        }
+    }
+
+    fn quot_initialized(&self) -> bool {
+        matches!(
+            self.find_const(self.names.quot).as_deref(),
+            Some(ConstantInfo::Quot(_))
+        )
+    }
+
+    // -----------------------------------------------------------------------------
+    // Small helpers on terms
+    // -----------------------------------------------------------------------------
+
+    /// A short rendering of `e` for error messages (depth-limited).
+    pub fn pp(&self, e: ExprId) -> String {
+        let mut s = String::new();
+        self.pp_into(e, 12, &mut s);
+        if s.len() > 2000 {
+            s.truncate(2000);
+            s.push('…');
+        }
+        s
+    }
+
+    fn pp_into(&self, e: ExprId, depth: u32, out: &mut String) {
+        use std::fmt::Write;
+        if depth == 0 {
+            out.push('…');
+            return;
+        }
+        match self.view(e) {
+            ExprView::BVar(i) => {
+                let _ = write!(out, "#{i}");
+            }
+            ExprView::FVar(FVarId(i)) => {
+                let n = self
+                    .lctx
+                    .get(i as usize)
+                    .map_or_else(|| "?".into(), |d| self.st.name_to_string(d.name));
+                let _ = write!(out, "{n}@{i}");
+            }
+            ExprView::MVar(_) => out.push_str("?m"),
+            ExprView::Sort(l) => {
+                let _ = write!(out, "Sort({})", self.pp_level(l));
+            }
+            ExprView::Const(c, ls) => {
+                out.push_str(&self.st.name_to_string(c));
+                let ls = self.st.levels(ls);
+                if !ls.is_empty() {
+                    out.push_str(".{");
+                    for (i, &l) in ls.iter().enumerate() {
+                        if i > 0 {
+                            out.push_str(", ");
+                        }
+                        out.push_str(&self.pp_level(l));
+                    }
+                    out.push('}');
+                }
+            }
+            ExprView::App(..) => {
+                let (f, args) = self.spine(e);
+                out.push('(');
+                self.pp_into(f, depth - 1, out);
+                for a in args {
+                    out.push(' ');
+                    self.pp_into(a, depth - 1, out);
+                }
+                out.push(')');
+            }
+            ExprView::Lam(n, t, b, _) | ExprView::Pi(n, t, b, _) => {
+                let lam = self.kind(e) == ExprKind::Lam;
+                let _ = write!(
+                    out,
+                    "{}({} : ",
+                    if lam { "fun " } else { "Π " },
+                    self.st.name_to_string(n)
+                );
+                self.pp_into(t, depth - 1, out);
+                out.push_str(if lam { ") => " } else { ") → " });
+                self.pp_into(b, depth - 1, out);
+            }
+            ExprView::Let(n, t, v, b, _) => {
+                let _ = write!(out, "let {} : ", self.st.name_to_string(n));
+                self.pp_into(t, depth - 1, out);
+                out.push_str(" := ");
+                self.pp_into(v, depth - 1, out);
+                out.push_str("; ");
+                self.pp_into(b, depth - 1, out);
+            }
+            ExprView::NatSmall(v) => {
+                let _ = write!(out, "{v}");
+            }
+            ExprView::NatBig(n) => {
+                let _ = write!(out, "{}", self.st.nat(n));
+            }
+            ExprView::Str(s) => {
+                let _ = write!(out, "{:?}", self.st.str(s));
+            }
+            ExprView::MData(_, x) => self.pp_into(x, depth, out),
+            ExprView::Proj(s, i, x) => {
+                self.pp_into(x, depth - 1, out);
+                let _ = write!(out, ".{}[{}]", i + 1, self.st.name_to_string(s));
+            }
+        }
+    }
+
+    fn pp_level(&self, l: LevelId) -> String {
+        match self.st.level_view(l) {
+            LevelView::Zero => "0".into(),
+            LevelView::Succ(_) => {
+                let (b, k) = self.st.to_offset(l);
+                if b == LevelId::ZERO {
+                    format!("{k}")
+                } else {
+                    format!("{}+{k}", self.pp_level(b))
+                }
+            }
+            LevelView::Max(a, b) => format!("max({}, {})", self.pp_level(a), self.pp_level(b)),
+            LevelView::IMax(a, b) => format!("imax({}, {})", self.pp_level(a), self.pp_level(b)),
+            LevelView::Param(n) | LevelView::MVar(n) => self.st.name_to_string(n),
+        }
+    }
+
+    #[inline]
+    fn kind(&self, e: ExprId) -> ExprKind {
+        self.st.expr(e).kind()
+    }
+
+    #[inline]
+    fn view(&self, e: ExprId) -> ExprView {
+        self.st.expr_view(e)
+    }
+
+    fn is_const_named(&self, e: ExprId, n: NameId) -> bool {
+        matches!(self.view(e), ExprView::Const(c, _) if c == n)
+    }
+
+    fn spine(&self, e: ExprId) -> (ExprId, Vec<ExprId>) {
+        let mut args = Vec::new();
+        let f = self.st.app_spine(e, &mut args);
+        (f, args)
+    }
+
+    /// A fresh free variable.
+    pub fn mk_local_decl(&mut self, name: NameId, ty: ExprId, bi: BinderInfo) -> ExprId {
+        let id = self.lctx.len() as u32;
+        self.lctx.push(LocalDecl {
+            name,
+            ty,
+            value: None,
+            bi,
+        });
+        self.st.mk_fvar(FVarId(id))
+    }
+
+    /// A fresh `let` variable.
+    pub fn mk_let_decl(&mut self, name: NameId, ty: ExprId, value: ExprId) -> ExprId {
+        let id = self.lctx.len() as u32;
+        self.lctx.push(LocalDecl {
+            name,
+            ty,
+            value: Some(value),
+            bi: BinderInfo::Default,
+        });
+        self.st.mk_fvar(FVarId(id))
+    }
+
+    /// The local declaration of a free variable expression.
+    pub fn local_decl(&self, fvar: ExprId) -> Option<LocalDecl> {
+        match self.view(fvar) {
+            ExprView::FVar(FVarId(i)) => self.lctx.get(i as usize).copied(),
+            _ => None,
+        }
+    }
+
+    fn is_let_fvar(&self, e: ExprId) -> bool {
+        self.local_decl(e).is_some_and(|d| d.value.is_some())
+    }
+
+    /// `local_ctx::mk_binding`: abstracts `fvars` out of `b`, as `Pi`s (or `fun`s) and
+    /// `let`s for `let` variables.
+    pub fn mk_binding(
+        &mut self,
+        fvars: &[ExprId],
+        b: ExprId,
+        lambda: bool,
+        remove_dead_let: bool,
+    ) -> ExprId {
+        let mut r = abstract_fvars(&mut self.st, b, fvars);
+        let mut i = fvars.len();
+        while i > 0 {
+            i -= 1;
+            let decl = self
+                .local_decl(fvars[i])
+                .expect("a free variable of this checker");
+            if let Some(val) = decl.value {
+                if !remove_dead_let || has_loose_bvar(&self.st, r, 0) {
+                    let ty = abstract_fvars(&mut self.st, decl.ty, &fvars[..i]);
+                    let value = abstract_fvars(&mut self.st, val, &fvars[..i]);
+                    r = self.st.mk_let(decl.name, ty, value, r, false);
+                } else {
+                    r = lower_loose_bvars(&mut self.st, r, 1, 1);
+                }
+            } else {
+                let ty = abstract_fvars(&mut self.st, decl.ty, &fvars[..i]);
+                r = if lambda {
+                    self.st.mk_lam(decl.name, ty, r, decl.bi)
+                } else {
+                    self.st.mk_pi(decl.name, ty, r, decl.bi)
+                };
+            }
+        }
+        r
+    }
+
+    /// `Pi fvars, e`
+    pub fn mk_pi(&mut self, fvars: &[ExprId], e: ExprId) -> ExprId {
+        self.mk_binding(fvars, e, false, false)
+    }
+
+    /// `fun fvars => e`
+    pub fn mk_lambda(&mut self, fvars: &[ExprId], e: ExprId) -> ExprId {
+        self.mk_binding(fvars, e, true, false)
+    }
+
+    fn enter(&mut self) -> R<()> {
+        self.depth += 1;
+        let marker = 0u8;
+        let sp = std::hint::black_box(&marker) as *const u8 as usize;
+        if self.stack_base.saturating_sub(sp) > self.stack_limit {
+            self.depth -= 1;
+            return decline("deep recursion");
+        }
+        Ok(())
+    }
+
+    /// Declares that the current thread's stack has `bytes` of room left for this
+    /// checker; deeper recursion declines instead of overflowing.
+    pub fn set_stack_room(&mut self, bytes: usize) {
+        let marker = 0u8;
+        self.stack_base = std::hint::black_box(&marker) as *const u8 as usize;
+        self.stack_limit = bytes;
+    }
+
+    // -----------------------------------------------------------------------------
+    // Type inference
+    // -----------------------------------------------------------------------------
+
+    /// Infers the type of `e` without checking it (`infer_type`).
+    pub fn infer(&mut self, e: ExprId) -> R<ExprId> {
+        self.infer_core(e, true)
+    }
+
+    /// Checks `e` and returns its type, with `lparams` as the allowed universe
+    /// parameters (`check`).
+    pub fn check(&mut self, e: ExprId, lparams: &[NameId]) -> R<ExprId> {
+        let saved = self.lparams.replace(lparams.to_vec());
+        let r = self.infer_core(e, false);
+        self.lparams = saved;
+        r
+    }
+
+    fn check_level(&self, l: LevelId) -> R<()> {
+        if let Some(ps) = &self.lparams
+            && let Some(p) = self.st.undef_param(l, ps)
+        {
+            return reject(format!(
+                "invalid reference to undefined universe level parameter '{}'",
+                self.st.name_to_string(p)
+            ));
+        }
+        Ok(())
+    }
+
+    /// `ensure_sort_core`
+    pub fn ensure_sort(&mut self, e: ExprId) -> R<ExprId> {
+        if self.kind(e) == ExprKind::Sort {
+            return Ok(e);
+        }
+        let n = self.whnf(e)?;
+        if self.kind(n) == ExprKind::Sort {
+            Ok(n)
+        } else {
+            reject("type expected")
+        }
+    }
+
+    /// `ensure_pi_core`
+    pub fn ensure_pi(&mut self, e: ExprId) -> R<ExprId> {
+        if self.kind(e) == ExprKind::Pi {
+            return Ok(e);
+        }
+        let n = self.whnf(e)?;
+        if self.kind(n) == ExprKind::Pi {
+            Ok(n)
+        } else {
+            reject("function expected")
+        }
+    }
+
+    /// `ensure_type`: the sort of the type of `e`.
+    pub fn ensure_type(&mut self, e: ExprId) -> R<ExprId> {
+        let t = self.infer(e)?;
+        self.ensure_sort(t)
+    }
+
+    fn sort_level(&self, s: ExprId) -> LevelId {
+        match self.view(s) {
+            ExprView::Sort(l) => l,
+            _ => unreachable!("sort expected"),
+        }
+    }
+
+    fn infer_core(&mut self, e: ExprId, infer_only: bool) -> R<ExprId> {
+        let node = *self.st.expr(e);
+        if node.loose_bvar_range() > 0 {
+            return reject(
+                "type checker does not support loose bound variables, replace them with free variables before invoking it",
+            );
+        }
+        if let Some(&r) = self.infer_cache[infer_only as usize].get(&e.raw()) {
+            return Ok(r);
+        }
+        self.enter()?;
+        let r = self.infer_uncached(e, node, infer_only);
+        self.depth -= 1;
+        let r = r?;
+        self.infer_cache[infer_only as usize].insert(e.raw(), r);
+        Ok(r)
+    }
+
+    fn infer_uncached(&mut self, e: ExprId, node: ExprNode, infer_only: bool) -> R<ExprId> {
+        match node.view() {
+            ExprView::NatSmall(_) => Ok(self.e.nat),
+            ExprView::NatBig(n) => {
+                if nat_bytes(self.st.nat(n)) > NAT_MAX_SIZE {
+                    return reject(
+                        "the kernel refused a `Nat` numeral because its size exceeds the maximum",
+                    );
+                }
+                Ok(self.e.nat)
+            }
+            ExprView::Str(_) => Ok(self.e.string),
+            ExprView::MData(_, x) => self.infer_core(x, infer_only),
+            ExprView::Proj(..) => self.infer_proj(e, infer_only),
+            ExprView::FVar(_) => match self.local_decl(e) {
+                Some(d) => Ok(d.ty),
+                None => reject("unknown free variable"),
+            },
+            ExprView::MVar(_) => reject("kernel type checker does not support meta variables"),
+            ExprView::BVar(_) => unreachable!("loose bound variables are rejected above"),
+            ExprView::Sort(l) => {
+                if !infer_only {
+                    self.check_level(l)?;
+                }
+                let sl = self.st.mk_succ(l);
+                Ok(self.st.mk_sort(sl))
+            }
+            ExprView::Const(..) => self.infer_constant(e, infer_only),
+            ExprView::Lam(..) => self.infer_lambda(e, infer_only),
+            ExprView::Pi(..) => self.infer_pi(e, infer_only),
+            ExprView::App(..) => self.infer_app(e, infer_only),
+            ExprView::Let(..) => self.infer_let(e, infer_only),
+        }
+    }
+
+    fn infer_constant(&mut self, e: ExprId, infer_only: bool) -> R<ExprId> {
+        let ExprView::Const(c, us) = self.view(e) else {
+            unreachable!()
+        };
+        let info = self.get_const(c)?;
+        let ls: Vec<LevelId> = self.st.levels(us).to_vec();
+        let cv = info.cval();
+        if cv.level_params.len() != ls.len() {
+            return reject(format!(
+                "incorrect number of universe levels parameters for '{}', #{} expected, #{} provided",
+                self.st.name_to_string(c),
+                cv.level_params.len(),
+                ls.len()
+            ));
+        }
+        if !infer_only {
+            if info.is_unsafe() && self.safety != DefinitionSafety::Unsafe {
+                return reject(format!(
+                    "invalid declaration, it uses unsafe declaration '{}'",
+                    self.st.name_to_string(c)
+                ));
+            }
+            if let ConstantInfo::Defn(d) = &*info
+                && d.safety == DefinitionSafety::Partial
+                && self.safety == DefinitionSafety::Safe
+            {
+                return reject(format!(
+                    "invalid declaration, safe declaration must not contain partial declaration '{}'",
+                    self.st.name_to_string(c)
+                ));
+            }
+            for &l in &ls {
+                self.check_level(l)?;
+            }
+        }
+        let (ty, ps) = (cv.ty, cv.level_params.clone());
+        Ok(instantiate_lparams(&mut self.st, ty, &ps, &ls))
+    }
+
+    fn infer_lambda(&mut self, e: ExprId, infer_only: bool) -> R<ExprId> {
+        let mut fvars = Vec::new();
+        let mut cur = e;
+        while let ExprView::Lam(n, d, b, bi) = self.view(cur) {
+            let d = instantiate_rev(&mut self.st, d, &fvars);
+            if !infer_only {
+                let t = self.infer_core(d, infer_only)?;
+                self.ensure_sort(t)?;
+            }
+            let fv = self.mk_local_decl(n, d, bi);
+            fvars.push(fv);
+            cur = b;
+        }
+        let body = instantiate_rev(&mut self.st, cur, &fvars);
+        let r = self.infer_core(body, infer_only)?;
+        let r = cheap_beta_reduce(&mut self.st, r);
+        Ok(self.mk_pi(&fvars, r))
+    }
+
+    fn infer_pi(&mut self, e: ExprId, infer_only: bool) -> R<ExprId> {
+        let mut fvars = Vec::new();
+        let mut us = Vec::new();
+        let mut cur = e;
+        while let ExprView::Pi(n, d, b, bi) = self.view(cur) {
+            let d = instantiate_rev(&mut self.st, d, &fvars);
+            let t = self.infer_core(d, infer_only)?;
+            let t1 = self.ensure_sort(t)?;
+            us.push(self.sort_level(t1));
+            let fv = self.mk_local_decl(n, d, bi);
+            fvars.push(fv);
+            cur = b;
+        }
+        let body = instantiate_rev(&mut self.st, cur, &fvars);
+        let t = self.infer_core(body, infer_only)?;
+        let s = self.ensure_sort(t)?;
+        let mut r = self.sort_level(s);
+        for &u in us.iter().rev() {
+            r = self.st.mk_imax_simp(u, r);
+        }
+        Ok(self.st.mk_sort(r))
+    }
+
+    fn is_eager_reduce(&self, e: ExprId) -> bool {
+        let (f, args) = self.spine(e);
+        args.len() == 2 && self.is_const_named(f, self.names.eager_reduce)
+    }
+
+    fn infer_app(&mut self, e: ExprId, infer_only: bool) -> R<ExprId> {
+        if !infer_only {
+            let ExprView::App(f, a) = self.view(e) else {
+                unreachable!()
+            };
+            let ft = self.infer_core(f, false)?;
+            let f_type = self.ensure_pi(ft)?;
+            let a_type = self.infer_core(a, false)?;
+            let ExprView::Pi(_, d_type, body, _) = self.view(f_type) else {
+                unreachable!()
+            };
+            let ok = if self.is_eager_reduce(a) {
+                let saved = std::mem::replace(&mut self.eager_reduce, true);
+                let r = self.is_def_eq(a_type, d_type);
+                self.eager_reduce = saved;
+                r?
+            } else {
+                self.is_def_eq(a_type, d_type)?
+            };
+            if !ok {
+                return reject(format!(
+                    "application type mismatch: {}\nargument has type {}\nbut is expected to have type {}",
+                    self.pp(e),
+                    self.pp(a_type),
+                    self.pp(d_type)
+                ));
+            }
+            Ok(instantiate1(&mut self.st, body, a))
+        } else {
+            let (f, args) = self.spine(e);
+            let mut f_type = self.infer_core(f, true)?;
+            let mut j = 0;
+            for i in 0..args.len() {
+                if let ExprView::Pi(_, _, b, _) = self.view(f_type) {
+                    f_type = b;
+                } else {
+                    f_type = instantiate_rev(&mut self.st, f_type, &args[j..i]);
+                    f_type = self.ensure_pi(f_type)?;
+                    f_type = self.st.expr(f_type).binder_body();
+                    j = i;
+                }
+            }
+            Ok(instantiate_rev(&mut self.st, f_type, &args[j..]))
+        }
+    }
+
+    fn infer_let(&mut self, e: ExprId, infer_only: bool) -> R<ExprId> {
+        let mut fvars = Vec::new();
+        let mut cur = e;
+        while let ExprView::Let(n, t, v, b, _) = self.view(cur) {
+            let ty = instantiate_rev(&mut self.st, t, &fvars);
+            let val = instantiate_rev(&mut self.st, v, &fvars);
+            if !infer_only {
+                let tt = self.infer_core(ty, infer_only)?;
+                self.ensure_sort(tt)?;
+                let vt = self.infer_core(val, infer_only)?;
+                if !self.is_def_eq(vt, ty)? {
+                    return reject(format!(
+                        "type mismatch at let-declaration '{}'",
+                        self.st.name_to_string(n)
+                    ));
+                }
+            }
+            let fv = self.mk_let_decl(n, ty, val);
+            fvars.push(fv);
+            cur = b;
+        }
+        let body = instantiate_rev(&mut self.st, cur, &fvars);
+        let r = self.infer_core(body, infer_only)?;
+        let r = cheap_beta_reduce(&mut self.st, r);
+        Ok(self.mk_binding(&fvars, r, false, true))
+    }
+
+    fn infer_proj(&mut self, e: ExprId, infer_only: bool) -> R<ExprId> {
+        let ExprView::Proj(sname, idx, x) = self.view(e) else {
+            unreachable!()
+        };
+        let xt = self.infer_core(x, infer_only)?;
+        let ty = self.whnf(xt)?;
+        let (i_head, args) = self.spine(ty);
+        let ExprView::Const(i_name, i_levels) = self.view(i_head) else {
+            return reject("invalid projection");
+        };
+        if i_name != sname {
+            return reject("invalid projection");
+        }
+        let i_info = self.get_const(i_name)?;
+        let ConstantInfo::Induct(i_val) = &*i_info else {
+            return reject("invalid projection");
+        };
+        if i_val.ctors.len() != 1 || args.len() != (i_val.num_params + i_val.num_indices) as usize {
+            return reject("invalid projection");
+        }
+        let nparams = i_val.num_params as usize;
+        let c_info = self.get_const(i_val.ctors[0])?;
+        let ls: Vec<LevelId> = self.st.levels(i_levels).to_vec();
+        let (cty, cps) = (c_info.cval().ty, c_info.cval().level_params.clone());
+        let mut r = instantiate_lparams(&mut self.st, cty, &cps, &ls);
+        for &arg in args.iter().take(nparams) {
+            r = self.whnf(r)?;
+            let ExprView::Pi(_, _, b, _) = self.view(r) else {
+                return reject("invalid projection");
+            };
+            r = instantiate1(&mut self.st, b, arg);
+        }
+        let is_prop_type = self.is_prop(ty)?;
+        for i in 0..idx {
+            r = self.whnf(r)?;
+            let ExprView::Pi(_, d, b, _) = self.view(r) else {
+                return reject("invalid projection");
+            };
+            if self.st.expr(b).loose_bvar_range() > 0 {
+                if is_prop_type && !self.is_prop(d)? {
+                    return reject("invalid projection");
+                }
+                let p = self.st.mk_proj(i_name, i, x);
+                r = instantiate1(&mut self.st, b, p);
+            } else {
+                r = b;
+            }
+        }
+        r = self.whnf(r)?;
+        let ExprView::Pi(_, d, _, _) = self.view(r) else {
+            return reject("invalid projection");
+        };
+        if is_prop_type && !self.is_prop(d)? {
+            return reject("invalid projection");
+        }
+        Ok(d)
+    }
+
+    /// Whether `e` is a proposition (its type normalizes to `Prop`).
+    pub fn is_prop(&mut self, e: ExprId) -> R<bool> {
+        let t = self.infer(e)?;
+        let s = self.ensure_sort(t)?;
+        let l = self.sort_level(s);
+        Ok(self.st.normalizes_to_zero(l))
+    }
+
+    // -----------------------------------------------------------------------------
+    // Weak head normal form
+    // -----------------------------------------------------------------------------
+
+    /// Weak head normal form without delta reduction (`whnf_core`).
+    pub fn whnf_core(&mut self, e: ExprId, cheap_rec: bool, cheap_proj: bool) -> R<ExprId> {
+        match self.view(e) {
+            ExprView::BVar(_)
+            | ExprView::Sort(_)
+            | ExprView::MVar(_)
+            | ExprView::Pi(..)
+            | ExprView::Const(..)
+            | ExprView::Lam(..)
+            | ExprView::NatSmall(_)
+            | ExprView::NatBig(_)
+            | ExprView::Str(_) => return Ok(e),
+            ExprView::MData(_, x) => return self.whnf_core(x, cheap_rec, cheap_proj),
+            ExprView::FVar(_) => {
+                if !self.is_let_fvar(e) {
+                    return Ok(e);
+                }
+            }
+            ExprView::App(..) | ExprView::Let(..) | ExprView::Proj(..) => {}
+        }
+        if let Some(&r) = self.whnf_core_cache.get(&e.raw()) {
+            return Ok(r);
+        }
+        self.enter()?;
+        let r = self.whnf_core_uncached(e, cheap_rec, cheap_proj);
+        self.depth -= 1;
+        let (r, cache) = r?;
+        if cache && !cheap_rec && !cheap_proj {
+            self.whnf_core_cache.insert(e.raw(), r);
+        }
+        Ok(r)
+    }
+
+    /// Returns the result and whether it may be cached.
+    fn whnf_core_uncached(
+        &mut self,
+        e: ExprId,
+        cheap_rec: bool,
+        cheap_proj: bool,
+    ) -> R<(ExprId, bool)> {
+        match self.view(e) {
+            ExprView::FVar(_) => {
+                let v = self
+                    .local_decl(e)
+                    .and_then(|d| d.value)
+                    .expect("let variable");
+                Ok((self.whnf_core(v, cheap_rec, cheap_proj)?, false))
+            }
+            ExprView::Proj(..) => {
+                let r = if let Some(m) = self.reduce_proj(e, cheap_rec, cheap_proj)? {
+                    self.whnf_core(m, cheap_rec, cheap_proj)?
+                } else {
+                    e
+                };
+                Ok((r, true))
+            }
+            ExprView::App(..) => {
+                let (f0, args) = self.spine(e);
+                let f = self.whnf_core(f0, cheap_rec, cheap_proj)?;
+                if self.kind(f) == ExprKind::Lam {
+                    let mut m = 1;
+                    let mut body = self.st.expr(f).binder_body();
+                    while self.kind(body) == ExprKind::Lam && m < args.len() {
+                        body = self.st.expr(body).binder_body();
+                        m += 1;
+                    }
+                    let inst = instantiate_rev(&mut self.st, body, &args[..m]);
+                    let r = self.st.mk_apps(inst, &args[m..]);
+                    Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, true))
+                } else if f == f0 {
+                    if let Some(r) = self.reduce_recursor(e, cheap_rec, cheap_proj)? {
+                        Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, false))
+                    } else {
+                        Ok((e, false))
+                    }
+                } else {
+                    let r = self.st.mk_apps(f, &args);
+                    Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, true))
+                }
+            }
+            ExprView::Let(_, _, v, b, _) => {
+                let r = instantiate1(&mut self.st, b, v);
+                Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, true))
+            }
+            _ => unreachable!("handled by whnf_core"),
+        }
+    }
+
+    /// Weak head normal form (`whnf`).
+    pub fn whnf(&mut self, e: ExprId) -> R<ExprId> {
+        match self.view(e) {
+            ExprView::BVar(_)
+            | ExprView::Sort(_)
+            | ExprView::MVar(_)
+            | ExprView::Pi(..)
+            | ExprView::NatSmall(_)
+            | ExprView::NatBig(_)
+            | ExprView::Str(_) => return Ok(e),
+            ExprView::MData(_, x) => return self.whnf(x),
+            ExprView::FVar(_) => {
+                if !self.is_let_fvar(e) {
+                    return Ok(e);
+                }
+            }
+            _ => {}
+        }
+        if let Some(&r) = self.whnf_cache.get(&e.raw()) {
+            return Ok(r);
+        }
+        self.enter()?;
+        let r = self.whnf_loop(e);
+        self.depth -= 1;
+        let r = r?;
+        self.whnf_cache.insert(e.raw(), r);
+        Ok(r)
+    }
+
+    fn whnf_loop(&mut self, e: ExprId) -> R<ExprId> {
+        let mut t = e;
+        loop {
+            let t1 = self.whnf_core(t, false, false)?;
+            if let Some(v) = self.reduce_nat(t1)? {
+                return Ok(v);
+            } else if let Some(next) = self.unfold_definition(t1) {
+                t = next;
+            } else {
+                return Ok(t1);
+            }
+        }
+    }
+
+    fn reduce_recursor(
+        &mut self,
+        e: ExprId,
+        cheap_rec: bool,
+        cheap_proj: bool,
+    ) -> R<Option<ExprId>> {
+        if self.quot_initialized()
+            && let Some(r) = self.quot_reduce_rec(e)?
+        {
+            return Ok(Some(r));
+        }
+        self.inductive_reduce_rec(e, cheap_rec, cheap_proj)
+    }
+
+    /// The reduction used for major premises: `whnf_core` when cheap, else `whnf`.
+    fn whnf_major(&mut self, e: ExprId, cheap_rec: bool, cheap_proj: bool) -> R<ExprId> {
+        if cheap_rec {
+            self.whnf_core(e, cheap_rec, cheap_proj)
+        } else {
+            self.whnf(e)
+        }
+    }
+
+    fn quot_reduce_rec(&mut self, e: ExprId) -> R<Option<ExprId>> {
+        let (f, args) = self.spine(e);
+        let ExprView::Const(c, _) = self.view(f) else {
+            return Ok(None);
+        };
+        let (mk_pos, arg_pos) = if c == self.names.quot_lift {
+            (5, 3)
+        } else if c == self.names.quot_ind {
+            (4, 3)
+        } else {
+            return Ok(None);
+        };
+        if args.len() <= mk_pos {
+            return Ok(None);
+        }
+        let mk = self.whnf(args[mk_pos])?;
+        let (mk_fn, mk_args) = self.spine(mk);
+        if !self.is_const_named(mk_fn, self.names.quot_mk) || mk_args.len() != 3 {
+            return Ok(None);
+        }
+        let mut r = self.st.mk_app(args[arg_pos], mk_args[2]);
+        let elim_arity = mk_pos + 1;
+        if args.len() > elim_arity {
+            r = self.st.mk_apps(r, &args[elim_arity..]);
+        }
+        Ok(Some(r))
+    }
+
+    /// The inductive type of a recursor's major premise, read from its type.
+    fn major_induct(&self, r: &RecursorVal) -> Option<NameId> {
+        let n = r.num_params + r.num_motives + r.num_minors + r.num_indices;
+        let mut t = r.cval.ty;
+        for _ in 0..n {
+            match self.view(t) {
+                ExprView::Pi(_, _, b, _) => t = b,
+                _ => return None,
+            }
+        }
+        let ExprView::Pi(_, d, _, _) = self.view(t) else {
+            return None;
+        };
+        match self.view(self.st.app_head(d)) {
+            ExprView::Const(c, _) => Some(c),
+            _ => None,
+        }
+    }
+
+    /// `mk_nullary_cnstr`
+    fn mk_nullary_cnstr(&mut self, ty: ExprId, num_params: usize) -> Option<ExprId> {
+        let (d, mut args) = self.spine(ty);
+        let ExprView::Const(d_name, ls) = self.view(d) else {
+            return None;
+        };
+        let ctor = match self.find_const(d_name).as_deref() {
+            Some(ConstantInfo::Induct(v)) => *v.ctors.first()?,
+            _ => return None,
+        };
+        args.truncate(num_params);
+        let c = self.st.mk_const(ctor, ls);
+        Some(self.st.mk_apps(c, &args))
+    }
+
+    fn to_cnstr_when_k(
+        &mut self,
+        r: &RecursorVal,
+        e: ExprId,
+        cheap_rec: bool,
+        cheap_proj: bool,
+    ) -> R<ExprId> {
+        let t = self.infer(e)?;
+        let app_type = self.whnf_major(t, cheap_rec, cheap_proj)?;
+        let i = self.st.app_head(app_type);
+        match (self.view(i), self.major_induct(r)) {
+            (ExprView::Const(c, _), Some(m)) if c == m => {}
+            _ => return Ok(e),
+        }
+        let Some(new_cnstr_app) = self.mk_nullary_cnstr(app_type, r.num_params as usize) else {
+            return Ok(e);
+        };
+        let new_type = self.infer(new_cnstr_app)?;
+        if !self.is_def_eq(app_type, new_type)? {
+            return Ok(e);
+        }
+        Ok(new_cnstr_app)
+    }
+
+    /// `expand_eta_struct`
+    fn expand_eta_struct(&mut self, e_type: ExprId, e: ExprId) -> ExprId {
+        let (i, mut args) = self.spine(e_type);
+        let ExprView::Const(i_name, ls) = self.view(i) else {
+            return e;
+        };
+        let ctor = match self.find_const(i_name).as_deref() {
+            Some(ConstantInfo::Induct(v)) => match v.ctors.first() {
+                Some(&c) => c,
+                None => return e,
+            },
+            _ => return e,
+        };
+        let (np, nf) = match self.find_const(ctor).as_deref() {
+            Some(ConstantInfo::Ctor(c)) => (c.num_params as usize, c.num_fields),
+            _ => return e,
+        };
+        args.truncate(np);
+        let c = self.st.mk_const(ctor, ls);
+        let mut result = self.st.mk_apps(c, &args);
+        for k in 0..nf {
+            let p = self.st.mk_proj(i_name, k, e);
+            result = self.st.mk_app(result, p);
+        }
+        result
+    }
+
+    fn to_cnstr_when_structure(
+        &mut self,
+        induct: NameId,
+        e: ExprId,
+        cheap_rec: bool,
+        cheap_proj: bool,
+    ) -> R<ExprId> {
+        if !self.is_non_rec_structure(induct) {
+            return Ok(e);
+        }
+        let h = self.st.app_head(e);
+        if let ExprView::Const(c, _) = self.view(h)
+            && self.is_constructor(c)
+        {
+            return Ok(e);
+        }
+        let t = self.infer(e)?;
+        let e_type = self.whnf_major(t, cheap_rec, cheap_proj)?;
+        if !self.is_const_named(self.st.app_head(e_type), induct) {
+            return Ok(e);
+        }
+        if self.is_prop(e_type)? {
+            return Ok(e);
+        }
+        Ok(self.expand_eta_struct(e_type, e))
+    }
+
+    /// `nat_lit_to_constructor`
+    pub fn nat_lit_to_constructor(&mut self, e: ExprId) -> ExprId {
+        let v = self.nat_value(e).expect("a natural number literal");
+        if v.is_zero() {
+            return self.e.nat_zero;
+        }
+        let p = self.st.mk_nat_lit(&(v - 1u32));
+        self.st.mk_app(self.e.nat_succ, p)
+    }
+
+    /// `string_lit_to_constructor`
+    pub fn string_lit_to_constructor(&mut self, e: ExprId) -> ExprId {
+        let ExprView::Str(s) = self.view(e) else {
+            unreachable!("a string literal")
+        };
+        let chars: Vec<u32> = self.st.str(s).chars().map(|c| c as u32).collect();
+        let mut r = self.e.list_nil_char;
+        for &c in chars.iter().rev() {
+            let lit = self.st.mk_nat_small(u64::from(c));
+            let ch = self.st.mk_app(self.e.char_of_nat, lit);
+            let cons = self.st.mk_app(self.e.list_cons_char, ch);
+            r = self.st.mk_app(cons, r);
+        }
+        self.st.mk_app(self.e.string_of_list, r)
+    }
+
+    fn inductive_reduce_rec(
+        &mut self,
+        e: ExprId,
+        cheap_rec: bool,
+        cheap_proj: bool,
+    ) -> R<Option<ExprId>> {
+        let (rec_fn, rec_args) = self.spine(e);
+        let ExprView::Const(rec_name, rec_ls) = self.view(rec_fn) else {
+            return Ok(None);
+        };
+        let Some(info) = self.find_const(rec_name) else {
+            return Ok(None);
+        };
+        let ConstantInfo::Rec(rec_val) = &*info else {
+            return Ok(None);
+        };
+        let major_idx =
+            (rec_val.num_params + rec_val.num_motives + rec_val.num_minors + rec_val.num_indices)
+                as usize;
+        if major_idx >= rec_args.len() {
+            return Ok(None);
+        }
+        let mut major = rec_args[major_idx];
+        if rec_val.k {
+            major = self.to_cnstr_when_k(rec_val, major, cheap_rec, cheap_proj)?;
+        }
+        major = self.whnf_major(major, cheap_rec, cheap_proj)?;
+        match self.kind(major) {
+            ExprKind::NatLit => major = self.nat_lit_to_constructor(major),
+            ExprKind::StrLit => {
+                let c = self.string_lit_to_constructor(major);
+                major = self.whnf_major(c, cheap_rec, cheap_proj)?;
+            }
+            _ => {
+                if let Some(induct) = self.major_induct(rec_val) {
+                    major = self.to_cnstr_when_structure(induct, major, cheap_rec, cheap_proj)?;
+                }
+            }
+        }
+        let (major_fn, major_args) = self.spine(major);
+        let ExprView::Const(ctor, _) = self.view(major_fn) else {
+            return Ok(None);
+        };
+        let Some(rule) = rec_val.rules.iter().find(|r| r.ctor == ctor) else {
+            return Ok(None);
+        };
+        let nfields = rule.nfields as usize;
+        if nfields > major_args.len() {
+            return Ok(None);
+        }
+        let ls: Vec<LevelId> = self.st.levels(rec_ls).to_vec();
+        if ls.len() != rec_val.cval.level_params.len() {
+            return Ok(None);
+        }
+        let ps = rec_val.cval.level_params.clone();
+        let mut rhs = instantiate_lparams(&mut self.st, rule.rhs, &ps, &ls);
+        let nprefix = (rec_val.num_params + rec_val.num_motives + rec_val.num_minors) as usize;
+        rhs = self.st.mk_apps(rhs, &rec_args[..nprefix]);
+        let nparams = major_args.len() - nfields;
+        rhs = self.st.mk_apps(rhs, &major_args[nparams..]);
+        if rec_args.len() > major_idx + 1 {
+            rhs = self.st.mk_apps(rhs, &rec_args[major_idx + 1..]);
+        }
+        Ok(Some(rhs))
+    }
+
+    fn reduce_proj(&mut self, e: ExprId, cheap_rec: bool, cheap_proj: bool) -> R<Option<ExprId>> {
+        let ExprView::Proj(sname, idx, x) = self.view(e) else {
+            unreachable!()
+        };
+        let c = if cheap_proj {
+            self.whnf_core(x, cheap_rec, cheap_proj)?
+        } else {
+            self.whnf(x)?
+        };
+        self.reduce_proj_core(c, sname, idx)
+    }
+
+    fn reduce_proj_core(&mut self, mut c: ExprId, sname: NameId, idx: u32) -> R<Option<ExprId>> {
+        if self.kind(c) == ExprKind::StrLit {
+            let k = self.string_lit_to_constructor(c);
+            c = self.whnf(k)?;
+        }
+        let (mk, args) = self.spine(c);
+        let ExprView::Const(mk_name, _) = self.view(mk) else {
+            return Ok(None);
+        };
+        let Some(info) = self.find_const(mk_name) else {
+            return Ok(None);
+        };
+        let ConstantInfo::Ctor(mk_val) = &*info else {
+            return Ok(None);
+        };
+        if mk_val.induct != sname {
+            return Ok(None);
+        }
+        let i = mk_val.num_params as usize + idx as usize;
+        Ok(args.get(i).copied())
+    }
+
+    /// `is_delta`: the definition or theorem at the head of `e`, if it can be unfolded.
+    fn is_delta(&self, e: ExprId) -> Option<CRef<'a>> {
+        let f = self.st.app_head(e);
+        let ExprView::Const(c, ls) = self.view(f) else {
+            return None;
+        };
+        let info = self.find_const(c)?;
+        match &*info {
+            ConstantInfo::Defn(_) | ConstantInfo::Thm(_)
+                if self.st.levels(ls).len() == info.cval().level_params.len() =>
+            {
+                Some(info)
+            }
+            _ => None,
+        }
+    }
+
+    fn unfold_definition_core(&mut self, e: ExprId) -> Option<ExprId> {
+        let ExprView::Const(_, us) = self.view(e) else {
+            return None;
+        };
+        let d = self.is_delta(e)?;
+        let value = d.value().expect("delta constants have values");
+        let ls: Vec<LevelId> = self.st.levels(us).to_vec();
+        if ls.is_empty() {
+            return Some(value);
+        }
+        if let Some(&r) = self.unfold_cache.get(&e.raw()) {
+            return Some(r);
+        }
+        let ps = d.cval().level_params.clone();
+        let r = instantiate_lparams(&mut self.st, value, &ps, &ls);
+        self.unfold_cache.insert(e.raw(), r);
+        Some(r)
+    }
+
+    /// Unfolds the constant at the head of `e`.
+    fn unfold_definition(&mut self, e: ExprId) -> Option<ExprId> {
+        if self.kind(e) == ExprKind::App {
+            let (f0, args) = self.spine(e);
+            let f = self.unfold_definition_core(f0)?;
+            Some(self.st.mk_apps(f, &args))
+        } else {
+            self.unfold_definition_core(e)
+        }
+    }
+
+    // -----------------------------------------------------------------------------
+    // Natural number literals
+    // -----------------------------------------------------------------------------
+
+    /// The value of a natural number literal.
+    pub fn nat_value(&self, e: ExprId) -> Option<BigUint> {
+        match self.view(e) {
+            ExprView::NatSmall(v) => Some(BigUint::from(v)),
+            ExprView::NatBig(n) => Some(self.st.nat(n).clone()),
+            _ => None,
+        }
+    }
+
+    fn is_nat_lit_ext(&self, e: ExprId) -> bool {
+        e == self.e.nat_zero || self.kind(e) == ExprKind::NatLit
+    }
+
+    fn nat_lit_ext_value(&self, e: ExprId) -> BigUint {
+        if e == self.e.nat_zero {
+            BigUint::zero()
+        } else {
+            self.nat_value(e).expect("literal")
+        }
+    }
+
+    fn mk_nat(&mut self, v: &BigUint) -> ExprId {
+        self.st.mk_nat_lit(v)
+    }
+
+    fn check_nat_size(&self, bytes: usize) -> R<()> {
+        if bytes > NAT_MAX_SIZE {
+            return reject(
+                "the kernel refused a `Nat` numeral because its size exceeds the maximum",
+            );
+        }
+        Ok(())
+    }
+
+    fn count_arg(&self, v: &BigUint, op: &str) -> R<u32> {
+        match v.to_u32() {
+            Some(k) => Ok(k),
+            None => reject(format!(
+                "the kernel refused to evaluate `{op}` because its second argument does not fit in a 32-bit unsigned integer"
+            )),
+        }
+    }
+
+    /// `reduce_nat`
+    fn reduce_nat(&mut self, e: ExprId) -> R<Option<ExprId>> {
+        let ExprView::App(f, arg) = self.view(e) else {
+            return Ok(None);
+        };
+        if f == self.e.nat_succ {
+            let a = self.whnf(arg)?;
+            if !self.is_nat_lit_ext(a) {
+                return Ok(None);
+            }
+            let v = self.nat_lit_ext_value(a) + 1u32;
+            self.check_nat_size(nat_bytes(&v))?;
+            return Ok(Some(self.mk_nat(&v)));
+        }
+        let ExprView::App(op, arg1) = self.view(f) else {
+            return Ok(None);
+        };
+        if self.kind(op) != ExprKind::Const {
+            return Ok(None);
+        }
+        let Some(which) = self.e.nat_ops.iter().position(|&x| x == op) else {
+            return Ok(None);
+        };
+        let a1 = self.whnf(arg1)?;
+        if !self.is_nat_lit_ext(a1) {
+            return Ok(None);
+        }
+        let a2 = self.whnf(arg)?;
+        if !self.is_nat_lit_ext(a2) {
+            return Ok(None);
+        }
+        let v1 = self.nat_lit_ext_value(a1);
+        let v2 = self.nat_lit_ext_value(a2);
+        let r = match which {
+            0 => {
+                let r = v1 + v2;
+                self.check_nat_size(nat_bytes(&r))?;
+                r
+            }
+            1 => {
+                let r = if v1 >= v2 { v1 - v2 } else { BigUint::zero() };
+                self.check_nat_size(nat_bytes(&r))?;
+                r
+            }
+            2 => {
+                let r = v1 * v2;
+                self.check_nat_size(nat_bytes(&r))?;
+                r
+            }
+            3 => {
+                let k = self.count_arg(&v2, "Nat.pow")?;
+                if v1 > BigUint::one() && k != 0 && nat_bytes(&v1) > NAT_MAX_SIZE / k as usize {
+                    return reject(
+                        "the kernel refused to evaluate `Nat.pow` because the result would exceed the maximum numeral size",
+                    );
+                }
+                v1.pow(k)
+            }
+            4 => num_integer::Integer::gcd(&v1, &v2),
+            5 => {
+                if v2.is_zero() {
+                    v1
+                } else {
+                    v1 % v2
+                }
+            }
+            6 => {
+                if v2.is_zero() {
+                    BigUint::zero()
+                } else {
+                    v1 / v2
+                }
+            }
+            7 => {
+                return Ok(Some(if v1 == v2 {
+                    self.e.bool_true
+                } else {
+                    self.e.bool_false
+                }));
+            }
+            8 => {
+                return Ok(Some(if v1 <= v2 {
+                    self.e.bool_true
+                } else {
+                    self.e.bool_false
+                }));
+            }
+            9 => v1 & v2,
+            10 => v1 | v2,
+            11 => v1 ^ v2,
+            12 => {
+                if !v1.is_zero() {
+                    let k = self.count_arg(&v2, "Nat.shiftLeft")?;
+                    self.check_nat_size(nat_bytes(&v1) + k as usize / 8 + 1)?;
+                    v1 << k as usize
+                } else {
+                    BigUint::zero()
+                }
+            }
+            13 => match v2.to_u64() {
+                Some(k) if k < v1.bits() => v1 >> k as usize,
+                _ => BigUint::zero(),
+            },
+            _ => unreachable!(),
+        };
+        Ok(Some(self.mk_nat(&r)))
+    }
+
+    // -----------------------------------------------------------------------------
+    // Definitional equality
+    // -----------------------------------------------------------------------------
+
+    fn levels_def_eq(&mut self, a: LevelsId, b: LevelsId) -> bool {
+        if a == b {
+            return true;
+        }
+        let la: Vec<LevelId> = self.st.levels(a).to_vec();
+        let lb: Vec<LevelId> = self.st.levels(b).to_vec();
+        la.len() == lb.len() && la.iter().zip(&lb).all(|(&x, &y)| self.st.level_equiv(x, y))
+    }
+
+    fn quick_is_def_eq(&mut self, t: ExprId, s: ExprId) -> R<Option<bool>> {
+        if t == s || self.success.contains(&pair_key(t, s)) {
+            return Ok(Some(true));
+        }
+        let (kt, ks) = (self.kind(t), self.kind(s));
+        let lit = |k| matches!(k, ExprKind::NatLit | ExprKind::StrLit);
+        if lit(kt) && lit(ks) {
+            return Ok(Some(false));
+        }
+        if kt == ks {
+            match kt {
+                ExprKind::Lam | ExprKind::Pi => return Ok(Some(self.is_def_eq_binding(t, s)?)),
+                ExprKind::Sort => {
+                    let (ExprView::Sort(a), ExprView::Sort(b)) = (self.view(t), self.view(s))
+                    else {
+                        unreachable!()
+                    };
+                    return Ok(Some(self.st.level_equiv(a, b)));
+                }
+                ExprKind::MData => {
+                    let (ExprView::MData(_, a), ExprView::MData(_, b)) =
+                        (self.view(t), self.view(s))
+                    else {
+                        unreachable!()
+                    };
+                    return Ok(Some(self.is_def_eq(a, b)?));
+                }
+                _ => {}
+            }
+        }
+        Ok(None)
+    }
+
+    fn is_def_eq_binding(&mut self, mut t: ExprId, mut s: ExprId) -> R<bool> {
+        let k = self.kind(t);
+        let mut subst: Vec<ExprId> = Vec::new();
+        loop {
+            let (nt, ns) = (*self.st.expr(t), *self.st.expr(s));
+            let (dt, ds) = (nt.binder_type(), ns.binder_type());
+            let (bt, bs) = (nt.binder_body(), ns.binder_body());
+            let mut var_s_type = None;
+            if dt != ds {
+                let vs = instantiate_rev(&mut self.st, ds, &subst);
+                let vt = instantiate_rev(&mut self.st, dt, &subst);
+                if !self.is_def_eq(vt, vs)? {
+                    return Ok(false);
+                }
+                var_s_type = Some(vs);
+            }
+            if self.st.expr(bt).loose_bvar_range() > 0 || self.st.expr(bs).loose_bvar_range() > 0 {
+                let vs = match var_s_type {
+                    Some(v) => v,
+                    None => instantiate_rev(&mut self.st, ds, &subst),
+                };
+                let fv = self.mk_local_decl(ns.binder_name(), vs, ns.binder_info());
+                subst.push(fv);
+            } else {
+                subst.push(self.e.dont_care);
+            }
+            t = bt;
+            s = bs;
+            if !(self.kind(t) == k && self.kind(s) == k) {
+                break;
+            }
+        }
+        let t2 = instantiate_rev(&mut self.st, t, &subst);
+        let s2 = instantiate_rev(&mut self.st, s, &subst);
+        self.is_def_eq(t2, s2)
+    }
+
+    fn is_def_eq_args(&mut self, mut t: ExprId, mut s: ExprId) -> R<bool> {
+        loop {
+            match (self.view(t), self.view(s)) {
+                (ExprView::App(ft, at), ExprView::App(fs, as_)) => {
+                    if !self.is_def_eq(at, as_)? {
+                        return Ok(false);
+                    }
+                    t = ft;
+                    s = fs;
+                }
+                (ExprView::App(..), _) | (_, ExprView::App(..)) => return Ok(false),
+                _ => return Ok(true),
+            }
+        }
+    }
+
+    fn try_eta_expansion_core(&mut self, t: ExprId, s: ExprId) -> R<bool> {
+        if self.kind(t) == ExprKind::Lam && self.kind(s) != ExprKind::Lam {
+            let st = self.infer(s)?;
+            let s_type = self.whnf(st)?;
+            let ExprView::Pi(n, d, _, bi) = self.view(s_type) else {
+                return Ok(false);
+            };
+            let v0 = self.st.mk_bvar(0);
+            let app = self.st.mk_app(s, v0);
+            let new_s = self.st.mk_lam(n, d, app, bi);
+            return self.is_def_eq(t, new_s);
+        }
+        Ok(false)
+    }
+
+    fn try_eta_struct_core(&mut self, t: ExprId, s: ExprId) -> R<bool> {
+        let (f, s_args) = self.spine(s);
+        let ExprView::Const(c, _) = self.view(f) else {
+            return Ok(false);
+        };
+        let Some(info) = self.find_const(c) else {
+            return Ok(false);
+        };
+        let ConstantInfo::Ctor(fv) = &*info else {
+            return Ok(false);
+        };
+        if s_args.len() != (fv.num_params + fv.num_fields) as usize {
+            return Ok(false);
+        }
+        if !self.is_non_rec_structure(fv.induct) {
+            return Ok(false);
+        }
+        let tt = self.infer(t)?;
+        let ts = self.infer(s)?;
+        if !self.is_def_eq(tt, ts)? {
+            return Ok(false);
+        }
+        let np = fv.num_params as usize;
+        let induct = fv.induct;
+        for (i, &arg) in s_args.iter().enumerate().skip(np) {
+            let proj = self.st.mk_proj(induct, (i - np) as u32, t);
+            if !self.is_def_eq(proj, arg)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    fn is_def_eq_app(&mut self, t: ExprId, s: ExprId) -> R<bool> {
+        if self.kind(t) != ExprKind::App || self.kind(s) != ExprKind::App {
+            return Ok(false);
+        }
+        let (tf, ta) = self.spine(t);
+        let (sf, sa) = self.spine(s);
+        if self.is_def_eq(tf, sf)? && ta.len() == sa.len() {
+            for (&x, &y) in ta.iter().zip(&sa) {
+                if !self.is_def_eq(x, y)? {
+                    return Ok(false);
+                }
+            }
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
+    fn is_def_eq_proof_irrel(&mut self, t: ExprId, s: ExprId) -> R<Option<bool>> {
+        let t_type = self.infer(t)?;
+        if !self.is_prop(t_type)? {
+            return Ok(None);
+        }
+        let s_type = self.infer(s)?;
+        Ok(Some(self.is_def_eq(t_type, s_type)?))
+    }
+
+    fn try_unfold_proj_app(&mut self, e: ExprId) -> R<Option<ExprId>> {
+        let f = self.st.app_head(e);
+        if self.kind(f) == ExprKind::Proj {
+            let n = self.whnf_core(e, false, false)?;
+            return Ok(if n != e { Some(n) } else { None });
+        }
+        Ok(None)
+    }
+
+    fn lazy_delta_reduction_step(&mut self, t_n: &mut ExprId, s_n: &mut ExprId) -> R<Status> {
+        let d_t = self.is_delta(*t_n);
+        let d_s = self.is_delta(*s_n);
+        match (d_t, d_s) {
+            (None, None) => return Ok(Status::Unknown),
+            (Some(_), None) => {
+                if let Some(s2) = self.try_unfold_proj_app(*s_n)? {
+                    *s_n = s2;
+                } else {
+                    let u = self.unfold_definition(*t_n).expect("delta");
+                    *t_n = self.whnf_core(u, false, true)?;
+                }
+            }
+            (None, Some(_)) => {
+                if let Some(t2) = self.try_unfold_proj_app(*t_n)? {
+                    *t_n = t2;
+                } else {
+                    let u = self.unfold_definition(*s_n).expect("delta");
+                    *s_n = self.whnf_core(u, false, true)?;
+                }
+            }
+            (Some(dt), Some(ds)) => {
+                let c = compare_hints(hints_of(&dt), hints_of(&ds));
+                if c < 0 {
+                    let u = self.unfold_definition(*t_n).expect("delta");
+                    *t_n = self.whnf_core(u, false, true)?;
+                } else if c > 0 {
+                    let u = self.unfold_definition(*s_n).expect("delta");
+                    *s_n = self.whnf_core(u, false, true)?;
+                } else {
+                    if self.kind(*t_n) == ExprKind::App
+                        && self.kind(*s_n) == ExprKind::App
+                        && dt.name() == ds.name()
+                        && matches!(hints_of(&dt), ReducibilityHints::Regular(_))
+                        && !self.failure.contains(&pair_key(*t_n, *s_n))
+                    {
+                        let ft = self.st.app_head(*t_n);
+                        let fs = self.st.app_head(*s_n);
+                        let (ExprView::Const(_, lt), ExprView::Const(_, ls)) =
+                            (self.view(ft), self.view(fs))
+                        else {
+                            unreachable!()
+                        };
+                        if self.levels_def_eq(lt, ls) && self.is_def_eq_args(*t_n, *s_n)? {
+                            return Ok(Status::Equal);
+                        }
+                        self.failure.insert(pair_key(*t_n, *s_n));
+                    }
+                    let ut = self.unfold_definition(*t_n).expect("delta");
+                    *t_n = self.whnf_core(ut, false, true)?;
+                    let us = self.unfold_definition(*s_n).expect("delta");
+                    *s_n = self.whnf_core(us, false, true)?;
+                }
+            }
+        }
+        Ok(match self.quick_is_def_eq(*t_n, *s_n)? {
+            Some(true) => Status::Equal,
+            Some(false) => Status::Diff,
+            None => Status::Continue,
+        })
+    }
+
+    fn is_nat_zero(&self, t: ExprId) -> bool {
+        t == self.e.nat_zero || matches!(self.view(t), ExprView::NatSmall(0))
+    }
+
+    fn is_nat_succ(&mut self, t: ExprId) -> Option<ExprId> {
+        match self.view(t) {
+            ExprView::NatSmall(v) if v > 0 => return Some(self.st.mk_nat_small(v - 1)),
+            ExprView::NatBig(n) => {
+                let v = self.st.nat(n).clone() - 1u32;
+                return Some(self.st.mk_nat_lit(&v));
+            }
+            ExprView::App(f, a) if f == self.e.nat_succ => return Some(a),
+            _ => {}
+        }
+        None
+    }
+
+    fn is_def_eq_offset(&mut self, t: ExprId, s: ExprId) -> R<Option<bool>> {
+        if self.is_nat_zero(t) && self.is_nat_zero(s) {
+            return Ok(Some(true));
+        }
+        let pt = self.is_nat_succ(t);
+        let ps = self.is_nat_succ(s);
+        if let (Some(a), Some(b)) = (pt, ps) {
+            return Ok(Some(self.is_def_eq_core(a, b)?));
+        }
+        Ok(None)
+    }
+
+    fn lazy_delta_reduction(&mut self, t_n: &mut ExprId, s_n: &mut ExprId) -> R<Option<bool>> {
+        loop {
+            if let Some(r) = self.is_def_eq_offset(*t_n, *s_n)? {
+                return Ok(Some(r));
+            }
+            if (!self.st.expr(*t_n).has_fvar() && !self.st.expr(*s_n).has_fvar())
+                || self.eager_reduce
+            {
+                if let Some(tv) = self.reduce_nat(*t_n)? {
+                    return Ok(Some(self.is_def_eq_core(tv, *s_n)?));
+                } else if let Some(sv) = self.reduce_nat(*s_n)? {
+                    return Ok(Some(self.is_def_eq_core(*t_n, sv)?));
+                }
+            }
+            match self.lazy_delta_reduction_step(t_n, s_n)? {
+                Status::Continue => {}
+                Status::Unknown => return Ok(None),
+                Status::Equal => return Ok(Some(true)),
+                Status::Diff => return Ok(Some(false)),
+            }
+        }
+    }
+
+    fn lazy_delta_proj_reduction(
+        &mut self,
+        mut t_n: ExprId,
+        mut s_n: ExprId,
+        sname: NameId,
+        idx: u32,
+    ) -> R<bool> {
+        loop {
+            match self.lazy_delta_reduction_step(&mut t_n, &mut s_n)? {
+                Status::Continue => {}
+                Status::Equal => return Ok(true),
+                Status::Unknown | Status::Diff => {
+                    if let Some(t) = self.reduce_proj_core(t_n, sname, idx)?
+                        && let Some(s) = self.reduce_proj_core(s_n, sname, idx)?
+                    {
+                        return self.is_def_eq_core(t, s);
+                    }
+                    return self.is_def_eq_core(t_n, s_n);
+                }
+            }
+        }
+    }
+
+    fn try_string_lit_expansion_core(&mut self, t: ExprId, s: ExprId) -> R<Option<bool>> {
+        if self.kind(t) == ExprKind::StrLit
+            && let ExprView::App(f, _) = self.view(s)
+            && f == self.e.string_of_list
+        {
+            let c = self.string_lit_to_constructor(t);
+            let w = self.whnf(c)?;
+            return Ok(Some(self.is_def_eq_core(w, s)?));
+        }
+        Ok(None)
+    }
+
+    fn is_def_eq_unit_like(&mut self, t: ExprId, s: ExprId) -> R<bool> {
+        let tt = self.infer(t)?;
+        let t_type = self.whnf(tt)?;
+        let i = self.st.app_head(t_type);
+        let ExprView::Const(i_name, _) = self.view(i) else {
+            return Ok(false);
+        };
+        if !self.is_non_rec_structure(i_name) {
+            return Ok(false);
+        }
+        let ctor = match self.find_const(i_name).as_deref() {
+            Some(ConstantInfo::Induct(v)) => v.ctors[0],
+            _ => return Ok(false),
+        };
+        let nfields = match self.get_const(ctor)?.deref() {
+            ConstantInfo::Ctor(c) => c.num_fields,
+            _ => return reject("constructor expected"),
+        };
+        if nfields != 0 {
+            return Ok(false);
+        }
+        let ts = self.infer(s)?;
+        self.is_def_eq_core(t_type, ts)
+    }
+
+    /// Definitional equality (`is_def_eq`).
+    pub fn is_def_eq(&mut self, t: ExprId, s: ExprId) -> R<bool> {
+        self.enter()?;
+        let r = self.is_def_eq_core(t, s);
+        self.depth -= 1;
+        let r = r?;
+        if r {
+            self.success.insert(pair_key(t, s));
+        }
+        Ok(r)
+    }
+
+    fn is_def_eq_core(&mut self, t: ExprId, s: ExprId) -> R<bool> {
+        if let Some(r) = self.quick_is_def_eq(t, s)? {
+            return Ok(r);
+        }
+        if (!self.st.expr(t).has_fvar() || self.eager_reduce)
+            && self.is_const_named(s, self.names.bool_true)
+        {
+            let w = self.whnf(t)?;
+            if self.is_const_named(w, self.names.bool_true) {
+                return Ok(true);
+            }
+        }
+        let mut t_n = self.whnf_core(t, false, true)?;
+        let mut s_n = self.whnf_core(s, false, true)?;
+        if (t_n != t || s_n != s)
+            && let Some(r) = self.quick_is_def_eq(t_n, s_n)?
+        {
+            return Ok(r);
+        }
+        if let Some(r) = self.is_def_eq_proof_irrel(t_n, s_n)? {
+            return Ok(r);
+        }
+        if let Some(r) = self.lazy_delta_reduction(&mut t_n, &mut s_n)? {
+            return Ok(r);
+        }
+        if let (ExprView::Const(c1, l1), ExprView::Const(c2, l2)) = (self.view(t_n), self.view(s_n))
+            && c1 == c2
+            && self.levels_def_eq(l1, l2)
+        {
+            return Ok(true);
+        }
+        if let (ExprView::FVar(a), ExprView::FVar(b)) = (self.view(t_n), self.view(s_n))
+            && a == b
+        {
+            return Ok(true);
+        }
+        if let (ExprView::Proj(s1, i1, x1), ExprView::Proj(s2, i2, x2)) =
+            (self.view(t_n), self.view(s_n))
+            && s1 == s2
+            && i1 == i2
+            && self.lazy_delta_proj_reduction(x1, x2, s1, i1)?
+        {
+            return Ok(true);
+        }
+        let t_nn = self.whnf_core(t_n, false, false)?;
+        let s_nn = self.whnf_core(s_n, false, false)?;
+        if t_nn != t_n || s_nn != s_n {
+            return self.is_def_eq_core(t_nn, s_nn);
+        }
+        if self.is_def_eq_app(t_n, s_n)? {
+            return Ok(true);
+        }
+        if self.try_eta_expansion_core(t_n, s_n)? || self.try_eta_expansion_core(s_n, t_n)? {
+            return Ok(true);
+        }
+        if self.try_eta_struct_core(t_n, s_n)? || self.try_eta_struct_core(s_n, t_n)? {
+            return Ok(true);
+        }
+        if let Some(r) = self.try_string_lit_expansion_core(t_n, s_n)? {
+            return Ok(r);
+        }
+        if let Some(r) = self.try_string_lit_expansion_core(s_n, t_n)? {
+            return Ok(r);
+        }
+        if self.is_def_eq_unit_like(t_n, s_n)? {
+            return Ok(true);
+        }
+        Ok(false)
+    }
+}

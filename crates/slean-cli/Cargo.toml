@@ -12,3 +12,5 @@ path = "src/main.rs"
 
 [dependencies]
 slean-frontend = { path = "../slean-frontend" }
+slean-export = { path = "../slean-export" }
+slean-kernel = { path = "../slean-kernel" }

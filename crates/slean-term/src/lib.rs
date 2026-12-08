@@ -39,6 +39,7 @@
 #![warn(missing_docs)]
 
 mod chunked;
+pub mod decl;
 pub mod hash;
 mod ids;
 mod local;

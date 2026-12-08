@@ -387,7 +387,9 @@ version = "0.0.0"
 name = "slean-cli"
 version = "0.0.0"
 dependencies = [
+ "slean-export",
  "slean-frontend",
+ "slean-kernel",
 ]
 
 [[package]]
@@ -416,6 +418,10 @@ dependencies = [
 name = "slean-kernel"
 version = "0.0.0"
 dependencies = [
+ "num-bigint",
+ "num-integer",
+ "num-traits",
+ "rustc-hash",
  "slean-term",
 ]
 
