@@ -14,7 +14,6 @@ use lean_calls::lean::meta::{match_util, sorry};
 use lean_calls::lean::metavar_context as mctx_calls;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::Prod;
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_array::{PersistentArrayNode, PersistentArrayNodeView};
 use lean_types::lean::expr::{BinderInfo, Expr, FVarId, MVarId};
@@ -22,6 +21,7 @@ use lean_types::lean::local_context::{LocalContext, LocalContextApi, LocalDecl, 
 use lean_types::lean::message::MessageData;
 use lean_types::lean::metavar_context::{LocalInstance, MetavarContext, MetavarKind};
 use lean_types::prelude::*;
+use lean_types::{List, Prod};
 use slean_meta::basic_rt::{MetaM, MetaOps};
 use slean_meta::imports::MetaResult;
 
@@ -529,4 +529,197 @@ pub fn set_fvar_type(m: &mut MetaM<'_>, id: &MVarId, fvar: &FVarId, ty: Expr) {
     m.modify_mctx(|mctx| {
         mctx_calls::metavar_context_set_f_var_type(mctx, id.clone(), fvar.clone(), ty)
     });
+}
+
+fn telescope(
+    r: Prod<LArray<Expr>, Prod<LArray<lean_types::Boxed<BinderInfo>>, Expr>>,
+) -> (Vec<Expr>, Vec<BinderInfo>, Expr) {
+    (
+        r.fst().iter().cloned().collect(),
+        r.snd().fst().iter().map(|b| b.view()).collect(),
+        r.snd().snd().clone(),
+    )
+}
+
+/// `forallMetaTelescopeReducing e maxMVars?` (`kind := .natural`): the new metavariables, their
+/// binder infos, and the instantiated body.
+pub fn forall_meta_telescope_reducing(
+    m: &mut MetaM<'_>,
+    e: Expr,
+    max_mvars: Option<usize>,
+) -> MetaResult<(Vec<Expr>, Vec<BinderInfo>, Expr)> {
+    let max = match max_mvars {
+        Some(n) => lean_types::Option::some(Nat::small(n)),
+        None => lean_types::Option::none(),
+    };
+    Ok(telescope(meta_basic::forall_meta_telescope_reducing(
+        m,
+        e,
+        max,
+        MetavarKind::Natural as u8,
+    )?))
+}
+
+/// `forallMetaBoundedTelescope e maxMVars` (`kind := .natural`).
+pub fn forall_meta_bounded_telescope(
+    m: &mut MetaM<'_>,
+    e: Expr,
+    max_mvars: usize,
+) -> MetaResult<(Vec<Expr>, Vec<BinderInfo>, Expr)> {
+    Ok(telescope(meta_basic::forall_meta_bounded_telescope(
+        m,
+        e,
+        Nat::small(max_mvars),
+        MetavarKind::Natural as u8,
+    )?))
+}
+
+/// `isDefEqApply approx a b` (Apply's private unifier entry: `approxDefEq` when `approx`, then
+/// `isDefEqGuarded`).
+pub fn is_def_eq_apply(m: &mut MetaM<'_>, approx: bool, a: Expr, b: Expr) -> MetaResult<bool> {
+    lean_calls::lean::meta::tactic::apply::is_def_eq_apply(m, approx, a, b)
+}
+
+/// `throwApplyError mvarId eType conclusionType? targetType term? approx` (Apply's private lazy
+/// error message).
+pub fn throw_apply_error<T: Value>(
+    m: &mut MetaM<'_>,
+    id: &MVarId,
+    e_type: Expr,
+    conclusion: Option<Expr>,
+    target: Expr,
+    term: Option<MessageData>,
+    approx: bool,
+) -> MetaResult<T> {
+    let conclusion = match conclusion {
+        Some(c) => lean_types::Option::some(c),
+        None => lean_types::Option::none(),
+    };
+    let term = match term {
+        Some(t) => lean_types::Option::some(t),
+        None => lean_types::Option::none(),
+    };
+    lean_calls::lean::meta::tactic::apply::throw_apply_error(
+        m,
+        id.clone(),
+        e_type,
+        conclusion,
+        target,
+        term,
+        approx,
+    )
+}
+
+/// `getMVarsNoDelayed e`.
+pub fn get_mvars_no_delayed(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Vec<MVarId>> {
+    Ok(
+        lean_calls::lean::meta::collect_m_vars::get_m_vars_no_delayed(m, e)?
+            .iter()
+            .cloned()
+            .collect(),
+    )
+}
+
+/// `mkConstWithFreshMVarLevels c`.
+pub fn mk_const_with_fresh_mvar_levels(m: &mut MetaM<'_>, c: Name) -> MetaResult<Expr> {
+    meta_basic::mk_const_with_fresh_m_var_levels(m, c)
+}
+
+/// `.ofConstName c` (`fullNames := false`).
+pub fn message_data_of_const_name(c: &Name) -> MessageData {
+    message_calls::of_const_name(c.clone(), false)
+}
+
+/// `e.beta args`.
+pub fn beta(e: Expr, args: &[Expr]) -> Expr {
+    expr_calls::beta(e, larray(args))
+}
+
+/// `n.appendIndexAfter idx`.
+pub fn name_append_index_after(n: &Name, idx: usize) -> Name {
+    init_meta_defs::append_index_after(n.clone(), Nat::small(idx))
+}
+
+/// `toString n` (`Name.toString n (escape := true)`).
+pub fn name_to_string(n: &Name) -> String {
+    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+        .as_str()
+        .to_owned()
+}
+
+/// `failure` in `MetaM` (`throwError "failed"`).
+pub fn failure<T>(m: &mut MetaM<'_>) -> MetaResult<T> {
+    crate::meta::tactic::util::throw_error(m, string_to_message_data("failed"))
+}
+
+/// The arguments of `e` when it is `c` applied to exactly `n` arguments (`Expr.appN? c`).
+fn app_of(e: &Expr, c: &str, n: usize) -> Option<Vec<Expr>> {
+    let (f, args) = crate::expr_util::app_fn_args(e);
+    match f.view() {
+        lean_types::lean::expr::ExprView::Const { decl_name, .. }
+            if args.len() == n && name_beq(decl_name, &crate::names::simple(c)) =>
+        {
+            Some(args)
+        }
+        _ => None,
+    }
+}
+
+/// `e.eq?`: the type and sides of `@Eq α a b`.
+pub fn expr_eq_q(e: &Expr) -> Option<(Expr, Expr, Expr)> {
+    let a = app_of(e, "Eq", 3)?;
+    Some((a[0].clone(), a[1].clone(), a[2].clone()))
+}
+
+/// `e.heq?`: `@HEq α a β b`.
+pub fn expr_heq_q(e: &Expr) -> Option<(Expr, Expr, Expr, Expr)> {
+    let a = app_of(e, "HEq", 4)?;
+    Some((a[0].clone(), a[1].clone(), a[2].clone(), a[3].clone()))
+}
+
+/// `(← getEnv).find? c`.
+fn env_find(m: &mut MetaM<'_>, c: &Name) -> Option<lean_types::lean::declaration::ConstantInfo> {
+    let env = m.env();
+    lean_calls::lean::environment::environment_find_q_(env, c.clone(), false)
+        .get()
+        .cloned()
+}
+
+/// The constructors of the inductive type `c` (`matchConstInduct`'s `ival.ctors`), if it is one.
+pub fn inductive_ctors(m: &mut MetaM<'_>, c: &Name) -> Option<Vec<Name>> {
+    use lean_types::lean::declaration::{ConstantInfoView, InductiveValApi};
+    match env_find(m, c)?.view() {
+        ConstantInfoView::InductInfo { val } => Some(val.ctors().iter().cloned().collect()),
+        _ => None,
+    }
+}
+
+/// `matchConstStructure f`: the constructor, the universe levels, the number of parameters and
+/// the number of fields, when `f` is an inductive type with exactly one constructor.
+pub fn match_const_structure(
+    m: &mut MetaM<'_>,
+    f: &Expr,
+) -> Option<(Name, List<lean_types::lean::level::Level>, usize, usize)> {
+    use lean_types::lean::declaration::{ConstantInfoView, ConstructorValApi};
+    let lean_types::lean::expr::ExprView::Const { decl_name, us } = f.view() else {
+        return None;
+    };
+    let ctors = inductive_ctors(m, decl_name)?;
+    let [ctor] = ctors.as_slice() else {
+        return None;
+    };
+    match env_find(m, ctor)?.view() {
+        ConstantInfoView::CtorInfo { val } => Some((
+            ctor.clone(),
+            us.clone(),
+            val.num_params().to_small()?,
+            val.num_fields().to_small()?,
+        )),
+        _ => None,
+    }
+}
+
+/// `checkApp f a`.
+pub fn check_app(m: &mut MetaM<'_>, f: Expr, a: Expr) -> MetaResult<()> {
+    check::check_app(m, f, a).map(|_| ())
 }

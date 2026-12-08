@@ -3,6 +3,7 @@ pub mod abstract_m_vars;
 pub mod app_builder;
 pub mod basic;
 pub mod check;
+pub mod collect_m_vars;
 pub mod discr_tree;
 pub mod expr_def_eq;
 pub mod infer_type;

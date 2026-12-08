@@ -36,3 +36,6 @@ pub fn init_ports() {
         meta::tactic::lets::init();
     });
 }
+
+#[path = "gen/exports.rs"]
+pub mod exports;

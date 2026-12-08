@@ -1,0 +1,10 @@
+# Ported Lean declarations and their Rust functions (paths from this crate's root).
+# `cargo xtask abi-gen --exports --lean-build <dir>` generates src/gen/exports.rs from this list.
+Lean.Meta.liftLets = meta::tactic::lets::lift_lets
+Lean.MVarId.extractLets = meta::tactic::lets::mvar_extract_lets
+Lean.MVarId.extractLetsLocalDecl = meta::tactic::lets::mvar_extract_lets_local_decl
+Lean.MVarId.liftLets = meta::tactic::lets::mvar_lift_lets
+Lean.MVarId.liftLetsLocalDecl = meta::tactic::lets::mvar_lift_lets_local_decl
+Lean.MVarId.letToHave = meta::tactic::lets::mvar_let_to_have
+Lean.MVarId.letToHaveLocalDecl = meta::tactic::lets::mvar_let_to_have_local_decl
+_private.Lean.Meta.Tactic.Lets.0.Lean.Meta.extractLetsImp = meta::tactic::lets::extract_lets_imp

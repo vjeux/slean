@@ -20,16 +20,19 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 
-use lean_obj::LeanStatic;
-use lean_types::List;
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, LeanStatic, Obj, Value};
 use lean_types::containers::ListView;
 use lean_types::expr_data::ExprDataApi;
-use lean_types::init::meta_types::{ExtractLetsConfig, ExtractLetsConfigApi};
+use lean_types::init::meta_types::{
+    ExtractLetsConfig, ExtractLetsConfigApi, LiftLetsConfig, LiftLetsConfigApi,
+};
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, FVarId, MVarId};
 use lean_types::lean::local_context::{LocalDecl, LocalDeclKind, LocalDeclView};
 use lean_types::lean::message::MessageData;
 use lean_types::prelude::*;
+use lean_types::{List, Prod};
 use slean_meta::basic_rt::{MetaM, MetaOps};
 use slean_meta::imports::MetaResult;
 
@@ -775,7 +778,7 @@ fn run_extract(
 /// `extractLetsImp es givenNames k config`: `k` runs in the local context extended with the
 /// extracted `let`s, on their free variables, the post-extraction expressions and the remaining
 /// given names.
-pub fn extract_lets_imp<T>(
+pub fn extract_lets_imp_with<T>(
     m: &mut MetaM<'_>,
     es: &[Expr],
     given_names: List<Name>,
@@ -789,8 +792,43 @@ pub fn extract_lets_imp<T>(
     m.with_existing_local_decls(&decls, |m| k(m, fvar_ids, es, given))
 }
 
+/// `extractLetsImp es givenNames k config` for compiled callers: `k` is the Lean continuation
+/// (`Array FVarId → Array Expr → List Name → MetaM α`).
+pub fn extract_lets_imp(
+    m: &mut MetaM<'_>,
+    es: LArray<Expr>,
+    given_names: List<Name>,
+    k: Obj,
+    config: &ExtractLetsConfig,
+) -> MetaResult<Obj> {
+    crate::init_ports();
+    let es: Vec<Expr> = es.iter().cloned().collect();
+    extract_lets_imp_with(
+        m,
+        &es,
+        given_names,
+        Config::of(config),
+        |m, ids, es, names| {
+            let args = vec![
+                LArray::from_vec(ids).into_obj(),
+                LArray::from_vec(es).into_obj(),
+                names.into_obj(),
+            ];
+            Closure::from_obj(k)
+                .call(m, args)
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        },
+    )
+}
+
 /// `liftLets e config`: lifts the `let` and `have` expressions of `e` as far out as possible.
-pub fn lift_lets(m: &mut MetaM<'_>, e: Expr, config: Config) -> MetaResult<Expr> {
+pub fn lift_lets(m: &mut MetaM<'_>, e: Expr, config: LiftLetsConfig) -> MetaResult<Expr> {
+    crate::init_ports();
+    lift_lets_cfg(m, e, Config::of(config.to_extract_lets_config()))
+}
+
+/// `liftLets` on the module's own configuration.
+fn lift_lets_cfg(m: &mut MetaM<'_>, e: Expr, config: Config) -> MetaResult<Expr> {
     let config = Config {
         only_given_names: true,
         ..config
@@ -841,12 +879,14 @@ pub fn mvar_extract_lets(
     m: &mut MetaM<'_>,
     mvar_id: MVarId,
     given_names: List<Name>,
-    config: Config,
-) -> MetaResult<((Vec<FVarId>, List<Name>), MVarId)> {
-    m.with_mvar_context(&mvar_id, |m| {
+    config: ExtractLetsConfig,
+) -> MetaResult<Prod<Prod<LArray<FVarId>, List<Name>>, MVarId>> {
+    crate::init_ports();
+    let config = Config::of(&config);
+    let ((ids, names), g) = m.with_mvar_context(&mvar_id, |m| {
         check_not_assigned(m, &mvar_id, Tactic::ExtractLets.name())?;
         let ty = mvar_type(m, &mvar_id)?;
-        extract_lets_imp(
+        extract_lets_imp_with(
             m,
             &[ty.clone()],
             given_names,
@@ -860,7 +900,17 @@ pub fn mvar_extract_lets(
                 Ok(((ids, names), mvar_id_of(&g)))
             },
         )
-    })
+    })?;
+    Ok(extract_result(ids, names, g))
+}
+
+/// The `((fvarIds, givenNames), mvarId)` result of `extractLets` and `extractLetsLocalDecl`.
+fn extract_result(
+    ids: Vec<FVarId>,
+    names: List<Name>,
+    g: MVarId,
+) -> Prod<Prod<LArray<FVarId>, List<Name>>, MVarId> {
+    Prod::new(Prod::new(LArray::from_vec(ids), names), g)
 }
 
 /// What the continuation of `withReverted` returns: a result, the free variables to
@@ -874,8 +924,10 @@ pub fn mvar_extract_lets_local_decl(
     mvar_id: MVarId,
     fvar_id: FVarId,
     given_names: List<Name>,
-    config: Config,
-) -> MetaResult<((Vec<FVarId>, List<Name>), MVarId)> {
+    config: ExtractLetsConfig,
+) -> MetaResult<Prod<Prod<LArray<FVarId>, List<Name>>, MVarId>> {
+    crate::init_ports();
+    let config = Config::of(&config);
     check_not_assigned(m, &mvar_id, Tactic::ExtractLets.name())?;
     let (r, g) = with_reverted(
         m,
@@ -902,7 +954,7 @@ pub fn mvar_extract_lets_local_decl(
                             body.clone(),
                             binder_info,
                         );
-                        extract_lets_imp(
+                        extract_lets_imp_with(
                             m,
                             &[t.clone()],
                             given_names.clone(),
@@ -933,7 +985,7 @@ pub fn mvar_extract_lets_local_decl(
                             value.clone(),
                             body.clone(),
                         );
-                        extract_lets_imp(
+                        extract_lets_imp_with(
                             m,
                             &[t.clone(), v.clone()],
                             given_names.clone(),
@@ -959,16 +1011,22 @@ pub fn mvar_extract_lets_local_decl(
         },
         false,
     )?;
-    Ok((r, g))
+    Ok(extract_result(r.0, r.1, g))
 }
 
 /// `mvarId.liftLets config`: lifts the `let`s and `have`s of the target as far out as possible
 /// (top-level ones are not added to the local context); fails if nothing is lifted.
-pub fn mvar_lift_lets(m: &mut MetaM<'_>, mvar_id: MVarId, config: Config) -> MetaResult<MVarId> {
+pub fn mvar_lift_lets(
+    m: &mut MetaM<'_>,
+    mvar_id: MVarId,
+    config: LiftLetsConfig,
+) -> MetaResult<MVarId> {
+    crate::init_ports();
+    let config = Config::of(config.to_extract_lets_config());
     m.with_mvar_context(&mvar_id, |m| {
         check_not_assigned(m, &mvar_id, Tactic::LiftLets.name())?;
         let ty = mvar_type(m, &mvar_id)?;
-        let ty2 = lift_lets(m, ty.clone(), config)?;
+        let ty2 = lift_lets_cfg(m, ty.clone(), config)?;
         if expr_eqv(&ty, &ty2) {
             return throw_made_no_progress(m, Tactic::LiftLets, &mvar_id);
         }
@@ -982,8 +1040,10 @@ pub fn mvar_lift_lets_local_decl(
     m: &mut MetaM<'_>,
     mvar_id: MVarId,
     fvar_id: FVarId,
-    config: Config,
+    config: LiftLetsConfig,
 ) -> MetaResult<MVarId> {
+    crate::init_ports();
+    let config = Config::of(config.to_extract_lets_config());
     check_not_assigned(m, &mvar_id, Tactic::LiftLets.name())?;
     let ((), g) = with_reverted(
         m,
@@ -1003,7 +1063,7 @@ pub fn mvar_lift_lets_local_decl(
                         body,
                         binder_info,
                     } => {
-                        let t2 = lift_lets(m, binder_type.clone(), config)?;
+                        let t2 = lift_lets_cfg(m, binder_type.clone(), config)?;
                         if expr_eqv(binder_type, &t2) {
                             return throw_made_no_progress(m, Tactic::LiftLets, &mvar_id);
                         }
@@ -1018,8 +1078,8 @@ pub fn mvar_lift_lets_local_decl(
                         body,
                         nondep,
                     } => {
-                        let t2 = lift_lets(m, r#type.clone(), config)?;
-                        let v2 = lift_lets(m, value.clone(), config)?;
+                        let t2 = lift_lets_cfg(m, r#type.clone(), config)?;
+                        let v2 = lift_lets_cfg(m, value.clone(), config)?;
                         if expr_eqv(r#type, &t2) && expr_eqv(value, &v2) {
                             return throw_made_no_progress(m, Tactic::LiftLets, &mvar_id);
                         }
@@ -1043,6 +1103,7 @@ pub fn mvar_let_to_have(
     mvar_id: MVarId,
     fail_if_unchanged: bool,
 ) -> MetaResult<MVarId> {
+    crate::init_ports();
     m.with_mvar_context(&mvar_id, |m| {
         check_not_assigned(m, &mvar_id, Tactic::LetToHave.name())?;
         let ty = mvar_type(m, &mvar_id)?;
@@ -1062,6 +1123,7 @@ pub fn mvar_let_to_have_local_decl(
     fvar_id: FVarId,
     fail_if_unchanged: bool,
 ) -> MetaResult<MVarId> {
+    crate::init_ports();
     m.with_mvar_context(&mvar_id, |m| {
         check_not_assigned(m, &mvar_id, Tactic::LetToHave.name())?;
         let ty = decl_type(&m.get_fvar_decl(&fvar_id)?).clone();

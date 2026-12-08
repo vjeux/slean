@@ -274,10 +274,8 @@ pub fn tactic_probes() -> Vec<*const ()> {
 // the port in for Lean's own callers.
 
 use crate::meta::tactic::lets;
-use lean_types::List;
-use lean_types::init::meta_types::{ExtractLetsConfig, LiftLetsConfig, LiftLetsConfigApi};
-use lean_types::init::prelude::Name;
-use lean_types::lean::expr::{Expr, FVarId, MVarId};
+
+use lean_types::lean::expr::Expr;
 use lean_types::monad::MetaM;
 
 /// A `MetaM` entry point called by compiled Lean: own arguments (objects owned), then the
@@ -301,37 +299,25 @@ fn flag(p: O) -> bool {
     own::<lean_obj::Nat>(p).to_small() == Some(1)
 }
 
-fn extract_result(((ids, names), g): ((Vec<FVarId>, List<Name>), MVarId)) -> Obj {
-    let pair = lean_types::Prod::<lean_obj::LArray<FVarId>, List<Name>>::new(
-        lean_obj::LArray::from_vec(ids),
-        names,
-    );
-    lean_types::Prod::new(pair, g).into_obj()
-}
-
 meta_probe!(l_SleanTactic_extractLets(g: O, names: O, cfg: O) |m| {
-    let cfg = lets::Config::of(&own::<ExtractLetsConfig>(cfg));
-    lets::mvar_extract_lets(m, own(g), own(names), cfg).map(extract_result)
+    lets::mvar_extract_lets(m, own(g), own(names), own(cfg)).map(Value::into_obj)
 });
 
 meta_probe!(l_SleanTactic_extractLetsLocalDecl(g: O, fvar: O, names: O, cfg: O) |m| {
-    let cfg = lets::Config::of(&own::<ExtractLetsConfig>(cfg));
-    lets::mvar_extract_lets_local_decl(m, own(g), own(fvar), own(names), cfg).map(extract_result)
+    lets::mvar_extract_lets_local_decl(m, own(g), own(fvar), own(names), own(cfg))
+        .map(Value::into_obj)
 });
 
 meta_probe!(l_SleanTactic_liftLets(g: O, cfg: O) |m| {
-    let cfg = lets::Config::of(own::<LiftLetsConfig>(cfg).to_extract_lets_config());
-    lets::mvar_lift_lets(m, own(g), cfg).map(Value::into_obj)
+    lets::mvar_lift_lets(m, own(g), own(cfg)).map(Value::into_obj)
 });
 
 meta_probe!(l_SleanTactic_liftLetsLocalDecl(g: O, fvar: O, cfg: O) |m| {
-    let cfg = lets::Config::of(own::<LiftLetsConfig>(cfg).to_extract_lets_config());
-    lets::mvar_lift_lets_local_decl(m, own(g), own(fvar), cfg).map(Value::into_obj)
+    lets::mvar_lift_lets_local_decl(m, own(g), own(fvar), own(cfg)).map(Value::into_obj)
 });
 
 meta_probe!(l_SleanTactic_metaLiftLets(e: O, cfg: O) |m| {
-    let cfg = lets::Config::of(own::<LiftLetsConfig>(cfg).to_extract_lets_config());
-    lets::lift_lets(m, own::<Expr>(e), cfg).map(Value::into_obj)
+    lets::lift_lets(m, own::<Expr>(e), own(cfg)).map(Value::into_obj)
 });
 
 meta_probe!(l_SleanTactic_letToHave(g: O, fail: O) |m| {

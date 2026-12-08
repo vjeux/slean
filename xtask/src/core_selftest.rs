@@ -34,11 +34,21 @@ pub const TACTIC_USAGE: &str = "  tactic-selftest
 /// `cargo xtask tactic-selftest`: slean-tactic's ports of generic code against Lean's compiled
 /// code.
 pub fn run_tactic(_args: impl Iterator<Item = String>) -> Result<(), String> {
-    run_dir(Path::new("crates/slean-tactic/tests/lean"))
+    // The differential tests compare each port, called through its probe, with Lean's compiled
+    // original: `SLEAN_RUST=none` keeps the swapped-in ports out of Lean's side.
+    run_dir_with(
+        Path::new("crates/slean-tactic/tests/lean"),
+        &[("SLEAN_RUST", "none")],
+    )
 }
 
 /// Runs each `.lean` file of `dir` with the slean toolchain's `lean --run`; each must exit 0.
 pub fn run_dir(dir: &Path) -> Result<(), String> {
+    run_dir_with(dir, &[])
+}
+
+/// [`run_dir`] with extra environment variables.
+pub fn run_dir_with(dir: &Path, envs: &[(&str, &str)]) -> Result<(), String> {
     let lean = Path::new("target/slean-toolchain/bin/lean");
     if !lean.exists() {
         return Err(
@@ -59,6 +69,7 @@ pub fn run_dir(dir: &Path) -> Result<(), String> {
             .arg(f.file_name().unwrap())
             .current_dir(dir)
             .env("LEAN_PATH", Path::new(&root).join("lib").join("lean"))
+            .envs(envs.iter().copied())
             .output()
             .map_err(|e| format!("{}: {e}", f.display()))?;
         let text = String::from_utf8_lossy(&out.stdout);
