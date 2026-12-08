@@ -1,0 +1,187 @@
+//! finalizeImport's constant maps built in Rust (`import::build_maps`) have Lean's exact
+//! `Std.HashMap` layout: folding the private map by consing (`env.constants.toList`) gives the
+//! order `slean export` reproduces, which is byte-identical to `leanexport`'s on all of Mathlib.
+//! The maps are read from the toolchain's own `.olean` files through the compacted-region
+//! externs, on slean-rt's runtime.
+
+use slean_olean::closure::{SearchPath, mod_name, open_closure};
+use slean_olean_abi::externs::lean_compacted_region_read;
+use slean_olean_abi::import::build_maps;
+use slean_rt::lean::*;
+use slean_term::{NameView, Terms};
+use std::ffi::CStr;
+use std::path::{Path, PathBuf};
+use std::sync::Once;
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn lean_mk_io_user_error(s: *mut lean_object) -> *mut lean_object {
+    unsafe {
+        let e = lean_alloc_ctor(18, 1, 0);
+        lean_ctor_set(e, 0, s);
+        e
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn lean_io_eprintln(s: *mut lean_object) -> *mut lean_object {
+    unsafe {
+        lean_dec(s);
+        lean_io_result_mk_ok(lean_box(0))
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn lean_stream_of_handle(h: *mut lean_object) -> *mut lean_object {
+    h
+}
+
+fn init() {
+    static INIT: Once = Once::new();
+    // SAFETY: initializes slean-rt once for the test process.
+    INIT.call_once(|| unsafe { lean_initialize_runtime_module() });
+}
+
+fn lib_lean() -> PathBuf {
+    let root = match std::env::var_os("LEAN_SYSROOT") {
+        Some(p) => PathBuf::from(p),
+        None => {
+            let out = std::process::Command::new("lean")
+                .arg("--print-prefix")
+                .output()
+                .expect("Lean toolchain not found: set LEAN_SYSROOT or put `lean` on PATH");
+            PathBuf::from(String::from_utf8(out.stdout).unwrap().trim())
+        }
+    };
+    root.join("lib").join("lean")
+}
+
+fn parts(base: &Path) -> Vec<PathBuf> {
+    let mut v = vec![base.to_path_buf()];
+    for ext in ["olean.server", "olean.private"] {
+        let p = base.with_extension(ext);
+        if p.exists() {
+            v.push(p);
+        }
+    }
+    v
+}
+
+/// The root of a module's last part (its private data), read as `readModuleDataPartsOfMod`.
+unsafe fn read_module(files: &[PathBuf]) -> *mut lean_object {
+    unsafe {
+        let mut regions: Vec<*mut lean_object> = Vec::new();
+        let mut root = lean_box(0);
+        for f in files {
+            let deps = lean_alloc_array(regions.len(), regions.len());
+            for (i, &r) in regions.iter().enumerate() {
+                lean_inc(r);
+                *lean_array_cptr(deps).add(i) = r;
+            }
+            let name = mk_string(f.to_str().unwrap());
+            let r = lean_compacted_region_read(name, deps, lean_box(0));
+            assert!(lean_io_result_is_ok(r), "reading {}", f.display());
+            let pair = lean_io_result_get_value(r);
+            root = lean_ctor_get(pair, 0);
+            let region = lean_ctor_get(pair, 1);
+            lean_inc(region);
+            regions.push(region);
+            lean_dec(name);
+            lean_dec(deps);
+        }
+        root
+    }
+}
+
+/// The components of a `Name` object.
+unsafe fn components(mut n: *mut lean_object) -> Vec<String> {
+    let mut v = Vec::new();
+    unsafe {
+        while !lean_is_scalar(n) {
+            let c = lean_ctor_get(n, 1);
+            v.push(if lean_ptr_tag(n) == 1 {
+                CStr::from_ptr(lean_string_cstr(c) as *const std::ffi::c_char)
+                    .to_string_lossy()
+                    .into_owned()
+            } else {
+                lean_unbox(c).to_string()
+            });
+            n = lean_ctor_get(n, 0);
+        }
+    }
+    v.reverse();
+    v
+}
+
+#[test]
+fn constant_maps_have_leans_layout() {
+    init();
+    let search = SearchPath::new(vec![lib_lean()]);
+    let roots = [mod_name("Init")];
+    let closure = open_closure(&search, &roots).unwrap();
+    // SAFETY: the objects come from the regions just read, which stay mapped.
+    let maps = unsafe {
+        let data: Vec<*mut lean_object> = closure
+            .iter()
+            .map(|m| read_module(&parts(&m.path)))
+            .collect();
+        build_maps(&data, &[], None).unwrap()
+    };
+    let got: Vec<Vec<String>> = maps
+        .constants_to_list()
+        .iter()
+        .map(|&(k, _)| unsafe { components(k) })
+        .collect();
+    // The order `slean export` reproduces.
+    let env = slean_olean::export::load(&search, &roots).unwrap();
+    let t = &env.store;
+    let expected: Vec<Vec<String>> = env
+        .order
+        .iter()
+        .map(|&n| {
+            let mut v = Vec::new();
+            let mut n = n;
+            loop {
+                match t.name_view(n) {
+                    NameView::Anonymous => break,
+                    NameView::Str(p, s) => {
+                        v.push(t.str(s).to_string());
+                        n = p;
+                    }
+                    NameView::Num(p, k) => {
+                        v.push(k.to_string());
+                        n = p;
+                    }
+                }
+            }
+            v.reverse();
+            v
+        })
+        .collect();
+    assert!(expected.len() > 50_000);
+    assert_eq!(got.len(), expected.len());
+    let first = got.iter().zip(&expected).position(|(a, b)| a != b);
+    assert_eq!(first, None, "orders differ at {first:?}");
+    // As Lean objects: `Raw` (size, buckets), buckets of `AssocList`s whose fold gives the same
+    // order.
+    unsafe {
+        let m = maps.to_lean();
+        let raw = m.private;
+        assert_eq!(lean_unbox(lean_ctor_get(raw, 0)), expected.len());
+        let buckets = lean_ctor_get(raw, 1);
+        let mut fold = Vec::new();
+        for i in 0..lean_array_size(buckets) {
+            let mut l = lean_array_get_core(buckets, i);
+            while !lean_is_scalar(l) {
+                assert_eq!(lean_ptr_tag(l), 1);
+                fold.push(components(lean_ctor_get(l, 0)));
+                l = lean_ctor_get(l, 2);
+            }
+        }
+        fold.reverse();
+        assert_eq!(fold, expected);
+        assert!(lean_array_size(buckets).is_power_of_two());
+        lean_dec(m.private);
+        lean_dec(m.const2mod);
+        lean_dec(m.public);
+    }
+}

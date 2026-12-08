@@ -16,6 +16,7 @@
 #![allow(non_upper_case_globals, clippy::missing_safety_doc)]
 
 pub mod externs;
+pub mod import;
 pub mod libs;
 pub mod live;
 pub mod reader;
