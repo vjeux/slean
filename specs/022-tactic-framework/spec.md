@@ -38,11 +38,11 @@ A tactic proof elaborated by slean behaves exactly as under Lean v4.36.0: the sa
 | Req | Verification | Level |
 |---|---|---|
 | FR1 | `oracle slean-tests` (tests/lean/tactic/fallback.lean: macros before elaborators, most recent first, not-implemented error); `oracle lean-tests` | integration |
-| FR2 | `oracle slean-tests` (fallback.lean: restore with info between alternatives, `throwUnsupportedSyntax`, `[no_fallback]`, aborts recorded); `oracle lean-tests` | integration |
+| FR2 | `oracle slean-tests` (fallback.lean: restore with info between alternatives, `throwUnsupportedSyntax`, `[no_fallback]`, aborts recorded; interrupts.lean: an interrupt from the first elaborator is not fallen back from); `oracle lean-tests` | integration |
 | FR3 | `oracle slean-tests` (fallback.lean: the last tried failure is reported, its state restored); `oracle lean-tests` | integration |
 | FR4 | `oracle lean-tests` | integration |
 | FR5 | `oracle lean-tests`; `oracle heartbeats` | integration |
-| FR6 | `oracle slean-tests` (tests/lean/tactic/catch_flavours.lean: restoring and non-restoring catches, runtime exceptions passing `try … catch`, `tryCatchRuntimeEx`); TODO: an interrupt case | integration |
+| FR6 | `oracle slean-tests` (tests/lean/tactic/catch_flavours.lean: restoring and non-restoring catches, runtime exceptions passing `try … catch`, `tryCatchRuntimeEx`; tests/lean/tactic/interrupts.lean: no catch flavour, `observing?` or `first` catches an interrupt) | integration |
 | FR7 | `oracle slean-tests` (catch_flavours.lean: messages restored, traces kept; tactic_api.lean: saveState/restore) | integration |
 | FR8 | `oracle slean-tests` (tests/lean/tactic/recovery.lean: `·`, `case`, `{ }`, `all_goals`, `any_goals`, `first` and orelse without recovery) | integration |
 | FR9 | `oracle slean-tests` (tests/lean/tactic/messages_and_traces.lean: message order across snapshots, `Elab.step` traces, info trees); `oracle lean-tests` (server and interactive tests); TODO: `oracle edits` on tactic proofs | integration |
