@@ -87,6 +87,7 @@ fn slean(tc: &Toolchain, dir: &Path, dry_run: bool) -> (usize, usize, Vec<String
     )
 }
 
+/// spec 031 FR3: Lake and slean accept each other's builds as up to date.
 #[test]
 fn lake_and_slean_agree() {
     let ws = fixture("lake-compat");
@@ -129,7 +130,7 @@ fn lake_and_slean_agree() {
 }
 
 /// `slean setup-file` returns what `lake setup-file` returns, for modules of each kind, a header
-/// given on stdin, and the lakefile itself.
+/// given on stdin, and the lakefile itself. spec 031 FR1.
 #[test]
 fn setup_file_matches_lake() {
     let ws = fixture("setup-file");

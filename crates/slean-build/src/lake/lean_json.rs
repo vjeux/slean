@@ -335,7 +335,7 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    /// Files written by Lean v4.36.0's Lake, byte for byte.
+    /// spec 031 FR3: files written by Lean v4.36.0's Lake, byte for byte.
     #[test]
     fn as_lake_writes_them() {
         let manifest = json!({"version": "1.3.0", "fixedToolchain": false, "name": "nm",

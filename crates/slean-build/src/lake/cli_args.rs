@@ -222,6 +222,7 @@ mod tests {
         Invocation::parse(&args.iter().map(|s| s.to_string()).collect::<Vec<_>>())
     }
 
+    /// spec 031 FR9: options as Lake reads them, before and after the command.
     #[test]
     fn options_before_and_after_the_command() {
         let i = parse(&["-d", "dir", "build", "-v", "Foo", "Bar"]).unwrap();
@@ -240,6 +241,7 @@ mod tests {
         assert!(!i.opts.verbose);
     }
 
+    /// spec 031 FR4: what Lake reports itself (usage, unknown options) is left to it.
     #[test]
     fn what_lake_reports_itself() {
         assert_eq!(parse(&[]), Err(Unparsed));

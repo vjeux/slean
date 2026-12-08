@@ -1394,6 +1394,7 @@ mod tests {
         }
     }
 
+    /// spec 030 FR2: reads in order, deduplicated, without the frame's own writes.
     #[test]
     fn records_in_order_without_duplicates_or_own_writes() {
         let env = Env::default();
@@ -1439,6 +1440,7 @@ mod tests {
     /// Serializes the tests that use the process-wide registries (extension versions, locals).
     static GLOBALS: Mutex<()> = Mutex::new(());
 
+    /// spec 030 FR2: extension reads see versions; own writes are not reads.
     #[test]
     fn extension_reads_see_versions_and_own_writes_are_not_reads() {
         let _g = GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
@@ -1507,6 +1509,7 @@ mod tests {
         (n << 1 | 1) as *const u8
     }
 
+    /// spec 030 FR4: entries are fingerprinted by structure.
     #[test]
     fn entry_fingerprints_are_structural() {
         let leaf1 = ctor(1, &[boxed(3)], &[7]);
@@ -1524,6 +1527,7 @@ mod tests {
         assert_eq!(unsafe { entry_fp(ptr(&clo)) }, None);
     }
 
+    /// spec 030 FR4: state writes version by what changed; net no-ops drop.
     #[test]
     fn state_diffs_see_only_what_changed() {
         let shared = ctor(1, &[boxed(1)], &[]);
@@ -1545,6 +1549,7 @@ mod tests {
         assert_ne!(unsafe { diff_fp(ptr(&other), ptr(&before)) }, Some(d));
     }
 
+    /// spec 030 FR4: entry writes version by content.
     #[test]
     fn entry_writes_version_by_content() {
         let _g = GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
@@ -1577,6 +1582,34 @@ mod tests {
         clear_exts();
     }
 
+    /// spec 030 FR4: other commands see a key's last value in a command, so a key written twice
+    /// (a declaration saved before and after its fresh ids are normalized) moves by its final
+    /// value only.
+    #[test]
+    fn key_versions_follow_the_final_value() {
+        let _g = GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
+        let after = |first: Fp| {
+            clear_exts();
+            finish(
+                5,
+                &recording(|| {
+                    write_ext_key(30, 1, first);
+                    write_ext_key(30, 1, 77);
+                })
+                .1,
+            );
+            key_version(30, 1)
+        };
+        assert_eq!(after(10), after(11));
+        clear_exts();
+        finish(6, &recording(|| write_ext_key(30, 1, 77)).1);
+        let once = key_version(30, 1);
+        assert_eq!(after(12), once);
+        clear_exts();
+    }
+
+    /// spec 030 FR3: a key-by-key read depends on its key only, and on writes that are not key by
+    /// key.
     #[test]
     fn keyed_reads_see_only_their_key() {
         let _g = GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
@@ -1627,6 +1660,7 @@ mod tests {
         clear_exts();
     }
 
+    /// spec 030 FR5: added constants get fingerprints from their command.
     #[test]
     fn added_constants_get_fingerprints_from_their_command() {
         let _g = GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
@@ -1656,6 +1690,7 @@ mod tests {
         clear_locals();
     }
 
+    /// spec 030 FR5: reads of local constants record their fingerprints.
     #[test]
     fn local_constants_are_read_with_their_fingerprints() {
         let _g = GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
@@ -1685,6 +1720,7 @@ mod tests {
         assert_eq!(local(7), None);
     }
 
+    /// spec 030 FR2: recording happens only inside a frame.
     #[test]
     fn active_only_inside_a_frame() {
         assert!(!active());
@@ -1697,6 +1733,7 @@ mod tests {
         assert!(!active());
     }
 
+    /// spec 030 FR7: a trace stays valid when only unread state changed.
     #[test]
     fn verifying_traces_cut_off_on_unread_changes() {
         let env = Env::default();
@@ -1728,6 +1765,7 @@ mod tests {
         assert_eq!(runs, 3);
     }
 
+    /// spec 030 FR6: a volatile read is never reused.
     #[test]
     fn volatile_results_are_not_cached() {
         let env = Env::default();
@@ -1740,6 +1778,7 @@ mod tests {
         assert!(cache.is_empty());
     }
 
+    /// spec 030 FR2: a spawned task records into the spawning command's frame.
     #[test]
     fn tasks_record_into_the_spawning_frame() {
         let ((), rec) = recording(|| {
@@ -1755,6 +1794,7 @@ mod tests {
         );
     }
 
+    /// spec 030 FR2: nested frames record separately.
     #[test]
     fn nested_frames_record_separately() {
         let env = Env::default();

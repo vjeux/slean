@@ -466,7 +466,7 @@ fn lake_env(inv: &Invocation) -> Option<i32> {
 mod tests {
     use super::*;
 
-    /// Lake's paths as release `lake env` prints them for these configurations.
+    /// spec 031 FR10: Lake's paths as release `lake env` prints them for these configurations.
     #[test]
     fn join_relative_as_lake() {
         // `srcDir = "./x"`, library `srcDir = "lib"`: `/tmp/srcd/./x/lib`.
@@ -493,6 +493,7 @@ mod tests {
         assert_eq!(join_rel(".", "x"), "x");
     }
 
+    /// spec 031 FR10: `envToBool?`.
     #[test]
     fn env_to_bool_as_lake() {
         for s in ["y", "YES", "t", "True", "on", "1"] {

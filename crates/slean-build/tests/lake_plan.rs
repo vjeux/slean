@@ -1,0 +1,115 @@
+//! What the native `lake build` must leave to Lean's Lake (spec 031): plans that slean-build does
+//! not build as Lake would are refused at plan time, before anything is built or written.
+//! Planning reads the workspace's configurations and module headers only, so no toolchain runs.
+
+use slean_build::lake::build::{Plan, Toolchain};
+use slean_build::lake::workspace::Workspace;
+use std::path::{Path, PathBuf};
+
+fn write(path: &Path, text: &str) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, text).unwrap();
+}
+
+fn fresh(tag: &str) -> PathBuf {
+    let root = std::env::temp_dir().join(format!("slean-plan-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    root
+}
+
+/// A toolchain that is never run (planning does not start `lean`).
+fn toolchain() -> Toolchain {
+    Toolchain {
+        sysroot: PathBuf::from("/nonexistent"),
+        lean: PathBuf::from("/nonexistent/bin/lean"),
+        lake: PathBuf::from("/nonexistent/bin/lake"),
+        version: "4.36.0".into(),
+        githash: String::new(),
+        target: String::new(),
+    }
+}
+
+fn plan(dir: &Path, targets: &[&str]) -> Result<Plan, String> {
+    let ws = Workspace::load(dir, Path::new("/nonexistent/bin/lake")).map_err(|e| e.0)?;
+    let targets: Vec<String> = targets.iter().map(|t| t.to_string()).collect();
+    Plan::new(ws, toolchain(), &targets)
+}
+
+/// spec 031 FR6: an import that several packages provide (tests/pkg/mod_clash) is refused: Lake
+/// builds every provider and compares their disambiguation hashes, slean-build would build one.
+#[test]
+fn imports_provided_by_several_packages_go_to_lake() {
+    let root = fresh("clash");
+    for dep in ["depA", "depB"] {
+        write(
+            &root.join(dep).join("lakefile.toml"),
+            "name = \"dep\"\n\n[[lean_lib]]\nname = \"Same\"\n",
+        );
+        write(&root.join(dep).join("Same.lean"), "def same := 1\n");
+    }
+    write(
+        &root.join("lakefile.toml"),
+        "name = \"test\"\n\n[[lean_lib]]\nname = \"Test\"\n\n[[require]]\nname = \"depA\"\npath = \"depA\"\n\n[[require]]\nname = \"depB\"\npath = \"depB\"\n",
+    );
+    write(&root.join("Test/ImportSame.lean"), "import Same\n");
+    let err = plan(&root, &["Test.ImportSame"]).err().expect("planned");
+    assert!(err.contains("provided by several packages"), "{err}");
+    // The same workspace with one provider plans.
+    std::fs::remove_dir_all(root.join("depB")).unwrap();
+    write(
+        &root.join("lakefile.toml"),
+        "name = \"test\"\n\n[[lean_lib]]\nname = \"Test\"\n\n[[require]]\nname = \"depA\"\npath = \"depA\"\n",
+    );
+    assert!(plan(&root, &["Test.ImportSame"]).is_ok());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// spec 031 FR7: a library target whose `defaultFacets` are not `leanArts`
+/// (tests/pkg/user_plugin: shared libraries) is refused; with Lake's default it plans.
+#[test]
+fn libraries_with_other_default_facets_go_to_lake() {
+    let root = fresh("facets");
+    write(
+        &root.join("lakefile.toml"),
+        "name = \"user_plugin\"\ndefaultTargets = [\"UserPlugin\"]\n\n[[lean_lib]]\nname = \"UserPlugin\"\ndefaultFacets = [\"shared\"]\n",
+    );
+    write(&root.join("UserPlugin.lean"), "def x := 1\n");
+    let err = plan(&root, &[]).err().expect("planned");
+    assert!(err.contains("default facets shared"), "{err}");
+    write(
+        &root.join("lakefile.toml"),
+        "name = \"user_plugin\"\ndefaultTargets = [\"UserPlugin\"]\n\n[[lean_lib]]\nname = \"UserPlugin\"\ndefaultFacets = [\"leanArts\"]\n",
+    );
+    assert!(plan(&root, &[]).is_ok());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// spec 031 FR8: Lake's job count for a plan: each package's `extraDep`, two jobs per module, a
+/// `default` job per library target and none for a module target (release lake: 8 jobs for a
+/// 3-module library, 6 for a module target importing a path dependency's module).
+#[test]
+fn job_counts_are_lakes() {
+    let root = fresh("jobs");
+    write(
+        &root.join("lakefile.toml"),
+        "name = \"archtest\"\ndefaultTargets = [\"Foo\"]\n\n[[lean_lib]]\nname = \"Foo\"\n",
+    );
+    write(&root.join("Foo.lean"), "import Foo.A\nimport Foo.B\n");
+    write(&root.join("Foo/A.lean"), "def a := 1\n");
+    write(&root.join("Foo/B.lean"), "def b := 2\n");
+    assert_eq!(plan(&root, &[]).unwrap().lake_job_count(), 8);
+    let _ = std::fs::remove_dir_all(&root);
+    let root = fresh("jobs-mod");
+    write(
+        &root.join("dep/lakefile.toml"),
+        "name = \"dep\"\n\n[[lean_lib]]\nname = \"Dep\"\n",
+    );
+    write(&root.join("dep/Dep.lean"), "def d := 1\n");
+    write(
+        &root.join("lakefile.toml"),
+        "name = \"test\"\n\n[[lean_lib]]\nname = \"Test\"\nglobs = \"Test.+\"\n\n[[require]]\nname = \"dep\"\npath = \"dep\"\n",
+    );
+    write(&root.join("Test/Consumer.lean"), "import Dep\n");
+    assert_eq!(plan(&root, &["Test.Consumer"]).unwrap().lake_job_count(), 6);
+    let _ = std::fs::remove_dir_all(&root);
+}

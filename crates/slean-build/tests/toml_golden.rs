@@ -14,6 +14,7 @@ fn lean_src() -> Option<PathBuf> {
     p.join("tests/lake/tests/toml/tests").is_dir().then_some(p)
 }
 
+/// spec 031 FR5: the toml-test suite parses and elaborates as Lake's TOML does.
 #[test]
 fn toml_test_suite_matches_lake() {
     let Some(src) = lean_src() else {
@@ -68,6 +69,7 @@ fn toml_test_suite_matches_lake() {
 /// Bad (and some good) `lakefile.toml` files against the messages Lean v4.36.0's `lake env true`
 /// prints for them (`data/lakefile-toml-golden.tsv`: the file with `\n` escapes, a tab, the
 /// `error: ` lines without that prefix joined by U+0001; empty when Lake accepts the file).
+/// spec 031 FR5.
 #[test]
 fn lakefile_toml_errors_match_lake() {
     let golden = include_str!("data/lakefile-toml-golden.tsv");
