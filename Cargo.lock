@@ -1031,7 +1031,6 @@ dependencies = [
  "lean-calls",
  "lean-obj",
  "lean-types",
- "slean-core",
  "slean-leanobj",
  "slean-rt",
 ]
