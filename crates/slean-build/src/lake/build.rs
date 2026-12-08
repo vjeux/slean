@@ -1682,7 +1682,8 @@ impl Plan {
             }
         }
         let setup = self.setup_json(i, info, done);
-        std::fs::write(&m.setup_file, serde_json::to_string_pretty(&setup).unwrap())
+        // Lake writes `(toJson setup).pretty` (`compileLeanModule`).
+        std::fs::write(&m.setup_file, super::lean_json::pretty(&setup))
             .map_err(|e| format!("{}: {e}", m.setup_file.display()))?;
         let mut args: Vec<String> = p.lib_weak_lean_args(l);
         args.extend(p.lib_lean_args(l));

@@ -192,7 +192,8 @@ impl TraceFile {
             std::fs::create_dir_all(dir)?;
         }
         let tmp = path.with_extension(format!("trace.tmp.{}", std::process::id()));
-        std::fs::write(&tmp, serde_json::to_string_pretty(&self.to_json()).unwrap())?;
+        // Lake writes `(toJson trace).pretty`.
+        std::fs::write(&tmp, super::lean_json::pretty(&self.to_json()))?;
         std::fs::rename(&tmp, path)
     }
 }

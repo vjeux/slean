@@ -145,23 +145,23 @@ fn create_manifest(dir: &std::path::Path, root: &super::workspace::Package) -> R
             && c.all(|ch| ch.is_ascii_alphanumeric() || ch == '_')
     };
     let name = root.base_name.to_string();
-    if !name.split('.').all(simple)
-        || !cfg
-            .packages_dir
-            .chars()
-            .all(|c| c.is_ascii_graphic() && c != '"' && c != '\\')
-    {
-        return Err("no manifest: name or packagesDir needs escaping".into());
+    // `Name.toString` (the manifest's name, and the info line's `prettyName`) escapes other names.
+    if !name.split('.').all(simple) {
+        return Err("no manifest: the name needs escaping".into());
     }
     let toolchain = match std::fs::read_to_string(dir.join("lean-toolchain")) {
         Ok(_) => "already up-to-date",
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => "no toolchain information found",
         Err(_) => return Err("no manifest: unreadable lean-toolchain".into()),
     };
-    let json = format!(
-        "{{\"version\": \"1.3.0\",\n \"packagesDir\": \"{}\",\n \"packages\": [],\n \"name\": \"{name}\",\n \"lakeDir\": \".lake\",\n \"fixedToolchain\": {}}}\n",
-        cfg.packages_dir, cfg.fixed_toolchain
-    );
+    let json = super::lean_json::pretty(&serde_json::json!({
+        "version": "1.3.0",
+        "fixedToolchain": cfg.fixed_toolchain,
+        "name": name,
+        "lakeDir": ".lake",
+        "packagesDir": cfg.packages_dir,
+        "packages": [],
+    })) + "\n";
     eprintln!("info: {name}: no previous manifest, creating one from scratch");
     eprintln!("info: toolchain not updated; {toolchain}");
     std::fs::write(dir.join("lake-manifest.json"), json)

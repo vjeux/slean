@@ -6,6 +6,7 @@ pub mod cli_args;
 pub mod config;
 pub mod hash;
 pub mod header;
+pub mod lean_json;
 pub mod native;
 pub mod toml;
 pub mod trace;
