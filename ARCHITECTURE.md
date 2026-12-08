@@ -5,8 +5,10 @@ slean keeps Lean's logic, its small trusted kernel and its surface language, and
 ## Ground rules
 
 - **A small trusted kernel; everything else is untrusted and replaceable.** Speed never costs soundness. Whatever the elaborator, caches or compiled code produce, the kernel checks it, and exports can be re-checked by the independent kernels of the [Lean Kernel Arena](https://github.com/leanprover/lean-kernel-arena).
-- **Results are pure functions of their inputs.** That means one specified tie-break order for instances and simp lemmas, limits counted in logical steps rather than allocations, and no hidden I/O. This is what makes caching, sharing and parallelism safe. Reversing today's implicit tie order breaks 86% of the files of a 794-file project, so the order is specified, not removed.
-- **Compatibility first.** Lean's frontend and tactics, and Mathlib's metaprograms, are Lean programs written against Lean's API. slean runs them with identical results. The reference Lean release is the oracle for every change: same messages, same declarations.
+- **Results are pure functions of their inputs.** No hidden I/O, and the order in which a lookup saw its candidates counts as one of its inputs. This is what makes caching, sharing and parallelism safe.
+- **Compatibility first.** Lean's frontend and tactics, and Mathlib's metaprograms, are Lean programs written against Lean's API. slean runs them with identical results. The reference Lean release is the oracle for every change: same messages, same declarations. That includes behaviors that look accidental, which slean reproduces exactly:
+  - import order, the depth-first post-order of each file's own imports, and with it every tie among equal-priority instances and simp lemmas (reversing the ties breaks 86% of the files of a 794-file project)
+  - heartbeat limits, which Lean counts in allocations
 
 ## Components
 
@@ -36,13 +38,13 @@ slean keeps Lean's logic, its small trusted kernel and its surface language, and
 5. **Compiled knowledge.** Type class resolution is compiled per library version, the way Prolog's WAM compiles resolution, with the same answers in the same order. Simp sets become generated matching code, and library tactics become native code.
 6. **Kernel.** Fast and separate, sharing the term store, checking declarations in parallel. Exports are cross-checked by independent kernels.
 
-## Language contracts
+## Possible language changes
 
-Kept small and explicit:
-- a canonical tie-break rule, with a lint for real ambiguities
-- the module system is mandatory: meta vs runtime phases, public vs private parts
-- statements never depend on proofs
-- elaboration is pure, and any I/O is declared
+These would change results compared with Lean, so none of them is a default. Each could become an opt-in mode once the oracle measures its cost on Lean's tests, lean-bench and Mathlib:
+- a canonical module order that doesn't depend on how imports are written, so tie-breaks agree everywhere and cached lookups are shared more widely, plus a lint for real ambiguities
+- limits counted in logical steps instead of allocations
+- the module system made mandatory: meta vs runtime phases, public vs private parts
+- statements that never depend on proofs, and pure elaboration where any I/O is declared
 
 ## Staging
 

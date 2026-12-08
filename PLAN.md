@@ -38,7 +38,7 @@ Work is split into tracks. Each track owns its crates and has milestones. The re
 A real incremental compiler. The unit of work is a declaration, not a file. Work is redone only when something it actually read has changed, and results are shared across machines. For comparison, Lean today restarts elaboration at the first changed command of an edited file, and Lake rebuilds a file whenever its source or an imported public .olean changes.
 - **B0.** INCREMENTAL.md, the design, agreed with the frontend, olean/db and kernel tracks (the read hooks live in their code). It covers:
   - the queries: header, commands, statements, bodies, kernel checks, code generation
-  - what each query records as read: constants (interface or body), extension entries through keyed lookups, options, syntax and macro tables, and the canonical order of what it saw
+  - what each query records as read: constants (interface or body), extension entries through keyed lookups, options, syntax and macro tables, and the order of what it saw
   - fingerprints and early cutoff
   - results that don't depend on source positions
   - the on-disk store in slean-db
