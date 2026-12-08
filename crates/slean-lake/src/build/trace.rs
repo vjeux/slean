@@ -705,7 +705,7 @@ pub unsafe extern "C" fn l_Lake_computeTextFileHash(file: Obj) -> Obj {
 
 /// A function of a borrowed path that only reads, cross-checked against the original (which
 /// reads again).
-fn checked_read(sym: &str, name: &str, file: Obj, rust: impl FnOnce() -> Obj) -> Obj {
+fn checked_read(sym: &str, name: &str, file: Obj, rust: impl Fn() -> Obj) -> Obj {
     if !port::enabled(MODULE) {
         return unsafe { port::original::<F1>(sym)(file) };
     }
