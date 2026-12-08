@@ -298,11 +298,59 @@ pub unsafe fn serialize_diff(
                 std::ptr::null_mut()
             };
             serialize_diff(v, o, out, ids);
+        } else if tag == LeanTask {
+            // A task still running (each run starts its own, e.g. the `checked` branch an
+            // environment update maps over): its value is not there yet, and waiting could block
+            // on a promise this thread resolves later. Compared by kind only.
+            out.push(PENDING_TASK);
+        } else if tag == LeanScalarArray {
+            // `ByteArray`, `FloatArray`, ... (each run may create its own) by value.
+            let elem = lean_sarray_elem_size(new) as usize;
+            let n = lean_sarray_size(new);
+            out.extend([elem as u64, n as u64]);
+            let bytes = std::slice::from_raw_parts(lean_sarray_cptr(new), elem * n);
+            out.extend(bytes.chunks(8).map(|c| {
+                let mut w = [0u8; 8];
+                w[..c.len()].copy_from_slice(c);
+                u64::from_le_bytes(w)
+            }));
+        } else if tag == LeanThunk {
+            // By value once evaluated.
+            let v = (*(new as *mut lean_thunk_object))
+                .m_value
+                .load(std::sync::atomic::Ordering::Acquire);
+            if v.is_null() {
+                out.push(PENDING_TASK);
+            } else {
+                serialize_diff(v, std::ptr::null_mut(), out, ids);
+            }
+        } else if tag == LeanRef {
+            // An `IO.Ref` / `ST.Ref` (each run may create its own) by its current value.
+            let v = (*(new as *mut lean_ref_object)).m_value;
+            let o = if old_same_kind {
+                (*(old as *mut lean_ref_object)).m_value
+            } else {
+                std::ptr::null_mut()
+            };
+            serialize_diff(v, o, out, ids);
+        } else if tag == LeanClosure {
+            // By arity and fixed arguments: a port's lambdas are its own functions, not the
+            // compiled module's.
+            let c = new as *mut lean_closure_object;
+            let fixed = (*c).m_num_fixed as usize;
+            out.extend([(*c).m_arity as u64, fixed as u64]);
+            let args = (*c).m_objs.as_ptr();
+            for i in 0..fixed {
+                serialize_diff(*args.add(i), std::ptr::null_mut(), out, ids);
+            }
         } else {
             out.push(new as u64);
         }
     }
 }
+
+/// What [`serialize_diff`] writes for a task that has not finished.
+const PENDING_TASK: u64 = 0x7a5c_0000_0000_0001;
 
 /// The value of a finished task.
 unsafe fn finished_task_value(t: *mut lean_object) -> Option<*mut lean_object> {

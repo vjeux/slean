@@ -15,7 +15,6 @@ type O = *mut lean_object;
 unsafe extern "C" {
     // `Lean.Environment` / `Lean.EnvExtension` (not ported yet).
     fn l_Lean_Environment_setExporting(env: O, b: u8) -> O;
-    fn l_Lean_Environment_contains(env: O, n: O, skip_realize: u8) -> u8;
     fn l_Lean_Environment_findAsync_x3f(env: O, n: O, skip_realize: u8) -> O;
     fn l_Lean_mkMapDeclarationExtension___redArg(name: O, async_mode: O, b: u8, export: O) -> O;
     fn l_Lean_MapDeclarationExtension_find_x3f___redArg(
@@ -66,88 +65,15 @@ static EXT_NAME: StaticCtor<2, 8> = StaticCtor::new(
     [114, 164, 33, 147, 211, 59, 75, 212],
 );
 
-/// The `(name, kind)` pairs of a `NameMap` (borrowed), in order, pushed onto `acc` (owned).
-fn fold_entries(mut acc: O, mut t: O) -> O {
-    unsafe {
-        // `Std.DTreeMap.Internal.Impl.foldl`: inner nodes are `inner size k v l r` (tag 0).
-        while lean_obj_tag(t) == 0 {
-            let k = lean_ctor_get(t, 1);
-            let v = lean_ctor_get(t, 2);
-            let l = lean_ctor_get(t, 3);
-            let r = lean_ctor_get(t, 4);
-            acc = fold_entries(acc, l);
-            lean_inc(v);
-            lean_inc(k);
-            let p = lean_alloc_ctor(0, 2, 0);
-            lean_ctor_set(p, 0, k);
-            lean_ctor_set(p, 1, v);
-            acc = lean_array_push(acc, p);
-            t = r;
-        }
-        acc
-    }
-}
-
-/// The entries of `entries` (borrowed) whose name `env` contains, the environment seen as
-/// exporting when `exporting`; `env` and `acc` owned.
-fn filter_contained(env: O, entries: O, acc: O, exporting: bool) -> O {
-    unsafe {
-        let mut acc = acc;
-        for i in 0..lean_array_size(entries) {
-            let e = lean_array_get_core(entries, i);
-            let name = lean_ctor_get(e, 0);
-            lean_inc_ref(env);
-            let env = if exporting {
-                l_Lean_Environment_setExporting(env, 1)
-            } else {
-                env
-            };
-            lean_inc(name);
-            if l_Lean_Environment_contains(env, name, 0) != 0 {
-                lean_inc(e);
-                acc = lean_array_push(acc, e);
-            }
-        }
-        lean_dec_ref(env);
-        acc
-    }
-}
-
-/// The extension's `exportEntriesFn`: `zero` (the fixed `0`) and `s` borrowed, `env` owned.
-unsafe extern "C" fn export_entries(zero: O, env: O, s: O) -> O {
-    unsafe {
-        let all = fold_entries(lean_mk_empty_array_with_capacity(zero), s);
-        let n = lean_array_get_size(all);
-        let empty = lean_mk_empty_array_with_capacity(zero);
-        let present = if lean_nat_dec_lt(zero, n) == 0 {
-            lean_dec_ref(all);
-            empty
-        } else {
-            lean_inc_ref(env);
-            let r = filter_contained(env, all, empty, false);
-            lean_dec_ref(all);
-            r
-        };
-        let m = lean_array_get_size(present);
-        let empty = lean_mk_empty_array_with_capacity(zero);
-        let exported = if lean_nat_dec_lt(zero, m) == 0 {
-            lean_dec_ref(env);
-            empty
-        } else {
-            filter_contained(env, present, empty, true)
-        };
-        lean_inc_ref(exported);
-        let r = lean_alloc_ctor(0, 3, 0);
-        lean_ctor_set(r, 0, exported);
-        lean_ctor_set(r, 1, exported);
-        lean_ctor_set(r, 2, present);
-        r
-    }
-}
-
+/// The extension's `exportEntriesFn` (the default one, inlined; `zero` is the closure's fixed `0`):
+/// `env` owned, `zero` and `s` borrowed.
 unsafe extern "C" fn export_entries_boxed(zero: O, env: O, s: O) -> O {
     unsafe {
-        let r = export_entries(zero, env, s);
+        let r = super::map_decl_ext::default_export_entries(
+            env,
+            s,
+            super::map_decl_ext::Empty::Fresh(zero),
+        );
         lean_dec(s);
         lean_dec(zero);
         r

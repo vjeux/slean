@@ -3,10 +3,13 @@
 //! symbol of the compiled module, so `cargo xtask slean` swaps the compiled module out.
 #![allow(clippy::missing_safety_doc, non_upper_case_globals)]
 
+pub mod aux_recursor;
+pub mod elab_rec_app_syntax;
 pub mod head_index;
 pub mod hygiene;
 pub mod internal_exception_id;
 pub mod load_dynlib;
+mod map_decl_ext;
 pub mod modifiers;
 pub mod original_const_kind;
 pub mod private_name;
@@ -24,5 +27,7 @@ pub fn entry_points() -> Vec<*const ()> {
     v.extend(hygiene::entry_points());
     v.extend(head_index::entry_points());
     v.extend(original_const_kind::entry_points());
+    v.extend(elab_rec_app_syntax::entry_points());
+    v.extend(aux_recursor::entry_points());
     v
 }

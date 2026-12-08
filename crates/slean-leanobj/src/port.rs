@@ -146,7 +146,185 @@ macro_rules! forward {
     };
 }
 
+/// [`original`], looked up once and kept in `cell` (one per entry point, see [`entry!`]).
+///
+/// # Safety
+/// As [`original`].
+pub unsafe fn original_cached<F: Copy>(cell: &std::sync::atomic::AtomicUsize, symbol: &str) -> F {
+    let mut p = cell.load(Ordering::Relaxed);
+    if p == 0 {
+        p = unsafe { original::<usize>(symbol) };
+        cell.store(p, Ordering::Relaxed);
+    }
+    unsafe { std::mem::transmute_copy::<usize, F>(&p) }
+}
+
+/// Defines a ported entry point: the C function `$sym`, which runs `$body` (the port), forwards
+/// to the compiled original when `SLEAN_RUST` disables `$module` (the original's address is
+/// looked up once), and is cross-checked under `SLEAN_RUST_CHECK` ([`object`] comparing the full
+/// result for `-> O`, or the given `shape:` (`Shape::DiffFrom(env)` for an entry point that returns
+/// an updated environment, say), [`scalar`] for scalar results). `unchecked` instead of `owned [...]` runs
+/// the port alone even in check mode, for an entry point whose effect on shared state (an
+/// environment extension write logged in `declChangeLog`, say) must not happen twice. `owned` lists the arguments the function
+/// consumes (Lean's calling convention: every object argument not marked `@&`, as the generated
+/// C's `_boxed` wrapper shows by not releasing it).
+///
+/// ```ignore
+/// slean_leanobj::entry!(MODULE, "Lean.isAuxRecursor",
+///     fn l_Lean_isAuxRecursor(env: O, n: O) -> u8, owned [env, n], is_aux_recursor(env, n));
+/// ```
+#[macro_export]
+macro_rules! entry {
+    ($module:expr, $name:literal, fn $sym:ident($($a:ident : $t:ty),* $(,)?) -> $r:ty, unchecked, $body:expr $(,)?) => {
+        #[unsafe(no_mangle)]
+        #[allow(unused_unsafe)]
+        pub unsafe extern "C" fn $sym($($a: $t),*) -> $r {
+            static ORIGINAL: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+            type F = unsafe extern "C" fn($($t),*) -> $r;
+            if !$crate::port::enabled($module) {
+                return unsafe { $crate::port::original_cached::<F>(&ORIGINAL, stringify!($sym))($($a),*) };
+            }
+            unsafe { $body }
+        }
+    };
+    ($module:expr, $name:literal, fn $sym:ident($($a:ident : $t:ty),* $(,)?) -> O, owned [$($o:ident),* $(,)?], shape: $shape:expr, $body:expr $(,)?) => {
+        #[unsafe(no_mangle)]
+        #[allow(unused_unsafe)]
+        pub unsafe extern "C" fn $sym($($a: $t),*) -> *mut $crate::__lean::lean_object {
+            static ORIGINAL: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+            type F = unsafe extern "C" fn($($t),*) -> *mut $crate::__lean::lean_object;
+            let lean = move || unsafe { $crate::port::original_cached::<F>(&ORIGINAL, stringify!($sym))($($a),*) };
+            if !$crate::port::enabled($module) {
+                return lean();
+            }
+            $crate::port::object($module, $name, $shape, &[$($o),*], move || unsafe { $body }, lean)
+        }
+    };
+    ($module:expr, $name:literal, fn $sym:ident($($a:ident : $t:ty),* $(,)?) -> O, owned [$($o:ident),* $(,)?], $body:expr $(,)?) => {
+        #[unsafe(no_mangle)]
+        #[allow(unused_unsafe)]
+        pub unsafe extern "C" fn $sym($($a: $t),*) -> *mut $crate::__lean::lean_object {
+            static ORIGINAL: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+            type F = unsafe extern "C" fn($($t),*) -> *mut $crate::__lean::lean_object;
+            let lean = move || unsafe { $crate::port::original_cached::<F>(&ORIGINAL, stringify!($sym))($($a),*) };
+            if !$crate::port::enabled($module) {
+                return lean();
+            }
+            $crate::port::object($module, $name, $crate::crosscheck::Shape::Full, &[$($o),*], move || unsafe { $body }, lean)
+        }
+    };
+    ($module:expr, $name:literal, fn $sym:ident($($a:ident : $t:ty),* $(,)?) -> $r:ty, owned [$($o:ident),* $(,)?], $body:expr $(,)?) => {
+        #[unsafe(no_mangle)]
+        #[allow(unused_unsafe)]
+        pub unsafe extern "C" fn $sym($($a: $t),*) -> $r {
+            static ORIGINAL: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+            type F = unsafe extern "C" fn($($t),*) -> $r;
+            let lean = move || unsafe { $crate::port::original_cached::<F>(&ORIGINAL, stringify!($sym))($($a),*) };
+            if !$crate::port::enabled($module) {
+                return lean();
+            }
+            $crate::port::scalar($module, $name, &[$($o),*], move || unsafe { $body }, lean)
+        }
+    };
+}
+
 static CALLS: AtomicU64 = AtomicU64::new(0);
+
+// In check mode the port runs first and the original second, and only the original's effects may
+// show: while the port runs, its thread's `IO.getStdout`/`IO.getStderr` streams (where Lean's
+// panic messages go too) are this stream, which drops what is written and counts the writes. A
+// run that wrote (a panic, say) skips the heartbeat comparison, since the original's writes
+// allocate and the dropped ones do not.
+
+thread_local! {
+    static DROPPED_WRITES: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+fn count_dropped_write() {
+    DROPPED_WRITES.with(|c| c.set(c.get() + 1));
+}
+
+unsafe extern "C" {
+    fn lean_get_set_stdout(h: *mut lean_object) -> *mut lean_object;
+    fn lean_get_set_stderr(h: *mut lean_object) -> *mut lean_object;
+}
+
+unsafe extern "C" fn null_flush(_w: *mut lean_object) -> *mut lean_object {
+    unsafe { lean_io_result_mk_ok(lean_box(0)) }
+}
+
+unsafe extern "C" fn null_read(n: *mut lean_object, _w: *mut lean_object) -> *mut lean_object {
+    unsafe {
+        lean_dec(n);
+        lean_io_result_mk_ok(lean_mk_empty_byte_array(lean_box(0)))
+    }
+}
+
+unsafe extern "C" fn null_write(b: *mut lean_object, _w: *mut lean_object) -> *mut lean_object {
+    count_dropped_write();
+    unsafe {
+        lean_dec(b);
+        lean_io_result_mk_ok(lean_box(0))
+    }
+}
+
+static EMPTY_STRING: crate::statics::StaticString<1> = crate::static_string!("");
+
+unsafe extern "C" fn null_get_line(_w: *mut lean_object) -> *mut lean_object {
+    unsafe { lean_io_result_mk_ok(EMPTY_STRING.get()) }
+}
+
+unsafe extern "C" fn null_put_str(s: *mut lean_object, _w: *mut lean_object) -> *mut lean_object {
+    count_dropped_write();
+    unsafe {
+        lean_dec(s);
+        lean_io_result_mk_ok(lean_box(0))
+    }
+}
+
+unsafe extern "C" fn null_is_tty(_w: *mut lean_object) -> *mut lean_object {
+    unsafe { lean_io_result_mk_ok(lean_box(0)) }
+}
+
+use crate::statics::{StaticClosure, StaticCtor, SyncPtr};
+static NULL_FLUSH: StaticClosure = StaticClosure::new(null_flush as *const c_void, 1);
+static NULL_READ: StaticClosure = StaticClosure::new(null_read as *const c_void, 2);
+static NULL_WRITE: StaticClosure = StaticClosure::new(null_write as *const c_void, 2);
+static NULL_GET_LINE: StaticClosure = StaticClosure::new(null_get_line as *const c_void, 1);
+static NULL_PUT_STR: StaticClosure = StaticClosure::new(null_put_str as *const c_void, 2);
+static NULL_IS_TTY: StaticClosure = StaticClosure::new(null_is_tty as *const c_void, 1);
+/// An `IO.FS.Stream` `{ flush, read, write, getLine, putStr, isTty }` that drops its output.
+static NULL_STREAM: StaticCtor<6, 0> = StaticCtor::new(
+    0,
+    [
+        SyncPtr::of(&NULL_FLUSH),
+        SyncPtr::of(&NULL_READ),
+        SyncPtr::of(&NULL_WRITE),
+        SyncPtr::of(&NULL_GET_LINE),
+        SyncPtr::of(&NULL_PUT_STR),
+        SyncPtr::of(&NULL_IS_TTY),
+    ],
+    [],
+);
+
+/// Runs `f` with this thread's standard output and error streams dropping what is written;
+/// returns its result and whether it wrote anything.
+fn silenced<T>(f: impl FnOnce() -> T) -> (T, bool) {
+    let w0 = DROPPED_WRITES.with(|c| c.get());
+    // SAFETY: the streams are owned objects; the null stream is static (persistent).
+    let (out, err) = unsafe {
+        (
+            lean_get_set_stdout(NULL_STREAM.get()),
+            lean_get_set_stderr(NULL_STREAM.get()),
+        )
+    };
+    let r = f();
+    unsafe {
+        lean_get_set_stdout(out);
+        lean_get_set_stderr(err);
+    }
+    (r, DROPPED_WRITES.with(|c| c.get()) != w0)
+}
 
 /// Modules whose code never runs under a heartbeat budget (Lake outside `Lake.DSL`, the server's
 /// IO-level code): their ports are written from the Lean source and need not allocate like the
@@ -214,17 +392,23 @@ fn digest(words: &[u64]) -> String {
 
 /// One entry point of a ported module returning an object (owned); `owned` lists the arguments
 /// the entry point consumes. Unchecked, this is `rust()` on the caller's references. When the
-/// module is checked, runs `rust` and releases its result, then runs `lean` (the original). Each
-/// run gets its own new reference to every owned argument, taken just before it, so both see the
-/// same reference counts; the caller's references are released after both. Compares results by
-/// `shape` and heartbeats, logs any difference, and returns the original's result with the
-/// heartbeat count of the original alone.
+/// module is checked, runs `rust` (what it writes to stdout/stderr is dropped, so only the
+/// original's output shows) and releases its result, then runs `lean` (the original). Each run
+/// gets its own new reference to every owned argument, taken just before it, so both see the same
+/// reference counts; the caller's references are released after both. Compares results by `shape`
+/// and heartbeats, logs any difference, and returns the original's result with the heartbeat
+/// count of the original alone.
+///
+/// Heartbeats are compared only when the port's run wrote nothing (a panic message allocates on
+/// the original's side only). The first run pays for Lean closed terms initialized on first use
+/// (`lean_obj_once`) by code both runs call, so when the counts differ the port runs once more,
+/// warm, and that run is compared instead.
 pub fn object(
     module: &str,
     function: &str,
     shape: Shape,
     owned: &[*mut lean_object],
-    rust: impl FnOnce() -> *mut lean_object,
+    rust: impl Fn() -> *mut lean_object,
     lean: impl FnOnce() -> *mut lean_object,
 ) -> *mut lean_object {
     if !checked(module) {
@@ -233,7 +417,7 @@ pub fn object(
     let call = CALLS.fetch_add(1, Ordering::Relaxed);
     let h0 = heartbeats();
     take_refs(owned);
-    let r = rust();
+    let (r, wrote) = silenced(&rust);
     let h1 = heartbeats();
     // SAFETY: owned results.
     let shape_r = unsafe { shape.of(r) };
@@ -243,19 +427,27 @@ pub fn object(
     let l = lean();
     let h3 = heartbeats();
     let shape_l = unsafe { shape.of(l) };
-    release_refs(owned);
     if shape_l != shape_r {
         log_mismatch(module, function, call, &digest(&shape_l), &digest(&shape_r));
     }
-    if h3 - h2 != h1 - h0 && compares_heartbeats(module) {
-        log_mismatch(
-            module,
-            function,
-            call,
-            &format!("{} heartbeats", h3 - h2),
-            &format!("{} heartbeats", h1 - h0),
-        );
+    if h3 - h2 != h1 - h0 && !wrote && compares_heartbeats(module) {
+        // Warm: the closed terms the first run initialized exist now.
+        take_refs(owned);
+        let h4 = heartbeats();
+        let (r2, wrote2) = silenced(&rust);
+        let h5 = heartbeats();
+        unsafe { lean_dec(r2) };
+        if h5 - h4 != h3 - h2 && !wrote2 {
+            log_mismatch(
+                module,
+                function,
+                call,
+                &format!("{} heartbeats", h3 - h2),
+                &format!("{} heartbeats", h5 - h4),
+            );
+        }
     }
+    release_refs(owned);
     set_heartbeats(h0 + (h3 - h2));
     l
 }
@@ -266,7 +458,7 @@ pub fn scalar<T: PartialEq + std::fmt::Debug>(
     module: &str,
     function: &str,
     owned: &[*mut lean_object],
-    rust: impl FnOnce() -> T,
+    rust: impl Fn() -> T,
     lean: impl FnOnce() -> T,
 ) -> T {
     if !checked(module) {
@@ -275,24 +467,30 @@ pub fn scalar<T: PartialEq + std::fmt::Debug>(
     let call = CALLS.fetch_add(1, Ordering::Relaxed);
     let h0 = heartbeats();
     take_refs(owned);
-    let r = rust();
+    let (r, wrote) = silenced(&rust);
     let h1 = heartbeats();
     take_refs(owned);
     let l = lean();
     let h2 = heartbeats();
-    release_refs(owned);
     if l != r {
         log_mismatch(module, function, call, &format!("{l:?}"), &format!("{r:?}"));
     }
-    if h2 - h1 != h1 - h0 && compares_heartbeats(module) {
-        log_mismatch(
-            module,
-            function,
-            call,
-            &format!("{} heartbeats", h2 - h1),
-            &format!("{} heartbeats", h1 - h0),
-        );
+    if h2 - h1 != h1 - h0 && !wrote && compares_heartbeats(module) {
+        take_refs(owned);
+        let h3 = heartbeats();
+        let (_, wrote2) = silenced(&rust);
+        let h4 = heartbeats();
+        if h4 - h3 != h2 - h1 && !wrote2 {
+            log_mismatch(
+                module,
+                function,
+                call,
+                &format!("{} heartbeats", h2 - h1),
+                &format!("{} heartbeats", h4 - h3),
+            );
+        }
     }
+    release_refs(owned);
     set_heartbeats(h0 + (h2 - h1));
     l
 }
