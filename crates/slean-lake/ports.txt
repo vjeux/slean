@@ -3,3 +3,14 @@
 Lake.nameToSharedLib = util::native_lib::name_to_shared_lib
 Lake.nameToStaticLib = util::native_lib::name_to_static_lib
 Lake.getSearchPath = util::native_lib::get_search_path
+Lake.toUpperCamelCaseString = util::casing::to_upper_camel_case_string
+Lake.toUpperCamelCase = util::casing::to_upper_camel_case
+Lake.lpadAscii = util::string::lpad_ascii
+Lake.rpadAscii = util::string::rpad_ascii
+Lake.zpad = util::string::zpad
+Lake.isHex = util::string::is_hex_string
+Lake.lowerHexUInt64 = util::string::lower_hex_uint64
+Lake.relPathFrom = util::file_path::rel_path_from_port
+Lake.mkRelPathString = util::file_path::mk_rel_path_string
+Lake.joinRelative = util::file_path::join_relative_port
+Lake.modOfFilePath = util::file_path::mod_of_file_path

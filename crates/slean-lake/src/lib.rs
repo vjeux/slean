@@ -16,10 +16,7 @@ pub mod exports;
 /// the interpreter finds them by name.
 pub fn entry_points() -> Vec<*const ()> {
     let mut v = exports::entry_points();
-    v.extend(util::casing::entry_points());
-    v.extend(util::string::entry_points());
     v.extend(util::name::entry_points());
-    v.extend(util::file_path::entry_points());
     v.extend(util::exit::entry_points());
     v.extend(util::error::entry_points());
     v.extend(util::small::entry_points());

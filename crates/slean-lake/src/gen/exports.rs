@@ -4,6 +4,59 @@
 //! and its initializers, so the module swaps whole (spec 016).
 
 lean_obj::export! {
+    module lake_util_casing = "Lake.Util.Casing";
+    initializers runtime_initialize_Lake_Util_Casing, meta_initialize_Lake_Util_Casing, initialize_Lake_Util_Casing;
+    imports [
+        Init_Data_String_Basic: runtime_initialize_Init_Data_String_Basic, initialize_Init_Data_String_Basic;
+        Init_Data_String_Modify: runtime_initialize_Init_Data_String_Modify, initialize_Init_Data_String_Modify;
+        Init_Data_String_Search: runtime_initialize_Init_Data_String_Search, initialize_Init_Data_String_Search;
+        Init_Data_Iterators_Consumers_Collect: runtime_initialize_Init_Data_Iterators_Consumers_Collect, initialize_Init_Data_Iterators_Consumers_Collect;
+    ];
+    phases runtime [runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_String_Modify, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_Data_Iterators_Consumers_Collect] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lake.toUpperCamelCaseString" = crate::util::casing::to_upper_camel_case_string {
+        fn l_Lake_toUpperCamelCaseString(x0: lean_obj::LString) -> lean_obj::LString;
+    }
+    port "Lake.toUpperCamelCase" = crate::util::casing::to_upper_camel_case {
+        fn l_Lake_toUpperCamelCase(x0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
+    }
+}
+
+lean_obj::export! {
+    module lake_util_filepath = "Lake.Util.FilePath";
+    initializers runtime_initialize_Lake_Util_FilePath, meta_initialize_Lake_Util_FilePath, initialize_Lake_Util_FilePath;
+    imports [
+        Lean_Data_Json: runtime_initialize_Lean_Data_Json, initialize_Lean_Data_Json;
+        Init_Data_String_TakeDrop: runtime_initialize_Init_Data_String_TakeDrop, initialize_Init_Data_String_TakeDrop;
+        Init_Data_String_Modify: runtime_initialize_Init_Data_String_Modify, initialize_Init_Data_String_Modify;
+        Init_System_Platform: runtime_initialize_Init_System_Platform, initialize_Init_System_Platform;
+    ];
+    phases runtime [runtime_initialize_Lean_Data_Json, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_Data_String_Modify, runtime_initialize_Init_System_Platform] meta [];
+    forward [
+    ];
+    aliases [l_Lake_instDivFilePath__lake, l_Lake_instHDivFilePathString__lake, l_Lake_instToJsonFilePath__lake];
+    globals [];
+    scalar_globals [];
+    port "Lake.relPathFrom" = crate::util::file_path::rel_path_from_port {
+        fn l_Lake_relPathFrom(x0: &lean_types::init::system::file_path::FilePath, x1: lean_types::init::system::file_path::FilePath) -> lean_types::init::system::file_path::FilePath;
+        boxed l_Lake_relPathFrom___boxed;
+    }
+    port "Lake.mkRelPathString" = crate::util::file_path::mk_rel_path_string {
+        fn l_Lake_mkRelPathString(x0: lean_types::init::system::file_path::FilePath) -> lean_obj::LString;
+    }
+    port "Lake.joinRelative" = crate::util::file_path::join_relative_port {
+        fn l_Lake_joinRelative(x0: lean_types::init::system::file_path::FilePath, x1: lean_types::init::system::file_path::FilePath) -> lean_types::init::system::file_path::FilePath;
+    }
+    port "Lake.modOfFilePath" = crate::util::file_path::mod_of_file_path {
+        fn l_Lake_modOfFilePath(x0: lean_types::init::system::file_path::FilePath) -> lean_types::init::prelude::Name;
+    }
+}
+
+lean_obj::export! {
     module lake_util_nativelib = "Lake.Util.NativeLib";
     initializers runtime_initialize_Lake_Util_NativeLib, meta_initialize_Lake_Util_NativeLib, initialize_Lake_Util_NativeLib;
     imports [
@@ -32,5 +85,43 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lake_util_nativelib];
+    module lake_util_string = "Lake.Util.String";
+    initializers runtime_initialize_Lake_Util_String, meta_initialize_Lake_Util_String, initialize_Lake_Util_String;
+    imports [
+        Init_Data_ToString_Basic: runtime_initialize_Init_Data_ToString_Basic, initialize_Init_Data_ToString_Basic;
+        Init_Data_UInt_Lemmas: runtime_initialize_Init_Data_UInt_Lemmas, initialize_Init_Data_UInt_Lemmas;
+        Init_Data_String_Basic: runtime_initialize_Init_Data_String_Basic, initialize_Init_Data_String_Basic;
+        Init_Data_Nat_Fold: runtime_initialize_Init_Data_Nat_Fold, initialize_Init_Data_Nat_Fold;
+        Init_Data_String_Length: runtime_initialize_Init_Data_String_Length, initialize_Init_Data_String_Length;
+    ];
+    phases runtime [runtime_initialize_Init_Data_ToString_Basic, runtime_initialize_Init_Data_UInt_Lemmas, runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_Nat_Fold, runtime_initialize_Init_Data_String_Length] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    port "Lake.lpadAscii" = crate::util::string::lpad_ascii {
+        fn l_Lake_lpadAscii(x0: &lean_obj::LString, x1: char, x2: &lean_obj::Nat) -> lean_obj::LString;
+        boxed l_Lake_lpadAscii___boxed;
+    }
+    port "Lake.rpadAscii" = crate::util::string::rpad_ascii {
+        fn l_Lake_rpadAscii(x0: lean_obj::LString, x1: char, x2: &lean_obj::Nat) -> lean_obj::LString;
+        boxed l_Lake_rpadAscii___boxed;
+    }
+    port "Lake.zpad" = crate::util::string::zpad {
+        fn l_Lake_zpad(x0: lean_obj::Nat, x1: &lean_obj::Nat) -> lean_obj::LString;
+        boxed l_Lake_zpad___boxed;
+    }
+    port "Lake.isHex" = crate::util::string::is_hex_string {
+        fn l_Lake_isHex(x0: &lean_obj::LString) -> bool;
+        boxed l_Lake_isHex___boxed;
+    }
+    port "Lake.lowerHexUInt64" = crate::util::string::lower_hex_uint64 {
+        fn l_Lake_lowerHexUInt64(x0: u64) -> lean_obj::LString;
+        boxed l_Lake_lowerHexUInt64___boxed;
+    }
+}
+
+lean_obj::export! {
+    entry_points [lake_util_casing, lake_util_filepath, lake_util_nativelib, lake_util_string];
 }
