@@ -1,0 +1,365 @@
+//! Port progress: the share of Lean's Lean-written implementation that slean replaced with
+//! Rust. The implementation is every module of the lean4 sources at v4.36.0 outside `Init` and
+//! `Std` (which stay Lean, running on slean-ir): `Lean`, `Lake` (`src/lake`), `LeanChecker`,
+//! `LeanExport`, `LeanIR`, `Leanc`, `LakeMain`. Each module weighs its code lines: lines with
+//! something besides comments and blanks.
+//!
+//! slean says which modules it replaced: `slean --slean-ported` prints one JSON object per
+//! line, `{"module": "Lean.Parser.Basic", "ported": true}` (see `crate::slean`); a slean that
+//! does not know the option has ported nothing.
+
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+/// The top-level directories and files of the implementation, relative to the lean4
+/// checkout's `src`, and the module prefix of each.
+const ROOTS: &[(&str, &str)] = &[
+    ("Lean", "Lean"),
+    ("Lean.lean", "Lean"),
+    ("lake/Lake", "Lake"),
+    ("lake/Lake.lean", "Lake"),
+    ("lake/LakeMain.lean", "LakeMain"),
+    ("LeanChecker.lean", "LeanChecker"),
+    ("LeanExport", "LeanExport"),
+    ("LeanExport.lean", "LeanExport"),
+    ("LeanIR.lean", "LeanIR"),
+    ("Leanc.lean", "Leanc"),
+];
+
+/// The code lines of a Lean source: lines with text outside comments (`--` to the end of the
+/// line, nested `/- … -/`, doc comments included) and string literals count as code too.
+pub fn code_lines(text: &str) -> u64 {
+    let b = text.as_bytes();
+    let (mut i, mut depth, mut in_string) = (0, 0usize, false);
+    let mut line_has_code = false;
+    let mut count = 0;
+    while i < b.len() {
+        let c = b[i];
+        if c == b'\n' {
+            if line_has_code {
+                count += 1;
+            }
+            line_has_code = false;
+            i += 1;
+            continue;
+        }
+        if depth > 0 {
+            if c == b'/' && b.get(i + 1) == Some(&b'-') {
+                depth += 1;
+                i += 2;
+            } else if c == b'-' && b.get(i + 1) == Some(&b'/') {
+                depth -= 1;
+                i += 2;
+            } else {
+                i += 1;
+            }
+            continue;
+        }
+        if in_string {
+            line_has_code = true;
+            if c == b'\\' {
+                i += 2;
+                continue;
+            }
+            if c == b'"' {
+                in_string = false;
+            }
+            i += 1;
+            continue;
+        }
+        match c {
+            b'-' if b.get(i + 1) == Some(&b'-') => {
+                // A line comment: skip to the end of the line.
+                while i < b.len() && b[i] != b'\n' {
+                    i += 1;
+                }
+            }
+            b'/' if b.get(i + 1) == Some(&b'-') => {
+                depth = 1;
+                i += 2;
+            }
+            b'"' => {
+                in_string = true;
+                line_has_code = true;
+                i += 1;
+            }
+            // A character literal holding a quote or a dash must not start a string or a
+            // comment: `'"'`, `'-'`.
+            b'\'' if b.get(i + 2) == Some(&b'\'') => {
+                line_has_code = true;
+                i += 3;
+            }
+            c if c.is_ascii_whitespace() => i += 1,
+            _ => {
+                line_has_code = true;
+                i += 1;
+            }
+        }
+    }
+    if line_has_code {
+        count += 1;
+    }
+    count
+}
+
+/// The implementation's modules and their code lines, from the lean4 checkout's `src`.
+pub fn implementation_modules(src: &Path) -> Result<BTreeMap<String, u64>, String> {
+    let mut out = BTreeMap::new();
+    for (rel, prefix) in ROOTS {
+        let p = src.join(rel);
+        let mut files: Vec<(PathBuf, String)> = vec![];
+        if p.is_dir() {
+            let mut fs = vec![];
+            crate::fetch::files_under(&p, Path::new(""), &[], &mut fs)?;
+            for f in fs {
+                if f.extension().is_some_and(|e| e == "lean") {
+                    let m = format!(
+                        "{prefix}.{}",
+                        f.with_extension("").to_string_lossy().replace('/', ".")
+                    );
+                    files.push((p.join(&f), m));
+                }
+            }
+        } else if p.is_file() {
+            files.push((p.clone(), prefix.to_string()));
+        } else {
+            return Err(format!(
+                "{} is missing from the lean4 checkout",
+                p.display()
+            ));
+        }
+        for (file, module) in files {
+            let text =
+                std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+            out.insert(module, code_lines(&text));
+        }
+    }
+    Ok(out)
+}
+
+/// The modules a slean binary replaced (`slean --slean-ported`); none if it does not know the
+/// option (it declines it).
+pub fn ported_modules(slean: &Path) -> Result<Vec<String>, String> {
+    let o = std::process::Command::new(slean)
+        .arg("--slean-ported")
+        .output()
+        .map_err(|e| format!("{}: {e}", slean.display()))?;
+    if !o.status.success() {
+        return Ok(vec![]);
+    }
+    let mut out = vec![];
+    for l in String::from_utf8_lossy(&o.stdout).lines() {
+        if l.trim().is_empty() {
+            continue;
+        }
+        let v: serde_json::Value = serde_json::from_str(l)
+            .map_err(|e| format!("`slean --slean-ported` printed {l:?}: {e}"))?;
+        if v["ported"].as_bool() == Some(true) {
+            let m = v["module"]
+                .as_str()
+                .ok_or_else(|| format!("`slean --slean-ported` printed {l:?}: no module"))?;
+            out.push(m.to_string());
+        }
+    }
+    Ok(out)
+}
+
+/// The share replaced, overall and by top-level area (`Lean.Elab`, `Lean.Meta`, `Lake`, …).
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+pub struct Progress {
+    pub modules: usize,
+    pub ported_modules: usize,
+    pub lines: u64,
+    pub ported_lines: u64,
+    /// (area, modules, ported modules, lines, ported lines)
+    pub areas: Vec<(String, usize, usize, u64, u64)>,
+    /// Modules slean says it ported that are not modules of the implementation.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unknown: Vec<String>,
+}
+
+/// The area of a module: `Lean.X` when `Lean/X/` is a directory of modules, `Lean` for the
+/// files directly under `Lean/`, the first component for the others.
+fn area(module: &str, lean_dirs: &std::collections::BTreeSet<String>) -> String {
+    let parts: Vec<&str> = module.split('.').collect();
+    if parts[0] == "Lean" && parts.len() >= 2 && lean_dirs.contains(parts[1]) {
+        format!("{}.{}", parts[0], parts[1])
+    } else {
+        parts[0].to_string()
+    }
+}
+
+fn percent(part: u64, total: u64) -> String {
+    if total == 0 {
+        "—".into()
+    } else {
+        format!("{:.1}%", part as f64 * 100.0 / total as f64)
+    }
+}
+
+/// The progress as Markdown: the overall share, then one row per area.
+pub fn table(p: &Progress) -> String {
+    let mut s = format!(
+        "Lean's implementation replaced by Rust: {} of {} code lines ({}), {} of {} modules.\n\n| area | modules | ported | code lines | ported lines | share |\n|---|--:|--:|--:|--:|--:|\n",
+        p.ported_lines,
+        p.lines,
+        percent(p.ported_lines, p.lines),
+        p.ported_modules,
+        p.modules
+    );
+    for (area, m, pm, l, pl) in &p.areas {
+        s.push_str(&format!(
+            "| {area} | {m} | {pm} | {l} | {pl} | {} |\n",
+            percent(*pl, *l)
+        ));
+    }
+    if !p.unknown.is_empty() {
+        s.push_str(&format!(
+            "\nslean also reports ports of modules that are not part of Lean's implementation at v4.36.0: {}\n",
+            p.unknown.join(", ")
+        ));
+    }
+    s
+}
+
+/// What a cross-check log (`SLEAN_RUST_CHECK_LOG`, `SLEAN_CROSSCHECK_LOG`) holds: how many slean
+/// processes ran with the check (each first appends `{"check": …}` or `{"crosscheck": …}`),
+/// and the mismatches by module and function: (module, function, count, the first one's
+/// expected and actual values).
+#[derive(Debug, Default)]
+pub struct CheckLog {
+    pub processes: usize,
+    pub mismatches: Vec<(String, String, usize, String)>,
+}
+
+pub fn read_check_log(log: &Path) -> Result<CheckLog, String> {
+    let text = match std::fs::read_to_string(log) {
+        Ok(t) => t,
+        Err(_) => return Ok(CheckLog::default()),
+    };
+    let mut processes = 0;
+    let mut by: BTreeMap<(String, String), (usize, String)> = BTreeMap::new();
+    for l in text.lines() {
+        if l.trim().is_empty() {
+            continue;
+        }
+        let v: serde_json::Value =
+            serde_json::from_str(l).map_err(|e| format!("{}: {l:?}: {e}", log.display()))?;
+        if v.get("check").is_some() || v.get("crosscheck").is_some() {
+            processes += 1;
+            continue;
+        }
+        let s = |k: &str| match &v[k] {
+            serde_json::Value::String(s) => s.clone(),
+            serde_json::Value::Null => String::new(),
+            other => other.to_string(),
+        };
+        let e = by
+            .entry((s("module"), s("function")))
+            .or_insert((0, String::new()));
+        if e.0 == 0 {
+            e.1 = format!(
+                "call {}: expected {}, actual {}",
+                s("call"),
+                crate::slean::truncate(&s("expected"), 200),
+                crate::slean::truncate(&s("actual"), 200)
+            );
+        }
+        e.0 += 1;
+    }
+    Ok(CheckLog {
+        processes,
+        mismatches: by
+            .into_iter()
+            .map(|((m, f), (n, ex))| (m, f, n, ex))
+            .collect(),
+    })
+}
+
+pub fn progress(sizes: &BTreeMap<String, u64>, ported: &[String]) -> Progress {
+    let mut p = Progress::default();
+    // The directories under Lean/: components X with modules Lean.X.….
+    let lean_dirs: std::collections::BTreeSet<String> = sizes
+        .keys()
+        .filter_map(|m| {
+            let parts: Vec<&str> = m.split('.').collect();
+            (parts[0] == "Lean" && parts.len() >= 3).then(|| parts[1].to_string())
+        })
+        .collect();
+    let mut areas: BTreeMap<String, (usize, usize, u64, u64)> = BTreeMap::new();
+    for (m, lines) in sizes {
+        let is_ported = ported.iter().any(|x| x == m);
+        let a = areas.entry(area(m, &lean_dirs)).or_default();
+        a.0 += 1;
+        a.2 += lines;
+        p.modules += 1;
+        p.lines += lines;
+        if is_ported {
+            a.1 += 1;
+            a.3 += lines;
+            p.ported_modules += 1;
+            p.ported_lines += lines;
+        }
+    }
+    p.areas = areas
+        .into_iter()
+        .map(|(k, (m, pm, l, pl))| (k, m, pm, l, pl))
+        .collect();
+    p.unknown = ported
+        .iter()
+        .filter(|m| !sizes.contains_key(*m))
+        .cloned()
+        .collect();
+    p
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mismatches_by_function() {
+        let dir = std::env::temp_dir().join(format!("slean-oracle-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let log = dir.join("check.jsonl");
+        std::fs::write(
+            &log,
+            "{\"check\":\"all\",\"ported\":[\"Lean.PrivateName\"]}\n{\"module\":\"Lean.Parser.Basic\",\"function\":\"f\",\"call\":3,\"expected\":\"a\",\"actual\":\"b\"}\n{\"check\":\"all\",\"ported\":[\"Lean.PrivateName\"]}\n{\"module\":\"Lean.Parser.Basic\",\"function\":\"f\",\"call\":9,\"expected\":\"c\",\"actual\":\"d\"}\n{\"module\":\"Lean.Elab.App\",\"function\":\"g\",\"call\":1,\"expected\":1,\"actual\":2}\n{\"crosscheck\":\"1\"}\n",
+        )
+        .unwrap();
+        let c = read_check_log(&log).unwrap();
+        assert_eq!(c.processes, 3);
+        let m = c.mismatches;
+        assert_eq!(m.len(), 2);
+        assert_eq!(m[0].0, "Lean.Elab.App");
+        assert_eq!(m[0].3, "call 1: expected 1, actual 2");
+        assert_eq!((m[1].1.as_str(), m[1].2), ("f", 2));
+        assert_eq!(m[1].3, "call 3: expected a, actual b");
+        let none = read_check_log(&dir.join("missing.jsonl")).unwrap();
+        assert_eq!((none.processes, none.mismatches.len()), (0, 0));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn counts_code_lines() {
+        let text = "/-! module doc\n  more -/\nimport Lean\n\n-- comment\ndef x := 1 -- trailing\n/- a /- nested -/ comment -/\ndef s := \"-- not a comment\"\ndef c := '-'\n";
+        assert_eq!(code_lines(text), 4);
+        assert_eq!(code_lines("theorem t : True := by\n  trivial"), 2);
+    }
+
+    #[test]
+    fn areas_and_shares() {
+        let sizes: BTreeMap<String, u64> = [
+            ("Lean.Elab.Term".to_string(), 30),
+            ("Lean.Elab.App".to_string(), 10),
+            ("Lake.Build".to_string(), 60),
+        ]
+        .into_iter()
+        .collect();
+        let p = progress(&sizes, &["Lean.Elab.App".into(), "Nope".into()]);
+        assert_eq!((p.lines, p.ported_lines, p.ported_modules), (100, 10, 1));
+        assert_eq!(p.areas[1], ("Lean.Elab".to_string(), 2, 1, 40, 10));
+        assert_eq!(p.unknown, vec!["Nope".to_string()]);
+    }
+}

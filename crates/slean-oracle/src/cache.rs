@@ -10,11 +10,17 @@ pub struct Cache {
     dir: PathBuf,
     /// Ignore stored results (they are still written).
     pub rerun: bool,
+    /// Per namespace: results found, results stored (computed).
+    stats: std::sync::Mutex<std::collections::BTreeMap<String, (usize, usize)>>,
 }
 
 impl Cache {
     pub fn new(dir: PathBuf, rerun: bool) -> Cache {
-        Cache { dir, rerun }
+        Cache {
+            dir,
+            rerun,
+            stats: Default::default(),
+        }
     }
 
     fn path(&self, namespace: &str, key: &str) -> PathBuf {
@@ -29,15 +35,38 @@ impl Cache {
             return None;
         }
         let text = std::fs::read(self.path(namespace, key)).ok()?;
-        serde_json::from_slice(&text).ok()
+        let v = serde_json::from_slice(&text).ok()?;
+        self.stats
+            .lock()
+            .unwrap()
+            .entry(namespace.to_string())
+            .or_default()
+            .0 += 1;
+        Some(v)
     }
 
     pub fn put<T: Serialize>(&self, namespace: &str, key: &str, value: &T) -> Result<(), String> {
         let path = self.path(namespace, key);
+        self.stats
+            .lock()
+            .unwrap()
+            .entry(namespace.to_string())
+            .or_default()
+            .1 += 1;
         write_atomic(
             &path,
             &serde_json::to_vec(value).map_err(|e| e.to_string())?,
         )
+    }
+
+    /// (results found, results computed) of the namespaces starting with `prefix`.
+    pub fn stats(&self, prefix: &str) -> (usize, usize) {
+        self.stats
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(k, _)| k.starts_with(prefix))
+            .fold((0, 0), |a, (_, v)| (a.0 + v.0, a.1 + v.1))
     }
 }
 

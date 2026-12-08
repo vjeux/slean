@@ -3,11 +3,11 @@
 
 use clap::Parser;
 use slean_oracle::corpora::{self, Options};
-use slean_oracle::corpus::{Ctx, Mode};
+use slean_oracle::corpus::{Ctx, Mode, Status};
 use slean_oracle::report::Report;
 use slean_oracle::slean::Slean;
 use slean_oracle::toolchain::Reference;
-use slean_oracle::{process, run};
+use slean_oracle::{fetch, process, run};
 use std::path::{Path, PathBuf};
 
 pub const USAGE: &str =
@@ -51,6 +51,20 @@ struct OracleArgs {
     /// example. Results are cached per binary and environment.
     #[arg(long)]
     slean_env: Vec<String>,
+    /// Which of slean's Rust ports are switched in (`SLEAN_RUST`): `all`, `none`, a
+    /// comma-separated list of modules, or `each`: one run with every port off, then one per
+    /// port alone, compared with it (the per-module parity check).
+    #[arg(long)]
+    rust: Option<String>,
+    /// Cross-check every Rust replacement against the original on every call
+    /// (`SLEAN_CROSSCHECK=1`; a difference aborts slean, failing the item).
+    #[arg(long)]
+    crosscheck: bool,
+    /// Run the Lean original and the Rust port of these modules (`all`, or comma-separated
+    /// names) at every call and report every mismatch by module and function
+    /// (`SLEAN_RUST_CHECK`); any mismatch fails the run.
+    #[arg(long)]
+    rust_check: Option<String>,
     /// Only run the reference (and check it against the corpus's own expectations).
     #[arg(long)]
     reference_only: bool,
@@ -121,6 +135,40 @@ pub fn work_dir(explicit: Option<PathBuf>) -> PathBuf {
         })
 }
 
+/// Prints what a check log holds and returns its number of mismatches. Fails when slean ran
+/// (`slean_runs` results computed) but no process logged that it ran with the check: a binary
+/// that ignores the switch must not pass as "0 mismatches".
+fn report_checks(log: &Path, slean_runs: usize) -> Result<usize, String> {
+    let c = slean_oracle::porting::read_check_log(log)?;
+    let total: usize = c.mismatches.iter().map(|x| x.2).sum();
+    println!(
+        "\ncross-checks: {} slean process(es) checked, {total} mismatch(es) (log {})",
+        c.processes,
+        log.display()
+    );
+    if c.processes == 0 && slean_runs > 0 {
+        return Err(format!(
+            "no slean process logged a check although slean ran {} item(s): does this binary implement the check switches?",
+            if slean_runs == usize::MAX {
+                "some".to_string()
+            } else {
+                slean_runs.to_string()
+            }
+        ));
+    }
+    if !c.mismatches.is_empty() {
+        println!("\n| module | function | mismatches | first |");
+        println!("|---|---|--:|---|");
+        for (module, function, n, first) in &c.mismatches {
+            println!(
+                "| {module} | {function} | {n} | {} |",
+                first.replace('|', "\\|")
+            );
+        }
+    }
+    Ok(total)
+}
+
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let argv = std::iter::once("cargo xtask oracle".to_string()).chain(args);
     let a = match OracleArgs::try_parse_from(argv) {
@@ -183,6 +231,25 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             Err("the builds differ".into())
         };
     }
+    if a.corpus == "port-progress" {
+        // The share of Lean's implementation that slean replaced with Rust.
+        let src = work.join("src").join("lean4");
+        fetch::git_checkout(
+            corpora::lean_tests::URL,
+            corpora::lean_tests::REV,
+            &src,
+            &work.join("logs"),
+        )?;
+        let sizes = slean_oracle::porting::implementation_modules(&src.join("src"))?;
+        let bin = match a.slean.clone() {
+            Some(p) => p,
+            None => build_slean()?,
+        };
+        let ported = slean_oracle::porting::ported_modules(&bin)?;
+        let p = slean_oracle::porting::progress(&sizes, &ported);
+        println!("{}", slean_oracle::porting::table(&p));
+        return Ok(());
+    }
     let corpus = corpora::by_name(&a.corpus).ok_or_else(|| {
         let names: Vec<&str> = corpora::all().iter().map(|c| c.name()).collect();
         format!(
@@ -196,42 +263,151 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .iter()
         .map(|m| Mode::parse(m))
         .collect::<Result<Vec<_>, _>>()?;
-    let slean = if a.reference_only {
+    let bin = if a.reference_only {
         None
     } else {
-        let bin = match a.slean {
+        Some(match a.slean.clone() {
             Some(p) => p,
             None => build_slean()?,
-        };
-        let env = a
-            .slean_env
-            .iter()
-            .map(|kv| {
-                kv.split_once('=')
-                    .map(|(k, v)| (k.to_string(), v.to_string()))
-                    .ok_or_else(|| format!("--slean-env {kv:?}: expected KEY=VALUE"))
-            })
-            .collect::<Result<Vec<_>, _>>()?;
-        Some(Slean::with_env(&bin, env)?)
+        })
+    };
+    let mut env = a
+        .slean_env
+        .iter()
+        .map(|kv| {
+            kv.split_once('=')
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .ok_or_else(|| format!("--slean-env {kv:?}: expected KEY=VALUE"))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    // Checks (`--rust-check`, `--crosscheck`, or the same switches set in the shell) log to a
+    // fresh file per run: being part of slean's environment, it also makes the run's slean
+    // results fresh, so that every item is checked (and logged) again. Every checked slean
+    // process logs a first line, so that a run whose processes ignored the switch is caught.
+    let rust_check = a.rust_check.clone().or_else(|| {
+        std::env::var(slean_oracle::slean::RUST_CHECK_ENV)
+            .ok()
+            .filter(|s| !s.is_empty())
+    });
+    let crosscheck = a.crosscheck
+        || std::env::var_os(slean_oracle::slean::CROSSCHECK_ENV).is_some_and(|v| !v.is_empty());
+    let check_log = if rust_check.is_some() || crosscheck {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let log = work
+            .join("checks")
+            .join(format!("{}-{now}.jsonl", a.corpus));
+        std::fs::create_dir_all(log.parent().unwrap()).map_err(|e| e.to_string())?;
+        let path = log.to_string_lossy().to_string();
+        if let Some(spec) = &rust_check {
+            env.push((slean_oracle::slean::RUST_CHECK_ENV.into(), spec.clone()));
+            env.push((slean_oracle::slean::RUST_CHECK_LOG_ENV.into(), path.clone()));
+        }
+        if crosscheck {
+            env.push((slean_oracle::slean::CROSSCHECK_ENV.into(), "1".into()));
+            env.push((slean_oracle::slean::CROSSCHECK_LOG_ENV.into(), path));
+        }
+        Some(log)
+    } else {
+        None
     };
     let jobs = a.jobs.unwrap_or_else(|| {
         std::thread::available_parallelism()
             .map(|n| n.get())
             .unwrap_or(1)
     });
-    let ctx = Ctx::new(
-        work.clone(),
-        jobs,
-        reference,
-        slean,
-        a.rerun,
-        !a.no_reference_kernel,
-    )?;
     let opts = Options {
         full: a.full,
-        filter: a.filter,
-        exclude: a.exclude,
+        filter: a.filter.clone(),
+        exclude: a.exclude.clone(),
     };
+    // A context whose slean (if any) runs with `extra` added to its environment.
+    let make_ctx = |extra: Vec<(String, String)>| -> Result<Ctx, String> {
+        let slean = match &bin {
+            Some(b) => Some(Slean::with_env(b, [env.clone(), extra].concat())?),
+            None => None,
+        };
+        Ctx::new(
+            work.clone(),
+            jobs,
+            reference.clone(),
+            slean,
+            a.rerun,
+            !a.no_reference_kernel,
+        )
+    };
+    let rust_env = |spec: &str| vec![(slean_oracle::slean::RUST_ENV.to_string(), spec.to_string())];
+    if a.rust.as_deref() == Some("each") {
+        let Some(b) = &bin else {
+            return Err("--rust each needs slean (not --reference-only)".into());
+        };
+        let ported = slean_oracle::porting::ported_modules(b)?;
+        if ported.is_empty() {
+            return Err(format!(
+                "{} reports no Rust ports (`slean --slean-ported`)",
+                b.display()
+            ));
+        }
+        // The baseline: every port switched off.
+        let base = run::run(&make_ctx(rust_env("none"))?, corpus.as_ref(), &opts, &modes)?;
+        base.write(
+            &work
+                .join("reports")
+                .join(format!("{}-rust-none.json", corpus.name())),
+        )?;
+        println!("{}", base.summary(0));
+        let mut table = vec![];
+        let mut total_regressions = 0;
+        for m in &ported {
+            let r = run::run(&make_ctx(rust_env(m))?, corpus.as_ref(), &opts, &modes)?;
+            r.write(
+                &work
+                    .join("reports")
+                    .join(format!("{}-rust-{m}.json", corpus.name())),
+            )?;
+            let reg = r.regressions(&base);
+            total_regressions += reg.len();
+            let count = |s: Status| r.results.iter().filter(|x| x.status == s).count();
+            table.push(format!(
+                "| {m} | {} | {} | {} | {} | {} |",
+                count(Status::Pass),
+                count(Status::Fail),
+                count(Status::Declined),
+                count(Status::Timeout) + count(Status::Error),
+                reg.len()
+            ));
+            for x in reg.iter().take(a.details) {
+                println!("{m}: regression: {x}");
+            }
+        }
+        println!(
+            "\nEach Rust port alone against every port off ({}, {} items):\n",
+            corpus.name(),
+            base.results.len()
+        );
+        println!("| port | pass | fail | declined | timeout/error | regressions |");
+        println!("|---|--:|--:|--:|--:|--:|");
+        for row in table {
+            println!("{row}");
+        }
+        let mut mismatches = 0;
+        if let Some(log) = &check_log {
+            mismatches = report_checks(log, usize::MAX)?;
+        }
+        return if total_regressions > 0 || mismatches > 0 {
+            Err(format!(
+                "{total_regressions} regression(s), {mismatches} cross-check mismatch(es)"
+            ))
+        } else {
+            Ok(())
+        };
+    }
+    let ctx = make_ctx(match &a.rust {
+        Some(spec) => rust_env(spec),
+        None => vec![],
+    })?;
     let report = run::run(&ctx, corpus.as_ref(), &opts, &modes)?;
     let latest = work
         .join("reports")
@@ -242,6 +418,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     println!("{}", report.summary(a.details));
     println!("report: {}", latest.display());
+    if let Some(log) = &check_log {
+        let (_, slean_runs) = ctx.cache.stats("slean");
+        let n = report_checks(log, slean_runs)?;
+        if n > 0 {
+            return Err(format!("{n} cross-check mismatch(es)"));
+        }
+    }
     if let Some(b) = &a.baseline {
         let baseline = Report::read(b)?;
         let reg = report.regressions(&baseline);

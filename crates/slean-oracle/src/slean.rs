@@ -22,15 +22,48 @@ use std::path::{Path, PathBuf};
 #[derive(Clone, Debug)]
 pub struct Slean {
     pub bin: PathBuf,
-    /// Hash of the binary and of `env`: results cached for one binary and environment are
-    /// reused only for them.
+    /// Hash of the binary, of its sibling `lake` if any, and of `env`: results cached for one
+    /// binary and environment are reused only for them.
     pub id: H,
     /// Extra environment of every slean process (`--slean-env`, e.g. a mode switch).
     pub env: Vec<(String, String)>,
+    /// slean's own `lake`, when the binary has one next to it (`cargo xtask slean` puts both
+    /// in `target/slean-toolchain/bin`): tests that run Lake then run it instead of the
+    /// reference's.
+    pub lake: Option<PathBuf>,
 }
 
 /// Exit code of a declined run.
 pub const DECLINED: i32 = 2;
+
+/// The SLEAN_* variables of the oracle's own environment that configure slean: all of them
+/// but the oracle's own (`SLEAN_ORACLE_DIR`) and the one it sets per process (`SLEAN_TRACE`).
+pub fn inherited_slean_vars() -> Vec<(String, String)> {
+    let mut v: Vec<(String, String)> = std::env::vars()
+        .filter(|(k, _)| k.starts_with("SLEAN_") && k != "SLEAN_ORACLE_DIR" && k != "SLEAN_TRACE")
+        .collect();
+    v.sort();
+    v
+}
+
+/// Selects slean's Rust ports of Lean's implementation: `all`, `none` or a comma-separated
+/// list of module names (the oracle's `--rust`). Proposed in PORTING.md's terms; slean lists
+/// its ports with `slean --slean-ported` (see `crate::porting`).
+pub const RUST_ENV: &str = "SLEAN_RUST";
+
+/// Cross-checks every Rust replacement against the original on every call; a difference
+/// aborts (`slean_leanobj::crosscheck`).
+pub const CROSSCHECK_ENV: &str = "SLEAN_CROSSCHECK";
+
+/// Runs both the Lean original and the Rust port of the listed modules (`all`, or
+/// comma-separated module names) at every call, appending one JSON line per mismatch
+/// (`{"module","function","call","expected","actual"}`) to the file named by
+/// [`RUST_CHECK_LOG_ENV`], without changing the output (PORTING.md).
+pub const RUST_CHECK_ENV: &str = "SLEAN_RUST_CHECK";
+pub const RUST_CHECK_LOG_ENV: &str = "SLEAN_RUST_CHECK_LOG";
+/// With [`CROSSCHECK_ENV`], every slean process first appends `{"crosscheck": …}` to this file
+/// (a C++ cross-check mismatch aborts the process instead of logging).
+pub const CROSSCHECK_LOG_ENV: &str = "SLEAN_CROSSCHECK_LOG";
 
 impl Slean {
     pub fn new(bin: &Path) -> Result<Slean, String> {
@@ -41,8 +74,22 @@ impl Slean {
         let bin = bin
             .canonicalize()
             .map_err(|e| format!("{}: {e}", bin.display()))?;
+        let lake = bin.parent().map(|d| d.join("lake")).filter(|p| p.is_file());
+        // Every SLEAN_* variable of the oracle's own environment goes to slean explicitly,
+        // and so into the key of its results (`toolchain::clean_env` removes the inherited
+        // ones): a switch set in the shell must never reuse results computed without it.
+        let mut env = env;
+        for (k, v) in inherited_slean_vars() {
+            if !env.iter().any(|(e, _)| *e == k) {
+                env.push((k, v));
+            }
+        }
+        env.sort();
         let mut k = hash::KeyBuilder::new("slean");
         k.hash(hash::file(&bin)?);
+        if let Some(l) = &lake {
+            k.str("lake").hash(hash::file(l)?);
+        }
         for (key, v) in &env {
             k.str(key).str(v);
         }
@@ -50,7 +97,35 @@ impl Slean {
             bin,
             id: k.finish(),
             env,
+            lake,
         })
+    }
+
+    /// What the results' cache key is made of, for reports.
+    pub fn key_description(&self) -> String {
+        let mut s = format!(
+            "binary {} ({})",
+            self.bin.display(),
+            hash::file(&self.bin)
+                .map(|h| h.hex()[..12].to_string())
+                .unwrap_or_default()
+        );
+        if let Some(l) = &self.lake {
+            s.push_str(&format!(
+                ", lake {} ({})",
+                l.display(),
+                hash::file(l)
+                    .map(|h| h.hex()[..12].to_string())
+                    .unwrap_or_default()
+            ));
+        }
+        if self.env.is_empty() {
+            s.push_str(", no extra environment");
+        } else {
+            let env: Vec<String> = self.env.iter().map(|(k, v)| format!("{k}={v}")).collect();
+            s.push_str(&format!(", environment {}", env.join(" ")));
+        }
+        s
     }
 
     /// `spec` with slean's extra environment.

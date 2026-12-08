@@ -172,6 +172,9 @@ pub struct PerfReport {
     pub machine: Machine,
     pub runs: u32,
     pub items: Vec<PerfItem>,
+    /// The share of Lean's implementation the measured slean replaced with Rust.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub port: Option<crate::porting::Progress>,
 }
 
 /// Seconds since the Unix epoch as a UTC time `YYYY-MM-DDTHH:MM:SSZ` (Howard Hinnant's civil
@@ -392,6 +395,7 @@ pub fn measure(
         machine,
         runs,
         items: out,
+        port: None,
     })
 }
 
@@ -545,12 +549,25 @@ pub fn table(history: &[PerfReport]) -> String {
         }
         let _ = writeln!(s);
     }
+    if let Some((r, p)) = history
+        .iter()
+        .rev()
+        .find_map(|r| r.port.as_ref().map(|p| (r, p)))
+    {
+        let _ = writeln!(s, "## Port progress\n");
+        let _ = writeln!(
+            s,
+            "The share of Lean's Lean-written implementation (the lean4 sources at v4.36.0 outside `Init` and `Std`, weighted by code lines) that slean replaced with Rust, as `slean --slean-ported` reports it; each port is checked on its own with `cargo xtask oracle <corpus> --rust each`. At slean commit `{}` ({}):\n",
+            r.commit, r.date
+        );
+        let _ = writeln!(s, "{}", crate::porting::table(p));
+    }
     let _ = writeln!(s, "## History\n");
     let _ = writeln!(
         s,
-        "| date | commit | corpora | items compared | instructions (geometric mean of ratios) | wall time (geometric mean of ratios) |"
+        "| date | commit | corpora | items compared | instructions (geometric mean of ratios) | wall time (geometric mean of ratios) | ported |"
     );
-    let _ = writeln!(s, "|---|---|---|--:|--:|--:|");
+    let _ = writeln!(s, "|---|---|---|--:|--:|--:|--:|");
     for r in history {
         let (n, ins, wall) = summary(r);
         let mut corpora: Vec<&str> = r.items.iter().map(|i| i.corpus.as_str()).collect();
@@ -558,9 +575,20 @@ pub fn table(history: &[PerfReport]) -> String {
         let mut seen = HashSet::new();
         corpora.retain(|c| seen.insert(*c));
         let f = |x: Option<f64>| x.map(|v| format!("{v:.3}")).unwrap_or_else(|| "—".into());
+        let ported = r
+            .port
+            .as_ref()
+            .map(|p| {
+                if p.lines == 0 {
+                    "—".to_string()
+                } else {
+                    format!("{:.1}%", p.ported_lines as f64 * 100.0 / p.lines as f64)
+                }
+            })
+            .unwrap_or_else(|| "—".into());
         let _ = writeln!(
             s,
-            "| {} | `{}` | {} | {n} | {} | {} |",
+            "| {} | `{}` | {} | {n} | {} | {} | {ported} |",
             r.date,
             r.commit,
             corpora.join(", "),

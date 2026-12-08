@@ -1,0 +1,367 @@
+//! Lake projects compiled module by module: every module that the reference's Lake built is
+//! compiled again by each side exactly as Lake compiled it (the command line recorded in the
+//! module's `.trace`, with the same `--setup` file), into fresh output files. The messages
+//! (`--json`) and every output (`.olean` and its `.server` and `.private` parts, `.ilean`, the
+//! C file) must be equal between the reference and slean, and the reference's own outputs must
+//! be those its Lake build wrote (determinism, the positive control).
+
+use crate::corpus::{Ctx, Item, ItemResult, Mode, Status, Task};
+use crate::hash::KeyBuilder;
+use crate::process::{self, Exit, Spec, Usage};
+use crate::slean;
+use crate::toolchain;
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+/// One module and the command that compiled it.
+#[derive(Clone, Debug)]
+pub struct ModuleTask {
+    pub module: String,
+    /// `LEAN_PATH` of the compilation.
+    pub lean_path: String,
+    /// The arguments after `lean`, outputs included (`-o`, `-i`, `-c`).
+    pub args: Vec<String>,
+    /// Extra environment (`CI=1` for Mathlib).
+    pub env: Vec<(String, String)>,
+    /// Files whose contents key the cached results (the source and the setup file).
+    pub inputs: Vec<PathBuf>,
+    pub timeout: Duration,
+}
+
+/// The output flags of a Lean command line and the extra files Lean writes next to `-o`.
+const OUTPUT_FLAGS: &[&str] = &["-o", "-i", "-c"];
+const OLEAN_PARTS: &[&str] = &["", ".server", ".private"];
+
+/// The modules of the Lake project build directory `build` (`.lake/build`) compiled by the
+/// command lines their traces record: (module, LEAN_PATH, arguments after `lean`). Traces
+/// without a recorded `lean` command (modules restored from a cache) are left out.
+pub fn modules_of_build(build: &Path) -> Result<Vec<(String, String, Vec<String>)>, String> {
+    let lib = build.join("lib").join("lean");
+    let mut files = vec![];
+    crate::fetch::files_under(&lib, Path::new(""), &[], &mut files)?;
+    let mut out = vec![];
+    for f in files {
+        if f.extension().is_none_or(|e| e != "trace") {
+            continue;
+        }
+        let module = f.with_extension("").to_string_lossy().replace('/', ".");
+        let text = std::fs::read_to_string(lib.join(&f)).map_err(|e| e.to_string())?;
+        let v: serde_json::Value =
+            serde_json::from_str(&text).map_err(|e| format!("{}: {e}", f.display()))?;
+        let Some(cmd) = v["log"]
+            .as_array()
+            .and_then(|l| l.first())
+            .and_then(|m| m["message"].as_str())
+            .and_then(|m| m.strip_prefix(".> "))
+        else {
+            continue;
+        };
+        let mut words = cmd.split(' ');
+        let Some(lean_path) = words.next().and_then(|w| w.strip_prefix("LEAN_PATH=")) else {
+            continue;
+        };
+        let Some(lean) = words.next() else { continue };
+        if !lean.ends_with("/lean") {
+            continue;
+        }
+        let args: Vec<String> = words.map(|w| w.to_string()).collect();
+        out.push((module, lean_path.to_string(), args));
+    }
+    out.sort();
+    Ok(out)
+}
+
+/// Items for every module of `build` (see [`modules_of_build`]).
+pub fn module_items(
+    build: &Path,
+    env: &[(String, String)],
+    timeout: Duration,
+) -> Result<Vec<Item>, String> {
+    let mut items = vec![];
+    for (module, lean_path, args) in modules_of_build(build)? {
+        let inputs: Vec<PathBuf> = args
+            .iter()
+            .enumerate()
+            .filter(|(i, a)| a.ends_with(".lean") || (*i > 0 && args[i - 1] == "--setup"))
+            .map(|(_, a)| PathBuf::from(a))
+            .collect();
+        items.push(Item {
+            id: module.clone(),
+            task: Task::Module(ModuleTask {
+                module,
+                lean_path,
+                args,
+                env: env.to_vec(),
+                inputs,
+                timeout,
+            }),
+            cost: 10.0,
+            serial: false,
+        });
+    }
+    Ok(items)
+}
+
+/// What one side's compilation produced.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+struct Compiled {
+    exit: Exit,
+    /// The `--json` messages, one per line.
+    messages: String,
+    /// The outputs' contents hashes, by output name (`olean`, `olean.server`, …).
+    outputs: Vec<(String, String)>,
+    declined: Option<String>,
+    usage: Usage,
+}
+
+fn compile(ctx: &Ctx, t: &ModuleTask, slean_side: bool) -> Result<Compiled, String> {
+    let (lean, side_id) = match (&ctx.slean, slean_side) {
+        (Some(sl), true) => (
+            ctx.slean_toolchain()?.join("bin").join("lean"),
+            KeyBuilder::new("slean-side")
+                .hash(sl.id)
+                .hash(ctx.reference_id)
+                .finish(),
+        ),
+        _ => (ctx.reference.bin("lean"), ctx.reference_id),
+    };
+    let mut k = KeyBuilder::new("module");
+    k.u64(1).hash(side_id).str(&t.lean_path);
+    for a in &t.args {
+        k.str(a);
+    }
+    for (key, v) in &t.env {
+        k.str(key).str(v);
+    }
+    for i in &t.inputs {
+        k.str(&i.to_string_lossy()).hash(ctx.file_hash(i)?);
+    }
+    let key = k.finish().hex();
+    let ns = if slean_side {
+        "slean-module"
+    } else {
+        "reference-module"
+    };
+    if let Some(c) = ctx.cache.get::<Compiled>(ns, &key) {
+        return Ok(c);
+    }
+    let dir = ctx.work.join("tmp").join("modules").join(&key[..16]);
+    crate::fetch::remove_tree(&dir)?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    // The arguments with every output redirected into `dir`.
+    let mut args = t.args.clone();
+    let mut outs: Vec<(String, PathBuf)> = vec![];
+    for i in 0..args.len().saturating_sub(1) {
+        if OUTPUT_FLAGS.contains(&args[i].as_str()) {
+            let name = match args[i].as_str() {
+                "-o" => "olean",
+                "-i" => "ilean",
+                _ => "c",
+            };
+            let p = dir.join(format!("out.{name}"));
+            args[i + 1] = p.to_string_lossy().to_string();
+            if name == "olean" {
+                for part in OLEAN_PARTS {
+                    outs.push((
+                        format!("olean{part}"),
+                        PathBuf::from(format!("{}{part}", p.display())),
+                    ));
+                }
+            } else {
+                outs.push((name.to_string(), p));
+            }
+        }
+    }
+    let mut path = std::ffi::OsString::from(lean.parent().unwrap());
+    if let Some(p) = std::env::var_os("PATH") {
+        path.push(":");
+        path.push(p);
+    }
+    let mut spec = toolchain::clean_env(Spec::new(&lean, &ctx.work))
+        .args(&args)
+        .env("LEAN_PATH", &t.lean_path)
+        .env("PATH", path)
+        .timeout(t.timeout);
+    for (k, v) in &t.env {
+        spec = spec.env(k, v);
+    }
+    if let (Some(sl), true) = (&ctx.slean, slean_side) {
+        spec = sl.apply(spec);
+    }
+    let out = dir.join("stdout.txt");
+    let err = dir.join("stderr.txt");
+    let o = process::run_split(&spec, &out, &err)?;
+    let messages = std::fs::read_to_string(&out).unwrap_or_default();
+    let stderr = std::fs::read_to_string(&err).unwrap_or_default();
+    let declined = if slean_side {
+        slean::decline_reason(o.exit.code(), &format!("{messages}\n{stderr}"), true)
+    } else {
+        None
+    };
+    let mut outputs = vec![];
+    for (name, p) in &outs {
+        if p.is_file() {
+            outputs.push((name.clone(), crate::hash::file(p)?.hex()));
+        }
+    }
+    let c = Compiled {
+        exit: o.exit,
+        messages: if stderr.trim().is_empty() {
+            messages
+        } else {
+            format!("{messages}\n[stderr]\n{stderr}")
+        },
+        outputs,
+        declined,
+        usage: o.usage,
+    };
+    crate::fetch::remove_tree(&dir)?;
+    if c.exit != Exit::Timeout {
+        ctx.cache.put(ns, &key, &c)?;
+    }
+    Ok(c)
+}
+
+/// The hashes of the outputs Lake's build wrote for the module (the paths in the arguments).
+fn build_outputs(t: &ModuleTask) -> Result<Vec<(String, String)>, String> {
+    let mut out = vec![];
+    for i in 0..t.args.len().saturating_sub(1) {
+        let name = match t.args[i].as_str() {
+            "-o" => "olean",
+            "-i" => "ilean",
+            "-c" => "c",
+            _ => continue,
+        };
+        let p = &t.args[i + 1];
+        let parts: &[&str] = if name == "olean" { OLEAN_PARTS } else { &[""] };
+        for part in parts {
+            let f = PathBuf::from(format!("{p}{part}"));
+            if f.is_file() {
+                out.push((format!("{name}{part}"), crate::hash::file(&f)?.hex()));
+            }
+        }
+    }
+    Ok(out)
+}
+
+fn differing_outputs(a: &[(String, String)], b: &[(String, String)]) -> Vec<String> {
+    let mut names: Vec<&String> = a.iter().chain(b).map(|(n, _)| n).collect();
+    names.sort();
+    names.dedup();
+    names
+        .into_iter()
+        .filter(|n| {
+            a.iter().find(|(m, _)| m == *n).map(|x| &x.1)
+                != b.iter().find(|(m, _)| m == *n).map(|x| &x.1)
+        })
+        .map(|n| n.to_string())
+        .collect()
+}
+
+/// Compiles the module on both sides and compares.
+pub fn check(ctx: &Ctx, item: &Item, t: &ModuleTask) -> Result<ItemResult, String> {
+    let r = compile(ctx, t, false)?;
+    let lake = build_outputs(t)?;
+    let mut res = ItemResult {
+        id: item.id.clone(),
+        mode: Mode::Elab,
+        status: Status::NotRun,
+        detail: String::new(),
+        decline_reason: None,
+        reference_ok: Some(true),
+        reference_detail: String::new(),
+        reference_verdict: None,
+        reference_usage: Some(r.usage),
+        slean_usage: None,
+    };
+    let differ = differing_outputs(&r.outputs, &lake);
+    if !differ.is_empty() {
+        res.reference_ok = Some(false);
+        res.reference_detail = format!(
+            "compiled again, the reference writes different {} than its Lake build",
+            differ.join(", ")
+        );
+    }
+    if ctx.slean.is_none() {
+        return Ok(res);
+    }
+    let s = compile(ctx, t, true)?;
+    res.slean_usage = Some(s.usage);
+    if let Some(reason) = s.declined {
+        res.status = Status::Declined;
+        res.decline_reason = Some(reason);
+        return Ok(res);
+    }
+    if s.exit == Exit::Timeout {
+        res.status = Status::Timeout;
+        return Ok(res);
+    }
+    let mut problems = vec![];
+    if s.exit != r.exit {
+        problems.push(format!("exit: reference {}, slean {}", r.exit, s.exit));
+    }
+    if s.messages != r.messages {
+        problems.push(format!(
+            "messages differ (- reference, + slean):\n{}",
+            crate::normalize::line_diff(&r.messages, &s.messages, 30)
+        ));
+    }
+    let differ = differing_outputs(&r.outputs, &s.outputs);
+    if !differ.is_empty() {
+        problems.push(format!("outputs differ: {}", differ.join(", ")));
+    }
+    if problems.is_empty() {
+        res.status = Status::Pass;
+    } else {
+        res.status = Status::Fail;
+        res.detail = slean::truncate(&problems.join("\n"), 3000);
+    }
+    Ok(res)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn outs(v: &[(&str, &str)]) -> Vec<(String, String)> {
+        v.iter()
+            .map(|(a, b)| (a.to_string(), b.to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn outputs_compare_by_name_and_hash() {
+        let a = outs(&[("olean", "1"), ("ilean", "2"), ("c", "3")]);
+        assert!(differing_outputs(&a, &a).is_empty());
+        let b = outs(&[("olean", "1"), ("ilean", "9"), ("olean.private", "4")]);
+        assert_eq!(
+            differing_outputs(&a, &b),
+            vec![
+                "c".to_string(),
+                "ilean".to_string(),
+                "olean.private".to_string()
+            ]
+        );
+    }
+
+    #[test]
+    fn trace_commands_are_parsed() {
+        let dir = std::env::temp_dir().join(format!("slean-modules-test-{}", std::process::id()));
+        let lib = dir.join("lib").join("lean").join("A");
+        std::fs::create_dir_all(&lib).unwrap();
+        std::fs::write(
+            lib.join("B.trace"),
+            r#"{"log":[{"message":".> LEAN_PATH=/x:/y /t/bin/lean /p/A/B.lean -o /b/A/B.olean -i /b/A/B.ilean -c /b/ir/A/B.c --setup /b/ir/A/B.setup.json --json","level":"trace"}]}"#,
+        )
+        .unwrap();
+        std::fs::write(lib.join("C.trace"), r#"{"log":[]}"#).unwrap();
+        let m = modules_of_build(&dir).unwrap();
+        assert_eq!(m.len(), 1);
+        assert_eq!(m[0].0, "A.B");
+        assert_eq!(m[0].1, "/x:/y");
+        assert_eq!(m[0].2[0], "/p/A/B.lean");
+        assert_eq!(m[0].2.last().unwrap(), "--json");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

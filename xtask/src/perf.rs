@@ -143,13 +143,26 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if !git(&["status", "--porcelain", "--untracked-files=no"]).is_empty() {
         commit.push_str("-dirty");
     }
-    let report = perf::measure(
+    let mut report = perf::measure(
         &ctx,
         &items,
         a.runs,
         &commit,
         perf::describe_machine(a.machine_id),
     )?;
+    // Port progress of the measured slean (the share of Lean's implementation in Rust).
+    if let Some(sl) = &ctx.slean {
+        let src = work.join("src").join("lean4");
+        slean_oracle::fetch::git_checkout(
+            corpora::lean_tests::URL,
+            corpora::lean_tests::REV,
+            &src,
+            &work.join("logs"),
+        )?;
+        let sizes = slean_oracle::porting::implementation_modules(&src.join("src"))?;
+        let ported = slean_oracle::porting::ported_modules(&sl.bin)?;
+        report.port = Some(slean_oracle::porting::progress(&sizes, &ported));
+    }
     ctx.save_file_hashes()?;
     let dir = repo_root().join("perf");
     let results = dir.join("results");

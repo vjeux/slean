@@ -14,8 +14,12 @@ pub struct Report {
     pub started: u64,
     pub wall_s: f64,
     pub reference: String,
-    /// The slean binary and its hash, unless only the reference ran.
+    /// The slean binary and what its results' cache key is made of, unless only the reference
+    /// ran.
     pub slean: Option<String>,
+    /// Per side (`slean`, `reference`): results found in the cache, results computed.
+    #[serde(default)]
+    pub cache: Vec<(String, usize, usize)>,
     pub notes: Vec<String>,
     pub results: Vec<ItemResult>,
 }
@@ -60,6 +64,14 @@ impl Report {
             self.reference,
             self.slean.as_deref().unwrap_or("not run")
         );
+        if !self.cache.is_empty() {
+            let parts: Vec<String> = self
+                .cache
+                .iter()
+                .map(|(side, found, computed)| format!("{side} {found} cached / {computed} run"))
+                .collect();
+            let _ = writeln!(s, "results: {}", parts.join("; "));
+        }
         for n in &self.notes {
             let _ = writeln!(s, "note: {n}");
         }

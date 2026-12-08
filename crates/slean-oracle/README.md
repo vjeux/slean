@@ -37,7 +37,8 @@ of differing `.olean` files). `cargo xtask perf` measures speed on the same item
 | `arena` | the Lean Kernel Arena's tests, exports built like the arena's `lka.py` does; `--full` adds the real-world projects (Mathlib, cslib, …). The reference's verdicts equal those of the arena's own `official` checker on all 272 default tests. | kernel |
 | `lean-core` | the toolchain's own library (Init, Std, Lean, Lake, …) exported with `leanexport` | kernel, decls |
 | `lean-bench` | the programs of [lean-bench](https://github.com/vjeux/lean-bench), with its Mathlib v4.36.0 project | elab, kernel, decls, oleans |
-| `mathlib` | Mathlib v4.36.0 from its cache: the export of the whole library | kernel, decls |
+| `mathlib` | Mathlib v4.36.0 from its cache: the export of the whole library, and the whole closure checked from its `.olean` files (`olean/Mathlib`) | kernel, decls |
+| `mathlib-slice` | the closure of `Mathlib.Order.Basic`, built by the reference's Lake; every Mathlib module of it compiled again on each side with Lake's own command line and setup file | elab (messages and outputs) |
 | `edits` | edit replay on Lake projects: lean-bench's 42-module `LakeParallel`, the closure of `Mathlib.Order.Basic` | edits |
 
 ## Modes
@@ -71,6 +72,29 @@ of differing `.olean` files). `cargo xtask perf` measures speed on the same item
   `LakeParallel`, and the 368-module closure of `Mathlib.Order.Basic` (built with `CI=1`, as
   Mathlib's cache is, since `says` reads it), whose hand-written edits include a proof that
   stops realizing `Ne.eq_def` (which changes the module's public `.olean`).
+
+Module items (`mathlib-slice`, and the grh corpus to come) compile one module of a Lake
+project the way the reference's Lake compiled it: the command line its `.trace` records, the
+same `--setup` file, outputs redirected to fresh files. The `--json` messages, the exit code
+and every output (`.olean` with its `.server` and `.private` parts, `.ilean`, the C file) must
+be equal on both sides, and the reference's must equal what its Lake build wrote.
+
+## Rust ports of Lean's implementation
+
+slean replaces Lean's Lean-written implementation module by module (PORTING.md). The oracle
+checks each port on its own and counts what is ported:
+- `--rust <all|none|modules>` runs slean with exactly those ports switched in
+  (`SLEAN_RUST`); `--rust each` runs the corpus once with every port off, then once per port
+  alone, and lists each port's regressions against the run with every port off (any
+  regression fails);
+- `--rust-check <all|modules>` runs the Lean original and the Rust port side by side at
+  every call (`SLEAN_RUST_CHECK`) and reports the mismatches by module and function (any
+  mismatch fails); `--crosscheck` does the same for the C++ replacements
+  (`SLEAN_CROSSCHECK`, which aborts on the first difference);
+- `cargo xtask oracle port-progress` prints the share of Lean's implementation (the lean4
+  sources outside `Init` and `Std`, 210,446 code lines in 1,424 modules at v4.36.0) that
+  `slean --slean-ported` reports as replaced, by area; `cargo xtask perf` records it with each
+  run in [`perf/`](../../perf).
 
 ## What slean must do for the oracle
 

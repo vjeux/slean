@@ -98,6 +98,15 @@ pub fn run(
     eprintln!("oracle: preparing {}", corpus.name());
     let prepared = corpus.prepare(ctx, opts)?;
     let mut notes = prepared.notes;
+    if ctx.slean.is_some() {
+        for (k, v) in crate::slean::inherited_slean_vars() {
+            let note = format!(
+                "{k}={v} is set in the oracle's environment: slean runs with it, and its results are keyed by it (pass it with --slean-env to make that explicit)"
+            );
+            eprintln!("oracle: warning: {note}");
+            notes.push(note);
+        }
+    }
     let items: Vec<corpus::Item> = prepared
         .items
         .into_iter()
@@ -130,19 +139,14 @@ pub fn run(
         started,
         wall_s: start.elapsed().as_secs_f64(),
         reference: ctx.reference.version.clone(),
-        slean: ctx.slean.as_ref().map(|s| {
-            let env: Vec<String> = s.env.iter().map(|(k, v)| format!("{k}={v}")).collect();
-            format!(
-                "{} ({}){}",
-                s.bin.display(),
-                &s.id.hex()[..12],
-                if env.is_empty() {
-                    String::new()
-                } else {
-                    format!(" with {}", env.join(" "))
-                }
-            )
-        }),
+        slean: ctx.slean.as_ref().map(|s| s.key_description()),
+        cache: ["slean", "reference"]
+            .iter()
+            .map(|side| {
+                let (found, computed) = ctx.cache.stats(side);
+                (side.to_string(), found, computed)
+            })
+            .collect(),
         notes,
         results,
     })

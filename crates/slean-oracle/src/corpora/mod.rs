@@ -6,6 +6,7 @@ pub mod lean_bench;
 pub mod lean_core;
 pub mod lean_tests;
 pub mod mathlib;
+pub mod mathlib_slice;
 
 use crate::corpus::{Ctx, Item};
 use std::path::PathBuf;
@@ -62,6 +63,7 @@ pub fn all() -> Vec<Box<dyn Corpus>> {
         Box::new(lean_core::LeanCore),
         Box::new(lean_tests::LeanTests),
         Box::new(mathlib::Mathlib),
+        Box::new(mathlib_slice::MathlibSlice),
     ]
 }
 

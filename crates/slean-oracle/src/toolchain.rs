@@ -142,6 +142,13 @@ pub fn clean_env(mut spec: Spec) -> Spec {
         spec = spec.env_remove(*v);
     }
     spec = spec.env_remove("CI");
+    // slean's switches reach slean only explicitly (`Slean::env`, part of its results' key),
+    // and no LEAN_* or LAKE_* variable of the oracle's environment reaches any tool.
+    for (k, _) in std::env::vars() {
+        if k.starts_with("SLEAN_") || k.starts_with("LEAN_") || k.starts_with("LAKE_") {
+            spec = spec.env_remove(k);
+        }
+    }
     let proxied = ["http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY"]
         .iter()
         .any(|v| std::env::var_os(v).is_some_and(|x| !x.is_empty()));

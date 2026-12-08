@@ -124,6 +124,7 @@ pub enum Task {
     Oleans(OleansTask),
     Edits(crate::edits::EditsTask),
     OleanCheck(OleanCheckTask),
+    Module(crate::modules::ModuleTask),
 }
 
 /// A whole import closure checked from its `.olean` files: the reference's `leanchecker
@@ -266,6 +267,7 @@ impl Item {
             Task::Oleans(_) => Mode::Oleans,
             Task::Edits(_) => Mode::Edits,
             Task::OleanCheck(_) => Mode::Kernel,
+            Task::Module(_) => Mode::Elab,
         }
     }
 }
@@ -788,7 +790,8 @@ pub fn decline_marker(text: &str) -> Option<String> {
 ///   (or a copy), not a symbolic link, because Lean finds its sysroot from the resolved path of
 ///   its executable, which must be this directory's `bin/lean`;
 /// - every other file of `bin` hard-linked (or copied), not symbolically linked, because
-///   programs find their siblings (`lake` finds `lean`) next to their own path;
+///   programs find their siblings (`lake` finds `lean`) next to their own path; `bin/lake` is
+///   slean's own `lake` when the slean binary has one next to it;
 /// - with `src`, `src/lean` the lean4 checkout's `src/` (sources at the same tag): the layout
 ///   of Lean's build tree that its test suite assumes (the language server tests normalize
 ///   source paths that resolve to `…/src/Lean/…`, while the release keeps them in
@@ -832,8 +835,10 @@ pub fn test_toolchain(
         let e = e.map_err(|e| e.to_string())?;
         let name = e.file_name();
         let to = bin.join(&name);
-        let from = match (&slean, name == "lean") {
-            (Some(sl), true) => sl.bin.clone(),
+        let from = match (&slean, name.to_str()) {
+            (Some(sl), Some("lean")) => sl.bin.clone(),
+            // slean's own lake, when it has one.
+            (Some(sl), Some("lake")) if sl.lake.is_some() => sl.lake.clone().unwrap(),
             _ => e.path(),
         };
         // Hard links (or copies): a program that finds its siblings from its own path must
@@ -1182,6 +1187,15 @@ fn check_decls(ctx: &Ctx, item: &Item, t: &DeclsTask) -> Result<ItemResult, Stri
                 o.exit,
                 slean::truncate(log_text.trim(), 600)
             ),
+            decline_reason: None,
+            usage: o.usage,
+        }
+    } else if crate::hash::file(&out)? == ctx.file_hash(&t.reference)? {
+        // Byte for byte the reference's export: equal declarations without parsing either
+        // (a Mathlib export is 6 GB).
+        DeclsRun {
+            status: Status::Pass,
+            detail: "byte for byte the reference's export".into(),
             decline_reason: None,
             usage: o.usage,
         }
@@ -1679,6 +1693,7 @@ pub fn check(ctx: &Ctx, item: &Item, sides: Option<&ScriptSides>) -> ItemResult 
         Task::Oleans(t) => check_oleans(ctx, item, t),
         Task::Edits(t) => crate::edits::check(ctx, item, t),
         Task::OleanCheck(t) => check_olean_kernel(ctx, item, t),
+        Task::Module(t) => crate::modules::check(ctx, item, t),
     };
     r.unwrap_or_else(|e| ItemResult {
         id: item.id.clone(),
