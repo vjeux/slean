@@ -79,6 +79,39 @@ pub struct Recording {
     pub reads: Vec<(Read, Fp)>,
     /// The state the query wrote, in the order of the first write to each.
     pub writes: Vec<Read>,
+    /// The constants the query added, by name fingerprint ([`const_added`]).
+    pub added: Vec<Fp>,
+}
+
+impl Read {
+    /// A canonical serialization of the key (a tag byte, then the fields, little-endian), for
+    /// fingerprints over recordings.
+    pub fn key_bytes(&self, out: &mut Vec<u8>) {
+        let mut put = |tag: u8, fields: &[u128]| {
+            out.push(tag);
+            for f in fields {
+                out.extend_from_slice(&f.to_le_bytes());
+            }
+        };
+        match *self {
+            Read::Const { name, part } => put(0, &[name, part as u128]),
+            Read::ConstSet { scope } => put(1, &[scope]),
+            Read::Ext { ext } => put(2, &[ext]),
+            Read::ExtKey { ext, key } => put(3, &[ext, key]),
+            Read::Index { index, path, key } => put(4, &[index, path, key]),
+            Read::IndexAll { index, path } => put(5, &[index, path]),
+            Read::Option { name } => put(6, &[name]),
+            Read::Realized { for_const, name } => put(7, &[for_const, name]),
+            Read::TcCache { key } => put(8, &[key]),
+            Read::Source => put(9, &[]),
+            Read::Position => put(10, &[]),
+            Read::FreshIdBase => put(11, &[]),
+            Read::IoFile { path } => put(12, &[path]),
+            Read::IoEnv { name } => put(13, &[name]),
+            Read::Global { ref_id } => put(14, &[ref_id as u128]),
+            Read::Volatile => put(15, &[]),
+        }
+    }
 }
 
 impl Recording {
@@ -120,6 +153,7 @@ struct FrameState {
     seen: HashMap<Read, ()>,
     written: HashMap<Read, ()>,
     writes: Vec<Read>,
+    added: Vec<Fp>,
 }
 
 /// A recording frame. Cloning shares the frame, also across threads (for tasks spawned inside
@@ -138,6 +172,7 @@ impl Frame {
             seen: HashMap::new(),
             written: HashMap::new(),
             writes: Vec::new(),
+            added: Vec::new(),
         })))
     }
 
@@ -146,6 +181,7 @@ impl Frame {
         Recording {
             reads: st.reads.clone(),
             writes: st.writes.clone(),
+            added: st.added.clone(),
         }
     }
 }
@@ -242,17 +278,50 @@ pub fn recording_enabled() -> bool {
 }
 
 /// The current version of each environment extension's state, by the extension's name
-/// fingerprint: 0 until the file writes it, then a hash of the extension and the count of its
-/// writes (deterministic for a sequential elaboration).
-static EXT_VERSIONS: Mutex<Option<HashMap<Fp, (Fp, u64)>>> = Mutex::new(None);
+/// fingerprint: 0 until the file writes it. A command's writes move it at the command's end to
+/// H(version, the command's input fingerprint, ext) ([`finish`]): the state a command leaves is a
+/// function of its inputs (the verifying-trace rule), so equal versions mean equal states, across
+/// runs too. A write outside any frame (none of a command's inputs known) moves it to a value no
+/// other process produces (a per-process nonce and a count), so its readers are not reused across
+/// processes.
+static EXT_VERSIONS: Mutex<Option<HashMap<Fp, Fp>>> = Mutex::new(None);
 
 fn ext_version(ext: Fp) -> Fp {
     EXT_VERSIONS
         .lock()
         .unwrap()
         .as_ref()
-        .and_then(|m| m.get(&ext))
-        .map_or(0, |v| v.0)
+        .and_then(|m| m.get(&ext).copied())
+        .unwrap_or(0)
+}
+
+/// A fingerprint no other process produces, for state changed outside any frame.
+fn frameless_fp(key: Fp) -> Fp {
+    static NONCE: std::sync::OnceLock<u128> = std::sync::OnceLock::new();
+    static COUNT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let nonce = *NONCE.get_or_init(|| {
+        let t = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos());
+        let mut b = Vec::with_capacity(20);
+        b.extend_from_slice(&t.to_le_bytes());
+        b.extend_from_slice(&std::process::id().to_le_bytes());
+        fp_bytes(&b)
+    });
+    let n = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let mut b = Vec::with_capacity(40);
+    b.extend_from_slice(&nonce.to_le_bytes());
+    b.extend_from_slice(&key.to_le_bytes());
+    b.extend_from_slice(&n.to_le_bytes());
+    fp_bytes(&b)
+}
+
+fn mix(a: Fp, b: Fp, c: Fp) -> Fp {
+    let mut v = Vec::with_capacity(48);
+    for x in [a, b, c] {
+        v.extend_from_slice(&x.to_le_bytes());
+    }
+    fp_bytes(&v)
 }
 
 /// Records a read of the extension `ext`'s state (INCREMENTAL.md 11) in the current frame.
@@ -262,27 +331,81 @@ pub fn record_ext(ext: Fp) {
     }
 }
 
-/// A write of the extension `ext`'s state: its version changes, and the current frame's own
-/// later reads of it are not dependencies.
+/// A write of the extension `ext`'s state: the current frame's own later reads of it are not
+/// dependencies, and its version moves when the frame's command finishes ([`finish`]); outside
+/// any frame it moves now ([`frameless_fp`]).
 pub fn write_ext(ext: Fp) {
     if !recording_enabled() {
         return;
     }
-    {
-        let mut g = EXT_VERSIONS.lock().unwrap();
-        let e = g
-            .get_or_insert_with(HashMap::new)
-            .entry(ext)
-            .or_insert((0, 0));
-        e.1 += 1;
-        let mut b = Vec::with_capacity(24);
-        b.extend_from_slice(&ext.to_le_bytes());
-        b.extend_from_slice(&e.1.to_le_bytes());
-        e.0 = fp_bytes(&b);
-    }
     if active() {
         wrote(Read::Ext { ext });
+    } else {
+        let mut g = EXT_VERSIONS.lock().unwrap();
+        let m = g.get_or_insert_with(HashMap::new);
+        let v = m.get(&ext).copied().unwrap_or(0);
+        m.insert(ext, mix(v, frameless_fp(ext), ext));
     }
+}
+
+/// The file added the constant `name` (by name fingerprint; Lean's `registerConstAdded`): its
+/// fingerprint is set when the frame's command finishes, from the command's inputs ([`finish`]),
+/// and the frame's own later reads of it are not dependencies. Outside any frame it gets a
+/// fingerprint no other process produces.
+pub fn const_added(name: Fp) {
+    if !recording_enabled() {
+        return;
+    }
+    let in_frame = CURRENT.with(|c| {
+        let c = c.borrow();
+        let Some(frame) = c.last() else { return false };
+        let mut st = frame.0.lock().unwrap();
+        st.added.push(name);
+        for part in [
+            ConstPart::Exists,
+            ConstPart::Kind,
+            ConstPart::Interface,
+            ConstPart::Body,
+        ] {
+            st.written.insert(Read::Const { name, part }, ());
+        }
+        true
+    });
+    if !in_frame {
+        set_local(name, frameless_fp(name));
+    }
+}
+
+/// The fingerprint of a command's inputs: its syntax and every read with what it saw.
+pub fn input_fp(syntax: Fp, rec: &Recording) -> Fp {
+    let mut b = Vec::with_capacity(16 + rec.reads.len() * 56);
+    b.extend_from_slice(&syntax.to_le_bytes());
+    for (r, fp) in &rec.reads {
+        r.key_bytes(&mut b);
+        b.extend_from_slice(&fp.to_le_bytes());
+    }
+    fp_bytes(&b)
+}
+
+/// Finishes a command whose frame recorded `rec`: the extensions it wrote move to
+/// H(version, input, ext) and the constants it added get H(name, input, 0), `input` being
+/// [`input_fp`]. Returns the input fingerprint.
+pub fn finish(syntax: Fp, rec: &Recording) -> Fp {
+    let input = input_fp(syntax, rec);
+    {
+        let mut g = EXT_VERSIONS.lock().unwrap();
+        let m = g.get_or_insert_with(HashMap::new);
+        for w in &rec.writes {
+            if let Read::Ext { ext } = *w {
+                let v = m.get(&ext).copied().unwrap_or(0);
+                m.insert(ext, mix(v, input, ext));
+            }
+        }
+    }
+    for &name in &rec.added {
+        set_local(name, mix(name, input, 0));
+    }
+    input
 }
 
 /// Forgets the extension versions (a new file).
@@ -468,7 +591,7 @@ fn hint_of(read: &Read) -> Option<String> {
 }
 
 /// One logged command: its byte position, its reads (with what they saw) and its writes.
-fn log_line(pos: usize, syntax: Fp, rec: &Recording) -> String {
+fn log_line(pos: usize, syntax: Fp, input: Fp, rec: &Recording) -> String {
     let reads: Vec<String> = rec
         .reads
         .iter()
@@ -488,7 +611,8 @@ fn log_line(pos: usize, syntax: Fp, rec: &Recording) -> String {
         .map(|w| format!("\"{}\"", format!("{w:?}").replace('"', "'")))
         .collect();
     format!(
-        "{{\"pos\":{pos},\"syntax\":\"{syntax:032x}\",\"reads\":[{}],\"writes\":[{}]}}\n",
+        "{{\"pos\":{pos},\"syntax\":\"{syntax:032x}\",\"input\":\"{input:032x}\",\"added\":{},\"reads\":[{}],\"writes\":[{}]}}\n",
+        rec.added.len(),
         reads.join(","),
         writes.join(",")
     )
@@ -600,10 +724,11 @@ pub unsafe extern "C" fn slean_record_command_end(
     {
         use std::io::Write;
         let syntax = COMMANDS.with(|c| c.borrow_mut().pop()).unwrap_or(0);
+        let input = finish(syntax, &rec);
         let _ = log
             .lock()
             .unwrap()
-            .write_all(log_line(unbox_nat(pos), syntax, &rec).as_bytes());
+            .write_all(log_line(unbox_nat(pos), syntax, input, &rec).as_bytes());
     }
     s
 }
@@ -713,26 +838,78 @@ mod tests {
         env.find(1, ConstPart::Interface);
     }
 
+    /// Serializes the tests that use the process-wide registries (extension versions, locals).
+    static GLOBALS: Mutex<()> = Mutex::new(());
+
     #[test]
     fn extension_reads_see_versions_and_own_writes_are_not_reads() {
+        let _g = GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
         clear_exts();
-        let ((), first) = recording(|| {
-            record_ext(5);
-            write_ext(5);
-            record_ext(5); // written by this frame: not a dependency
-        });
+        let command = || {
+            recording(|| {
+                record_ext(5);
+                write_ext(5);
+                record_ext(5); // written by this frame: not a dependency
+            })
+            .1
+        };
+        let first = command();
         assert_eq!(first.reads, vec![(Read::Ext { ext: 5 }, 0)]);
+        assert_eq!(first.writes, vec![Read::Ext { ext: 5 }]);
+        // The version moves when the command finishes, from its inputs.
+        let ((), before) = recording(|| record_ext(5));
+        assert_eq!(before.reads[0].1, 0);
+        finish(1, &first);
         let ((), second) = recording(|| record_ext(5));
         let v = second.reads[0].1;
         assert_ne!(v, 0);
+        // Another run of the same command with the same inputs reaches the same version; a
+        // different command (syntax) a different one.
+        clear_exts();
+        finish(1, &command());
+        assert_eq!(ext_version(5), v);
+        clear_exts();
+        finish(2, &command());
+        assert_ne!(ext_version(5), v);
+        // A write outside any frame moves the version to a value of this process only.
+        let w = ext_version(5);
         write_ext(5);
-        let ((), third) = recording(|| record_ext(5));
-        assert_ne!(third.reads[0].1, v);
+        assert_ne!(ext_version(5), w);
         clear_exts();
     }
 
     #[test]
+    fn added_constants_get_fingerprints_from_their_command() {
+        let _g = GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
+        clear_locals();
+        let command = |reads_seen: Fp| {
+            recording(|| {
+                record(Read::Option { name: 1 }, reads_seen);
+                const_added(9);
+                record_local(9, ConstPart::Kind); // its own constant: not a dependency
+            })
+            .1
+        };
+        let rec = command(3);
+        assert_eq!(rec.reads, vec![(Read::Option { name: 1 }, 3)]);
+        assert_eq!(rec.added, vec![9]);
+        assert_eq!(local(9), None);
+        let input = finish(7, &rec);
+        assert_eq!(input, input_fp(7, &rec));
+        let fp = local(9).expect("set by finish");
+        // Same inputs, same fingerprint; a different read, a different one.
+        clear_locals();
+        finish(7, &command(3));
+        assert_eq!(local(9), Some(fp));
+        clear_locals();
+        finish(7, &command(4));
+        assert_ne!(local(9), Some(fp));
+        clear_locals();
+    }
+
+    #[test]
     fn local_constants_are_read_with_their_fingerprints() {
+        let _g = GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
         clear_locals();
         set_local(7, 70);
         let ((), rec) = recording(|| {
