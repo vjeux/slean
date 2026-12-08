@@ -36,6 +36,35 @@ fn default_jobs() -> usize {
 }
 
 /// Runs `slean build` with the arguments after `build`; returns the exit code.
+/// `Lake.reportResult`: Lake's summary of a build reported with `lake_output`, and its exit code.
+pub fn lake_summary(
+    plan: &Plan,
+    opts: &BuildOptions,
+    report: &crate::lake::build::BuildReport,
+) -> i32 {
+    if !report.failed.is_empty() {
+        println!("Some required targets logged failures:");
+        for f in &report.failed {
+            println!("- {f}");
+        }
+        return 1;
+    }
+    let n = plan.lake_job_count();
+    let jobs = if n == 1 {
+        "1 job".to_string()
+    } else {
+        format!("{n} jobs")
+    };
+    if n == 0 {
+        println!("Nothing to build.");
+    } else if opts.no_build {
+        println!("All targets up-to-date ({jobs}).");
+    } else {
+        println!("Build completed successfully ({jobs}).");
+    }
+    0
+}
+
 pub fn main(args: &[String]) -> i32 {
     let mut dir = PathBuf::from(".");
     let mut targets = Vec::new();
@@ -125,29 +154,7 @@ pub fn main(args: &[String]) -> i32 {
     }
     let total = start.elapsed();
     if opts.lake_output {
-        // `Lake.reportResult`.
-        if report.failed.is_empty() {
-            let n = plan.lake_job_count();
-            let jobs = if n == 1 {
-                "1 job".to_string()
-            } else {
-                format!("{n} jobs")
-            };
-            if n == 0 {
-                println!("Nothing to build.");
-            } else if opts.no_build {
-                println!("All targets up-to-date ({jobs}).");
-            } else {
-                println!("Build completed successfully ({jobs}).");
-            }
-        } else {
-            println!("Some required targets logged failures:");
-            for f in &report.failed {
-                println!("- {f}");
-            }
-            return 1;
-        }
-        return 0;
+        return lake_summary(&plan, &opts, &report);
     }
     eprintln!(
         "{} modules: {} up to date, {} built, {} failed ({:.3} s, {:.3} s loading the workspace)",

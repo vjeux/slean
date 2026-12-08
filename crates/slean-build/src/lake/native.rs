@@ -1,0 +1,74 @@
+//! The commands slean's `lake` runs natively (PORT-DESIGN.md: Lake's CLI in plain Rust on
+//! slean-build's engine), each only when the Rust path gives Lake's output; any other invocation,
+//! and any workspace the Rust path does not cover, goes to Lean's compiled Lake unchanged.
+
+use super::build::{BuildOptions, Plan, Toolchain};
+use super::cli_args::Invocation;
+use super::workspace::Workspace;
+use std::path::PathBuf;
+
+/// Runs `lake <args>` natively when covered: `Some(exit code)`, or `None` to hand the invocation
+/// to Lean's Lake. Covered so far: `lake build [lib targets]` in a workspace whose packages are all
+/// configured by `lakefile.toml` (decoded with Lake's exact messages), with a manifest, and whose
+/// plan slean-build supports (no executables, custom targets or native code), reported with Lake's
+/// monitor output (`--lake-output`).
+pub fn try_lake(args: &[String]) -> Option<i32> {
+    // Opt-in (`SLEAN_LAKE_NATIVE=1`) until Lake's tests pass with it: 88 of 95 on Dec 8.
+    if std::env::var_os("SLEAN_LAKE_NATIVE").is_none_or(|v| v != "1") {
+        return None;
+    }
+    let inv = Invocation::parse(args).ok()?;
+    if inv.command.as_deref() != Some("build")
+        || !inv.opts.other.is_empty()
+        || inv.opts.wants_help
+        || inv.opts.json
+        || inv.opts.quiet
+        || inv.opts.config_file.is_some()
+    {
+        return None;
+    }
+    let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
+    if !dir.join("lakefile.toml").is_file()
+        || dir.join("lakefile.lean").exists()
+        || !dir.join("lake-manifest.json").is_file()
+    {
+        return None;
+    }
+    // Lake's Lean is the one installed next to it.
+    if std::env::var_os("LEAN_SYSROOT").is_none()
+        && let Ok(exe) = std::env::current_exe()
+        && let Some(sysroot) = exe.parent().and_then(|b| b.parent())
+    {
+        // SAFETY: at startup, before any other thread exists.
+        unsafe { std::env::set_var("LEAN_SYSROOT", sysroot) };
+    }
+    let toolchain = Toolchain::detect(&dir).ok()?;
+    let ws = Workspace::load(&dir, &toolchain.lake).ok()?;
+    if ws
+        .packages
+        .iter()
+        .any(|p| p.config_file.extension().and_then(|e| e.to_str()) != Some("toml"))
+    {
+        return None;
+    }
+    let plan = Plan::new(ws, toolchain, &inv.args).ok()?;
+    if let Some(log) = std::env::var_os("SLEAN_LAKE_NATIVE_LOG")
+        && let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(log)
+    {
+        use std::io::Write;
+        let _ = writeln!(f, "native: lake {}", args.join(" "));
+    }
+    let opts = BuildOptions {
+        jobs: std::thread::available_parallelism().map_or(4, |n| n.get()),
+        rehash: inv.opts.rehash,
+        no_build: inv.opts.no_build,
+        verbose: inv.opts.verbose,
+        dry_run: false,
+        lake_output: true,
+    };
+    let report = plan.build(&opts);
+    Some(crate::cli::lake_summary(&plan, &opts, &report))
+}

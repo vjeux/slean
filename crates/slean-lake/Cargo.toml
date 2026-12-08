@@ -15,6 +15,7 @@ path = "src/main.rs"
 
 [dependencies]
 slean-panic = { path = "../slean-panic" }
+slean-build = { path = "../slean-build" }
 slean-frontend = { path = "../slean-frontend" }
 slean-leanobj = { path = "../slean-leanobj" }
 # API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
