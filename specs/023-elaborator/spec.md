@@ -1,0 +1,42 @@
+**ID**: `023-elaborator` · **Created**: 2026-12-08 · **Status**: Draft · **Decider**: vjeux · **Owner**: frontend · **Builds on**: spec 001, spec 002, spec 003
+
+# The elaborator and command driver in Rust
+
+> The key words **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY** are to be interpreted as described in RFC 2119 and RFC 8174 when, and only when, they appear in capitals.
+
+## Intent
+
+Lean's elaborator (`src/Lean/Elab`, minus tactics and deriving), its info trees and snapshots, and the command driver (`src/Lean/Language`, the frontend) move to Rust in the `slean-elab` crate, line for line from the Lean source over lean-types, with every outcome a user sees unchanged: messages, info trees and the snapshot reporting order, declarations, `.olean` files.
+
+## Terms
+
+- **Command driver**: `Lean.Language.Lean.process` and its parts (header processing, command parsing, `doElab`), and `Lean.Elab.Frontend`.
+- **Command frame**: the B2 incremental-build recording around one command's elaboration (lean-patches/0070 today).
+
+## Requirements
+
+- **FR1 — Same outcomes.** With the elaborator's ports switched on, Lean's tests and lean-bench MUST give the reference's outcomes (messages, verdicts, declarations, `.olean` bytes), in plain mode and in check mode (spec 004 FR2).
+- **FR2 — Same info trees.** Info trees MUST equal the reference's (`#info_trees`, the server's hovers and go-to-definition), and the snapshot tree MUST report messages in the reference's order.
+- **FR3 — Lean's algorithms, safe Rust.** *(review)* Each Lean file of the area MUST become one Rust file of the same name with one function per definition, in tier-3 Rust (spec 003 FR1) over lean-types and the monad handles; generic monad code becomes Rust generic over a trait per Lean monad class, implemented by the handles.
+- **FR4 — Command frames in Rust.** *(review)* When the command driver is ported, the B2 command frames MUST move from lean-patches/0070 into its Rust, with the same recording.
+- **FR5 — Heartbeats.** Elaboration MUST NOT charge more heartbeats than Lean on any command whose reference count is stable (spec 004 FR11).
+
+## Verification plan
+
+| Req | Verification | Level |
+|---|---|---|
+| FR1 | `oracle lean-tests --landing-gate`; `oracle lean-bench` | integration |
+| FR2 | `oracle lean-tests --landing-gate` (tests using `#info_trees`); `review: snapshot order` | integration, review |
+| FR3 | `review: slean-elab file and function mapping; unsafe-report --check` | review |
+| FR4 | `review: lean-patches/0070 removed when Language.Lean is ported` | review |
+| FR5 | `oracle heartbeats` | integration |
+
+## Decision log
+
+### DEC-1 — Pilot: Lean.Elab.InfoTree.Main
+
+The monad-generic pilot (InfoTree.Main) showed the shape: one Rust trait per Lean monad class (`InfoTreeM` for `MonadInfoTree`) implemented by the handles, `MonadFinally` as the action then the finalizer on its outcome, monadic exports checked with their state cells. It moves onto lean-types before landing (branch infotree-pilot: plain and check outcomes equal on Lean's tests, 10 state mismatches under the check still to fix). Dec 8, 2026.
+
+## Open questions
+
+- **OQ1 — Order of porting.** Profile share first (spec 002): elaboration of applications and terms before commands; the command driver last, with the B2 frames.
