@@ -52,20 +52,6 @@ struct LocalConst {
     closed: bool,
 }
 
-/// What the compiler needs from the environment: the declarations and their attributes
-/// ([`JitEnv`]), and the module of a declaration.
-pub trait AotEnv: JitEnv {
-    /// The `[builtin_init]` or `[init]` initializer of `f`, anonymous for an `IO Unit` init
-    /// function, `None` without the attribute.
-    fn init_fn(&self, f: &Name) -> Option<Name>;
-}
-
-impl AotEnv for crate::fileenv::FileEnv {
-    fn init_fn(&self, f: &Name) -> Option<Name> {
-        self.init_attr(f)
-    }
-}
-
 /// Whether `f` is a closed term (`_closed_<n>`, see `Lean.Compiler.ClosedTermCache`): local to
 /// its module and computed on first use.
 fn is_closed_term(f: &Name) -> bool {
@@ -120,11 +106,14 @@ impl Jit {
                     // `lean.h` without an inline lowering in `ops`) the boxed wrapper Lean's
                     // libraries compiled for the extern.
                     if crate::abi::lookup_symbol(sym).is_null() {
-                        let bsym = crate::name::mangled_boxed_name(&self.env.symbol_stem(f));
+                        let stem = self.env.symbol_stem(f);
+                        let bsym = crate::name::mangled_boxed_name(&stem);
                         if crate::abi::lookup_symbol(&bsym).is_null() {
-                            return Err(format!(
-                                "extern {f}: `{sym}` is neither a runtime symbol nor lowered inline, and `{bsym}` is not a runtime symbol"
-                            ));
+                            // Lean's C backend could not link this; the interpreter raises an
+                            // error when it is called (`call` in ir_interpreter.cpp).
+                            return Ok(Callee::Missing(format!(
+                                "Could not find native implementation of external declaration '{f}' (symbols '{bsym}' or '{stem}').\nFor declarations from `Init`, `Std`, or `Lean`, you need to set `supportInterpreter := true` in the relevant `lean_exe` statement in your `lakefile.lean`."
+                            )));
                         }
                         let n = decl.params().len();
                         let mut sig = self.m().make_signature();
@@ -191,7 +180,7 @@ impl Jit {
     }
 
     /// A read-only, NUL-terminated copy of `s`.
-    fn cstring(&mut self, s: &str) -> Result<DataId, String> {
+    pub(super) fn cstring(&mut self, s: &str) -> Result<DataId, String> {
         if let Some(&id) = self.unit().cstrings.get(s) {
             return Ok(id);
         }
@@ -213,7 +202,7 @@ impl Jit {
 
 impl Translator<'_, '_> {
     /// The address of data object `id`.
-    fn data_addr(&mut self, id: DataId) -> ir::Value {
+    pub(super) fn data_addr(&mut self, id: DataId) -> ir::Value {
         let gv = self.jit.m().declare_data_in_func(id, self.b.func);
         self.b.ins().symbol_value(types::I64, gv)
     }
@@ -330,7 +319,7 @@ pub struct Stats {
 
 /// Compiles the IR of module `info` (declarations from `env`) to an ELF object file at `out`.
 pub fn compile_module(
-    env: Arc<dyn AotEnv>,
+    env: Arc<dyn JitEnv>,
     info: Arc<ModuleInfo>,
     out: &Path,
 ) -> Result<Stats, String> {
@@ -355,6 +344,12 @@ pub fn compile_module(
         defined: HashMap::new(),
     };
     let mut stats = Stats::default();
+    let regular_init: std::collections::HashSet<&Name> = info
+        .inits
+        .iter()
+        .filter(|(_, _, builtin)| !builtin)
+        .map(|(d, _, _)| d)
+        .collect();
     // Declarations first, so that bodies can refer to any of them.
     let mut funcs = Vec::new();
     let mut consts = Vec::new();
@@ -375,7 +370,10 @@ pub fn compile_module(
                 Linkage::Export
             };
             let value = jit.declare_data(&sym, linkage, size_of(&ty), true)?;
-            let once = if env.init_fn(n).is_some() {
+            // A regular `[init]` initializer always sets the variable; a `[builtin_init]` one only
+            // when the module is initialized as builtin, else the constant is computed from its
+            // body when used, as the interpreter does for imported modules.
+            let once = if regular_init.contains(n) {
                 None
             } else {
                 let cell =
@@ -491,7 +489,7 @@ impl InitFn<'_, '_> {
 /// Emits `initialize_<phase><pkg>_<Module>` (`emitInitFn`).
 fn init_fn(
     jit: &mut Jit,
-    env: &Arc<dyn AotEnv>,
+    env: &Arc<dyn JitEnv>,
     info: &ModuleInfo,
     phases: IrPhases,
 ) -> Result<(), String> {
@@ -577,35 +575,65 @@ fn init_fn(
                 f.call_init(i);
             }
             // `[init]` declarations, in attribute order (`emitDeclInit`).
-            for (d, init) in &info.inits {
+            for (d, init, builtin) in &info.inits {
                 if !in_phase(d) {
                     continue;
                 }
+                // `[builtin_init]` runs only when the module is initialized as builtin (by an
+                // executable that links it, at startup); imported later, it is skipped, as by the
+                // interpreter, which runs only `[init]` declarations of imports.
+                let skip = if *builtin {
+                    let run = f.t.b.create_block();
+                    let skip = f.t.b.create_block();
+                    f.t.b.ins().brif(f.builtin, run, &[], skip, &[]);
+                    f.t.b.switch_to_block(run);
+                    Some(skip)
+                } else {
+                    None
+                };
                 if init.is_anonymous() {
                     let res = f.call_io(d)?;
                     f.t.dec(res, false);
-                    continue;
-                }
-                let Some(c) = f.t.jit.unit().consts.get(&intern(d)).cloned() else {
-                    return Err(format!("[init] {d}: not a constant of this module"));
-                };
-                let res = f.call_io(init)?;
-                let v = f.t.b.ins().load(types::I64, NOTRAP, res, 8);
-                let addr = f.t.data_addr(c.value);
-                if c.ty.is_scalar() {
-                    let u = f.t.unbox_value(v, &c.ty);
-                    f.t.b.ins().store(NOTRAP, u, addr, 0);
                 } else {
-                    f.t.b.ins().store(NOTRAP, v, addr, 0);
-                    f.t.c_call("lean_mark_persistent", &[types::I64], types::INVALID, &[v]);
+                    let Some(c) = f.t.jit.unit().consts.get(&intern(d)).cloned() else {
+                        return Err(format!("[init] {d}: not a constant of this module"));
+                    };
+                    let res = f.call_io(init)?;
+                    let v = f.t.b.ins().load(types::I64, NOTRAP, res, 8);
+                    let addr = f.t.data_addr(c.value);
+                    if c.ty.is_scalar() {
+                        let u = f.t.unbox_value(v, &c.ty);
+                        f.t.b.ins().store(NOTRAP, u, addr, 0);
+                    } else {
+                        f.t.b.ins().store(NOTRAP, v, addr, 0);
+                        f.t.c_call("lean_mark_persistent", &[types::I64], types::INVALID, &[v]);
+                    }
+                    // A `[builtin_init]` constant also has a once-cell (its body computes it
+                    // when not initialized as builtin): mark it computed.
+                    if let Some((cell, _)) = c.once {
+                        let cell = f.t.data_addr(cell);
+                        let one = f.t.b.ins().iconst(types::I32, 1);
+                        f.t.b.ins().store(NOTRAP, one, cell, 0);
+                    }
+                    f.t.dec(res, false);
                 }
-                f.t.dec(res, false);
+                if let Some(skip) = skip {
+                    f.t.b.ins().jump(skip, &[]);
+                    f.t.b.switch_to_block(skip);
+                }
             }
-            // The other constants of this phase, but closed terms (computed on first use).
+            // The other constants of this phase, but closed terms (computed on first use, as
+            // in C) and `[builtin_init]` ones (computed when used if not initialized above).
+            let builtin_init: std::collections::HashSet<&Name> = info
+                .inits
+                .iter()
+                .filter(|(_, _, b)| *b)
+                .map(|(d, _, _)| d)
+                .collect();
             let mut consts: Vec<(Name, LocalConst)> = info
                 .decls
                 .iter()
-                .filter(|d| in_phase(d))
+                .filter(|d| in_phase(d) && !builtin_init.contains(d))
                 .filter_map(|d| {
                     let c = f.t.jit.unit().consts.get(&intern(d))?;
                     (c.once.is_some() && !c.closed).then(|| (d.clone(), c.clone()))
@@ -725,7 +753,7 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
 /// Compiles the modules `mods` of `env` into object files under `dir` (`<Module>.o`), on
 /// `jobs` threads. Returns the object files, in the order of `mods`, and the total statistics.
 pub fn compile_modules(
-    env: Arc<dyn AotEnv>,
+    env: Arc<dyn JitEnv>,
     mods: &[Arc<ModuleInfo>],
     dir: &Path,
     jobs: usize,

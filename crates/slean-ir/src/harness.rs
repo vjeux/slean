@@ -181,6 +181,9 @@ pub struct Tools {
     pub sysroot: PathBuf,
     /// Extra arguments of `slean-ir run` before the module (e.g. `--no-native`).
     pub run_args: Vec<String>,
+    /// Compile each test's module ahead of time (`slean-ir aot --file`) and run it from the
+    /// library (`slean-ir run --dynlib`).
+    pub aot: bool,
     pub tmp: PathBuf,
     pub timeout: Duration,
 }
@@ -204,7 +207,7 @@ fn run_test_inner(dir: &Path, file: &str, tools: &Tools) -> Result<Outcome, Stri
     } else {
         !flag(&test, ".no_interpret")
     };
-    if !interpret || flag(&test, ".no_test") {
+    if !interpret || flag(&test, ".no_test") || (tools.aot && flag(&test, ".no_aot")) {
         return Ok(Outcome::NotInterpreted);
     }
     let init = parse_init(&with_suffix(&test, ".init.sh"))?;
@@ -265,10 +268,34 @@ fn run_test_inner(dir: &Path, file: &str, tools: &Tools) -> Result<Outcome, Stri
         .arg(file);
     env(&mut elab);
     let mut code = run_capture(elab, &out, tools.timeout)?;
+    let mut dynlib = Vec::new();
+    if code == 0 && tools.aot {
+        let lib = work.join("libtest.so");
+        let mut aot = Command::new(&tools.slean_ir);
+        aot.arg("aot")
+            .arg("--jobs")
+            .arg("1")
+            .arg("--out")
+            .arg(work.join("aot"))
+            .arg("--lib")
+            .arg(&lib)
+            .arg("--file")
+            .arg(&olean);
+        env(&mut aot);
+        let log = work.join("aot.log");
+        if run_capture(aot, &log, tools.timeout)? != 0 {
+            return Err(format!(
+                "slean-ir aot failed:\n{}",
+                std::fs::read_to_string(&log).unwrap_or_default()
+            ));
+        }
+        dynlib = vec!["--dynlib".to_string(), lib.to_string_lossy().into_owned()];
+    }
     if code == 0 {
         let mut run = Command::new(&tools.slean_ir);
         run.arg("run")
             .args(&tools.run_args)
+            .args(&dynlib)
             .arg(&olean)
             .args(&init.args);
         env(&mut run);

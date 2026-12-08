@@ -45,8 +45,8 @@ pub struct ModuleInfo {
     pub imports: Vec<(Name, bool, Option<String>)>,
     /// The module's IR declarations, sorted by name.
     pub decls: Vec<Name>,
-    /// `[builtin_init]` then `[init]` pairs, in attribute order.
-    pub inits: Vec<(Name, Name)>,
+    /// `[builtin_init]` then `[init]` pairs, in attribute order, and whether they are `[builtin_init]`.
+    pub inits: Vec<(Name, Name, bool)>,
     pub meta: HashSet<Name>,
     /// Whether the module's imports include a module of package `Lean` (`usesModuleFrom`).
     pub uses_lean: bool,
@@ -341,7 +341,12 @@ impl FileEnv {
                         })
                         .collect(),
                     decls: ds,
-                    inits: m.builtin_inits.iter().chain(&m.inits).cloned().collect(),
+                    inits: m
+                        .builtin_inits
+                        .iter()
+                        .map(|(d, i)| (d.clone(), i.clone(), true))
+                        .chain(m.inits.iter().map(|(d, i)| (d.clone(), i.clone(), false)))
+                        .collect(),
                     meta: m.meta.clone(),
                     uses_lean: uses_lean[i],
                 }
@@ -362,15 +367,6 @@ impl FileEnv {
         self.index
             .get(f)
             .and_then(|(m, _)| self.mods[*m].package.as_deref())
-    }
-
-    /// The `[builtin_init]` or `[init]` initializer of `f` (anonymous for an `IO Unit` init
-    /// function), if `f` has one of the attributes.
-    pub fn init_attr(&self, f: &Name) -> Option<Name> {
-        self.builtin_init
-            .get(f)
-            .or_else(|| self.init.get(f))
-            .cloned()
     }
 
     /// The number of indexed declarations.

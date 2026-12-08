@@ -194,6 +194,9 @@ enum Callee {
     Inline { cname: String, decl: Arc<Decl> },
     /// A function only the interpreter can run.
     Interp(Arc<Decl>),
+    /// An `extern` without an implementation, in object code: a call fails with this message
+    /// (`lean_internal_panic`), where the interpreter would raise it as an error.
+    Missing(String),
 }
 
 /// Where compiled code goes.
@@ -1156,6 +1159,18 @@ impl Translator<'_, '_> {
                 let r = self.call_rt("slean_ir_rt_call", &[h, fid, arr]).unwrap();
                 Ok(self.of_slot_bits(r, cl_ty(t)))
             }
+            Callee::Missing(msg) => {
+                let data = self.jit.cstring(&msg)?;
+                let p = self.data_addr(data);
+                self.c_call("lean_internal_panic", &[types::I64], types::INVALID, &[p]);
+                // Not reached: `lean_internal_panic` exits.
+                let ty = cl_ty(t);
+                Ok(match ty {
+                    types::F64 => self.b.ins().f64const(0.0),
+                    types::F32 => self.b.ins().f32const(0.0),
+                    _ => self.b.ins().iconst(ty, 0),
+                })
+            }
         }
     }
 
@@ -1307,7 +1322,7 @@ impl Translator<'_, '_> {
                         let fr = self.jit.m().declare_func_in_func(*func, self.b.func);
                         (self.b.ins().func_addr(types::I64, fr), decl.params().len())
                     }
-                    Callee::Interp(_) | Callee::Inline { .. } => {
+                    Callee::Interp(_) | Callee::Inline { .. } if !self.jit.is_aot() => {
                         // A closure over an interpreter stub.
                         let vals: Vec<ir::Value> = ys.iter().map(|a| self.arg(a)).collect();
                         let arr = self.spill(&vals);
@@ -1315,6 +1330,11 @@ impl Translator<'_, '_> {
                         let fid = self.b.ins().iconst(types::I32, intern(c) as i64);
                         let n = self.b.ins().iconst(types::I32, ys.len() as i64);
                         return Ok(self.call_rt("slean_ir_rt_pap", &[h, fid, arr, n]).unwrap());
+                    }
+                    _ => {
+                        return Err(format!(
+                            "partial application of {c}: no function to close over"
+                        ));
                     }
                 };
                 let cls = self.alloc_closure(fptr, arity, ys.len());

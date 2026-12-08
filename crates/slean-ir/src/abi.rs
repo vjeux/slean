@@ -255,6 +255,24 @@ pub fn load_toolchain(dir: &Path) -> Result<(), String> {
     load_process()
 }
 
+/// Loads the shared library `path` globally (`RTLD_NOW | RTLD_GLOBAL`, as Lean's
+/// `loadDynlib`), so that [`lookup_symbol`] finds its symbols.
+pub fn load_library(path: &Path) -> Result<(), String> {
+    let c = CString::new(path.to_string_lossy().as_bytes()).map_err(|e| e.to_string())?;
+    // SAFETY: dlopen with a valid C string.
+    let h = unsafe { dlopen(c.as_ptr(), RTLD_NOW | RTLD_GLOBAL) };
+    if h.is_null() {
+        // SAFETY: dlerror returns a C string after a failed dlopen.
+        let err = unsafe { std::ffi::CStr::from_ptr(dlerror()) };
+        return Err(format!(
+            "cannot load {}: {}",
+            path.display(),
+            err.to_string_lossy()
+        ));
+    }
+    Ok(())
+}
+
 /// Binds the runtime functions from the running process (the runtime is linked in or was loaded
 /// globally). Idempotent.
 pub fn load_process() -> Result<(), String> {

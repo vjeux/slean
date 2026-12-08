@@ -60,22 +60,29 @@ fn stack_size() -> usize {
 
 fn run(args: &[String]) -> Result<u32, String> {
     const USAGE: &str =
-        "usage: slean-ir run [--no-native] [--jit] [--jit-range A:B] [--jit-verbose] FILE [ARGS...]
+        "usage: slean-ir run [--no-native] [--jit] [--jit-range A:B] [--jit-verbose] [--dynlib LIB] FILE [ARGS...]
   --no-native    native code only for externs and [init] declarations (prefer_native false)
   --jit          compile the main module's functions with Cranelift before running
   --jit-range    compile only functions A..B of the main module (sorted by name, each with its
                  _boxed version), for bisecting
-  --jit-verbose  list the compiled functions on stderr";
+  --jit-verbose  list the compiled functions on stderr
+  --dynlib       load the shared library LIB (from `slean-ir aot --file FILE`) and run the main
+                 module's native initializer before `main`";
     let mut args = args;
     let mut prefer_native = true;
     let mut jit = false;
     let mut range = None;
     let mut verbose = false;
+    let mut dynlib: Option<PathBuf> = None;
     loop {
         match args.first().map(String::as_str) {
             Some("--no-native") => prefer_native = false,
             Some("--jit") => jit = true,
             Some("--jit-verbose") => verbose = true,
+            Some("--dynlib") => {
+                dynlib = Some(PathBuf::from(args.get(1).ok_or(USAGE)?));
+                args = &args[1..];
+            }
             Some("--jit-range") => {
                 let r = args.get(1).ok_or(USAGE)?;
                 let (a, b) = r.split_once(':').ok_or(USAGE)?;
@@ -107,6 +114,22 @@ fn run(args: &[String]) -> Result<u32, String> {
     }
     let mut env = FileEnv::open(&file, &search)?;
     env.set_prefer_native(prefer_native);
+    // The native initializer of the main module, from the library `slean-ir aot --file` made.
+    let init_sym = match &dynlib {
+        Some(lib) => {
+            abi::load_library(lib)?;
+            let info = env
+                .module_infos()
+                .pop()
+                .ok_or("no main module".to_string())?;
+            Some(slean_ir::name::module_init_fn_name(
+                &info.name,
+                info.package.as_deref(),
+                slean_ir::name::IrPhases::All,
+            ))
+        }
+        None => None,
+    };
     let env = env.into_env();
     // The compiled code lives as long as the process.
     let _jit = if jit {
@@ -122,7 +145,12 @@ fn run(args: &[String]) -> Result<u32, String> {
             // mimalloc's slow path (`runtime/alloc_tls.h`).
             // SAFETY: the runtime is initialized.
             unsafe { abi::lean_initialize_thread() };
-            let r = interp::catch(|| interp::with_interpreter(env, |i| i.run_main(&main_args)));
+            let r = interp::catch(|| {
+                if let Some(sym) = &init_sym {
+                    run_module_init(sym);
+                }
+                interp::with_interpreter(env, |i| i.run_main(&main_args))
+            });
             // SAFETY: as above, at the end of the thread's Lean code.
             unsafe { abi::lean_finalize_thread() };
             r
@@ -144,7 +172,29 @@ fn run(args: &[String]) -> Result<u32, String> {
     }
 }
 
-/// Compiles the functions of `env`'s main module to native code.
+/// Runs the module initializer `sym` (`lean_object* sym(uint8_t builtin)`), as `runModInit`
+/// does; an error result is an interpreter error.
+fn run_module_init(sym: &str) {
+    let p = abi::lookup_symbol(sym);
+    if p.is_null() {
+        interp::throw(format!("module initializer {sym} not found"));
+    }
+    // SAFETY: a module initializer of an AOT library; the runtime is initialized.
+    unsafe {
+        let f = std::mem::transmute::<
+            *mut std::ffi::c_void,
+            unsafe extern "C-unwind" fn(u8) -> abi::Obj,
+        >(p);
+        let r = f(0);
+        if !abi::lean_io_result_is_ok(r) {
+            abi::lean_io_result_show_error(r);
+            abi::lean_dec(r);
+            interp::throw(format!("{sym} failed"));
+        }
+        abi::lean_dec(r);
+    }
+}
+
 /// Compiles the functions of `env`'s main module to native code: all of them, or groups `a..b`
 /// of them (a function with its `_boxed` version, sorted by name).
 fn compile_main_module(
@@ -184,17 +234,19 @@ fn compile_main_module(
 /// `slean-ir aot`: compiles the modules of packages (every module with a package, by default all
 /// of the closure's but Lean's own) to object files and links them into one shared library.
 fn aot(args: &[String]) -> Result<u32, String> {
-    const USAGE: &str = "usage: slean-ir aot [--lean-path DIR]... [--package NAME]... [--jobs N] --out DIR --lib FILE ROOT_MODULE...
+    const USAGE: &str = "usage: slean-ir aot [--lean-path DIR]... [--package NAME]... [--jobs N] --out DIR --lib LIB (ROOT_MODULE... | --file FILE)
   Compiles the IR of the modules of ROOT_MODULE's import closure that belong to a package (every
-  package, or those named by --package) to DIR/<Module>.o with Cranelift, and links them into the
-  shared library FILE (`lean --load-dynlib=FILE` runs them natively). The search path is
-  --lean-path, else $LEAN_PATH, followed by the toolchain's library.";
+  package, or those named by --package), or of FILE's main module alone (an `.olean`, or a
+  module's `.ir`), to DIR/<Module>.o with Cranelift, and links them into the shared library LIB
+  (`lean --load-dynlib=LIB` runs them natively; `slean-ir run --dynlib LIB FILE` for --file).
+  The search path is --lean-path, else $LEAN_PATH, followed by the toolchain's library.";
     let mut search: Vec<PathBuf> = Vec::new();
     let mut packages: Vec<String> = Vec::new();
     let mut jobs = std::thread::available_parallelism().map_or(8, |n| n.get());
     let mut out = None;
     let mut lib = None;
     let mut roots = Vec::new();
+    let mut file: Option<PathBuf> = None;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         let mut val = || {
@@ -208,6 +260,7 @@ fn aot(args: &[String]) -> Result<u32, String> {
             "--jobs" => jobs = val()?.parse().map_err(|e| format!("--jobs: {e}"))?,
             "--out" => out = Some(PathBuf::from(val()?)),
             "--lib" => lib = Some(PathBuf::from(val()?)),
+            "--file" => file = Some(PathBuf::from(val()?)),
             _ if a.starts_with("--") => return Err(format!("unknown argument {a}\n{USAGE}")),
             _ => roots.push(slean_ir::name::Name::from_dotted(a)),
         }
@@ -215,7 +268,7 @@ fn aot(args: &[String]) -> Result<u32, String> {
     let (Some(out), Some(lib)) = (out, lib) else {
         return Err(USAGE.to_string());
     };
-    if roots.is_empty() {
+    if roots.is_empty() && file.is_none() {
         return Err(USAGE.to_string());
     }
     if search.is_empty()
@@ -230,27 +283,42 @@ fn aot(args: &[String]) -> Result<u32, String> {
     // SAFETY: initialization of the loaded runtime.
     unsafe { abi::lean_initialize_runtime_module() };
     let t0 = std::time::Instant::now();
-    let env = FileEnv::open_modules(&roots, &search)?;
-    // Lake's modules are compiled too when the packages import them: `lean` does not link
-    // Lake's library (`libLake_shared`), and loading it next to slean would bring a second
-    // copy of the runtime.
+    // With --file, the main module of FILE (a non-module `.olean` or a module's `.ir`); else
+    // the package modules of the roots' closure. Either way with the Lake modules imported:
+    // `lean` does not link Lake's library (`libLake_shared`), and loading it next to slean
+    // would bring a second copy of the runtime.
     let lake = slean_ir::name::Name::from_dotted("Lake");
-    let mods: Vec<Arc<slean_ir::fileenv::ModuleInfo>> = env
-        .module_infos()
-        .into_iter()
-        .filter(|m| match &m.package {
-            Some(p) => packages.is_empty() || packages.contains(p),
-            None => lake.is_prefix_of(&m.name),
-        })
-        .map(Arc::new)
-        .collect();
+    let (env, mods) = if let Some(f) = &file {
+        let env = FileEnv::open(f, &search)?;
+        let mut infos = env.module_infos();
+        let main = infos.pop().ok_or("no main module".to_string())?;
+        let mut mods: Vec<_> = infos
+            .into_iter()
+            .filter(|m| m.package.is_none() && lake.is_prefix_of(&m.name))
+            .map(Arc::new)
+            .collect();
+        mods.push(Arc::new(main));
+        (env, mods)
+    } else {
+        let env = FileEnv::open_modules(&roots, &search)?;
+        let mods = env
+            .module_infos()
+            .into_iter()
+            .filter(|m| match &m.package {
+                Some(p) => packages.is_empty() || packages.contains(p),
+                None => lake.is_prefix_of(&m.name),
+            })
+            .map(Arc::new)
+            .collect();
+        (env, mods)
+    };
     eprintln!(
         "aot: {} declarations loaded, {} modules to compile ({:.1} s)",
         env.num_decls(),
         mods.len(),
         t0.elapsed().as_secs_f64()
     );
-    let env: Arc<dyn slean_ir::jit::aot::AotEnv> = Arc::new(env);
+    let env: Arc<dyn slean_ir::jit::JitEnv> = Arc::new(env);
     let t1 = std::time::Instant::now();
     let (objs, stats) = slean_ir::jit::aot::compile_modules(env, &mods, &out, jobs)?;
     eprintln!(

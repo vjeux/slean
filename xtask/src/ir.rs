@@ -7,12 +7,14 @@ use std::time::Duration;
 use slean_ir::harness::{Outcome, Tools, run_pile};
 
 pub const USAGE: &str =
-    "  ir-tests --lean-src <lean4 checkout> [--pile compile] [--filter TEXT] [--jobs N] [--no-native] [--jit] [--verbose]
+    "  ir-tests --lean-src <lean4 checkout> [--pile compile] [--filter TEXT] [--jobs N] [--no-native] [--jit] [--aot] [--verbose]
       Run the interpreted half of a Lean test pile (default tests/compile: each test's `main`
       under `lean --run`) with slean-ir instead of Lean's interpreter, against the expected
       outputs. Lean v4.36.0 elaborates the tests ($LEAN_SYSROOT or `lean --print-prefix`).
       --no-native interprets everything but externs and initializers (prefer_native false).
-      --jit compiles each test's own functions with Cranelift before running them.
+      --jit compiles each test's own functions with Cranelift before running them; --aot
+      compiles each test's module to a shared library first (slean-ir aot --file) and runs
+      `main` from it.
   ir-heartbeats --slean <slean binary> [--reference <release lean>] [--jobs N] [--runs N] [--timeout SECS] [--verbose] [PATH...]
       Elaborate each Lean file under PATH (default: crates/slean-ir/tests/heartbeats, commands
       that run the interpreter) command by command with slean-ir's interpreter and
@@ -33,6 +35,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut verbose = false;
     let mut no_native = false;
     let mut jit = false;
+    let mut aot = false;
     while let Some(a) = args.next() {
         let mut val = || args.next().ok_or_else(|| format!("{a} needs a value"));
         match a.as_str() {
@@ -43,6 +46,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
             "--verbose" => verbose = true,
             "--no-native" => no_native = true,
             "--jit" => jit = true,
+            "--aot" => aot = true,
             _ => return Err(format!("unknown argument {a}\n{USAGE}")),
         }
     }
@@ -67,6 +71,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
             .flatten()
             .map(str::to_string)
             .collect(),
+        aot,
         tmp: std::env::temp_dir().join(format!("slean-ir-tests-{}", std::process::id())),
         timeout: Duration::from_secs(300),
     };

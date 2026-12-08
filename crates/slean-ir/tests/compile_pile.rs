@@ -1,7 +1,8 @@
 //! Lean's interpreter tests (a copy of part of `tests/compile`, see `tests/compile/README.md`)
 //! and slean-ir's own (`tests/jit`), run by slean-ir: calling native code where Lean's
 //! interpreter would (`interpreter.prefer_native`, the default), interpreting everything it can
-//! (`--no-native`), and with each test's functions compiled by Cranelift (`--jit`).
+//! (`--no-native`), with each test's functions compiled by Cranelift (`--jit`), and with each
+//! test's module compiled ahead of time to a shared library (`--aot`).
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -17,7 +18,12 @@ fn pile(dir: &str, run_args: &[&str], min_tests: usize) {
         lean: sysroot.join("bin").join("lean"),
         slean_ir: PathBuf::from(env!("CARGO_BIN_EXE_slean-ir")),
         sysroot,
-        run_args: run_args.iter().map(|s| s.to_string()).collect(),
+        run_args: run_args
+            .iter()
+            .filter(|s| **s != "--aot")
+            .map(|s| s.to_string())
+            .collect(),
+        aot: run_args.contains(&"--aot"),
         tmp: std::env::temp_dir().join(format!(
             "slean-ir-pile-{}-{dir}{}",
             std::process::id(),
@@ -66,4 +72,14 @@ fn jit_pile() {
 #[test]
 fn jit_pile_jit() {
     pile("jit", &["--jit"], 1);
+}
+
+#[test]
+fn compile_pile_aot() {
+    pile("compile", &["--aot"], 30);
+}
+
+#[test]
+fn jit_pile_aot() {
+    pile("jit", &["--aot"], 1);
 }
