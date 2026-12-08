@@ -33,6 +33,8 @@ pub mod io;
 pub mod lean;
 #[cfg(feature = "lean-lib")]
 pub mod llvm;
+#[cfg(feature = "memcheck")]
+pub mod memcheck;
 pub mod mutex;
 pub mod nat;
 pub mod object;

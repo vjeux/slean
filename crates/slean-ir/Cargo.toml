@@ -21,3 +21,6 @@ toml = "0.9"
 # The C entry points of Lean's interpreter (lean_eval_const, ...), for binaries that link Lean's
 # compiled frontend and use slean-ir instead of ir_interpreter.cpp.
 capi = []
+# slean-rt's memory checking build (`cargo xtask slean --memcheck`): the interpreter's own reference
+# count operations also abort with a report on a freed object (slean-rt's `slean_memcheck_bad`).
+memcheck = []

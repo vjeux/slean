@@ -48,10 +48,12 @@ const CFLAGS: &[&str] = &[
 /// table of the functions' addresses (crates/slean-coverage records them for the oracle's test
 /// selection).
 const COVERAGE_CFLAG: &str = "-fsanitize-coverage=func,trace-pc-guard,pc-table";
+/// `--memcheck`: `lean.h`'s reference count operations check for freed objects (slean-rt's memcheck).
+const MEMCHECK_CFLAG: &str = "-DSLEAN_MEMCHECK";
 
 pub const USAGE: &str =
     "  stdlib [--lean-build DIR] [--include DIR] [--out DIR] [--cc CC] [--ar AR] [--jobs N]
-         [--runtime lean|slean] [--coverage]
+         [--runtime lean|slean] [--coverage | --memcheck]
       Compile Lean's generated C for Init/Std/Lean/LeanExport/Lake, found in the lib/temp of
       a Lean stage-1 build directory (--lean-build, default target/lean4/build/release/stage1),
       against lean/lean.h in --include (default crates/slean-rt/include). Writes
@@ -63,6 +65,11 @@ pub const USAGE: &str =
       (-fsanitize-coverage) into target/slean-coverage; `slean --coverage` builds slean and lake
       with crates/slean-coverage into target/coverage and the toolchain
       target/slean-coverage-toolchain (for `cargo xtask oracle coverage`).
+      --memcheck compiles the C with -DSLEAN_MEMCHECK into target/slean-memcheck; `slean
+      --memcheck` builds slean and lake with slean-rt's memory checking debug mode (the `memcheck`
+      features: freed blocks poisoned and quarantined, reference count operations on freed objects,
+      double frees and writes after free abort with a report) into target/memcheck and the
+      toolchain target/slean-memcheck-toolchain.
   slean [stdlib flags] [--toolchain-base DIR]
       `stdlib`, then `cargo build --release -p slean-cli -p slean-lake` linked with its
       output, then a toolchain directory target/slean-toolchain (bin/lean = slean, bin/lake =
@@ -101,7 +108,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         "runtime",
     ];
     let args = Args::parse(args, &flags)?;
-    args.check(&[&flags[..], &["coverage"]].concat())?;
+    args.check(&[&flags[..], &["coverage", "memcheck"]].concat())?;
     compile(&args, &BTreeSet::new()).map(|_| ())
 }
 
@@ -118,29 +125,38 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         "runtime",
     ];
     let args = Args::parse(args, &flags)?;
-    args.check(&[&flags[..], &["coverage"]].concat())?;
+    args.check(&[&flags[..], &["coverage", "memcheck"]].concat())?;
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
     let coverage = args.has("coverage");
+    let memcheck = args.has("memcheck");
+    if coverage && memcheck {
+        return Err("--coverage and --memcheck are separate builds".into());
+    }
     // The C symbols slean's Rust crates define replace Lean's C++ definitions.
     let features: &[&str] = if slean_runtime(&args)? {
         &["--features", "slean-runtime"]
     } else {
         &[]
     };
-    if coverage && features.is_empty() {
-        return Err("--coverage needs --runtime slean (its hooks are Rust)".into());
+    if (coverage || memcheck) && features.is_empty() {
+        return Err("--coverage and --memcheck need --runtime slean (their hooks are Rust)".into());
     }
     let rust_symbols = rust_defined_symbols(&cargo, !features.is_empty())?;
     let link_file = compile(&args, &rust_symbols)?;
     let root = util::repo_root();
-    // A coverage build has its own Cargo target directory and toolchain, beside the normal ones.
+    // A coverage or memcheck build has its own Cargo target directory and toolchain, beside the
+    // normal ones.
     let target = root.join(if coverage {
         "target/coverage"
+    } else if memcheck {
+        "target/memcheck"
     } else {
         "target"
     });
     let features: Vec<&str> = if coverage {
         vec!["--features", "slean-runtime,coverage"]
+    } else if memcheck {
+        vec!["--features", "slean-runtime,memcheck"]
     } else {
         features.to_vec()
     };
@@ -178,6 +194,8 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     };
     let toolchain_dir = root.join(if coverage {
         "target/slean-coverage-toolchain"
+    } else if memcheck {
+        "target/slean-memcheck-toolchain"
     } else {
         "target/slean-toolchain"
     });
@@ -280,6 +298,8 @@ fn out_dir(args: &Args) -> PathBuf {
     args.value("out").map(PathBuf::from).unwrap_or_else(|| {
         util::repo_root().join(if args.has("coverage") {
             "target/slean-coverage"
+        } else if args.has("memcheck") {
+            "target/slean-memcheck"
         } else {
             "target/slean"
         })
@@ -450,6 +470,9 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     flags.push(format!("-I{}", include.display()));
     if args.has("coverage") {
         flags.push(COVERAGE_CFLAG.to_string());
+    }
+    if args.has("memcheck") {
+        flags.push(MEMCHECK_CFLAG.to_string());
     }
     let stamp_path = out.join("obj/flags.txt");
     let stamp = format!("{cc}\n{}\n", flags.join("\n"));

@@ -21,6 +21,8 @@ slean-leanobj = { path = "../slean-leanobj" }
 # API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
 slean-rt = { path = "../slean-rt" }
 # Only with `coverage` (`cargo xtask slean --coverage`), as for `slean-cli`.
+# Only for `memcheck`: the interpreter's own reference counting checks.
+slean-ir = { path = "../slean-ir", optional = true }
 slean-coverage = { path = "../slean-coverage", optional = true }
 
 [features]
@@ -28,3 +30,5 @@ slean-coverage = { path = "../slean-coverage", optional = true }
 slean-runtime = ["slean-rt/lean-lib"]
 # Function coverage hooks (`cargo xtask slean --coverage`), as for `slean-cli`.
 coverage = ["dep:slean-coverage"]
+# slean-rt's memory checking debug mode (`cargo xtask slean --memcheck`, slean-rt's src/memcheck.rs).
+memcheck = ["slean-runtime", "slean-rt/memcheck", "dep:slean-ir", "slean-ir/memcheck"]

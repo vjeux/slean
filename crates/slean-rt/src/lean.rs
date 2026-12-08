@@ -346,6 +346,8 @@ pub unsafe fn lean_is_never_freed(o: *mut lean_object) -> bool {
 #[inline(always)]
 pub unsafe fn lean_inc_ref_n(o: *mut lean_object, n: usize) {
     unsafe {
+        #[cfg(feature = "memcheck")]
+        crate::memcheck::check_live(o, "inc");
         if n > LEAN_RC_INC_MAX {
             lean_inc_ref_huge_n(o, n);
             return;
@@ -364,6 +366,8 @@ pub unsafe fn lean_inc_ref(o: *mut lean_object) {
 #[inline(always)]
 pub unsafe fn lean_dec_ref(o: *mut lean_object) {
     unsafe {
+        #[cfg(feature = "memcheck")]
+        crate::memcheck::check_live(o, "dec");
         let rc = lean_internal_get_rc(o);
         if rc > 1 {
             lean_internal_set_rc(o, rc - 1);

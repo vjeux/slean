@@ -382,9 +382,28 @@ unsafe fn rc_atomic(o: Obj) -> &'static std::sync::atomic::AtomicI32 {
     unsafe { std::sync::atomic::AtomicI32::from_ptr(&raw mut (*o).m_rc) }
 }
 
+#[cfg(feature = "memcheck")]
+unsafe extern "C" {
+    fn slean_memcheck_bad(o: Obj, op: *const c_char) -> !;
+}
+
+/// With `memcheck`, aborts with slean-rt's report if `o` was freed (poisoned: slean-rt's
+/// `memcheck::POISON_RC` and tag 255).
+#[inline(always)]
+unsafe fn memcheck(o: Obj, op: &std::ffi::CStr) {
+    #[cfg(feature = "memcheck")]
+    unsafe {
+        if (*o).m_rc == 0x0DB0_DEAD && (*o).m_tag == 255 && (*o).m_other == 0xDB {
+            slean_memcheck_bad(o, op.as_ptr());
+        }
+    }
+    let _ = (o, op);
+}
+
 #[inline]
 pub unsafe fn lean_inc_ref_n(o: Obj, n: usize) {
     unsafe {
+        memcheck(o, c"inc");
         if n > LEAN_RC_INC_MAX {
             lean_inc_ref_huge_n(o, n);
             return;
@@ -406,6 +425,7 @@ pub unsafe fn lean_inc_ref(o: Obj) {
 #[inline]
 pub unsafe fn lean_dec_ref(o: Obj) {
     unsafe {
+        memcheck(o, c"dec");
         let rc = get_rc(o);
         if rc > 1 {
             (*o).m_rc = rc - 1;

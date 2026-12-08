@@ -500,6 +500,14 @@ unsafe fn pop(pg: *mut Page) -> *mut u8 {
 
 #[inline(always)]
 unsafe fn alloc_block(sz: usize) -> *mut u8 {
+    let p = unsafe { alloc_block_now(sz) };
+    #[cfg(feature = "memcheck")]
+    crate::memcheck::on_alloc(p);
+    p
+}
+
+#[inline(always)]
+unsafe fn alloc_block_now(sz: usize) -> *mut u8 {
     let bin = bin_of(sz);
     unsafe {
         let heap = TLS.with(|t| t.heap.get());
@@ -514,8 +522,46 @@ unsafe fn alloc_block(sz: usize) -> *mut u8 {
     }
 }
 
+/// Frees the block `p`; with `memcheck`, poisons and quarantines it instead (it is freed later).
 #[inline(always)]
 unsafe fn free_block(p: *mut u8) {
+    #[cfg(feature = "memcheck")]
+    unsafe {
+        let size = (*page_of(segment_of(p), p)).block_size as usize;
+        if crate::memcheck::on_free(p, size, crate::memcheck::Kind::Block, free_now) {
+            return;
+        }
+    }
+    unsafe { free_block_now(p) }
+}
+
+/// Gives a block leaving `memcheck`'s quarantine back.
+#[cfg(feature = "memcheck")]
+unsafe fn free_now(p: *mut u8, kind: crate::memcheck::Kind) {
+    unsafe {
+        match kind {
+            crate::memcheck::Kind::Block => free_block_now(p),
+            crate::memcheck::Kind::Malloc => libc::free(p as *mut libc::c_void),
+        }
+    }
+}
+
+/// Frees a block of `size` bytes from the C library's allocator; with `memcheck`, poisons and
+/// quarantines it instead.
+#[inline(always)]
+unsafe fn free_malloc(p: *mut u8, size: usize) {
+    #[cfg(feature = "memcheck")]
+    unsafe {
+        if size >= 8 && crate::memcheck::on_free(p, size, crate::memcheck::Kind::Malloc, free_now) {
+            return;
+        }
+    }
+    let _ = size;
+    unsafe { libc::free(p as *mut libc::c_void) }
+}
+
+#[inline(always)]
+unsafe fn free_block_now(p: *mut u8) {
     unsafe {
         let seg = segment_of(p);
         let pg = page_of(seg, p);
@@ -676,6 +722,8 @@ unsafe fn raw_alloc(sz: usize) -> *mut lean_object {
             if p.is_null() {
                 crate::object::internal_panic(b"out of memory");
             }
+            #[cfg(feature = "memcheck")]
+            crate::memcheck::on_alloc(p as *mut u8);
             p
         }
     }
@@ -699,6 +747,8 @@ pub unsafe fn alloc_small(sz: usize) -> *mut lean_object {
                 alloc_slow(bin) as *mut lean_object
             }
         });
+        #[cfg(feature = "memcheck")]
+        crate::memcheck::on_alloc(o as *mut u8);
         (*o).m_cs_sz = sz as u16;
         o
     }
@@ -717,7 +767,7 @@ pub unsafe fn dealloc(o: *mut lean_object, sz: usize) {
         if sz <= MEDIUM_MAX {
             free_block(o as *mut u8)
         } else {
-            libc::free(o as *mut libc::c_void)
+            free_malloc(o as *mut u8, sz)
         }
     }
 }
@@ -783,6 +833,8 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
                 if libc::posix_memalign(&mut p, l.align().max(8), l.size()) != 0 {
                     return null_mut();
                 }
+                #[cfg(feature = "memcheck")]
+                crate::memcheck::on_alloc(p as *mut u8);
                 p as *mut u8
             }
         }
@@ -794,7 +846,7 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
             if from_heap(l.size(), l.align()) {
                 free_block(p)
             } else {
-                libc::free(p as *mut libc::c_void)
+                free_malloc(p, l.size())
             }
         }
     }
@@ -802,8 +854,11 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
     #[inline]
     unsafe fn realloc(&self, p: *mut u8, l: core::alloc::Layout, new_size: usize) -> *mut u8 {
         unsafe {
-            // the C library's blocks are 16-aligned
-            if !from_heap(l.size(), l.align()) && !from_heap(new_size, l.align()) && l.align() <= 16
+            // the C library's blocks are 16-aligned (with `memcheck`, the old block is quarantined)
+            if cfg!(not(feature = "memcheck"))
+                && !from_heap(l.size(), l.align())
+                && !from_heap(new_size, l.align())
+                && l.align() <= 16
             {
                 return libc::realloc(p as *mut libc::c_void, new_size) as *mut u8;
             }

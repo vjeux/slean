@@ -573,6 +573,20 @@ static inline uint8_t lean_ptr_tag(lean_object * o) {
     return o->m_tag;
 }
 
+#ifdef SLEAN_MEMCHECK
+/* slean's memory checking build (`cargo xtask slean --memcheck`, crates/slean-rt/src/memcheck.rs):
+   a reference count operation on a freed object (poisoned: this count and tag 255) aborts with a
+   report. */
+LEAN_EXPORT void slean_memcheck_bad(lean_object * o, char const * op);
+static inline void slean_memcheck_check(lean_object * o, char const * op) {
+    if (LEAN_UNLIKELY(o->m_rc == 0x0DB0DEAD && o->m_tag == 255 && o->m_other == 0xDB)) {
+        slean_memcheck_bad(o, op);
+    }
+}
+#else
+static inline void slean_memcheck_check(lean_object * o, char const * op) { (void)o; (void)op; }
+#endif
+
 static inline unsigned lean_ptr_other(lean_object * o) {
     return o->m_other;
 }
@@ -667,6 +681,7 @@ LEAN_EXPORT void lean_inc_ref_huge_n(lean_object * o, size_t n);
 
 // sync with tests/elab/rc_model.lean (`incRefN`)
 static inline void lean_inc_ref_n(lean_object * o, size_t n) {
+    slean_memcheck_check(o, "inc");
     // A count above this could wrap clean past the sticky range, on either the single-threaded or
     // the thread-shared path, so both are handed to the cold helper. The test is on `n` alone, so a
     // constant count folds it away in either direction; only a non-constant count keeps a runtime
@@ -694,6 +709,7 @@ LEAN_EXPORT void lean_dec_ref_cold(lean_object * o);
 
 // sync with tests/elab/rc_model.lean (`decRef`)
 static inline LEAN_ALWAYS_INLINE void lean_dec_ref(lean_object * o) {
+    slean_memcheck_check(o, "dec");
     if (LEAN_LIKELY(lean_internal_get_rc(o) > 1)) {
         lean_internal_sub_rc(o, 1);
     } else if (lean_internal_get_rc(o) != 0) {

@@ -25,3 +25,7 @@ abi = []
 # backend's bindings; and no stand-ins for the CaDiCaL bindings, which such a binary links from
 # Lean (`src/runtime/cadical.cpp` with CaDiCaL). Only for binaries that link libLean (slean).
 lean-lib = ["abi"]
+# A debug mode that poisons and quarantines freed blocks and aborts with a report on reference
+# count operations on freed objects, double frees and writes after free (src/memcheck.rs; `cargo
+# xtask slean --memcheck`, which also compiles Lean's C with -DSLEAN_MEMCHECK).
+memcheck = ["abi"]
