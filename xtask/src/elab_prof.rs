@@ -1298,6 +1298,31 @@ fn compare(args: impl Iterator<Item = String>) -> Result<(), String> {
     Ok(())
 }
 
+/// The owner of a function, by its demangled name: Lean's runtime (`lean_*`, `lean::*`,
+/// mimalloc), a Rust crate (`crate::...`), the C library, or the top-level namespace of compiled
+/// Lean code (`Lean`, `Std`, `Array`, ...).
+fn group_of(name: &str) -> String {
+    let n = name.trim_start_matches('<');
+    if n.starts_with("lean_") || n.starts_with("lean::") {
+        return "runtime (lean_*)".into();
+    }
+    if n.starts_with("mi_") || n.starts_with("_mi_") {
+        return "runtime (mimalloc)".into();
+    }
+    if let Some(i) = n.find("::") {
+        return format!("rust {}", &n[..i]);
+    }
+    if let Some(i) = n.find('.')
+        && n[..i]
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_uppercase())
+    {
+        return format!("lean {}", &n[..i]);
+    }
+    "libc / kernel / other".into()
+}
+
 fn report(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(
         args,
@@ -1464,6 +1489,22 @@ fn report(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     let mut by_self: Vec<u32> = (0..agg.names.len() as u32).collect();
     by_self.sort_by_key(|&i| std::cmp::Reverse(agg.self_t[i as usize]));
+    // self time by owner: the runtime, each Rust crate, and each top-level namespace of compiled
+    // Lean code (Lean = the frontend's code; Std, Array, List, Nat, String, ... = Init/Std)
+    let mut groups: HashMap<String, u64> = HashMap::new();
+    for (i, n) in agg.names.iter().enumerate() {
+        *groups.entry(group_of(n)).or_insert(0) += agg.self_t[i];
+    }
+    let mut gv: Vec<_> = groups.into_iter().collect();
+    gv.sort_by_key(|g| std::cmp::Reverse(g.1));
+    writeln!(
+        so,
+        "\n== self time by owner (runtime, Rust crate, Lean namespace)"
+    )
+    .unwrap();
+    for (g, v) in gv.iter().take(top) {
+        writeln!(so, "  {:>6.2}%  {g}", pct(*v, t)).unwrap();
+    }
     writeln!(so, "\n== top {top} functions by self time").unwrap();
     for &i in by_self.iter().take(top) {
         writeln!(
