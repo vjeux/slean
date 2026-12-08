@@ -1231,7 +1231,7 @@ fn safe_views(sysroot: &std::path::Path) -> Result<(), String> {
     );
     std::fs::write("crates/lean-glue/src/overrides.rs", overrides).map_err(|e| e.to_string())?;
     let globals = format!(
-        "{header}//! Globals of compiled Lean that lean-types reads.\n\nlean_obj::global! {{\n    /// `Lean.interruptExceptionId` (an `InternalExceptionId`, represented by its index).\n    pub static INTERRUPT_EXCEPTION_ID: lean_obj::Obj = \"l_Lean_interruptExceptionId\";\n    /// `Lean.LocalContext.empty`.\n    pub static LOCAL_CONTEXT_EMPTY: lean_obj::Obj = \"l_Lean_LocalContext_empty\";\n}}\n"
+        "{header}//! Globals of compiled Lean that lean-types reads.\n\nlean_obj::global! {{\n    /// `Lean.interruptExceptionId` (an `InternalExceptionId`, represented by its index).\n    pub static INTERRUPT_EXCEPTION_ID: lean_obj::Obj = \"l_Lean_interruptExceptionId\";\n    /// `Lean.LocalContext.empty`.\n    pub static LOCAL_CONTEXT_EMPTY: lean_obj::Obj = \"l_Lean_LocalContext_empty\";\n    /// `Lean.eagerReflBoolTrue` (an `Expr`).\n    pub static EAGER_REFL_BOOL_TRUE: lean_obj::Obj = \"l_Lean_eagerReflBoolTrue\";\n}}\n"
     );
     std::fs::write("crates/lean-glue/src/globals.rs", globals).map_err(|e| e.to_string())?;
     // Lean's Hashable/BEq instances of the key types (spec 026 FR8), for lean-types' HashEq impls.

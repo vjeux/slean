@@ -6,4 +6,6 @@ lean_obj::global! {
     pub static INTERRUPT_EXCEPTION_ID: lean_obj::Obj = "l_Lean_interruptExceptionId";
     /// `Lean.LocalContext.empty`.
     pub static LOCAL_CONTEXT_EMPTY: lean_obj::Obj = "l_Lean_LocalContext_empty";
+    /// `Lean.eagerReflBoolTrue` (an `Expr`).
+    pub static EAGER_REFL_BOOL_TRUE: lean_obj::Obj = "l_Lean_eagerReflBoolTrue";
 }
