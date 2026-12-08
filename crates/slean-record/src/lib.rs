@@ -439,12 +439,48 @@ fn record_log() -> Option<&'static Mutex<std::fs::File>> {
     .as_ref()
 }
 
+/// Debugging names for fingerprints (`SLEAN_RECORD_NAMES=1`): the text of each name whose
+/// fingerprint was computed, shown next to its reads in `SLEAN_RECORD_LOG`.
+static HINTS: Mutex<Option<HashMap<Fp, String>>> = Mutex::new(None);
+
+/// Whether names are kept for the log (`SLEAN_RECORD_NAMES=1`).
+pub fn hints_enabled() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("SLEAN_RECORD_NAMES").is_some_and(|v| v == "1"))
+}
+
+/// Keeps `text` as the name of the fingerprint `fp` (when [`hints_enabled`]).
+pub fn hint(fp: Fp, text: String) {
+    HINTS
+        .lock()
+        .unwrap()
+        .get_or_insert_with(HashMap::new)
+        .insert(fp, text);
+}
+
+fn hint_of(read: &Read) -> Option<String> {
+    let key = match read {
+        Read::Const { name, .. } => *name,
+        Read::Ext { ext } => *ext,
+        _ => return None,
+    };
+    HINTS.lock().unwrap().as_ref()?.get(&key).cloned()
+}
+
 /// One logged command: its byte position, its reads (with what they saw) and its writes.
 fn log_line(pos: usize, syntax: Fp, rec: &Recording) -> String {
     let reads: Vec<String> = rec
         .reads
         .iter()
-        .map(|(r, fp)| format!("[\"{}\",\"{fp:032x}\"]", format!("{r:?}").replace('"', "'")))
+        .map(|(r, fp)| {
+            let name = hint_of(r)
+                .map(|h| format!(",\"{}\"", h.replace(['"', '\\'], "'")))
+                .unwrap_or_default();
+            format!(
+                "[\"{}\",\"{fp:032x}\"{name}]",
+                format!("{r:?}").replace('"', "'")
+            )
+        })
         .collect();
     let writes: Vec<String> = rec
         .writes

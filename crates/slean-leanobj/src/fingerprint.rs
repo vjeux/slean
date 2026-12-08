@@ -52,13 +52,21 @@ pub unsafe fn name_fp(n: *mut lean_object) -> u128 {
             cur = lean_ctor_get(cur, 0);
         }
         let mut fp = name_anonymous_fp();
+        let hints = slean_record::hints_enabled();
+        let mut text = String::new();
         for &p in parts.iter().rev() {
             let field = lean_ctor_get(p, 1);
+            if hints && !text.is_empty() {
+                text.push('.');
+            }
             fp = if lean_obj_tag(p) == 1 {
                 let s = std::slice::from_raw_parts(
                     lean_string_cstr(field),
                     lean_string_size(field) - 1,
                 );
+                if hints {
+                    text.push_str(&String::from_utf8_lossy(s));
+                }
                 Buf::new(b"N", 1).fp(fp).bytes(s).finish()
             } else {
                 let v = if lean_is_scalar(field) {
@@ -66,8 +74,14 @@ pub unsafe fn name_fp(n: *mut lean_object) -> u128 {
                 } else {
                     lean_uint64_of_nat(field)
                 };
+                if hints {
+                    text.push_str(&v.to_string());
+                }
                 Buf::new(b"N", 2).fp(fp).u64(v).finish()
             };
+        }
+        if hints {
+            slean_record::hint(fp, text);
         }
         fp
     }
