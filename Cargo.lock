@@ -1178,8 +1178,8 @@ dependencies = [
 name = "slean-tactic"
 version = "0.0.0"
 dependencies = [
- "lean-abi",
- "slean-core",
+ "lean-obj",
+ "lean-types",
  "slean-leanobj",
  "slean-rt",
 ]

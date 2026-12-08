@@ -1,13 +1,13 @@
 [package]
 name = "slean-tactic"
-description = "Lean's tactic framework and built-in tactics (Lean.Elab.Tactic, Lean.Meta.Tactic) in Rust over lean-abi (PORT-DESIGN.md; tactics track)"
+description = "Lean's tactic framework and built-in tactics (Lean.Elab.Tactic, Lean.Meta.Tactic) in Rust over lean-types and lean-obj (PORT-DESIGN.md, SAFETY.md; tactics track)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
 [dependencies]
-lean-abi = { path = "../lean-abi" }
 slean-rt = { path = "../slean-rt" }
 slean-leanobj = { path = "../slean-leanobj" }
-slean-core = { path = "../slean-core" }
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
