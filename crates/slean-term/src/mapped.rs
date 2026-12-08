@@ -4,19 +4,23 @@
 //! Layout (little-endian, every section 4096-byte aligned):
 //!
 //! ```text
-//! header: magic "SLTERMv2", u32 0x01020304, u32 `HASH_VERSION`, u32 layout sizes (name,
+//! header: magic "SLTERMv3", u32 0x01020304, u32 `HASH_VERSION`, u32 layout sizes (name,
 //!         level, expr nodes),
 //!         u32 counts per kind (8), u32 section count, then (offset u64, len u64) per section
 //! names, levels, exprs   node arrays, raw `#[repr(C)]` records, padded to whole chunks
-//! str entries, arena     (offset u64, len u32, hole u32, hash u64) per id, then the bytes
-//! list entries, arena    (offset u64, len u32, flags u32, hash u64) per id, then `LevelId`s
+//! str entries, arena     `StrEntry` records (offset u64, len u32, 0 u32, hash u64) padded to
+//!                        whole chunks, offset u64::MAX for unused slots; then the bytes
+//! list entries, arena    `ListEntry` records (byte offset u64, len u32, flags u8, 3 zero
+//!                        bytes, hash u64) padded likewise; then the `LevelId`s
 //! nats, mdatas, syntaxes encoded records, decoded when the store is opened (they are few)
 //! indexes (one per kind) open-addressing tables of (hash >> 32 as u32, id + 1 as u32)
 //! ```
 //!
-//! Opening validates the header and section bounds, maps the node arrays in place, rebuilds
-//! the string and level-list entries with pointers into the mapping, and decodes the boxed
-//! objects. [`Frozen::validate`] additionally checks every child id.
+//! Opening checks the header and section bounds, maps the node arrays and the string and
+//! level-list entries in place (reads add the arena address to their offsets, see
+//! `StrEntry::as_str_in`), and decodes the boxed objects; it touches no per-object data.
+//! [`Frozen::validate`] checks every arena offset, every string's UTF-8 and every child id: run
+//! it on files that were not written by this process's own tools.
 
 use crate::chunked::{CHUNK_LEN, Chunked};
 use crate::ids::*;
@@ -31,7 +35,7 @@ use std::io::{self, Write};
 use std::sync::Arc;
 use std::sync::atomic::AtomicU32;
 
-const MAGIC: &[u8; 8] = b"SLTERMv2";
+const MAGIC: &[u8; 8] = b"SLTERMv3";
 const ENDIAN: u32 = 0x0102_0304;
 const ALIGN: usize = 4096;
 
@@ -47,6 +51,44 @@ const S_MDATAS: usize = 8;
 const S_SYNTAXES: usize = 9;
 const S_INDEX: usize = 10;
 const SECTIONS: usize = S_INDEX + KINDS;
+
+/// The offset of an unused string or level-list slot in a mapped store.
+const HOLE: u64 = u64::MAX;
+
+const _: () = assert!(
+    std::mem::size_of::<StrEntry>() == 24
+        && std::mem::offset_of!(StrEntry, len) == 8
+        && std::mem::offset_of!(StrEntry, hash) == 16
+);
+const _: () = assert!(
+    std::mem::size_of::<ListEntry>() == 24
+        && std::mem::offset_of!(ListEntry, len) == 8
+        && std::mem::offset_of!(ListEntry, flags) == 12
+        && std::mem::offset_of!(ListEntry, hash) == 16
+);
+
+/// Ids rounded up to whole chunks.
+fn padded(c: u32) -> usize {
+    (c as usize).div_ceil(CHUNK_LEN) * CHUNK_LEN
+}
+
+/// Whether a string entry is an unused slot (`base`: see `StrEntry::as_str_in`).
+fn str_hole(e: &StrEntry, base: *const u8) -> bool {
+    if base.is_null() {
+        e.ptr.is_null()
+    } else {
+        e.ptr as usize as u64 == HOLE
+    }
+}
+
+/// Whether a level-list entry is an unused slot.
+fn list_hole(e: &ListEntry, base: *const u8) -> bool {
+    if base.is_null() {
+        e.ptr.is_null()
+    } else {
+        e.ptr as usize as u64 == HOLE
+    }
+}
 
 /// The bytes a mapped store points into (an `Mmap`, a `Vec<u8>`, ...).
 pub type Backing = Arc<dyn AsRef<[u8]> + Send + Sync>;
@@ -219,48 +261,49 @@ impl Frozen {
         node_bytes(&d.levels, n[K_LEVEL], &mut sections[S_LEVELS]);
         node_bytes(&d.exprs, n[K_EXPR], &mut sections[S_EXPRS]);
 
+        // String and level-list entries in their `#[repr(C)]` layout, with arena offsets in
+        // place of pointers (`HOLE` for unused slots), padded to whole chunks.
         {
-            let (entries, arena) = {
-                let mut e = Vec::with_capacity(n[K_STR] as usize * 24);
-                let mut a = Vec::new();
-                d.strs.for_each_slot(n[K_STR], |_, s| {
-                    if s.ptr.is_null() {
-                        put_u64(&mut e, 0);
-                        put_u32(&mut e, 0);
-                        put_u32(&mut e, 1);
-                        put_u64(&mut e, 0);
-                    } else {
-                        put_u64(&mut e, a.len() as u64);
-                        put_u32(&mut e, s.len);
-                        put_u32(&mut e, 0);
-                        put_u64(&mut e, s.hash);
-                        a.extend_from_slice(s.as_str().as_bytes());
-                    }
-                });
-                (e, a)
-            };
-            sections[S_STR_ENTRIES] = entries;
-            sections[S_STR_ARENA] = arena;
-        }
-        {
-            let mut e = Vec::with_capacity(n[K_LIST] as usize * 24);
-            let mut a: Vec<u8> = Vec::new();
-            d.lists.for_each_slot(n[K_LIST], |_, l| {
-                if l.ptr.is_null() {
-                    put_u64(&mut e, 0);
+            let mut e = Vec::with_capacity(padded(n[K_STR]) * 24);
+            let mut a = Vec::new();
+            d.strs.for_each_slot(n[K_STR], |_, s| {
+                if str_hole(s, d.str_base) {
+                    put_u64(&mut e, HOLE);
                     put_u32(&mut e, 0);
-                    put_u32(&mut e, 1 << 8);
+                    put_u32(&mut e, 0);
                     put_u64(&mut e, 0);
                 } else {
-                    put_u64(&mut e, (a.len() / 4) as u64);
+                    put_u64(&mut e, a.len() as u64);
+                    put_u32(&mut e, s.len);
+                    put_u32(&mut e, 0);
+                    put_u64(&mut e, s.hash);
+                    a.extend_from_slice(s.as_str_in(d.str_base).as_bytes());
+                }
+            });
+            e.resize(padded(n[K_STR]) * 24, 0);
+            sections[S_STR_ENTRIES] = e;
+            sections[S_STR_ARENA] = a;
+        }
+        {
+            let mut e = Vec::with_capacity(padded(n[K_LIST]) * 24);
+            let mut a: Vec<u8> = Vec::new();
+            d.lists.for_each_slot(n[K_LIST], |_, l| {
+                if list_hole(l, d.list_base) {
+                    put_u64(&mut e, HOLE);
+                    put_u32(&mut e, 0);
+                    put_u32(&mut e, 0);
+                    put_u64(&mut e, 0);
+                } else {
+                    put_u64(&mut e, a.len() as u64);
                     put_u32(&mut e, l.len);
                     put_u32(&mut e, u32::from(l.flags));
                     put_u64(&mut e, l.hash);
-                    for id in l.as_slice() {
+                    for id in l.as_slice_in(d.list_base) {
                         put_u32(&mut a, id.0);
                     }
                 }
             });
+            e.resize(padded(n[K_LIST]) * 24, 0);
             sections[S_LIST_ENTRIES] = e;
             sections[S_LIST_ARENA] = a;
         }
@@ -389,7 +432,7 @@ impl Frozen {
                     }
                 }),
                 K_STR => d.strs.for_each_slot(n[k], |i, x| {
-                    if !x.ptr.is_null() {
+                    if !str_hole(x, d.str_base) {
                         hashes.push((i, x.hash));
                     }
                 }),
@@ -399,7 +442,7 @@ impl Frozen {
                     }
                 }),
                 K_LIST => d.lists.for_each_slot(n[k], |i, x| {
-                    if !x.ptr.is_null() {
+                    if !list_hole(x, d.list_base) {
                         hashes.push((i, x.hash));
                     }
                 }),
@@ -519,7 +562,6 @@ impl Frozen {
             }
             sec.push(&b[off..off + len]);
         }
-        let padded = |c: u32| (c as usize).div_ceil(CHUNK_LEN) * CHUNK_LEN;
         let check = |s: &[u8], c: u32, size: usize, what: &str| -> Result<(), String> {
             if s.len() != padded(c) * size {
                 return Err(err(&format!("{what} section size")));
@@ -544,65 +586,18 @@ impl Frozen {
             std::mem::size_of::<ExprNode>(),
             "expr",
         )?;
-        if sec[S_STR_ENTRIES].len() != n[K_STR] as usize * 24
-            || sec[S_LIST_ENTRIES].len() != n[K_LIST] as usize * 24
+        if sec[S_STR_ENTRIES].len() != padded(n[K_STR]) * 24
+            || sec[S_LIST_ENTRIES].len() != padded(n[K_LIST]) * 24
             || sec[S_LIST_ARENA].len() % 4 != 0
         {
             return Err(err("entry section size"));
         }
 
-        // Strings and level lists: entries with pointers into the arenas.
-        let strs = Chunked::<StrEntry>::new();
-        let arena = sec[S_STR_ARENA];
-        for i in 0..n[K_STR] as usize {
-            let e = &sec[S_STR_ENTRIES][24 * i..24 * i + 24];
-            let off = u64::from_le_bytes(e[0..8].try_into().unwrap()) as usize;
-            let len = u32::from_le_bytes(e[8..12].try_into().unwrap());
-            let hole = u32::from_le_bytes(e[12..16].try_into().unwrap());
-            let hash = u64::from_le_bytes(e[16..24].try_into().unwrap());
-            if hole != 0 {
-                continue;
-            }
-            let s = arena
-                .get(off..off + len as usize)
-                .ok_or_else(|| err("string out of bounds"))?;
-            std::str::from_utf8(s).map_err(|_| err("string is not UTF-8"))?;
-            strs.write(
-                i as u32,
-                StrEntry {
-                    ptr: s.as_ptr(),
-                    len,
-                    hash,
-                },
-            );
-        }
-        let lists = Chunked::<ListEntry>::new();
-        let larena = sec[S_LIST_ARENA];
-        let nlist = larena.len() / 4;
-        for i in 0..n[K_LIST] as usize {
-            let e = &sec[S_LIST_ENTRIES][24 * i..24 * i + 24];
-            let off = u64::from_le_bytes(e[0..8].try_into().unwrap()) as usize;
-            let len = u32::from_le_bytes(e[8..12].try_into().unwrap());
-            let flags = u32::from_le_bytes(e[12..16].try_into().unwrap());
-            let hash = u64::from_le_bytes(e[16..24].try_into().unwrap());
-            if flags & (1 << 8) != 0 {
-                continue;
-            }
-            if off.checked_add(len as usize).is_none_or(|e| e > nlist) {
-                return Err(err("level list out of bounds"));
-            }
-            lists.write(
-                i as u32,
-                ListEntry {
-                    // SAFETY: in bounds (checked above); the arena is 4-byte aligned because
-                    // sections are 8-byte aligned.
-                    ptr: unsafe { larena.as_ptr().add(4 * off) } as *const LevelId,
-                    len,
-                    flags: flags as u8,
-                    hash,
-                },
-            );
-        }
+        // Strings and level lists: the entries are mapped as they are, holding offsets into
+        // the arenas (checked by `validate`, not here, so that opening touches neither).
+        let strs = Chunked::mapped(sec[S_STR_ENTRIES].as_ptr() as *const StrEntry, n[K_STR]);
+        let lists = Chunked::mapped(sec[S_LIST_ENTRIES].as_ptr() as *const ListEntry, n[K_LIST]);
+        let arena_lens = [sec[S_STR_ARENA].len(), sec[S_LIST_ARENA].len()];
 
         let mut r = Reader {
             b: sec[S_NATS],
@@ -742,11 +737,12 @@ impl Frozen {
             mdatas,
             syntaxes,
             next: std::array::from_fn(|k| AtomicU32::new(n[k])),
-            borrowed_strs: true,
+            str_base: sec[S_STR_ARENA].as_ptr(),
+            list_base: sec[S_LIST_ARENA].as_ptr(),
         };
         Ok(Frozen {
             data,
-            index: FrozenIndex::Flat(index),
+            index: FrozenIndex::Flat(index, arena_lens),
             backing: Some(bytes),
         })
     }
@@ -806,8 +802,46 @@ impl Frozen {
                 bad = Some(format!("expr {}", i.0));
             }
         });
+        // A mapped store's string and level-list entries hold arena offsets: check them before
+        // reading through them.
+        if let FrozenIndex::Flat(_, [str_len, list_len]) = &self.index {
+            let (sb, lb) = (self.data.str_base, self.data.list_base);
+            let mut bad_entry = None;
+            self.data.strs.for_each_slot(c.strs, |i, e| {
+                if str_hole(e, sb) {
+                    return;
+                }
+                let off = e.ptr as usize;
+                let in_bounds = off
+                    .checked_add(e.len as usize)
+                    .is_some_and(|end| end <= *str_len);
+                // SAFETY: in bounds of the arena (checked just before).
+                if !in_bounds
+                    || std::str::from_utf8(unsafe {
+                        std::slice::from_raw_parts(sb.add(off), e.len as usize)
+                    })
+                    .is_err()
+                {
+                    bad_entry = Some(format!("string {i}"));
+                }
+            });
+            self.data.lists.for_each_slot(c.level_lists, |i, e| {
+                if list_hole(e, lb) {
+                    return;
+                }
+                let off = e.ptr as usize;
+                let end = off.checked_add(4 * e.len as usize);
+                if off % 4 != 0 || end.is_none_or(|end| end > *list_len) {
+                    bad_entry = Some(format!("level list {i}"));
+                }
+            });
+            if let Some(b) = bad_entry {
+                return Err(format!("slean-term store: {b} is out of its arena"));
+            }
+        }
+        let lb = self.data.list_base;
         self.data.lists.for_each_slot(c.level_lists, |i, l| {
-            if !l.ptr.is_null() && l.as_slice().iter().any(|x| !ok(x.0, c.levels)) {
+            if !list_hole(l, lb) && l.as_slice_in(lb).iter().any(|x| !ok(x.0, c.levels)) {
                 bad = Some(format!("level list {i}"));
             }
         });

@@ -34,6 +34,7 @@ pub(crate) fn shard_of(hash: u64) -> usize {
 }
 
 #[derive(Clone, Copy)]
+#[repr(C)]
 pub(crate) struct StrEntry {
     pub(crate) ptr: *const u8,
     pub(crate) len: u32,
@@ -51,15 +52,27 @@ impl Default for StrEntry {
 }
 
 impl StrEntry {
+    /// The string of an entry that owns its bytes.
     #[inline(always)]
     pub(crate) fn as_str(&self) -> &str {
-        if self.ptr.is_null() {
+        self.as_str_in(std::ptr::null())
+    }
+
+    /// The string, where `base` is null for an entry that owns its bytes, or the string arena
+    /// of a mapped store, whose entries hold offsets into it.
+    #[inline(always)]
+    pub(crate) fn as_str_in(&self, base: *const u8) -> &str {
+        let p = if base.is_null() {
+            self.ptr
+        } else {
+            base.wrapping_add(self.ptr as usize)
+        };
+        if p.is_null() {
             return "";
         }
-        // SAFETY: points to a leaked `Box<str>` of `len` bytes owned by the store.
-        unsafe {
-            std::str::from_utf8_unchecked(std::slice::from_raw_parts(self.ptr, self.len as usize))
-        }
+        // SAFETY: an owned `Box<str>` of `len` bytes, or `len` bytes of the arena (offsets are
+        // written by `Frozen::to_bytes`; `Frozen::validate` checks them).
+        unsafe { std::str::from_utf8_unchecked(std::slice::from_raw_parts(p, self.len as usize)) }
     }
 
     pub(crate) fn new(s: &str) -> StrEntry {
@@ -84,6 +97,7 @@ impl StrEntry {
 }
 
 #[derive(Clone, Copy)]
+#[repr(C)]
 pub(crate) struct ListEntry {
     pub(crate) ptr: *const LevelId,
     pub(crate) len: u32,
@@ -103,13 +117,27 @@ impl Default for ListEntry {
 }
 
 impl ListEntry {
+    /// The levels of an entry that owns them.
     #[inline(always)]
     pub(crate) fn as_slice(&self) -> &[LevelId] {
-        if self.ptr.is_null() {
+        self.as_slice_in(std::ptr::null())
+    }
+
+    /// The levels, where `base` is null for an entry that owns them, or the level arena of a
+    /// mapped store, whose entries hold byte offsets into it.
+    #[inline(always)]
+    pub(crate) fn as_slice_in(&self, base: *const u8) -> &[LevelId] {
+        let p = if base.is_null() {
+            self.ptr
+        } else {
+            base.wrapping_add(self.ptr as usize) as *const LevelId
+        };
+        if p.is_null() {
             return &[];
         }
-        // SAFETY: points to a leaked `Box<[LevelId]>` of `len` entries.
-        unsafe { std::slice::from_raw_parts(self.ptr, self.len as usize) }
+        // SAFETY: an owned `Box<[LevelId]>` of `len` entries, or `len` aligned entries of the
+        // arena (see `StrEntry::as_str_in`).
+        unsafe { std::slice::from_raw_parts(p, self.len as usize) }
     }
 
     pub(crate) fn new(ls: &[LevelId], hash: u64, flags: u8) -> ListEntry {
@@ -227,9 +255,11 @@ pub(crate) struct Data {
     pub(crate) syntaxes: Chunked<BoxEntry<SyntaxNode>>,
     /// Ids reserved so far, per kind.
     pub(crate) next: [AtomicU32; KINDS],
-    /// The string and level-list entries point into a mapped file (see `crate::mapped`), so
-    /// they are not freed with the store.
-    pub(crate) borrowed_strs: bool,
+    /// Null, or the string arena of a mapped file (see `crate::mapped`): string entries then
+    /// hold offsets into it and are not freed with the store.
+    pub(crate) str_base: *const u8,
+    /// Null, or the level-list arena of a mapped file (byte offsets, as for strings).
+    pub(crate) list_base: *const u8,
 }
 
 // SAFETY: the raw pointers in the entries point to heap objects owned by the store;
@@ -249,7 +279,8 @@ impl Data {
             mdatas: Chunked::new(),
             syntaxes: Chunked::new(),
             next: Default::default(),
-            borrowed_strs: false,
+            str_base: std::ptr::null(),
+            list_base: std::ptr::null(),
         }
     }
 
@@ -262,9 +293,11 @@ impl Drop for Data {
     fn drop(&mut self) {
         // SAFETY: the store owns every entry (except borrowed strings and level lists) and
         // nothing can use them any more.
-        if !self.borrowed_strs {
+        if self.str_base.is_null() {
             let n = self.len(K_STR);
             self.strs.for_each_slot(n, |_, e| unsafe { e.free() });
+        }
+        if self.list_base.is_null() {
             let n = self.len(K_LIST);
             self.lists.for_each_slot(n, |_, e| unsafe { e.free() });
         }
@@ -292,11 +325,11 @@ impl Terms for Data {
     }
     #[inline(always)]
     fn str(&self, s: StrId) -> &str {
-        self.strs.get(s.0).as_str()
+        self.strs.get(s.0).as_str_in(self.str_base)
     }
     #[inline(always)]
     fn levels(&self, ls: LevelsId) -> &[LevelId] {
-        self.lists.get(ls.0).as_slice()
+        self.lists.get(ls.0).as_slice_in(self.list_base)
     }
     #[inline(always)]
     fn nat(&self, n: NatId) -> &BigUint {
@@ -740,7 +773,8 @@ pub struct Frozen {
 /// open-addressing tables in a mapped file.
 pub(crate) enum FrozenIndex {
     Heap([Box<[HashTable<u32>]>; KINDS]),
-    Flat([crate::mapped::FlatIndex; KINDS]),
+    /// Per-kind tables, and the lengths of the string and level-list arenas.
+    Flat([crate::mapped::FlatIndex; KINDS], [usize; 2]),
 }
 
 impl Frozen {
@@ -788,7 +822,7 @@ impl Frozen {
             FrozenIndex::Heap(index) => index[kind][shard_of(hash)]
                 .find(hash, |&id| eq(table.get(id)))
                 .copied(),
-            FrozenIndex::Flat(index) => index[kind].find(hash, |id| eq(table.get(id))),
+            FrozenIndex::Flat(index, _) => index[kind].find(hash, |id| eq(table.get(id))),
         }
     }
 
@@ -812,14 +846,18 @@ impl Frozen {
 
     #[inline]
     pub(crate) fn find_str(&self, s: &str, hash: u64) -> Option<StrId> {
-        self.find(K_STR, &self.data.strs, hash, |e| e.as_str() == s)
+        let base = self.data.str_base;
+        self.find(K_STR, &self.data.strs, hash, |e| e.as_str_in(base) == s)
             .map(StrId)
     }
 
     #[inline]
     pub(crate) fn find_levels(&self, ls: &[LevelId], hash: u64) -> Option<LevelsId> {
-        self.find(K_LIST, &self.data.lists, hash, |e| e.as_slice() == ls)
-            .map(LevelsId)
+        let base = self.data.list_base;
+        self.find(K_LIST, &self.data.lists, hash, |e| {
+            e.as_slice_in(base) == ls
+        })
+        .map(LevelsId)
     }
 
     #[inline]

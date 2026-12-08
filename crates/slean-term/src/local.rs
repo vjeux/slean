@@ -170,7 +170,7 @@ impl Terms for Local<'_> {
         if s.0 & LOCAL_BIT != 0 {
             self.strs[local_index(s.0)].as_str()
         } else {
-            self.base.data.strs.get(s.0).as_str()
+            self.base.data.str(s)
         }
     }
     #[inline(always)]
@@ -178,7 +178,7 @@ impl Terms for Local<'_> {
         if ls.0 & LOCAL_BIT != 0 {
             self.lists[local_index(ls.0)].as_slice()
         } else {
-            self.base.data.lists.get(ls.0).as_slice()
+            self.base.data.levels(ls)
         }
     }
     #[inline(always)]

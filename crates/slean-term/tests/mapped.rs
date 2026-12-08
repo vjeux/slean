@@ -215,3 +215,17 @@ fn rejects_corrupt_files() {
     truncated.truncate(bytes.len() / 2);
     assert!(Frozen::open_mapped(aligned(&truncated)).is_err());
 }
+
+#[test]
+fn validate_catches_bad_string_offsets() {
+    let (frozen, _) = sample();
+    let mut bytes = frozen.to_bytes();
+    // Section table: 16-byte (offset, len) entries after the 64-byte header; strings' entries
+    // are section 3. Point the first string past its arena.
+    let t = 64 + 16 * 3;
+    let off = u64::from_le_bytes(bytes[t..t + 8].try_into().unwrap()) as usize;
+    bytes[off..off + 8].copy_from_slice(&(1u64 << 40).to_le_bytes());
+    let mapped = Frozen::open_mapped(aligned(&bytes)).unwrap();
+    let err = mapped.validate().unwrap_err();
+    assert!(err.contains("string 0"), "{err}");
+}
