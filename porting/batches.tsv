@@ -10,3 +10,6 @@
 # commits: the batch's commit hashes or a range; modules: the Lean modules it ports (comma-
 # separated); lean_lines: their Lean code lines; notes: optional.
 date	agent	commits	modules	lean_lines	writing_h	verifying_h	debugging_porting_h	debugging_infra_h	notes
+2026-12-08	elaborator-core	fb10023,3cc63d5	Lean.Meta.SynthInstance,Lean.Meta.Basic	645	1.01	0.38	0.57	0.10	SynthInstance engine + 5 entry points natively (545 of 847 code lines; cache helpers 258 still compiled), Meta.Basic telescopes/local instances/isClass? (~100); plus the hand-written monad runtime (CoreM/Trace/Message parts), counted in writing; debugging = MVarId hash (containers KeyOps), nested telescopes, arrayExpr coercion, checkHit option default
+2026-12-08	elaborator-core	72da3ec		0	0.12	0.10	0.00	0.00	runtime moved onto lean_abi::monad handles (CoreOps/MetaOps/TermOps); no new Lean lines
+2026-12-08	elaborator-core	0e0a236	Lean.Meta.SynthInstance,Lean.Meta.Basic	33	0.05	0.20	0.02	0.00	profileitM "typeclass inference"; withLetDecl, withLocalInstances, withExistingLocalDecls

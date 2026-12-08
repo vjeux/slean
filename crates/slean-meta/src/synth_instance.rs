@@ -573,23 +573,7 @@ fn assign(m: MetaM, id: MVarId, val: Expr) {
     });
 }
 
-unsafe extern "C" {
-    fn l_Lean_instHashableMVarId_hash(id: O) -> u64;
-}
-
-unsafe fn mvar_id_hash(k: O) -> u64 {
-    unsafe { l_Lean_instHashableMVarId_hash(k) }
-}
-
-unsafe fn mvar_id_eq(a: O, b: O) -> bool {
-    unsafe { lean_name_eq(a, b) != 0 }
-}
-
-/// `MVarId` keys: the derived `Hashable MVarId` (`mixHash 0 name.hash`), not `Name.hash`.
-const MVAR_ID: slean_leanobj::containers::KeyOps = slean_leanobj::containers::KeyOps {
-    hash: mvar_id_hash,
-    eq: mvar_id_eq,
-};
+use slean_leanobj::containers::MVAR_ID;
 
 /// `mvarId.isAssigned`.
 fn is_assigned(m: MetaM, id: &MVarId) -> bool {
