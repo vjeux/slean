@@ -140,7 +140,7 @@ pub fn ty(t: &IrType) -> Result<Ty, String> {
         IrType::Erased | IrType::Object | IrType::TObject | IrType::Tagged | IrType::Void => {
             Ty::Obj
         }
-        IrType::Struct(..) | IrType::Union(..) => return Err("not implemented yet".to_string()),
+        IrType::Struct(..) | IrType::Union(..) => return Err(UNSUPPORTED_TYPE.to_string()),
     })
 }
 
@@ -155,6 +155,8 @@ pub enum A {
 pub struct ParamInfo {
     pub ty: Ty,
     pub borrow: bool,
+    /// The IR type is `struct` or `union` ([`UNSUPPORTED_TYPE`] when native code is called).
+    pub unsupported: bool,
 }
 
 /// An expression whose value is stored into a slot.
@@ -218,7 +220,23 @@ pub enum Term {
     Case(u32, bool, Box<[(Option<u32>, Block)]>),
     /// A self tail call: `let x := f ys; ret x` inside `f`.
     TailSelf(Box<[A]>),
-    Unreachable,
+    /// Raises the interpreter error (`unreachable`, and instructions `ir_interpreter.cpp` rejects
+    /// when it runs them).
+    Throw(Box<str>),
+}
+
+/// `ir_interpreter.cpp`'s message for an IR type it cannot represent (`struct`, `union`), thrown
+/// where it reads the type.
+pub const UNSUPPORTED_TYPE: &str = "unsupported IRType";
+/// Its message for an instruction at a type it does not apply to.
+pub const INVALID: &str = "invalid instruction";
+/// Its message for `unreachable`.
+pub const UNREACHABLE: &str = "unreachable code";
+
+/// Whether compiling an expression failed with an error `ir_interpreter.cpp` raises when the
+/// instruction runs (so the compiled block raises it there).
+fn raised_when_run(msg: &str) -> bool {
+    msg == UNSUPPORTED_TYPE || msg == INVALID
 }
 
 #[derive(Debug)]
@@ -333,9 +351,16 @@ impl Code {
 fn param_infos(ps: &[Param]) -> Result<Box<[ParamInfo]>, String> {
     ps.iter()
         .map(|p| {
+            // `ir_interpreter.cpp` reads parameter types only to call native code, where a
+            // `struct` or `union` type is an error (`unsupported`); its slot holds an object.
+            let (ty, unsupported) = match ty(&p.ty) {
+                Ok(t) => (t, false),
+                Err(_) => (Ty::Obj, true),
+            };
             Ok(ParamInfo {
-                ty: ty(&p.ty)?,
+                ty,
                 borrow: p.borrow,
+                unsupported,
             })
         })
         .collect()
@@ -449,7 +474,7 @@ impl Compiler<'_> {
             Expr::UProj(i, x) => Ex::UProj(*i, self.slot(*x)?),
             Expr::SProj(n, o, x) => {
                 if !t.is_scalar() || t == Ty::USize {
-                    return Err("invalid instruction".to_string());
+                    return Err(INVALID.to_string());
                 }
                 Ex::SProj(n * 8 + o, self.slot(*x)?)
             }
@@ -476,6 +501,12 @@ impl Compiler<'_> {
         for (k, instr) in b.instrs.iter().enumerate() {
             let op = match instr {
                 Instr::Vdecl(x, t, e) => {
+                    // `ir_interpreter.cpp` reads the type before evaluating the expression.
+                    let ir_ty = t;
+                    let t = match ty(t) {
+                        Ok(t) => t,
+                        Err(msg) => return Ok(self.throwing(ops, saved, msg)),
+                    };
                     // Self tail call: `let x := f ys; ret x` with nothing in between.
                     if let Expr::Fap(c, ys) = e
                         && k + 1 == b.instrs.len()
@@ -492,8 +523,19 @@ impl Compiler<'_> {
                             term: Term::TailSelf(args),
                         });
                     }
-                    let t = ty(t)?;
-                    Op::Let(self.slot(*x)?, t, self.expr(e, t)?)
+                    // A `Nat` literal of an erased or `void` type.
+                    if matches!(e, Expr::Lit(LitVal::Num(_), _))
+                        && matches!(ir_ty, IrType::Erased | IrType::Void)
+                    {
+                        return Ok(self.throwing(ops, saved, INVALID.to_string()));
+                    }
+                    match self.expr(e, t) {
+                        Ok(ex) => Op::Let(self.slot(*x)?, t, ex),
+                        Err(msg) if raised_when_run(&msg) => {
+                            return Ok(self.throwing(ops, saved, msg));
+                        }
+                        Err(msg) => return Err(msg),
+                    }
                 }
                 Instr::Jdecl(j, xs, v) => {
                     let params = xs
@@ -511,9 +553,12 @@ impl Compiler<'_> {
                 Instr::SetTag(x, c) => Op::SetTag(self.slot(*x)?, *c),
                 Instr::USet(x, i, y) => Op::USet(self.slot(*x)?, *i, self.slot(*y)?),
                 Instr::SSet(x, i, o, y, t) => {
-                    let t = ty(t)?;
+                    let t = match ty(t) {
+                        Ok(t) => t,
+                        Err(msg) => return Ok(self.throwing(ops, saved, msg)),
+                    };
                     if !t.is_scalar() || t == Ty::USize {
-                        return Err("invalid instruction".to_string());
+                        return Ok(self.throwing(ops, saved, INVALID.to_string()));
                     }
                     Op::SSet(self.slot(*x)?, i * 8 + o, self.slot(*y)?, t)
                 }
@@ -532,7 +577,10 @@ impl Compiler<'_> {
                 Term::Jmp(idx, self.args(ys)?)
             }
             Terminal::Case { x, x_ty, alts, .. } => {
-                let scalar = ty(x_ty).map(Ty::is_scalar).unwrap_or(false);
+                let scalar = match ty(x_ty) {
+                    Ok(t) => t.is_scalar(),
+                    Err(msg) => return Ok(self.throwing(ops, saved, msg)),
+                };
                 let mut out = Vec::with_capacity(alts.len());
                 for alt in alts {
                     match alt {
@@ -542,7 +590,7 @@ impl Compiler<'_> {
                 }
                 Term::Case(self.slot(*x)?, scalar, out.into_boxed_slice())
             }
-            Terminal::Unreachable => Term::Unreachable,
+            Terminal::Unreachable => Term::Throw(UNREACHABLE.into()),
         };
         for (n, v) in saved.into_iter().rev() {
             self.restore(n, v);
@@ -551,6 +599,23 @@ impl Compiler<'_> {
             ops: ops.into_boxed_slice(),
             term,
         })
+    }
+
+    /// The block that runs `ops`, then raises `msg` where `ir_interpreter.cpp` throws it, when the
+    /// instruction runs (the rest of the IR block is never reached).
+    fn throwing(
+        &mut self,
+        ops: Vec<Op>,
+        saved: Vec<(JoinPointId, Option<u32>)>,
+        msg: String,
+    ) -> Block {
+        for (n, v) in saved.into_iter().rev() {
+            self.restore(n, v);
+        }
+        Block {
+            ops: ops.into_boxed_slice(),
+            term: Term::Throw(msg.into()),
+        }
     }
 
     fn restore(&mut self, j: JoinPointId, prev: Option<u32>) {

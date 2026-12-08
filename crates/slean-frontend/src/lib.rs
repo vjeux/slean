@@ -56,7 +56,7 @@ fn run(_argc: c_int, _argv: *mut *mut c_char) -> Option<i32> {
 
 /// The C entry points of the IR interpreter that `slean` links: slean-ir's, in place of Lean's
 /// `ir_interpreter.cpp`. A reference from code the binary runs keeps them in the link.
-pub fn interpreter_entry_points() -> [*const (); 4] {
+pub fn interpreter_entry_points() -> [*const (); 5] {
     slean_ir::capi::entry_points()
 }
 

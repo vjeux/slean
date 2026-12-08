@@ -338,6 +338,8 @@ fn aot(args: &[String]) -> Result<u32, String> {
 }
 
 fn main() -> ExitCode {
+    // Keep the symbol object code calls (exported by build.rs) in the binary.
+    std::hint::black_box(slean_ir::interp::slean_ir_throw as *const ());
     let args: Vec<String> = std::env::args().skip(1).collect();
     let r = match args.first().map(String::as_str) {
         Some("dump") => dump(&args[1..]).map(|()| 0),

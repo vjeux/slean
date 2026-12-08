@@ -329,11 +329,16 @@ impl Translator<'_, '_> {
             };
             return Ok(self.once(value, cell, init, &c.ty));
         }
-        let decl = self
-            .jit
-            .env
-            .decl(f)
-            .ok_or_else(|| format!("unknown declaration '{f}'"))?;
+        let Some(decl) = self.jit.env.decl(f) else {
+            // `load` in ir_interpreter.cpp: `lookup_symbol` raises the error.
+            self.throw_in_object(&format!("(interpreter) unknown declaration '{f}'"))?;
+            // Not reached: the error unwinds.
+            return Ok(match ty {
+                types::F64 => self.b.ins().f64const(0.0),
+                types::F32 => self.b.ins().f32const(0.0),
+                _ => self.b.ins().iconst(ty, 0),
+            });
+        };
         if is_closed_term(f) {
             return Err(format!("closed term {f} of another module"));
         }

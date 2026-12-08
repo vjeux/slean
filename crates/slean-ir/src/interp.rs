@@ -9,7 +9,9 @@
 //!
 //! Errors are Rust panics carrying an [`InterpError`] ([`throw`]), raised without the panic hook
 //! and unwinding through native frames like the C++ interpreter's exceptions; the entry points
-//! catch them.
+//! that catch `exception` in C++ (`evalConst`, `runInit`) catch them with [`catch`]. An error
+//! that no such entry point encloses on its thread is raised as the C++ exception itself
+//! ([`cxx`]), so the C++ code above it (or `std::terminate`) handles it as Lean's does.
 //!
 //! One `Interp` runs per thread at a time ([`with_interpreter`]); native code can re-enter it, so
 //! its state sits behind an `UnsafeCell` and is never borrowed across a call that can re-enter.
@@ -23,41 +25,172 @@ use crate::code::*;
 use crate::decode::{Decoder, View};
 use crate::name::{Name, mangled_boxed_name};
 
+/// The C++ class of an error `ir_interpreter.cpp` throws: `lean::exception`, or the plain
+/// `lean::throwable` of a stack overflow, which `catch (exception &)` does not catch.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ErrorKind {
+    Exception,
+    Throwable,
+}
+
 /// An interpreter error, carried by a panic payload.
 #[derive(Clone, Debug)]
-pub struct InterpError(pub String);
+pub struct InterpError(pub String, pub ErrorKind);
 
 thread_local! {
-    /// How many [`catch`]es enclose the current code on this thread.
-    static CATCH_DEPTH: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    /// How many [`catch`]es enclose the running code on this thread.
+    static CATCHES: Cell<usize> = const { Cell::new(0) };
 }
 
-/// Raises an interpreter error. With no [`catch`] around (interpreted code that native code
-/// called through a closure, say), unwinding would reach Lean's C frames and abort without a
-/// word (`resume_unwind` skips the panic hook), so the error is reported and the process aborts.
+/// Raises an interpreter error (C++'s `throw exception(msg)`).
 pub fn throw(msg: impl Into<String>) -> ! {
-    let msg = msg.into();
-    if CATCH_DEPTH.with(|d| d.get()) == 0 {
-        eprintln!(
-            "slean: interpreter error outside any handler: {msg}\nbacktrace:\n{}",
-            std::backtrace::Backtrace::force_capture()
-        );
-        std::process::abort();
-    }
-    std::panic::resume_unwind(Box::new(InterpError(msg)))
+    raise(msg.into(), ErrorKind::Exception)
 }
 
-/// Runs `f`, turning interpreter errors into `Err`; other panics continue unwinding.
+/// Raises the error of a stack overflow (C++'s `throw throwable(msg)`).
+pub fn throw_throwable(msg: impl Into<String>) -> ! {
+    raise(msg.into(), ErrorKind::Throwable)
+}
+
+/// Raises `msg`: as a Rust panic when a [`catch`] encloses it (the frames up to it hold no C++
+/// handler for the error), otherwise as the C++ exception.
+fn raise(msg: String, kind: ErrorKind) -> ! {
+    if CATCHES.with(|c| c.get()) == 0 {
+        cxx::throw(kind, &msg)
+    }
+    std::panic::resume_unwind(Box::new(InterpError(msg, kind)))
+}
+
+/// `extern "C"` access to [`throw`], for object code (`slean_ir_throw(msg, len)`, UTF-8).
+///
+/// # Safety
+/// `msg` must point to `len` bytes of UTF-8.
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn slean_ir_throw(msg: *const u8, len: usize) -> ! {
+    // SAFETY: the caller's bytes.
+    let msg = unsafe { std::slice::from_raw_parts(msg, len) };
+    throw(String::from_utf8_lossy(msg).into_owned())
+}
+
+/// Runs `f`, turning interpreter errors of class `exception` into `Err`, as C++'s
+/// `catch (exception & ex)`; other errors and panics continue unwinding.
 pub fn catch<R>(f: impl FnOnce() -> R) -> Result<R, String> {
-    CATCH_DEPTH.with(|d| d.set(d.get() + 1));
-    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
-    CATCH_DEPTH.with(|d| d.set(d.get() - 1));
+    struct Leave;
+    impl Drop for Leave {
+        fn drop(&mut self) {
+            CATCHES.with(|c| c.set(c.get() - 1));
+        }
+    }
+    CATCHES.with(|c| c.set(c.get() + 1));
+    let r = {
+        let _leave = Leave;
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(f))
+    };
     match r {
         Ok(r) => Ok(r),
         Err(e) => match e.downcast::<InterpError>() {
-            Ok(ie) => Err(ie.0),
+            Ok(ie) if ie.1 == ErrorKind::Exception => Err(ie.0),
+            // Not caught here: on to an enclosing `catch`, or into C++.
+            Ok(ie) => raise(ie.0, ie.1),
             Err(e) => std::panic::resume_unwind(e),
         },
+    }
+}
+
+/// Throwing `ir_interpreter.cpp`'s C++ exceptions from Rust, through the Itanium C++ ABI of the
+/// C++ runtime the process links: the object is built as Lean's `exception(char const *)` and
+/// `throwable(sstream const &)` constructors build it (`src/runtime/exception.h`: a
+/// `std::exception` with a `std::string` message, no other member), and `__cxa_throw` takes it.
+/// A process without Lean's C++ classes has no C++ code to catch the exception: there the error
+/// ends the process as an uncaught one does.
+pub mod cxx {
+    use super::ErrorKind;
+    use std::ffi::{CString, c_char, c_void};
+
+    /// `sizeof(lean::exception)` and `sizeof(lean::throwable)`: the vtable pointer and a
+    /// `std::string` (libstdc++'s, 32 bytes).
+    const SIZE: usize = 40;
+
+    /// `__cxa_allocate_exception`.
+    type Allocate = unsafe extern "C" fn(usize) -> *mut c_void;
+    /// `__cxa_throw(object, typeinfo, destructor)`.
+    type Throw = unsafe extern "C-unwind" fn(*mut c_void, *const c_void, Destroy) -> !;
+    /// `lean::throwable::throwable(char const *)`.
+    type Construct = unsafe extern "C" fn(*mut c_void, *const c_char);
+    /// `lean::throwable::~throwable()`.
+    type Destroy = unsafe extern "C" fn(*mut c_void);
+
+    struct Abi {
+        allocate: Allocate,
+        throw: Throw,
+        throwable_new: Construct,
+        throwable_drop: Destroy,
+        exception_typeinfo: *const c_void,
+        exception_vtable: *const *const c_void,
+        throwable_typeinfo: *const c_void,
+    }
+    // SAFETY: addresses of functions and constant data.
+    unsafe impl Send for Abi {}
+    unsafe impl Sync for Abi {}
+
+    fn abi() -> Option<&'static Abi> {
+        static ABI: std::sync::OnceLock<Option<Abi>> = std::sync::OnceLock::new();
+        ABI.get_or_init(|| {
+            let sym = |s: &str| {
+                let p = crate::abi::lookup_symbol(s);
+                (!p.is_null()).then_some(p)
+            };
+            // SAFETY: the C++ ABI's and Lean's symbols, with their C++ signatures.
+            unsafe {
+                Some(Abi {
+                    allocate: std::mem::transmute::<*mut c_void, Allocate>(sym(
+                        "__cxa_allocate_exception",
+                    )?),
+                    throw: std::mem::transmute::<*mut c_void, Throw>(sym("__cxa_throw")?),
+                    throwable_new: std::mem::transmute::<*mut c_void, Construct>(sym(
+                        "_ZN4lean9throwableC1EPKc",
+                    )?),
+                    throwable_drop: std::mem::transmute::<*mut c_void, Destroy>(sym(
+                        "_ZN4lean9throwableD1Ev",
+                    )?),
+                    exception_typeinfo: sym("_ZTIN4lean9exceptionE")?,
+                    exception_vtable: sym("_ZTVN4lean9exceptionE")? as *const *const c_void,
+                    throwable_typeinfo: sym("_ZTIN4lean9throwableE")?,
+                })
+            }
+        })
+        .as_ref()
+    }
+
+    /// Throws `lean::exception(msg)` or `lean::throwable(msg)`.
+    pub fn throw(kind: ErrorKind, msg: &str) -> ! {
+        let class = match kind {
+            ErrorKind::Exception => "lean::exception",
+            ErrorKind::Throwable => "lean::throwable",
+        };
+        let Some(abi) = abi() else {
+            // As libstdc++'s `std::terminate` reports an uncaught exception.
+            eprintln!("terminate called after throwing an instance of '{class}'\n  what():  {msg}");
+            std::process::abort()
+        };
+        let c = CString::new(msg.replace('\0', " ")).unwrap_or_default();
+        // SAFETY: the C++ ABI: storage from `__cxa_allocate_exception`, constructed by
+        // `throwable(char const *)` (which copies the message), then for an `exception` given its
+        // vtable (offset-to-top and typeinfo words, then the virtual functions), as the
+        // `exception` constructor does after its base's.
+        unsafe {
+            let obj = (abi.allocate)(SIZE);
+            (abi.throwable_new)(obj, c.as_ptr());
+            drop(c);
+            let typeinfo = match kind {
+                ErrorKind::Exception => {
+                    *(obj as *mut *const *const c_void) = abi.exception_vtable.add(2);
+                    abi.exception_typeinfo
+                }
+                ErrorKind::Throwable => abi.throwable_typeinfo,
+            };
+            (abi.throw)(obj, typeinfo, abi.throwable_drop)
+        }
     }
 }
 
@@ -503,7 +636,7 @@ impl Interp {
             for (i, f) in frames.iter().rev().enumerate() {
                 msg.push_str(&format!("#{} {}\n", i + 1, name_of(*f)));
             }
-            throw(msg);
+            throw_throwable(msg);
         }
     }
 
@@ -633,7 +766,7 @@ impl Interp {
                     b = &body.entry;
                     self.check_system();
                 }
-                Term::Unreachable => throw("unreachable code"),
+                Term::Throw(msg) => throw(msg.to_string()),
             }
         }
     }
@@ -892,6 +1025,9 @@ impl Interp {
                 let mut buf = ArgBuf::new(n);
                 let args = buf.slice();
                 for (i, p) in code.params.iter().enumerate().take(n) {
+                    if p.unsupported {
+                        throw(UNSUPPORTED_TYPE);
+                    }
                     let o = box_t(arg(i), p.ty);
                     if nat.boxed && p.borrow {
                         // The boxed wrapper owns all of its parameters and decrements originally

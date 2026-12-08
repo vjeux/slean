@@ -217,6 +217,12 @@ mod rt {
         interp::throw("incomplete case")
     }
 
+    /// Raises the interpreter error `msg` (`len` bytes of UTF-8).
+    pub unsafe extern "C-unwind" fn throw(msg: *const u8, len: usize) -> ! {
+        // SAFETY: the caller's bytes.
+        unsafe { interp::slean_ir_throw(msg, len) }
+    }
+
     /// Symbol names and addresses of the entry points.
     pub fn symbols() -> Vec<(&'static str, *const u8)> {
         vec![
@@ -225,6 +231,7 @@ mod rt {
             ("slean_ir_rt_pap", pap as *const u8),
             ("slean_ir_rt_unreachable", unreachable as *const u8),
             ("slean_ir_rt_incomplete_case", incomplete_case as *const u8),
+            ("slean_ir_rt_throw", throw as *const u8),
         ]
     }
 }
@@ -301,9 +308,12 @@ enum Callee {
     Interp(Arc<Decl>),
     /// A function compiled just in time earlier, at this address (its C signature).
     Absolute { addr: usize, decl: Arc<Decl> },
-    /// An `extern` without an implementation, in object code: a call fails with this message
-    /// (`lean_internal_panic`), where the interpreter would raise it as an error.
+    /// An `extern` without an implementation, in object code: a call raises the interpreter's
+    /// error with this message (`slean_ir_throw`).
     Missing(String),
+    /// A function no environment declares, in object code: a call or partial application raises
+    /// the interpreter's error with this message (`get_decl` in `lookup_symbol`).
+    Unknown(String),
 }
 
 /// Where compiled code goes.
@@ -414,6 +424,7 @@ impl Jit {
             ("slean_ir_rt_pap", &[I64, I32, I64, I32], &[I64]),
             ("slean_ir_rt_unreachable", &[], &[]),
             ("slean_ir_rt_incomplete_case", &[], &[]),
+            ("slean_ir_rt_throw", &[I64, I64], &[]),
         ];
         for (name, ps, rs) in sigs {
             let mut s = self.m().make_signature();
@@ -452,10 +463,12 @@ impl Jit {
 
     /// How to call `f`, declaring it in the module if needed.
     fn callee(&mut self, f: &Name) -> Result<Callee, String> {
-        let decl = self
-            .env
-            .decl(f)
-            .ok_or_else(|| format!("(interpreter) unknown declaration '{f}'"))?;
+        let Some(decl) = self.env.decl(f) else {
+            // Raised when the call runs, as the interpreter does.
+            return Ok(Callee::Unknown(format!(
+                "(interpreter) unknown declaration '{f}'"
+            )));
+        };
         if let Some((func, _)) = self.defined.get(&intern(f)) {
             return Ok(Callee::Direct {
                 func: *func,
@@ -825,14 +838,37 @@ impl Translator<'_, '_> {
         self.b.inst_results(c).first().copied()
     }
 
-    /// Code that must not run: an interpreter error just in time (`rt`, a Rust panic carrying
-    /// the message), `lean_internal_panic_unreachable` in object files (as Lean's C backend).
-    fn panic_unreachable(&mut self, rt: &str) {
+    /// Code that must not run: the interpreter's error `msg`, raised by the helper `rt` just in
+    /// time and by `slean_ir_throw` in object files (object code stands in for the interpreter).
+    fn panic_unreachable(&mut self, rt: &str, msg: &str) -> Result<(), String> {
         if self.jit.is_aot() {
-            self.c_call("lean_internal_panic_unreachable", &[], types::INVALID, &[]);
+            self.throw_in_object(msg)?;
         } else {
             self.call_rt(rt, &[]);
         }
+        Ok(())
+    }
+
+    /// Raises the interpreter error `msg`: through the helper `slean_ir_rt_throw` just in time
+    /// (the message stays in memory for the code's lifetime), through `slean_ir_throw` (which the
+    /// process exports) in object files.
+    fn throw_in_object(&mut self, msg: &str) -> Result<(), String> {
+        let len = self.b.ins().iconst(types::I64, msg.len() as i64);
+        if !self.jit.is_aot() {
+            let bytes: &'static str = Box::leak(msg.to_string().into_boxed_str());
+            let p = self.b.ins().iconst(types::I64, bytes.as_ptr() as i64);
+            self.call_rt("slean_ir_rt_throw", &[p, len]);
+            return Ok(());
+        }
+        let data = self.jit.cstring(msg)?;
+        let p = self.data_addr(data);
+        self.c_call(
+            "slean_ir_throw",
+            &[types::I64, types::I64],
+            types::INVALID,
+            &[p, len],
+        );
+        Ok(())
     }
 
     /// Calls the runtime's C function `name` (parameters `params`, result `ret`,
@@ -1023,12 +1059,12 @@ impl Translator<'_, '_> {
                 sw.emit(&mut self.b, tag, otherwise);
                 if incomplete {
                     self.b.switch_to_block(otherwise);
-                    self.panic_unreachable("slean_ir_rt_incomplete_case");
+                    self.panic_unreachable("slean_ir_rt_incomplete_case", "incomplete case")?;
                     self.b.ins().trap(ir::TrapCode::unwrap_user(1));
                 }
             }
             Terminal::Unreachable => {
-                self.panic_unreachable("slean_ir_rt_unreachable");
+                self.panic_unreachable("slean_ir_rt_unreachable", crate::code::UNREACHABLE)?;
                 self.b.ins().trap(ir::TrapCode::unwrap_user(1));
             }
         }
@@ -1338,11 +1374,9 @@ impl Translator<'_, '_> {
                 let r = self.call_rt("slean_ir_rt_call", &[h, fid, arr]).unwrap();
                 Ok(self.of_slot_bits(r, cl_ty(t)))
             }
-            Callee::Missing(msg) => {
-                let data = self.jit.cstring(&msg)?;
-                let p = self.data_addr(data);
-                self.c_call("lean_internal_panic", &[types::I64], types::INVALID, &[p]);
-                // Not reached: `lean_internal_panic` exits.
+            Callee::Missing(msg) | Callee::Unknown(msg) => {
+                self.throw_in_object(&msg)?;
+                // Not reached: the error unwinds.
                 let ty = cl_ty(t);
                 Ok(match ty {
                     types::F64 => self.b.ins().f64const(0.0),
@@ -1373,11 +1407,16 @@ impl Translator<'_, '_> {
             return self.aot_constant(f, t);
         }
         let ty = cl_ty(t);
-        let decl = self
-            .jit
-            .env
-            .decl(f)
-            .ok_or_else(|| format!("(interpreter) unknown declaration '{f}'"))?;
+        let Some(decl) = self.jit.env.decl(f) else {
+            // `load` in ir_interpreter.cpp: `lookup_symbol` raises the error.
+            self.throw_in_object(&format!("(interpreter) unknown declaration '{f}'"))?;
+            // Not reached: the error unwinds.
+            return Ok(match ty {
+                types::F64 => self.b.ins().f64const(0.0),
+                types::F32 => self.b.ins().f32const(0.0),
+                _ => self.b.ins().iconst(ty, 0),
+            });
+        };
         let sym = self.jit.c_name(&decl);
         let p = abi::lookup_symbol(&sym);
         if !p.is_null() && !self.jit.defined.contains_key(&intern(f)) {
@@ -1511,6 +1550,12 @@ impl Translator<'_, '_> {
                         let fid = self.b.ins().iconst(types::I32, intern(c) as i64);
                         let n = self.b.ins().iconst(types::I32, ys.len() as i64);
                         return Ok(self.call_rt("slean_ir_rt_pap", &[h, fid, arr, n]).unwrap());
+                    }
+                    Callee::Unknown(msg) => {
+                        let msg = msg.clone();
+                        self.throw_in_object(&msg)?;
+                        // Not reached: the error unwinds.
+                        return Ok(self.b.ins().iconst(types::I64, 0));
                     }
                     _ => {
                         return Err(format!(
