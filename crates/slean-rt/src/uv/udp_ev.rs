@@ -258,6 +258,9 @@ pub unsafe fn send(
 
 unsafe fn sendmsg(u: *mut Udp) {
     unsafe {
+        if (*u).write_queue.is_empty() {
+            return;
+        }
         while !(*u).write_queue.is_empty() {
             let batch: Vec<*mut UdpSend> = (*u).write_queue.iter().take(20).copied().collect();
             let mut hdrs: Vec<libc::mmsghdr> = batch
@@ -298,6 +301,8 @@ unsafe fn sendmsg(u: *mut Udp) {
                 (*u).write_completed.push_back(r);
             }
         }
+        // every request sent: their callbacks run in the next pending phase (libuv's `feed:`)
+        lp().io_feed(&mut (*u).io);
     }
 }
 

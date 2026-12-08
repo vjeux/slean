@@ -689,6 +689,11 @@ pub unsafe extern "C-unwind" fn lean_task_get(t: b_lean_obj_arg) -> b_lean_obj_r
             return v;
         }
         match tm() {
+            Some(m) if crate::time_task::REPORT_TASK_GET_BLOCKED.load(Ordering::Relaxed) => {
+                let start = std::time::Instant::now();
+                m.wait_for(lean_to_task(t));
+                crate::time_task::report_task_get_blocked_time(start.elapsed());
+            }
             Some(m) => m.wait_for(lean_to_task(t)),
             None => lean_internal_panic(
                 c"Task.get on an unfinished task without a task manager".as_ptr(),

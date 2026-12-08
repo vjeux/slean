@@ -739,6 +739,16 @@ pub unsafe extern "C-unwind" fn lean_nat_big_sub(
     a2: b_lean_obj_arg,
 ) -> lean_obj_res {
     unsafe {
+        // As Lean: a scalar is below any big number (big numbers are normalized, except ones a
+        // crafted .olean holds, which then subtract as in Lean).
+        if lean_is_scalar(a1) {
+            return lean_box(0);
+        }
+        if lean_is_scalar(a2) {
+            // `mpz_to_nat(mpz_value(a1) - a2)`, negative for a big `a1` below `a2`
+            let r = mpz_value(a1).sub(&Big::from_u64(lean_unbox(a2) as u64));
+            return if r.neg { alloc_mpz(&r) } else { big_to_nat(&r) };
+        }
         let (mut b1, mut b2) = ([0], [0]);
         let (x, y) = (nat_limbs(a1, &mut b1), nat_limbs(a2, &mut b2));
         if cmp_mag(x, y) == Ord::Less {
@@ -852,17 +862,30 @@ pub unsafe extern "C-unwind" fn lean_nat_big_eq(a1: b_lean_obj_arg, a2: b_lean_o
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_nat_big_le(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> bool {
+    // As Lean, a scalar is below any big number: big numbers are normalized, except ones a
+    // crafted .olean holds, which compare as Lean compares them.
     unsafe {
-        let (mut b1, mut b2) = ([0], [0]);
-        cmp_mag(nat_limbs(a1, &mut b1), nat_limbs(a2, &mut b2)) != Ord::Greater
+        if lean_is_scalar(a1) {
+            return true;
+        }
+        if lean_is_scalar(a2) {
+            return false;
+        }
+        cmp_mag(mpz_limbs(a1), mpz_limbs(a2)) != Ord::Greater
     }
 }
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_nat_big_lt(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> bool {
+    // as `lean_nat_big_le`
     unsafe {
-        let (mut b1, mut b2) = ([0], [0]);
-        cmp_mag(nat_limbs(a1, &mut b1), nat_limbs(a2, &mut b2)) == Ord::Less
+        if lean_is_scalar(a1) {
+            return true;
+        }
+        if lean_is_scalar(a2) {
+            return false;
+        }
+        cmp_mag(mpz_limbs(a1), mpz_limbs(a2)) == Ord::Less
     }
 }
 
@@ -1238,7 +1261,13 @@ unsafe fn int_cmp_objs(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> Ord {
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_int_big_eq(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> bool {
-    unsafe { int_cmp_objs(a1, a2) == Ord::Equal }
+    // As Lean, a scalar never equals a big number (big numbers are normalized).
+    unsafe {
+        if lean_is_scalar(a1) || lean_is_scalar(a2) {
+            return false;
+        }
+        int_cmp_objs(a1, a2) == Ord::Equal
+    }
 }
 
 #[abi]

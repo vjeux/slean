@@ -84,6 +84,8 @@ struct Segment {
     owner: AtomicUsize,
     heap: *mut Heap,
     next_free_seg: *mut Segment,
+    /// The next segment of the registry (`SEGMENTS`).
+    registered_next: *mut Segment,
     /// The segment is on its heap's `segs_with_free` list.
     in_free_list: bool,
     free_pages: *mut Page,
@@ -183,6 +185,21 @@ pub fn get_num_heartbeats() -> u64 {
 
 pub fn set_heartbeats(count: u64) {
     TLS.with(|t| t.heartbeat.set(count));
+}
+
+/// `uint64_t lean::get_num_heartbeats()` and `void lean::set_heartbeats(uint64_t)` under the C++
+/// names of Lean's runtime, which code written against it looks up with `dlsym` (slean-ir keeps the
+/// allocations of its own lookups out of the count with them).
+#[cfg(feature = "abi")]
+#[unsafe(export_name = "_ZN4lean18get_num_heartbeatsEv")]
+pub extern "C" fn cxx_get_num_heartbeats() -> u64 {
+    get_num_heartbeats()
+}
+
+#[cfg(feature = "abi")]
+#[unsafe(export_name = "_ZN4lean14set_heartbeatsEm")]
+pub extern "C" fn cxx_set_heartbeats(count: u64) {
+    set_heartbeats(count)
 }
 
 pub fn add_heartbeats(count: u64) {
@@ -591,8 +608,8 @@ unsafe fn init_heap() -> *mut Heap {
             h
         };
         let heap = if adopted.is_null() {
-            let layout = std::alloc::Layout::new::<Heap>();
-            let h = std::alloc::alloc(layout) as *mut Heap;
+            // from the C library: this allocator can be Rust's global allocator
+            let h = libc::malloc(core::mem::size_of::<Heap>()) as *mut Heap;
             if h.is_null() {
                 crate::object::internal_panic(b"out of memory");
             }
@@ -611,22 +628,27 @@ unsafe fn init_heap() -> *mut Heap {
             adopted
         };
         TLS.with(|t| t.heap.set(heap));
-        HEAP_OWNER.with(|_| {});
+        // Registers the heap's abandonment at thread exit; a heap made while the thread's
+        // destructors run (Rust's global allocator) is not registered, and is abandoned by nobody.
+        let _ = HEAP_OWNER.try_with(|_| {});
         heap
     }
 }
 
 /// Segments of a heap: we track them through their pages' queues is not enough, so we keep a
-/// global registry of all segments with their heap.
-static SEGMENTS: SyncCell<std::sync::Mutex<Vec<usize>>> =
-    SyncCell(std::sync::Mutex::new(Vec::new()));
+/// global registry of all segments with their heap: a list through the segments themselves (the
+/// allocator allocates nothing for its own bookkeeping, as it can be Rust's global allocator).
+static SEGMENTS: SyncCell<std::sync::Mutex<usize>> = SyncCell(std::sync::Mutex::new(0));
 
 unsafe fn for_each_segment(heap: *mut Heap, mut f: impl FnMut(*mut Segment)) {
-    let segs = SEGMENTS.0.lock().unwrap();
-    for &s in segs.iter() {
-        let seg = s as *mut Segment;
-        if unsafe { (*seg).heap } == heap {
-            f(seg);
+    let head = SEGMENTS.0.lock().unwrap();
+    let mut seg = *head as *mut Segment;
+    while !seg.is_null() {
+        unsafe {
+            if (*seg).heap == heap {
+                f(seg);
+            }
+            seg = (*seg).registered_next;
         }
     }
 }
@@ -734,7 +756,66 @@ pub unsafe extern "C-unwind" fn mi_free(p: *mut libc::c_void) {
 }
 
 pub(crate) fn register_segment(seg: usize) {
-    SEGMENTS.0.lock().unwrap().push(seg);
+    let mut head = SEGMENTS.0.lock().unwrap();
+    // SAFETY: `seg` is a new segment, not yet in the list.
+    unsafe { (*(seg as *mut Segment)).registered_next = *head as *mut Segment };
+    *head = seg;
+}
+
+/// slean-rt's heap as Rust's global allocator, for binaries whose runtime is slean-rt: blocks of
+/// up to `MEDIUM_MAX` bytes aligned to at most 8 come from the runtime's heap, without counting
+/// heartbeats (Lean counts only its own objects); larger or more aligned ones from the C library.
+pub struct RustAlloc;
+
+#[inline(always)]
+fn from_heap(size: usize, align: usize) -> bool {
+    align <= 8 && size <= MEDIUM_MAX
+}
+
+unsafe impl core::alloc::GlobalAlloc for RustAlloc {
+    #[inline]
+    unsafe fn alloc(&self, l: core::alloc::Layout) -> *mut u8 {
+        unsafe {
+            if from_heap(l.size(), l.align()) {
+                alloc_block(l.size())
+            } else {
+                let mut p = null_mut();
+                if libc::posix_memalign(&mut p, l.align().max(8), l.size()) != 0 {
+                    return null_mut();
+                }
+                p as *mut u8
+            }
+        }
+    }
+
+    #[inline]
+    unsafe fn dealloc(&self, p: *mut u8, l: core::alloc::Layout) {
+        unsafe {
+            if from_heap(l.size(), l.align()) {
+                free_block(p)
+            } else {
+                libc::free(p as *mut libc::c_void)
+            }
+        }
+    }
+
+    #[inline]
+    unsafe fn realloc(&self, p: *mut u8, l: core::alloc::Layout, new_size: usize) -> *mut u8 {
+        unsafe {
+            // the C library's blocks are 16-aligned
+            if !from_heap(l.size(), l.align()) && !from_heap(new_size, l.align()) && l.align() <= 16
+            {
+                return libc::realloc(p as *mut libc::c_void, new_size) as *mut u8;
+            }
+            let n = core::alloc::Layout::from_size_align_unchecked(new_size, l.align());
+            let q = self.alloc(n);
+            if !q.is_null() {
+                core::ptr::copy_nonoverlapping(p, q, l.size().min(new_size));
+                self.dealloc(p, l);
+            }
+            q
+        }
+    }
 }
 
 #[cfg(test)]

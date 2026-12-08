@@ -20,3 +20,8 @@ slean-rt-macros = { path = "../slean-rt-macros" }
 # API only: `slean_rt::lean`'s out-of-line functions are imports bound to whichever Lean runtime is
 # linked (Lean's own C++ runtime, or slean-rt built with `abi`).
 abi = []
+# The parts of Lean's C++ outside the runtime proper that call into Lean's own library (libLean):
+# the `lean` executable's startup (`lean_main`, `lean_initialize`), `profileit` and the LLVM
+# backend's bindings; and no stand-ins for the CaDiCaL bindings, which such a binary links from
+# Lean (`src/runtime/cadical.cpp` with CaDiCaL). Only for binaries that link libLean (slean).
+lean-lib = ["abi"]

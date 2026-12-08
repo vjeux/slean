@@ -17,7 +17,26 @@ pub unsafe extern "C-unwind" fn lean_initialize_runtime_module() {
     }
     unsafe { crate::io::initialize_io() };
     crate::stack_overflow::initialize_stack_overflow();
+    // A binary built with `lean-lib` links Lean's CaDiCaL bindings (`src/runtime/cadical.cpp`),
+    // whose external class Lean's runtime registers at initialization.
+    #[cfg(feature = "lean-lib")]
+    {
+        unsafe extern "C-unwind" {
+            fn initialize_cadical();
+        }
+        unsafe { initialize_cadical() };
+    }
 }
+
+/// Prepares a thread the task manager did not create to run Lean code (Lean caches the thread's
+/// mimalloc heap there; slean-rt sets a thread's heap up on its first allocation).
+#[abi]
+pub extern "C-unwind" fn lean_initialize_thread() {}
+
+/// Ends Lean code on such a thread (Lean runs its C++ thread finalizers, which slean-rt does not
+/// have: a thread's heap is handed over when the thread exits).
+#[abi]
+pub extern "C-unwind" fn lean_finalize_thread() {}
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_setup_args(
@@ -47,7 +66,7 @@ pub extern "C-unwind" fn lean_internal_set_thread_stack_size(sz: usize) -> lean_
     lean_box(0)
 }
 
-fn set_thread_stack_size_from_env() {
+pub(crate) fn set_thread_stack_size_from_env() {
     if let Ok(v) = std::env::var("LEAN_STACK_SIZE_KB") {
         let digits: String = v
             .trim_start()
