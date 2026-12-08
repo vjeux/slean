@@ -9,7 +9,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
@@ -17,7 +17,7 @@ jobs:
       # The reference Lean v4.36.0 (oracle for the tests, and the runtime for slean-ir until
       # slean-rt is complete). elan-init only sets a default toolchain and downloads it on first
       # use, so the toolchain is installed explicitly, and checked, before the cache is saved.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.elan
           key: elan-leanprover-lean4-v4.36.0-v2

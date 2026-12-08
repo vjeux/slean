@@ -43,7 +43,7 @@ pub struct Reference {
     pub githash: String,
 }
 
-fn elan_home() -> PathBuf {
+pub fn elan_home() -> PathBuf {
     match std::env::var_os("ELAN_HOME") {
         Some(h) => PathBuf::from(h),
         None => PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".elan"),

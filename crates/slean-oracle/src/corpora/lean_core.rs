@@ -8,7 +8,6 @@ use super::{Corpus, Options, Prepared};
 use crate::corpus::{Ctx, DeclsTask, Item, KernelTask, Outcome, Task};
 use crate::hash::KeyBuilder;
 use crate::process;
-use std::path::PathBuf;
 use std::time::Duration;
 
 /// Every top-level module of the toolchain's `lib/lean`.
@@ -82,7 +81,7 @@ impl Corpus for LeanCore {
                     reference: export,
                     modules: MODULES.iter().map(|s| s.to_string()).collect(),
                     constants: vec![],
-                    lean_path: vec![PathBuf::from(lib)],
+                    lean_path: vec![lib],
                     timeout: Duration::from_secs(3600),
                 }),
                 cost: 100.0,

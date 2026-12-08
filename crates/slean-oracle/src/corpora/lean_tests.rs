@@ -225,6 +225,8 @@ impl Corpus for LeanTests {
             script_tree: Some(ScriptTree {
                 src: root,
                 copy: vec!["tests", "doc", "script"],
+                // tests/elab/parsePrelude.lean reads ../../src/Init/Prelude.lean.
+                link: vec!["src"],
             }),
             notes,
         })
@@ -244,5 +246,12 @@ pub fn test_vars(tree: &Path, src: &Path, toolchain_dir: &Path) -> Vec<(String, 
         ("SCRIPT_DIR".into(), s(&tree.join("script"))),
         ("LEANC_OPTS".into(), String::new()),
         ("CXX".into(), "c++".into()),
+        // The release's share/lean/lean.mk names the llvm-ar of the machine that built it
+        // (`LEAN_AR = /home/runner/work/lean4/lean4/build/llvm-host/bin/llvm-ar`); a variable
+        // in MAKEFLAGS overrides it the way a command-line definition does.
+        (
+            "MAKEFLAGS".into(),
+            format!("LEAN_AR={}", s(&toolchain_dir.join("bin").join("llvm-ar"))),
+        ),
     ]
 }

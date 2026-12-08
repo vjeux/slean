@@ -64,10 +64,11 @@ pub fn mvar_suffixes(text: &str) -> String {
                 None
             };
             let mut matched = None;
-            if i + 1 < b.len() && is_word(b[i + 1]) {
-                if let Some(end) = try_end(i + 2) {
-                    matched = Some((i + 2, end));
-                }
+            if i + 1 < b.len()
+                && is_word(b[i + 1])
+                && let Some(end) = try_end(i + 2)
+            {
+                matched = Some((i + 2, end));
             }
             // Alternative 2: `_` and one or more word characters (greedy, with
             // backtracking, which can only end the name before a `.`).
@@ -76,10 +77,10 @@ pub fn mvar_suffixes(text: &str) -> String {
                 while k < b.len() && is_word(b[k]) {
                     k += 1;
                 }
-                if k > i + 2 {
-                    if let Some(end) = try_end(k) {
-                        matched = Some((k, end));
-                    }
+                if k > i + 2
+                    && let Some(end) = try_end(k)
+                {
+                    matched = Some((k, end));
                 }
             }
             if let Some((name_end, end)) = matched {

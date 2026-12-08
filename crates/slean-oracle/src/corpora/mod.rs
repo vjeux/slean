@@ -1,6 +1,7 @@
 //! The corpora the oracle knows.
 
 pub mod arena;
+pub mod lean_bench;
 pub mod lean_core;
 pub mod lean_tests;
 
@@ -30,7 +31,10 @@ impl Options {
 /// `src`.
 pub struct ScriptTree {
     pub src: PathBuf,
+    /// Subdirectories copied for each side (the scripts write to them).
     pub copy: Vec<&'static str>,
+    /// Subdirectories linked for each side (read only).
+    pub link: Vec<&'static str>,
 }
 
 pub struct Prepared {
@@ -49,6 +53,7 @@ pub trait Corpus {
 pub fn all() -> Vec<Box<dyn Corpus>> {
     vec![
         Box::new(arena::Arena),
+        Box::new(lean_bench::LeanBench),
         Box::new(lean_core::LeanCore),
         Box::new(lean_tests::LeanTests),
     ]

@@ -18,6 +18,10 @@ fn make_tree(tree: &ScriptTree, dest: &Path) -> Result<(), String> {
     for sub in &tree.copy {
         fetch::copy_tree(&tree.src.join(sub), &dest.join(sub), &[".git", ".lake"])?;
     }
+    for sub in &tree.link {
+        std::os::unix::fs::symlink(tree.src.join(sub), dest.join(sub))
+            .map_err(|e| format!("{}: {e}", dest.join(sub).display()))?;
+    }
     let template = dest.join("tests").join("with_env.sh.in");
     let text =
         std::fs::read_to_string(&template).map_err(|e| format!("{}: {e}", template.display()))?;
@@ -46,7 +50,7 @@ fn make_sides(ctx: &Ctx, corpus: &str, tree: &ScriptTree) -> Result<ScriptSides,
     let slean = match &ctx.slean {
         None => None,
         Some(sl) => {
-            let tc = corpus::slean_toolchain(ctx, sl)?;
+            let tc = ctx.slean_toolchain()?;
             let slean_tree = runs.join("slean");
             make_tree(tree, &slean_tree)?;
             Some(ScriptSide {
