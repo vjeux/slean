@@ -15,7 +15,7 @@ impl Insertion {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(full_name), crate::obj::into_obj(edit)],
+            [crate::obj::into_obj(full_name), crate::obj::into_obj(edit)],
             0,
         );
         Insertion(o)
@@ -51,7 +51,7 @@ impl Query {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_lean_module_query),
                 crate::obj::into_obj(ctx),
                 crate::obj::into_obj(determine_insertion),

@@ -58,7 +58,7 @@ impl SemaphoreState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(permits), crate::obj::into_obj(waiters)],
+            [crate::obj::into_obj(permits), crate::obj::into_obj(waiters)],
             0,
         );
         SemaphoreState(o)

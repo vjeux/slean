@@ -20,7 +20,7 @@ impl GoToContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(doc),
                 crate::obj::into_obj(info_tree_q),
                 crate::obj::into_obj(origin_info_q),

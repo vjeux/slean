@@ -18,7 +18,7 @@ impl NativeEqTrueResult {
     /// `Lean.Meta.NativeEqTrueResult.success`
     pub fn success(prf: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(prf)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(prf)], 0);
         NativeEqTrueResult(o)
     }
     /// `Lean.Meta.NativeEqTrueResult.notTrue`

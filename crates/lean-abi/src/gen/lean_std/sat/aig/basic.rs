@@ -15,7 +15,7 @@ impl<T0: crate::Handle> AIG<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(decls), crate::obj::into_obj(cache)],
+            [crate::obj::into_obj(decls), crate::obj::into_obj(cache)],
             0,
         );
         AIG(o, core::marker::PhantomData)
@@ -60,7 +60,7 @@ impl<T0: crate::Handle> ArbitraryShiftTarget<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(n),
                 crate::obj::into_obj(target),
                 crate::obj::into_obj(distance),
@@ -119,11 +119,7 @@ impl<T0: crate::Handle> BinaryInput<T0> {
         rhs: crate::lean_std::sat::aig::basic::Ref<T0>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            0,
-            &[crate::obj::into_obj(lhs), crate::obj::into_obj(rhs)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(lhs), crate::obj::into_obj(rhs)], 0);
         BinaryInput(o, core::marker::PhantomData)
     }
     pub fn lhs(&self) -> &crate::lean_std::sat::aig::basic::Ref<T0> {
@@ -211,7 +207,7 @@ impl<T0: crate::Handle> Decl<T0> {
     /// `Std.Sat.AIG.Decl.atom`
     pub fn atom(idx: T0) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(idx)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(idx)], 0);
         Decl(o, core::marker::PhantomData)
     }
     /// `Std.Sat.AIG.Decl.gate`
@@ -220,7 +216,7 @@ impl<T0: crate::Handle> Decl<T0> {
         r: crate::lean_std::sat::aig::basic::Fanin,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(l), crate::obj::into_obj(r)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(l), crate::obj::into_obj(r)], 0);
         Decl(o, core::marker::PhantomData)
     }
     pub fn view(&self) -> DeclView<'_, T0> {
@@ -252,7 +248,7 @@ impl<T0: crate::Handle> Entrypoint<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(aig), crate::obj::into_obj(r#ref)],
+            [crate::obj::into_obj(aig), crate::obj::into_obj(r#ref)],
             0,
         );
         Entrypoint(o, core::marker::PhantomData)
@@ -288,7 +284,7 @@ impl<T0: crate::Handle> ExtendTarget<T0> {
     /// `Std.Sat.AIG.ExtendTarget.mk`
     pub fn mk(w: crate::Nat, vec: crate::lean_std::sat::aig::basic::RefVec<T0>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(w), crate::obj::into_obj(vec)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(w), crate::obj::into_obj(vec)], 0);
         ExtendTarget(o, core::marker::PhantomData)
     }
     pub fn w(&self) -> &crate::Nat {
@@ -357,7 +353,7 @@ impl<T0: crate::Handle> Ref<T0> {
     /// `Std.Sat.AIG.Ref.mk`
     pub fn mk(gate: crate::Nat, invert: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(gate)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(gate)], 1);
         unsafe { o.set_scalar::<u8>(8, invert as u8) };
         Ref(o, core::marker::PhantomData)
     }
@@ -439,11 +435,7 @@ impl<T0: crate::Handle> RefVecEntry<T0> {
         vec: crate::lean_std::sat::aig::basic::RefVec<T0>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            0,
-            &[crate::obj::into_obj(aig), crate::obj::into_obj(vec)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(aig), crate::obj::into_obj(vec)], 0);
         RefVecEntry(o, core::marker::PhantomData)
     }
     pub fn aig(&self) -> &crate::lean_std::sat::aig::basic::AIG<T0> {
@@ -482,7 +474,7 @@ impl<T0: crate::Handle> ShiftTarget<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(vec), crate::obj::into_obj(distance)],
+            [crate::obj::into_obj(vec), crate::obj::into_obj(distance)],
             0,
         );
         ShiftTarget(o, core::marker::PhantomData)
@@ -527,7 +519,7 @@ impl<T0: crate::Handle> TernaryInput<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(discr),
                 crate::obj::into_obj(lhs),
                 crate::obj::into_obj(rhs),

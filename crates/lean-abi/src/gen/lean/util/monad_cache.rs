@@ -12,7 +12,7 @@ impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle> MonadCache<T0, T1,
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(find_cached_q),
                 crate::obj::into_obj(cache),
             ],
@@ -53,7 +53,7 @@ impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle> MonadHashMapCacheA
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(get_cache),
                 crate::obj::into_obj(modify_cache),
             ],

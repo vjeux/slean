@@ -24,7 +24,7 @@ impl Control {
     /// `Lean.Language.SnapshotTree.foldSnaps.Control.proceed`
     pub fn proceed(fold_children: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[], 1);
+        let mut o = crate::Obj::ctor(1, [], 1);
         unsafe { o.set_scalar::<u8>(0, fold_children as u8) };
         Control(o)
     }

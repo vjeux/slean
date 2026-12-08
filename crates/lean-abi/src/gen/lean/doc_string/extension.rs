@@ -18,13 +18,13 @@ impl ElabBlock {
     /// `Lean.ElabBlock.custom`
     pub fn custom(val: crate::Obj) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(val)], 0);
         ElabBlock(o)
     }
     /// `Lean.ElabBlock.deferred`
     pub fn deferred(index: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(index)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(index)], 0);
         ElabBlock(o)
     }
     pub fn view(&self) -> ElabBlockView<'_> {
@@ -57,13 +57,13 @@ impl ElabInline {
     /// `Lean.ElabInline.custom`
     pub fn custom(val: crate::Obj) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(val)], 0);
         ElabInline(o)
     }
     /// `Lean.ElabInline.deferred`
     pub fn deferred(index: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(index)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(index)], 0);
         ElabInline(o)
     }
     pub fn view(&self) -> ElabInlineView<'_> {
@@ -93,7 +93,7 @@ impl ModuleDoc {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(doc),
                 crate::obj::into_obj(declaration_range),
             ],
@@ -148,7 +148,7 @@ impl VersoDocString {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(text),
                 crate::obj::into_obj(subsections),
             ],
@@ -299,7 +299,7 @@ impl Snippet {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(text),
                 crate::obj::into_obj(sections),
                 crate::obj::into_obj(declaration_range),
@@ -428,7 +428,7 @@ impl DocContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(content),
                 crate::obj::into_obj(prior_parts),
                 crate::obj::into_obj(context),
@@ -542,7 +542,7 @@ impl DocFrame {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(content),
                 crate::obj::into_obj(prior_parts),
                 crate::obj::into_obj(title_string),

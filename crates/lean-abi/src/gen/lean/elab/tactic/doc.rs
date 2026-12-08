@@ -18,7 +18,7 @@ impl TacticDoc {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(internal_name),
                 crate::obj::into_obj(user_name),
                 crate::obj::into_obj(tags),

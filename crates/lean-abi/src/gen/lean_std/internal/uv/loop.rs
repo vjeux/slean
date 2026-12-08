@@ -10,7 +10,7 @@ impl Options {
     /// `Std.Internal.UV.Loop.Options.mk`
     pub fn mk(accumulate_idle_time: bool, block_sig_prof_signal: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 2);
+        let mut o = crate::Obj::ctor(0, [], 2);
         unsafe { o.set_scalar::<u8>(0, accumulate_idle_time as u8) };
         unsafe { o.set_scalar::<u8>(1, block_sig_prof_signal as u8) };
         Options(o)

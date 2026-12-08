@@ -15,7 +15,7 @@ impl CegarCert {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(lemmas),
                 crate::obj::into_obj(lrat_cert),
             ],
@@ -61,7 +61,7 @@ impl CegarHyp {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(hyp),
                 crate::obj::into_obj(tactic_proof),
                 crate::obj::into_obj(grind_proof),
@@ -115,7 +115,7 @@ impl BitVecState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(aig),
                 crate::obj::into_obj(blast_cache),
                 crate::obj::into_obj(cnf_cache),
@@ -197,7 +197,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(goal),
                 crate::obj::into_obj(unused_hypotheses),
                 crate::obj::into_obj(tactic_context),
@@ -271,7 +271,7 @@ impl CounterExample {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(expr_cex),
                 crate::obj::into_obj(atom_cex),
             ],
@@ -404,7 +404,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(sat_expr),
                 crate::obj::into_obj(hyp_queue),
                 crate::obj::into_obj(used_hyps),
@@ -514,7 +514,7 @@ impl TheoryState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(fun_state),
                 crate::obj::into_obj(bitvec_state),
                 crate::obj::into_obj(preprocess_caches),

@@ -18,7 +18,7 @@ impl TransformAltFVars {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(args),
                 crate::obj::into_obj(fields),
                 crate::obj::into_obj(overlaps),

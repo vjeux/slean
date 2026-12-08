@@ -18,7 +18,7 @@ impl<T0: crate::Handle> PersistentArray<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(root),
                 crate::obj::into_obj(tail),
                 crate::obj::into_obj(size),
@@ -98,7 +98,7 @@ impl Stats {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(num_nodes),
                 crate::obj::into_obj(depth),
                 crate::obj::into_obj(tail_size),
@@ -153,13 +153,13 @@ impl<T0: crate::Handle> PersistentArrayNode<T0> {
         cs: crate::Array<crate::lean::data::persistent_array::PersistentArrayNode<T0>>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(cs)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(cs)], 0);
         PersistentArrayNode(o, core::marker::PhantomData)
     }
     /// `Lean.PersistentArrayNode.leaf`
     pub fn leaf(vs: crate::Array<T0>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(vs)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(vs)], 0);
         PersistentArrayNode(o, core::marker::PhantomData)
     }
     pub fn view(&self) -> PersistentArrayNodeView<'_, T0> {

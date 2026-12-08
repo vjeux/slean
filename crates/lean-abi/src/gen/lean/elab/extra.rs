@@ -14,7 +14,7 @@ impl AnalyzeResult {
         has_unknown: bool,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(max_q)], 2);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(max_q)], 2);
         unsafe { o.set_scalar::<u8>(8, has_uncomparable as u8) };
         unsafe { o.set_scalar::<u8>(9, has_unknown as u8) };
         AnalyzeResult(o)
@@ -127,7 +127,7 @@ impl Tree {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(info_trees),
                 crate::obj::into_obj(val),
@@ -147,7 +147,7 @@ impl Tree {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(f),
                 crate::obj::into_obj(lhs),
@@ -167,7 +167,7 @@ impl Tree {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(f),
                 crate::obj::into_obj(arg),
@@ -186,7 +186,7 @@ impl Tree {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[
+            [
                 crate::obj::into_obj(macro_name),
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(stx_prime),

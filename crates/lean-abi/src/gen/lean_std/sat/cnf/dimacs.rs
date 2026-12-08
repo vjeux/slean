@@ -12,7 +12,7 @@ impl DimacsState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(num_clauses),
                 crate::obj::into_obj(max_lit),
             ],

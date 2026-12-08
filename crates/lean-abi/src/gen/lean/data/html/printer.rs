@@ -54,7 +54,7 @@ impl RenderWorkItemStack {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(kinds),
                 crate::obj::into_obj(htmls),
                 crate::obj::into_obj(strs),

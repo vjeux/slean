@@ -26,7 +26,7 @@ impl Scope {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(header),
                 crate::obj::into_obj(opts),
                 crate::obj::into_obj(curr_namespace),

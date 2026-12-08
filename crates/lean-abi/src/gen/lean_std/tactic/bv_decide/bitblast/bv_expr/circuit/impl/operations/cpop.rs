@@ -10,11 +10,7 @@ impl<T0: crate::Handle> ExtractAndExtendBitTarget<T0> {
     /// `Std.Tactic.BVDecide.BVExpr.bitblast.ExtractAndExtendBitTarget.mk`
     pub fn mk(start: crate::Nat, x: crate::lean_std::sat::aig::basic::RefVec<T0>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            0,
-            &[crate::obj::into_obj(start), crate::obj::into_obj(x)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(start), crate::obj::into_obj(x)], 0);
         ExtractAndExtendBitTarget(o, core::marker::PhantomData)
     }
     pub fn start(&self) -> &crate::Nat {
@@ -57,7 +53,7 @@ impl<T0: crate::Handle> blastCpopLayerTarget<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(w),
                 crate::obj::into_obj(len),
                 crate::obj::into_obj(old_layer),
@@ -110,7 +106,7 @@ impl<T0: crate::Handle> blastCpopTreeTarget<T0> {
     /// `Std.Tactic.BVDecide.BVExpr.bitblast.blastCpopTreeTarget.mk`
     pub fn mk(len: crate::Nat, x: crate::lean_std::sat::aig::basic::RefVec<T0>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(len), crate::obj::into_obj(x)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(len), crate::obj::into_obj(x)], 0);
         blastCpopTreeTarget(o, core::marker::PhantomData)
     }
     pub fn len(&self) -> &crate::Nat {
@@ -147,7 +143,7 @@ impl<T0: crate::Handle> blastExtractAndExtendTarget<T0> {
     /// `Std.Tactic.BVDecide.BVExpr.bitblast.blastExtractAndExtendTarget.mk`
     pub fn mk(w: crate::Nat, x: crate::lean_std::sat::aig::basic::RefVec<T0>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(w), crate::obj::into_obj(x)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(w), crate::obj::into_obj(x)], 0);
         blastExtractAndExtendTarget(o, core::marker::PhantomData)
     }
     pub fn w(&self) -> &crate::Nat {

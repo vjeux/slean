@@ -12,7 +12,7 @@ impl<T0: crate::Handle> HasOxfordStrings<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(emp),
                 crate::obj::into_obj(and),
                 crate::obj::into_obj(comma),
@@ -75,7 +75,7 @@ impl<T0: crate::Handle> HasPluralDefaults<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(singular), crate::obj::into_obj(plural)],
+            [crate::obj::into_obj(singular), crate::obj::into_obj(plural)],
             0,
         );
         HasPluralDefaults(o, core::marker::PhantomData)

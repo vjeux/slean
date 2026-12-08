@@ -15,7 +15,7 @@ impl Ctx {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(curr_decl),
                 crate::obj::into_obj(curr_decl_result_type),
             ],
@@ -53,7 +53,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(aux_decls),
                 crate::obj::into_obj(next_aux_idx),
             ],

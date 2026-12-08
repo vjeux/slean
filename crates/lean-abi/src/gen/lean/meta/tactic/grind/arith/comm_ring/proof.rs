@@ -15,7 +15,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(ctx), crate::obj::into_obj(sctx_q)],
+            [crate::obj::into_obj(ctx), crate::obj::into_obj(sctx_q)],
             0,
         );
         Context(o)
@@ -68,7 +68,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(cache),
                 crate::obj::into_obj(poly_decls),
                 crate::obj::into_obj(mon_decls),
@@ -216,7 +216,7 @@ impl NormResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(lhs),
                 crate::obj::into_obj(rhs),
                 crate::obj::into_obj(lhs_prime),

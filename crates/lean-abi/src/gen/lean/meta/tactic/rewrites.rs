@@ -19,7 +19,7 @@ impl RewriteResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(expr),
                 crate::obj::into_obj(weight),
                 crate::obj::into_obj(result),
@@ -100,7 +100,7 @@ impl RewriteResultConfig {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(max),
                 crate::obj::into_obj(min_heartbeats),
                 crate::obj::into_obj(goal),

@@ -15,7 +15,7 @@ impl CodeQualityLogEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(linter_q), crate::obj::into_obj(entry)],
+            [crate::obj::into_obj(linter_q), crate::obj::into_obj(entry)],
             0,
         );
         CodeQualityLogEntry(o)
@@ -55,7 +55,7 @@ impl LintEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(linter),
                 crate::obj::into_obj(message),
                 crate::obj::into_obj(position_q),

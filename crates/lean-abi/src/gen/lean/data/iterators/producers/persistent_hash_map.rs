@@ -36,7 +36,7 @@ impl<T0: crate::Handle, T1: crate::Handle> Zipper<T0, T1> {
         a1: crate::lean::data::iterators::producers::persistent_hash_map::Zipper<T0, T1>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
         Zipper(o, core::marker::PhantomData)
     }
     /// `Lean.PersistentHashMap.Zipper.consCollision`
@@ -48,7 +48,7 @@ impl<T0: crate::Handle, T1: crate::Handle> Zipper<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[
+            [
                 crate::obj::into_obj(keys),
                 crate::obj::into_obj(vals),
                 crate::obj::into_obj(a3),

@@ -16,7 +16,7 @@ impl AbstractMVarsResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(param_names),
                 crate::obj::into_obj(mvars),
                 crate::obj::into_obj(expr),
@@ -84,7 +84,7 @@ impl Cache {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(infer_type),
                 crate::obj::into_obj(fun_info),
                 crate::obj::into_obj(synth_instance),
@@ -275,7 +275,7 @@ impl Config {
         can_unfold_predicate_config: bool,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 20);
+        let mut o = crate::Obj::ctor(0, [], 20);
         unsafe { o.set_scalar::<u8>(0, fo_approx as u8) };
         unsafe { o.set_scalar::<u8>(1, ctx_approx as u8) };
         unsafe { o.set_scalar::<u8>(2, quasi_pattern_approx as u8) };
@@ -449,7 +449,7 @@ impl ConfigWithKey {
     /// `_private.Lean.Meta.Basic.0.Lean.Meta.ConfigWithKey.mk`
     pub fn mk(config: crate::lean::meta::basic::Config, key: u64) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(config)], 8);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(config)], 8);
         unsafe { o.set_scalar::<u64>(8, key) };
         ConfigWithKey(o)
     }
@@ -492,7 +492,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(keyed_config),
                 crate::obj::into_obj(zeta_delta_set),
                 crate::obj::into_obj(lctx),
@@ -616,11 +616,7 @@ impl DefEqCacheKey {
     /// `_private.Lean.Meta.Basic.0.Lean.Meta.DefEqCacheKey.mk`
     pub fn mk(lhs: crate::lean::expr::Expr, rhs: crate::lean::expr::Expr, config_key: u64) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            0,
-            &[crate::obj::into_obj(lhs), crate::obj::into_obj(rhs)],
-            8,
-        );
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(lhs), crate::obj::into_obj(rhs)], 8);
         unsafe { o.set_scalar::<u64>(16, config_key) };
         DefEqCacheKey(o)
     }
@@ -663,7 +659,7 @@ impl DefEqContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(lhs),
                 crate::obj::into_obj(rhs),
                 crate::obj::into_obj(lctx),
@@ -726,7 +722,7 @@ impl Diagnostics {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(unfold_counter),
                 crate::obj::into_obj(unfold_axiom_counter),
                 crate::obj::into_obj(heuristic_counter),
@@ -783,7 +779,7 @@ impl ExprConfigCacheKey {
     /// `_private.Lean.Meta.Basic.0.Lean.Meta.ExprConfigCacheKey.mk`
     pub fn mk(expr: crate::lean::expr::Expr, config_key: u64) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(expr)], 8);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(expr)], 8);
         unsafe { o.set_scalar::<u64>(8, config_key) };
         ExprConfigCacheKey(o)
     }
@@ -818,7 +814,7 @@ impl ExprParamInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(name), crate::obj::into_obj(r#type)],
+            [crate::obj::into_obj(name), crate::obj::into_obj(r#type)],
             1,
         );
         unsafe { o.set_scalar::<u8>(16, binder_info as u8) };
@@ -861,7 +857,7 @@ impl FunInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(param_info),
                 crate::obj::into_obj(result_deps),
             ],
@@ -903,7 +899,7 @@ impl InfoCacheKey {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(expr), crate::obj::into_obj(nargs_q)],
+            [crate::obj::into_obj(expr), crate::obj::into_obj(nargs_q)],
             8,
         );
         unsafe { o.set_scalar::<u64>(16, config_key) };
@@ -950,7 +946,7 @@ impl ParamInfo {
         depends_on_higher_order_out_param: bool,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(back_deps)], 7);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(back_deps)], 7);
         unsafe { o.set_scalar::<u8>(8, binder_info as u8) };
         unsafe { o.set_scalar::<u8>(9, has_fwd_deps as u8) };
         unsafe { o.set_scalar::<u8>(10, is_prop as u8) };
@@ -1034,7 +1030,7 @@ impl PostponedEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(lhs),
                 crate::obj::into_obj(rhs),
@@ -1126,7 +1122,7 @@ impl SavedState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(core), crate::obj::into_obj(meta)],
+            [crate::obj::into_obj(core), crate::obj::into_obj(meta)],
             0,
         );
         SavedState(o)
@@ -1168,7 +1164,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(mctx),
                 crate::obj::into_obj(cache),
                 crate::obj::into_obj(zeta_delta_f_var_ids),
@@ -1254,7 +1250,7 @@ impl SynthInstanceCacheEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(deps), crate::obj::into_obj(result_q)],
+            [crate::obj::into_obj(deps), crate::obj::into_obj(result_q)],
             0,
         );
         SynthInstanceCacheEntry(o)
@@ -1301,7 +1297,7 @@ impl SynthInstanceCacheKey {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(local_insts),
                 crate::obj::into_obj(r#type),
                 crate::obj::into_obj(synth_pending_depth),
@@ -1396,7 +1392,7 @@ impl SynthNormClosure {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(fvar_set),
                 crate::obj::into_obj(idx2fvar),
                 crate::obj::into_obj(types),
@@ -1451,7 +1447,7 @@ impl SynthNormClosureMemo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(local_insts),
                 crate::obj::into_obj(decls),
                 crate::obj::into_obj(closure_q),
@@ -1523,7 +1519,7 @@ impl PersistentSynthInstanceCache {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(r#gen), crate::obj::into_obj(entries)],
+            [crate::obj::into_obj(r#gen), crate::obj::into_obj(entries)],
             0,
         );
         PersistentSynthInstanceCache(o)
@@ -1575,7 +1571,7 @@ impl RealizeConstantResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(snap_q), crate::obj::into_obj(error_q)],
+            [crate::obj::into_obj(snap_q), crate::obj::into_obj(error_q)],
             0,
         );
         RealizeConstantResult(o)
@@ -1616,7 +1612,7 @@ impl RealizeValueResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(res_q), crate::obj::into_obj(snap_q)],
+            [crate::obj::into_obj(res_q), crate::obj::into_obj(snap_q)],
             0,
         );
         RealizeValueResult(o)

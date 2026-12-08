@@ -46,31 +46,31 @@ impl Expr {
     /// `Lean.Grind.CommRing.Expr.num`
     pub fn num(k: crate::Int) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(k)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(k)], 0);
         Expr(o)
     }
     /// `Lean.Grind.CommRing.Expr.natCast`
     pub fn nat_cast(k: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(k)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(k)], 0);
         Expr(o)
     }
     /// `Lean.Grind.CommRing.Expr.intCast`
     pub fn int_cast(k: crate::Int) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(k)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(k)], 0);
         Expr(o)
     }
     /// `Lean.Grind.CommRing.Expr.var`
     pub fn var(i: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(i)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(i)], 0);
         Expr(o)
     }
     /// `Lean.Grind.CommRing.Expr.neg`
     pub fn neg(a: crate::init::grind::ring::comm_solver::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(a)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(a)], 0);
         Expr(o)
     }
     /// `Lean.Grind.CommRing.Expr.add`
@@ -79,7 +79,7 @@ impl Expr {
         b: crate::init::grind::ring::comm_solver::Expr,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[crate::obj::into_obj(a), crate::obj::into_obj(b)], 0);
+        let mut o = crate::Obj::ctor(5, [crate::obj::into_obj(a), crate::obj::into_obj(b)], 0);
         Expr(o)
     }
     /// `Lean.Grind.CommRing.Expr.sub`
@@ -88,7 +88,7 @@ impl Expr {
         b: crate::init::grind::ring::comm_solver::Expr,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(6, &[crate::obj::into_obj(a), crate::obj::into_obj(b)], 0);
+        let mut o = crate::Obj::ctor(6, [crate::obj::into_obj(a), crate::obj::into_obj(b)], 0);
         Expr(o)
     }
     /// `Lean.Grind.CommRing.Expr.mul`
@@ -97,13 +97,13 @@ impl Expr {
         b: crate::init::grind::ring::comm_solver::Expr,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(7, &[crate::obj::into_obj(a), crate::obj::into_obj(b)], 0);
+        let mut o = crate::Obj::ctor(7, [crate::obj::into_obj(a), crate::obj::into_obj(b)], 0);
         Expr(o)
     }
     /// `Lean.Grind.CommRing.Expr.pow`
     pub fn pow(a: crate::init::grind::ring::comm_solver::Expr, k: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(8, &[crate::obj::into_obj(a), crate::obj::into_obj(k)], 0);
+        let mut o = crate::Obj::ctor(8, [crate::obj::into_obj(a), crate::obj::into_obj(k)], 0);
         Expr(o)
     }
     pub fn view(&self) -> ExprView<'_> {
@@ -195,7 +195,7 @@ impl Mon {
         m: crate::init::grind::ring::comm_solver::Mon,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(p), crate::obj::into_obj(m)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(p), crate::obj::into_obj(m)], 0);
         Mon(o)
     }
     pub fn view(&self) -> MonView<'_> {
@@ -237,7 +237,7 @@ impl Poly {
     /// `Lean.Grind.CommRing.Poly.num`
     pub fn num(k: crate::Int) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(k)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(k)], 0);
         Poly(o)
     }
     /// `Lean.Grind.CommRing.Poly.add`
@@ -249,7 +249,7 @@ impl Poly {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(k),
                 crate::obj::into_obj(v),
                 crate::obj::into_obj(p),
@@ -288,7 +288,7 @@ impl Power {
     /// `Lean.Grind.CommRing.Power.mk`
     pub fn mk(x: crate::Nat, k: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(x), crate::obj::into_obj(k)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(x), crate::obj::into_obj(k)], 0);
         Power(o)
     }
     pub fn x(&self) -> &crate::Nat {

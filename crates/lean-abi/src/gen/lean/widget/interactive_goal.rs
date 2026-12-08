@@ -19,7 +19,7 @@ impl InteractiveGoal {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_interactive_goal_core),
                 crate::obj::into_obj(user_name_q),
                 crate::obj::into_obj(goal_prefix),
@@ -102,7 +102,7 @@ impl InteractiveGoalCore {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(hyps),
                 crate::obj::into_obj(r#type),
                 crate::obj::into_obj(ctx),
@@ -229,7 +229,7 @@ impl InteractiveHypothesisBundle {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(names),
                 crate::obj::into_obj(fvar_ids),
                 crate::obj::into_obj(r#type),
@@ -350,7 +350,7 @@ impl InteractiveTermGoal {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_interactive_goal_core),
                 crate::obj::into_obj(range),
                 crate::obj::into_obj(term),
@@ -453,7 +453,7 @@ impl _2553565095_hygCtx_hyg1 {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(hyps),
                 crate::obj::into_obj(r#type),
                 crate::obj::into_obj(ctx),
@@ -521,7 +521,7 @@ impl _3114798910_hygCtx_hyg1 {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(hyps),
                 crate::obj::into_obj(r#type),
                 crate::obj::into_obj(ctx),
@@ -625,7 +625,7 @@ impl _562241082_hygCtx_hyg1 {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(names),
                 crate::obj::into_obj(fvar_ids),
                 crate::obj::into_obj(r#type),

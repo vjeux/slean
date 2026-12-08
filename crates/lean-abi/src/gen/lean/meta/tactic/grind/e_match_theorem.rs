@@ -22,7 +22,7 @@ impl CheckCoverageResult {
     /// `Lean.Meta.Grind.CheckCoverageResult.missing`
     pub fn missing(pos: crate::List<crate::Nat>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(pos)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(pos)], 0);
         CheckCoverageResult(o)
     }
     pub fn view(&self) -> CheckCoverageResultView<'_> {
@@ -47,7 +47,7 @@ impl GenPatternInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(h_idx), crate::obj::into_obj(x_idx)],
+            [crate::obj::into_obj(h_idx), crate::obj::into_obj(x_idx)],
             1,
         );
         unsafe { o.set_scalar::<u8>(16, heq as u8) };
@@ -163,7 +163,7 @@ impl NormalizePatternState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(symbols),
                 crate::obj::into_obj(symbol_set),
                 crate::obj::into_obj(bvars_found),
@@ -222,7 +222,7 @@ impl SymbolPriorityEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(decl_name), crate::obj::into_obj(prio)],
+            [crate::obj::into_obj(decl_name), crate::obj::into_obj(prio)],
             0,
         );
         SymbolPriorityEntry(o)
@@ -254,7 +254,7 @@ impl CollectorContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(proof), crate::obj::into_obj(xs)],
+            [crate::obj::into_obj(proof), crate::obj::into_obj(xs)],
             0,
         );
         CollectorContext(o)
@@ -284,7 +284,7 @@ impl CollectorState {
     /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.Collector.State.mk`
     pub fn mk(patterns: crate::Array<crate::lean::expr::Expr>, done: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(patterns)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(patterns)], 1);
         unsafe { o.set_scalar::<u8>(8, done as u8) };
         CollectorState(o)
     }
@@ -318,7 +318,7 @@ impl NormalizePatternContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(sym_prios),
                 crate::obj::into_obj(min_prio),
             ],
@@ -394,7 +394,7 @@ impl SelectMState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(suggestions),
                 crate::obj::into_obj(thms),
             ],

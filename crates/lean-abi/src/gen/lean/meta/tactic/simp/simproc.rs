@@ -21,7 +21,7 @@ impl BuiltinSimprocs {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(keys), crate::obj::into_obj(procs)],
+            [crate::obj::into_obj(keys), crate::obj::into_obj(procs)],
             0,
         );
         BuiltinSimprocs(o)
@@ -90,7 +90,7 @@ impl SimprocDecl {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(decl_name), crate::obj::into_obj(keys)],
+            [crate::obj::into_obj(decl_name), crate::obj::into_obj(keys)],
             0,
         );
         SimprocDecl(o)
@@ -131,7 +131,7 @@ impl SimprocDeclExtState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(builtin),
                 crate::obj::into_obj(new_entries),
             ],

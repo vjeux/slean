@@ -20,7 +20,7 @@ impl Reader {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(state),
                 crate::obj::into_obj(input),
                 crate::obj::into_obj(message_head),
@@ -119,7 +119,7 @@ impl BodyState {
     /// `Std.Http.Protocol.H1.Reader.BodyState.fixed`
     pub fn fixed(remaining: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(remaining)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(remaining)], 0);
         BodyState(o)
     }
     /// `Std.Http.Protocol.H1.Reader.BodyState.chunkedSize`
@@ -139,7 +139,7 @@ impl BodyState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[crate::obj::into_obj(ext), crate::obj::into_obj(remaining)],
+            [crate::obj::into_obj(ext), crate::obj::into_obj(remaining)],
             0,
         );
         BodyState(o)
@@ -210,19 +210,19 @@ impl State {
     /// `Std.Http.Protocol.H1.Reader.State.needHeader`
     pub fn need_header(a0: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0)], 0);
         State(o)
     }
     /// `Std.Http.Protocol.H1.Reader.State.readBody`
     pub fn read_body(a0: crate::lean_std::http::protocol::h1::reader::BodyState) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(a0)], 0);
         State(o)
     }
     /// `Std.Http.Protocol.H1.Reader.State.continue`
     pub fn r#continue(a0: crate::lean_std::http::protocol::h1::reader::State) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(a0)], 0);
         State(o)
     }
     /// `Std.Http.Protocol.H1.Reader.State.pending`
@@ -240,7 +240,7 @@ impl State {
     /// `Std.Http.Protocol.H1.Reader.State.failed`
     pub fn failed(error: crate::lean_std::http::protocol::h1::error::Error) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(7, &[crate::obj::into_obj(error)], 0);
+        let mut o = crate::Obj::ctor(7, [crate::obj::into_obj(error)], 0);
         State(o)
     }
     pub fn view(&self) -> StateView<'_> {

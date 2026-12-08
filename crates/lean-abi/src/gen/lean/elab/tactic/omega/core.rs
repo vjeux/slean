@@ -16,7 +16,7 @@ impl Fact {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(coeffs),
                 crate::obj::into_obj(constraint),
                 crate::obj::into_obj(justification),
@@ -115,7 +115,7 @@ impl Justification {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(s),
                 crate::obj::into_obj(x),
                 crate::obj::into_obj(i),
@@ -133,7 +133,7 @@ impl Justification {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(s),
                 crate::obj::into_obj(c),
                 crate::obj::into_obj(j),
@@ -153,7 +153,7 @@ impl Justification {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[
+            [
                 crate::obj::into_obj(s),
                 crate::obj::into_obj(t),
                 crate::obj::into_obj(c),
@@ -178,7 +178,7 @@ impl Justification {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[
+            [
                 crate::obj::into_obj(s),
                 crate::obj::into_obj(t),
                 crate::obj::into_obj(x),
@@ -203,7 +203,7 @@ impl Justification {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             4,
-            &[
+            [
                 crate::obj::into_obj(m),
                 crate::obj::into_obj(r),
                 crate::obj::into_obj(i),
@@ -319,7 +319,7 @@ impl Problem {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(assumptions),
                 crate::obj::into_obj(num_vars),
                 crate::obj::into_obj(constraints),
@@ -462,7 +462,7 @@ impl FourierMotzkinData {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(var),
                 crate::obj::into_obj(irrelevant),
                 crate::obj::into_obj(lower_bounds),

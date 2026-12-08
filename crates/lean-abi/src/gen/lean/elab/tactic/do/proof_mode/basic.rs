@@ -15,7 +15,7 @@ impl MStartResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(goal), crate::obj::into_obj(proof_q)],
+            [crate::obj::into_obj(goal), crate::obj::into_obj(proof_q)],
             0,
         );
         MStartResult(o)

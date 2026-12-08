@@ -15,7 +15,7 @@ impl GetGoToLocationParams {
         >,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(info)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(info)], 1);
         unsafe { o.set_scalar::<u8>(8, kind as u8) };
         GetGoToLocationParams(o)
     }
@@ -99,7 +99,7 @@ impl HighlightMatchesParams {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(query), crate::obj::into_obj(msg)],
+            [crate::obj::into_obj(query), crate::obj::into_obj(msg)],
             0,
         );
         HighlightMatchesParams(o)
@@ -188,13 +188,13 @@ impl HighlightedMsgEmbed {
         >,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0)], 0);
         HighlightedMsgEmbed(o)
     }
     /// `Lean.Widget.HighlightedMsgEmbed.goal`
     pub fn goal(a0: crate::lean::widget::interactive_goal::InteractiveGoal) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0)], 0);
         HighlightedMsgEmbed(o)
     }
     /// `Lean.Widget.HighlightedMsgEmbed.widget`
@@ -205,7 +205,7 @@ impl HighlightedMsgEmbed {
         >,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(wi), crate::obj::into_obj(alt)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(wi), crate::obj::into_obj(alt)], 0);
         HighlightedMsgEmbed(o)
     }
     /// `Lean.Widget.HighlightedMsgEmbed.trace`
@@ -230,7 +230,7 @@ impl HighlightedMsgEmbed {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[
+            [
                 crate::obj::into_obj(indent),
                 crate::obj::into_obj(cls),
                 crate::obj::into_obj(msg),
@@ -309,7 +309,7 @@ impl HighlightedSubexprInfo {
     /// `Lean.Widget.HighlightedSubexprInfo.subexpr`
     pub fn subexpr(info: crate::lean::widget::interactive_code::SubexprInfo) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(info)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(info)], 0);
         HighlightedSubexprInfo(o)
     }
     /// `Lean.Widget.HighlightedSubexprInfo.highlighted`
@@ -353,7 +353,7 @@ impl InfoPopup {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#type),
                 crate::obj::into_obj(expr_explicit),
                 crate::obj::into_obj(doc),
@@ -437,7 +437,7 @@ impl MsgToInteractive {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(msg), crate::obj::into_obj(indent)],
+            [crate::obj::into_obj(msg), crate::obj::into_obj(indent)],
             0,
         );
         MsgToInteractive(o)
@@ -479,7 +479,7 @@ impl _1564534894_hygCtx_hyg1 {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(kind), crate::obj::into_obj(info)],
+            [crate::obj::into_obj(kind), crate::obj::into_obj(info)],
             0,
         );
         _1564534894_hygCtx_hyg1(o)
@@ -514,7 +514,7 @@ impl _1923616455_hygCtx_hyg1 {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(msg), crate::obj::into_obj(indent)],
+            [crate::obj::into_obj(msg), crate::obj::into_obj(indent)],
             0,
         );
         _1923616455_hygCtx_hyg1(o)
@@ -571,13 +571,13 @@ impl _2377472685_hygCtx_hyg1 {
     /// `Lean.Widget.RpcEncodablePacket.expr._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1`
     pub fn expr(a0: crate::lean::data::json::basic::Json) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0)], 0);
         _2377472685_hygCtx_hyg1(o)
     }
     /// `Lean.Widget.RpcEncodablePacket.goal._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1`
     pub fn goal(a0: crate::lean::data::json::basic::Json) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0)], 0);
         _2377472685_hygCtx_hyg1(o)
     }
     /// `Lean.Widget.RpcEncodablePacket.widget._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1`
@@ -586,7 +586,7 @@ impl _2377472685_hygCtx_hyg1 {
         alt: crate::lean::data::json::basic::Json,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(wi), crate::obj::into_obj(alt)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(wi), crate::obj::into_obj(alt)], 0);
         _2377472685_hygCtx_hyg1(o)
     }
     /// `Lean.Widget.RpcEncodablePacket.trace._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1`
@@ -600,7 +600,7 @@ impl _2377472685_hygCtx_hyg1 {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[
+            [
                 crate::obj::into_obj(indent),
                 crate::obj::into_obj(cls),
                 crate::obj::into_obj(msg),
@@ -655,7 +655,7 @@ impl _2734021171_hygCtx_hyg1 {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#type),
                 crate::obj::into_obj(expr_explicit),
                 crate::obj::into_obj(doc),
@@ -701,7 +701,7 @@ impl _4177755762_hygCtx_hyg1 {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(query), crate::obj::into_obj(msg)],
+            [crate::obj::into_obj(query), crate::obj::into_obj(msg)],
             0,
         );
         _4177755762_hygCtx_hyg1(o)
@@ -737,7 +737,7 @@ impl Highlighted {
         is_trace: bool,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(msg)], 2);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(msg)], 2);
         unsafe { o.set_scalar::<u8>(8, is_highlighted as u8) };
         unsafe { o.set_scalar::<u8>(9, is_trace as u8) };
         Highlighted(o)
@@ -794,7 +794,7 @@ impl TaggedTextHighlightState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(query),
                 crate::obj::into_obj(ms),
                 crate::obj::into_obj(p),

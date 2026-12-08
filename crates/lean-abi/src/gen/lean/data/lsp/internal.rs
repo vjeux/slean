@@ -21,7 +21,7 @@ impl DeclInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(range_start_pos_line),
                 crate::obj::into_obj(range_start_pos_character),
                 crate::obj::into_obj(range_end_pos_line),
@@ -102,7 +102,7 @@ impl ImportInfo {
     /// `Lean.Lsp.ImportInfo.mk`
     pub fn mk(module: crate::Str, is_private: bool, is_all: bool, is_meta: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(module)], 3);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(module)], 3);
         unsafe { o.set_scalar::<u8>(8, is_private as u8) };
         unsafe { o.set_scalar::<u8>(9, is_all as u8) };
         unsafe { o.set_scalar::<u8>(10, is_meta as u8) };
@@ -149,7 +149,7 @@ impl LeanDeclIdent {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(module), crate::obj::into_obj(decl)],
+            [crate::obj::into_obj(module), crate::obj::into_obj(decl)],
             0,
         );
         LeanDeclIdent(o)
@@ -185,7 +185,7 @@ impl LeanILeanHeaderSetupInfoParams {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(version),
                 crate::obj::into_obj(direct_imports),
             ],
@@ -242,7 +242,7 @@ impl LeanIdentifier {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(module), crate::obj::into_obj(decl)],
+            [crate::obj::into_obj(module), crate::obj::into_obj(decl)],
             1,
         );
         unsafe { o.set_scalar::<u8>(16, is_exact_match as u8) };
@@ -292,7 +292,7 @@ impl LeanIleanInfoParams {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(version),
                 crate::obj::into_obj(references),
                 crate::obj::into_obj(decls),
@@ -405,7 +405,7 @@ impl LeanLocationLink {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_location_link),
                 crate::obj::into_obj(ident_q),
             ],
@@ -460,7 +460,7 @@ impl LeanModuleQuery {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(identifier),
                 crate::obj::into_obj(open_namespaces),
             ],
@@ -506,7 +506,7 @@ impl LeanQueryModuleParams {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(source_request_id),
                 crate::obj::into_obj(queries),
             ],
@@ -636,7 +636,7 @@ impl OpenNamespace {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(namespace),
                 crate::obj::into_obj(exceptions),
             ],
@@ -647,11 +647,7 @@ impl OpenNamespace {
     /// `Lean.Lsp.OpenNamespace.renamed`
     pub fn renamed(from: crate::init::prelude::Name, to: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            1,
-            &[crate::obj::into_obj(from), crate::obj::into_obj(to)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(from), crate::obj::into_obj(to)], 0);
         OpenNamespace(o)
     }
     pub fn view(&self) -> OpenNamespaceView<'_> {
@@ -694,7 +690,7 @@ impl RefIdent {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(module_name),
                 crate::obj::into_obj(ident_name),
             ],
@@ -707,7 +703,7 @@ impl RefIdent {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[crate::obj::into_obj(module_name), crate::obj::into_obj(id)],
+            [crate::obj::into_obj(module_name), crate::obj::into_obj(id)],
             0,
         );
         RefIdent(o)
@@ -750,13 +746,13 @@ impl RefIdentJsonRepr {
     /// `Lean.Lsp.RefIdent.RefIdentJsonRepr.c`
     pub fn c(m: crate::Str, n: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(m), crate::obj::into_obj(n)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(m), crate::obj::into_obj(n)], 0);
         RefIdentJsonRepr(o)
     }
     /// `Lean.Lsp.RefIdent.RefIdentJsonRepr.f`
     pub fn f(m: crate::Str, i: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(m), crate::obj::into_obj(i)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(m), crate::obj::into_obj(i)], 0);
         RefIdentJsonRepr(o)
     }
     pub fn view(&self) -> RefIdentJsonReprView<'_> {
@@ -788,7 +784,7 @@ impl RefInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(definition_q),
                 crate::obj::into_obj(usages),
             ],
@@ -838,7 +834,7 @@ impl Location {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(start_pos_line),
                 crate::obj::into_obj(start_pos_character),
                 crate::obj::into_obj(end_pos_line),

@@ -30,7 +30,7 @@ impl BVarUses {
         >,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(uses)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(uses)], 0);
         BVarUses(o)
     }
     pub fn view(&self) -> BVarUsesView<'_> {

@@ -15,7 +15,7 @@ impl CommandCodeActionEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(decl_name),
                 crate::obj::into_obj(cmd_kinds),
             ],
@@ -50,7 +50,7 @@ impl CommandCodeActions {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(on_any_cmd),
                 crate::obj::into_obj(on_cmd),
             ],

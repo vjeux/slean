@@ -16,7 +16,7 @@ impl CodeActionResolveData {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(params),
                 crate::obj::into_obj(provider_name),
                 crate::obj::into_obj(provider_result_index),
@@ -65,7 +65,7 @@ impl LazyCodeAction {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(eager), crate::obj::into_obj(lazy_q)],
+            [crate::obj::into_obj(eager), crate::obj::into_obj(lazy_q)],
             0,
         );
         LazyCodeAction(o)

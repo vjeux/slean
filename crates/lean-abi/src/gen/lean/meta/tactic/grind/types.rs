@@ -22,13 +22,13 @@ impl ActionResult {
     /// `Lean.Meta.Grind.ActionResult.closed`
     pub fn closed(seq: crate::List<crate::init::prelude::TSyntax>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(seq)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(seq)], 0);
         ActionResult(o)
     }
     /// `Lean.Meta.Grind.ActionResult.stuck`
     pub fn stuck(gs: crate::List<crate::lean::meta::tactic::grind::types::Goal>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(gs)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(gs)], 0);
         ActionResult(o)
     }
     pub fn view(&self) -> ActionResultView<'_> {
@@ -79,7 +79,7 @@ impl ActivateNextGuardResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[crate::obj::into_obj(guard), crate::obj::into_obj(pending)],
+            [crate::obj::into_obj(guard), crate::obj::into_obj(pending)],
             0,
         );
         ActivateNextGuardResult(o)
@@ -107,7 +107,7 @@ impl AnchorRef {
     /// `Lean.Meta.Grind.AnchorRef.mk`
     pub fn mk(num_digits: crate::Nat, anchor_prefix: u64) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(num_digits)], 8);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(num_digits)], 8);
         unsafe { o.set_scalar::<u64>(8, anchor_prefix) };
         AnchorRef(o)
     }
@@ -138,7 +138,7 @@ impl CanonArgKey {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(f),
                 crate::obj::into_obj(i),
                 crate::obj::into_obj(arg),
@@ -186,7 +186,7 @@ impl CaseTrace {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(expr),
                 crate::obj::into_obj(i),
                 crate::obj::into_obj(num),
@@ -240,7 +240,7 @@ impl CleanState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(used), crate::obj::into_obj(next)],
+            [crate::obj::into_obj(used), crate::obj::into_obj(next)],
             0,
         );
         CleanState(o)
@@ -304,7 +304,7 @@ impl CongrTheoremCacheKey {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(f), crate::obj::into_obj(num_args)],
+            [crate::obj::into_obj(f), crate::obj::into_obj(num_args)],
             0,
         );
         CongrTheoremCacheKey(o)
@@ -353,7 +353,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(simp),
                 crate::obj::into_obj(simp_methods),
                 crate::obj::into_obj(sym_simp_methods),
@@ -539,7 +539,7 @@ impl Counters {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(thm),
                 crate::obj::into_obj(fvar_user_names),
                 crate::obj::into_obj(case),
@@ -597,7 +597,7 @@ impl DelayedTheoremInstance {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(thm),
                 crate::obj::into_obj(proof),
                 crate::obj::into_obj(prop),
@@ -691,7 +691,7 @@ impl EMatchState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(thm_map),
                 crate::obj::into_obj(gmt),
                 crate::obj::into_obj(thms),
@@ -802,7 +802,7 @@ impl EMatchDiagInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(lctx),
                 crate::obj::into_obj(sources),
                 crate::obj::into_obj(target),
@@ -857,7 +857,7 @@ impl EMatchDiagNode {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(origin), crate::obj::into_obj(proof)],
+            [crate::obj::into_obj(origin), crate::obj::into_obj(proof)],
             0,
         );
         EMatchDiagNode(o)
@@ -906,7 +906,7 @@ impl EMatchDiagSource {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(origin), crate::obj::into_obj(inst)],
+            [crate::obj::into_obj(origin), crate::obj::into_obj(inst)],
             0,
         );
         EMatchDiagSource(o)
@@ -960,7 +960,7 @@ impl ENode {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(self_),
                 crate::obj::into_obj(next),
                 crate::obj::into_obj(root),
@@ -1135,7 +1135,7 @@ impl Goal {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_goal_state),
                 crate::obj::into_obj(mvar_id),
             ],
@@ -1195,7 +1195,7 @@ impl GoalState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(next_decl_idx),
                 crate::obj::into_obj(enode_map),
                 crate::obj::into_obj(exprs),
@@ -1395,7 +1395,7 @@ impl InjectiveState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(thms), crate::obj::into_obj(fns)],
+            [crate::obj::into_obj(thms), crate::obj::into_obj(fns)],
             0,
         );
         InjectiveState(o)
@@ -1433,7 +1433,7 @@ impl InjectiveInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(us),
                 crate::obj::into_obj(u3b1),
                 crate::obj::into_obj(u3b2),
@@ -1503,7 +1503,7 @@ impl Methods {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(propagate_up),
                 crate::obj::into_obj(propagate_down),
                 crate::obj::into_obj(eval_tactic),
@@ -1552,7 +1552,7 @@ impl NewRawFact {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(proof),
                 crate::obj::into_obj(prop),
                 crate::obj::into_obj(generation),
@@ -1696,7 +1696,7 @@ impl PreInstance {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(proof),
                 crate::obj::into_obj(assignment),
             ],
@@ -1734,7 +1734,7 @@ impl SavedState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(meta), crate::obj::into_obj(grind)],
+            [crate::obj::into_obj(meta), crate::obj::into_obj(grind)],
             0,
         );
         SavedState(o)
@@ -1779,7 +1779,7 @@ impl<T0: crate::Handle> SolverExtension<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(id),
                 crate::obj::into_obj(mk_initial),
                 crate::obj::into_obj(internalize),
@@ -1917,7 +1917,7 @@ impl SolverTerms {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(solver_id),
                 crate::obj::into_obj(e),
                 crate::obj::into_obj(rest),
@@ -1967,7 +1967,7 @@ impl SplitState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(num),
                 crate::obj::into_obj(candidates),
                 crate::obj::into_obj(added),
@@ -2103,7 +2103,7 @@ impl SplitArg {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(arg),
                 crate::obj::into_obj(r#type),
                 crate::obj::into_obj(app),
@@ -2152,7 +2152,7 @@ impl SplitDiagInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(lctx),
                 crate::obj::into_obj(c),
                 crate::obj::into_obj(r#gen),
@@ -2242,7 +2242,7 @@ impl SplitInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(e), crate::obj::into_obj(source)],
+            [crate::obj::into_obj(e), crate::obj::into_obj(source)],
             0,
         );
         SplitInfo(o)
@@ -2255,7 +2255,7 @@ impl SplitInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[crate::obj::into_obj(e), crate::obj::into_obj(source)],
+            [crate::obj::into_obj(e), crate::obj::into_obj(source)],
             0,
         );
         SplitInfo(o)
@@ -2271,7 +2271,7 @@ impl SplitInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[
+            [
                 crate::obj::into_obj(a),
                 crate::obj::into_obj(b),
                 crate::obj::into_obj(i),
@@ -2356,13 +2356,13 @@ impl SplitSource {
     /// `Lean.Meta.Grind.SplitSource.ematch`
     pub fn ematch(origin: crate::lean::meta::tactic::grind::theorems::Origin) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(origin)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(origin)], 0);
         SplitSource(o)
     }
     /// `Lean.Meta.Grind.SplitSource.ext`
     pub fn ext(decl_name: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(decl_name)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(decl_name)], 0);
         SplitSource(o)
     }
     /// `Lean.Meta.Grind.SplitSource.mbtc`
@@ -2370,7 +2370,7 @@ impl SplitSource {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[
+            [
                 crate::obj::into_obj(a),
                 crate::obj::into_obj(b),
                 crate::obj::into_obj(i),
@@ -2382,19 +2382,19 @@ impl SplitSource {
     /// `Lean.Meta.Grind.SplitSource.beta`
     pub fn beta(e: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(e)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(e)], 0);
         SplitSource(o)
     }
     /// `Lean.Meta.Grind.SplitSource.forallProp`
     pub fn forall_prop(e: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(e)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(e)], 0);
         SplitSource(o)
     }
     /// `Lean.Meta.Grind.SplitSource.existsProp`
     pub fn exists_prop(e: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[crate::obj::into_obj(e)], 0);
+        let mut o = crate::Obj::ctor(5, [crate::obj::into_obj(e)], 0);
         SplitSource(o)
     }
     /// `Lean.Meta.Grind.SplitSource.input`
@@ -2404,13 +2404,13 @@ impl SplitSource {
     /// `Lean.Meta.Grind.SplitSource.inj`
     pub fn inj(origin: crate::lean::meta::tactic::grind::theorems::Origin) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(7, &[crate::obj::into_obj(origin)], 0);
+        let mut o = crate::Obj::ctor(7, [crate::obj::into_obj(origin)], 0);
         SplitSource(o)
     }
     /// `Lean.Meta.Grind.SplitSource.guard`
     pub fn guard(origin: crate::lean::meta::tactic::grind::theorems::Origin) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(8, &[crate::obj::into_obj(origin)], 0);
+        let mut o = crate::Obj::ctor(8, [crate::obj::into_obj(origin)], 0);
         SplitSource(o)
     }
     pub fn view(&self) -> SplitSourceView<'_> {
@@ -2483,7 +2483,7 @@ impl GrindState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(congr_thms),
                 crate::obj::into_obj(simp),
                 crate::obj::into_obj(sym_simp),
@@ -2625,7 +2625,7 @@ impl TheoremGuard {
     /// `Lean.Meta.Grind.TheoremGuard.mk`
     pub fn mk(e: crate::lean::expr::Expr, check: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(e)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(e)], 1);
         unsafe { o.set_scalar::<u8>(8, check as u8) };
         TheoremGuard(o)
     }
@@ -2692,7 +2692,7 @@ impl ToProcessElement {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(lhs),
                 crate::obj::into_obj(rhs),
                 crate::obj::into_obj(proof),
@@ -2711,7 +2711,7 @@ impl ToProcessElement {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(prop),
                 crate::obj::into_obj(proof),
                 crate::obj::into_obj(generation),
@@ -2723,7 +2723,7 @@ impl ToProcessElement {
     /// `Lean.Meta.Grind.ToProcessElement.propagateUp`
     pub fn propagate_up(e: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(e)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(e)], 0);
         ToProcessElement(o)
     }
     /// `Lean.Meta.Grind.ToProcessElement.solverEq`
@@ -2735,7 +2735,7 @@ impl ToProcessElement {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[
+            [
                 crate::obj::into_obj(solver_id),
                 crate::obj::into_obj(lhs),
                 crate::obj::into_obj(rhs),
@@ -2753,7 +2753,7 @@ impl ToProcessElement {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             4,
-            &[
+            [
                 crate::obj::into_obj(solver_id),
                 crate::obj::into_obj(lhs),
                 crate::obj::into_obj(rhs),
@@ -2864,7 +2864,7 @@ impl PendingSolverPropagationsData {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(solver_id),
                 crate::obj::into_obj(lhs),
                 crate::obj::into_obj(rhs),
@@ -2883,7 +2883,7 @@ impl PendingSolverPropagationsData {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[
+            [
                 crate::obj::into_obj(solver_id),
                 crate::obj::into_obj(ps),
                 crate::obj::into_obj(rest),

@@ -29,7 +29,7 @@ impl<T0: crate::Handle, T1: crate::Handle> AsyncList<T0, T1> {
     /// `Lean.AsyncList.cons`
     pub fn cons(hd: T1, tl: crate::lean::server::async_list::AsyncList<T0, T1>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(hd), crate::obj::into_obj(tl)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(hd), crate::obj::into_obj(tl)], 0);
         AsyncList(o, core::marker::PhantomData)
     }
     /// `Lean.AsyncList.delayed`
@@ -39,7 +39,7 @@ impl<T0: crate::Handle, T1: crate::Handle> AsyncList<T0, T1> {
         >,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(tl)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(tl)], 0);
         AsyncList(o, core::marker::PhantomData)
     }
     /// `Lean.AsyncList.nil`

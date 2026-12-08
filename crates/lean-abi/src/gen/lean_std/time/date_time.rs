@@ -19,7 +19,7 @@ impl DateTime {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(date),
                 crate::obj::into_obj(timestamp),
                 crate::obj::into_obj(rules),

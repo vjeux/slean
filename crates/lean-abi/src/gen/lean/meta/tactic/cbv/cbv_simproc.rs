@@ -21,7 +21,7 @@ impl BuiltinCbvSimprocs {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(keys), crate::obj::into_obj(procs)],
+            [crate::obj::into_obj(keys), crate::obj::into_obj(procs)],
             0,
         );
         BuiltinCbvSimprocs(o)
@@ -88,7 +88,7 @@ impl CbvSimprocDecl {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(decl_name), crate::obj::into_obj(keys)],
+            [crate::obj::into_obj(decl_name), crate::obj::into_obj(keys)],
             0,
         );
         CbvSimprocDecl(o)
@@ -129,7 +129,7 @@ impl CbvSimprocDeclExtState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(builtin),
                 crate::obj::into_obj(new_entries),
             ],
@@ -184,7 +184,7 @@ impl CbvSimprocEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_cbv_simproc_o_lean_entry),
                 crate::obj::into_obj(proc),
             ],
@@ -231,7 +231,7 @@ impl CbvSimprocOLeanEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(decl_name), crate::obj::into_obj(keys)],
+            [crate::obj::into_obj(decl_name), crate::obj::into_obj(keys)],
             1,
         );
         unsafe { o.set_scalar::<u8>(16, phase as u8) };
@@ -323,7 +323,7 @@ impl CbvSimprocs {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(pre),
                 crate::obj::into_obj(eval),
                 crate::obj::into_obj(post),

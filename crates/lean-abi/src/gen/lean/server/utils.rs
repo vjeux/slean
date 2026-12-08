@@ -18,7 +18,7 @@ impl DocumentMeta {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(uri),
                 crate::obj::into_obj(r#mod),
                 crate::obj::into_obj(version),

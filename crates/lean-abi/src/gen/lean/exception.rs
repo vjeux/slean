@@ -64,7 +64,7 @@ impl Exception {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(r#ref), crate::obj::into_obj(msg)],
+            [crate::obj::into_obj(r#ref), crate::obj::into_obj(msg)],
             0,
         );
         Exception(o)
@@ -77,7 +77,7 @@ impl Exception {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[crate::obj::into_obj(id), crate::obj::into_obj(extra)],
+            [crate::obj::into_obj(id), crate::obj::into_obj(extra)],
             0,
         );
         Exception(o)
@@ -115,7 +115,7 @@ impl<T0: crate::Handle> MonadError<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_monad_except_of),
                 crate::obj::into_obj(to_monad_ref),
                 crate::obj::into_obj(to_add_error_message_context),
@@ -175,7 +175,7 @@ impl<T0: crate::Handle> MonadRecDepth<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(with_rec_depth),
                 crate::obj::into_obj(get_rec_depth),
                 crate::obj::into_obj(get_max_rec_depth),

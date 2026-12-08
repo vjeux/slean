@@ -17,7 +17,7 @@ impl SparseCasesOnInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(ind_name),
                 crate::obj::into_obj(major_pos),
                 crate::obj::into_obj(arity),
@@ -72,7 +72,7 @@ impl SparseCasesOnKey {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(ind_name), crate::obj::into_obj(ctors)],
+            [crate::obj::into_obj(ind_name), crate::obj::into_obj(ctors)],
             1,
         );
         unsafe { o.set_scalar::<u8>(16, is_private as u8) };

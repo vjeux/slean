@@ -16,7 +16,7 @@ impl<T0: crate::Handle> MonadSimp<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(with_new_lemmas),
                 crate::obj::into_obj(dsimp),
                 crate::obj::into_obj(simp),
@@ -81,7 +81,7 @@ impl Result {
     /// `Lean.Meta.MonadSimp.Result.step`
     pub fn step(e: crate::lean::expr::Expr, h: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(e), crate::obj::into_obj(h)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(e), crate::obj::into_obj(h)], 0);
         Result(o)
     }
     pub fn view(&self) -> ResultView<'_> {

@@ -47,7 +47,7 @@ impl InductionCandidate {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(fvar_id), crate::obj::into_obj(val)],
+            [crate::obj::into_obj(fvar_id), crate::obj::into_obj(val)],
             0,
         );
         InductionCandidate(o)
@@ -82,7 +82,7 @@ impl<T0: crate::Handle> OrdSet<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(elems), crate::obj::into_obj(set)],
+            [crate::obj::into_obj(elems), crate::obj::into_obj(set)],
             0,
         );
         OrdSet(o, core::marker::PhantomData)
@@ -139,7 +139,7 @@ impl Result {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(all_consts),
                 crate::obj::into_obj(unfold_candidates),
                 crate::obj::into_obj(eqn_candidates),

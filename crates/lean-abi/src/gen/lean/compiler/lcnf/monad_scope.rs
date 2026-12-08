@@ -12,7 +12,7 @@ impl<T0: crate::Handle> MonadScope<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(get_scope),
                 crate::obj::into_obj(with_scope),
             ],

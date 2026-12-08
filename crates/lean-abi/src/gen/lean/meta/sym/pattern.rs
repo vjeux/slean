@@ -16,7 +16,7 @@ impl MatchUnifyResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(us),
                 crate::obj::into_obj(args),
                 crate::obj::into_obj(unresolved_insts),
@@ -69,7 +69,7 @@ impl Pattern {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(level_params),
                 crate::obj::into_obj(var_types),
                 crate::obj::into_obj(var_infos_q),
@@ -170,7 +170,7 @@ impl DefEqMContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(lctx_initial_next_index),
                 crate::obj::into_obj(mvars_new),
                 crate::obj::into_obj(mvars_to_check_type),
@@ -247,7 +247,7 @@ impl MkPreResultResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(mvars_to_check_type),
                 crate::obj::into_obj(inst_m_vars),
             ],
@@ -285,7 +285,7 @@ impl UnifyMContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(pattern),
                 crate::obj::into_obj(mvar_counter_saved),
             ],
@@ -345,7 +345,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(e_assignment),
                 crate::obj::into_obj(u_assignment),
                 crate::obj::into_obj(e_pending),

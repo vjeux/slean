@@ -16,7 +16,7 @@ impl<T0: crate::Handle> Response<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(line),
                 crate::obj::into_obj(body),
                 crate::obj::into_obj(extensions),
@@ -77,7 +77,7 @@ impl Builder {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(line), crate::obj::into_obj(extensions)],
+            [crate::obj::into_obj(line), crate::obj::into_obj(extensions)],
             0,
         );
         Builder(o)
@@ -119,7 +119,7 @@ impl Head {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(status), crate::obj::into_obj(headers)],
+            [crate::obj::into_obj(status), crate::obj::into_obj(headers)],
             1,
         );
         unsafe { o.set_scalar::<u8>(16, version as u8) };

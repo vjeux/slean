@@ -18,7 +18,7 @@ impl SPolResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(spol),
                 crate::obj::into_obj(k1),
                 crate::obj::into_obj(m1),

@@ -21,7 +21,7 @@ impl DeferredCheck {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(site),
                 crate::obj::into_obj(index),
                 crate::obj::into_obj(source_string),
@@ -118,13 +118,13 @@ impl DeferredCheckSite {
     /// `Lean.Doc.DeferredCheckSite.decl`
     pub fn decl(name: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(name)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(name)], 0);
         DeferredCheckSite(o)
     }
     /// `Lean.Doc.DeferredCheckSite.moduleDoc`
     pub fn module_doc(n: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(n)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(n)], 0);
         DeferredCheckSite(o)
     }
     pub fn view(&self) -> DeferredCheckSiteView<'_> {

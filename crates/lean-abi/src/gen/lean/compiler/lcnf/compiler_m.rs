@@ -59,7 +59,7 @@ impl Context {
         config: crate::lean::compiler::lcnf::config_options::ConfigOptions,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(config)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(config)], 1);
         unsafe { o.set_scalar::<u8>(8, phase as u8) };
         Context(o)
     }
@@ -96,7 +96,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(lctx), crate::obj::into_obj(next_idx)],
+            [crate::obj::into_obj(lctx), crate::obj::into_obj(next_idx)],
             0,
         );
         State(o)
@@ -206,7 +206,7 @@ impl NormFVarResult {
     /// `Lean.Compiler.LCNF.NormFVarResult.fvar`
     pub fn fvar(fvar_id: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(fvar_id)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(fvar_id)], 0);
         NormFVarResult(o)
     }
     /// `Lean.Compiler.LCNF.NormFVarResult.erased`

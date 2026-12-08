@@ -17,7 +17,7 @@ impl DaylightSavingRule {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(offset),
                 crate::obj::into_obj(start),
@@ -89,7 +89,7 @@ impl RecurringRule {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(std_name),
                 crate::obj::into_obj(std_offset),
                 crate::obj::into_obj(dst),
@@ -145,7 +145,7 @@ impl TransitionRule {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(spec), crate::obj::into_obj(time)],
+            [crate::obj::into_obj(spec), crate::obj::into_obj(time)],
             0,
         );
         TransitionRule(o)
@@ -200,7 +200,7 @@ impl TransitionSpec {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(month),
                 crate::obj::into_obj(week),
                 crate::obj::into_obj(day),
@@ -212,13 +212,13 @@ impl TransitionSpec {
     /// `Std.Time.TimeZone.TransitionSpec.julian`
     pub fn julian(day: crate::Obj) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(day)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(day)], 0);
         TransitionSpec(o)
     }
     /// `Std.Time.TimeZone.TransitionSpec.julian0`
     pub fn julian0(day: crate::Obj) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(day)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(day)], 0);
         TransitionSpec(o)
     }
     pub fn view(&self) -> TransitionSpecView<'_> {

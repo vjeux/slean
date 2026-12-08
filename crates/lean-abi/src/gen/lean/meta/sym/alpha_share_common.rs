@@ -46,7 +46,7 @@ impl Context {
         check_proj: bool,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(env)], 2);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(env)], 2);
         unsafe { o.set_scalar::<u8>(8, check_reducible as u8) };
         unsafe { o.set_scalar::<u8>(9, check_proj as u8) };
         Context(o)
@@ -121,11 +121,7 @@ impl SymState {
         set: crate::Obj,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            0,
-            &[crate::obj::into_obj(map), crate::obj::into_obj(set)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(map), crate::obj::into_obj(set)], 0);
         SymState(o)
     }
     pub fn map(

@@ -25,7 +25,7 @@ impl EpochDecls {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(var_decls),
                 crate::obj::into_obj(poly_decls),
                 crate::obj::into_obj(expr_decls),
@@ -124,7 +124,7 @@ impl MulEqProof {
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.MulEqProof.const`
     pub fn r#const(k: crate::Int, h: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(k), crate::obj::into_obj(h)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(k), crate::obj::into_obj(h)], 0);
         MulEqProof(o)
     }
     /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.MulEqProof.mulVar`
@@ -132,7 +132,7 @@ impl MulEqProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(k),
                 crate::obj::into_obj(a),
                 crate::obj::into_obj(h),
@@ -177,7 +177,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(ctxs),
                 crate::obj::into_obj(epoch),
                 crate::obj::into_obj(ring_ctx),
@@ -234,7 +234,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(cache),
                 crate::obj::into_obj(decls),
                 crate::obj::into_obj(ring_poly_decls),

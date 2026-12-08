@@ -10,7 +10,7 @@ impl EvalStepConfig {
     /// `Lean.Meta.Sym.Simp.EvalStepConfig.mk`
     pub fn mk(max_exponent: crate::Nat, bit_vec_of_nat: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(max_exponent)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(max_exponent)], 1);
         unsafe { o.set_scalar::<u8>(8, bit_vec_of_nat as u8) };
         EvalStepConfig(o)
     }

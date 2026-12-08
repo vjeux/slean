@@ -25,7 +25,7 @@ impl DefViewElabHeader {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_def_view),
                 crate::obj::into_obj(to_def_view_elab_header_data),
                 crate::obj::into_obj(tac_snap_q),
@@ -153,7 +153,7 @@ impl ClosureState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(new_local_decls),
                 crate::obj::into_obj(local_decls),
                 crate::obj::into_obj(new_let_decls),
@@ -217,7 +217,7 @@ impl State {
     /// `Lean.Elab.Term.MutualClosure.FixPoint.State.mk`
     pub fn mk(used_f_vars_map: crate::Obj, modified: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(used_f_vars_map)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(used_f_vars_map)], 1);
         unsafe { o.set_scalar::<u8>(8, modified as u8) };
         State(o)
     }
@@ -253,7 +253,7 @@ impl LetRecClosure {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(local_decls),
                 crate::obj::into_obj(closed),
@@ -310,7 +310,7 @@ impl ExprWithHoles {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(r#ref), crate::obj::into_obj(expr)],
+            [crate::obj::into_obj(r#ref), crate::obj::into_obj(expr)],
             0,
         );
         ExprWithHoles(o)

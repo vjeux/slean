@@ -18,7 +18,7 @@ impl CacheableParserContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(prec),
                 crate::obj::into_obj(quot_depth),
                 crate::obj::into_obj(saved_pos_q),
@@ -84,7 +84,7 @@ impl Error {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(unexpected_tk),
                 crate::obj::into_obj(unexpected),
                 crate::obj::into_obj(expected),
@@ -145,13 +145,13 @@ impl FirstTokens {
     /// `Lean.Parser.FirstTokens.tokens`
     pub fn tokens(a0: crate::List<crate::Str>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(a0)], 0);
         FirstTokens(o)
     }
     /// `Lean.Parser.FirstTokens.optTokens`
     pub fn opt_tokens(a0: crate::List<crate::Str>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(a0)], 0);
         FirstTokens(o)
     }
     pub fn view(&self) -> FirstTokensView<'_> {
@@ -185,7 +185,7 @@ impl InputContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(input_string),
                 crate::obj::into_obj(file_name),
                 crate::obj::into_obj(file_map),
@@ -236,7 +236,7 @@ impl Parser {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(info), crate::obj::into_obj(r#fn)],
+            [crate::obj::into_obj(info), crate::obj::into_obj(r#fn)],
             0,
         );
         Parser(o)
@@ -274,7 +274,7 @@ impl ParserCache {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(token_cache),
                 crate::obj::into_obj(parser_cache),
             ],
@@ -334,7 +334,7 @@ impl ParserCacheEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(lhs_prec),
                 crate::obj::into_obj(new_pos),
@@ -392,7 +392,7 @@ impl ParserCacheKey {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_cacheable_parser_context),
                 crate::obj::into_obj(parser_name),
                 crate::obj::into_obj(pos),
@@ -482,7 +482,7 @@ impl ParserContextCore {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_input_context),
                 crate::obj::into_obj(to_parser_module_context),
                 crate::obj::into_obj(to_cacheable_parser_context),
@@ -551,7 +551,7 @@ impl ParserInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(collect_tokens),
                 crate::obj::into_obj(collect_kinds),
                 crate::obj::into_obj(first_tokens),
@@ -599,7 +599,7 @@ impl ParserModuleContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(env),
                 crate::obj::into_obj(options),
                 crate::obj::into_obj(curr_namespace),
@@ -668,7 +668,7 @@ impl ParserState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(stx_stack),
                 crate::obj::into_obj(lhs_prec),
                 crate::obj::into_obj(pos),
@@ -766,7 +766,7 @@ impl SyntaxStack {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(raw), crate::obj::into_obj(drop)],
+            [crate::obj::into_obj(raw), crate::obj::into_obj(drop)],
             0,
         );
         SyntaxStack(o)
@@ -805,7 +805,7 @@ impl TokenCacheEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(start_pos),
                 crate::obj::into_obj(stop_pos),
                 crate::obj::into_obj(token),

@@ -19,7 +19,7 @@ impl ControlInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(num_regular_exits),
                 crate::obj::into_obj(reassigns),
             ],

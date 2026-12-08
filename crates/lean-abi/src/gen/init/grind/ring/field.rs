@@ -17,7 +17,7 @@ impl<T0: crate::Handle> Field<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_comm_ring),
                 crate::obj::into_obj(to_inv),
                 crate::obj::into_obj(to_div),

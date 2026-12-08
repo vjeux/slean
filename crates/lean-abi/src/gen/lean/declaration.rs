@@ -10,7 +10,7 @@ impl AxiomVal {
     /// `Lean.AxiomVal.mk`
     pub fn mk(to_constant_val: crate::lean::declaration::ConstantVal, is_unsafe: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(to_constant_val)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(to_constant_val)], 1);
         unsafe { o.set_scalar::<u8>(8, is_unsafe as u8) };
         AxiomVal(o)
     }
@@ -75,49 +75,49 @@ impl ConstantInfo {
     /// `Lean.ConstantInfo.axiomInfo`
     pub fn axiom_info(val: crate::lean::declaration::AxiomVal) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(val)], 0);
         ConstantInfo(o)
     }
     /// `Lean.ConstantInfo.defnInfo`
     pub fn defn_info(val: crate::lean::declaration::DefinitionVal) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(val)], 0);
         ConstantInfo(o)
     }
     /// `Lean.ConstantInfo.thmInfo`
     pub fn thm_info(val: crate::lean::declaration::TheoremVal) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(val)], 0);
         ConstantInfo(o)
     }
     /// `Lean.ConstantInfo.opaqueInfo`
     pub fn opaque_info(val: crate::lean::declaration::OpaqueVal) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(val)], 0);
         ConstantInfo(o)
     }
     /// `Lean.ConstantInfo.quotInfo`
     pub fn quot_info(val: crate::lean::declaration::QuotVal) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(val)], 0);
         ConstantInfo(o)
     }
     /// `Lean.ConstantInfo.inductInfo`
     pub fn induct_info(val: crate::lean::declaration::InductiveVal) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(5, [crate::obj::into_obj(val)], 0);
         ConstantInfo(o)
     }
     /// `Lean.ConstantInfo.ctorInfo`
     pub fn ctor_info(val: crate::lean::declaration::ConstructorVal) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(6, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(6, [crate::obj::into_obj(val)], 0);
         ConstantInfo(o)
     }
     /// `Lean.ConstantInfo.recInfo`
     pub fn rec_info(val: crate::lean::declaration::RecursorVal) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(7, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(7, [crate::obj::into_obj(val)], 0);
         ConstantInfo(o)
     }
     pub fn view(&self) -> ConstantInfoView<'_> {
@@ -166,7 +166,7 @@ impl ConstantVal {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(level_params),
                 crate::obj::into_obj(r#type),
@@ -209,7 +209,7 @@ impl Constructor {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(name), crate::obj::into_obj(r#type)],
+            [crate::obj::into_obj(name), crate::obj::into_obj(r#type)],
             0,
         );
         Constructor(o)
@@ -248,7 +248,7 @@ impl ConstructorVal {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_constant_val),
                 crate::obj::into_obj(induct),
                 crate::obj::into_obj(cidx),
@@ -346,25 +346,25 @@ impl Declaration {
     /// `Lean.Declaration.axiomDecl`
     pub fn axiom_decl(val: crate::lean::declaration::AxiomVal) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(val)], 0);
         Declaration(o)
     }
     /// `Lean.Declaration.defnDecl`
     pub fn defn_decl(val: crate::lean::declaration::DefinitionVal) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(val)], 0);
         Declaration(o)
     }
     /// `Lean.Declaration.thmDecl`
     pub fn thm_decl(val: crate::lean::declaration::TheoremVal) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(val)], 0);
         Declaration(o)
     }
     /// `Lean.Declaration.opaqueDecl`
     pub fn opaque_decl(val: crate::lean::declaration::OpaqueVal) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(val)], 0);
         Declaration(o)
     }
     /// `Lean.Declaration.quotDecl`
@@ -374,7 +374,7 @@ impl Declaration {
     /// `Lean.Declaration.mutualDefnDecl`
     pub fn mutual_defn_decl(defns: crate::List<crate::lean::declaration::DefinitionVal>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[crate::obj::into_obj(defns)], 0);
+        let mut o = crate::Obj::ctor(5, [crate::obj::into_obj(defns)], 0);
         Declaration(o)
     }
     /// `Lean.Declaration.inductDecl`
@@ -387,7 +387,7 @@ impl Declaration {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             6,
-            &[
+            [
                 crate::obj::into_obj(lparams),
                 crate::obj::into_obj(nparams),
                 crate::obj::into_obj(types),
@@ -481,7 +481,7 @@ impl DefinitionVal {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_constant_val),
                 crate::obj::into_obj(value),
                 crate::obj::into_obj(hints),
@@ -547,7 +547,7 @@ impl InductiveType {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(r#type),
                 crate::obj::into_obj(ctors),
@@ -603,7 +603,7 @@ impl InductiveVal {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_constant_val),
                 crate::obj::into_obj(num_params),
                 crate::obj::into_obj(num_indices),
@@ -699,7 +699,7 @@ impl OpaqueVal {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_constant_val),
                 crate::obj::into_obj(value),
                 crate::obj::into_obj(all),
@@ -786,7 +786,7 @@ impl QuotVal {
         kind: crate::lean::declaration::QuotKind,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(to_constant_val)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(to_constant_val)], 1);
         unsafe { o.set_scalar::<u8>(8, kind as u8) };
         QuotVal(o)
     }
@@ -821,7 +821,7 @@ impl RecursorRule {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(ctor),
                 crate::obj::into_obj(nfields),
                 crate::obj::into_obj(rhs),
@@ -874,7 +874,7 @@ impl RecursorVal {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_constant_val),
                 crate::obj::into_obj(all),
                 crate::obj::into_obj(num_params),
@@ -986,7 +986,7 @@ impl ReducibilityHints {
     /// `Lean.ReducibilityHints.regular`
     pub fn regular(a0: u32) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[], 4);
+        let mut o = crate::Obj::ctor(2, [], 4);
         unsafe { o.set_scalar::<u32>(0, a0) };
         ReducibilityHints(o)
     }
@@ -1017,7 +1017,7 @@ impl TheoremVal {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_constant_val),
                 crate::obj::into_obj(value),
                 crate::obj::into_obj(all),

@@ -10,7 +10,7 @@ impl GetGoToLocationParams {
     /// `Lean.Server.Test.Runner.Client.GetGoToLocationParams.mk`
     pub fn mk(kind: crate::lean::server::go_to::GoToKind, info: usize) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 9);
+        let mut o = crate::Obj::ctor(0, [], 9);
         unsafe { o.set_scalar::<u8>(0, kind as u8) };
         unsafe { o.set_scalar::<usize>(0, info as usize) };
         GetGoToLocationParams(o)
@@ -47,7 +47,7 @@ impl HighlightMatchesParams {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(query), crate::obj::into_obj(msg)],
+            [crate::obj::into_obj(query), crate::obj::into_obj(msg)],
             0,
         );
         HighlightMatchesParams(o)
@@ -133,13 +133,13 @@ impl HighlightedMsgEmbed {
         >,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0)], 0);
         HighlightedMsgEmbed(o)
     }
     /// `Lean.Server.Test.Runner.Client.HighlightedMsgEmbed.goal`
     pub fn goal(a0: crate::lean::server::test::runner::InteractiveGoal) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0)], 0);
         HighlightedMsgEmbed(o)
     }
     /// `Lean.Server.Test.Runner.Client.HighlightedMsgEmbed.widget`
@@ -150,7 +150,7 @@ impl HighlightedMsgEmbed {
         >,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(wi), crate::obj::into_obj(alt)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(wi), crate::obj::into_obj(alt)], 0);
         HighlightedMsgEmbed(o)
     }
     /// `Lean.Server.Test.Runner.Client.HighlightedMsgEmbed.trace`
@@ -173,7 +173,7 @@ impl HighlightedMsgEmbed {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[
+            [
                 crate::obj::into_obj(indent),
                 crate::obj::into_obj(cls),
                 crate::obj::into_obj(msg),
@@ -260,7 +260,7 @@ impl HighlightedSubexprInfo {
     /// `Lean.Server.Test.Runner.Client.HighlightedSubexprInfo.subexpr`
     pub fn subexpr(info: crate::lean::server::test::runner::SubexprInfo) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(info)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(info)], 0);
         HighlightedSubexprInfo(o)
     }
     /// `Lean.Server.Test.Runner.Client.HighlightedSubexprInfo.highlighted`
@@ -307,7 +307,7 @@ impl Hyp {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#type),
                 crate::obj::into_obj(names),
                 crate::obj::into_obj(fvar_ids),
@@ -433,7 +433,7 @@ impl InfoPopup {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#type),
                 crate::obj::into_obj(expr_explicit),
                 crate::obj::into_obj(doc),
@@ -521,7 +521,7 @@ impl InteractiveGoal {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_interactive_goal_core),
                 crate::obj::into_obj(user_name_q),
                 crate::obj::into_obj(goal_prefix),
@@ -602,7 +602,7 @@ impl InteractiveGoalCore {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(hyps), crate::obj::into_obj(r#type)],
+            [crate::obj::into_obj(hyps), crate::obj::into_obj(r#type)],
             8,
         );
         unsafe { o.set_scalar::<usize>(16, ctx as usize) };
@@ -695,7 +695,7 @@ impl InteractiveTermGoal {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_interactive_goal_core),
                 crate::obj::into_obj(range),
             ],
@@ -786,13 +786,13 @@ impl MsgEmbed {
         >,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0)], 0);
         MsgEmbed(o)
     }
     /// `Lean.Server.Test.Runner.Client.MsgEmbed.goal`
     pub fn goal(a0: crate::lean::server::test::runner::InteractiveGoal) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0)], 0);
         MsgEmbed(o)
     }
     /// `Lean.Server.Test.Runner.Client.MsgEmbed.widget`
@@ -803,7 +803,7 @@ impl MsgEmbed {
         >,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(wi), crate::obj::into_obj(alt)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(wi), crate::obj::into_obj(alt)], 0);
         MsgEmbed(o)
     }
     /// `Lean.Server.Test.Runner.Client.MsgEmbed.trace`
@@ -826,7 +826,7 @@ impl MsgEmbed {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[
+            [
                 crate::obj::into_obj(indent),
                 crate::obj::into_obj(cls),
                 crate::obj::into_obj(msg),
@@ -904,7 +904,7 @@ impl NormalizeState {
         >,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(known_ptrs)], 8);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(known_ptrs)], 8);
         unsafe { o.set_scalar::<usize>(8, fresh_ptr as usize) };
         NormalizeState(o)
     }
@@ -958,13 +958,13 @@ impl<T0: crate::Handle, T1: crate::Handle> StrictOrLazy<T0, T1> {
     /// `Lean.Server.Test.Runner.Client.StrictOrLazy.strict`
     pub fn strict(a0: T0) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0)], 0);
         StrictOrLazy(o, core::marker::PhantomData)
     }
     /// `Lean.Server.Test.Runner.Client.StrictOrLazy.lazy`
     pub fn lazy(a0: T1) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0)], 0);
         StrictOrLazy(o, core::marker::PhantomData)
     }
     pub fn view(&self) -> StrictOrLazyView<'_, T0, T1> {
@@ -995,7 +995,7 @@ impl SubexprInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(subexpr_pos),
                 crate::obj::into_obj(diff_status_q),
             ],
@@ -1042,7 +1042,7 @@ impl WidgetInstance {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(id), crate::obj::into_obj(props)],
+            [crate::obj::into_obj(id), crate::obj::into_obj(props)],
             8,
         );
         unsafe { o.set_scalar::<u64>(16, javascript_hash) };
@@ -1093,7 +1093,7 @@ impl RunnerState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(uri),
                 crate::obj::into_obj(rpc_session_id),
                 crate::obj::into_obj(line_no),

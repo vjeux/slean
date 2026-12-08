@@ -12,7 +12,7 @@ impl<T0: crate::Handle> MapTarget<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(vec), crate::obj::into_obj(func)],
+            [crate::obj::into_obj(vec), crate::obj::into_obj(func)],
             0,
         );
         MapTarget(o, core::marker::PhantomData)

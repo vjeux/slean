@@ -16,7 +16,7 @@ impl CacheKey {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(expr),
                 crate::obj::into_obj(expected_type_q),
             ],
@@ -60,7 +60,7 @@ impl Context {
         expected_type: crate::Option<crate::lean::expr::Expr>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(expected_type)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(expected_type)], 1);
         unsafe { o.set_scalar::<u8>(8, ignore_noncomputable as u8) };
         Context(o)
     }
@@ -114,19 +114,19 @@ impl Element {
     /// `_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.Element.jp`
     pub fn jp(decl: crate::lean::compiler::lcnf::basic::FunDecl) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(decl)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(decl)], 0);
         Element(o)
     }
     /// `_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.Element.fun`
     pub fn fun(decl: crate::lean::compiler::lcnf::basic::FunDecl) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(decl)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(decl)], 0);
         Element(o)
     }
     /// `_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.Element.let`
     pub fn r#let(decl: crate::lean::compiler::lcnf::basic::LetDecl) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(decl)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(decl)], 0);
         Element(o)
     }
     /// `_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.Element.cases`
@@ -135,17 +135,13 @@ impl Element {
         cases: crate::lean::compiler::lcnf::basic::Cases,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            3,
-            &[crate::obj::into_obj(p), crate::obj::into_obj(cases)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(p), crate::obj::into_obj(cases)], 0);
         Element(o)
     }
     /// `_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.Element.unreach`
     pub fn unreach(p: crate::lean::compiler::lcnf::basic::Param) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(p)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(p)], 0);
         Element(o)
     }
     pub fn view(&self) -> ElementView<'_> {
@@ -205,7 +201,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(lctx),
                 crate::obj::into_obj(cache),
                 crate::obj::into_obj(type_cache),

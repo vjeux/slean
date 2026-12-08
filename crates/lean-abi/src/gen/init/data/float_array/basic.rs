@@ -10,7 +10,7 @@ impl FloatArray {
     /// `FloatArray.mk`
     pub fn mk(data: crate::Array<crate::Boxed<f64>>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(data)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(data)], 0);
         FloatArray(o)
     }
     pub fn data(&self) -> &crate::Array<crate::Boxed<f64>> {

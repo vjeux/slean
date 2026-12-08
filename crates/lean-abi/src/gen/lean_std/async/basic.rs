@@ -20,13 +20,13 @@ impl<T0: crate::Handle> MaybeTask<T0> {
     /// `Std.Async.MaybeTask.pure`
     pub fn pure(a0: T0) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0)], 0);
         MaybeTask(o, core::marker::PhantomData)
     }
     /// `Std.Async.MaybeTask.ofTask`
     pub fn of_task(a0: crate::init::core::Task<T0>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0)], 0);
         MaybeTask(o, core::marker::PhantomData)
     }
     pub fn view(&self) -> MaybeTaskView<'_, T0> {

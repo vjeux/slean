@@ -10,7 +10,7 @@ impl AuxParentProjectionInfo {
     /// `Lean.AuxParentProjectionInfo.mk`
     pub fn mk(num_params: crate::Nat, from_class: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(num_params)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(num_params)], 1);
         unsafe { o.set_scalar::<u8>(8, from_class as u8) };
         AuxParentProjectionInfo(o)
     }
@@ -46,7 +46,7 @@ impl ProjectionFunctionInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(ctor_name),
                 crate::obj::into_obj(num_params),
                 crate::obj::into_obj(i),

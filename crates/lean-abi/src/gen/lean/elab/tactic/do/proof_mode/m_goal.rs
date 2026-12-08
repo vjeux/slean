@@ -16,7 +16,7 @@ impl Hyp {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(uniq),
                 crate::obj::into_obj(p),
@@ -64,7 +64,7 @@ impl MGoal {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(u),
                 crate::obj::into_obj(u3c3s),
                 crate::obj::into_obj(hyps),

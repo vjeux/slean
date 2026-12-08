@@ -51,13 +51,13 @@ impl IPAddr {
     /// `Std.Net.IPAddr.v4`
     pub fn v4(addr: crate::lean_std::net::addr::IPv4Addr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(addr)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(addr)], 0);
         IPAddr(o)
     }
     /// `Std.Net.IPAddr.v6`
     pub fn v6(addr: crate::lean_std::net::addr::IPv6Addr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(addr)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(addr)], 0);
         IPAddr(o)
     }
     pub fn view(&self) -> IPAddrView<'_> {
@@ -162,7 +162,7 @@ impl InterfaceAddress {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(physical_address),
                 crate::obj::into_obj(address),
@@ -267,13 +267,13 @@ impl SocketAddress {
     /// `Std.Net.SocketAddress.v4`
     pub fn v4(addr: crate::lean_std::net::addr::SocketAddressV4) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(addr)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(addr)], 0);
         SocketAddress(o)
     }
     /// `Std.Net.SocketAddress.v6`
     pub fn v6(addr: crate::lean_std::net::addr::SocketAddressV6) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(addr)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(addr)], 0);
         SocketAddress(o)
     }
     pub fn view(&self) -> SocketAddressView<'_> {
@@ -304,7 +304,7 @@ impl SocketAddressV4 {
     /// `Std.Net.SocketAddressV4.mk`
     pub fn mk(addr: crate::lean_std::net::addr::IPv4Addr, port: u16) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(addr)], 2);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(addr)], 2);
         unsafe { o.set_scalar::<u16>(8, port) };
         SocketAddressV4(o)
     }
@@ -333,7 +333,7 @@ impl SocketAddressV6 {
     /// `Std.Net.SocketAddressV6.mk`
     pub fn mk(addr: crate::lean_std::net::addr::IPv6Addr, port: u16) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(addr)], 2);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(addr)], 2);
         unsafe { o.set_scalar::<u16>(8, port) };
         SocketAddressV6(o)
     }

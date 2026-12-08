@@ -12,7 +12,7 @@ impl LinterOptions {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_options),
                 crate::obj::into_obj(linter_sets),
             ],
@@ -55,7 +55,7 @@ impl LinterSetsState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(merged),
                 crate::obj::into_obj(local_entries),
             ],

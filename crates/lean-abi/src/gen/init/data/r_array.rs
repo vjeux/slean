@@ -24,7 +24,7 @@ impl<T0: crate::Handle> RArray<T0> {
     /// `Lean.RArray.leaf`
     pub fn leaf(a0: T0) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0)], 0);
         RArray(o, core::marker::PhantomData)
     }
     /// `Lean.RArray.branch`
@@ -36,7 +36,7 @@ impl<T0: crate::Handle> RArray<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(a0),
                 crate::obj::into_obj(a1),
                 crate::obj::into_obj(a2),

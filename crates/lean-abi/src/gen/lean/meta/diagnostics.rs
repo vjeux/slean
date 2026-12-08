@@ -12,7 +12,7 @@ impl DiagSummary {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(data), crate::obj::into_obj(max)],
+            [crate::obj::into_obj(data), crate::obj::into_obj(max)],
             0,
         );
         DiagSummary(o)

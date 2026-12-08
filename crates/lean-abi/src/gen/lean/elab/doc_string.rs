@@ -16,7 +16,7 @@ impl CodeBlockSuggestion {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(args),
                 crate::obj::into_obj(more_info),
@@ -63,7 +63,7 @@ impl CodeSuggestion {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(role),
                 crate::obj::into_obj(args),
                 crate::obj::into_obj(more_info),
@@ -123,19 +123,19 @@ impl DocArg {
     /// `Lean.Doc.DocArg.ident`
     pub fn ident(val: crate::init::prelude::TSyntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(val)], 0);
         DocArg(o)
     }
     /// `Lean.Doc.DocArg.num`
     pub fn num(val: crate::init::prelude::TSyntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(val)], 0);
         DocArg(o)
     }
     /// `Lean.Doc.DocArg.str`
     pub fn str(val: crate::init::prelude::TSyntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(val)], 0);
         DocArg(o)
     }
     pub fn view(&self) -> DocArgView<'_> {
@@ -214,7 +214,7 @@ impl InternalState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(footnotes),
                 crate::obj::into_obj(urls),
                 crate::obj::into_obj(deferred),
@@ -315,7 +315,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(scopes),
                 crate::obj::into_obj(open_decls),
                 crate::obj::into_obj(lctx),
@@ -413,11 +413,7 @@ impl<T0: crate::Handle> WithSyntax<T0> {
     /// `Lean.Doc.WithSyntax.mk`
     pub fn mk(val: T0, stx: crate::init::prelude::Syntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            0,
-            &[crate::obj::into_obj(val), crate::obj::into_obj(stx)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(val), crate::obj::into_obj(stx)], 0);
         WithSyntax(o, core::marker::PhantomData)
     }
     pub fn val(&self) -> &T0 {
@@ -484,7 +480,7 @@ impl ArgSpec {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(name), crate::obj::into_obj(r#type)],
+            [crate::obj::into_obj(name), crate::obj::into_obj(r#type)],
             0,
         );
         ArgSpec(o)
@@ -498,7 +494,7 @@ impl ArgSpec {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(r#type),
                 crate::obj::into_obj(default),
@@ -512,7 +508,7 @@ impl ArgSpec {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[crate::obj::into_obj(name), crate::obj::into_obj(r#type)],
+            [crate::obj::into_obj(name), crate::obj::into_obj(r#type)],
             0,
         );
         ArgSpec(o)
@@ -520,7 +516,7 @@ impl ArgSpec {
     /// `_private.Lean.Elab.DocString.0.Lean.Doc.ArgSpec.flag`
     pub fn flag(name: crate::init::prelude::Name, default: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(name)], 1);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(name)], 1);
         unsafe { o.set_scalar::<u8>(8, default as u8) };
         ArgSpec(o)
     }
@@ -533,7 +529,7 @@ impl ArgSpec {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             4,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(r#type),
                 crate::obj::into_obj(get),
@@ -614,7 +610,7 @@ impl ElabImage {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(alt), crate::obj::into_obj(name)],
+            [crate::obj::into_obj(alt), crate::obj::into_obj(name)],
             0,
         );
         ElabImage(o)
@@ -678,7 +674,7 @@ impl<T0: crate::Handle> Ref<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(content),
                 crate::obj::into_obj(location),
             ],

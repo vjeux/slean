@@ -24,7 +24,7 @@ impl ApplyResult {
     /// `Lean.Meta.Sym.ApplyResult.goals`
     pub fn goals(mvar_ids: crate::List<crate::lean::expr::MVarId>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(mvar_ids)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(mvar_ids)], 0);
         ApplyResult(o)
     }
     pub fn view(&self) -> ApplyResultView<'_> {
@@ -53,7 +53,7 @@ impl BackwardRule {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(expr),
                 crate::obj::into_obj(pattern),
                 crate::obj::into_obj(result_pos),

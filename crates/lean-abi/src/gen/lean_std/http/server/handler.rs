@@ -17,7 +17,7 @@ impl<T0: crate::Handle> Handler<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(response_body_instance),
                 crate::obj::into_obj(on_request),
                 crate::obj::into_obj(on_failure),
@@ -92,7 +92,7 @@ impl StatelessHandler {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(on_request),
                 crate::obj::into_obj(on_failure),
                 crate::obj::into_obj(on_continue),

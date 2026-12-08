@@ -92,19 +92,19 @@ impl<T0: crate::Handle> Flavors<T0> {
     /// `_private.Std.Sync.Channel.0.Std.CloseableChannel.Flavors.unbounded`
     pub fn unbounded(ch: crate::lean_std::sync::channel::Unbounded<T0>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(ch)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(ch)], 0);
         Flavors(o, core::marker::PhantomData)
     }
     /// `_private.Std.Sync.Channel.0.Std.CloseableChannel.Flavors.zero`
     pub fn zero(ch: crate::lean_std::sync::channel::Zero<T0>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(ch)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(ch)], 0);
         Flavors(o, core::marker::PhantomData)
     }
     /// `_private.Std.Sync.Channel.0.Std.CloseableChannel.Flavors.bounded`
     pub fn bounded(ch: crate::lean_std::sync::channel::Bounded<T0>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(ch)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(ch)], 0);
         Flavors(o, core::marker::PhantomData)
     }
     pub fn view(&self) -> FlavorsView<'_, T0> {
@@ -192,7 +192,7 @@ impl<T0: crate::Handle> BoundedConsumer<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(promise), crate::obj::into_obj(waiter)],
+            [crate::obj::into_obj(promise), crate::obj::into_obj(waiter)],
             0,
         );
         BoundedConsumer(o, core::marker::PhantomData)
@@ -256,7 +256,7 @@ impl<T0: crate::Handle> BoundedState<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(producers),
                 crate::obj::into_obj(consumers),
                 crate::obj::into_obj(capacity),
@@ -399,13 +399,13 @@ impl<T0: crate::Handle> CloseableChannelConsumer<T0> {
     /// `_private.Std.Sync.Channel.0.Std.CloseableChannel.Consumer.normal`
     pub fn normal(promise: crate::init::system::promise::Promise<crate::Option<T0>>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(promise)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(promise)], 0);
         CloseableChannelConsumer(o, core::marker::PhantomData)
     }
     /// `_private.Std.Sync.Channel.0.Std.CloseableChannel.Consumer.select`
     pub fn select(finished: crate::lean_std::r#async::select::Waiter<crate::Option<T0>>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(finished)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(finished)], 0);
         CloseableChannelConsumer(o, core::marker::PhantomData)
     }
     pub fn view(&self) -> CloseableChannelConsumerView<'_, T0> {
@@ -493,7 +493,7 @@ impl<T0: crate::Handle> UnboundedState<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(values),
                 crate::obj::into_obj(consumers),
             ],
@@ -610,7 +610,7 @@ impl<T0: crate::Handle> ZeroState<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(producers),
                 crate::obj::into_obj(consumers),
             ],

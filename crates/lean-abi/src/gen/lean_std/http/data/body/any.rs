@@ -23,7 +23,7 @@ impl Any {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(recv),
                 crate::obj::into_obj(close),
                 crate::obj::into_obj(is_closed),

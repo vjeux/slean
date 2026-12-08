@@ -85,7 +85,7 @@ impl BVBit {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(var),
                 crate::obj::into_obj(w),
                 crate::obj::into_obj(idx),
@@ -521,7 +521,7 @@ impl PackedBitVec {
     /// `Std.Tactic.BVDecide.BVExpr.PackedBitVec.mk`
     pub fn mk(w: crate::Nat, bv: crate::init::prelude::BitVec) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(w), crate::obj::into_obj(bv)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(w), crate::obj::into_obj(bv)], 0);
         PackedBitVec(o)
     }
     pub fn w(&self) -> &crate::Nat {
@@ -573,7 +573,7 @@ impl BVPred {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(w),
                 crate::obj::into_obj(lhs),
                 crate::obj::into_obj(rhs),
@@ -592,7 +592,7 @@ impl BVPred {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(w),
                 crate::obj::into_obj(expr),
                 crate::obj::into_obj(idx),
@@ -625,7 +625,7 @@ impl ExprPair {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(w),
                 crate::obj::into_obj(lhs),
                 crate::obj::into_obj(rhs),
@@ -700,19 +700,19 @@ impl BVUnOp {
     /// `Std.Tactic.BVDecide.BVUnOp.rotateLeft`
     pub fn rotate_left(n: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(n)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(n)], 0);
         BVUnOp(o)
     }
     /// `Std.Tactic.BVDecide.BVUnOp.rotateRight`
     pub fn rotate_right(n: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(n)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(n)], 0);
         BVUnOp(o)
     }
     /// `Std.Tactic.BVDecide.BVUnOp.arithShiftRightConst`
     pub fn arith_shift_right_const(n: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(n)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(n)], 0);
         BVUnOp(o)
     }
     /// `Std.Tactic.BVDecide.BVUnOp.reverse`

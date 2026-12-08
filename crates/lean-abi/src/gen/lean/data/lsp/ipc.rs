@@ -16,7 +16,7 @@ impl CallHierarchy {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(item),
                 crate::obj::into_obj(from_ranges),
                 crate::obj::into_obj(children),
@@ -80,7 +80,7 @@ impl ModuleHierarchy {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(item), crate::obj::into_obj(children)],
+            [crate::obj::into_obj(item), crate::obj::into_obj(children)],
             0,
         );
         ModuleHierarchy(o)

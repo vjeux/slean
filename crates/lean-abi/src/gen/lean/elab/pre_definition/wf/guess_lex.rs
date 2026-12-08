@@ -15,7 +15,7 @@ impl BasicMeasure {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_termination_measure),
                 crate::obj::into_obj(nat_fn),
             ],
@@ -98,13 +98,13 @@ impl MutualMeasure {
     /// `Lean.Elab.WF.GuessLex.MutualMeasure.args`
     pub fn args(a0: crate::Array<crate::Nat>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0)], 0);
         MutualMeasure(o)
     }
     /// `Lean.Elab.WF.GuessLex.MutualMeasure.func`
     pub fn func(a0: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0)], 0);
         MutualMeasure(o)
     }
     pub fn view(&self) -> MutualMeasureView<'_> {
@@ -144,7 +144,7 @@ impl RecCallCache {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(caller_name),
                 crate::obj::into_obj(decr_tactic_q),
                 crate::obj::into_obj(caller_measures),
@@ -245,7 +245,7 @@ impl RecCallWithContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(caller),
                 crate::obj::into_obj(params),
@@ -322,7 +322,7 @@ impl SavedLocalContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(saved_local_context),
                 crate::obj::into_obj(saved_local_instances),
                 crate::obj::into_obj(saved_state),

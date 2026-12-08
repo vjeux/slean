@@ -16,7 +16,7 @@ impl Entry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(from_decl_name),
                 crate::obj::into_obj(to_decl_name),
                 crate::obj::into_obj(thm_name),
@@ -65,7 +65,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(map), crate::obj::into_obj(thm_names)],
+            [crate::obj::into_obj(map), crate::obj::into_obj(thm_names)],
             0,
         );
         State(o)

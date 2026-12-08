@@ -21,7 +21,7 @@ impl Cache {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(inst_level_type),
                 crate::obj::into_obj(inst_level_value),
             ],
@@ -97,7 +97,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_cold),
                 crate::obj::into_obj(curr_rec_depth),
                 crate::obj::into_obj(r#ref),
@@ -179,7 +179,7 @@ impl Cold {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(file_name),
                 crate::obj::into_obj(file_map),
                 crate::obj::into_obj(options),
@@ -310,7 +310,7 @@ impl SavedState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_state),
                 crate::obj::into_obj(passed_heartbeats),
             ],
@@ -358,7 +358,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(env),
                 crate::obj::into_obj(next_macro_scope),
                 crate::obj::into_obj(ngen),
@@ -479,7 +479,7 @@ impl DeclNameGenerator {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name_prefix),
                 crate::obj::into_obj(idx),
                 crate::obj::into_obj(parent_idxs),
@@ -522,7 +522,7 @@ impl<T0: crate::Handle> MonadDeclNameGenerator<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(get_decl_n_gen),
                 crate::obj::into_obj(set_decl_n_gen),
             ],
@@ -608,7 +608,7 @@ impl RecordedDeps {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(options),
                 crate::obj::into_obj(base),
                 crate::obj::into_obj(ext_gens),

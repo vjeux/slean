@@ -26,38 +26,38 @@ impl DataValue {
     /// `Lean.DataValue.ofString`
     pub fn of_string(v: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(v)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(v)], 0);
         DataValue(o)
     }
     /// `Lean.DataValue.ofBool`
     pub fn of_bool(v: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[], 1);
+        let mut o = crate::Obj::ctor(1, [], 1);
         unsafe { o.set_scalar::<u8>(0, v as u8) };
         DataValue(o)
     }
     /// `Lean.DataValue.ofName`
     pub fn of_name(v: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(v)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(v)], 0);
         DataValue(o)
     }
     /// `Lean.DataValue.ofNat`
     pub fn of_nat(v: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(v)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(v)], 0);
         DataValue(o)
     }
     /// `Lean.DataValue.ofInt`
     pub fn of_int(v: crate::Int) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(v)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(v)], 0);
         DataValue(o)
     }
     /// `Lean.DataValue.ofSyntax`
     pub fn of_syntax(v: crate::init::prelude::Syntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[crate::obj::into_obj(v)], 0);
+        let mut o = crate::Obj::ctor(5, [crate::obj::into_obj(v)], 0);
         DataValue(o)
     }
     pub fn view(&self) -> DataValueView<'_> {
@@ -141,7 +141,7 @@ impl<T0: crate::Handle> Value<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_data_value),
                 crate::obj::into_obj(of_data_value_q),
             ],

@@ -37,11 +37,7 @@ impl HeadCheck {
         arity: crate::Option<crate::Nat>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            1,
-            &[crate::obj::into_obj(k), crate::obj::into_obj(arity)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(k), crate::obj::into_obj(arity)], 0);
         HeadCheck(o)
     }
     /// `Lean.Elab.Term.Quotation.HeadCheck.slice`
@@ -49,7 +45,7 @@ impl HeadCheck {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[
+            [
                 crate::obj::into_obj(num_prefix),
                 crate::obj::into_obj(num_suffix),
             ],
@@ -60,7 +56,7 @@ impl HeadCheck {
     /// `Lean.Elab.Term.Quotation.HeadCheck.other`
     pub fn other(pat: crate::init::prelude::Syntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(pat)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(pat)], 0);
         HeadCheck(o)
     }
     pub fn view(&self) -> HeadCheckView<'_> {
@@ -97,7 +93,7 @@ impl HeadInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(check),
                 crate::obj::into_obj(on_match),
                 crate::obj::into_obj(do_match),
@@ -151,7 +147,7 @@ impl MatchResult {
     /// `Lean.Elab.Term.Quotation.MatchResult.covered`
     pub fn covered(f: crate::Closure, exhaustive: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(f)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(f)], 1);
         unsafe { o.set_scalar::<u8>(8, exhaustive as u8) };
         MatchResult(o)
     }

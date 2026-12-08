@@ -10,7 +10,7 @@ impl Solver {
     /// `_private.Lean.Cadical.Basic.0.Lean.Cadical.Solver.ofNative`
     pub fn mk(solver: crate::Obj) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(solver)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(solver)], 0);
         Solver(o)
     }
     pub fn solver(&self) -> &crate::Obj {

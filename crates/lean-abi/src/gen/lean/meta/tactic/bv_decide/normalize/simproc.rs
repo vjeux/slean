@@ -41,7 +41,7 @@ impl OpCache {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(one_width_cache),
                 crate::obj::into_obj(extract_cache),
                 crate::obj::into_obj(append_cache),

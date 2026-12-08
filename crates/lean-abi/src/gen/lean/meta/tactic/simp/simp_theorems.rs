@@ -33,7 +33,7 @@ impl Origin {
     /// `Lean.Meta.Origin.decl`
     pub fn decl(decl_name: crate::init::prelude::Name, post: bool, inv: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(decl_name)], 2);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(decl_name)], 2);
         unsafe { o.set_scalar::<u8>(8, post as u8) };
         unsafe { o.set_scalar::<u8>(9, inv as u8) };
         Origin(o)
@@ -41,7 +41,7 @@ impl Origin {
     /// `Lean.Meta.Origin.fvar`
     pub fn fvar(fvar_id: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(fvar_id)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(fvar_id)], 0);
         Origin(o)
     }
     /// `Lean.Meta.Origin.stx`
@@ -49,7 +49,7 @@ impl Origin {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[crate::obj::into_obj(id), crate::obj::into_obj(r#ref)],
+            [crate::obj::into_obj(id), crate::obj::into_obj(r#ref)],
             0,
         );
         Origin(o)
@@ -57,7 +57,7 @@ impl Origin {
     /// `Lean.Meta.Origin.other`
     pub fn other(name: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(name)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(name)], 0);
         Origin(o)
     }
     pub fn view(&self) -> OriginView<'_> {
@@ -106,13 +106,13 @@ impl SimpEntry {
     /// `Lean.Meta.SimpEntry.thm`
     pub fn thm(a0: crate::lean::meta::tactic::simp::simp_theorems::SimpTheorem) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0)], 0);
         SimpEntry(o)
     }
     /// `Lean.Meta.SimpEntry.toUnfold`
     pub fn to_unfold(a0: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0)], 0);
         SimpEntry(o)
     }
     /// `Lean.Meta.SimpEntry.toUnfoldThms`
@@ -121,7 +121,7 @@ impl SimpEntry {
         a1: crate::Array<crate::init::prelude::Name>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
         SimpEntry(o)
     }
     pub fn view(&self) -> SimpEntryView<'_> {
@@ -165,7 +165,7 @@ impl SimpTheorem {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(keys),
                 crate::obj::into_obj(level_params),
                 crate::obj::into_obj(proof),
@@ -273,7 +273,7 @@ impl SimpTheorems {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(pre),
                 crate::obj::into_obj(post),
                 crate::obj::into_obj(lemma_names),

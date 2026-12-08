@@ -15,7 +15,7 @@ impl Discr {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(expr), crate::obj::into_obj(h_q)],
+            [crate::obj::into_obj(expr), crate::obj::into_obj(h_q)],
             0,
         );
         Discr(o)
@@ -55,7 +55,7 @@ impl ElabMatchTypeAndDiscrsResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(discrs),
                 crate::obj::into_obj(match_type),
                 crate::obj::into_obj(alts),
@@ -121,7 +121,7 @@ impl GeneralizeResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(discrs),
                 crate::obj::into_obj(to_clear),
                 crate::obj::into_obj(match_type),
@@ -193,7 +193,7 @@ impl PatternElabException {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(ex),
                 crate::obj::into_obj(pattern_idx),
                 crate::obj::into_obj(path_to_index),
@@ -271,7 +271,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(user_name),
                 crate::obj::into_obj(explicit_pattern_vars),
             ],
@@ -344,7 +344,7 @@ impl TopSortState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(visited_f_vars),
                 crate::obj::into_obj(visited_m_vars),
                 crate::obj::into_obj(result),

@@ -10,11 +10,7 @@ impl UnificationConstraint {
     /// `Lean.Meta.UnificationConstraint.mk`
     pub fn mk(lhs: crate::lean::expr::Expr, rhs: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            0,
-            &[crate::obj::into_obj(lhs), crate::obj::into_obj(rhs)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(lhs), crate::obj::into_obj(rhs)], 0);
         UnificationConstraint(o)
     }
     pub fn lhs(&self) -> &crate::lean::expr::Expr {
@@ -47,7 +43,7 @@ impl UnificationHint {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(pattern),
                 crate::obj::into_obj(constraints),
             ],
@@ -99,7 +95,7 @@ impl UnificationHintEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(keys), crate::obj::into_obj(val)],
+            [crate::obj::into_obj(keys), crate::obj::into_obj(val)],
             0,
         );
         UnificationHintEntry(o)

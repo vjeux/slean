@@ -12,7 +12,7 @@ impl FileMap {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(source),
                 crate::obj::into_obj(positions),
             ],
@@ -85,7 +85,7 @@ impl Position {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(line), crate::obj::into_obj(column)],
+            [crate::obj::into_obj(line), crate::obj::into_obj(column)],
             0,
         );
         Position(o)

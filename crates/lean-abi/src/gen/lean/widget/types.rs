@@ -10,7 +10,7 @@ impl Module {
     /// `Lean.Widget.Module.mk`
     pub fn mk(javascript: crate::Str, javascript_hash: u64) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(javascript)], 8);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(javascript)], 8);
         unsafe { o.set_scalar::<u64>(8, javascript_hash) };
         Module(o)
     }
@@ -45,7 +45,7 @@ impl _1 {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(id),
                 crate::obj::into_obj(javascript_hash),
                 crate::obj::into_obj(props),
@@ -88,7 +88,7 @@ impl WidgetInstance {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(id), crate::obj::into_obj(props)],
+            [crate::obj::into_obj(id), crate::obj::into_obj(props)],
             8,
         );
         unsafe { o.set_scalar::<u64>(16, javascript_hash) };

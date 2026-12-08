@@ -16,7 +16,7 @@ impl NameSanitizerState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(options),
                 crate::obj::into_obj(name_stem2_idx),
                 crate::obj::into_obj(user_name2_sanitized),
@@ -59,7 +59,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(r#ref), crate::obj::into_obj(scope)],
+            [crate::obj::into_obj(r#ref), crate::obj::into_obj(scope)],
             0,
         );
         Context(o)

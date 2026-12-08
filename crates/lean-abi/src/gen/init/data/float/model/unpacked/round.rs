@@ -26,7 +26,7 @@ impl Accuracy {
     /// `Float.Model.UnpackedFloat.Accuracy.inexact`
     pub fn inexact(relative_to_plus_one_half_ulp: crate::init::data::ord::basic::Ordering) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[], 1);
+        let mut o = crate::Obj::ctor(1, [], 1);
         unsafe { o.set_scalar::<u8>(0, relative_to_plus_one_half_ulp as u8) };
         Accuracy(o)
     }
@@ -52,7 +52,7 @@ impl ExtendedMantissa {
     /// `Float.Model.UnpackedFloat.ExtendedMantissa.mk`
     pub fn mk(mantissa: crate::Nat, round_bit: bool, sticky_bit: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(mantissa)], 2);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(mantissa)], 2);
         unsafe { o.set_scalar::<u8>(8, round_bit as u8) };
         unsafe { o.set_scalar::<u8>(9, sticky_bit as u8) };
         ExtendedMantissa(o)

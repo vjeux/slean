@@ -16,7 +16,7 @@ impl<T0: crate::Handle> BackwardPattern<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(skip_suffix_q),
                 crate::obj::into_obj(skip_suffix_of_nonempty_q),
                 crate::obj::into_obj(ends_with),
@@ -72,7 +72,7 @@ impl<T0: crate::Handle> ForwardPattern<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(skip_prefix_q),
                 crate::obj::into_obj(skip_prefix_of_nonempty_q),
                 crate::obj::into_obj(starts_with),
@@ -141,7 +141,7 @@ impl SearchStep {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(start_pos),
                 crate::obj::into_obj(end_pos),
             ],
@@ -157,7 +157,7 @@ impl SearchStep {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(start_pos),
                 crate::obj::into_obj(end_pos),
             ],

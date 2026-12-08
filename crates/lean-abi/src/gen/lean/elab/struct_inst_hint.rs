@@ -21,7 +21,7 @@ impl FieldsHintView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(init_field_pos_q),
                 crate::obj::into_obj(last_field_tail_pos_q),
                 crate::obj::into_obj(num_fields),

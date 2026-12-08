@@ -20,13 +20,13 @@ impl<T0: crate::Handle> DoResultBC<T0> {
     /// `DoResultBC.break`
     pub fn r#break(a0: T0) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0)], 0);
         DoResultBC(o, core::marker::PhantomData)
     }
     /// `DoResultBC.continue`
     pub fn r#continue(a0: T0) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0)], 0);
         DoResultBC(o, core::marker::PhantomData)
     }
     pub fn view(&self) -> DoResultBCView<'_, T0> {
@@ -61,13 +61,13 @@ impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle> DoResultPR<T0, T1,
     /// `DoResultPR.pure`
     pub fn pure(a0: T0, a1: T2) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
         DoResultPR(o, core::marker::PhantomData)
     }
     /// `DoResultPR.return`
     pub fn r#return(a0: T1, a1: T2) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
         DoResultPR(o, core::marker::PhantomData)
     }
     pub fn view(&self) -> DoResultPRView<'_, T0, T1, T2> {
@@ -108,25 +108,25 @@ impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle> DoResultPRBC<T0, T
     /// `DoResultPRBC.pure`
     pub fn pure(a0: T0, a1: T2) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
         DoResultPRBC(o, core::marker::PhantomData)
     }
     /// `DoResultPRBC.return`
     pub fn r#return(a0: T1, a1: T2) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
         DoResultPRBC(o, core::marker::PhantomData)
     }
     /// `DoResultPRBC.break`
     pub fn r#break(a0: T2) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(a0)], 0);
         DoResultPRBC(o, core::marker::PhantomData)
     }
     /// `DoResultPRBC.continue`
     pub fn r#continue(a0: T2) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(a0)], 0);
         DoResultPRBC(o, core::marker::PhantomData)
     }
     pub fn view(&self) -> DoResultPRBCView<'_, T0, T1, T2> {
@@ -171,19 +171,19 @@ impl<T0: crate::Handle, T1: crate::Handle> DoResultSBC<T0, T1> {
     /// `DoResultSBC.pureReturn`
     pub fn pure_return(a0: T0, a1: T1) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
         DoResultSBC(o, core::marker::PhantomData)
     }
     /// `DoResultSBC.break`
     pub fn r#break(a0: T1) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0)], 0);
         DoResultSBC(o, core::marker::PhantomData)
     }
     /// `DoResultSBC.continue`
     pub fn r#continue(a0: T1) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(a0)], 0);
         DoResultSBC(o, core::marker::PhantomData)
     }
     pub fn view(&self) -> DoResultSBCView<'_, T0, T1> {
@@ -327,13 +327,13 @@ impl<T0: crate::Handle> ForInStep<T0> {
     /// `ForInStep.done`
     pub fn done(a0: T0) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0)], 0);
         ForInStep(o, core::marker::PhantomData)
     }
     /// `ForInStep.yield`
     pub fn r#yield(a0: T0) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0)], 0);
         ForInStep(o, core::marker::PhantomData)
     }
     pub fn view(&self) -> ForInStepView<'_, T0> {
@@ -528,11 +528,7 @@ impl<T0: crate::Handle, T1: crate::Handle> PSigma<T0, T1> {
     /// `PSigma.mk`
     pub fn mk(fst: T0, snd: T1) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            0,
-            &[crate::obj::into_obj(fst), crate::obj::into_obj(snd)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(fst), crate::obj::into_obj(snd)], 0);
         PSigma(o, core::marker::PhantomData)
     }
     pub fn fst(&self) -> &T0 {
@@ -576,13 +572,13 @@ impl<T0: crate::Handle, T1: crate::Handle> PSum<T0, T1> {
     /// `PSum.inl`
     pub fn inl(val: T0) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(val)], 0);
         PSum(o, core::marker::PhantomData)
     }
     /// `PSum.inr`
     pub fn inr(val: T1) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(val)], 0);
         PSum(o, core::marker::PhantomData)
     }
     pub fn view(&self) -> PSumView<'_, T0, T1> {
@@ -689,11 +685,7 @@ impl<T0: crate::Handle, T1: crate::Handle> Sigma<T0, T1> {
     /// `Sigma.mk`
     pub fn mk(fst: T0, snd: T1) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            0,
-            &[crate::obj::into_obj(fst), crate::obj::into_obj(snd)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(fst), crate::obj::into_obj(snd)], 0);
         Sigma(o, core::marker::PhantomData)
     }
     pub fn fst(&self) -> &T0 {
@@ -772,13 +764,13 @@ impl<T0: crate::Handle, T1: crate::Handle> Sum<T0, T1> {
     /// `Sum.inl`
     pub fn inl(val: T0) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(val)], 0);
         Sum(o, core::marker::PhantomData)
     }
     /// `Sum.inr`
     pub fn inr(val: T1) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(val)], 0);
         Sum(o, core::marker::PhantomData)
     }
     pub fn view(&self) -> SumView<'_, T0, T1> {
@@ -803,7 +795,7 @@ impl<T0: crate::Handle> Task<T0> {
     /// `Task.pure`
     pub fn mk(get: T0) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(get)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(get)], 0);
         Task(o, core::marker::PhantomData)
     }
     pub fn get(&self) -> &T0 {
@@ -827,7 +819,7 @@ impl<T0: crate::Handle> Thunk<T0> {
     /// `Thunk.mk`
     pub fn mk(r#fn: crate::Closure) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(r#fn)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(r#fn)], 0);
         Thunk(o, core::marker::PhantomData)
     }
     pub fn r#fn(&self) -> &crate::Closure {

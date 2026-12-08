@@ -12,7 +12,7 @@ impl<T0: crate::Handle> MonadCanon<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(canon_expr),
                 crate::obj::into_obj(synth_instance_q),
             ],

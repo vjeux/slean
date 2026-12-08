@@ -18,7 +18,7 @@ impl ApplyRulesConfig {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_backtrack_config),
                 crate::obj::into_obj(to_apply_config),
             ],
@@ -87,7 +87,7 @@ impl SolveByElimConfig {
         suggestions: bool,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(to_apply_rules_config)], 4);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(to_apply_rules_config)], 4);
         unsafe { o.set_scalar::<u8>(8, backtracking as u8) };
         unsafe { o.set_scalar::<u8>(9, intro as u8) };
         unsafe { o.set_scalar::<u8>(10, constructor as u8) };

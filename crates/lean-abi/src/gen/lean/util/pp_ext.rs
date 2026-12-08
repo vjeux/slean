@@ -18,7 +18,7 @@ impl FormatWithInfos {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(fmt_), crate::obj::into_obj(infos)],
+            [crate::obj::into_obj(fmt_), crate::obj::into_obj(infos)],
             0,
         );
         FormatWithInfos(o)
@@ -73,7 +73,7 @@ impl PPFns {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(pp_expr_with_infos),
                 crate::obj::into_obj(pp_const_name_with_infos),
                 crate::obj::into_obj(pp_term),

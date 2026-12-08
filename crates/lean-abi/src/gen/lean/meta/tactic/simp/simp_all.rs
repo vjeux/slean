@@ -19,7 +19,7 @@ impl Entry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(fvar_id),
                 crate::obj::into_obj(user_name),
                 crate::obj::into_obj(id),
@@ -97,7 +97,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(mvar_id),
                 crate::obj::into_obj(entries),
                 crate::obj::into_obj(ctx),

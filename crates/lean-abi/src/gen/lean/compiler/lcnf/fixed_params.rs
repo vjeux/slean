@@ -28,7 +28,7 @@ impl AbsValue {
     /// `Lean.Compiler.LCNF.FixedParams.AbsValue.val`
     pub fn val(i: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(i)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(i)], 0);
         AbsValue(o)
     }
     pub fn view(&self) -> AbsValueView<'_> {
@@ -58,7 +58,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(decls),
                 crate::obj::into_obj(main),
                 crate::obj::into_obj(assignment),
@@ -112,7 +112,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(visited), crate::obj::into_obj(fixed)],
+            [crate::obj::into_obj(visited), crate::obj::into_obj(fixed)],
             0,
         );
         State(o)

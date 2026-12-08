@@ -48,7 +48,7 @@ impl SharedCoefficients {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(common),
                 crate::obj::into_obj(x),
                 crate::obj::into_obj(y),
@@ -118,7 +118,7 @@ impl VarState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(op),
                 crate::obj::into_obj(expr_to_var_index),
                 crate::obj::into_obj(var_to_expr),

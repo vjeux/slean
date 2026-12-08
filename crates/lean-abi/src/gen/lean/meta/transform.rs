@@ -22,19 +22,19 @@ impl TransformStep {
     /// `Lean.TransformStep.done`
     pub fn done(e: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(e)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(e)], 0);
         TransformStep(o)
     }
     /// `Lean.TransformStep.visit`
     pub fn visit(e: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(e)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(e)], 0);
         TransformStep(o)
     }
     /// `Lean.TransformStep.continue`
     pub fn r#continue(e_q: crate::Option<crate::lean::expr::Expr>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(e_q)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(e_q)], 0);
         TransformStep(o)
     }
     pub fn view(&self) -> TransformStepView<'_> {

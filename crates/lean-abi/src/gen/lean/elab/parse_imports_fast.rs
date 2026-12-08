@@ -21,7 +21,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(imports),
                 crate::obj::into_obj(pos),
                 crate::obj::into_obj(error_q),
@@ -107,7 +107,7 @@ impl PrintImportResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(result_q), crate::obj::into_obj(errors)],
+            [crate::obj::into_obj(result_q), crate::obj::into_obj(errors)],
             0,
         );
         PrintImportResult(o)

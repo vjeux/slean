@@ -18,7 +18,7 @@ impl PolyConfig {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(char_q),
                 crate::obj::into_obj(max_terms_q),
                 crate::obj::into_obj(max_degree_q),

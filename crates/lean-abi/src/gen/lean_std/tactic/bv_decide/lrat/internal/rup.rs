@@ -28,7 +28,7 @@ impl PropagateResult {
         assign: crate::lean_std::tactic::bv_decide::lrat::internal::assignment::Assignment,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(assign)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(assign)], 0);
         PropagateResult(o)
     }
     /// `Std.Tactic.BVDecide.LRAT.Internal.PropagateResult.error`

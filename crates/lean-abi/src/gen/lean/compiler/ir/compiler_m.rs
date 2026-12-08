@@ -28,7 +28,7 @@ impl LogEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(cls), crate::obj::into_obj(decls)],
+            [crate::obj::into_obj(cls), crate::obj::into_obj(decls)],
             0,
         );
         LogEntry(o)
@@ -36,7 +36,7 @@ impl LogEntry {
     /// `Lean.IR.LogEntry.message`
     pub fn message(msg: crate::init::data::format::basic::Format) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(msg)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(msg)], 0);
         LogEntry(o)
     }
     pub fn view(&self) -> LogEntryView<'_> {

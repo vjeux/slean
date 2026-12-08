@@ -85,7 +85,7 @@ impl<T0: crate::Handle> Transport<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(recv),
                 crate::obj::into_obj(send_all),
                 crate::obj::into_obj(recv_selector),
@@ -148,7 +148,7 @@ impl SharedState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(client_to_server),
                 crate::obj::into_obj(server_to_client),
             ],

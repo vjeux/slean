@@ -31,7 +31,7 @@ impl TakeResult {
         >,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(data)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(data)], 0);
         TakeResult(o)
     }
     /// `Std.Http.Protocol.H1.TakeResult.incomplete`
@@ -44,7 +44,7 @@ impl TakeResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[crate::obj::into_obj(data), crate::obj::into_obj(remaining)],
+            [crate::obj::into_obj(data), crate::obj::into_obj(remaining)],
             0,
         );
         TakeResult(o)

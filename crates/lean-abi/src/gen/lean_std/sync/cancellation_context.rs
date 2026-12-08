@@ -19,7 +19,7 @@ impl CancellationContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(state),
                 crate::obj::into_obj(token),
                 crate::obj::into_obj(parent_q),
@@ -93,7 +93,7 @@ impl State {
         id: u64,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(tokens)], 8);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(tokens)], 8);
         unsafe { o.set_scalar::<u64>(8, id) };
         State(o)
     }

@@ -23,7 +23,7 @@ impl CasesAltInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(ctor_name),
                 crate::obj::into_obj(num_fields),
             ],
@@ -34,7 +34,7 @@ impl CasesAltInfo {
     /// `Lean.CasesAltInfo.default`
     pub fn default(num_hyps: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(num_hyps)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(num_hyps)], 0);
         CasesAltInfo(o)
     }
     pub fn view(&self) -> CasesAltInfoView<'_> {
@@ -70,7 +70,7 @@ impl CasesInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(decl_name),
                 crate::obj::into_obj(ind_name),
                 crate::obj::into_obj(arity),

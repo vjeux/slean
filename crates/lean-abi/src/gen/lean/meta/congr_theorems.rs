@@ -57,7 +57,7 @@ impl CongrTheorem {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#type),
                 crate::obj::into_obj(proof),
                 crate::obj::into_obj(arg_kinds),
@@ -118,7 +118,7 @@ impl EqInfo {
     /// `_private.Lean.Meta.CongrTheorems.0.Lean.Meta.EqInfo.hyp`
     pub fn hyp(fvar_id: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(fvar_id)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(fvar_id)], 0);
         EqInfo(o)
     }
     /// `_private.Lean.Meta.CongrTheorems.0.Lean.Meta.EqInfo.decSubsingleton`
@@ -127,11 +127,7 @@ impl EqInfo {
         rhs: crate::lean::expr::FVarId,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            1,
-            &[crate::obj::into_obj(lhs), crate::obj::into_obj(rhs)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(lhs), crate::obj::into_obj(rhs)], 0);
         EqInfo(o)
     }
     pub fn view(&self) -> EqInfoView<'_> {

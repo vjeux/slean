@@ -67,7 +67,7 @@ impl TopoState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(seen), crate::obj::into_obj(order)],
+            [crate::obj::into_obj(seen), crate::obj::into_obj(order)],
             0,
         );
         TopoState(o)

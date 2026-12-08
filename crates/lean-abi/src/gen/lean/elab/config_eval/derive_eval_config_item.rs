@@ -19,7 +19,7 @@ impl EvalConfigItemHandler {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(key),
                 crate::obj::into_obj(body),
@@ -127,7 +127,7 @@ impl EvalConfigItemView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(omit_fields),
                 crate::obj::into_obj(handlers),
             ],
@@ -198,7 +198,7 @@ impl HandlerTrie {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(exact_q),
                 crate::obj::into_obj(children),
                 crate::obj::into_obj(wildcard_q),
@@ -310,7 +310,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_derive),
                 crate::obj::into_obj(to_omit),
             ],

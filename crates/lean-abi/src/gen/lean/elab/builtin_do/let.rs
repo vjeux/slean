@@ -23,7 +23,7 @@ impl LetOrReassign {
     /// `Lean.Elab.Do.LetOrReassign.let`
     pub fn r#let(mut_tk_q: crate::Option<crate::init::prelude::Syntax>, erased: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(mut_tk_q)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(mut_tk_q)], 1);
         unsafe { o.set_scalar::<u8>(8, erased as u8) };
         LetOrReassign(o)
     }

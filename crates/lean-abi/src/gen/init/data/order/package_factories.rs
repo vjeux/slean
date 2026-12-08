@@ -16,7 +16,7 @@ impl<T0: crate::Handle> LinearOrderPackage<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_linear_preorder_package),
                 crate::obj::into_obj(to_min),
                 crate::obj::into_obj(to_max),
@@ -79,7 +79,7 @@ impl<T0: crate::Handle> LinearPreorderPackage<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_preorder_package),
                 crate::obj::into_obj(to_ord),
             ],
@@ -132,7 +132,7 @@ impl<T0: crate::Handle> LinearOrderOfLEArgs<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_linear_preorder_of_le_args),
                 crate::obj::into_obj(min),
                 crate::obj::into_obj(max),
@@ -196,7 +196,7 @@ impl<T0: crate::Handle> LinearOrderOfOrdArgs<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_linear_preorder_of_ord_args),
                 crate::obj::into_obj(min),
                 crate::obj::into_obj(max),
@@ -261,7 +261,7 @@ impl<T0: crate::Handle> LinearPreorderOfLEArgs<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_preorder_of_le_args),
                 crate::obj::into_obj(ord),
             ],
@@ -317,7 +317,7 @@ impl<T0: crate::Handle> LinearPreorderOfOrdArgs<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(ord),
                 crate::obj::into_obj(le),
                 crate::obj::into_obj(decidable_le),
@@ -452,7 +452,7 @@ impl<T0: crate::Handle> PreorderOfLEArgs<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(le),
                 crate::obj::into_obj(decidable_le),
                 crate::obj::into_obj(lt),
@@ -576,7 +576,7 @@ impl<T0: crate::Handle> PreorderPackage<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_le),
                 crate::obj::into_obj(to_lt),
                 crate::obj::into_obj(to_b_eq),

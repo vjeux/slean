@@ -19,7 +19,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(suffix),
                 crate::obj::into_obj(main_decl),
                 crate::obj::into_obj(min_size),
@@ -89,7 +89,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(decls), crate::obj::into_obj(next_idx)],
+            [crate::obj::into_obj(decls), crate::obj::into_obj(next_idx)],
             0,
         );
         State(o)

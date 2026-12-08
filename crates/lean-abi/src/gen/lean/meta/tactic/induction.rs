@@ -10,7 +10,7 @@ impl AltVarNames {
     /// `Lean.Meta.AltVarNames.mk`
     pub fn mk(explicit: bool, var_names: crate::List<crate::init::prelude::Name>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(var_names)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(var_names)], 1);
         unsafe { o.set_scalar::<u8>(8, explicit as u8) };
         AltVarNames(o)
     }
@@ -45,7 +45,7 @@ impl InductionSubgoal {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(mvar_id),
                 crate::obj::into_obj(fields),
                 crate::obj::into_obj(subst),

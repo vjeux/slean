@@ -16,7 +16,7 @@ impl<T0: crate::Handle> ExtractTarget<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(w),
                 crate::obj::into_obj(vec),
                 crate::obj::into_obj(start),

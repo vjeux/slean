@@ -18,7 +18,7 @@ impl DeprecatedArgEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(decl_name),
                 crate::obj::into_obj(old_arg),
                 crate::obj::into_obj(new_arg_q),

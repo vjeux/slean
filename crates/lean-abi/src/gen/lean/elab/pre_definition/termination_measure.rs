@@ -16,7 +16,7 @@ impl TerminationMeasure {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(r#ref), crate::obj::into_obj(r#fn)],
+            [crate::obj::into_obj(r#ref), crate::obj::into_obj(r#fn)],
             1,
         );
         unsafe { o.set_scalar::<u8>(16, structural as u8) };

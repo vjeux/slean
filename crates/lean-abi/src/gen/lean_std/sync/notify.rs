@@ -62,13 +62,13 @@ impl<T0: crate::Handle> Consumer<T0> {
     /// `Std.Notify.Consumer.normal`
     pub fn normal(promise: crate::init::system::promise::Promise<T0>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(promise)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(promise)], 0);
         Consumer(o, core::marker::PhantomData)
     }
     /// `Std.Notify.Consumer.select`
     pub fn select(finished: crate::lean_std::r#async::select::Waiter<T0>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(finished)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(finished)], 0);
         Consumer(o, core::marker::PhantomData)
     }
     pub fn view(&self) -> ConsumerView<'_, T0> {

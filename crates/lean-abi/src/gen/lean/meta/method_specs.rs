@@ -10,7 +10,7 @@ impl MethodSpecsAttrData {
     /// `Lean.MethodSpecsAttrData.mk`
     pub fn mk(cls_name: crate::init::prelude::Name, private_specs: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(cls_name)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(cls_name)], 1);
         unsafe { o.set_scalar::<u8>(8, private_specs as u8) };
         MethodSpecsAttrData(o)
     }
@@ -45,7 +45,7 @@ impl MethodSpecTheorem {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(level_params),
                 crate::obj::into_obj(r#type),
@@ -95,7 +95,7 @@ impl MethodSpecsInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(cls_name),
                 crate::obj::into_obj(field_impls),
                 crate::obj::into_obj(thms),

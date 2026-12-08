@@ -39,7 +39,7 @@ impl MarkerChoice {
     /// `_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.MarkerChoice.mk`
     pub fn mk(kind: crate::lean::doc_string::formatter::ListKind, alternate: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 2);
+        let mut o = crate::Obj::ctor(0, [], 2);
         unsafe { o.set_scalar::<u8>(0, kind as u8) };
         unsafe { o.set_scalar::<u8>(1, alternate as u8) };
         MarkerChoice(o)

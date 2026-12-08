@@ -57,13 +57,13 @@ impl<T0: crate::Handle, T1: crate::Handle> Block<T0, T1> {
     /// `Lean.Doc.Block.para`
     pub fn para(contents: crate::Array<crate::lean::doc_string::types::Inline<T0>>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(contents)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(contents)], 0);
         Block(o, core::marker::PhantomData)
     }
     /// `Lean.Doc.Block.code`
     pub fn code(content: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(content)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(content)], 0);
         Block(o, core::marker::PhantomData)
     }
     /// `Lean.Doc.Block.ul`
@@ -73,7 +73,7 @@ impl<T0: crate::Handle, T1: crate::Handle> Block<T0, T1> {
         >,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(items)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(items)], 0);
         Block(o, core::marker::PhantomData)
     }
     /// `Lean.Doc.Block.ol`
@@ -86,7 +86,7 @@ impl<T0: crate::Handle, T1: crate::Handle> Block<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[crate::obj::into_obj(start), crate::obj::into_obj(items)],
+            [crate::obj::into_obj(start), crate::obj::into_obj(items)],
             0,
         );
         Block(o, core::marker::PhantomData)
@@ -101,19 +101,19 @@ impl<T0: crate::Handle, T1: crate::Handle> Block<T0, T1> {
         >,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(items)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(items)], 0);
         Block(o, core::marker::PhantomData)
     }
     /// `Lean.Doc.Block.blockquote`
     pub fn blockquote(items: crate::Array<crate::lean::doc_string::types::Block<T0, T1>>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[crate::obj::into_obj(items)], 0);
+        let mut o = crate::Obj::ctor(5, [crate::obj::into_obj(items)], 0);
         Block(o, core::marker::PhantomData)
     }
     /// `Lean.Doc.Block.concat`
     pub fn concat(content: crate::Array<crate::lean::doc_string::types::Block<T0, T1>>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(6, &[crate::obj::into_obj(content)], 0);
+        let mut o = crate::Obj::ctor(6, [crate::obj::into_obj(content)], 0);
         Block(o, core::marker::PhantomData)
     }
     /// `Lean.Doc.Block.other`
@@ -124,7 +124,7 @@ impl<T0: crate::Handle, T1: crate::Handle> Block<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             7,
-            &[
+            [
                 crate::obj::into_obj(container),
                 crate::obj::into_obj(content),
             ],
@@ -207,7 +207,7 @@ impl<T0: crate::Handle, T1: crate::Handle> DescItem<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(term), crate::obj::into_obj(desc)],
+            [crate::obj::into_obj(term), crate::obj::into_obj(desc)],
             0,
         );
         DescItem(o, core::marker::PhantomData)
@@ -292,38 +292,38 @@ impl<T0: crate::Handle> Inline<T0> {
     /// `Lean.Doc.Inline.text`
     pub fn text(string: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(string)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(string)], 0);
         Inline(o, core::marker::PhantomData)
     }
     /// `Lean.Doc.Inline.emph`
     pub fn emph(content: crate::Array<crate::lean::doc_string::types::Inline<T0>>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(content)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(content)], 0);
         Inline(o, core::marker::PhantomData)
     }
     /// `Lean.Doc.Inline.bold`
     pub fn bold(content: crate::Array<crate::lean::doc_string::types::Inline<T0>>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(content)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(content)], 0);
         Inline(o, core::marker::PhantomData)
     }
     /// `Lean.Doc.Inline.code`
     pub fn code(string: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(string)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(string)], 0);
         Inline(o, core::marker::PhantomData)
     }
     /// `Lean.Doc.Inline.math`
     pub fn math(mode: crate::lean::doc_string::types::MathMode, string: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(string)], 1);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(string)], 1);
         unsafe { o.set_scalar::<u8>(8, mode as u8) };
         Inline(o, core::marker::PhantomData)
     }
     /// `Lean.Doc.Inline.linebreak`
     pub fn linebreak(string: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[crate::obj::into_obj(string)], 0);
+        let mut o = crate::Obj::ctor(5, [crate::obj::into_obj(string)], 0);
         Inline(o, core::marker::PhantomData)
     }
     /// `Lean.Doc.Inline.link`
@@ -334,7 +334,7 @@ impl<T0: crate::Handle> Inline<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             6,
-            &[crate::obj::into_obj(content), crate::obj::into_obj(url)],
+            [crate::obj::into_obj(content), crate::obj::into_obj(url)],
             0,
         );
         Inline(o, core::marker::PhantomData)
@@ -347,7 +347,7 @@ impl<T0: crate::Handle> Inline<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             7,
-            &[crate::obj::into_obj(name), crate::obj::into_obj(content)],
+            [crate::obj::into_obj(name), crate::obj::into_obj(content)],
             0,
         );
         Inline(o, core::marker::PhantomData)
@@ -355,17 +355,13 @@ impl<T0: crate::Handle> Inline<T0> {
     /// `Lean.Doc.Inline.image`
     pub fn image(alt: crate::Str, url: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            8,
-            &[crate::obj::into_obj(alt), crate::obj::into_obj(url)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(8, [crate::obj::into_obj(alt), crate::obj::into_obj(url)], 0);
         Inline(o, core::marker::PhantomData)
     }
     /// `Lean.Doc.Inline.concat`
     pub fn concat(content: crate::Array<crate::lean::doc_string::types::Inline<T0>>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(9, &[crate::obj::into_obj(content)], 0);
+        let mut o = crate::Obj::ctor(9, [crate::obj::into_obj(content)], 0);
         Inline(o, core::marker::PhantomData)
     }
     /// `Lean.Doc.Inline.other`
@@ -376,7 +372,7 @@ impl<T0: crate::Handle> Inline<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             10,
-            &[
+            [
                 crate::obj::into_obj(container),
                 crate::obj::into_obj(content),
             ],
@@ -530,7 +526,7 @@ impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle> Part<T0, T1, T2> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(title),
                 crate::obj::into_obj(title_string),
                 crate::obj::into_obj(metadata),

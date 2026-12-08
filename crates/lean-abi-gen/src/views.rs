@@ -722,7 +722,7 @@ impl TypeDb {
         objs.sort_by_key(|o| o.0);
         let _ = writeln!(
             s,
-            "        #[allow(unused_mut)]\n        let mut o = crate::Obj::ctor({}, &[{}], {});",
+            "        #[allow(unused_mut)]\n        let mut o = crate::Obj::ctor({}, [{}], {});",
             c.cidx,
             objs.iter()
                 .map(|o| o.1.clone())

@@ -17,7 +17,7 @@ impl LazyTraceChildren {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(indent), crate::obj::into_obj(children)],
+            [crate::obj::into_obj(indent), crate::obj::into_obj(children)],
             0,
         );
         LazyTraceChildren(o)
@@ -103,13 +103,13 @@ impl MsgEmbed {
         >,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0)], 0);
         MsgEmbed(o)
     }
     /// `Lean.Widget.MsgEmbed.goal`
     pub fn goal(a0: crate::lean::widget::interactive_goal::InteractiveGoal) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0)], 0);
         MsgEmbed(o)
     }
     /// `Lean.Widget.MsgEmbed.widget`
@@ -120,7 +120,7 @@ impl MsgEmbed {
         >,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(wi), crate::obj::into_obj(alt)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(wi), crate::obj::into_obj(alt)], 0);
         MsgEmbed(o)
     }
     /// `Lean.Widget.MsgEmbed.trace`
@@ -145,7 +145,7 @@ impl MsgEmbed {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[
+            [
                 crate::obj::into_obj(indent),
                 crate::obj::into_obj(cls),
                 crate::obj::into_obj(msg),
@@ -244,13 +244,13 @@ impl _1765450820_hygCtx_hyg1 {
     /// `Lean.Widget.RpcEncodablePacket.expr._@.Lean.Widget.InteractiveDiagnostic.1765450820._hygCtx._hyg.1`
     pub fn expr(a0: crate::lean::data::json::basic::Json) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0)], 0);
         _1765450820_hygCtx_hyg1(o)
     }
     /// `Lean.Widget.RpcEncodablePacket.goal._@.Lean.Widget.InteractiveDiagnostic.1765450820._hygCtx._hyg.1`
     pub fn goal(a0: crate::lean::data::json::basic::Json) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0)], 0);
         _1765450820_hygCtx_hyg1(o)
     }
     /// `Lean.Widget.RpcEncodablePacket.widget._@.Lean.Widget.InteractiveDiagnostic.1765450820._hygCtx._hyg.1`
@@ -259,7 +259,7 @@ impl _1765450820_hygCtx_hyg1 {
         alt: crate::lean::data::json::basic::Json,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(wi), crate::obj::into_obj(alt)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(wi), crate::obj::into_obj(alt)], 0);
         _1765450820_hygCtx_hyg1(o)
     }
     /// `Lean.Widget.RpcEncodablePacket.trace._@.Lean.Widget.InteractiveDiagnostic.1765450820._hygCtx._hyg.1`
@@ -273,7 +273,7 @@ impl _1765450820_hygCtx_hyg1 {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[
+            [
                 crate::obj::into_obj(indent),
                 crate::obj::into_obj(cls),
                 crate::obj::into_obj(msg),
@@ -329,13 +329,13 @@ impl _2157017296_hygCtx_hyg1 {
     /// `Lean.Widget.RpcEncodablePacket.strict._@.Lean.Widget.InteractiveDiagnostic.2157017296._hygCtx._hyg.1`
     pub fn strict(a0: crate::lean::data::json::basic::Json) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0)], 0);
         _2157017296_hygCtx_hyg1(o)
     }
     /// `Lean.Widget.RpcEncodablePacket.lazy._@.Lean.Widget.InteractiveDiagnostic.2157017296._hygCtx._hyg.1`
     pub fn lazy(a0: crate::lean::data::json::basic::Json) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0)], 0);
         _2157017296_hygCtx_hyg1(o)
     }
     pub fn view(&self) -> _2157017296_hygCtx_hyg1View<'_> {
@@ -374,7 +374,7 @@ impl _2 {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(range),
                 crate::obj::into_obj(full_range_q),
                 crate::obj::into_obj(severity_q),
@@ -519,13 +519,13 @@ impl<T0: crate::Handle, T1: crate::Handle> StrictOrLazy<T0, T1> {
     /// `Lean.Widget.StrictOrLazy.strict`
     pub fn strict(a0: T0) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0)], 0);
         StrictOrLazy(o, core::marker::PhantomData)
     }
     /// `Lean.Widget.StrictOrLazy.lazy`
     pub fn lazy(a0: T1) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0)], 0);
         StrictOrLazy(o, core::marker::PhantomData)
     }
     pub fn view(&self) -> StrictOrLazyView<'_, T0, T1> {
@@ -593,7 +593,7 @@ impl EmbedFmt {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(ctx), crate::obj::into_obj(infos)],
+            [crate::obj::into_obj(ctx), crate::obj::into_obj(infos)],
             0,
         );
         EmbedFmt(o)
@@ -607,7 +607,7 @@ impl EmbedFmt {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(ctx),
                 crate::obj::into_obj(lctx),
                 crate::obj::into_obj(g),
@@ -622,7 +622,7 @@ impl EmbedFmt {
         alt: crate::init::data::format::basic::Format,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(wi), crate::obj::into_obj(alt)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(wi), crate::obj::into_obj(alt)], 0);
         EmbedFmt(o)
     }
     /// `_private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.EmbedFmt.trace`
@@ -638,7 +638,7 @@ impl EmbedFmt {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[
+            [
                 crate::obj::into_obj(cls),
                 crate::obj::into_obj(msg),
                 crate::obj::into_obj(children),

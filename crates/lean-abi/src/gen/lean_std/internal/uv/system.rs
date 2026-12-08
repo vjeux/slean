@@ -16,7 +16,7 @@ impl CPUInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(model), crate::obj::into_obj(times)],
+            [crate::obj::into_obj(model), crate::obj::into_obj(times)],
             8,
         );
         unsafe { o.set_scalar::<u64>(16, speed) };
@@ -57,7 +57,7 @@ impl CPUTimes {
     /// `Std.Internal.UV.System.CPUTimes.mk`
     pub fn mk(user: u64, nice: u64, sys: u64, idle: u64, irq: u64) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 40);
+        let mut o = crate::Obj::ctor(0, [], 40);
         unsafe { o.set_scalar::<u64>(0, user) };
         unsafe { o.set_scalar::<u64>(8, nice) };
         unsafe { o.set_scalar::<u64>(16, sys) };
@@ -113,7 +113,7 @@ impl GroupInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(groupname),
                 crate::obj::into_obj(members),
             ],
@@ -162,7 +162,7 @@ impl PasswdInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(username),
                 crate::obj::into_obj(uid),
                 crate::obj::into_obj(gid),
@@ -236,7 +236,7 @@ impl RUsage {
         involuntary_cs: u64,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 128);
+        let mut o = crate::Obj::ctor(0, [], 128);
         unsafe { o.set_scalar::<u64>(0, user_time) };
         unsafe { o.set_scalar::<u64>(8, system_time) };
         unsafe { o.set_scalar::<u64>(16, max_rss) };
@@ -385,7 +385,7 @@ impl UnameInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(sysname),
                 crate::obj::into_obj(release),
                 crate::obj::into_obj(version),

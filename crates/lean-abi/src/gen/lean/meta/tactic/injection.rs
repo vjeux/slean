@@ -32,7 +32,7 @@ impl InjectionResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(mvar_id),
                 crate::obj::into_obj(new_eqs),
                 crate::obj::into_obj(remaining_names),
@@ -82,7 +82,7 @@ impl InjectionResultCore {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(mvar_id),
                 crate::obj::into_obj(num_new_eqs),
             ],
@@ -133,7 +133,7 @@ impl InjectionsResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(mvar_id),
                 crate::obj::into_obj(remaining_names),
                 crate::obj::into_obj(forbidden),

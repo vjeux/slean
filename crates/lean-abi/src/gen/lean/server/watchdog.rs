@@ -12,7 +12,7 @@ impl CallHierarchyItemData {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(module), crate::obj::into_obj(name)],
+            [crate::obj::into_obj(module), crate::obj::into_obj(name)],
             0,
         );
         CallHierarchyItemData(o)
@@ -56,7 +56,7 @@ impl FileWorker {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(doc),
                 crate::obj::into_obj(proc),
                 crate::obj::into_obj(exit_code),
@@ -162,7 +162,7 @@ impl ImportData {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(imports),
                 crate::obj::into_obj(imported_by),
             ],
@@ -236,7 +236,7 @@ impl LogData {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(cfg), crate::obj::into_obj(chan_q)],
+            [crate::obj::into_obj(cfg), crate::obj::into_obj(chan_q)],
             0,
         );
         LogData(o)
@@ -296,7 +296,7 @@ impl LogMsg {
         msg: crate::lean::data::json_rpc::Message,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(msg)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(msg)], 1);
         unsafe { o.set_scalar::<u8>(8, direction as u8) };
         LogMsg(o)
     }
@@ -306,7 +306,7 @@ impl LogMsg {
         msg: crate::Str,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(msg)], 1);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(msg)], 1);
         unsafe { o.set_scalar::<u8>(8, direction as u8) };
         LogMsg(o)
     }
@@ -344,7 +344,7 @@ impl ModuleQueryMatch {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_module_query_match_score),
                 crate::obj::into_obj(decl),
                 crate::obj::into_obj(decl_as_string),
@@ -393,7 +393,7 @@ impl ModuleQueryMatchScore {
     /// `Lean.Server.Watchdog.ModuleQueryMatchScore.mk`
     pub fn mk(is_exact_match: bool, score: f64) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 9);
+        let mut o = crate::Obj::ctor(0, [], 9);
         unsafe { o.set_scalar::<u8>(8, is_exact_match as u8) };
         unsafe { o.set_scalar::<f64>(0, score) };
         ModuleQueryMatchScore(o)
@@ -435,7 +435,7 @@ impl ReferenceData {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(loading_task),
                 crate::obj::into_obj(references),
                 crate::obj::into_obj(finalized_worker_i_lean_versions),
@@ -517,7 +517,7 @@ impl ReferenceRequestContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(file_worker_mods),
                 crate::obj::into_obj(references),
             ],
@@ -576,7 +576,7 @@ impl RequestData {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(request_queues),
                 crate::obj::into_obj(uri_by_request),
             ],
@@ -645,7 +645,7 @@ impl RequestIDTranslation {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(source_uri),
                 crate::obj::into_obj(local_id),
             ],
@@ -696,7 +696,7 @@ impl RequestQueueMap {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(i),
                 crate::obj::into_obj(reqs),
                 crate::obj::into_obj(queue),
@@ -807,7 +807,7 @@ impl ServerContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(h_in),
                 crate::obj::into_obj(h_out),
                 crate::obj::into_obj(log_data),
@@ -952,19 +952,19 @@ impl ServerEvent {
         ev: crate::lean::server::watchdog::WorkerEvent,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(fw), crate::obj::into_obj(ev)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(fw), crate::obj::into_obj(ev)], 0);
         ServerEvent(o)
     }
     /// `Lean.Server.Watchdog.ServerEvent.clientMsg`
     pub fn client_msg(msg: crate::lean::data::json_rpc::Message) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(msg)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(msg)], 0);
         ServerEvent(o)
     }
     /// `Lean.Server.Watchdog.ServerEvent.clientError`
     pub fn client_error(e: crate::init::system::io_error::Error) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(e)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(e)], 0);
         ServerEvent(o)
     }
     pub fn view(&self) -> ServerEventView<'_> {
@@ -1004,7 +1004,7 @@ impl ServerRequestData {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(pending_server_requests),
                 crate::obj::into_obj(fresh_server_request_id),
             ],
@@ -1060,7 +1060,7 @@ impl WaitForILeanRequest {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(uri),
                 crate::obj::into_obj(id),
                 crate::obj::into_obj(version),
@@ -1123,14 +1123,14 @@ impl WorkerEvent {
     /// `Lean.Server.Watchdog.WorkerEvent.crashed`
     pub fn crashed(exit_code: u32) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[], 4);
+        let mut o = crate::Obj::ctor(2, [], 4);
         unsafe { o.set_scalar::<u32>(0, exit_code) };
         WorkerEvent(o)
     }
     /// `Lean.Server.Watchdog.WorkerEvent.ioError`
     pub fn io_error(e: crate::init::system::io_error::Error) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(e)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(e)], 0);
         WorkerEvent(o)
     }
     pub fn view(&self) -> WorkerEventView<'_> {

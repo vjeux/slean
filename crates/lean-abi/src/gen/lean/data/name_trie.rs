@@ -18,13 +18,13 @@ impl NamePart {
     /// `Lean.NamePart.str`
     pub fn str(s: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(s)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(s)], 0);
         NamePart(o)
     }
     /// `Lean.NamePart.num`
     pub fn num(n: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(n)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(n)], 0);
         NamePart(o)
     }
     pub fn view(&self) -> NamePartView<'_> {

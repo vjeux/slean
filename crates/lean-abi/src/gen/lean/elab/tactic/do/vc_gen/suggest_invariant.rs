@@ -24,7 +24,7 @@ impl ClassifyInvariantUseResult {
         invariant_use: crate::lean::elab::tactic::r#do::vc_gen::suggest_invariant::InvariantUse,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(invariant_use)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(invariant_use)], 0);
         ClassifyInvariantUseResult(o)
     }
     /// `_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.ClassifyInvariantUseResult.notAnInvariantUse`
@@ -82,7 +82,7 @@ impl ExceptCondsDefault {
     /// `_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.ExceptCondsDefault.other`
     pub fn other(e: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(e)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(e)], 0);
         ExceptCondsDefault(o)
     }
     pub fn view(&self) -> ExceptCondsDefaultView<'_> {
@@ -112,7 +112,7 @@ impl FailureCondHints {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(points), crate::obj::into_obj(default)],
+            [crate::obj::into_obj(points), crate::obj::into_obj(default)],
             0,
         );
         FailureCondHints(o)
@@ -158,7 +158,7 @@ impl InvariantUse {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(condition_idx),
                 crate::obj::into_obj(cursor_prefix),
                 crate::obj::into_obj(cursor_suffix),
@@ -229,7 +229,7 @@ impl SuccessPoint {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(lvl),
                 crate::obj::into_obj(cursor_pred),
                 crate::obj::into_obj(let_muts_pred),

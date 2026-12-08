@@ -96,7 +96,7 @@ impl<T0: crate::Handle> Ring<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_semiring),
                 crate::obj::into_obj(to_neg),
                 crate::obj::into_obj(to_sub),
@@ -186,7 +186,7 @@ impl<T0: crate::Handle> Semiring<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_add),
                 crate::obj::into_obj(to_mul),
                 crate::obj::into_obj(nat_cast),

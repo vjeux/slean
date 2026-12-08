@@ -54,7 +54,7 @@ impl StateFactoryBuilder {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(mk_map),
                 crate::obj::into_obj(map_find_q),
                 crate::obj::into_obj(map_insert),
@@ -127,7 +127,7 @@ impl StateFactoryImpl {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(mk_state),
                 crate::obj::into_obj(map_find_q),
                 crate::obj::into_obj(map_insert),

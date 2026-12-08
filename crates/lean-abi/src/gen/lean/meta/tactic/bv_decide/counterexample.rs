@@ -24,7 +24,7 @@ impl CounterExample {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(goal),
                 crate::obj::into_obj(unused_hypotheses),
                 crate::obj::into_obj(equations),
@@ -125,7 +125,7 @@ impl Diagnosis {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(uninterpreted_symbols),
                 crate::obj::into_obj(function_symbols),
                 crate::obj::into_obj(function_symbol_set),

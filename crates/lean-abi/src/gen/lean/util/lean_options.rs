@@ -15,7 +15,7 @@ impl LeanOption {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(name), crate::obj::into_obj(value)],
+            [crate::obj::into_obj(name), crate::obj::into_obj(value)],
             0,
         );
         LeanOption(o)
@@ -58,20 +58,20 @@ impl LeanOptionValue {
     /// `Lean.LeanOptionValue.ofString`
     pub fn of_string(s: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(s)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(s)], 0);
         LeanOptionValue(o)
     }
     /// `Lean.LeanOptionValue.ofBool`
     pub fn of_bool(b: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[], 1);
+        let mut o = crate::Obj::ctor(1, [], 1);
         unsafe { o.set_scalar::<u8>(0, b as u8) };
         LeanOptionValue(o)
     }
     /// `Lean.LeanOptionValue.ofNat`
     pub fn of_nat(n: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(n)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(n)], 0);
         LeanOptionValue(o)
     }
     pub fn view(&self) -> LeanOptionValueView<'_> {

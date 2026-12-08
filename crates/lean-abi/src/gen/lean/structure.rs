@@ -15,7 +15,7 @@ impl StructureDescr {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(struct_name),
                 crate::obj::into_obj(fields),
             ],
@@ -59,7 +59,7 @@ impl StructureFieldInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(field_name),
                 crate::obj::into_obj(proj_fn),
                 crate::obj::into_obj(subobject_q),
@@ -123,7 +123,7 @@ impl StructureInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(struct_name),
                 crate::obj::into_obj(field_names),
                 crate::obj::into_obj(field_info),
@@ -190,7 +190,7 @@ impl StructureParentInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(struct_name),
                 crate::obj::into_obj(proj_fn),
             ],
@@ -237,7 +237,7 @@ impl StructureResolutionOrderConflict {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(bad_parent),
                 crate::obj::into_obj(conflicts),
             ],
@@ -297,7 +297,7 @@ impl StructureResolutionOrderResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(resolution_order),
                 crate::obj::into_obj(conflicts),
             ],

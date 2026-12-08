@@ -158,7 +158,7 @@ impl<T0: crate::Handle> Applicative<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_functor),
                 crate::obj::into_obj(to_pure),
                 crate::obj::into_obj(to_seq),
@@ -230,7 +230,7 @@ impl<T0: crate::Handle> Array<T0> {
     /// `Array.mk`
     pub fn mk(to_list: crate::List<T0>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(to_list)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(to_list)], 0);
         Array(o, core::marker::PhantomData)
     }
     pub fn to_list(&self) -> &crate::List<T0> {
@@ -385,7 +385,7 @@ impl ByteArray {
     /// `ByteArray.mk`
     pub fn mk(data: crate::Array<crate::Boxed<u8>>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(data)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(data)], 0);
         ByteArray(o)
     }
     pub fn data(&self) -> &crate::Array<crate::Boxed<u8>> {
@@ -496,7 +496,7 @@ impl<T1: crate::Handle> Backtrackable<T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(save), crate::obj::into_obj(restore)],
+            [crate::obj::into_obj(save), crate::obj::into_obj(restore)],
             0,
         );
         Backtrackable(o, core::marker::PhantomData)
@@ -542,13 +542,13 @@ impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle> Result<T0, T1, T2>
     /// `EStateM.Result.ok`
     pub fn ok(a0: T2, a1: T1) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
         Result(o, core::marker::PhantomData)
     }
     /// `EStateM.Result.error`
     pub fn error(a0: T0, a1: T1) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
         Result(o, core::marker::PhantomData)
     }
     pub fn view(&self) -> ResultView<'_, T0, T1, T2> {
@@ -585,13 +585,13 @@ impl<T0: crate::Handle, T1: crate::Handle> Except<T0, T1> {
     /// `Except.error`
     pub fn error(a0: T0) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0)], 0);
         Except(o, core::marker::PhantomData)
     }
     /// `Except.ok`
     pub fn ok(a0: T1) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0)], 0);
         Except(o, core::marker::PhantomData)
     }
     pub fn view(&self) -> ExceptView<'_, T0, T1> {
@@ -650,7 +650,7 @@ impl<T0: crate::Handle> Functor<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(map), crate::obj::into_obj(map_const)],
+            [crate::obj::into_obj(map), crate::obj::into_obj(map_const)],
             0,
         );
         Functor(o, core::marker::PhantomData)
@@ -1384,7 +1384,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(methods),
                 crate::obj::into_obj(quot_context),
                 crate::obj::into_obj(curr_macro_scope),
@@ -1460,7 +1460,7 @@ impl Exception {
     /// `Lean.Macro.Exception.error`
     pub fn error(a0: crate::init::prelude::Syntax, a1: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
         Exception(o)
     }
     /// `Lean.Macro.Exception.unsupportedSyntax`
@@ -1496,7 +1496,7 @@ impl Methods {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(expand_macro_q),
                 crate::obj::into_obj(get_curr_namespace),
                 crate::obj::into_obj(has_decl),
@@ -1559,7 +1559,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(macro_scope),
                 crate::obj::into_obj(trace_msgs),
                 crate::obj::into_obj(expanded_macro_decls),
@@ -1613,7 +1613,7 @@ impl MacroScopesView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(imported),
                 crate::obj::into_obj(ctx),
@@ -1669,7 +1669,7 @@ impl<T0: crate::Handle> MonadQuotation<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_monad_ref),
                 crate::obj::into_obj(get_curr_macro_scope),
                 crate::obj::into_obj(get_context),
@@ -1732,7 +1732,7 @@ impl<T0: crate::Handle> MonadRef<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(get_ref),
                 crate::obj::into_obj(with_ref),
             ],
@@ -1920,13 +1920,13 @@ impl ParserDescr {
     /// `Lean.ParserDescr.const`
     pub fn r#const(name: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(name)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(name)], 0);
         ParserDescr(o)
     }
     /// `Lean.ParserDescr.unary`
     pub fn unary(name: crate::init::prelude::Name, p: crate::init::prelude::ParserDescr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(name), crate::obj::into_obj(p)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(name), crate::obj::into_obj(p)], 0);
         ParserDescr(o)
     }
     /// `Lean.ParserDescr.binary`
@@ -1938,7 +1938,7 @@ impl ParserDescr {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(p1),
                 crate::obj::into_obj(p2),
@@ -1956,7 +1956,7 @@ impl ParserDescr {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[
+            [
                 crate::obj::into_obj(kind),
                 crate::obj::into_obj(prec),
                 crate::obj::into_obj(p),
@@ -1975,7 +1975,7 @@ impl ParserDescr {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             4,
-            &[
+            [
                 crate::obj::into_obj(kind),
                 crate::obj::into_obj(prec),
                 crate::obj::into_obj(lhs_prec),
@@ -1988,13 +1988,13 @@ impl ParserDescr {
     /// `Lean.ParserDescr.symbol`
     pub fn symbol(val: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(5, [crate::obj::into_obj(val)], 0);
         ParserDescr(o)
     }
     /// `Lean.ParserDescr.nonReservedSymbol`
     pub fn non_reserved_symbol(val: crate::Str, include_ident: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(6, &[crate::obj::into_obj(val)], 1);
+        let mut o = crate::Obj::ctor(6, [crate::obj::into_obj(val)], 1);
         unsafe { o.set_scalar::<u8>(8, include_ident as u8) };
         ParserDescr(o)
     }
@@ -2003,7 +2003,7 @@ impl ParserDescr {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             7,
-            &[crate::obj::into_obj(cat_name), crate::obj::into_obj(rbp)],
+            [crate::obj::into_obj(cat_name), crate::obj::into_obj(rbp)],
             0,
         );
         ParserDescr(o)
@@ -2011,7 +2011,7 @@ impl ParserDescr {
     /// `Lean.ParserDescr.parser`
     pub fn parser(decl_name: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(8, &[crate::obj::into_obj(decl_name)], 0);
+        let mut o = crate::Obj::ctor(8, [crate::obj::into_obj(decl_name)], 0);
         ParserDescr(o)
     }
     /// `Lean.ParserDescr.nodeWithAntiquot`
@@ -2023,7 +2023,7 @@ impl ParserDescr {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             9,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(kind),
                 crate::obj::into_obj(p),
@@ -2042,7 +2042,7 @@ impl ParserDescr {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             10,
-            &[
+            [
                 crate::obj::into_obj(p),
                 crate::obj::into_obj(sep),
                 crate::obj::into_obj(psep),
@@ -2062,7 +2062,7 @@ impl ParserDescr {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             11,
-            &[
+            [
                 crate::obj::into_obj(p),
                 crate::obj::into_obj(sep),
                 crate::obj::into_obj(psep),
@@ -2077,7 +2077,7 @@ impl ParserDescr {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             12,
-            &[crate::obj::into_obj(val), crate::obj::into_obj(ascii_val)],
+            [crate::obj::into_obj(val), crate::obj::into_obj(ascii_val)],
             1,
         );
         unsafe { o.set_scalar::<u8>(16, preserve_for_pp as u8) };
@@ -2184,7 +2184,7 @@ impl SourceInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(leading),
                 crate::obj::into_obj(pos),
                 crate::obj::into_obj(trailing),
@@ -2203,7 +2203,7 @@ impl SourceInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[crate::obj::into_obj(pos), crate::obj::into_obj(end_pos)],
+            [crate::obj::into_obj(pos), crate::obj::into_obj(end_pos)],
             1,
         );
         unsafe { o.set_scalar::<u8>(16, canonical as u8) };
@@ -2275,7 +2275,7 @@ impl Syntax {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(info),
                 crate::obj::into_obj(kind),
                 crate::obj::into_obj(args),
@@ -2289,7 +2289,7 @@ impl Syntax {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[crate::obj::into_obj(info), crate::obj::into_obj(val)],
+            [crate::obj::into_obj(info), crate::obj::into_obj(val)],
             0,
         );
         Syntax(o)
@@ -2304,7 +2304,7 @@ impl Syntax {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[
+            [
                 crate::obj::into_obj(info),
                 crate::obj::into_obj(raw_val),
                 crate::obj::into_obj(val),
@@ -2363,7 +2363,7 @@ impl Preresolved {
     /// `Lean.Syntax.Preresolved.namespace`
     pub fn namespace(ns: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(ns)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(ns)], 0);
         Preresolved(o)
     }
     /// `Lean.Syntax.Preresolved.decl`
@@ -2371,7 +2371,7 @@ impl Preresolved {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[crate::obj::into_obj(n), crate::obj::into_obj(fields)],
+            [crate::obj::into_obj(n), crate::obj::into_obj(fields)],
             0,
         );
         Preresolved(o)
@@ -2518,7 +2518,7 @@ impl<T0: crate::Handle> List<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[crate::obj::into_obj(head), crate::obj::into_obj(tail)],
+            [crate::obj::into_obj(head), crate::obj::into_obj(tail)],
             0,
         );
         List(o, core::marker::PhantomData)
@@ -2544,11 +2544,7 @@ impl<T0: crate::Handle, T1: crate::Handle> MProd<T0, T1> {
     /// `MProd.mk`
     pub fn mk(fst: T0, snd: T1) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            0,
-            &[crate::obj::into_obj(fst), crate::obj::into_obj(snd)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(fst), crate::obj::into_obj(snd)], 0);
         MProd(o, core::marker::PhantomData)
     }
     pub fn fst(&self) -> &T0 {
@@ -2704,7 +2700,7 @@ impl<T0: crate::Handle> Monad<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_applicative),
                 crate::obj::into_obj(to_bind),
             ],
@@ -2815,7 +2811,7 @@ impl<T1: crate::Handle> MonadExcept<T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(throw), crate::obj::into_obj(try_catch)],
+            [crate::obj::into_obj(throw), crate::obj::into_obj(try_catch)],
             0,
         );
         MonadExcept(o, core::marker::PhantomData)
@@ -2853,7 +2849,7 @@ impl<T1: crate::Handle> MonadExceptOf<T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(throw), crate::obj::into_obj(try_catch)],
+            [crate::obj::into_obj(throw), crate::obj::into_obj(try_catch)],
             0,
         );
         MonadExceptOf(o, core::marker::PhantomData)
@@ -3101,7 +3097,7 @@ impl<T1: crate::Handle> MonadState<T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(get),
                 crate::obj::into_obj(set),
                 crate::obj::into_obj(modify_get),
@@ -3153,7 +3149,7 @@ impl<T1: crate::Handle> MonadStateOf<T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(get),
                 crate::obj::into_obj(set),
                 crate::obj::into_obj(modify_get),
@@ -3320,7 +3316,7 @@ impl Nat {
     /// `Nat.succ`
     pub fn succ(n: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(n)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(n)], 0);
         Nat(o)
     }
     pub fn view(&self) -> NatView<'_> {
@@ -3497,7 +3493,7 @@ impl<T0: crate::Handle> Option<T0> {
     /// `Option.some`
     pub fn some(val: T0) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(val)], 0);
         Option(o, core::marker::PhantomData)
     }
     pub fn view(&self) -> OptionView<'_, T0> {
@@ -3625,11 +3621,7 @@ impl<T0: crate::Handle, T1: crate::Handle> PProd<T0, T1> {
     /// `PProd.mk`
     pub fn mk(fst: T0, snd: T1) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            0,
-            &[crate::obj::into_obj(fst), crate::obj::into_obj(snd)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(fst), crate::obj::into_obj(snd)], 0);
         PProd(o, core::marker::PhantomData)
     }
     pub fn fst(&self) -> &T0 {
@@ -3759,11 +3751,7 @@ impl<T0: crate::Handle, T1: crate::Handle> Prod<T0, T1> {
     /// `Prod.mk`
     pub fn mk(fst: T0, snd: T1) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            0,
-            &[crate::obj::into_obj(fst), crate::obj::into_obj(snd)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(fst), crate::obj::into_obj(snd)], 0);
         Prod(o, core::marker::PhantomData)
     }
     pub fn fst(&self) -> &T0 {
@@ -4042,7 +4030,7 @@ impl String {
     /// `String.ofByteArray`
     pub fn mk(to_byte_array: crate::init::prelude::ByteArray) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(to_byte_array)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(to_byte_array)], 0);
         String(o)
     }
     pub fn to_byte_array(&self) -> &crate::init::prelude::ByteArray {
@@ -4136,7 +4124,7 @@ impl SubstringRaw {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(str),
                 crate::obj::into_obj(start_pos),
                 crate::obj::into_obj(stop_pos),

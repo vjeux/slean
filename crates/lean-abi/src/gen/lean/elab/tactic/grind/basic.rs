@@ -23,7 +23,7 @@ impl Cache {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(backward_rule_name),
                 crate::obj::into_obj(backward_rule_syntax),
                 crate::obj::into_obj(simp_state),
@@ -115,7 +115,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_context),
                 crate::obj::into_obj(ctx),
                 crate::obj::into_obj(sctx),
@@ -195,7 +195,7 @@ impl DSimpArgs {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(fvar_ids),
                 crate::obj::into_obj(decl_names),
             ],
@@ -241,7 +241,7 @@ impl DSimpCacheKey {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(variant), crate::obj::into_obj(args)],
+            [crate::obj::into_obj(variant), crate::obj::into_obj(args)],
             0,
         );
         DSimpCacheKey(o)
@@ -279,7 +279,7 @@ impl EvalTacticFailure {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(exception), crate::obj::into_obj(state)],
+            [crate::obj::into_obj(exception), crate::obj::into_obj(state)],
             0,
         );
         EvalTacticFailure(o)
@@ -324,13 +324,13 @@ impl ExtraTheorem {
     /// `Lean.Elab.Tactic.Grind.ExtraTheorem.const`
     pub fn r#const(decl_name: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(decl_name)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(decl_name)], 0);
         ExtraTheorem(o)
     }
     /// `Lean.Elab.Tactic.Grind.ExtraTheorem.fvar`
     pub fn fvar(fvar_id: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(fvar_id)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(fvar_id)], 0);
         ExtraTheorem(o)
     }
     pub fn view(&self) -> ExtraTheoremView<'_> {
@@ -389,7 +389,7 @@ impl SavedState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(term), crate::obj::into_obj(tactic)],
+            [crate::obj::into_obj(term), crate::obj::into_obj(tactic)],
             0,
         );
         SavedState(o)
@@ -430,7 +430,7 @@ impl SimpCacheKey {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(variant), crate::obj::into_obj(extras)],
+            [crate::obj::into_obj(variant), crate::obj::into_obj(extras)],
             0,
         );
         SimpCacheKey(o)
@@ -473,7 +473,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(sym_state),
                 crate::obj::into_obj(grind_state),
                 crate::obj::into_obj(goals),

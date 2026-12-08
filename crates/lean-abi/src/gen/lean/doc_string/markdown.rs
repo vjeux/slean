@@ -80,7 +80,7 @@ impl InlineCtx {
     /// `Lean.Doc.MarkdownM.InlineCtx.mk`
     pub fn mk(in_emph: bool, in_bold: bool, in_link: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 3);
+        let mut o = crate::Obj::ctor(0, [], 3);
         unsafe { o.set_scalar::<u8>(0, in_emph as u8) };
         unsafe { o.set_scalar::<u8>(1, in_bold as u8) };
         unsafe { o.set_scalar::<u8>(2, in_link as u8) };
@@ -154,7 +154,7 @@ impl MdRendererState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(imported),
                 crate::obj::into_obj(current),
             ],

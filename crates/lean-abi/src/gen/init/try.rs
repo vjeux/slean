@@ -20,7 +20,7 @@ impl Config {
         wrap_with_by: bool,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(max)], 8);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(max)], 8);
         unsafe { o.set_scalar::<u8>(8, main as u8) };
         unsafe { o.set_scalar::<u8>(9, name as u8) };
         unsafe { o.set_scalar::<u8>(10, target_only as u8) };

@@ -17,7 +17,7 @@ impl Choice {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(cnstrs),
                 crate::obj::into_obj(r#gen),
                 crate::obj::into_obj(assignment),
@@ -97,7 +97,7 @@ impl Cnstr {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(gen_q),
                 crate::obj::into_obj(pat),
                 crate::obj::into_obj(e),
@@ -116,7 +116,7 @@ impl Cnstr {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(gen_q),
                 crate::obj::into_obj(pat),
                 crate::obj::into_obj(k),
@@ -129,7 +129,7 @@ impl Cnstr {
     /// `Lean.Meta.Grind.EMatch.Cnstr.continue`
     pub fn r#continue(pat: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(pat)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(pat)], 0);
         Cnstr(o)
     }
     pub fn view(&self) -> CnstrView<'_> {
@@ -176,7 +176,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(thm), crate::obj::into_obj(init_app)],
+            [crate::obj::into_obj(thm), crate::obj::into_obj(init_app)],
             1,
         );
         unsafe { o.set_scalar::<u8>(16, use_mt as u8) };
@@ -225,7 +225,7 @@ impl SearchState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(choice_stack),
                 crate::obj::into_obj(instance_map),
             ],

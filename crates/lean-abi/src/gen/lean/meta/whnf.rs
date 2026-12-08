@@ -22,13 +22,13 @@ impl ReduceMatcherResult {
     /// `Lean.Meta.ReduceMatcherResult.reduced`
     pub fn reduced(val: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(val)], 0);
         ReduceMatcherResult(o)
     }
     /// `Lean.Meta.ReduceMatcherResult.stuck`
     pub fn stuck(val: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(val)], 0);
         ReduceMatcherResult(o)
     }
     /// `Lean.Meta.ReduceMatcherResult.notMatcher`

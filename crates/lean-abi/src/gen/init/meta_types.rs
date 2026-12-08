@@ -18,7 +18,7 @@ impl ReduceConfig {
         ignore_stuck_tc: bool,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 7);
+        let mut o = crate::Obj::ctor(0, [], 7);
         unsafe { o.set_scalar::<u8>(0, types as u8) };
         unsafe { o.set_scalar::<u8>(1, proofs as u8) };
         unsafe { o.set_scalar::<u8>(2, implicits as u8) };
@@ -105,7 +105,7 @@ impl DSimpConfig {
         instances: bool,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 16);
+        let mut o = crate::Obj::ctor(0, [], 16);
         unsafe { o.set_scalar::<u8>(0, zeta as u8) };
         unsafe { o.set_scalar::<u8>(1, beta as u8) };
         unsafe { o.set_scalar::<u8>(2, eta as u8) };
@@ -291,7 +291,7 @@ impl ExtractLetsConfig {
         lift: bool,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 11);
+        let mut o = crate::Obj::ctor(0, [], 11);
         unsafe { o.set_scalar::<u8>(0, proofs as u8) };
         unsafe { o.set_scalar::<u8>(1, types as u8) };
         unsafe { o.set_scalar::<u8>(2, implicits as u8) };
@@ -441,13 +441,13 @@ impl Occurrences {
     /// `Lean.Meta.Occurrences.pos`
     pub fn pos(idxs: crate::List<crate::Nat>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(idxs)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(idxs)], 0);
         Occurrences(o)
     }
     /// `Lean.Meta.Occurrences.neg`
     pub fn neg(idxs: crate::List<crate::Nat>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(idxs)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(idxs)], 0);
         Occurrences(o)
     }
     pub fn view(&self) -> OccurrencesView<'_> {
@@ -508,7 +508,7 @@ impl SimpConfig {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(max_steps),
                 crate::obj::into_obj(max_discharge_depth),
                 crate::obj::into_obj(max_suggestions),
@@ -893,7 +893,7 @@ impl Module {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(header), crate::obj::into_obj(commands)],
+            [crate::obj::into_obj(header), crate::obj::into_obj(commands)],
             0,
         );
         Module(o)
@@ -928,7 +928,7 @@ impl NameGenerator {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(name_prefix), crate::obj::into_obj(idx)],
+            [crate::obj::into_obj(name_prefix), crate::obj::into_obj(idx)],
             0,
         );
         NameGenerator(o)

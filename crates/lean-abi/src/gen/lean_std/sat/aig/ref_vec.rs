@@ -13,11 +13,7 @@ impl<T0: crate::Handle> BinaryRefVec<T0> {
         rhs: crate::lean_std::sat::aig::basic::RefVec<T0>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            0,
-            &[crate::obj::into_obj(lhs), crate::obj::into_obj(rhs)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(lhs), crate::obj::into_obj(rhs)], 0);
         BinaryRefVec(o, core::marker::PhantomData)
     }
     pub fn lhs(&self) -> &crate::lean_std::sat::aig::basic::RefVec<T0> {

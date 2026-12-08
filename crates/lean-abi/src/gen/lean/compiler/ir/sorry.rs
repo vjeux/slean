@@ -10,7 +10,7 @@ impl State {
     /// `Lean.IR.Sorry.State.mk`
     pub fn mk(local_sorry_map: crate::Obj, modified: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(local_sorry_map)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(local_sorry_map)], 1);
         unsafe { o.set_scalar::<u8>(8, modified as u8) };
         State(o)
     }

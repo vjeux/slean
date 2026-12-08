@@ -34,7 +34,7 @@ impl<T0: crate::Handle, T1: crate::Handle> AssocList<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(key),
                 crate::obj::into_obj(value),
                 crate::obj::into_obj(tail),

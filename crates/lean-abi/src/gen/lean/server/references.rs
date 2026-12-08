@@ -18,7 +18,7 @@ impl DirectImports {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(ordered), crate::obj::into_obj(index)],
+            [crate::obj::into_obj(ordered), crate::obj::into_obj(index)],
             0,
         );
         DirectImports(o)
@@ -85,7 +85,7 @@ impl Ilean {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(version),
                 crate::obj::into_obj(module),
                 crate::obj::into_obj(direct_imports),
@@ -196,7 +196,7 @@ impl LoadedILean {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(module_uri),
                 crate::obj::into_obj(ilean_path),
                 crate::obj::into_obj(direct_imports),
@@ -298,7 +298,7 @@ impl ModuleImport {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(module), crate::obj::into_obj(uri)],
+            [crate::obj::into_obj(module), crate::obj::into_obj(uri)],
             3,
         );
         unsafe { o.set_scalar::<u8>(16, is_all as u8) };
@@ -359,7 +359,7 @@ impl RefInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(definition),
                 crate::obj::into_obj(usages),
             ],
@@ -411,7 +411,7 @@ impl Reference {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(ident),
                 crate::obj::into_obj(aliases),
                 crate::obj::into_obj(range),
@@ -504,7 +504,7 @@ impl References {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(ileans), crate::obj::into_obj(workers)],
+            [crate::obj::into_obj(ileans), crate::obj::into_obj(workers)],
             0,
         );
         References(o)
@@ -574,7 +574,7 @@ impl DocumentRefInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(location),
                 crate::obj::into_obj(module),
                 crate::obj::into_obj(parent_info_q),
@@ -628,7 +628,7 @@ impl<T0: crate::Handle> MatchedDefinition<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#mod),
                 crate::obj::into_obj(mod_uri),
                 crate::obj::into_obj(ident),
@@ -695,7 +695,7 @@ impl ParentDecl {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(range),
                 crate::obj::into_obj(selection_range),
@@ -751,7 +751,7 @@ impl TransientWorkerILean {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(module_uri),
                 crate::obj::into_obj(version),
                 crate::obj::into_obj(direct_imports),

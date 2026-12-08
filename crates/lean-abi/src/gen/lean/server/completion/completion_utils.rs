@@ -16,7 +16,7 @@ impl ContextualizedCompletionInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(hover_info),
                 crate::obj::into_obj(ctx),
                 crate::obj::into_obj(info),
@@ -81,7 +81,7 @@ impl HoverInfo {
     /// `Lean.Server.Completion.HoverInfo.inside`
     pub fn inside(delta: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(delta)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(delta)], 0);
         HoverInfo(o)
     }
     pub fn view(&self) -> HoverInfoView<'_> {

@@ -16,7 +16,7 @@ impl MatchEqns {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(eqn_names),
                 crate::obj::into_obj(splitter_name),
                 crate::obj::into_obj(splitter_match_info),
@@ -65,7 +65,7 @@ impl MatchEqnsExtState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(map), crate::obj::into_obj(eqns)],
+            [crate::obj::into_obj(map), crate::obj::into_obj(eqns)],
             0,
         );
         MatchEqnsExtState(o)

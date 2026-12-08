@@ -10,11 +10,7 @@ impl Value {
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.Value.mk`
     pub fn mk(n: crate::Nat, value: crate::init::prelude::Fin) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            0,
-            &[crate::obj::into_obj(n), crate::obj::into_obj(value)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(n), crate::obj::into_obj(value)], 0);
         Value(o)
     }
     pub fn n(&self) -> &crate::Nat {

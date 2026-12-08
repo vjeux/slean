@@ -15,7 +15,7 @@ impl<T0: crate::Handle> Selectable<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(selector), crate::obj::into_obj(cont)],
+            [crate::obj::into_obj(selector), crate::obj::into_obj(cont)],
             0,
         );
         Selectable(o, core::marker::PhantomData)
@@ -56,7 +56,7 @@ impl<T0: crate::Handle> Selector<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(try_fn),
                 crate::obj::into_obj(register_fn),
                 crate::obj::into_obj(unregister_fn),
@@ -113,7 +113,7 @@ impl<T0: crate::Handle> Waiter<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(finished),
                 crate::obj::into_obj(promise),
             ],

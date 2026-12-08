@@ -26,19 +26,19 @@ impl MessageOverview {
     /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.MessageOverview.request`
     pub fn request(o: crate::lean::server::protocol_overview::RequestOverview) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(o)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(o)], 0);
         MessageOverview(o)
     }
     /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.MessageOverview.rpcRequest`
     pub fn rpc_request(o: crate::lean::server::protocol_overview::RpcRequestOverview) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(o)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(o)], 0);
         MessageOverview(o)
     }
     /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.MessageOverview.notification`
     pub fn notification(o: crate::lean::server::protocol_overview::NotificationOverview) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(o)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(o)], 0);
         MessageOverview(o)
     }
     pub fn view(&self) -> MessageOverviewView<'_> {
@@ -82,7 +82,7 @@ impl NotificationOverview {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(method),
                 crate::obj::into_obj(kinds),
                 crate::obj::into_obj(description),
@@ -169,13 +169,13 @@ impl ProtocolExtensionKind {
     /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.ProtocolExtensionKind.extendedParameterType`
     pub fn extended_parameter_type(field_names: crate::Array<crate::init::prelude::Name>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(field_names)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(field_names)], 0);
         ProtocolExtensionKind(o)
     }
     /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.ProtocolExtensionKind.extendedResponseType`
     pub fn extended_response_type(field_names: crate::Array<crate::init::prelude::Name>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(field_names)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(field_names)], 0);
         ProtocolExtensionKind(o)
     }
     /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.ProtocolExtensionKind.extendedParameterAndResponseType`
@@ -186,7 +186,7 @@ impl ProtocolExtensionKind {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             4,
-            &[
+            [
                 crate::obj::into_obj(parameter_field_names),
                 crate::obj::into_obj(response_field_names),
             ],
@@ -197,7 +197,7 @@ impl ProtocolExtensionKind {
     /// `_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.ProtocolExtensionKind.standardViolation`
     pub fn standard_violation(description: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[crate::obj::into_obj(description)], 0);
+        let mut o = crate::Obj::ctor(5, [crate::obj::into_obj(description)], 0);
         ProtocolExtensionKind(o)
     }
     pub fn view(&self) -> ProtocolExtensionKindView<'_> {
@@ -242,7 +242,7 @@ impl RequestOverview {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(method),
                 crate::obj::into_obj(kinds),
                 crate::obj::into_obj(description),
@@ -300,7 +300,7 @@ impl RpcRequestOverview {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(method),
                 crate::obj::into_obj(description),
             ],

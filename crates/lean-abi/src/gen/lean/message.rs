@@ -56,7 +56,7 @@ impl<T0: crate::Handle> BaseMessage<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(file_name),
                 crate::obj::into_obj(pos),
                 crate::obj::into_obj(end_pos),
@@ -224,13 +224,13 @@ impl MessageData {
     /// `Lean.MessageData.ofFormatWithInfos`
     pub fn of_format_with_infos(a0: crate::lean::util::pp_ext::FormatWithInfos) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0)], 0);
         MessageData(o)
     }
     /// `Lean.MessageData.ofGoal`
     pub fn of_goal(a0: crate::lean::expr::MVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0)], 0);
         MessageData(o)
     }
     /// `Lean.MessageData.ofWidget`
@@ -239,7 +239,7 @@ impl MessageData {
         a1: crate::lean::message::MessageData,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
         MessageData(o)
     }
     /// `Lean.MessageData.withContext`
@@ -248,7 +248,7 @@ impl MessageData {
         a1: crate::lean::message::MessageData,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
         MessageData(o)
     }
     /// `Lean.MessageData.withNamingContext`
@@ -257,19 +257,19 @@ impl MessageData {
         a1: crate::lean::message::MessageData,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
         MessageData(o)
     }
     /// `Lean.MessageData.nest`
     pub fn nest(a0: crate::Nat, a1: crate::lean::message::MessageData) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
+        let mut o = crate::Obj::ctor(5, [crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
         MessageData(o)
     }
     /// `Lean.MessageData.group`
     pub fn group(a0: crate::lean::message::MessageData) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(6, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(6, [crate::obj::into_obj(a0)], 0);
         MessageData(o)
     }
     /// `Lean.MessageData.compose`
@@ -278,13 +278,13 @@ impl MessageData {
         a1: crate::lean::message::MessageData,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(7, &[crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
+        let mut o = crate::Obj::ctor(7, [crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
         MessageData(o)
     }
     /// `Lean.MessageData.tagged`
     pub fn tagged(a0: crate::init::prelude::Name, a1: crate::lean::message::MessageData) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(8, &[crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
+        let mut o = crate::Obj::ctor(8, [crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
         MessageData(o)
     }
     /// `Lean.MessageData.trace`
@@ -296,7 +296,7 @@ impl MessageData {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             9,
-            &[
+            [
                 crate::obj::into_obj(data),
                 crate::obj::into_obj(msg),
                 crate::obj::into_obj(children),
@@ -310,7 +310,7 @@ impl MessageData {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             10,
-            &[
+            [
                 crate::obj::into_obj(f),
                 crate::obj::into_obj(has_synthetic_sorry),
             ],
@@ -324,7 +324,7 @@ impl MessageData {
         a1: crate::lean::message::MessageData,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(11, &[crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
+        let mut o = crate::Obj::ctor(11, [crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
         MessageData(o)
     }
     pub fn view(&self) -> MessageDataView<'_> {
@@ -405,7 +405,7 @@ impl MessageDataContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(env),
                 crate::obj::into_obj(mctx),
                 crate::obj::into_obj(lctx),
@@ -467,7 +467,7 @@ impl MessageLog {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(reported),
                 crate::obj::into_obj(unreported),
                 crate::obj::into_obj(logged_kinds),
@@ -580,7 +580,7 @@ impl NamingContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(curr_namespace),
                 crate::obj::into_obj(open_decls),
             ],
@@ -621,7 +621,7 @@ impl SerialMessage {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_base_message),
                 crate::obj::into_obj(kind),
             ],
@@ -701,7 +701,7 @@ impl TraceData {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(cls),
                 crate::obj::into_obj(result_q),
                 crate::obj::into_obj(tag),

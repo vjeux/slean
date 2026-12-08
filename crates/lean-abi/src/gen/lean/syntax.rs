@@ -50,7 +50,7 @@ impl Range {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(start), crate::obj::into_obj(stop)],
+            [crate::obj::into_obj(start), crate::obj::into_obj(stop)],
             0,
         );
         Range(o)
@@ -80,7 +80,7 @@ impl TopDown {
     /// `Lean.Syntax.TopDown.mk`
     pub fn mk(first_choice_only: bool, stx: crate::init::prelude::Syntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(stx)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(stx)], 1);
         unsafe { o.set_scalar::<u8>(8, first_choice_only as u8) };
         TopDown(o)
     }
@@ -115,7 +115,7 @@ impl Traverser {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(cur),
                 crate::obj::into_obj(parents),
                 crate::obj::into_obj(idxs),

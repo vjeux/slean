@@ -24,7 +24,7 @@ impl Params {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(config),
                 crate::obj::into_obj(extensions),
                 crate::obj::into_obj(extra),
@@ -156,7 +156,7 @@ impl Result {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(failure_q),
                 crate::obj::into_obj(issues),
                 crate::obj::into_obj(config),

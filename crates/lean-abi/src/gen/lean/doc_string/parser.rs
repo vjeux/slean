@@ -18,7 +18,7 @@ impl BlockCtxt {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(max_directive),
                 crate::obj::into_obj(doc_start_position),
                 crate::obj::into_obj(base_column),
@@ -84,7 +84,7 @@ impl InlineCtxt {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(bold_depth),
                 crate::obj::into_obj(emph_depth),
                 crate::obj::into_obj(tail),
@@ -163,14 +163,14 @@ impl ListStyle {
     /// `Lean.Doc.Parser.ListStyle.ordered`
     pub fn ordered(r#type: crate::lean::doc_string::parser::OrderedListType) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 1);
+        let mut o = crate::Obj::ctor(0, [], 1);
         unsafe { o.set_scalar::<u8>(0, r#type as u8) };
         ListStyle(o)
     }
     /// `Lean.Doc.Parser.ListStyle.unordered`
     pub fn unordered(r#type: crate::lean::doc_string::parser::UnorderedListType) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[], 1);
+        let mut o = crate::Obj::ctor(1, [], 1);
         unsafe { o.set_scalar::<u8>(0, r#type as u8) };
         ListStyle(o)
     }

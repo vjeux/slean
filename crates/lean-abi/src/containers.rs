@@ -167,7 +167,7 @@ impl<T: Handle> List<T> {
         List(Obj::boxed(0), core::marker::PhantomData)
     }
     pub fn cons(head: T, tail: List<T>) -> List<T> {
-        let o = Obj::ctor(1, &[unsafe { Obj::from_raw(head.into_raw()) }, tail.0], 0);
+        let o = Obj::ctor(1, [crate::obj::into_obj(head), tail.0], 0);
         List(o, core::marker::PhantomData)
     }
     /// `some (head, tail)` for a `cons`, borrowed.
@@ -222,7 +222,7 @@ impl<T: Handle> Option<T> {
     }
     pub fn some(v: T) -> Option<T> {
         Option(
-            Obj::ctor(1, &[unsafe { Obj::from_raw(v.into_raw()) }], 0),
+            Obj::ctor(1, [crate::obj::into_obj(v)], 0),
             core::marker::PhantomData,
         )
     }
@@ -243,13 +243,7 @@ handle! {
 
 impl<A: Handle, B: Handle> Prod<A, B> {
     pub fn new(a: A, b: B) -> Prod<A, B> {
-        let o = Obj::ctor(
-            0,
-            &[unsafe { Obj::from_raw(a.into_raw()) }, unsafe {
-                Obj::from_raw(b.into_raw())
-            }],
-            0,
-        );
+        let o = Obj::ctor(0, [crate::obj::into_obj(a), crate::obj::into_obj(b)], 0);
         Prod(o, core::marker::PhantomData)
     }
     pub fn fst(&self) -> &A {

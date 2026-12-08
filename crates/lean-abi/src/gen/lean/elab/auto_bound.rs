@@ -10,7 +10,7 @@ impl AutoBoundImplicitContext {
     /// `Lean.Elab.AutoBoundImplicitContext.mk`
     pub fn mk(auto_implicit_enabled: bool, bound_variables: crate::Obj) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(bound_variables)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(bound_variables)], 1);
         unsafe { o.set_scalar::<u8>(8, auto_implicit_enabled as u8) };
         AutoBoundImplicitContext(o)
     }

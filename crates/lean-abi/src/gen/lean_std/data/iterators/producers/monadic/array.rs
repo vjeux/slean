@@ -12,7 +12,7 @@ impl<T0: crate::Handle> ArrayIterator<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(array), crate::obj::into_obj(pos)],
+            [crate::obj::into_obj(array), crate::obj::into_obj(pos)],
             0,
         );
         ArrayIterator(o, core::marker::PhantomData)

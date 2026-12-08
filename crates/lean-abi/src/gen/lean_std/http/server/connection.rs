@@ -16,7 +16,7 @@ impl<T0: crate::Handle> Connection<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(socket),
                 crate::obj::into_obj(machine),
                 crate::obj::into_obj(extensions),
@@ -125,7 +125,7 @@ impl<T0: crate::Handle> ConnectionState<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(machine),
                 crate::obj::into_obj(request_stream),
                 crate::obj::into_obj(keep_alive_timeout),
@@ -338,7 +338,7 @@ impl<T0: crate::Handle, T1: crate::Handle> PollSources<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(socket),
                 crate::obj::into_obj(expect),
                 crate::obj::into_obj(response),
@@ -546,19 +546,19 @@ impl<T0: crate::Handle> Recv<T0> {
     /// `_private.Std.Http.Server.Connection.0.Std.Http.Server.Connection.Recv.bytes`
     pub fn bytes(x: crate::Option<crate::init::prelude::ByteArray>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(x)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(x)], 0);
         Recv(o, core::marker::PhantomData)
     }
     /// `_private.Std.Http.Server.Connection.0.Std.Http.Server.Connection.Recv.responseBody`
     pub fn response_body(x: crate::Option<crate::lean_std::http::data::chunk::Chunk>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(x)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(x)], 0);
         Recv(o, core::marker::PhantomData)
     }
     /// `_private.Std.Http.Server.Connection.0.Std.Http.Server.Connection.Recv.bodyInterest`
     pub fn body_interest(x: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[], 1);
+        let mut o = crate::Obj::ctor(2, [], 1);
         unsafe { o.set_scalar::<u8>(0, x as u8) };
         Recv(o, core::marker::PhantomData)
     }
@@ -570,7 +570,7 @@ impl<T0: crate::Handle> Recv<T0> {
         >,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(x)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(x)], 0);
         Recv(o, core::marker::PhantomData)
     }
     /// `_private.Std.Http.Server.Connection.0.Std.Http.Server.Connection.Recv.timeout`

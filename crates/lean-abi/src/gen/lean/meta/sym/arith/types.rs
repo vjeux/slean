@@ -24,25 +24,25 @@ impl ClassifyResult {
     /// `Lean.Meta.Sym.Arith.ClassifyResult.commRing`
     pub fn comm_ring(id: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(id)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(id)], 0);
         ClassifyResult(o)
     }
     /// `Lean.Meta.Sym.Arith.ClassifyResult.nonCommRing`
     pub fn non_comm_ring(id: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(id)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(id)], 0);
         ClassifyResult(o)
     }
     /// `Lean.Meta.Sym.Arith.ClassifyResult.commSemiring`
     pub fn comm_semiring(id: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(id)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(id)], 0);
         ClassifyResult(o)
     }
     /// `Lean.Meta.Sym.Arith.ClassifyResult.nonCommSemiring`
     pub fn non_comm_semiring(id: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(id)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(id)], 0);
         ClassifyResult(o)
     }
     /// `Lean.Meta.Sym.Arith.ClassifyResult.none`
@@ -92,7 +92,7 @@ impl CommRing {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_ring),
                 crate::obj::into_obj(inv_fn_q),
                 crate::obj::into_obj(div_fn_q),
@@ -208,7 +208,7 @@ impl CommSemiring {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_semiring),
                 crate::obj::into_obj(ring_id),
                 crate::obj::into_obj(comm_semiring_inst),
@@ -296,7 +296,7 @@ impl Order {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(id),
                 crate::obj::into_obj(r#type),
                 crate::obj::into_obj(u),
@@ -468,7 +468,7 @@ impl Ring {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(id),
                 crate::obj::into_obj(r#type),
                 crate::obj::into_obj(u),
@@ -631,7 +631,7 @@ impl Semiring {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(id),
                 crate::obj::into_obj(r#type),
                 crate::obj::into_obj(u),
@@ -731,7 +731,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(exp),
                 crate::obj::into_obj(rings),
                 crate::obj::into_obj(semirings),

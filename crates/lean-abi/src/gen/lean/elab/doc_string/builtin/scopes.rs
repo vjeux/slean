@@ -24,7 +24,7 @@ impl DocScope {
     /// `Lean.Doc.DocScope.import`
     pub fn import(mods: crate::Array<crate::init::prelude::Name>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(mods)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(mods)], 0);
         DocScope(o)
     }
     pub fn view(&self) -> DocScopeView<'_> {

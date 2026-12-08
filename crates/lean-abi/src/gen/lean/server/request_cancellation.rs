@@ -78,7 +78,7 @@ impl RequestCancellationToken {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(cancelled_by_cancel_request),
                 crate::obj::into_obj(cancelled_by_edit),
                 crate::obj::into_obj(request_cancellation_promise),

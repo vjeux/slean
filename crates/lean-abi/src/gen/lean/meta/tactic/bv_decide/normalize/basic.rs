@@ -46,7 +46,7 @@ impl Hyp {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(r#type),
                 crate::obj::into_obj(value),
@@ -119,19 +119,19 @@ impl HypSource {
     /// `Lean.Meta.Tactic.BVDecide.Normalize.HypSource.lctx`
     pub fn lctx(fvar: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(fvar)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(fvar)], 0);
         HypSource(o)
     }
     /// `Lean.Meta.Tactic.BVDecide.Normalize.HypSource.enumDomain`
     pub fn enum_domain(n: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(n)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(n)], 0);
         HypSource(o)
     }
     /// `Lean.Meta.Tactic.BVDecide.Normalize.HypSource.structureProjection`
     pub fn structure_projection(e: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(e)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(e)], 0);
         HypSource(o)
     }
     /// `Lean.Meta.Tactic.BVDecide.Normalize.HypSource.andFlattened`
@@ -139,7 +139,7 @@ impl HypSource {
         s: crate::lean::meta::tactic::bv_decide::normalize::basic::HypSource,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(s)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(s)], 0);
         HypSource(o)
     }
     /// `Lean.Meta.Tactic.BVDecide.Normalize.HypSource.grind`
@@ -203,7 +203,7 @@ impl MatchKind {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(info), crate::obj::into_obj(ctors)],
+            [crate::obj::into_obj(info), crate::obj::into_obj(ctors)],
             0,
         );
         MatchKind(o)
@@ -216,7 +216,7 @@ impl MatchKind {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[crate::obj::into_obj(info), crate::obj::into_obj(ctors)],
+            [crate::obj::into_obj(info), crate::obj::into_obj(ctors)],
             0,
         );
         MatchKind(o)
@@ -263,7 +263,7 @@ impl Mode {
         restricted_types: crate::Option<crate::Array<crate::init::prelude::Name>>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(restricted_types)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(restricted_types)], 0);
         Mode(o)
     }
     /// `Lean.Meta.Tactic.BVDecide.Normalize.Mode.push`
@@ -295,7 +295,7 @@ impl Pass {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(name), crate::obj::into_obj(run_prime)],
+            [crate::obj::into_obj(name), crate::obj::into_obj(run_prime)],
             0,
         );
         Pass(o)
@@ -331,7 +331,7 @@ impl PreProcessContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(config), crate::obj::into_obj(mode)],
+            [crate::obj::into_obj(config), crate::obj::into_obj(mode)],
             1,
         );
         unsafe { o.set_scalar::<u8>(16, keep_caches as u8) };
@@ -389,7 +389,7 @@ impl PreProcessState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(caches),
                 crate::obj::into_obj(type_analysis),
                 crate::obj::into_obj(target),
@@ -515,13 +515,13 @@ impl Target {
     /// `Lean.Meta.Tactic.BVDecide.Normalize.Target.mvarIdTarget`
     pub fn mvar_id_target(mvar: crate::lean::expr::MVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(mvar)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(mvar)], 0);
         Target(o)
     }
     /// `Lean.Meta.Tactic.BVDecide.Normalize.Target.grindTarget`
     pub fn grind_target(goal: crate::lean::meta::tactic::grind::types::Goal) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(goal)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(goal)], 0);
         Target(o)
     }
     pub fn view(&self) -> TargetView<'_> {
@@ -563,7 +563,7 @@ impl TypeAnalysis {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(interesting_structures),
                 crate::obj::into_obj(interesting_enums),
                 crate::obj::into_obj(interesting_matchers),

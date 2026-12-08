@@ -15,7 +15,7 @@ impl ToParserDescrContext {
         behavior: crate::lean::parser::basic::LeadingIdentBehavior,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(cat_name)], 3);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(cat_name)], 3);
         unsafe { o.set_scalar::<u8>(8, first as u8) };
         unsafe { o.set_scalar::<u8>(9, left_rec as u8) };
         unsafe { o.set_scalar::<u8>(10, behavior as u8) };

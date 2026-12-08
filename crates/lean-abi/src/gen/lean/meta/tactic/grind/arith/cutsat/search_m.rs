@@ -16,7 +16,7 @@ impl Case {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(kind),
                 crate::obj::into_obj(fvar_id),
                 crate::obj::into_obj(saved),
@@ -88,7 +88,7 @@ impl CaseKind {
     /// `Lean.Meta.Grind.Arith.Cutsat.CaseKind.diseq`
     pub fn diseq(d: crate::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(d)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(d)], 0);
         CaseKind(o)
     }
     /// `Lean.Meta.Grind.Arith.Cutsat.CaseKind.cooper`
@@ -105,7 +105,7 @@ impl CaseKind {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(s),
                 crate::obj::into_obj(hs),
                 crate::obj::into_obj(dec_vars),
@@ -187,7 +187,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(cases),
                 crate::obj::into_obj(dec_vars),
                 crate::obj::into_obj(steps),

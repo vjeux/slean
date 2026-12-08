@@ -19,7 +19,7 @@ impl AppContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(f),
                 crate::obj::into_obj(f_type),
                 crate::obj::into_obj(args),
@@ -98,7 +98,7 @@ impl AppState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(bottom_ups),
                 crate::obj::into_obj(higher_orders),
                 crate::obj::into_obj(fun_binders),
@@ -161,7 +161,7 @@ impl TopDownAnalyzeContext {
         sub_expr: crate::lean::sub_expr::SubExpr,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(sub_expr)], 4);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(sub_expr)], 4);
         unsafe { o.set_scalar::<u8>(8, knows_type as u8) };
         unsafe { o.set_scalar::<u8>(9, knows_level as u8) };
         unsafe { o.set_scalar::<u8>(10, in_bottom_up as u8) };
@@ -222,7 +222,7 @@ impl TopDownAnalyzeState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(annotations),
                 crate::obj::into_obj(postponed),
             ],

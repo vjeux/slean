@@ -16,7 +16,7 @@ impl Category {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(color),
                 crate::obj::into_obj(subcategories),
@@ -71,7 +71,7 @@ impl FrameTable {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(address),
                 crate::obj::into_obj(inline_depth),
                 crate::obj::into_obj(category),
@@ -213,7 +213,7 @@ impl Entry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(address),
                 crate::obj::into_obj(inline_depth),
                 crate::obj::into_obj(category),
@@ -339,7 +339,7 @@ impl FuncTable {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(is_js),
                 crate::obj::into_obj(relevant_for_js),
@@ -441,7 +441,7 @@ impl Profile {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(meta),
                 crate::obj::into_obj(libs),
                 crate::obj::into_obj(threads),
@@ -499,7 +499,7 @@ impl ProfileMeta {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(categories),
                 crate::obj::into_obj(process_type),
                 crate::obj::into_obj(product),
@@ -592,7 +592,7 @@ impl RawMarkerTable {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(data),
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(length),
@@ -644,7 +644,7 @@ impl ResourceTable {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(r#type), crate::obj::into_obj(length)],
+            [crate::obj::into_obj(r#type), crate::obj::into_obj(length)],
             0,
         );
         ResourceTable(o)
@@ -679,7 +679,7 @@ impl SampleUnits {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(time),
                 crate::obj::into_obj(event_delay),
                 crate::obj::into_obj(thread_cpu_delta),
@@ -729,7 +729,7 @@ impl SamplesTable {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(stack),
                 crate::obj::into_obj(time),
                 crate::obj::into_obj(weight),
@@ -802,7 +802,7 @@ impl StackTable {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(frame),
                 crate::obj::into_obj(category),
                 crate::obj::into_obj(subcategory),
@@ -873,7 +873,7 @@ impl Thread {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(process_type),
                 crate::obj::into_obj(samples),
@@ -992,7 +992,7 @@ impl ThreadWithCollideMaps {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_thread_with_maps),
                 crate::obj::into_obj(sample_map),
             ],
@@ -1047,7 +1047,7 @@ impl ThreadWithMaps {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_thread),
                 crate::obj::into_obj(string_map),
                 crate::obj::into_obj(func_map),

@@ -29,7 +29,7 @@ impl OpenDecl {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(ns), crate::obj::into_obj(except)],
+            [crate::obj::into_obj(ns), crate::obj::into_obj(except)],
             0,
         );
         OpenDecl(o)
@@ -39,7 +39,7 @@ impl OpenDecl {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[crate::obj::into_obj(id), crate::obj::into_obj(decl_name)],
+            [crate::obj::into_obj(id), crate::obj::into_obj(decl_name)],
             0,
         );
         OpenDecl(o)

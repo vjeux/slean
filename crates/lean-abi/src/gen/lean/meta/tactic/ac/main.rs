@@ -18,7 +18,7 @@ impl PreContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(id),
                 crate::obj::into_obj(op),
                 crate::obj::into_obj(assoc),
@@ -89,17 +89,13 @@ impl PreExpr {
         rhs: crate::lean::meta::tactic::ac::main::PreExpr,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            0,
-            &[crate::obj::into_obj(lhs), crate::obj::into_obj(rhs)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(lhs), crate::obj::into_obj(rhs)], 0);
         PreExpr(o)
     }
     /// `Lean.Meta.AC.PreExpr.var`
     pub fn var(e: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(e)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(e)], 0);
         PreExpr(o)
     }
     pub fn view(&self) -> PreExprView<'_> {

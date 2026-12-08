@@ -34,7 +34,7 @@ impl Html {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(tag),
                 crate::obj::into_obj(attrs),
                 crate::obj::into_obj(children),
@@ -46,19 +46,19 @@ impl Html {
     /// `Lean.Html.text`
     pub fn text(a0: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0)], 0);
         Html(o)
     }
     /// `Lean.Html.raw`
     pub fn raw(a0: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(a0)], 0);
         Html(o)
     }
     /// `Lean.Html.seq`
     pub fn seq(a0: crate::Array<crate::lean::data::html::basic::Html>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(a0)], 0);
         Html(o)
     }
     pub fn view(&self) -> HtmlView<'_> {

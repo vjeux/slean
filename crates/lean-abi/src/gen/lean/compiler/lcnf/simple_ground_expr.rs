@@ -20,19 +20,19 @@ impl SimpleGroundArg {
     /// `Lean.Compiler.LCNF.SimpleGroundArg.tagged`
     pub fn tagged(val: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(val)], 0);
         SimpleGroundArg(o)
     }
     /// `Lean.Compiler.LCNF.SimpleGroundArg.reference`
     pub fn reference(n: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(n)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(n)], 0);
         SimpleGroundArg(o)
     }
     /// `Lean.Compiler.LCNF.SimpleGroundArg.rawReference`
     pub fn raw_reference(s: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(s)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(s)], 0);
         SimpleGroundArg(o)
     }
     pub fn view(&self) -> SimpleGroundArgView<'_> {
@@ -100,7 +100,7 @@ impl SimpleGroundExpr {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(cidx),
                 crate::obj::into_obj(obj_args),
                 crate::obj::into_obj(usize_args),
@@ -113,7 +113,7 @@ impl SimpleGroundExpr {
     /// `Lean.Compiler.LCNF.SimpleGroundExpr.string`
     pub fn string(data: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(data)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(data)], 0);
         SimpleGroundExpr(o)
     }
     /// `Lean.Compiler.LCNF.SimpleGroundExpr.pap`
@@ -124,7 +124,7 @@ impl SimpleGroundExpr {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[crate::obj::into_obj(func), crate::obj::into_obj(args)],
+            [crate::obj::into_obj(func), crate::obj::into_obj(args)],
             0,
         );
         SimpleGroundExpr(o)
@@ -134,13 +134,13 @@ impl SimpleGroundExpr {
         args: crate::Array<crate::Prod<crate::init::prelude::Name, crate::Boxed<u64>>>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(args)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(args)], 0);
         SimpleGroundExpr(o)
     }
     /// `Lean.Compiler.LCNF.SimpleGroundExpr.reference`
     pub fn reference(n: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(n)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(n)], 0);
         SimpleGroundExpr(o)
     }
     /// `Lean.Compiler.LCNF.SimpleGroundExpr.array`
@@ -148,13 +148,13 @@ impl SimpleGroundExpr {
         elems: crate::Array<crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArg>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[crate::obj::into_obj(elems)], 0);
+        let mut o = crate::Obj::ctor(5, [crate::obj::into_obj(elems)], 0);
         SimpleGroundExpr(o)
     }
     /// `Lean.Compiler.LCNF.SimpleGroundExpr.byteArray`
     pub fn byte_array(data: crate::Array<crate::Boxed<u8>>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(6, &[crate::obj::into_obj(data)], 0);
+        let mut o = crate::Obj::ctor(6, [crate::obj::into_obj(data)], 0);
         SimpleGroundExpr(o)
     }
     pub fn view(&self) -> SimpleGroundExprView<'_> {
@@ -214,7 +214,7 @@ impl SimpleGroundExtState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(const_names),
                 crate::obj::into_obj(rev_names),
             ],
@@ -322,41 +322,41 @@ impl SimpleGroundValue {
     /// `_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.SimpleGroundValue.arg`
     pub fn arg(arg: crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArg) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(arg)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(arg)], 0);
         SimpleGroundValue(o)
     }
     /// `_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.SimpleGroundValue.uint8`
     pub fn uint8(val: u8) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[], 1);
+        let mut o = crate::Obj::ctor(1, [], 1);
         unsafe { o.set_scalar::<u8>(0, val) };
         SimpleGroundValue(o)
     }
     /// `_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.SimpleGroundValue.uint16`
     pub fn uint16(val: u16) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[], 2);
+        let mut o = crate::Obj::ctor(2, [], 2);
         unsafe { o.set_scalar::<u16>(0, val) };
         SimpleGroundValue(o)
     }
     /// `_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.SimpleGroundValue.uint32`
     pub fn uint32(val: u32) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[], 4);
+        let mut o = crate::Obj::ctor(3, [], 4);
         unsafe { o.set_scalar::<u32>(0, val) };
         SimpleGroundValue(o)
     }
     /// `_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.SimpleGroundValue.uint64`
     pub fn uint64(val: u64) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[], 8);
+        let mut o = crate::Obj::ctor(4, [], 8);
         unsafe { o.set_scalar::<u64>(0, val) };
         SimpleGroundValue(o)
     }
     /// `_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.SimpleGroundValue.usize`
     pub fn usize(val: u64) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[], 8);
+        let mut o = crate::Obj::ctor(5, [], 8);
         unsafe { o.set_scalar::<u64>(0, val) };
         SimpleGroundValue(o)
     }
@@ -368,7 +368,7 @@ impl SimpleGroundValue {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             6,
-            &[
+            [
                 crate::obj::into_obj(elems),
                 crate::obj::into_obj(remaining_capacity),
             ],

@@ -16,7 +16,7 @@ impl FixedParamPerms {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(num_fixed),
                 crate::obj::into_obj(perms),
                 crate::obj::into_obj(rev_deps),
@@ -68,7 +68,7 @@ impl Info {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(graph), crate::obj::into_obj(rev_deps)],
+            [crate::obj::into_obj(graph), crate::obj::into_obj(rev_deps)],
             0,
         );
         Info(o)

@@ -19,7 +19,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(config),
                 crate::obj::into_obj(spec_thms),
                 crate::obj::into_obj(simp_ctx),
@@ -110,7 +110,7 @@ impl Fuel {
     /// `Lean.Elab.Tactic.Do.Fuel.limited`
     pub fn limited(n: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(n)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(n)], 0);
         Fuel(o)
     }
     /// `Lean.Elab.Tactic.Do.Fuel.unlimited`
@@ -146,7 +146,7 @@ impl JumpSiteInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(num_join_params),
                 crate::obj::into_obj(alt_idx),
                 crate::obj::into_obj(alt_params),
@@ -218,7 +218,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(fuel),
                 crate::obj::into_obj(simp_state),
                 crate::obj::into_obj(invariants),

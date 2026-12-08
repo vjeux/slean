@@ -55,7 +55,7 @@ impl ClientCapabilities {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(text_document_q),
                 crate::obj::into_obj(window_q),
                 crate::obj::into_obj(workspace_q),
@@ -218,7 +218,7 @@ impl LeanClientCapabilities {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(incremental_diagnostic_support_q),
                 crate::obj::into_obj(silent_diagnostic_support_q),
                 crate::obj::into_obj(rpc_wire_format_q),
@@ -276,7 +276,7 @@ impl LeanServerCapabilities {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(module_hierarchy_provider_q),
                 crate::obj::into_obj(rpc_provider_q),
             ],
@@ -357,7 +357,7 @@ impl ServerCapabilities {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(text_document_sync_q),
                 crate::obj::into_obj(completion_provider_q),
                 crate::obj::into_obj(rename_provider_q),
@@ -594,7 +594,7 @@ impl TextDocumentClientCapabilities {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(completion_q),
                 crate::obj::into_obj(code_action_q),
                 crate::obj::into_obj(inlay_hint_q),
@@ -706,7 +706,7 @@ impl WorkspaceClientCapabilities {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(apply_edit_q),
                 crate::obj::into_obj(workspace_edit_q),
             ],
@@ -756,7 +756,7 @@ impl WorkspaceEditClientCapabilities {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(document_changes_q),
                 crate::obj::into_obj(change_annotation_support_q),
                 crate::obj::into_obj(resource_operations_q),

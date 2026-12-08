@@ -45,7 +45,7 @@ impl Context {
     /// `Lean.Meta.Grind.Arith.CommRing.RingM.Context.mk`
     pub fn mk(ring_id: crate::Nat, check_coeff_dvd: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(ring_id)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(ring_id)], 1);
         unsafe { o.set_scalar::<u8>(8, check_coeff_dvd as u8) };
         Context(o)
     }

@@ -17,7 +17,7 @@ impl Ctx {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(root),
                 crate::obj::into_obj(config),
                 crate::obj::into_obj(original_max_heartbeats),
@@ -68,7 +68,7 @@ impl TrySuggestionEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(name), crate::obj::into_obj(prio)],
+            [crate::obj::into_obj(name), crate::obj::into_obj(prio)],
             0,
         );
         TrySuggestionEntry(o)

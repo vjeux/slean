@@ -16,7 +16,7 @@ impl CbvEvalEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(origin),
                 crate::obj::into_obj(app_fn),
                 crate::obj::into_obj(thm),
@@ -62,7 +62,7 @@ impl CbvEvalState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(lemmas), crate::obj::into_obj(entries)],
+            [crate::obj::into_obj(lemmas), crate::obj::into_obj(entries)],
             0,
         );
         CbvEvalState(o)

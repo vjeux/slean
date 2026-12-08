@@ -39,26 +39,26 @@ impl Json {
     /// `Lean.Json.bool`
     pub fn bool(b: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[], 1);
+        let mut o = crate::Obj::ctor(1, [], 1);
         unsafe { o.set_scalar::<u8>(0, b as u8) };
         Json(o)
     }
     /// `Lean.Json.num`
     pub fn num(n: crate::lean::data::json::basic::JsonNumber) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(n)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(n)], 0);
         Json(o)
     }
     /// `Lean.Json.str`
     pub fn str(s: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(s)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(s)], 0);
         Json(o)
     }
     /// `Lean.Json.arr`
     pub fn arr(elems: crate::Array<crate::lean::data::json::basic::Json>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(elems)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(elems)], 0);
         Json(o)
     }
     /// `Lean.Json.obj`
@@ -69,7 +69,7 @@ impl Json {
         >,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[crate::obj::into_obj(kv_pairs)], 0);
+        let mut o = crate::Obj::ctor(5, [crate::obj::into_obj(kv_pairs)], 0);
         Json(o)
     }
     pub fn view(&self) -> JsonView<'_> {
@@ -131,7 +131,7 @@ impl Structured {
     /// `Lean.Json.Structured.arr`
     pub fn arr(elems: crate::Array<crate::lean::data::json::basic::Json>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(elems)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(elems)], 0);
         Structured(o)
     }
     /// `Lean.Json.Structured.obj`
@@ -142,7 +142,7 @@ impl Structured {
         >,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(kv_pairs)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(kv_pairs)], 0);
         Structured(o)
     }
     pub fn view(&self) -> StructuredView<'_> {
@@ -178,7 +178,7 @@ impl JsonNumber {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(mantissa),
                 crate::obj::into_obj(exponent),
             ],

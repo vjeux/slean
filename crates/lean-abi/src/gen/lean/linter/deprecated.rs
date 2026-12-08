@@ -16,7 +16,7 @@ impl DeprecationEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(new_name_q),
                 crate::obj::into_obj(text_q),
                 crate::obj::into_obj(since_q),

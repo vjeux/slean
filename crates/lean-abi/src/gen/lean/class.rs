@@ -16,7 +16,7 @@ impl ClassEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(out_params),
                 crate::obj::into_obj(out_level_params),
@@ -68,7 +68,7 @@ impl ClassState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(out_param_map),
                 crate::obj::into_obj(out_level_param_map),
             ],

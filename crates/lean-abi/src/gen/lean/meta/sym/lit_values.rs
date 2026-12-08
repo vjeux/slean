@@ -10,7 +10,7 @@ impl BitVecValue {
     /// `Lean.Meta.Sym.BitVecValue.mk`
     pub fn mk(n: crate::Nat, val: crate::init::prelude::BitVec) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(n), crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(n), crate::obj::into_obj(val)], 0);
         BitVecValue(o)
     }
     pub fn n(&self) -> &crate::Nat {
@@ -38,7 +38,7 @@ impl FinValue {
     /// `Lean.Meta.Sym.FinValue.mk`
     pub fn mk(n: crate::Nat, val: crate::init::prelude::Fin) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(n), crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(n), crate::obj::into_obj(val)], 0);
         FinValue(o)
     }
     pub fn n(&self) -> &crate::Nat {

@@ -12,7 +12,7 @@ impl<T0: crate::Handle> RecursiveMutex<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(r#ref), crate::obj::into_obj(mutex)],
+            [crate::obj::into_obj(r#ref), crate::obj::into_obj(mutex)],
             0,
         );
         RecursiveMutex(o, core::marker::PhantomData)

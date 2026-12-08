@@ -22,7 +22,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(reset_targets),
                 crate::obj::into_obj(unconditional_borrows),
                 crate::obj::into_obj(derived_val_map),
@@ -116,7 +116,7 @@ impl DerivedValInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(parents),
                 crate::obj::into_obj(children),
             ],
@@ -154,7 +154,7 @@ impl LiveVars {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(vars), crate::obj::into_obj(borrows)],
+            [crate::obj::into_obj(vars), crate::obj::into_obj(borrows)],
             0,
         );
         LiveVars(o)
@@ -240,7 +240,7 @@ impl VarInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(idx), crate::obj::into_obj(ctor_info)],
+            [crate::obj::into_obj(idx), crate::obj::into_obj(ctor_info)],
             3,
         );
         unsafe { o.set_scalar::<u8>(16, is_possible_ref as u8) };

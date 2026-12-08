@@ -95,3 +95,33 @@ fn container_operations() {
     assert!(Nat::from_u64(2) == Nat::from_u64(2) && Nat::from_u64(2).le(&Nat::from_u64(3)));
     assert_eq!(Nat::from_u64(u64::MAX).to_usize_saturating(), usize::MAX);
 }
+
+/// The reference count of an object.
+fn rc<T: Handle>(x: &T) -> i32 {
+    unsafe { (*x.as_raw()).m_rc }
+}
+
+#[test]
+fn constructors_take_exactly_their_arguments_references() {
+    // `Obj::ctor` used to release the caller's references after storing them (a use after free).
+    let s = Str::new("foo");
+    assert_eq!(rc(&s), 1);
+    let atom = Syntax::atom(SourceInfo::none(), s.clone());
+    assert_eq!(rc(&s), 2);
+    let p = Position::mk(Nat::from_u64(u64::MAX), Nat::from_u64(1));
+    // Allocate, then read back: dangling fields would show here.
+    let filler: Vec<Str> = (0..1000)
+        .map(|i| Str::new(&format!("filler {i}")))
+        .collect();
+    match atom.view() {
+        SyntaxView::Atom { val, .. } => assert_eq!(val.as_str(), "foo"),
+        _ => panic!("expected an atom"),
+    }
+    assert_eq!(rc(p.line()), 1);
+    let l = List::cons(s.clone(), List::nil());
+    let o = Option::some(s.clone());
+    let pr = lean_abi::Prod::new(s.clone(), s.clone());
+    assert_eq!(rc(&s), 6);
+    drop((atom, l, o, pr, filler));
+    assert_eq!(rc(&s), 1);
+}

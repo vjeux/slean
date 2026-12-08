@@ -25,7 +25,7 @@ impl LetRecDeclView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(attrs),
                 crate::obj::into_obj(short_decl_name),
@@ -160,7 +160,7 @@ impl LetRecView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(decls), crate::obj::into_obj(body)],
+            [crate::obj::into_obj(decls), crate::obj::into_obj(body)],
             0,
         );
         LetRecView(o)

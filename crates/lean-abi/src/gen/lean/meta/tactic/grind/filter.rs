@@ -44,19 +44,19 @@ impl Filter {
     /// `Lean.Meta.Grind.Filter.const`
     pub fn r#const(decl_name: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(decl_name)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(decl_name)], 0);
         Filter(o)
     }
     /// `Lean.Meta.Grind.Filter.fvar`
     pub fn fvar(fvar_id: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(fvar_id)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(fvar_id)], 0);
         Filter(o)
     }
     /// `Lean.Meta.Grind.Filter.gen`
     pub fn r#gen(pred: crate::Closure) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(pred)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(pred)], 0);
         Filter(o)
     }
     /// `Lean.Meta.Grind.Filter.or`
@@ -65,7 +65,7 @@ impl Filter {
         b: crate::lean::meta::tactic::grind::filter::Filter,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(a), crate::obj::into_obj(b)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(a), crate::obj::into_obj(b)], 0);
         Filter(o)
     }
     /// `Lean.Meta.Grind.Filter.and`
@@ -74,13 +74,13 @@ impl Filter {
         b: crate::lean::meta::tactic::grind::filter::Filter,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[crate::obj::into_obj(a), crate::obj::into_obj(b)], 0);
+        let mut o = crate::Obj::ctor(5, [crate::obj::into_obj(a), crate::obj::into_obj(b)], 0);
         Filter(o)
     }
     /// `Lean.Meta.Grind.Filter.not`
     pub fn not(a: crate::lean::meta::tactic::grind::filter::Filter) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(6, &[crate::obj::into_obj(a)], 0);
+        let mut o = crate::Obj::ctor(6, [crate::obj::into_obj(a)], 0);
         Filter(o)
     }
     pub fn view(&self) -> FilterView<'_> {

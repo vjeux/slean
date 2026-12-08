@@ -21,7 +21,7 @@ impl MatcherApp {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_matcher_info),
                 crate::obj::into_obj(matcher_name),
                 crate::obj::into_obj(matcher_levels),

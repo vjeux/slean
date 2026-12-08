@@ -55,7 +55,7 @@ impl Suggestion {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_try_this_suggestion),
                 crate::obj::into_obj(span_q),
                 crate::obj::into_obj(preview_span_q),

@@ -12,7 +12,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(initial_id),
                 crate::obj::into_obj(add_empty_id),
             ],
@@ -58,7 +58,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(proof),
                 crate::obj::into_obj(used),
                 crate::obj::into_obj(mapped),

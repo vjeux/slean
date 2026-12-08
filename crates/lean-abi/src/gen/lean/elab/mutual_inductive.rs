@@ -18,7 +18,7 @@ impl ComputedFieldView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(modifiers),
                 crate::obj::into_obj(field_id),
@@ -84,7 +84,7 @@ impl CtorView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(modifiers),
                 crate::obj::into_obj(decl_name),
@@ -160,7 +160,7 @@ impl ElabHeaderResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_pre_elab_header_result),
                 crate::obj::into_obj(ind_f_var),
             ],
@@ -238,7 +238,7 @@ impl InductiveElabStep1 {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(view_),
                 crate::obj::into_obj(elab_ctors),
             ],
@@ -283,7 +283,7 @@ impl InductiveElabStep2 {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(ctors),
                 crate::obj::into_obj(collect_used_f_vars),
                 crate::obj::into_obj(collect_extra_header_lm_vars),
@@ -403,7 +403,7 @@ impl InductiveView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(decl_id),
                 crate::obj::into_obj(modifiers),
@@ -598,7 +598,7 @@ impl PreElabHeaderResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(view_),
                 crate::obj::into_obj(level_names),
                 crate::obj::into_obj(num_params),
@@ -705,7 +705,7 @@ impl AddAndFinalizeContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(views),
                 crate::obj::into_obj(elabs_prime),
                 crate::obj::into_obj(ind_f_vars),
@@ -851,7 +851,7 @@ impl FinalizeContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(elabs),
                 crate::obj::into_obj(mctx),
                 crate::obj::into_obj(level_params),
@@ -946,7 +946,7 @@ impl FinalizeInductiveDecl {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(decl),
                 crate::obj::into_obj(ind_fvars),
                 crate::obj::into_obj(num_params),
@@ -1008,7 +1008,7 @@ impl ResultingUniverseResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(u), crate::obj::into_obj(assign_q)],
+            [crate::obj::into_obj(u), crate::obj::into_obj(assign_q)],
             0,
         );
         ResultingUniverseResult(o)

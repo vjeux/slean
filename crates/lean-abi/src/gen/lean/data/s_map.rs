@@ -16,7 +16,7 @@ impl<T0: crate::Handle, T1: crate::Handle> SMap<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(map1), crate::obj::into_obj(map2)],
+            [crate::obj::into_obj(map1), crate::obj::into_obj(map2)],
             1,
         );
         unsafe { o.set_scalar::<u8>(16, stage1 as u8) };

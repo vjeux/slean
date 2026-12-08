@@ -19,7 +19,7 @@ impl Pass {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(occurrence),
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(run),
@@ -91,7 +91,7 @@ impl PassInstaller {
         install: crate::Closure,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(install)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(install)], 1);
         unsafe { o.set_scalar::<u8>(8, phase as u8) };
         PassInstaller(o)
     }
@@ -127,7 +127,7 @@ impl PassManager {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(base_passes),
                 crate::obj::into_obj(mono_passes),
                 crate::obj::into_obj(mono_passes_no_lambda),

@@ -16,7 +16,7 @@ impl Snapshot {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(mp_state),
                 crate::obj::into_obj(cmd_state),

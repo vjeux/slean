@@ -47,7 +47,7 @@ impl<T0: crate::Handle> UpwardEnumerable<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(succ_q),
                 crate::obj::into_obj(succ_many_q),
             ],

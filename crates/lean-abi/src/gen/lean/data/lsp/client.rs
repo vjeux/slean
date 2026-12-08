@@ -16,7 +16,7 @@ impl Registration {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(id),
                 crate::obj::into_obj(method),
                 crate::obj::into_obj(register_options),

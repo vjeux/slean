@@ -13,7 +13,7 @@ impl DiseqCnstr {
         h: crate::lean::meta::tactic::grind::arith::linear::types::DiseqCnstrProof,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(p), crate::obj::into_obj(h)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(p), crate::obj::into_obj(h)], 0);
         DiseqCnstr(o)
     }
     pub fn p(&self) -> &crate::init::grind::ordered::linarith::Poly {
@@ -100,7 +100,7 @@ impl DiseqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(a),
                 crate::obj::into_obj(b),
                 crate::obj::into_obj(lhs),
@@ -116,7 +116,7 @@ impl DiseqCnstrProof {
         lhs: crate::init::grind::ordered::linarith::Expr,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(c), crate::obj::into_obj(lhs)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(c), crate::obj::into_obj(lhs)], 0);
         DiseqCnstrProof(o)
     }
     /// `Lean.Meta.Grind.Arith.Linear.DiseqCnstrProof.coreOfNat`
@@ -130,7 +130,7 @@ impl DiseqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[
+            [
                 crate::obj::into_obj(a),
                 crate::obj::into_obj(b),
                 crate::obj::into_obj(nat_struct_id),
@@ -144,7 +144,7 @@ impl DiseqCnstrProof {
     /// `Lean.Meta.Grind.Arith.Linear.DiseqCnstrProof.neg`
     pub fn neg(c: crate::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(c)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(c)], 0);
         DiseqCnstrProof(o)
     }
     /// `Lean.Meta.Grind.Arith.Linear.DiseqCnstrProof.subst`
@@ -157,7 +157,7 @@ impl DiseqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             4,
-            &[
+            [
                 crate::obj::into_obj(k1),
                 crate::obj::into_obj(k2),
                 crate::obj::into_obj(c1),
@@ -176,7 +176,7 @@ impl DiseqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             5,
-            &[
+            [
                 crate::obj::into_obj(k),
                 crate::obj::into_obj(c1),
                 crate::obj::into_obj(c2),
@@ -269,7 +269,7 @@ impl EqCnstr {
         h: crate::lean::meta::tactic::grind::arith::linear::types::EqCnstrProof,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(p), crate::obj::into_obj(h)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(p), crate::obj::into_obj(h)], 0);
         EqCnstr(o)
     }
     pub fn p(&self) -> &crate::init::grind::ordered::linarith::Poly {
@@ -356,7 +356,7 @@ impl EqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(a),
                 crate::obj::into_obj(b),
                 crate::obj::into_obj(lhs),
@@ -378,7 +378,7 @@ impl EqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(a),
                 crate::obj::into_obj(b),
                 crate::obj::into_obj(ra),
@@ -401,7 +401,7 @@ impl EqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[
+            [
                 crate::obj::into_obj(a),
                 crate::obj::into_obj(b),
                 crate::obj::into_obj(nat_struct_id),
@@ -415,7 +415,7 @@ impl EqCnstrProof {
     /// `Lean.Meta.Grind.Arith.Linear.EqCnstrProof.neg`
     pub fn neg(c: crate::lean::meta::tactic::grind::arith::linear::types::EqCnstr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(c)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(c)], 0);
         EqCnstrProof(o)
     }
     /// `Lean.Meta.Grind.Arith.Linear.EqCnstrProof.coeff`
@@ -424,7 +424,7 @@ impl EqCnstrProof {
         c: crate::lean::meta::tactic::grind::arith::linear::types::EqCnstr,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(k), crate::obj::into_obj(c)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(k), crate::obj::into_obj(c)], 0);
         EqCnstrProof(o)
     }
     /// `Lean.Meta.Grind.Arith.Linear.EqCnstrProof.subst`
@@ -436,7 +436,7 @@ impl EqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             5,
-            &[
+            [
                 crate::obj::into_obj(x),
                 crate::obj::into_obj(c1),
                 crate::obj::into_obj(c2),
@@ -534,7 +534,7 @@ impl IneqCnstr {
         h: crate::lean::meta::tactic::grind::arith::linear::types::IneqCnstrProof,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(p), crate::obj::into_obj(h)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(p), crate::obj::into_obj(h)], 1);
         unsafe { o.set_scalar::<u8>(16, strict as u8) };
         IneqCnstr(o)
     }
@@ -667,7 +667,7 @@ impl IneqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(e),
                 crate::obj::into_obj(lhs),
                 crate::obj::into_obj(rhs),
@@ -685,7 +685,7 @@ impl IneqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(e),
                 crate::obj::into_obj(lhs),
                 crate::obj::into_obj(rhs),
@@ -700,7 +700,7 @@ impl IneqCnstrProof {
         lhs: crate::init::grind::ordered::linarith::Expr,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(c), crate::obj::into_obj(lhs)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(c), crate::obj::into_obj(lhs)], 0);
         IneqCnstrProof(o)
     }
     /// `Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.coreOfNat`
@@ -713,7 +713,7 @@ impl IneqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[
+            [
                 crate::obj::into_obj(e),
                 crate::obj::into_obj(nat_struct_id),
                 crate::obj::into_obj(lhs),
@@ -733,7 +733,7 @@ impl IneqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             4,
-            &[
+            [
                 crate::obj::into_obj(e),
                 crate::obj::into_obj(nat_struct_id),
                 crate::obj::into_obj(lhs),
@@ -749,7 +749,7 @@ impl IneqCnstrProof {
         c2: crate::lean::meta::tactic::grind::arith::linear::types::IneqCnstr,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[crate::obj::into_obj(c1), crate::obj::into_obj(c2)], 0);
+        let mut o = crate::Obj::ctor(5, [crate::obj::into_obj(c1), crate::obj::into_obj(c2)], 0);
         IneqCnstrProof(o)
     }
     /// `Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.norm`
@@ -758,13 +758,13 @@ impl IneqCnstrProof {
         k: crate::Nat,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(6, &[crate::obj::into_obj(c1), crate::obj::into_obj(k)], 0);
+        let mut o = crate::Obj::ctor(6, [crate::obj::into_obj(c1), crate::obj::into_obj(k)], 0);
         IneqCnstrProof(o)
     }
     /// `Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.dec`
     pub fn dec(h: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(7, &[crate::obj::into_obj(h)], 0);
+        let mut o = crate::Obj::ctor(7, [crate::obj::into_obj(h)], 0);
         IneqCnstrProof(o)
     }
     /// `Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.ofDiseqSplit`
@@ -777,7 +777,7 @@ impl IneqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             8,
-            &[
+            [
                 crate::obj::into_obj(c1),
                 crate::obj::into_obj(dec_var),
                 crate::obj::into_obj(h),
@@ -801,7 +801,7 @@ impl IneqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             10,
-            &[
+            [
                 crate::obj::into_obj(a),
                 crate::obj::into_obj(b),
                 crate::obj::into_obj(la),
@@ -822,7 +822,7 @@ impl IneqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             11,
-            &[
+            [
                 crate::obj::into_obj(a),
                 crate::obj::into_obj(b),
                 crate::obj::into_obj(nat_struct_id),
@@ -839,7 +839,7 @@ impl IneqCnstrProof {
         lhs: crate::init::grind::ordered::linarith::Expr,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(12, &[crate::obj::into_obj(c), crate::obj::into_obj(lhs)], 0);
+        let mut o = crate::Obj::ctor(12, [crate::obj::into_obj(c), crate::obj::into_obj(lhs)], 0);
         IneqCnstrProof(o)
     }
     /// `Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.subst`
@@ -851,7 +851,7 @@ impl IneqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             13,
-            &[
+            [
                 crate::obj::into_obj(x),
                 crate::obj::into_obj(c1),
                 crate::obj::into_obj(c2),
@@ -1029,7 +1029,7 @@ impl NatStruct {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(id),
                 crate::obj::into_obj(struct_id),
                 crate::obj::into_obj(r#type),
@@ -1193,7 +1193,7 @@ impl RingDiseqCnstr {
         h: crate::lean::meta::tactic::grind::arith::linear::types::RingDiseqCnstrProof,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(p), crate::obj::into_obj(h)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(p), crate::obj::into_obj(h)], 0);
         RingDiseqCnstr(o)
     }
     pub fn p(&self) -> &crate::init::grind::ring::comm_solver::Poly {
@@ -1256,7 +1256,7 @@ impl RingDiseqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(a),
                 crate::obj::into_obj(b),
                 crate::obj::into_obj(ra),
@@ -1276,7 +1276,7 @@ impl RingDiseqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(c),
                 crate::obj::into_obj(val),
                 crate::obj::into_obj(x),
@@ -1325,7 +1325,7 @@ impl RingEqCnstr {
         h: crate::lean::meta::tactic::grind::arith::linear::types::RingEqCnstrProof,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(p), crate::obj::into_obj(h)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(p), crate::obj::into_obj(h)], 0);
         RingEqCnstr(o)
     }
     pub fn p(&self) -> &crate::init::grind::ring::comm_solver::Poly {
@@ -1393,7 +1393,7 @@ impl RingEqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(a),
                 crate::obj::into_obj(b),
                 crate::obj::into_obj(ra),
@@ -1406,7 +1406,7 @@ impl RingEqCnstrProof {
     /// `Lean.Meta.Grind.Arith.Linear.RingEqCnstrProof.symm`
     pub fn symm(c: crate::lean::meta::tactic::grind::arith::linear::types::RingEqCnstr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(c)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(c)], 0);
         RingEqCnstrProof(o)
     }
     /// `Lean.Meta.Grind.Arith.Linear.RingEqCnstrProof.cancelDen`
@@ -1419,7 +1419,7 @@ impl RingEqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[
+            [
                 crate::obj::into_obj(c),
                 crate::obj::into_obj(val),
                 crate::obj::into_obj(x),
@@ -1474,7 +1474,7 @@ impl RingIneqCnstr {
         h: crate::lean::meta::tactic::grind::arith::linear::types::RingIneqCnstrProof,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(p), crate::obj::into_obj(h)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(p), crate::obj::into_obj(h)], 1);
         unsafe { o.set_scalar::<u8>(16, strict as u8) };
         RingIneqCnstr(o)
     }
@@ -1547,7 +1547,7 @@ impl RingIneqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(e),
                 crate::obj::into_obj(lhs),
                 crate::obj::into_obj(rhs),
@@ -1565,7 +1565,7 @@ impl RingIneqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(e),
                 crate::obj::into_obj(lhs),
                 crate::obj::into_obj(rhs),
@@ -1584,7 +1584,7 @@ impl RingIneqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[
+            [
                 crate::obj::into_obj(c),
                 crate::obj::into_obj(val),
                 crate::obj::into_obj(x),
@@ -1653,7 +1653,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(structs),
                 crate::obj::into_obj(type_id_of),
                 crate::obj::into_obj(expr_to_struct_id),
@@ -1796,7 +1796,7 @@ impl Struct {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(id),
                 crate::obj::into_obj(ring_id_q),
                 crate::obj::into_obj(r#type),
@@ -2182,13 +2182,13 @@ impl UnsatProof {
     /// `Lean.Meta.Grind.Arith.Linear.UnsatProof.diseq`
     pub fn diseq(c: crate::lean::meta::tactic::grind::arith::linear::types::DiseqCnstr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(c)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(c)], 0);
         UnsatProof(o)
     }
     /// `Lean.Meta.Grind.Arith.Linear.UnsatProof.lt`
     pub fn lt(c: crate::lean::meta::tactic::grind::arith::linear::types::IneqCnstr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(c)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(c)], 0);
         UnsatProof(o)
     }
     pub fn view(&self) -> UnsatProofView<'_> {

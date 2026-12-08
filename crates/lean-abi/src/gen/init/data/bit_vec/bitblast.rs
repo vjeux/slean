@@ -10,7 +10,7 @@ impl DivModArgs {
     /// `BitVec.DivModArgs.mk`
     pub fn mk(n: crate::init::prelude::BitVec, d: crate::init::prelude::BitVec) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(n), crate::obj::into_obj(d)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(n), crate::obj::into_obj(d)], 0);
         DivModArgs(o)
     }
     pub fn n(&self) -> &crate::init::prelude::BitVec {
@@ -45,7 +45,7 @@ impl DivModState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(wn),
                 crate::obj::into_obj(wr),
                 crate::obj::into_obj(q),

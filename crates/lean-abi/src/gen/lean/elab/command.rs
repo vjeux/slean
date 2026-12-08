@@ -28,7 +28,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(file_name),
                 crate::obj::into_obj(file_map),
                 crate::obj::into_obj(curr_rec_depth),
@@ -161,7 +161,7 @@ impl Linter {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(run), crate::obj::into_obj(name)],
+            [crate::obj::into_obj(run), crate::obj::into_obj(name)],
             0,
         );
         Linter(o)
@@ -204,7 +204,7 @@ impl MacroExpandedSnapshot {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_snapshot),
                 crate::obj::into_obj(macro_decl),
                 crate::obj::into_obj(new_stx),
@@ -288,7 +288,7 @@ impl ModuleLinter {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(run), crate::obj::into_obj(name)],
+            [crate::obj::into_obj(run), crate::obj::into_obj(name)],
             0,
         );
         ModuleLinter(o)
@@ -342,7 +342,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(env),
                 crate::obj::into_obj(messages),
                 crate::obj::into_obj(scopes),
@@ -555,7 +555,7 @@ impl StatefulLinterEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(init),
                 crate::obj::into_obj(pre),
                 crate::obj::into_obj(post),

@@ -46,7 +46,7 @@ impl ChoiceResolutionInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(chosen_alt_idx),
             ],
@@ -90,7 +90,7 @@ impl CommandContextInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(env),
                 crate::obj::into_obj(cmd_env_q),
                 crate::obj::into_obj(file_map),
@@ -277,7 +277,7 @@ impl CompletionInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(term_info),
                 crate::obj::into_obj(expected_type_q),
             ],
@@ -296,7 +296,7 @@ impl CompletionInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(id),
                 crate::obj::into_obj(lctx),
@@ -317,7 +317,7 @@ impl CompletionInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[
+            [
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(id),
                 crate::obj::into_obj(lctx),
@@ -337,7 +337,7 @@ impl CompletionInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[
+            [
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(id),
                 crate::obj::into_obj(lctx),
@@ -350,13 +350,13 @@ impl CompletionInfo {
     /// `Lean.Elab.CompletionInfo.namespaceId`
     pub fn namespace_id(stx: crate::init::prelude::Syntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(stx)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(stx)], 0);
         CompletionInfo(o)
     }
     /// `Lean.Elab.CompletionInfo.option`
     pub fn option(stx: crate::init::prelude::Syntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[crate::obj::into_obj(stx)], 0);
+        let mut o = crate::Obj::ctor(5, [crate::obj::into_obj(stx)], 0);
         CompletionInfo(o)
     }
     /// `Lean.Elab.CompletionInfo.errorName`
@@ -367,7 +367,7 @@ impl CompletionInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             6,
-            &[crate::obj::into_obj(stx), crate::obj::into_obj(partial_id)],
+            [crate::obj::into_obj(stx), crate::obj::into_obj(partial_id)],
             0,
         );
         CompletionInfo(o)
@@ -382,7 +382,7 @@ impl CompletionInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             7,
-            &[
+            [
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(id_q),
                 crate::obj::into_obj(scope_names),
@@ -395,7 +395,7 @@ impl CompletionInfo {
     /// `Lean.Elab.CompletionInfo.tactic`
     pub fn tactic(stx: crate::init::prelude::Syntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(8, &[crate::obj::into_obj(stx)], 0);
+        let mut o = crate::Obj::ctor(8, [crate::obj::into_obj(stx)], 0);
         CompletionInfo(o)
     }
     pub fn view(&self) -> CompletionInfoView<'_> {
@@ -471,7 +471,7 @@ impl ContextInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_command_context_info),
                 crate::obj::into_obj(parent_decl_q),
                 crate::obj::into_obj(auto_implicits),
@@ -522,7 +522,7 @@ impl CustomInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(stx), crate::obj::into_obj(value)],
+            [crate::obj::into_obj(stx), crate::obj::into_obj(value)],
             0,
         );
         CustomInfo(o)
@@ -559,7 +559,7 @@ impl DelabTermInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_term_info),
                 crate::obj::into_obj(location_q),
                 crate::obj::into_obj(mk_doc_string_q),
@@ -627,7 +627,7 @@ impl DocElabInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_elab_info),
                 crate::obj::into_obj(name),
             ],
@@ -744,7 +744,7 @@ impl ElabInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(elaborator), crate::obj::into_obj(stx)],
+            [crate::obj::into_obj(elaborator), crate::obj::into_obj(stx)],
             0,
         );
         ElabInfo(o)
@@ -776,7 +776,7 @@ impl ErrorNameInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(stx), crate::obj::into_obj(error_name)],
+            [crate::obj::into_obj(stx), crate::obj::into_obj(error_name)],
             0,
         );
         ErrorNameInfo(o)
@@ -812,7 +812,7 @@ impl FVarAliasInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(user_name),
                 crate::obj::into_obj(id),
                 crate::obj::into_obj(base_id),
@@ -861,7 +861,7 @@ impl FieldInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(proj_name),
                 crate::obj::into_obj(field_name),
                 crate::obj::into_obj(lctx),
@@ -1026,25 +1026,25 @@ impl Info {
     /// `Lean.Elab.Info.ofTacticInfo`
     pub fn of_tactic_info(i: crate::lean::elab::info_tree::types::TacticInfo) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(i)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(i)], 0);
         Info(o)
     }
     /// `Lean.Elab.Info.ofTermInfo`
     pub fn of_term_info(i: crate::lean::elab::info_tree::types::TermInfo) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(i)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(i)], 0);
         Info(o)
     }
     /// `Lean.Elab.Info.ofPartialTermInfo`
     pub fn of_partial_term_info(i: crate::lean::elab::info_tree::types::PartialTermInfo) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(i)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(i)], 0);
         Info(o)
     }
     /// `Lean.Elab.Info.ofCommandInfo`
     pub fn of_command_info(i: crate::lean::elab::info_tree::types::CommandInfo) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(i)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(i)], 0);
         Info(o)
     }
     /// `Lean.Elab.Info.ofMacroExpansionInfo`
@@ -1052,67 +1052,67 @@ impl Info {
         i: crate::lean::elab::info_tree::types::MacroExpansionInfo,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(i)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(i)], 0);
         Info(o)
     }
     /// `Lean.Elab.Info.ofOptionInfo`
     pub fn of_option_info(i: crate::lean::elab::info_tree::types::OptionInfo) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[crate::obj::into_obj(i)], 0);
+        let mut o = crate::Obj::ctor(5, [crate::obj::into_obj(i)], 0);
         Info(o)
     }
     /// `Lean.Elab.Info.ofErrorNameInfo`
     pub fn of_error_name_info(i: crate::lean::elab::info_tree::types::ErrorNameInfo) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(6, &[crate::obj::into_obj(i)], 0);
+        let mut o = crate::Obj::ctor(6, [crate::obj::into_obj(i)], 0);
         Info(o)
     }
     /// `Lean.Elab.Info.ofFieldInfo`
     pub fn of_field_info(i: crate::lean::elab::info_tree::types::FieldInfo) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(7, &[crate::obj::into_obj(i)], 0);
+        let mut o = crate::Obj::ctor(7, [crate::obj::into_obj(i)], 0);
         Info(o)
     }
     /// `Lean.Elab.Info.ofCompletionInfo`
     pub fn of_completion_info(i: crate::lean::elab::info_tree::types::CompletionInfo) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(8, &[crate::obj::into_obj(i)], 0);
+        let mut o = crate::Obj::ctor(8, [crate::obj::into_obj(i)], 0);
         Info(o)
     }
     /// `Lean.Elab.Info.ofUserWidgetInfo`
     pub fn of_user_widget_info(i: crate::lean::elab::info_tree::types::UserWidgetInfo) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(9, &[crate::obj::into_obj(i)], 0);
+        let mut o = crate::Obj::ctor(9, [crate::obj::into_obj(i)], 0);
         Info(o)
     }
     /// `Lean.Elab.Info.ofCustomInfo`
     pub fn of_custom_info(i: crate::lean::elab::info_tree::types::CustomInfo) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(10, &[crate::obj::into_obj(i)], 0);
+        let mut o = crate::Obj::ctor(10, [crate::obj::into_obj(i)], 0);
         Info(o)
     }
     /// `Lean.Elab.Info.ofFVarAliasInfo`
     pub fn of_f_var_alias_info(i: crate::lean::elab::info_tree::types::FVarAliasInfo) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(11, &[crate::obj::into_obj(i)], 0);
+        let mut o = crate::Obj::ctor(11, [crate::obj::into_obj(i)], 0);
         Info(o)
     }
     /// `Lean.Elab.Info.ofFieldRedeclInfo`
     pub fn of_field_redecl_info(i: crate::lean::elab::info_tree::types::FieldRedeclInfo) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(12, &[crate::obj::into_obj(i)], 0);
+        let mut o = crate::Obj::ctor(12, [crate::obj::into_obj(i)], 0);
         Info(o)
     }
     /// `Lean.Elab.Info.ofDelabTermInfo`
     pub fn of_delab_term_info(i: crate::lean::elab::info_tree::types::DelabTermInfo) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(13, &[crate::obj::into_obj(i)], 0);
+        let mut o = crate::Obj::ctor(13, [crate::obj::into_obj(i)], 0);
         Info(o)
     }
     /// `Lean.Elab.Info.ofChoiceInfo`
     pub fn of_choice_info(i: crate::lean::elab::info_tree::types::ChoiceInfo) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(14, &[crate::obj::into_obj(i)], 0);
+        let mut o = crate::Obj::ctor(14, [crate::obj::into_obj(i)], 0);
         Info(o)
     }
     /// `Lean.Elab.Info.ofChoiceResolutionInfo`
@@ -1120,19 +1120,19 @@ impl Info {
         i: crate::lean::elab::info_tree::types::ChoiceResolutionInfo,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(15, &[crate::obj::into_obj(i)], 0);
+        let mut o = crate::Obj::ctor(15, [crate::obj::into_obj(i)], 0);
         Info(o)
     }
     /// `Lean.Elab.Info.ofDocInfo`
     pub fn of_doc_info(i: crate::lean::elab::info_tree::types::DocInfo) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(16, &[crate::obj::into_obj(i)], 0);
+        let mut o = crate::Obj::ctor(16, [crate::obj::into_obj(i)], 0);
         Info(o)
     }
     /// `Lean.Elab.Info.ofDocElabInfo`
     pub fn of_doc_elab_info(i: crate::lean::elab::info_tree::types::DocElabInfo) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(17, &[crate::obj::into_obj(i)], 0);
+        let mut o = crate::Obj::ctor(17, [crate::obj::into_obj(i)], 0);
         Info(o)
     }
     pub fn view(&self) -> InfoView<'_> {
@@ -1274,7 +1274,7 @@ impl InfoState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(assignment),
                 crate::obj::into_obj(lazy_assignment),
                 crate::obj::into_obj(trees),
@@ -1394,7 +1394,7 @@ impl InfoTree {
         t: crate::lean::elab::info_tree::types::InfoTree,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(i), crate::obj::into_obj(t)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(i), crate::obj::into_obj(t)], 0);
         InfoTree(o)
     }
     /// `Lean.Elab.InfoTree.node`
@@ -1407,7 +1407,7 @@ impl InfoTree {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[crate::obj::into_obj(i), crate::obj::into_obj(children)],
+            [crate::obj::into_obj(i), crate::obj::into_obj(children)],
             0,
         );
         InfoTree(o)
@@ -1415,7 +1415,7 @@ impl InfoTree {
     /// `Lean.Elab.InfoTree.hole`
     pub fn hole(mvar_id: crate::lean::expr::MVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(mvar_id)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(mvar_id)], 0);
         InfoTree(o)
     }
     pub fn view(&self) -> InfoTreeView<'_> {
@@ -1462,7 +1462,7 @@ impl MacroExpansionInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(lctx),
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(output),
@@ -1540,7 +1540,7 @@ impl<T0: crate::Handle> MonadInfoTree<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(get_info_state),
                 crate::obj::into_obj(modify_info_state),
             ],
@@ -1620,7 +1620,7 @@ impl OptionInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(option_name),
                 crate::obj::into_obj(decl_name),
@@ -1677,19 +1677,19 @@ impl PartialContextInfo {
     /// `Lean.Elab.PartialContextInfo.commandCtx`
     pub fn command_ctx(info: crate::lean::elab::info_tree::types::CommandContextInfo) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(info)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(info)], 0);
         PartialContextInfo(o)
     }
     /// `Lean.Elab.PartialContextInfo.parentDeclCtx`
     pub fn parent_decl_ctx(parent_decl: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(parent_decl)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(parent_decl)], 0);
         PartialContextInfo(o)
     }
     /// `Lean.Elab.PartialContextInfo.autoImplicitCtx`
     pub fn auto_implicit_ctx(auto_implicits: crate::Array<crate::lean::expr::Expr>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(auto_implicits)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(auto_implicits)], 0);
         PartialContextInfo(o)
     }
     pub fn view(&self) -> PartialContextInfoView<'_> {
@@ -1726,7 +1726,7 @@ impl PartialTermInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_elab_info),
                 crate::obj::into_obj(lctx),
                 crate::obj::into_obj(expected_type_q),
@@ -1778,7 +1778,7 @@ impl TacticInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_elab_info),
                 crate::obj::into_obj(mctx_before),
                 crate::obj::into_obj(goals_before),
@@ -1853,7 +1853,7 @@ impl TermInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_elab_info),
                 crate::obj::into_obj(lctx),
                 crate::obj::into_obj(expected_type_q),
@@ -1926,7 +1926,7 @@ impl UserWidgetInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_widget_instance),
                 crate::obj::into_obj(stx),
             ],

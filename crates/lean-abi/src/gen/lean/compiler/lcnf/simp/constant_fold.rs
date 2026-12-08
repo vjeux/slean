@@ -15,7 +15,7 @@ impl FolderEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_folder_olean_entry),
                 crate::obj::into_obj(folder),
             ],
@@ -61,7 +61,7 @@ impl FolderOleanEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(decl_name),
                 crate::obj::into_obj(folder_decl_name),
             ],
@@ -96,7 +96,7 @@ impl<T0: crate::Handle> Literal<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(get_lit), crate::obj::into_obj(mk_lit)],
+            [crate::obj::into_obj(get_lit), crate::obj::into_obj(mk_lit)],
             0,
         );
         Literal(o, core::marker::PhantomData)

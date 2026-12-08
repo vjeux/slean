@@ -60,7 +60,7 @@ impl Decision {
     /// `Lean.Compiler.LCNF.FloatLetIn.Decision.arm`
     pub fn arm(name: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(name)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(name)], 0);
         Decision(o)
     }
     /// `Lean.Compiler.LCNF.FloatLetIn.Decision.default`
@@ -108,7 +108,7 @@ impl FloatState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(decision),
                 crate::obj::into_obj(new_arms),
             ],

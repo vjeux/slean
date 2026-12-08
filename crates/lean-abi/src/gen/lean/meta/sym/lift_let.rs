@@ -18,7 +18,7 @@ impl Decl {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(fvar),
                 crate::obj::into_obj(user_name),
                 crate::obj::into_obj(r#type),
@@ -133,7 +133,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(cache),
                 crate::obj::into_obj(cache_closed),
                 crate::obj::into_obj(has_let_cache),

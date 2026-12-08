@@ -57,7 +57,7 @@ impl _1 {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(info),
                 crate::obj::into_obj(subexpr_pos),
                 crate::obj::into_obj(diff_status_q),
@@ -112,7 +112,7 @@ impl SubexprInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(info),
                 crate::obj::into_obj(subexpr_pos),
                 crate::obj::into_obj(diff_status_q),

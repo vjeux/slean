@@ -15,7 +15,7 @@ impl ByteIterator {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(s), crate::obj::into_obj(offset)],
+            [crate::obj::into_obj(s), crate::obj::into_obj(offset)],
             0,
         );
         ByteIterator(o)
@@ -84,7 +84,7 @@ impl RevByteIterator {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(s), crate::obj::into_obj(offset)],
+            [crate::obj::into_obj(s), crate::obj::into_obj(offset)],
             0,
         );
         RevByteIterator(o)

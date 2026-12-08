@@ -16,7 +16,7 @@ impl ClosedTermCache {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(map),
                 crate::obj::into_obj(const_names),
                 crate::obj::into_obj(rev_exprs),

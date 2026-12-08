@@ -10,7 +10,7 @@ impl AuxLemmaKey {
     /// `Lean.Meta.AuxLemmaKey.mk`
     pub fn mk(r#type: crate::lean::expr::Expr, is_private: bool, defeq: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(r#type)], 2);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(r#type)], 2);
         unsafe { o.set_scalar::<u8>(8, is_private as u8) };
         unsafe { o.set_scalar::<u8>(9, defeq as u8) };
         AuxLemmaKey(o)

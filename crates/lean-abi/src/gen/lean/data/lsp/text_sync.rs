@@ -17,7 +17,7 @@ impl DidChangeTextDocumentParams {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(text_document),
                 crate::obj::into_obj(content_changes),
             ],
@@ -136,7 +136,7 @@ impl DidSaveTextDocumentParams {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(text_document),
                 crate::obj::into_obj(text_q),
             ],
@@ -183,7 +183,7 @@ impl TextDocumentChangeRegistrationOptions {
         sync_kind: crate::lean::data::lsp::text_sync::TextDocumentSyncKind,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(document_selector_q)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(document_selector_q)], 1);
         unsafe { o.set_scalar::<u8>(8, sync_kind as u8) };
         TextDocumentChangeRegistrationOptions(o)
     }
@@ -239,7 +239,7 @@ impl TextDocumentContentChangeEvent {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(range), crate::obj::into_obj(text)],
+            [crate::obj::into_obj(range), crate::obj::into_obj(text)],
             0,
         );
         TextDocumentContentChangeEvent(o)
@@ -247,7 +247,7 @@ impl TextDocumentContentChangeEvent {
     /// `Lean.Lsp.TextDocumentContentChangeEvent.fullChange`
     pub fn full_change(text: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(text)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(text)], 0);
         TextDocumentContentChangeEvent(o)
     }
     pub fn view(&self) -> TextDocumentContentChangeEventView<'_> {
@@ -311,7 +311,7 @@ impl TextDocumentSyncOptions {
         save_q: crate::Option<crate::Boxed<bool>>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(save_q)], 4);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(save_q)], 4);
         unsafe { o.set_scalar::<u8>(8, open_close as u8) };
         unsafe { o.set_scalar::<u8>(9, change as u8) };
         unsafe { o.set_scalar::<u8>(10, will_save as u8) };

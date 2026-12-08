@@ -30,13 +30,13 @@ impl<T0: crate::Handle> Trie<T0> {
     /// `Lean.Data.Trie.leaf`
     pub fn leaf(a0: crate::Option<T0>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0)], 0);
         Trie(o, core::marker::PhantomData)
     }
     /// `Lean.Data.Trie.node1`
     pub fn node1(a0: crate::Option<T0>, a1: u8, a2: crate::lean::data::trie::Trie<T0>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0), crate::obj::into_obj(a2)], 1);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0), crate::obj::into_obj(a2)], 1);
         unsafe { o.set_scalar::<u8>(16, a1) };
         Trie(o, core::marker::PhantomData)
     }
@@ -49,7 +49,7 @@ impl<T0: crate::Handle> Trie<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[
+            [
                 crate::obj::into_obj(a0),
                 crate::obj::into_obj(a1),
                 crate::obj::into_obj(a2),

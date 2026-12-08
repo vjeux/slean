@@ -15,7 +15,7 @@ impl Duration {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(second), crate::obj::into_obj(nano)],
+            [crate::obj::into_obj(second), crate::obj::into_obj(nano)],
             0,
         );
         Duration(o)

@@ -102,7 +102,7 @@ impl Message {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(id),
                 crate::obj::into_obj(method),
                 crate::obj::into_obj(params_q),
@@ -119,7 +119,7 @@ impl Message {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[crate::obj::into_obj(method), crate::obj::into_obj(params_q)],
+            [crate::obj::into_obj(method), crate::obj::into_obj(params_q)],
             0,
         );
         Message(o)
@@ -132,7 +132,7 @@ impl Message {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[crate::obj::into_obj(id), crate::obj::into_obj(result)],
+            [crate::obj::into_obj(id), crate::obj::into_obj(result)],
             0,
         );
         Message(o)
@@ -147,7 +147,7 @@ impl Message {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[
+            [
                 crate::obj::into_obj(id),
                 crate::obj::into_obj(message),
                 crate::obj::into_obj(data_q),
@@ -291,7 +291,7 @@ impl MessageMetaData {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(id), crate::obj::into_obj(method)],
+            [crate::obj::into_obj(id), crate::obj::into_obj(method)],
             0,
         );
         MessageMetaData(o)
@@ -299,13 +299,13 @@ impl MessageMetaData {
     /// `Lean.JsonRpc.MessageMetaData.notification`
     pub fn notification(method: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(method)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(method)], 0);
         MessageMetaData(o)
     }
     /// `Lean.JsonRpc.MessageMetaData.response`
     pub fn response(id: crate::lean::data::json_rpc::RequestID) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(id)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(id)], 0);
         MessageMetaData(o)
     }
     /// `Lean.JsonRpc.MessageMetaData.responseError`
@@ -318,7 +318,7 @@ impl MessageMetaData {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[
+            [
                 crate::obj::into_obj(id),
                 crate::obj::into_obj(message),
                 crate::obj::into_obj(data_q),
@@ -367,7 +367,7 @@ impl<T0: crate::Handle> Notification<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(method), crate::obj::into_obj(param)],
+            [crate::obj::into_obj(method), crate::obj::into_obj(param)],
             0,
         );
         Notification(o, core::marker::PhantomData)
@@ -405,7 +405,7 @@ impl<T0: crate::Handle> Request<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(id),
                 crate::obj::into_obj(method),
                 crate::obj::into_obj(param),
@@ -467,13 +467,13 @@ impl RequestID {
     /// `Lean.JsonRpc.RequestID.str`
     pub fn str(s: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(s)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(s)], 0);
         RequestID(o)
     }
     /// `Lean.JsonRpc.RequestID.num`
     pub fn num(n: crate::lean::data::json::basic::JsonNumber) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(n)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(n)], 0);
         RequestID(o)
     }
     /// `Lean.JsonRpc.RequestID.null`
@@ -508,7 +508,7 @@ impl<T0: crate::Handle> Response<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(id), crate::obj::into_obj(result)],
+            [crate::obj::into_obj(id), crate::obj::into_obj(result)],
             0,
         );
         Response(o, core::marker::PhantomData)
@@ -551,7 +551,7 @@ impl<T0: crate::Handle> ResponseError<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(id),
                 crate::obj::into_obj(message),
                 crate::obj::into_obj(data_q),

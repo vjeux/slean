@@ -15,7 +15,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(base_name),
                 crate::obj::into_obj(scc_decls),
             ],
@@ -59,7 +59,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(decls),
                 crate::obj::into_obj(fvar_decision_cache),
             ],

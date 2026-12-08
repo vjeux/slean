@@ -42,7 +42,7 @@ impl ReferencedObject {
     /// `Lean.Server.ReferencedObject.mk`
     pub fn mk(obj: crate::Obj, id: usize, rc: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(obj), crate::obj::into_obj(rc)], 8);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(obj), crate::obj::into_obj(rc)], 8);
         unsafe { o.set_scalar::<usize>(16, id as usize) };
         ReferencedObject(o)
     }
@@ -80,7 +80,7 @@ impl<T0: crate::Handle> RpcEncodable<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(rpc_encode),
                 crate::obj::into_obj(rpc_decode),
             ],
@@ -132,7 +132,7 @@ impl RpcObjectStore {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(alive_refs),
                 crate::obj::into_obj(refs_by_id),
             ],
@@ -217,7 +217,7 @@ impl<T0: crate::Handle> WithRpcRef<T0> {
     /// `_private.Lean.Server.Rpc.Basic.0.Lean.Server.WithRpcRef.mk'`
     pub fn mk(val: T0, id: usize) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(val)], 8);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(val)], 8);
         unsafe { o.set_scalar::<usize>(8, id as usize) };
         WithRpcRef(o, core::marker::PhantomData)
     }

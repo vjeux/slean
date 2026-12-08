@@ -15,7 +15,7 @@ impl Result {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(invariants), crate::obj::into_obj(vcs)],
+            [crate::obj::into_obj(invariants), crate::obj::into_obj(vcs)],
             0,
         );
         Result(o)

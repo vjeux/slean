@@ -29,7 +29,7 @@ impl CommRingState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_ring_state),
                 crate::obj::into_obj(denote_entries),
                 crate::obj::into_obj(next_id),
@@ -192,7 +192,7 @@ impl DiseqCnstr {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(lhs),
                 crate::obj::into_obj(rhs),
                 crate::obj::into_obj(rlhs),
@@ -300,7 +300,7 @@ impl EqCnstr {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(p),
                 crate::obj::into_obj(h),
                 crate::obj::into_obj(sugar),
@@ -425,7 +425,7 @@ impl EqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(a),
                 crate::obj::into_obj(b),
                 crate::obj::into_obj(ra),
@@ -447,7 +447,7 @@ impl EqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(a),
                 crate::obj::into_obj(b),
                 crate::obj::into_obj(sa),
@@ -471,7 +471,7 @@ impl EqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[
+            [
                 crate::obj::into_obj(k1),
                 crate::obj::into_obj(m1),
                 crate::obj::into_obj(c1),
@@ -494,7 +494,7 @@ impl EqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[
+            [
                 crate::obj::into_obj(k1),
                 crate::obj::into_obj(c1),
                 crate::obj::into_obj(k2),
@@ -511,7 +511,7 @@ impl EqCnstrProof {
         e: crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(k), crate::obj::into_obj(e)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(k), crate::obj::into_obj(e)], 0);
         EqCnstrProof(o)
     }
     /// `Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.div`
@@ -520,7 +520,7 @@ impl EqCnstrProof {
         e: crate::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[crate::obj::into_obj(k), crate::obj::into_obj(e)], 0);
+        let mut o = crate::Obj::ctor(5, [crate::obj::into_obj(k), crate::obj::into_obj(e)], 0);
         EqCnstrProof(o)
     }
     /// `Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.gcd`
@@ -533,7 +533,7 @@ impl EqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             6,
-            &[
+            [
                 crate::obj::into_obj(a),
                 crate::obj::into_obj(b),
                 crate::obj::into_obj(c1),
@@ -552,7 +552,7 @@ impl EqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             7,
-            &[
+            [
                 crate::obj::into_obj(k),
                 crate::obj::into_obj(c1),
                 crate::obj::into_obj(c2),
@@ -674,7 +674,7 @@ impl<T0: crate::Handle> MonadCommRingState<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(get_comm_ring_state),
                 crate::obj::into_obj(modify_comm_ring_state),
             ],
@@ -715,7 +715,7 @@ impl<T0: crate::Handle> MonadRingState<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(get_ring_state),
                 crate::obj::into_obj(modify_ring_state),
             ],
@@ -756,7 +756,7 @@ impl<T0: crate::Handle> MonadSemiringState<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(get_semiring_state),
                 crate::obj::into_obj(modify_semiring_state),
             ],
@@ -818,7 +818,7 @@ impl PolyDerivation {
     /// `Lean.Meta.Grind.Arith.CommRing.PolyDerivation.input`
     pub fn input(p: crate::init::grind::ring::comm_solver::Poly) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(p)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(p)], 0);
         PolyDerivation(o)
     }
     /// `Lean.Meta.Grind.Arith.CommRing.PolyDerivation.step`
@@ -833,7 +833,7 @@ impl PolyDerivation {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(p),
                 crate::obj::into_obj(k1),
                 crate::obj::into_obj(d),
@@ -854,7 +854,7 @@ impl PolyDerivation {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[
+            [
                 crate::obj::into_obj(p),
                 crate::obj::into_obj(d),
                 crate::obj::into_obj(c),
@@ -917,7 +917,7 @@ impl RingState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(vars),
                 crate::obj::into_obj(var_map),
                 crate::obj::into_obj(denote),
@@ -960,7 +960,7 @@ impl SemiringState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(denote),
                 crate::obj::into_obj(vars),
                 crate::obj::into_obj(var_map),
@@ -1022,7 +1022,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(rings),
                 crate::obj::into_obj(expr_to_ring_id),
                 crate::obj::into_obj(semirings),

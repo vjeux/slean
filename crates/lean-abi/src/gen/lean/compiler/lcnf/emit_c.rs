@@ -18,7 +18,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(local_decls),
                 crate::obj::into_obj(other_module_decls),
                 crate::obj::into_obj(mod_name),
@@ -178,7 +178,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(buf),
                 crate::obj::into_obj(var_mangle_cache),
                 crate::obj::into_obj(fun_mangle_cache),

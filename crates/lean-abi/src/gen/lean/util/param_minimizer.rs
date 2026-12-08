@@ -16,7 +16,7 @@ impl Result {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(param_mask),
                 crate::obj::into_obj(num_calls),
             ],
@@ -95,7 +95,7 @@ impl<T0: crate::Handle> Context<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(initial_mask),
                 crate::obj::into_obj(test),
                 crate::obj::into_obj(max_calls),
@@ -152,7 +152,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(cur),
                 crate::obj::into_obj(added),
                 crate::obj::into_obj(num_calls),

@@ -20,7 +20,7 @@ impl InlineCandidateInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(params),
                 crate::obj::into_obj(value),
                 crate::obj::into_obj(f_type),

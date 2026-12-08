@@ -12,7 +12,7 @@ impl DecreasingBy {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(r#ref), crate::obj::into_obj(tactic)],
+            [crate::obj::into_obj(r#ref), crate::obj::into_obj(tactic)],
             0,
         );
         DecreasingBy(o)
@@ -48,7 +48,7 @@ impl PartialFixpoint {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(r#ref), crate::obj::into_obj(term_q)],
+            [crate::obj::into_obj(r#ref), crate::obj::into_obj(term_q)],
             1,
         );
         unsafe { o.set_scalar::<u8>(16, fixpoint_type as u8) };
@@ -136,7 +136,7 @@ impl TerminationBy {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(vars),
                 crate::obj::into_obj(body),
@@ -209,7 +209,7 @@ impl TerminationHints {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(termination_by_q_q),
                 crate::obj::into_obj(termination_by_q),

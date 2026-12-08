@@ -12,7 +12,7 @@ impl RecursionContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(belows), crate::obj::into_obj(motives)],
+            [crate::obj::into_obj(belows), crate::obj::into_obj(motives)],
             0,
         );
         RecursionContext(o)
@@ -54,7 +54,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(level_params),
                 crate::obj::into_obj(params),
                 crate::obj::into_obj(motives),
@@ -165,7 +165,7 @@ impl NewDecl {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(decl),
                 crate::obj::into_obj(ind_name),
                 crate::obj::into_obj(vars),
@@ -183,7 +183,7 @@ impl NewDecl {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(decl),
                 crate::obj::into_obj(motive_idx),
                 crate::obj::into_obj(vars),

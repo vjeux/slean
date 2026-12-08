@@ -12,7 +12,7 @@ impl<T0: crate::Handle> TraverseFVar<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(map_f_var_m),
                 crate::obj::into_obj(for_f_var_m),
             ],

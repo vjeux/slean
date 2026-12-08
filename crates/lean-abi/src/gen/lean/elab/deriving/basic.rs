@@ -16,7 +16,7 @@ impl DerivingClassView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(r#ref), crate::obj::into_obj(cls)],
+            [crate::obj::into_obj(r#ref), crate::obj::into_obj(cls)],
             1,
         );
         unsafe { o.set_scalar::<u8>(16, has_expose as u8) };
@@ -56,7 +56,7 @@ impl MkInstResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(inst_type),
                 crate::obj::into_obj(inst_val),
             ],

@@ -28,7 +28,7 @@ impl MatchKind {
     /// `Lean.Elab.Tactic.GuardExpr.MatchKind.defEq`
     pub fn def_eq(red: crate::init::meta_types::TransparencyMode) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[], 1);
+        let mut o = crate::Obj::ctor(1, [], 1);
         unsafe { o.set_scalar::<u8>(0, red as u8) };
         MatchKind(o)
     }

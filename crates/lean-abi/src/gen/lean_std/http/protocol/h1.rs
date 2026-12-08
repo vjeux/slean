@@ -22,7 +22,7 @@ impl Machine {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(reader),
                 crate::obj::into_obj(writer),
                 crate::obj::into_obj(config),
@@ -143,7 +143,7 @@ impl PulledChunk {
         chunk: crate::lean_std::http::data::chunk::Chunk,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(chunk)], 2);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(chunk)], 2);
         unsafe { o.set_scalar::<u8>(8, r#final as u8) };
         unsafe { o.set_scalar::<u8>(9, incomplete as u8) };
         PulledChunk(o)
@@ -185,7 +185,7 @@ impl StepResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(events), crate::obj::into_obj(output)],
+            [crate::obj::into_obj(events), crate::obj::into_obj(output)],
             0,
         );
         StepResult(o)
@@ -237,7 +237,7 @@ impl BodyMode {
     /// `_private.Std.Http.Protocol.H1.0.Std.Http.Protocol.H1.Machine.BodyMode.fixed`
     pub fn fixed(n: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(n)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(n)], 0);
         BodyMode(o)
     }
     /// `_private.Std.Http.Protocol.H1.0.Std.Http.Protocol.H1.Machine.BodyMode.chunked`

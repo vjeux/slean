@@ -33,13 +33,13 @@ impl Expr {
     /// `Nat.Internal.Linear.Expr.num`
     pub fn num(v: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(v)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(v)], 0);
         Expr(o)
     }
     /// `Nat.Internal.Linear.Expr.var`
     pub fn var(i: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(i)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(i)], 0);
         Expr(o)
     }
     /// `Nat.Internal.Linear.Expr.add`
@@ -48,19 +48,19 @@ impl Expr {
         b: crate::init::data::nat::internal::linear::Expr,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(a), crate::obj::into_obj(b)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(a), crate::obj::into_obj(b)], 0);
         Expr(o)
     }
     /// `Nat.Internal.Linear.Expr.mulL`
     pub fn mul_l(k: crate::Nat, a: crate::init::data::nat::internal::linear::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(k), crate::obj::into_obj(a)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(k), crate::obj::into_obj(a)], 0);
         Expr(o)
     }
     /// `Nat.Internal.Linear.Expr.mulR`
     pub fn mul_r(a: crate::init::data::nat::internal::linear::Expr, k: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(a), crate::obj::into_obj(k)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(a), crate::obj::into_obj(k)], 0);
         Expr(o)
     }
     pub fn view(&self) -> ExprView<'_> {
@@ -113,11 +113,7 @@ impl ExprCnstr {
         rhs: crate::init::data::nat::internal::linear::Expr,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            0,
-            &[crate::obj::into_obj(lhs), crate::obj::into_obj(rhs)],
-            1,
-        );
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(lhs), crate::obj::into_obj(rhs)], 1);
         unsafe { o.set_scalar::<u8>(16, eq as u8) };
         ExprCnstr(o)
     }
@@ -163,11 +159,7 @@ impl PolyCnstr {
         rhs: crate::List<crate::Prod<crate::Nat, crate::Nat>>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            0,
-            &[crate::obj::into_obj(lhs), crate::obj::into_obj(rhs)],
-            1,
-        );
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(lhs), crate::obj::into_obj(rhs)], 1);
         unsafe { o.set_scalar::<u8>(16, eq as u8) };
         PolyCnstr(o)
     }

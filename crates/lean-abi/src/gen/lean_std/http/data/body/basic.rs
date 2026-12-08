@@ -20,7 +20,7 @@ impl<T0: crate::Handle> Body<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(recv),
                 crate::obj::into_obj(close),
                 crate::obj::into_obj(is_closed),

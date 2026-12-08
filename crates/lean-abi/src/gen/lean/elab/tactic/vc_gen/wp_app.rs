@@ -17,7 +17,7 @@ impl WPApp {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(expr),
                 crate::obj::into_obj(head),
                 crate::obj::into_obj(args),

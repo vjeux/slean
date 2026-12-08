@@ -16,7 +16,7 @@ impl CPUInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(model),
                 crate::obj::into_obj(speed),
                 crate::obj::into_obj(times),
@@ -68,7 +68,7 @@ impl CPUTimes {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(user_time),
                 crate::obj::into_obj(nice_time),
                 crate::obj::into_obj(system_time),
@@ -219,7 +219,7 @@ impl GroupInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(group_name),
                 crate::obj::into_obj(group_id),
                 crate::obj::into_obj(members),
@@ -267,7 +267,7 @@ impl OSInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(release),
                 crate::obj::into_obj(version),
@@ -324,7 +324,7 @@ impl SystemUser {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(username),
                 crate::obj::into_obj(user_id),
                 crate::obj::into_obj(group_id),

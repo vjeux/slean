@@ -19,7 +19,7 @@ impl GoalsAtResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(ctx_info),
                 crate::obj::into_obj(tactic_info),
                 crate::obj::into_obj(priority),
@@ -95,7 +95,7 @@ impl HoverableInfoPrio {
         is_partial_term_info: bool,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(size)], 3);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(size)], 3);
         unsafe { o.set_scalar::<u8>(8, is_hover_pos_on_stop as u8) };
         unsafe { o.set_scalar::<u8>(9, is_variable_info as u8) };
         unsafe { o.set_scalar::<u8>(10, is_partial_term_info as u8) };
@@ -148,7 +148,7 @@ impl InfoWithCtx {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(ctx),
                 crate::obj::into_obj(info),
                 crate::obj::into_obj(children),

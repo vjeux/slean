@@ -16,7 +16,7 @@ impl ExplicitSourceView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(fvar),
                 crate::obj::into_obj(struct_name),
@@ -81,7 +81,7 @@ impl FieldLHS {
     /// `Lean.Elab.Term.StructInst.FieldLHS.fieldName`
     pub fn field_name(ident: crate::init::prelude::Syntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(ident)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(ident)], 0);
         FieldLHS(o)
     }
     /// `Lean.Elab.Term.StructInst.FieldLHS.parentFieldName`
@@ -93,7 +93,7 @@ impl FieldLHS {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(struct_name),
                 crate::obj::into_obj(name),
@@ -107,7 +107,7 @@ impl FieldLHS {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[crate::obj::into_obj(r#ref), crate::obj::into_obj(idx)],
+            [crate::obj::into_obj(r#ref), crate::obj::into_obj(idx)],
             0,
         );
         FieldLHS(o)
@@ -120,7 +120,7 @@ impl FieldLHS {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[crate::obj::into_obj(r#ref), crate::obj::into_obj(index)],
+            [crate::obj::into_obj(r#ref), crate::obj::into_obj(index)],
             0,
         );
         FieldLHS(o)
@@ -163,7 +163,7 @@ impl FieldView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(lhs),
                 crate::obj::into_obj(val),
@@ -213,7 +213,7 @@ impl SourcesView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(explicit),
                 crate::obj::into_obj(implicit),
             ],
@@ -269,7 +269,7 @@ impl StructInstView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(fields),
                 crate::obj::into_obj(sources),
@@ -324,7 +324,7 @@ impl CtorHeaderResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(ctor_fn),
                 crate::obj::into_obj(ctor_fn_type),
                 crate::obj::into_obj(struct_type),
@@ -387,7 +387,7 @@ impl ExpandedField {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(val),
@@ -454,7 +454,7 @@ impl ExpandedFieldVal {
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.ExpandedFieldVal.term`
     pub fn term(stx: crate::init::prelude::TSyntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(stx)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(stx)], 0);
         ExpandedFieldVal(o)
     }
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.ExpandedFieldVal.proj`
@@ -467,7 +467,7 @@ impl ExpandedFieldVal {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(fvar_id),
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(parent_struct_name),
@@ -480,7 +480,7 @@ impl ExpandedFieldVal {
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.ExpandedFieldVal.source`
     pub fn source(fvar: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(fvar)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(fvar)], 0);
         ExpandedFieldVal(o)
     }
     /// `_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.ExpandedFieldVal.nested`
@@ -492,7 +492,7 @@ impl ExpandedFieldVal {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[
+            [
                 crate::obj::into_obj(field_views),
                 crate::obj::into_obj(sources),
                 crate::obj::into_obj(extra_refs),
@@ -556,7 +556,7 @@ impl PendingField {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(field_name),
                 crate::obj::into_obj(field_type),
                 crate::obj::into_obj(val_q),
@@ -632,7 +632,7 @@ impl SavedState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(term_state),
                 crate::obj::into_obj(state),
             ],
@@ -685,7 +685,7 @@ impl StructInstContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(view_),
                 crate::obj::into_obj(struct_name),
                 crate::obj::into_obj(struct_type),
@@ -811,7 +811,7 @@ impl StructInstState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#type),
                 crate::obj::into_obj(struct_name_set),
                 crate::obj::into_obj(field_map),

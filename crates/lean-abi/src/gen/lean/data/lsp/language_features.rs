@@ -15,7 +15,7 @@ impl CallHierarchyIncomingCall {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(from),
                 crate::obj::into_obj(from_ranges),
             ],
@@ -107,7 +107,7 @@ impl CallHierarchyItem {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(tags_q),
                 crate::obj::into_obj(detail_q),
@@ -205,7 +205,7 @@ impl CallHierarchyOutgoingCall {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(to), crate::obj::into_obj(from_ranges)],
+            [crate::obj::into_obj(to), crate::obj::into_obj(from_ranges)],
             0,
         );
         CallHierarchyOutgoingCall(o)
@@ -322,7 +322,7 @@ impl Color {
     /// `Lean.Lsp.Color.mk`
     pub fn mk(red: f64, green: f64, blue: f64, alpha: f64) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 32);
+        let mut o = crate::Obj::ctor(0, [], 32);
         unsafe { o.set_scalar::<f64>(0, red) };
         unsafe { o.set_scalar::<f64>(8, green) };
         unsafe { o.set_scalar::<f64>(16, blue) };
@@ -373,7 +373,7 @@ impl ColorInformation {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(range), crate::obj::into_obj(color)],
+            [crate::obj::into_obj(range), crate::obj::into_obj(color)],
             0,
         );
         ColorInformation(o)
@@ -416,13 +416,13 @@ impl CompletionIdentifier {
     /// `Lean.Lsp.CompletionIdentifier.const`
     pub fn r#const(decl_name: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(decl_name)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(decl_name)], 0);
         CompletionIdentifier(o)
     }
     /// `Lean.Lsp.CompletionIdentifier.fvar`
     pub fn fvar(id: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(id)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(id)], 0);
         CompletionIdentifier(o)
     }
     pub fn view(&self) -> CompletionIdentifierView<'_> {
@@ -462,7 +462,7 @@ impl CompletionItem {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(label),
                 crate::obj::into_obj(detail_q),
                 crate::obj::into_obj(documentation_q),
@@ -710,7 +710,7 @@ impl CompletionList {
         items: crate::Array<crate::lean::data::lsp::language_features::CompletionItem>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(items)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(items)], 1);
         unsafe { o.set_scalar::<u8>(8, is_incomplete as u8) };
         CompletionList(o)
     }
@@ -753,7 +753,7 @@ impl CompletionOptions {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(trigger_characters_q),
                 crate::obj::into_obj(all_commit_characters_q),
             ],
@@ -923,7 +923,7 @@ impl DocumentColorParams {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_work_done_progress_params),
                 crate::obj::into_obj(to_partial_result_params),
                 crate::obj::into_obj(text_document),
@@ -991,7 +991,7 @@ impl DocumentHighlight {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(range), crate::obj::into_obj(kind_q)],
+            [crate::obj::into_obj(range), crate::obj::into_obj(kind_q)],
             0,
         );
         DocumentHighlight(o)
@@ -1110,7 +1110,7 @@ impl DocumentSymbol {
         >,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(sym)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(sym)], 0);
         DocumentSymbol(o)
     }
     pub fn sym(
@@ -1154,7 +1154,7 @@ impl<T0: crate::Handle> DocumentSymbolAux<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(detail_q),
                 crate::obj::into_obj(range),
@@ -1319,7 +1319,7 @@ impl FoldingRange {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(start_line),
                 crate::obj::into_obj(end_line),
                 crate::obj::into_obj(kind_q),
@@ -1441,7 +1441,7 @@ impl Hover {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(contents),
                 crate::obj::into_obj(range_q),
             ],
@@ -1533,7 +1533,7 @@ impl InlayHint {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(position),
                 crate::obj::into_obj(label),
                 crate::obj::into_obj(kind_q),
@@ -1653,7 +1653,7 @@ impl InlayHintClientCapabilities {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(dynamic_registration_q),
                 crate::obj::into_obj(resolve_support_q),
             ],
@@ -1733,7 +1733,7 @@ impl InlayHintLabel {
     /// `Lean.Lsp.InlayHintLabel.name`
     pub fn name(n: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(n)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(n)], 0);
         InlayHintLabel(o)
     }
     /// `Lean.Lsp.InlayHintLabel.parts`
@@ -1741,7 +1741,7 @@ impl InlayHintLabel {
         p: crate::Array<crate::lean::data::lsp::language_features::InlayHintLabelPart>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(p)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(p)], 0);
         InlayHintLabel(o)
     }
     pub fn view(&self) -> InlayHintLabelView<'_> {
@@ -1777,7 +1777,7 @@ impl InlayHintLabelPart {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(value),
                 crate::obj::into_obj(tooltip_q),
                 crate::obj::into_obj(location_q),
@@ -1845,7 +1845,7 @@ impl InlayHintOptions {
         resolve_provider_q: crate::Option<crate::Boxed<bool>>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(resolve_provider_q)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(resolve_provider_q)], 1);
         unsafe { o.set_scalar::<u8>(8, to_work_done_progress_options as u8) };
         InlayHintOptions(o)
     }
@@ -1880,7 +1880,7 @@ impl InlayHintParams {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_work_done_progress_params),
                 crate::obj::into_obj(text_document),
                 crate::obj::into_obj(range),
@@ -1945,13 +1945,13 @@ impl InlayHintTooltip {
     /// `Lean.Lsp.InlayHintTooltip.plaintext`
     pub fn plaintext(text: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(text)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(text)], 0);
         InlayHintTooltip(o)
     }
     /// `Lean.Lsp.InlayHintTooltip.markdown`
     pub fn markdown(markup: crate::lean::data::lsp::basic::MarkupContent) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(markup)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(markup)], 0);
         InlayHintTooltip(o)
     }
     pub fn view(&self) -> InlayHintTooltipView<'_> {
@@ -1985,7 +1985,7 @@ impl InsertReplaceEdit {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(new_text),
                 crate::obj::into_obj(insert),
                 crate::obj::into_obj(replace),
@@ -2031,7 +2031,7 @@ impl ParameterInformation {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(label),
                 crate::obj::into_obj(documentation_q),
             ],
@@ -2087,7 +2087,7 @@ impl ParameterInformationLabel {
     /// `Lean.Lsp.ParameterInformationLabel.name`
     pub fn name(name: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(name)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(name)], 0);
         ParameterInformationLabel(o)
     }
     /// `Lean.Lsp.ParameterInformationLabel.range`
@@ -2095,7 +2095,7 @@ impl ParameterInformationLabel {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(start_utf16_offset),
                 crate::obj::into_obj(end_utf16_offset),
             ],
@@ -2174,7 +2174,7 @@ impl ReferenceParams {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(to_text_document_position_params)],
+            [crate::obj::into_obj(to_text_document_position_params)],
             1,
         );
         unsafe { o.set_scalar::<u8>(8, context as u8) };
@@ -2221,7 +2221,7 @@ impl RenameParams {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_text_document_position_params),
                 crate::obj::into_obj(new_name),
             ],
@@ -2279,7 +2279,7 @@ impl ResolvableCompletionItem {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(label),
                 crate::obj::into_obj(detail_q),
                 crate::obj::into_obj(documentation_q),
@@ -2414,7 +2414,7 @@ impl ResolvableCompletionItemData {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(uri),
                 crate::obj::into_obj(pos),
                 crate::obj::into_obj(c_pos_q),
@@ -2476,7 +2476,7 @@ impl ResolvableCompletionList {
         items: crate::Array<crate::lean::data::lsp::language_features::ResolvableCompletionItem>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(items)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(items)], 1);
         unsafe { o.set_scalar::<u8>(8, is_incomplete as u8) };
         ResolvableCompletionList(o)
     }
@@ -2662,7 +2662,7 @@ impl SemanticTokens {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(result_id_q),
                 crate::obj::into_obj(data),
             ],
@@ -2700,7 +2700,7 @@ impl SemanticTokensLegend {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(token_types),
                 crate::obj::into_obj(token_modifiers),
             ],
@@ -2737,7 +2737,7 @@ impl SemanticTokensOptions {
         full: bool,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(legend)], 2);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(legend)], 2);
         unsafe { o.set_scalar::<u8>(8, range as u8) };
         unsafe { o.set_scalar::<u8>(9, full as u8) };
         SemanticTokensOptions(o)
@@ -2819,7 +2819,7 @@ impl SemanticTokensRangeParams {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(text_document),
                 crate::obj::into_obj(range),
             ],
@@ -2864,7 +2864,7 @@ impl SignatureHelp {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(signatures),
                 crate::obj::into_obj(active_signature_q),
                 crate::obj::into_obj(active_parameter_q),
@@ -2921,7 +2921,7 @@ impl SignatureHelpContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(trigger_character_q),
                 crate::obj::into_obj(active_signature_help_q),
             ],
@@ -2991,7 +2991,7 @@ impl SignatureHelpOptions {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(trigger_characters_q),
                 crate::obj::into_obj(retrigger_characters_q),
             ],
@@ -3038,7 +3038,7 @@ impl SignatureHelpParams {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_text_document_position_params),
                 crate::obj::into_obj(to_work_done_progress_params),
                 crate::obj::into_obj(context_q),
@@ -3143,7 +3143,7 @@ impl SignatureInformation {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(label),
                 crate::obj::into_obj(documentation_q),
                 crate::obj::into_obj(parameters_q),
@@ -3218,7 +3218,7 @@ impl SymbolInformation {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(tags),
                 crate::obj::into_obj(location),

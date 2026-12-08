@@ -25,7 +25,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(fun_id),
                 crate::obj::into_obj(ctor_val_q),
                 crate::obj::into_obj(param_decls),
@@ -163,7 +163,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(found),
                 crate::obj::into_obj(vars),
                 crate::obj::into_obj(choice_resolutions),

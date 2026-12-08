@@ -16,7 +16,7 @@ impl<T0: crate::Handle> Context<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(var_name),
                 crate::obj::into_obj(category_attr),
                 crate::obj::into_obj(combinator_attr),

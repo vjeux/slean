@@ -16,7 +16,7 @@ impl FocusResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(focus_hyp),
                 crate::obj::into_obj(rest_hyps),
                 crate::obj::into_obj(proof),

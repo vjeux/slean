@@ -15,7 +15,7 @@ impl FindUsedContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(decl), crate::obj::into_obj(params)],
+            [crate::obj::into_obj(decl), crate::obj::into_obj(params)],
             0,
         );
         FindUsedContext(o)
@@ -97,7 +97,7 @@ impl ReduceArityContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(decl_name),
                 crate::obj::into_obj(aux_decl_name),
                 crate::obj::into_obj(param_mask),

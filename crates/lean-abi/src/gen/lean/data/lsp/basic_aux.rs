@@ -12,7 +12,7 @@ impl Position {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(line), crate::obj::into_obj(character)],
+            [crate::obj::into_obj(line), crate::obj::into_obj(character)],
             0,
         );
         Position(o)
@@ -47,7 +47,7 @@ impl Range {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(start), crate::obj::into_obj(end)],
+            [crate::obj::into_obj(start), crate::obj::into_obj(end)],
             0,
         );
         Range(o)

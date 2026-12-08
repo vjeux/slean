@@ -41,19 +41,19 @@ impl HeadIndex {
     /// `Lean.HeadIndex.fvar`
     pub fn fvar(fvar_id: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(fvar_id)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(fvar_id)], 0);
         HeadIndex(o)
     }
     /// `Lean.HeadIndex.mvar`
     pub fn mvar(mvar_id: crate::lean::expr::MVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(mvar_id)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(mvar_id)], 0);
         HeadIndex(o)
     }
     /// `Lean.HeadIndex.const`
     pub fn r#const(const_name: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(const_name)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(const_name)], 0);
         HeadIndex(o)
     }
     /// `Lean.HeadIndex.proj`
@@ -61,7 +61,7 @@ impl HeadIndex {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[crate::obj::into_obj(struct_name), crate::obj::into_obj(idx)],
+            [crate::obj::into_obj(struct_name), crate::obj::into_obj(idx)],
             0,
         );
         HeadIndex(o)
@@ -69,7 +69,7 @@ impl HeadIndex {
     /// `Lean.HeadIndex.lit`
     pub fn lit(lit_val: crate::lean::expr::Literal) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(lit_val)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(lit_val)], 0);
         HeadIndex(o)
     }
     /// `Lean.HeadIndex.sort`

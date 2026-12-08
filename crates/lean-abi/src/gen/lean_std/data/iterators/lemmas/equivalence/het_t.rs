@@ -12,7 +12,7 @@ impl<T0: crate::Handle> ComputableSmall<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(deflate), crate::obj::into_obj(inflate)],
+            [crate::obj::into_obj(deflate), crate::obj::into_obj(inflate)],
             0,
         );
         ComputableSmall(o, core::marker::PhantomData)

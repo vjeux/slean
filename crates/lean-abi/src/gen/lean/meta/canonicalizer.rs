@@ -53,7 +53,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(cache),
                 crate::obj::into_obj(key_to_exprs),
             ],

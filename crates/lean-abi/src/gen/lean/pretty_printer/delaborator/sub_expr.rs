@@ -12,7 +12,7 @@ impl HoleIterator {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(curr), crate::obj::into_obj(top)],
+            [crate::obj::into_obj(curr), crate::obj::into_obj(top)],
             0,
         );
         HoleIterator(o)

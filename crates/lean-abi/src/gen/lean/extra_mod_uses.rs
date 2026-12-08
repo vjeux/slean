@@ -10,7 +10,7 @@ impl ExtraModUse {
     /// `Lean.ExtraModUse.mk`
     pub fn mk(module: crate::init::prelude::Name, is_exported: bool, is_meta: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(module)], 2);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(module)], 2);
         unsafe { o.set_scalar::<u8>(8, is_exported as u8) };
         unsafe { o.set_scalar::<u8>(9, is_meta as u8) };
         ExtraModUse(o)
@@ -49,7 +49,7 @@ impl IndirectModUse {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(kind), crate::obj::into_obj(decl_name)],
+            [crate::obj::into_obj(kind), crate::obj::into_obj(decl_name)],
             0,
         );
         IndirectModUse(o)

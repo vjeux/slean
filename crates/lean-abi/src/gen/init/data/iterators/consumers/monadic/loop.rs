@@ -56,7 +56,7 @@ impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle, T4: crate::Handle,
     /// `Std.IteratorLoop.WithWF.mk`
     pub fn mk(it: crate::init::data::iterators::basic::IterM<T0, T1, T2>, acc: T4) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(it), crate::obj::into_obj(acc)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(it), crate::obj::into_obj(acc)], 0);
         WithWF(o, core::marker::PhantomData)
     }
     pub fn it(&self) -> &crate::init::data::iterators::basic::IterM<T0, T1, T2> {

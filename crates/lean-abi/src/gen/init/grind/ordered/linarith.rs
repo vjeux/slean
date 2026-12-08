@@ -46,7 +46,7 @@ impl Expr {
     /// `Lean.Grind.Linarith.Expr.var`
     pub fn var(i: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(i)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(i)], 0);
         Expr(o)
     }
     /// `Lean.Grind.Linarith.Expr.add`
@@ -55,7 +55,7 @@ impl Expr {
         b: crate::init::grind::ordered::linarith::Expr,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(a), crate::obj::into_obj(b)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(a), crate::obj::into_obj(b)], 0);
         Expr(o)
     }
     /// `Lean.Grind.Linarith.Expr.sub`
@@ -64,25 +64,25 @@ impl Expr {
         b: crate::init::grind::ordered::linarith::Expr,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(a), crate::obj::into_obj(b)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(a), crate::obj::into_obj(b)], 0);
         Expr(o)
     }
     /// `Lean.Grind.Linarith.Expr.neg`
     pub fn neg(a: crate::init::grind::ordered::linarith::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(a)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(a)], 0);
         Expr(o)
     }
     /// `Lean.Grind.Linarith.Expr.natMul`
     pub fn nat_mul(k: crate::Nat, a: crate::init::grind::ordered::linarith::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[crate::obj::into_obj(k), crate::obj::into_obj(a)], 0);
+        let mut o = crate::Obj::ctor(5, [crate::obj::into_obj(k), crate::obj::into_obj(a)], 0);
         Expr(o)
     }
     /// `Lean.Grind.Linarith.Expr.intMul`
     pub fn int_mul(k: crate::Int, a: crate::init::grind::ordered::linarith::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(6, &[crate::obj::into_obj(k), crate::obj::into_obj(a)], 0);
+        let mut o = crate::Obj::ctor(6, [crate::obj::into_obj(k), crate::obj::into_obj(a)], 0);
         Expr(o)
     }
     pub fn view(&self) -> ExprView<'_> {
@@ -167,7 +167,7 @@ impl Poly {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(k),
                 crate::obj::into_obj(v),
                 crate::obj::into_obj(p),

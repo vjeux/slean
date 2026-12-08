@@ -18,7 +18,7 @@ impl BuilderState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(subst),
                 crate::obj::into_obj(jp_param_mask),
             ],

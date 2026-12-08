@@ -15,7 +15,7 @@ impl RecArgCandidate {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(group), crate::obj::into_obj(comb)],
+            [crate::obj::into_obj(group), crate::obj::into_obj(comb)],
             0,
         );
         RecArgCandidate(o)
@@ -69,7 +69,7 @@ impl RecArgCandidates {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(candidates),
                 crate::obj::into_obj(report),
             ],

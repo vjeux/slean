@@ -12,7 +12,7 @@ impl<T0: crate::Handle> Queue<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(e_list), crate::obj::into_obj(d_list)],
+            [crate::obj::into_obj(e_list), crate::obj::into_obj(d_list)],
             0,
         );
         Queue(o, core::marker::PhantomData)

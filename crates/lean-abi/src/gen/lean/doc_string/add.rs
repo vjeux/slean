@@ -15,7 +15,7 @@ impl VersoDocResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_verso_doc_string),
                 crate::obj::into_obj(deferred_checks),
             ],
@@ -74,13 +74,13 @@ impl VersoDocstringMarkup {
     /// `Lean.VersoDocstringMarkup.document`
     pub fn document(doc: crate::init::prelude::TSyntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(doc)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(doc)], 0);
         VersoDocstringMarkup(o)
     }
     /// `Lean.VersoDocstringMarkup.parseFailure`
     pub fn parse_failure(text: crate::init::prelude::Syntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(text)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(text)], 0);
         VersoDocstringMarkup(o)
     }
     pub fn view(&self) -> VersoDocstringMarkupView<'_> {
@@ -111,7 +111,7 @@ impl VersoDocstringView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(opener),
                 crate::obj::into_obj(markup),
                 crate::obj::into_obj(closer),

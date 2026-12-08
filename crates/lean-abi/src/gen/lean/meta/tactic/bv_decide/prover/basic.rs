@@ -17,7 +17,7 @@ impl ReflectionResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(sat_expr),
                 crate::obj::into_obj(unused_hypotheses),
             ],

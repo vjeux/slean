@@ -42,13 +42,13 @@ impl Expr {
     /// `Int.Internal.Linear.Expr.num`
     pub fn num(v: crate::Int) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(v)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(v)], 0);
         Expr(o)
     }
     /// `Int.Internal.Linear.Expr.var`
     pub fn var(i: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(i)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(i)], 0);
         Expr(o)
     }
     /// `Int.Internal.Linear.Expr.add`
@@ -57,7 +57,7 @@ impl Expr {
         b: crate::init::data::int::linear::Expr,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(a), crate::obj::into_obj(b)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(a), crate::obj::into_obj(b)], 0);
         Expr(o)
     }
     /// `Int.Internal.Linear.Expr.sub`
@@ -66,25 +66,25 @@ impl Expr {
         b: crate::init::data::int::linear::Expr,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(a), crate::obj::into_obj(b)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(a), crate::obj::into_obj(b)], 0);
         Expr(o)
     }
     /// `Int.Internal.Linear.Expr.neg`
     pub fn neg(a: crate::init::data::int::linear::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(a)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(a)], 0);
         Expr(o)
     }
     /// `Int.Internal.Linear.Expr.mulL`
     pub fn mul_l(k: crate::Int, a: crate::init::data::int::linear::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[crate::obj::into_obj(k), crate::obj::into_obj(a)], 0);
+        let mut o = crate::Obj::ctor(5, [crate::obj::into_obj(k), crate::obj::into_obj(a)], 0);
         Expr(o)
     }
     /// `Int.Internal.Linear.Expr.mulR`
     pub fn mul_r(a: crate::init::data::int::linear::Expr, k: crate::Int) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(6, &[crate::obj::into_obj(a), crate::obj::into_obj(k)], 0);
+        let mut o = crate::Obj::ctor(6, [crate::obj::into_obj(a), crate::obj::into_obj(k)], 0);
         Expr(o)
     }
     pub fn view(&self) -> ExprView<'_> {
@@ -140,7 +140,7 @@ impl Poly {
     /// `Int.Internal.Linear.Poly.num`
     pub fn num(k: crate::Int) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(k)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(k)], 0);
         Poly(o)
     }
     /// `Int.Internal.Linear.Poly.add`
@@ -148,7 +148,7 @@ impl Poly {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(k),
                 crate::obj::into_obj(v),
                 crate::obj::into_obj(p),

@@ -17,7 +17,7 @@ impl PlainTime {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(hour),
                 crate::obj::into_obj(minute),
                 crate::obj::into_obj(second),

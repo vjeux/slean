@@ -17,7 +17,7 @@ impl Caches {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(reduction),
                 crate::obj::into_obj(rewrite_simp),
                 crate::obj::into_obj(rewrite_d_simp),

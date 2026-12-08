@@ -12,7 +12,7 @@ impl<T0: crate::Handle> MonadCommRing<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(get_comm_ring),
                 crate::obj::into_obj(modify_comm_ring),
             ],
@@ -53,7 +53,7 @@ impl<T0: crate::Handle> MonadRing<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(get_ring),
                 crate::obj::into_obj(modify_ring),
             ],

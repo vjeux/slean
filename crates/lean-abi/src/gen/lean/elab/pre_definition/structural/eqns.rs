@@ -20,7 +20,7 @@ impl EqnInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(decl_name),
                 crate::obj::into_obj(level_params),
                 crate::obj::into_obj(r#type),

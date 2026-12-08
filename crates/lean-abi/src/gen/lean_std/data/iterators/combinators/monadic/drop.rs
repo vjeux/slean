@@ -15,7 +15,7 @@ impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle> Drop<T0, T1, T2> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(remaining), crate::obj::into_obj(inner)],
+            [crate::obj::into_obj(remaining), crate::obj::into_obj(inner)],
             0,
         );
         Drop(o, core::marker::PhantomData)

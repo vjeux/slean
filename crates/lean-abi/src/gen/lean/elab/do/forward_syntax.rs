@@ -15,7 +15,7 @@ impl ForwardArg {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(binders), crate::obj::into_obj(body)],
+            [crate::obj::into_obj(binders), crate::obj::into_obj(body)],
             0,
         );
         ForwardArg(o)

@@ -17,7 +17,7 @@ impl<T0: crate::Handle> Alt<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(vars),
                 crate::obj::into_obj(patterns),
@@ -89,7 +89,7 @@ impl<T0: crate::Handle> AltExpr<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(var_q),
                 crate::obj::into_obj(fun_name),
@@ -253,7 +253,7 @@ impl Code {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(xs),
                 crate::obj::into_obj(do_elem),
                 crate::obj::into_obj(k),
@@ -271,7 +271,7 @@ impl Code {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(xs),
                 crate::obj::into_obj(do_elem),
                 crate::obj::into_obj(k),
@@ -290,7 +290,7 @@ impl Code {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(params),
                 crate::obj::into_obj(body),
@@ -308,7 +308,7 @@ impl Code {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[crate::obj::into_obj(action), crate::obj::into_obj(k)],
+            [crate::obj::into_obj(action), crate::obj::into_obj(k)],
             0,
         );
         Code(o)
@@ -316,19 +316,19 @@ impl Code {
     /// `Lean.Elab.Term.Do.Code.action`
     pub fn action(action: crate::init::prelude::Syntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(action)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(action)], 0);
         Code(o)
     }
     /// `Lean.Elab.Term.Do.Code.break`
     pub fn r#break(r#ref: crate::init::prelude::Syntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[crate::obj::into_obj(r#ref)], 0);
+        let mut o = crate::Obj::ctor(5, [crate::obj::into_obj(r#ref)], 0);
         Code(o)
     }
     /// `Lean.Elab.Term.Do.Code.continue`
     pub fn r#continue(r#ref: crate::init::prelude::Syntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(6, &[crate::obj::into_obj(r#ref)], 0);
+        let mut o = crate::Obj::ctor(6, [crate::obj::into_obj(r#ref)], 0);
         Code(o)
     }
     /// `Lean.Elab.Term.Do.Code.return`
@@ -339,7 +339,7 @@ impl Code {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             7,
-            &[crate::obj::into_obj(r#ref), crate::obj::into_obj(val)],
+            [crate::obj::into_obj(r#ref), crate::obj::into_obj(val)],
             0,
         );
         Code(o)
@@ -356,7 +356,7 @@ impl Code {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             8,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(h_q),
                 crate::obj::into_obj(opt_ident),
@@ -381,7 +381,7 @@ impl Code {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             9,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(r#gen),
                 crate::obj::into_obj(discrs),
@@ -405,7 +405,7 @@ impl Code {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             10,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(discr),
                 crate::obj::into_obj(alts),
@@ -425,7 +425,7 @@ impl Code {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             11,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(jp_name),
                 crate::obj::into_obj(args),
@@ -544,7 +544,7 @@ impl CodeBlock {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(code), crate::obj::into_obj(uvars)],
+            [crate::obj::into_obj(code), crate::obj::into_obj(uvars)],
             0,
         );
         CodeBlock(o)
@@ -599,7 +599,7 @@ impl DoIfView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(opt_ident),
                 crate::obj::into_obj(cond),
@@ -662,7 +662,7 @@ impl JPDecl {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(params),
                 crate::obj::into_obj(body),
@@ -716,7 +716,7 @@ impl Catch {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(x),
                 crate::obj::into_obj(opt_type),
                 crate::obj::into_obj(code_block),
@@ -771,7 +771,7 @@ impl ToCodeBlockContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(m),
                 crate::obj::into_obj(return_type),
@@ -850,7 +850,7 @@ impl ToForInTermResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(uvars), crate::obj::into_obj(term)],
+            [crate::obj::into_obj(uvars), crate::obj::into_obj(term)],
             0,
         );
         ToForInTermResult(o)
@@ -890,7 +890,7 @@ impl ToTermContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(m),
                 crate::obj::into_obj(return_type),
                 crate::obj::into_obj(uvars),
@@ -992,7 +992,7 @@ impl ExtractMonadResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(m),
                 crate::obj::into_obj(return_type),
                 crate::obj::into_obj(expected_type),

@@ -12,7 +12,7 @@ impl DynamicSnapshot {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(val),
                 crate::obj::into_obj(to_snapshot_tree_m),
             ],
@@ -87,7 +87,7 @@ impl Snapshot {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(desc),
                 crate::obj::into_obj(diagnostics),
                 crate::obj::into_obj(info_tree_q),
@@ -155,7 +155,7 @@ impl Diagnostics {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(msg_log),
                 crate::obj::into_obj(interactive_diags_ref_q),
             ],
@@ -197,7 +197,7 @@ impl<T0: crate::Handle> SnapshotBundle<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(old_q), crate::obj::into_obj(new)],
+            [crate::obj::into_obj(old_q), crate::obj::into_obj(new)],
             0,
         );
         SnapshotBundle(o, core::marker::PhantomData)
@@ -291,7 +291,7 @@ impl<T0: crate::Handle> SnapshotTask<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(stx_q),
                 crate::obj::into_obj(reporting_range),
                 crate::obj::into_obj(cancel_tk_q),
@@ -380,7 +380,7 @@ impl ReportingRange {
     /// `Lean.Language.SnapshotTask.ReportingRange.some`
     pub fn some(range: crate::lean::syntax::Range) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(range)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(range)], 0);
         ReportingRange(o)
     }
     /// `Lean.Language.SnapshotTask.ReportingRange.skip`
@@ -415,7 +415,7 @@ impl SnapshotTree {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(element),
                 crate::obj::into_obj(children),
             ],
@@ -497,11 +497,7 @@ impl<T0: crate::Handle> SyntaxGuarded<T0> {
     /// `Lean.Language.SyntaxGuarded.mk`
     pub fn mk(stx: crate::init::prelude::Syntax, val: T0) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            0,
-            &[crate::obj::into_obj(stx), crate::obj::into_obj(val)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(stx), crate::obj::into_obj(val)], 0);
         SyntaxGuarded(o, core::marker::PhantomData)
     }
     pub fn stx(&self) -> &crate::init::prelude::Syntax {
@@ -572,7 +568,7 @@ impl<T0: crate::Handle> TransformedSnap<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(raw), crate::obj::into_obj(transform)],
+            [crate::obj::into_obj(raw), crate::obj::into_obj(transform)],
             0,
         );
         TransformedSnap(o, core::marker::PhantomData)

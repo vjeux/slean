@@ -19,7 +19,7 @@ impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle> ScopedEnvExtension
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(descr), crate::obj::into_obj(ext)],
+            [crate::obj::into_obj(descr), crate::obj::into_obj(ext)],
             0,
         );
         ScopedEnvExtension(o, core::marker::PhantomData)
@@ -94,7 +94,7 @@ impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle> ScopedEnvExtension
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(mk_initial),
                 crate::obj::into_obj(of_o_lean_entry),
@@ -234,13 +234,13 @@ impl<T0: crate::Handle> Entry<T0> {
     /// `Lean.ScopedEnvExtension.Entry.global`
     pub fn global(a0: T0) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0)], 0);
         Entry(o, core::marker::PhantomData)
     }
     /// `Lean.ScopedEnvExtension.Entry.scoped`
     pub fn scoped(a0: crate::init::prelude::Name, a1: T0) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
         Entry(o, core::marker::PhantomData)
     }
     pub fn view(&self) -> EntryView<'_, T0> {
@@ -314,7 +314,7 @@ impl<T0: crate::Handle> State<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(state),
                 crate::obj::into_obj(active_scopes),
                 crate::obj::into_obj(scope_changed_decls),
@@ -399,7 +399,7 @@ impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle> StateStack<T0, T1,
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(state_stack),
                 crate::obj::into_obj(scoped_entries),
                 crate::obj::into_obj(new_entries),
@@ -478,7 +478,7 @@ impl<T0: crate::Handle, T1: crate::Handle> SimpleScopedEnvExtensionDescr<T0, T1>
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(add_entry),
                 crate::obj::into_obj(initial),

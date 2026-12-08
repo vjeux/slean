@@ -16,7 +16,7 @@ impl VarInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(max_lower_coeff),
                 crate::obj::into_obj(max_upper_coeff),
                 crate::obj::into_obj(max_dvd_coeff),

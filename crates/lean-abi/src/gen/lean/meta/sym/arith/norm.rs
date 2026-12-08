@@ -22,25 +22,25 @@ impl Kind {
     /// `Lean.Meta.Sym.Arith.Kind.commRing`
     pub fn comm_ring(id: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(id)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(id)], 0);
         Kind(o)
     }
     /// `Lean.Meta.Sym.Arith.Kind.commSemiring`
     pub fn comm_semiring(id: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(id)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(id)], 0);
         Kind(o)
     }
     /// `Lean.Meta.Sym.Arith.Kind.ring`
     pub fn ring(id: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(id)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(id)], 0);
         Kind(o)
     }
     /// `Lean.Meta.Sym.Arith.Kind.semiring`
     pub fn semiring(id: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(id)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(id)], 0);
         Kind(o)
     }
     pub fn view(&self) -> KindView<'_> {
@@ -78,7 +78,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(kind), crate::obj::into_obj(poly_cfg)],
+            [crate::obj::into_obj(kind), crate::obj::into_obj(poly_cfg)],
             2,
         );
         unsafe { o.set_scalar::<u8>(16, distrib as u8) };
@@ -134,7 +134,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(vars),
                 crate::obj::into_obj(var_map),
                 crate::obj::into_obj(inv_vars),
@@ -238,7 +238,7 @@ impl CoreResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[crate::obj::into_obj(e_prime), crate::obj::into_obj(h)],
+            [crate::obj::into_obj(e_prime), crate::obj::into_obj(h)],
             0,
         );
         CoreResult(o)
@@ -272,7 +272,7 @@ impl Node {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r),
                 crate::obj::into_obj(re),
                 crate::obj::into_obj(p),
@@ -332,7 +332,7 @@ impl<T0: crate::Handle> Visitor<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(simp_atom),
                 crate::obj::into_obj(discharge_q),
             ],

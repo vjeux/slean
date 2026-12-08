@@ -12,7 +12,7 @@ impl SplitAnchorRefInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(num_digits),
                 crate::obj::into_obj(ordinal),
             ],
@@ -58,7 +58,7 @@ impl SplitCandidateAnchors {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(candidates),
                 crate::obj::into_obj(num_digits),
             ],
@@ -106,7 +106,7 @@ impl SplitCandidateWithAnchor {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(c),
                 crate::obj::into_obj(num_cases),
                 crate::obj::into_obj(e),
@@ -188,7 +188,7 @@ impl SplitStatus {
     /// `Lean.Meta.Grind.SplitStatus.ready`
     pub fn ready(num_cases: crate::Nat, is_rec: bool, try_postpone: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(num_cases)], 2);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(num_cases)], 2);
         unsafe { o.set_scalar::<u8>(8, is_rec as u8) };
         unsafe { o.set_scalar::<u8>(9, try_postpone as u8) };
         SplitStatus(o)
@@ -240,7 +240,7 @@ impl SplitCandidate {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[crate::obj::into_obj(c), crate::obj::into_obj(num_cases)],
+            [crate::obj::into_obj(c), crate::obj::into_obj(num_cases)],
             2,
         );
         unsafe { o.set_scalar::<u8>(16, is_rec as u8) };

@@ -15,7 +15,7 @@ impl CheckResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(entries), crate::obj::into_obj(errors)],
+            [crate::obj::into_obj(entries), crate::obj::into_obj(errors)],
             0,
         );
         CheckResult(o)
@@ -59,7 +59,7 @@ impl NamedPackageCheck {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_package_check),
                 crate::obj::into_obj(decl_name),
             ],
@@ -135,7 +135,7 @@ impl PackageCheckContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(src_search_path),
                 crate::obj::into_obj(top_level_module),
             ],

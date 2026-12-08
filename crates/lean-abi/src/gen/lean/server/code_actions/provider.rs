@@ -24,7 +24,7 @@ impl FindTacticResult {
     /// `Lean.CodeAction.FindTacticResult.tactic`
     pub fn tactic(a0: crate::List<crate::Prod<crate::init::prelude::Syntax, crate::Nat>>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0)], 0);
         FindTacticResult(o)
     }
     /// `Lean.CodeAction.FindTacticResult.tacticSeq`
@@ -36,7 +36,7 @@ impl FindTacticResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[crate::obj::into_obj(insert_idx), crate::obj::into_obj(a2)],
+            [crate::obj::into_obj(insert_idx), crate::obj::into_obj(a2)],
             1,
         );
         unsafe { o.set_scalar::<u8>(16, preferred as u8) };

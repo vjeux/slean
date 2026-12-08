@@ -12,7 +12,7 @@ impl<T0: crate::Handle> HasModel<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(encode), crate::obj::into_obj(decode)],
+            [crate::obj::into_obj(encode), crate::obj::into_obj(decode)],
             0,
         );
         HasModel(o, core::marker::PhantomData)

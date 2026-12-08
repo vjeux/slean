@@ -16,7 +16,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(temp_mark),
                 crate::obj::into_obj(perm_mark),
                 crate::obj::into_obj(result),

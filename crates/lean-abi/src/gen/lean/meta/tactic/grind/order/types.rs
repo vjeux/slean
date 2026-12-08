@@ -19,7 +19,7 @@ impl<T0: crate::Handle> Cnstr<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(u),
                 crate::obj::into_obj(v),
                 crate::obj::into_obj(k),
@@ -139,7 +139,7 @@ impl ProofInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(w),
                 crate::obj::into_obj(k),
                 crate::obj::into_obj(proof),
@@ -191,7 +191,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(structs),
                 crate::obj::into_obj(type_id_of),
                 crate::obj::into_obj(expr_to_struct_id),
@@ -266,7 +266,7 @@ impl Struct {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(id),
                 crate::obj::into_obj(nodes),
                 crate::obj::into_obj(node_map),
@@ -371,7 +371,7 @@ impl TermMapEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(e),
                 crate::obj::into_obj(h),
                 crate::obj::into_obj(u3b1),
@@ -448,7 +448,7 @@ impl ToPropagate {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(c),
                 crate::obj::into_obj(e),
                 crate::obj::into_obj(u),
@@ -472,7 +472,7 @@ impl ToPropagate {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(c),
                 crate::obj::into_obj(e),
                 crate::obj::into_obj(u),
@@ -487,7 +487,7 @@ impl ToPropagate {
     /// `Lean.Meta.Grind.Order.ToPropagate.eq`
     pub fn eq(u: crate::Nat, v: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(u), crate::obj::into_obj(v)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(u), crate::obj::into_obj(v)], 0);
         ToPropagate(o)
     }
     pub fn view(&self) -> ToPropagateView<'_> {
@@ -546,7 +546,7 @@ impl Weight {
     /// `Lean.Meta.Grind.Order.Weight.mk`
     pub fn mk(k: crate::Int, strict: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(k)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(k)], 1);
         unsafe { o.set_scalar::<u8>(8, strict as u8) };
         Weight(o)
     }

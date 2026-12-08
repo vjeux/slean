@@ -52,20 +52,20 @@ impl ElabSimpArgResult {
         entries: crate::Array<crate::lean::meta::tactic::simp::simp_theorems::SimpEntry>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(entries)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(entries)], 0);
         ElabSimpArgResult(o)
     }
     /// `Lean.Elab.Tactic.ElabSimpArgResult.addSimproc`
     pub fn add_simproc(simproc: crate::init::prelude::Name, post: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(simproc)], 1);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(simproc)], 1);
         unsafe { o.set_scalar::<u8>(8, post as u8) };
         ElabSimpArgResult(o)
     }
     /// `Lean.Elab.Tactic.ElabSimpArgResult.addLetToUnfold`
     pub fn add_let_to_unfold(fvar_id: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(fvar_id)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(fvar_id)], 0);
         ElabSimpArgResult(o)
     }
     /// `Lean.Elab.Tactic.ElabSimpArgResult.ext`
@@ -82,7 +82,7 @@ impl ElabSimpArgResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[crate::obj::into_obj(ext1_q), crate::obj::into_obj(ext2_q)],
+            [crate::obj::into_obj(ext1_q), crate::obj::into_obj(ext2_q)],
             0,
         );
         ElabSimpArgResult(o)
@@ -90,13 +90,13 @@ impl ElabSimpArgResult {
     /// `Lean.Elab.Tactic.ElabSimpArgResult.erase`
     pub fn erase(to_erase: crate::lean::meta::tactic::simp::simp_theorems::Origin) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(to_erase)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(to_erase)], 0);
         ElabSimpArgResult(o)
     }
     /// `Lean.Elab.Tactic.ElabSimpArgResult.eraseSimproc`
     pub fn erase_simproc(to_erase: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[crate::obj::into_obj(to_erase)], 0);
+        let mut o = crate::Obj::ctor(5, [crate::obj::into_obj(to_erase)], 0);
         ElabSimpArgResult(o)
     }
     /// `Lean.Elab.Tactic.ElabSimpArgResult.star`
@@ -169,7 +169,7 @@ impl ElabSimpArgsResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(ctx),
                 crate::obj::into_obj(simprocs),
                 crate::obj::into_obj(simp_args),
@@ -253,7 +253,7 @@ impl MkSimpContextResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(ctx),
                 crate::obj::into_obj(simprocs),
                 crate::obj::into_obj(discharge_wrapper),
@@ -366,13 +366,13 @@ impl ResolveSimpIdResult {
     /// `Lean.Elab.Tactic.ResolveSimpIdResult.expr`
     pub fn expr(e: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(e)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(e)], 0);
         ResolveSimpIdResult(o)
     }
     /// `Lean.Elab.Tactic.ResolveSimpIdResult.simproc`
     pub fn simproc(decl_name: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(decl_name)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(decl_name)], 0);
         ResolveSimpIdResult(o)
     }
     /// `Lean.Elab.Tactic.ResolveSimpIdResult.ext`
@@ -389,7 +389,7 @@ impl ResolveSimpIdResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[crate::obj::into_obj(ext1_q), crate::obj::into_obj(ext2_q)],
+            [crate::obj::into_obj(ext1_q), crate::obj::into_obj(ext2_q)],
             0,
         );
         ResolveSimpIdResult(o)
@@ -446,7 +446,7 @@ impl DischargeWrapper {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[crate::obj::into_obj(r#ref), crate::obj::into_obj(discharge)],
+            [crate::obj::into_obj(r#ref), crate::obj::into_obj(discharge)],
             0,
         );
         DischargeWrapper(o)
@@ -543,7 +543,7 @@ impl DSimpConfigWithOptions {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(config),
                 crate::obj::into_obj(user_config),
             ],
@@ -581,7 +581,7 @@ impl SimpConfigWithOptions {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(config),
                 crate::obj::into_obj(user_config),
             ],

@@ -13,7 +13,7 @@ impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle> DropWhile<T0, T1, 
         inner: crate::init::data::iterators::basic::IterM<T0, T1, T2>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(inner)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(inner)], 1);
         unsafe { o.set_scalar::<u8>(8, dropping as u8) };
         DropWhile(o, core::marker::PhantomData)
     }

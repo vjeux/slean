@@ -10,7 +10,7 @@ impl GetWidgetSourceParams {
     /// `Lean.Widget.GetWidgetSourceParams.mk`
     pub fn mk(hash: u64, pos: crate::lean::data::lsp::basic_aux::Position) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(pos)], 8);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(pos)], 8);
         unsafe { o.set_scalar::<u64>(8, hash) };
         GetWidgetSourceParams(o)
     }
@@ -86,7 +86,7 @@ impl PanelWidgetInstance {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_widget_instance),
                 crate::obj::into_obj(range_q),
                 crate::obj::into_obj(name_q),
@@ -143,13 +143,13 @@ impl PanelWidgetsExtEntry {
     /// `Lean.Widget.PanelWidgetsExtEntry.global`
     pub fn global(n: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(n)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(n)], 0);
         PanelWidgetsExtEntry(o)
     }
     /// `Lean.Widget.PanelWidgetsExtEntry.local`
     pub fn local(wi: crate::lean::widget::types::WidgetInstance) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(wi)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(wi)], 0);
         PanelWidgetsExtEntry(o)
     }
     pub fn view(&self) -> PanelWidgetsExtEntryView<'_> {
@@ -185,7 +185,7 @@ impl _3433604829_hygCtx_hyg1 {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(id),
                 crate::obj::into_obj(javascript_hash),
                 crate::obj::into_obj(props),
@@ -319,7 +319,7 @@ impl UserWidgetDefinition {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(name), crate::obj::into_obj(javascript)],
+            [crate::obj::into_obj(name), crate::obj::into_obj(javascript)],
             0,
         );
         UserWidgetDefinition(o)

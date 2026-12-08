@@ -16,7 +16,7 @@ impl CoeFnInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(num_args),
                 crate::obj::into_obj(coercee),
             ],

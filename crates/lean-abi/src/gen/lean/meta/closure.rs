@@ -10,7 +10,7 @@ impl Context {
     /// `Lean.Meta.Closure.Context.mk`
     pub fn mk(zeta_delta: bool, has_let_decls: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 2);
+        let mut o = crate::Obj::ctor(0, [], 2);
         unsafe { o.set_scalar::<u8>(0, zeta_delta as u8) };
         unsafe { o.set_scalar::<u8>(1, has_let_decls as u8) };
         Context(o)
@@ -48,7 +48,7 @@ impl MkValueTypeClosureResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(level_params),
                 crate::obj::into_obj(r#type),
                 crate::obj::into_obj(value),
@@ -120,7 +120,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(visited_level),
                 crate::obj::into_obj(visited_expr),
                 crate::obj::into_obj(level_params),
@@ -261,7 +261,7 @@ impl ToProcessElement {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(fvar_id),
                 crate::obj::into_obj(new_f_var_id),
             ],
@@ -301,7 +301,7 @@ impl TopoSort {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(temp_mark),
                 crate::obj::into_obj(done_mark),
                 crate::obj::into_obj(new_decls),

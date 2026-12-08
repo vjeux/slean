@@ -23,7 +23,7 @@ impl DiagnosticsState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(sticky_diags_ref),
                 crate::obj::into_obj(diags),
                 crate::obj::into_obj(published_diags_amount),
@@ -103,7 +103,7 @@ impl EditableDocument {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_editable_document_core),
                 crate::obj::into_obj(reporter),
             ],
@@ -162,7 +162,7 @@ impl EditableDocumentCore {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(meta),
                 crate::obj::into_obj(init_snap),
                 crate::obj::into_obj(cmd_snaps),
@@ -251,7 +251,7 @@ impl RpcSession {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(objects),
                 crate::obj::into_obj(expire_time),
             ],

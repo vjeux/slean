@@ -48,7 +48,7 @@ impl Slice {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(str),
                 crate::obj::into_obj(start_inclusive),
                 crate::obj::into_obj(end_exclusive),

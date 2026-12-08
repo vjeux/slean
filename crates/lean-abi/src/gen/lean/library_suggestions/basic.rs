@@ -17,7 +17,7 @@ impl Config {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(max_suggestions),
                 crate::obj::into_obj(caller),
                 crate::obj::into_obj(filter),
@@ -72,7 +72,7 @@ impl Suggestion {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(name), crate::obj::into_obj(flag)],
+            [crate::obj::into_obj(name), crate::obj::into_obj(flag)],
             8,
         );
         unsafe { o.set_scalar::<f64>(16, score) };
@@ -154,7 +154,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(visited),
                 crate::obj::into_obj(visited_consts),
                 crate::obj::into_obj(kinds),

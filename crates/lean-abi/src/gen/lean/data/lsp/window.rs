@@ -77,7 +77,7 @@ impl ShowMessageParams {
     /// `Lean.Lsp.ShowMessageParams.mk`
     pub fn mk(r#type: crate::lean::data::lsp::window::MessageType, message: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(message)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(message)], 1);
         unsafe { o.set_scalar::<u8>(8, r#type as u8) };
         ShowMessageParams(o)
     }
@@ -112,7 +112,7 @@ impl ShowMessageRequestParams {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(message),
                 crate::obj::into_obj(actions_q),
             ],

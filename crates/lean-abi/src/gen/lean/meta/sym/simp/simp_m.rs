@@ -12,7 +12,7 @@ impl Config {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(max_steps),
                 crate::obj::into_obj(max_discharge_depth),
             ],
@@ -51,7 +51,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(config),
                 crate::obj::into_obj(initial_l_ctx_size),
                 crate::obj::into_obj(discharge_depth),
@@ -97,7 +97,7 @@ impl Methods {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(pre), crate::obj::into_obj(post)],
+            [crate::obj::into_obj(pre), crate::obj::into_obj(post)],
             0,
         );
         Methods(o)
@@ -140,7 +140,7 @@ impl Result {
     /// `Lean.Meta.Sym.Simp.Result.rfl`
     pub fn rfl(done: bool, context_dependent: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 2);
+        let mut o = crate::Obj::ctor(0, [], 2);
         unsafe { o.set_scalar::<u8>(0, done as u8) };
         unsafe { o.set_scalar::<u8>(1, context_dependent as u8) };
         Result(o)
@@ -155,7 +155,7 @@ impl Result {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[crate::obj::into_obj(e_prime), crate::obj::into_obj(proof)],
+            [crate::obj::into_obj(e_prime), crate::obj::into_obj(proof)],
             2,
         );
         unsafe { o.set_scalar::<u8>(16, done as u8) };
@@ -195,7 +195,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(num_steps),
                 crate::obj::into_obj(persistent_cache),
                 crate::obj::into_obj(transient_cache),

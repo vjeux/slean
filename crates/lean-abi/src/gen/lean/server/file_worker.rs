@@ -15,7 +15,7 @@ impl AvailableImportsCache {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(available_imports),
                 crate::obj::into_obj(last_request_timestamp_ms),
             ],
@@ -117,7 +117,7 @@ impl OutputMessage {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(msg_q),
                 crate::obj::into_obj(serialized),
             ],
@@ -159,7 +159,7 @@ impl PartialHandlerInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(refresh_method),
                 crate::obj::into_obj(requests_in_flight),
                 crate::obj::into_obj(pending_refresh_info_q),
@@ -215,7 +215,7 @@ impl PendingRequest {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(request_task),
                 crate::obj::into_obj(cancel_tk),
             ],
@@ -271,7 +271,7 @@ impl RefreshInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(last_refresh_timestamp),
                 crate::obj::into_obj(successive_refresh_attempts),
             ],
@@ -319,7 +319,7 @@ impl WorkerContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(chan_out),
                 crate::obj::into_obj(max_doc_version_ref),
                 crate::obj::into_obj(fresh_request_id_ref),
@@ -453,7 +453,7 @@ impl WorkerState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(doc),
                 crate::obj::into_obj(reporter_cancel_tk),
                 crate::obj::into_obj(import_caching_task_q),
@@ -578,7 +578,7 @@ impl ReportSnapshotsState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(all_info_trees),
                 crate::obj::into_obj(new_info_trees),
             ],

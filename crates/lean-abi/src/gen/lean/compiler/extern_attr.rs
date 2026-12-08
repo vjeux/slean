@@ -64,7 +64,7 @@ impl ExternEntry {
     /// `Lean.ExternEntry.adhoc`
     pub fn adhoc(backend: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(backend)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(backend)], 0);
         ExternEntry(o)
     }
     /// `Lean.ExternEntry.inline`
@@ -72,7 +72,7 @@ impl ExternEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[crate::obj::into_obj(backend), crate::obj::into_obj(pattern)],
+            [crate::obj::into_obj(backend), crate::obj::into_obj(pattern)],
             0,
         );
         ExternEntry(o)
@@ -82,7 +82,7 @@ impl ExternEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[crate::obj::into_obj(backend), crate::obj::into_obj(r#fn)],
+            [crate::obj::into_obj(backend), crate::obj::into_obj(r#fn)],
             0,
         );
         ExternEntry(o)

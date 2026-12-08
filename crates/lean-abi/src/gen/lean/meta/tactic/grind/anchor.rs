@@ -10,7 +10,7 @@ impl ExprWithAnchor {
     /// `Lean.Meta.Grind.ExprWithAnchor.mk`
     pub fn mk(e: crate::lean::expr::Expr, anchor: u64) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(e)], 8);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(e)], 8);
         unsafe { o.set_scalar::<u64>(8, anchor) };
         ExprWithAnchor(o)
     }

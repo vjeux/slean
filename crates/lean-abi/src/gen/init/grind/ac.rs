@@ -13,11 +13,7 @@ impl<T0: crate::Handle> Context<T0> {
         op: crate::Closure,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            0,
-            &[crate::obj::into_obj(vars), crate::obj::into_obj(op)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(vars), crate::obj::into_obj(op)], 0);
         Context(o, core::marker::PhantomData)
     }
     pub fn vars(&self) -> &crate::init::data::r_array::RArray<crate::init::prelude::PLift<T0>> {
@@ -68,17 +64,13 @@ impl Expr {
     /// `Lean.Grind.AC.Expr.var`
     pub fn var(x: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(x)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(x)], 0);
         Expr(o)
     }
     /// `Lean.Grind.AC.Expr.op`
     pub fn op(lhs: crate::init::grind::ac::Expr, rhs: crate::init::grind::ac::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            1,
-            &[crate::obj::into_obj(lhs), crate::obj::into_obj(rhs)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(lhs), crate::obj::into_obj(rhs)], 0);
         Expr(o)
     }
     pub fn view(&self) -> ExprView<'_> {
@@ -115,13 +107,13 @@ impl Seq {
     /// `Lean.Grind.AC.Seq.var`
     pub fn var(x: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(x)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(x)], 0);
         Seq(o)
     }
     /// `Lean.Grind.AC.Seq.cons`
     pub fn cons(x: crate::Nat, s: crate::init::grind::ac::Seq) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(x), crate::obj::into_obj(s)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(x), crate::obj::into_obj(s)], 0);
         Seq(o)
     }
     pub fn view(&self) -> SeqView<'_> {

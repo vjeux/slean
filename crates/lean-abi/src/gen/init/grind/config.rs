@@ -61,7 +61,7 @@ impl Config {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(splits),
                 crate::obj::into_obj(ematch),
                 crate::obj::into_obj(r#gen),

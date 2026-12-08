@@ -12,7 +12,7 @@ impl AltParamInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(num_fields),
                 crate::obj::into_obj(num_overlaps),
             ],
@@ -92,7 +92,7 @@ impl Entry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(name), crate::obj::into_obj(info)],
+            [crate::obj::into_obj(name), crate::obj::into_obj(info)],
             0,
         );
         Entry(o)
@@ -186,7 +186,7 @@ impl MatcherInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(num_params),
                 crate::obj::into_obj(num_discrs),
                 crate::obj::into_obj(alt_infos),

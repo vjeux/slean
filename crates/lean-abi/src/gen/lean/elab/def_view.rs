@@ -19,7 +19,7 @@ impl BodyProcessedSnapshot {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_snapshot),
                 crate::obj::into_obj(state),
                 crate::obj::into_obj(value),
@@ -134,7 +134,7 @@ impl DefParsed {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(full_header_ref),
                 crate::obj::into_obj(header_processed_snap),
             ],
@@ -198,7 +198,7 @@ impl DefView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(header_ref),
                 crate::obj::into_obj(modifiers),
@@ -346,7 +346,7 @@ impl DefViewElabHeaderData {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(short_decl_name),
                 crate::obj::into_obj(decl_name),
                 crate::obj::into_obj(level_names),
@@ -419,7 +419,7 @@ impl DefsParsedSnapshot {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_snapshot),
                 crate::obj::into_obj(defs),
             ],
@@ -474,7 +474,7 @@ impl HeaderProcessedSnapshot {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_snapshot),
                 crate::obj::into_obj(view_),
                 crate::obj::into_obj(state),

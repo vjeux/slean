@@ -79,7 +79,7 @@ impl ExtendContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(current_jp_q),
                 crate::obj::into_obj(candidates),
             ],
@@ -188,7 +188,7 @@ impl CandidateInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(arity),
                 crate::obj::into_obj(associated),
             ],
@@ -234,7 +234,7 @@ impl FindCtx {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(definition_depth),
                 crate::obj::into_obj(scope),
                 crate::obj::into_obj(current_function),

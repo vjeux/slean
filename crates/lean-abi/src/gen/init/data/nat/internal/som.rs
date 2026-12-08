@@ -28,13 +28,13 @@ impl Expr {
     /// `Nat.Internal.SOM.Expr.num`
     pub fn num(i: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(i)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(i)], 0);
         Expr(o)
     }
     /// `Nat.Internal.SOM.Expr.var`
     pub fn var(v: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(v)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(v)], 0);
         Expr(o)
     }
     /// `Nat.Internal.SOM.Expr.add`
@@ -43,7 +43,7 @@ impl Expr {
         b: crate::init::data::nat::internal::som::Expr,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(a), crate::obj::into_obj(b)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(a), crate::obj::into_obj(b)], 0);
         Expr(o)
     }
     /// `Nat.Internal.SOM.Expr.mul`
@@ -52,7 +52,7 @@ impl Expr {
         b: crate::init::data::nat::internal::som::Expr,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(a), crate::obj::into_obj(b)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(a), crate::obj::into_obj(b)], 0);
         Expr(o)
     }
     pub fn view(&self) -> ExprView<'_> {

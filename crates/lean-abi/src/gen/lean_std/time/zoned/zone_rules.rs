@@ -19,7 +19,7 @@ impl LocalTimeType {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(gmt_offset),
                 crate::obj::into_obj(abbreviation),
                 crate::obj::into_obj(identifier),
@@ -125,7 +125,7 @@ impl Transition {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(time),
                 crate::obj::into_obj(local_time_type),
             ],
@@ -202,7 +202,7 @@ impl ZoneRules {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(initial_local_time_type),
                 crate::obj::into_obj(transitions),
                 crate::obj::into_obj(transition_rule),

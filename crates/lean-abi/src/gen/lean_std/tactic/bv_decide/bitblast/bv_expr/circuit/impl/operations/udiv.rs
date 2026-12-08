@@ -18,7 +18,7 @@ impl<T0: crate::Handle> BlastDivSubtractShiftOutput<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(aig),
                 crate::obj::into_obj(wn),
                 crate::obj::into_obj(wr),
@@ -102,7 +102,7 @@ impl<T0: crate::Handle> BlastUdivOutput<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(aig),
                 crate::obj::into_obj(q),
                 crate::obj::into_obj(r),
@@ -161,11 +161,7 @@ impl<T0: crate::Handle> ShiftConcatInput<T0> {
         bit: crate::lean_std::sat::aig::basic::Ref<T0>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            0,
-            &[crate::obj::into_obj(lhs), crate::obj::into_obj(bit)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(lhs), crate::obj::into_obj(bit)], 0);
         ShiftConcatInput(o, core::marker::PhantomData)
     }
     pub fn lhs(&self) -> &crate::lean_std::sat::aig::basic::RefVec<T0> {

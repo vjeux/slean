@@ -51,7 +51,7 @@ impl State {
         modified: bool,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(values)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(values)], 1);
         unsafe { o.set_scalar::<u8>(8, modified as u8) };
         State(o)
     }

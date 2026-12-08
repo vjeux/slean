@@ -15,7 +15,7 @@ impl Config {
         gen_diseq: bool,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(search_fuel)], 3);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(search_fuel)], 3);
         unsafe { o.set_scalar::<u8>(8, use_decide as u8) };
         unsafe { o.set_scalar::<u8>(9, empty_type as u8) };
         unsafe { o.set_scalar::<u8>(10, gen_diseq as u8) };

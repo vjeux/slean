@@ -10,7 +10,7 @@ impl<T0: crate::Handle> AnyAsyncStream<T0> {
     /// `Std.AnyAsyncStream.mk`
     pub fn mk(a1: crate::lean_std::r#async::io::AsyncStream<crate::Obj>, a2: crate::Obj) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a1), crate::obj::into_obj(a2)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a1), crate::obj::into_obj(a2)], 0);
         AnyAsyncStream(o, core::marker::PhantomData)
     }
     pub fn a1(&self) -> &crate::lean_std::r#async::io::AsyncStream<crate::Obj> {

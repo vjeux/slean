@@ -34,7 +34,7 @@ impl CancellationReason {
     /// `Std.CancellationReason.custom`
     pub fn custom(msg: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(msg)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(msg)], 0);
         CancellationReason(o)
     }
     pub fn view(&self) -> CancellationReasonView<'_> {
@@ -114,13 +114,13 @@ impl Consumer {
     /// `Std.CancellationToken.Consumer.normal`
     pub fn normal(promise: crate::init::system::promise::Promise<crate::Unit>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(promise)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(promise)], 0);
         Consumer(o)
     }
     /// `Std.CancellationToken.Consumer.select`
     pub fn select(finished: crate::lean_std::r#async::select::Waiter<crate::Unit>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(finished)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(finished)], 0);
         Consumer(o)
     }
     pub fn view(&self) -> ConsumerView<'_> {
@@ -158,7 +158,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(reason),
                 crate::obj::into_obj(consumers),
             ],

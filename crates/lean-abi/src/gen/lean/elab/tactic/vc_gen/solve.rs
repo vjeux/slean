@@ -28,7 +28,7 @@ impl SolveResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(scope), crate::obj::into_obj(subgoals)],
+            [crate::obj::into_obj(scope), crate::obj::into_obj(subgoals)],
             0,
         );
         SolveResult(o)
@@ -36,7 +36,7 @@ impl SolveResult {
     /// `Lean.Elab.Tactic.VCGen.SolveResult.stop`
     pub fn stop(reason: crate::lean::elab::tactic::vc_gen::solve::StopReason) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(reason)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(reason)], 0);
         SolveResult(o)
     }
     pub fn view(&self) -> SolveResultView<'_> {
@@ -93,23 +93,19 @@ impl StopReason {
     /// `Lean.Elab.Tactic.VCGen.SolveResult.StopReason.untilPatternMatched`
     pub fn until_pattern_matched(m: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(m)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(m)], 0);
         StopReason(o)
     }
     /// `Lean.Elab.Tactic.VCGen.SolveResult.StopReason.noEntailment`
     pub fn no_entailment(target: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(target)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(target)], 0);
         StopReason(o)
     }
     /// `Lean.Elab.Tactic.VCGen.SolveResult.StopReason.noProgress`
     pub fn no_progress(pre: crate::lean::expr::Expr, rhs: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            3,
-            &[crate::obj::into_obj(pre), crate::obj::into_obj(rhs)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(pre), crate::obj::into_obj(rhs)], 0);
         StopReason(o)
     }
     /// `Lean.Elab.Tactic.VCGen.SolveResult.StopReason.noSpecFound`
@@ -121,7 +117,7 @@ impl StopReason {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             4,
-            &[
+            [
                 crate::obj::into_obj(e),
                 crate::obj::into_obj(monad),
                 crate::obj::into_obj(thms),

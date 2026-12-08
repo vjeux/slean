@@ -15,7 +15,7 @@ impl Config {
         inline_defs: bool,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 4);
+        let mut o = crate::Obj::ctor(0, [], 4);
         unsafe { o.set_scalar::<u8>(0, eta_poly as u8) };
         unsafe { o.set_scalar::<u8>(1, inline_partial as u8) };
         unsafe { o.set_scalar::<u8>(2, implemented_by as u8) };

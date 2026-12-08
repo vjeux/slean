@@ -16,7 +16,7 @@ impl AssertAfterResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(fvar_id),
                 crate::obj::into_obj(mvar_id),
                 crate::obj::into_obj(subst),
@@ -68,7 +68,7 @@ impl Hypothesis {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(user_name),
                 crate::obj::into_obj(r#type),
                 crate::obj::into_obj(value),

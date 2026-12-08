@@ -15,7 +15,7 @@ impl<T0: crate::Handle, T1: crate::Handle> BundledIterM<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(inst), crate::obj::into_obj(iterator)],
+            [crate::obj::into_obj(inst), crate::obj::into_obj(iterator)],
             0,
         );
         BundledIterM(o, core::marker::PhantomData)

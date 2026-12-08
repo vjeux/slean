@@ -16,7 +16,7 @@ impl Entry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(expr), crate::obj::into_obj(r#type)],
+            [crate::obj::into_obj(expr), crate::obj::into_obj(r#type)],
             1,
         );
         unsafe { o.set_scalar::<u8>(16, modified as u8) };

@@ -13,7 +13,7 @@ impl AuxDeclCacheKey {
         decl: crate::lean::compiler::lcnf::basic::Decl,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(decl)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(decl)], 1);
         unsafe { o.set_scalar::<u8>(8, pu as u8) };
         AuxDeclCacheKey(o)
     }
@@ -56,7 +56,7 @@ impl CacheAuxDeclResult {
     /// `Lean.Compiler.LCNF.CacheAuxDeclResult.alreadyCached`
     pub fn already_cached(decl_name: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(decl_name)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(decl_name)], 0);
         CacheAuxDeclResult(o)
     }
     pub fn view(&self) -> CacheAuxDeclResultView<'_> {

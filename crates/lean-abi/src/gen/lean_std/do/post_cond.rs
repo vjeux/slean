@@ -28,13 +28,13 @@ impl PostShape {
     /// `Std.Do.PostShape.arg`
     pub fn arg(a1: crate::lean_std::r#do::post_cond::PostShape) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a1)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a1)], 0);
         PostShape(o)
     }
     /// `Std.Do.PostShape.except`
     pub fn except(a1: crate::lean_std::r#do::post_cond::PostShape) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(a1)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(a1)], 0);
         PostShape(o)
     }
     pub fn view(&self) -> PostShapeView<'_> {

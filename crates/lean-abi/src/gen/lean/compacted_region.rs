@@ -19,7 +19,7 @@ impl CompactedRegion {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(file_path), crate::obj::into_obj(root)],
+            [crate::obj::into_obj(file_path), crate::obj::into_obj(root)],
             25,
         );
         unsafe { o.set_scalar::<usize>(16, size as usize) };

@@ -40,13 +40,13 @@ impl AttrKind {
     /// `Lean.Meta.Grind.AttrKind.ematch`
     pub fn ematch(k: crate::lean::meta::tactic::grind::extension::EMatchTheoremKind) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(k)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(k)], 0);
         AttrKind(o)
     }
     /// `Lean.Meta.Grind.AttrKind.cases`
     pub fn cases(eager: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[], 1);
+        let mut o = crate::Obj::ctor(1, [], 1);
         unsafe { o.set_scalar::<u8>(0, eager as u8) };
         AttrKind(o)
     }
@@ -65,7 +65,7 @@ impl AttrKind {
     /// `Lean.Meta.Grind.AttrKind.symbol`
     pub fn symbol(prio: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[crate::obj::into_obj(prio)], 0);
+        let mut o = crate::Obj::ctor(5, [crate::obj::into_obj(prio)], 0);
         AttrKind(o)
     }
     /// `Lean.Meta.Grind.AttrKind.inj`
@@ -79,7 +79,7 @@ impl AttrKind {
     /// `Lean.Meta.Grind.AttrKind.norm`
     pub fn norm(post: bool, inv: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(8, &[], 2);
+        let mut o = crate::Obj::ctor(8, [], 2);
         unsafe { o.set_scalar::<u8>(0, post as u8) };
         unsafe { o.set_scalar::<u8>(1, inv as u8) };
         AttrKind(o)
@@ -91,7 +91,7 @@ impl AttrKind {
     /// `Lean.Meta.Grind.AttrKind.homo`
     pub fn homo(fallback: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(10, &[], 1);
+        let mut o = crate::Obj::ctor(10, [], 1);
         unsafe { o.set_scalar::<u8>(0, fallback as u8) };
         AttrKind(o)
     }

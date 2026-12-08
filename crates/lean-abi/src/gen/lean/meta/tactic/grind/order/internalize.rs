@@ -12,7 +12,7 @@ impl OffsetTermResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(a),
                 crate::obj::into_obj(k),
                 crate::obj::into_obj(h),

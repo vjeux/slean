@@ -35,19 +35,19 @@ impl SubseqResult {
     /// `Lean.Grind.AC.SubseqResult.prefix`
     pub fn prefix(s: crate::init::grind::ac::Seq) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(s)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(s)], 0);
         SubseqResult(o)
     }
     /// `Lean.Grind.AC.SubseqResult.suffix`
     pub fn suffix(s: crate::init::grind::ac::Seq) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(s)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(s)], 0);
         SubseqResult(o)
     }
     /// `Lean.Grind.AC.SubseqResult.middle`
     pub fn middle(p: crate::init::grind::ac::Seq, s: crate::init::grind::ac::Seq) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(p), crate::obj::into_obj(s)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(p), crate::obj::into_obj(s)], 0);
         SubseqResult(o)
     }
     pub fn view(&self) -> SubseqResultView<'_> {
@@ -96,7 +96,7 @@ impl SubsetResult {
     /// `Lean.Grind.AC.SubsetResult.strict`
     pub fn strict(s: crate::init::grind::ac::Seq) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(s)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(s)], 0);
         SubsetResult(o)
     }
     pub fn view(&self) -> SubsetResultView<'_> {
@@ -138,7 +138,7 @@ impl StartsWithResult {
     /// `_private.Lean.Meta.Tactic.Grind.AC.Seq.0.Lean.Grind.AC.StartsWithResult.prefix`
     pub fn prefix(s: crate::init::grind::ac::Seq) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(s)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(s)], 0);
         StartsWithResult(o)
     }
     pub fn view(&self) -> StartsWithResultView<'_> {

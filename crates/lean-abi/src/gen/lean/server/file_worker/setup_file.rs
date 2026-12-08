@@ -24,7 +24,7 @@ impl FileSetupResult {
     /// `Lean.Server.FileWorker.FileSetupResult.success`
     pub fn success(setup: crate::lean::setup::ModuleSetup) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(setup)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(setup)], 0);
         FileSetupResult(o)
     }
     /// `Lean.Server.FileWorker.FileSetupResult.noLakefile`
@@ -38,7 +38,7 @@ impl FileSetupResult {
     /// `Lean.Server.FileWorker.FileSetupResult.error`
     pub fn error(msg: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(msg)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(msg)], 0);
         FileSetupResult(o)
     }
     pub fn view(&self) -> FileSetupResultView<'_> {
@@ -72,7 +72,7 @@ impl LakeSetupFileOutput {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(spawn_args),
                 crate::obj::into_obj(stdout),
                 crate::obj::into_obj(stderr),

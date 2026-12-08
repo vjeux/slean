@@ -165,16 +165,14 @@ impl Obj {
         }
     }
 
-    /// A new constructor object with tag `tag`, the given object fields (owned) and `scalar_sz`
-    /// zeroed bytes of `usize` and scalar fields, for the caller to fill with [`Obj::set_scalar`].
-    pub fn ctor(tag: u32, objs: &[Obj], scalar_sz: u32) -> Obj {
+    /// A new constructor object with tag `tag`, the given object fields (their references move
+    /// into it) and `scalar_sz` zeroed bytes of `usize` and scalar fields, for the caller to fill
+    /// with [`Obj::set_scalar`].
+    pub fn ctor<const N: usize>(tag: u32, objs: [Obj; N], scalar_sz: u32) -> Obj {
         unsafe {
-            let p = lean_alloc_ctor(tag, objs.len() as u32, scalar_sz);
-            for (i, o) in objs.iter().enumerate() {
-                lean_ctor_set(p, i as u32, o.as_raw());
-            }
-            for o in objs {
-                core::mem::forget(core::ptr::read(o));
+            let p = lean_alloc_ctor(tag, N as u32, scalar_sz);
+            for (i, o) in objs.into_iter().enumerate() {
+                lean_ctor_set(p, i as u32, o.into_raw());
             }
             core::ptr::write_bytes(lean_ctor_scalar_cptr(p), 0, scalar_sz as usize);
             Obj::from_raw(p)

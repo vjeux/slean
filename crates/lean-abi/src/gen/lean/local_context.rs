@@ -21,7 +21,7 @@ impl LocalContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(fvar_id_to_decl),
                 crate::obj::into_obj(decls),
                 crate::obj::into_obj(aux_decl_to_full_name),
@@ -125,7 +125,7 @@ impl LocalDecl {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(index),
                 crate::obj::into_obj(fvar_id),
                 crate::obj::into_obj(user_name),
@@ -150,7 +150,7 @@ impl LocalDecl {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(index),
                 crate::obj::into_obj(fvar_id),
                 crate::obj::into_obj(user_name),

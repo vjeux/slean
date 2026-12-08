@@ -17,7 +17,7 @@ impl<T0: crate::Handle, T1: crate::Handle> Raw<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(size), crate::obj::into_obj(buckets)],
+            [crate::obj::into_obj(size), crate::obj::into_obj(buckets)],
             0,
         );
         Raw(o, core::marker::PhantomData)

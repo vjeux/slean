@@ -17,7 +17,7 @@ impl ConfigItemView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(option),
                 crate::obj::into_obj(value),

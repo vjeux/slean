@@ -24,7 +24,7 @@ impl ApplyResult {
     /// `Lean.Meta.Grind.ApplyResult.goals`
     pub fn goals(subgoals: crate::List<crate::lean::meta::tactic::grind::types::Goal>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(subgoals)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(subgoals)], 0);
         ApplyResult(o)
     }
     pub fn view(&self) -> ApplyResultView<'_> {
@@ -60,7 +60,7 @@ impl GrindResult {
     /// `Lean.Meta.Grind.GrindResult.failed`
     pub fn failed(goal: crate::lean::meta::tactic::grind::types::Goal) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(goal)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(goal)], 0);
         GrindResult(o)
     }
     /// `Lean.Meta.Grind.GrindResult.closed`
@@ -110,7 +110,7 @@ impl IntrosResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[crate::obj::into_obj(new_decls), crate::obj::into_obj(goal)],
+            [crate::obj::into_obj(new_decls), crate::obj::into_obj(goal)],
             0,
         );
         IntrosResult(o)
@@ -159,7 +159,7 @@ impl SimpGoalResult {
     /// `Lean.Meta.Grind.SimpGoalResult.goal`
     pub fn goal(goal: crate::lean::meta::tactic::grind::types::Goal) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(goal)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(goal)], 0);
         SimpGoalResult(o)
     }
     pub fn view(&self) -> SimpGoalResultView<'_> {

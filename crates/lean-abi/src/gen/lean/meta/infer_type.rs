@@ -39,7 +39,7 @@ impl ArrowPropResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[crate::obj::into_obj(idx), crate::obj::into_obj(num_args)],
+            [crate::obj::into_obj(idx), crate::obj::into_obj(num_args)],
             0,
         );
         ArrowPropResult(o)

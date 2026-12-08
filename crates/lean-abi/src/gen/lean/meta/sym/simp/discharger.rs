@@ -21,14 +21,14 @@ impl DischargeResult {
     /// `Lean.Meta.Sym.Simp.DischargeResult.failed`
     pub fn failed(context_dependent: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 1);
+        let mut o = crate::Obj::ctor(0, [], 1);
         unsafe { o.set_scalar::<u8>(0, context_dependent as u8) };
         DischargeResult(o)
     }
     /// `Lean.Meta.Sym.Simp.DischargeResult.solved`
     pub fn solved(proof: crate::lean::expr::Expr, context_dependent: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(proof)], 1);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(proof)], 1);
         unsafe { o.set_scalar::<u8>(8, context_dependent as u8) };
         DischargeResult(o)
     }

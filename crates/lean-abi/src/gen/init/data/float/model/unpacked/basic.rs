@@ -30,7 +30,7 @@ impl UnpackedFloat {
     /// `Float.Model.UnpackedFloat.infinity`
     pub fn infinity(sign: crate::init::data::float::model::unpacked::sign::Sign) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 1);
+        let mut o = crate::Obj::ctor(0, [], 1);
         unsafe { o.set_scalar::<u8>(0, sign as u8) };
         UnpackedFloat(o)
     }
@@ -41,7 +41,7 @@ impl UnpackedFloat {
     /// `Float.Model.UnpackedFloat.zero`
     pub fn zero(sign: crate::init::data::float::model::unpacked::sign::Sign) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[], 1);
+        let mut o = crate::Obj::ctor(2, [], 1);
         unsafe { o.set_scalar::<u8>(0, sign as u8) };
         UnpackedFloat(o)
     }
@@ -54,7 +54,7 @@ impl UnpackedFloat {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[
+            [
                 crate::obj::into_obj(mantissa),
                 crate::obj::into_obj(exponent),
             ],

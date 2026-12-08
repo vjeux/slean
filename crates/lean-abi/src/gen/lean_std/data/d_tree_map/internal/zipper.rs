@@ -15,7 +15,7 @@ impl<T0: crate::Handle, T1: crate::Handle> ConstRccSliceData<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            [crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
         ConstRccSliceData(o, core::marker::PhantomData)
@@ -67,7 +67,7 @@ impl<T0: crate::Handle, T1: crate::Handle> ConstRciSliceData<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            [crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
         ConstRciSliceData(o, core::marker::PhantomData)
@@ -119,7 +119,7 @@ impl<T0: crate::Handle, T1: crate::Handle> ConstRcoSliceData<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            [crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
         ConstRcoSliceData(o, core::marker::PhantomData)
@@ -171,7 +171,7 @@ impl<T0: crate::Handle, T1: crate::Handle> ConstRicSliceData<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            [crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
         ConstRicSliceData(o, core::marker::PhantomData)
@@ -223,7 +223,7 @@ impl<T0: crate::Handle, T1: crate::Handle> ConstRiiSliceData<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            [crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
         ConstRiiSliceData(o, core::marker::PhantomData)
@@ -275,7 +275,7 @@ impl<T0: crate::Handle, T1: crate::Handle> ConstRioSliceData<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            [crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
         ConstRioSliceData(o, core::marker::PhantomData)
@@ -327,7 +327,7 @@ impl<T0: crate::Handle, T1: crate::Handle> ConstRocSliceData<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            [crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
         ConstRocSliceData(o, core::marker::PhantomData)
@@ -379,7 +379,7 @@ impl<T0: crate::Handle, T1: crate::Handle> ConstRoiSliceData<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            [crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
         ConstRoiSliceData(o, core::marker::PhantomData)
@@ -431,7 +431,7 @@ impl<T0: crate::Handle, T1: crate::Handle> ConstRooSliceData<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            [crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
         ConstRooSliceData(o, core::marker::PhantomData)
@@ -483,7 +483,7 @@ impl<T0: crate::Handle, T1: crate::Handle> InternalRccSliceData<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            [crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
         InternalRccSliceData(o, core::marker::PhantomData)
@@ -533,7 +533,7 @@ impl<T0: crate::Handle, T1: crate::Handle> InternalRciSliceData<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            [crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
         InternalRciSliceData(o, core::marker::PhantomData)
@@ -583,7 +583,7 @@ impl<T0: crate::Handle, T1: crate::Handle> InternalRcoSliceData<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            [crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
         InternalRcoSliceData(o, core::marker::PhantomData)
@@ -633,7 +633,7 @@ impl<T0: crate::Handle, T1: crate::Handle> InternalRicSliceData<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            [crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
         InternalRicSliceData(o, core::marker::PhantomData)
@@ -683,7 +683,7 @@ impl<T0: crate::Handle, T1: crate::Handle> InternalRiiSliceData<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            [crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
         InternalRiiSliceData(o, core::marker::PhantomData)
@@ -733,7 +733,7 @@ impl<T0: crate::Handle, T1: crate::Handle> InternalRioSliceData<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            [crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
         InternalRioSliceData(o, core::marker::PhantomData)
@@ -783,7 +783,7 @@ impl<T0: crate::Handle, T1: crate::Handle> InternalRocSliceData<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            [crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
         InternalRocSliceData(o, core::marker::PhantomData)
@@ -833,7 +833,7 @@ impl<T0: crate::Handle, T1: crate::Handle> InternalRoiSliceData<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            [crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
         InternalRoiSliceData(o, core::marker::PhantomData)
@@ -883,7 +883,7 @@ impl<T0: crate::Handle, T1: crate::Handle> InternalRooSliceData<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            [crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
         InternalRooSliceData(o, core::marker::PhantomData)
@@ -933,7 +933,7 @@ impl<T0: crate::Handle, T1: crate::Handle> RxcIterator<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(iter), crate::obj::into_obj(upper)],
+            [crate::obj::into_obj(iter), crate::obj::into_obj(upper)],
             0,
         );
         RxcIterator(o, core::marker::PhantomData)
@@ -980,7 +980,7 @@ impl<T0: crate::Handle, T1: crate::Handle> RxoIterator<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(iter), crate::obj::into_obj(upper)],
+            [crate::obj::into_obj(iter), crate::obj::into_obj(upper)],
             0,
         );
         RxoIterator(o, core::marker::PhantomData)
@@ -1027,7 +1027,7 @@ impl<T0: crate::Handle> UnitRccSliceData<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            [crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
         UnitRccSliceData(o, core::marker::PhantomData)
@@ -1079,7 +1079,7 @@ impl<T0: crate::Handle> UnitRciSliceData<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            [crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
         UnitRciSliceData(o, core::marker::PhantomData)
@@ -1131,7 +1131,7 @@ impl<T0: crate::Handle> UnitRcoSliceData<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            [crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
         UnitRcoSliceData(o, core::marker::PhantomData)
@@ -1183,7 +1183,7 @@ impl<T0: crate::Handle> UnitRicSliceData<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            [crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
         UnitRicSliceData(o, core::marker::PhantomData)
@@ -1235,7 +1235,7 @@ impl<T0: crate::Handle> UnitRiiSliceData<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            [crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
         UnitRiiSliceData(o, core::marker::PhantomData)
@@ -1287,7 +1287,7 @@ impl<T0: crate::Handle> UnitRioSliceData<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            [crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
         UnitRioSliceData(o, core::marker::PhantomData)
@@ -1339,7 +1339,7 @@ impl<T0: crate::Handle> UnitRocSliceData<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            [crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
         UnitRocSliceData(o, core::marker::PhantomData)
@@ -1391,7 +1391,7 @@ impl<T0: crate::Handle> UnitRoiSliceData<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            [crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
         UnitRoiSliceData(o, core::marker::PhantomData)
@@ -1443,7 +1443,7 @@ impl<T0: crate::Handle> UnitRooSliceData<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
+            [crate::obj::into_obj(tree_map), crate::obj::into_obj(range)],
             0,
         );
         UnitRooSliceData(o, core::marker::PhantomData)
@@ -1516,7 +1516,7 @@ impl<T0: crate::Handle, T1: crate::Handle> Zipper<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(k),
                 crate::obj::into_obj(v),
                 crate::obj::into_obj(tree),

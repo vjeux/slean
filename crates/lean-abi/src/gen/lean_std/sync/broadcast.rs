@@ -173,7 +173,7 @@ impl<T0: crate::Handle> BoundedReceiver<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(state), crate::obj::into_obj(id)],
+            [crate::obj::into_obj(state), crate::obj::into_obj(id)],
             0,
         );
         BoundedReceiver(o, core::marker::PhantomData)
@@ -232,7 +232,7 @@ impl<T0: crate::Handle> State<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(producers),
                 crate::obj::into_obj(waiters),
                 crate::obj::into_obj(capacity),
@@ -408,7 +408,7 @@ impl<T0: crate::Handle> Consumer<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(promise), crate::obj::into_obj(waiter)],
+            [crate::obj::into_obj(promise), crate::obj::into_obj(waiter)],
             0,
         );
         Consumer(o, core::marker::PhantomData)
@@ -459,7 +459,7 @@ impl<T0: crate::Handle> Slot<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(value),
                 crate::obj::into_obj(pos),
                 crate::obj::into_obj(remaining),

@@ -12,7 +12,7 @@ impl InstanceOfConcern {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(fvar_id), crate::obj::into_obj(idx)],
+            [crate::obj::into_obj(fvar_id), crate::obj::into_obj(idx)],
             0,
         );
         InstanceOfConcern(o)
@@ -49,7 +49,7 @@ impl Parameter {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(fvar_q),
                 crate::obj::into_obj(type_q),
                 crate::obj::into_obj(idx),

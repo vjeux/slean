@@ -32,7 +32,7 @@ impl Config {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(max_messages),
                 crate::obj::into_obj(max_headers),
                 crate::obj::into_obj(max_header_bytes),

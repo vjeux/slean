@@ -16,7 +16,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(options), crate::obj::into_obj(r#ref)],
+            [crate::obj::into_obj(options), crate::obj::into_obj(r#ref)],
             1,
         );
         unsafe { o.set_scalar::<u8>(16, auto_bound_implicit as u8) };
@@ -60,7 +60,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(ngen),
                 crate::obj::into_obj(mctx),
                 crate::obj::into_obj(level_names),

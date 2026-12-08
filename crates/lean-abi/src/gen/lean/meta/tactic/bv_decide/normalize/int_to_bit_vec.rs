@@ -15,7 +15,7 @@ impl SizeState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(relevant_terms),
                 crate::obj::into_obj(relevant_hyps),
             ],

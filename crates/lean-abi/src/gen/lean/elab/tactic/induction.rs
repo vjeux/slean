@@ -16,7 +16,7 @@ impl Alt {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(info),
                 crate::obj::into_obj(mvar_id),
@@ -69,7 +69,7 @@ impl Result {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(elim_app),
                 crate::obj::into_obj(elim_args),
                 crate::obj::into_obj(motive),
@@ -142,7 +142,7 @@ impl ElimTargetView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(h_ident_q), crate::obj::into_obj(term)],
+            [crate::obj::into_obj(h_ident_q), crate::obj::into_obj(term)],
             0,
         );
         ElimTargetView(o)
@@ -180,7 +180,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(elim_info),
                 crate::obj::into_obj(targets),
             ],
@@ -226,7 +226,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(arg_pos),
                 crate::obj::into_obj(target_pos),
                 crate::obj::into_obj(motive),
@@ -308,7 +308,7 @@ impl ElimTargetInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(view_),
                 crate::obj::into_obj(expr),
                 crate::obj::into_obj(arg_q),

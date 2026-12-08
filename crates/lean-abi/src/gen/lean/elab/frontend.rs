@@ -49,7 +49,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(command_state),
                 crate::obj::into_obj(parser_state),
                 crate::obj::into_obj(cmd_pos),
@@ -110,7 +110,7 @@ impl IncrementalState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_state),
                 crate::obj::into_obj(input_ctx),
                 crate::obj::into_obj(initial_snap),
@@ -162,7 +162,7 @@ impl IncrSnapshot {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(snap),
                 crate::obj::into_obj(init_mod_idxs),
             ],

@@ -26,7 +26,7 @@ impl<T0: crate::Handle> LOption<T0> {
     /// `Lean.LOption.some`
     pub fn some(a0: T0) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0)], 0);
         LOption(o, core::marker::PhantomData)
     }
     /// `Lean.LOption.undef`

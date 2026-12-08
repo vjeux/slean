@@ -16,7 +16,7 @@ impl FunInfoEnvCacheKey {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(c),
                 crate::obj::into_obj(ls),
                 crate::obj::into_obj(max_args_q),

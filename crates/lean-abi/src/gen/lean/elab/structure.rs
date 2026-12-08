@@ -18,13 +18,13 @@ impl StructFieldDefault {
     /// `Lean.Elab.Command.Structure.StructFieldDefault.optParam`
     pub fn opt_param(value: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(value)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(value)], 0);
         StructFieldDefault(o)
     }
     /// `Lean.Elab.Command.Structure.StructFieldDefault.autoParam`
     pub fn auto_param(tactic: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(tactic)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(tactic)], 0);
         StructFieldDefault(o)
     }
     pub fn view(&self) -> StructFieldDefaultView<'_> {
@@ -71,7 +71,7 @@ impl StructFieldInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(kind),
@@ -269,13 +269,13 @@ impl StructFieldKind {
     /// `Lean.Elab.Command.Structure.StructFieldKind.subobject`
     pub fn subobject(struct_name: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(struct_name)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(struct_name)], 0);
         StructFieldKind(o)
     }
     /// `Lean.Elab.Command.Structure.StructFieldKind.otherParent`
     pub fn other_parent(struct_name: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(struct_name)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(struct_name)], 0);
         StructFieldKind(o)
     }
     pub fn view(&self) -> StructFieldKindView<'_> {
@@ -316,7 +316,7 @@ impl StructFieldView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(modifiers),
                 crate::obj::into_obj(decl_name),
@@ -439,13 +439,13 @@ impl StructFieldViewDefault {
     /// `Lean.Elab.Command.Structure.StructFieldViewDefault.optParam`
     pub fn opt_param(value: crate::init::prelude::Syntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(value)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(value)], 0);
         StructFieldViewDefault(o)
     }
     /// `Lean.Elab.Command.Structure.StructFieldViewDefault.autoParam`
     pub fn auto_param(tactic: crate::init::prelude::Syntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(tactic)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(tactic)], 0);
         StructFieldViewDefault(o)
     }
     pub fn view(&self) -> StructFieldViewDefaultView<'_> {
@@ -480,7 +480,7 @@ impl StructParentInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(fvar),
                 crate::obj::into_obj(struct_name),
@@ -561,7 +561,7 @@ impl StructParentView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(proj_ref),
                 crate::obj::into_obj(name_q),
@@ -624,7 +624,7 @@ impl StructView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_inductive_view),
                 crate::obj::into_obj(parents),
                 crate::obj::into_obj(fields),
@@ -691,7 +691,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(parents),
                 crate::obj::into_obj(fields),
                 crate::obj::into_obj(field_idx),

@@ -32,19 +32,19 @@ impl Event {
     /// `Std.Http.Protocol.H1.Event.endHeaders`
     pub fn end_headers(head: crate::Obj) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(head)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(head)], 0);
         Event(o)
     }
     /// `Std.Http.Protocol.H1.Event.needMoreData`
     pub fn need_more_data(size: crate::Option<crate::Nat>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(size)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(size)], 0);
         Event(o)
     }
     /// `Std.Http.Protocol.H1.Event.failed`
     pub fn failed(err: crate::lean_std::http::protocol::h1::error::Error) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(err)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(err)], 0);
         Event(o)
     }
     /// `Std.Http.Protocol.H1.Event.close`

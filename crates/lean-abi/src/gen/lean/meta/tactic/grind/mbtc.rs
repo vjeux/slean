@@ -16,7 +16,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(is_interpreted),
                 crate::obj::into_obj(has_theory_var),
                 crate::obj::into_obj(eq_assignment),
@@ -57,11 +57,7 @@ impl ArgInfo {
     /// `_private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.ArgInfo.mk`
     pub fn mk(arg: crate::lean::expr::Expr, app: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            0,
-            &[crate::obj::into_obj(arg), crate::obj::into_obj(app)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(arg), crate::obj::into_obj(app)], 0);
         ArgInfo(o)
     }
     pub fn arg(&self) -> &crate::lean::expr::Expr {

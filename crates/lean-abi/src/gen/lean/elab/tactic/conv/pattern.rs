@@ -24,7 +24,7 @@ impl PatternMatchState {
     /// `Lean.Elab.Tactic.Conv.PatternMatchState.all`
     pub fn all(subgoals: crate::Array<crate::lean::expr::MVarId>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(subgoals)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(subgoals)], 0);
         PatternMatchState(o)
     }
     /// `Lean.Elab.Tactic.Conv.PatternMatchState.occs`
@@ -36,7 +36,7 @@ impl PatternMatchState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(subgoals),
                 crate::obj::into_obj(idx),
                 crate::obj::into_obj(remaining),

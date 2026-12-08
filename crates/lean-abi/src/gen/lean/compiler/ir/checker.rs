@@ -16,7 +16,7 @@ impl CheckerContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(local_ctx),
                 crate::obj::into_obj(current_decl),
                 crate::obj::into_obj(decls),
@@ -68,7 +68,7 @@ impl CheckerState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(found_vars),
                 crate::obj::into_obj(found_j_ps),
             ],

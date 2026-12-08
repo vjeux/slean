@@ -21,7 +21,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(already_found),
                 crate::obj::into_obj(ownedness),
             ],

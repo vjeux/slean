@@ -12,7 +12,7 @@ impl CombinatorAttribute {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(r#impl), crate::obj::into_obj(ext)],
+            [crate::obj::into_obj(r#impl), crate::obj::into_obj(ext)],
             0,
         );
         CombinatorAttribute(o)

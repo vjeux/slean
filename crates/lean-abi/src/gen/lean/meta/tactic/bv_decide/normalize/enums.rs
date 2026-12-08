@@ -15,7 +15,7 @@ impl EnumInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_bit_vec),
                 crate::obj::into_obj(to_bit_vec_lemma),
             ],

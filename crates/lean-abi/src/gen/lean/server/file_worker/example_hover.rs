@@ -27,7 +27,7 @@ impl RWState {
     /// `_private.Lean.Server.FileWorker.ExampleHover.0.Lean.Server.FileWorker.Hover.RWState.nonOutput`
     pub fn non_output(ticks: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(ticks)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(ticks)], 0);
         RWState(o)
     }
     /// `_private.Lean.Server.FileWorker.ExampleHover.0.Lean.Server.FileWorker.Hover.RWState.output`
@@ -35,7 +35,7 @@ impl RWState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[crate::obj::into_obj(indent), crate::obj::into_obj(ticks)],
+            [crate::obj::into_obj(indent), crate::obj::into_obj(ticks)],
             0,
         );
         RWState(o)

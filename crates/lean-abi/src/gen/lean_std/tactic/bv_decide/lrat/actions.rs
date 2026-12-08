@@ -39,7 +39,7 @@ impl<T0: crate::Handle, T1: crate::Handle> Action<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(id), crate::obj::into_obj(rup_hints)],
+            [crate::obj::into_obj(id), crate::obj::into_obj(rup_hints)],
             0,
         );
         Action(o, core::marker::PhantomData)
@@ -49,7 +49,7 @@ impl<T0: crate::Handle, T1: crate::Handle> Action<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(id),
                 crate::obj::into_obj(c),
                 crate::obj::into_obj(rup_hints),
@@ -69,7 +69,7 @@ impl<T0: crate::Handle, T1: crate::Handle> Action<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[
+            [
                 crate::obj::into_obj(id),
                 crate::obj::into_obj(c),
                 crate::obj::into_obj(pivot),
@@ -83,7 +83,7 @@ impl<T0: crate::Handle, T1: crate::Handle> Action<T0, T1> {
     /// `Std.Tactic.BVDecide.LRAT.Action.del`
     pub fn del(ids: crate::Array<crate::Nat>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(ids)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(ids)], 0);
         Action(o, core::marker::PhantomData)
     }
     pub fn view(&self) -> ActionView<'_, T0, T1> {

@@ -10,7 +10,7 @@ impl CasesEntry {
     /// `Lean.Meta.Grind.CasesEntry.mk`
     pub fn mk(decl_name: crate::init::prelude::Name, eager: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(decl_name)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(decl_name)], 1);
         unsafe { o.set_scalar::<u8>(8, eager as u8) };
         CasesEntry(o)
     }

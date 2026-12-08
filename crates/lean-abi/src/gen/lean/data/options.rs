@@ -12,7 +12,7 @@ impl<T0: crate::Handle> MonadOptions<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(get_options),
                 crate::obj::into_obj(get_options_unrestricted),
             ],
@@ -88,7 +88,7 @@ impl<T0: crate::Handle> Option<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(name), crate::obj::into_obj(def_value)],
+            [crate::obj::into_obj(name), crate::obj::into_obj(def_value)],
             0,
         );
         Option(o, core::marker::PhantomData)
@@ -130,7 +130,7 @@ impl<T0: crate::Handle> Decl<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(def_value),
                 crate::obj::into_obj(descr),
                 crate::obj::into_obj(deprecation_q),
@@ -194,7 +194,7 @@ impl OptionDecl {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(decl_name),
                 crate::obj::into_obj(def_value),
@@ -263,7 +263,7 @@ impl OptionDeprecation {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(since),
                 crate::obj::into_obj(text_q),
                 crate::obj::into_obj(new_name_q),
@@ -304,7 +304,7 @@ impl Options {
     /// `_private.Lean.Data.Options.0.Lean.Options.mk`
     pub fn mk(map: crate::Obj, has_trace: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(map)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(map)], 1);
         unsafe { o.set_scalar::<u8>(8, has_trace as u8) };
         Options(o)
     }

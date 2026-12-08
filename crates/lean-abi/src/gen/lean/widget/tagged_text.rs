@@ -27,19 +27,19 @@ impl<T0: crate::Handle> TaggedText<T0> {
     /// `Lean.Widget.TaggedText.text`
     pub fn text(a0: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0)], 0);
         TaggedText(o, core::marker::PhantomData)
     }
     /// `Lean.Widget.TaggedText.append`
     pub fn append(a0: crate::Array<crate::lean::widget::tagged_text::TaggedText<T0>>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0)], 0);
         TaggedText(o, core::marker::PhantomData)
     }
     /// `Lean.Widget.TaggedText.tag`
     pub fn tag(a0: T0, a1: crate::lean::widget::tagged_text::TaggedText<T0>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
         TaggedText(o, core::marker::PhantomData)
     }
     pub fn view(&self) -> TaggedTextView<'_, T0> {
@@ -90,7 +90,7 @@ impl TaggedState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(out),
                 crate::obj::into_obj(tag_stack),
                 crate::obj::into_obj(column),

@@ -30,7 +30,7 @@ impl IntrosResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(new_decls),
                 crate::obj::into_obj(mvar_id),
             ],

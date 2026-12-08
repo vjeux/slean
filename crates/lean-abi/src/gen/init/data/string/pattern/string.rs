@@ -31,13 +31,13 @@ impl ForwardSliceSearcher {
     /// `String.Slice.Pattern.ForwardSliceSearcher.emptyBefore`
     pub fn empty_before(pos: crate::init::data::string::defs::SlicePos) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(pos)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(pos)], 0);
         ForwardSliceSearcher(o)
     }
     /// `String.Slice.Pattern.ForwardSliceSearcher.emptyAt`
     pub fn empty_at(pos: crate::init::data::string::defs::SlicePos) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(pos)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(pos)], 0);
         ForwardSliceSearcher(o)
     }
     /// `String.Slice.Pattern.ForwardSliceSearcher.proper`
@@ -50,7 +50,7 @@ impl ForwardSliceSearcher {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[
+            [
                 crate::obj::into_obj(needle),
                 crate::obj::into_obj(table),
                 crate::obj::into_obj(stack_pos),

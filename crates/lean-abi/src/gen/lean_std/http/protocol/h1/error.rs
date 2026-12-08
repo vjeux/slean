@@ -82,7 +82,7 @@ impl Error {
     /// `Std.Http.Protocol.H1.Error.other`
     pub fn other(message: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(11, &[crate::obj::into_obj(message)], 0);
+        let mut o = crate::Obj::ctor(11, [crate::obj::into_obj(message)], 0);
         Error(o)
     }
     pub fn view(&self) -> ErrorView<'_> {

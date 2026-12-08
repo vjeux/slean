@@ -48,7 +48,7 @@ impl ContInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(return_cont),
                 crate::obj::into_obj(break_cont),
                 crate::obj::into_obj(continue_cont),
@@ -105,7 +105,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(monad_info),
                 crate::obj::into_obj(mut_vars),
                 crate::obj::into_obj(mut_var_defs),
@@ -205,7 +205,7 @@ impl DoElemCont {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(result_name),
                 crate::obj::into_obj(result_type),
                 crate::obj::into_obj(k),
@@ -293,7 +293,7 @@ impl DoOps {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(mk_pure_app),
                 crate::obj::into_obj(mk_bind_app),
                 crate::obj::into_obj(is_pure_app_q),
@@ -358,7 +358,7 @@ impl MonadInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(m),
                 crate::obj::into_obj(u),
                 crate::obj::into_obj(v),
@@ -421,7 +421,7 @@ impl MutVar {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(ident), crate::obj::into_obj(base_id)],
+            [crate::obj::into_obj(ident), crate::obj::into_obj(base_id)],
             1,
         );
         unsafe { o.set_scalar::<u8>(16, erased as u8) };
@@ -461,7 +461,7 @@ impl ReturnCont {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(result_type), crate::obj::into_obj(k)],
+            [crate::obj::into_obj(result_type), crate::obj::into_obj(k)],
             0,
         );
         ReturnCont(o)

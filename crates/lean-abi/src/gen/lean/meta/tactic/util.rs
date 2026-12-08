@@ -30,7 +30,7 @@ impl TacticResultCNM {
     /// `Lean.Meta.TacticResultCNM.modified`
     pub fn modified(mvar_id: crate::lean::expr::MVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(mvar_id)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(mvar_id)], 0);
         TacticResultCNM(o)
     }
     pub fn view(&self) -> TacticResultCNMView<'_> {

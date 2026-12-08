@@ -19,7 +19,7 @@ impl Server {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(context),
                 crate::obj::into_obj(active_connections),
                 crate::obj::into_obj(connection_limit),

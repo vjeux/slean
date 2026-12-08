@@ -19,7 +19,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(u),
                 crate::obj::into_obj(r#type),
                 crate::obj::into_obj(field_inst),

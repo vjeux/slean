@@ -12,7 +12,7 @@ impl MacroStackElem {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(before), crate::obj::into_obj(after)],
+            [crate::obj::into_obj(before), crate::obj::into_obj(after)],
             0,
         );
         MacroStackElem(o)
@@ -48,7 +48,7 @@ impl<T0: crate::Handle> MonadMacroAdapter<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_monad_quotation),
                 crate::obj::into_obj(get_next_macro_scope),
                 crate::obj::into_obj(set_next_macro_scope),

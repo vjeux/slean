@@ -18,7 +18,7 @@ impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle, T4: crate::Handle,
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(left),
                 crate::obj::into_obj(memoized_left),
                 crate::obj::into_obj(right),

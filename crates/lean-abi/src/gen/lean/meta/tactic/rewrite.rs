@@ -16,7 +16,7 @@ impl RewriteResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(e_new),
                 crate::obj::into_obj(eq_proof),
                 crate::obj::into_obj(mvar_ids),

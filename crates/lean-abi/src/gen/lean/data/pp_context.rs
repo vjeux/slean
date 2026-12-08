@@ -19,7 +19,7 @@ impl PPContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(env),
                 crate::obj::into_obj(mctx),
                 crate::obj::into_obj(lctx),

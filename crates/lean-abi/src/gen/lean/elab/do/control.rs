@@ -18,7 +18,7 @@ impl ControlStack {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(description),
                 crate::obj::into_obj(m),
                 crate::obj::into_obj(st_m),
@@ -84,7 +84,7 @@ impl EffectForwarder {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(orig_cont),
                 crate::obj::into_obj(return_base_q),
                 crate::obj::into_obj(break_base_q),

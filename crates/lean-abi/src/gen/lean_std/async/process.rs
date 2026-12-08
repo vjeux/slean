@@ -32,7 +32,7 @@ impl ResourceUsageStats {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(cpu_user_time),
                 crate::obj::into_obj(cpu_system_time),
             ],

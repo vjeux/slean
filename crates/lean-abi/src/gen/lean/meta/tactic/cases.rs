@@ -12,7 +12,7 @@ impl ByCasesSubgoal {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(mvar_id), crate::obj::into_obj(fvar_id)],
+            [crate::obj::into_obj(mvar_id), crate::obj::into_obj(fvar_id)],
             0,
         );
         ByCasesSubgoal(o)
@@ -51,7 +51,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(inductive_val),
                 crate::obj::into_obj(nminors),
                 crate::obj::into_obj(major_decl),
@@ -121,7 +121,7 @@ impl CasesSubgoal {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_induction_subgoal),
                 crate::obj::into_obj(ctor_name),
             ],
@@ -167,7 +167,7 @@ impl GeneralizeIndicesSubgoal {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(mvar_id),
                 crate::obj::into_obj(indices_f_var_ids),
                 crate::obj::into_obj(fvar_id),

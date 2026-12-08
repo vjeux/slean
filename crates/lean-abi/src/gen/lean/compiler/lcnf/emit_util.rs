@@ -16,7 +16,7 @@ impl CollectUsedDeclsState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(visited),
                 crate::obj::into_obj(local_decls),
                 crate::obj::into_obj(ext_sigs),

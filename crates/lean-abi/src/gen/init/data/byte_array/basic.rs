@@ -12,7 +12,7 @@ impl Iterator {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(array), crate::obj::into_obj(idx)],
+            [crate::obj::into_obj(array), crate::obj::into_obj(idx)],
             0,
         );
         Iterator(o)

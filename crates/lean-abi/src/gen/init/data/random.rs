@@ -12,7 +12,7 @@ impl<T0: crate::Handle> RandomGen<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(range),
                 crate::obj::into_obj(next),
                 crate::obj::into_obj(split),
@@ -62,7 +62,7 @@ impl StdGen {
     /// `StdGen.mk`
     pub fn mk(s1: crate::Nat, s2: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(s1), crate::obj::into_obj(s2)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(s1), crate::obj::into_obj(s2)], 0);
         StdGen(o)
     }
     pub fn s1(&self) -> &crate::Nat {

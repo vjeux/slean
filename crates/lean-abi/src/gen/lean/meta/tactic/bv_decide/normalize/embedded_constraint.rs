@@ -10,7 +10,7 @@ impl HypInfo {
     /// `_private.Lean.Meta.Tactic.BVDecide.Normalize.EmbeddedConstraint.0.Lean.Meta.Tactic.BVDecide.Normalize.HypInfo.mk`
     pub fn mk(proof: crate::lean::expr::Expr, negated: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(proof)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(proof)], 1);
         unsafe { o.set_scalar::<u8>(8, negated as u8) };
         HypInfo(o)
     }

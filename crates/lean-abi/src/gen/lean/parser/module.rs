@@ -10,7 +10,7 @@ impl ModuleParserState {
     /// `Lean.Parser.ModuleParserState.mk`
     pub fn mk(pos: crate::init::prelude::PosRaw, recovering: bool, has_leading: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(pos)], 2);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(pos)], 2);
         unsafe { o.set_scalar::<u8>(8, recovering as u8) };
         unsafe { o.set_scalar::<u8>(9, has_leading as u8) };
         ModuleParserState(o)

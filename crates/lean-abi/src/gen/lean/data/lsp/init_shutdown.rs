@@ -12,7 +12,7 @@ impl ClientInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(name), crate::obj::into_obj(version_q)],
+            [crate::obj::into_obj(name), crate::obj::into_obj(version_q)],
             0,
         );
         ClientInfo(o)
@@ -47,7 +47,7 @@ impl InitializationOptions {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(has_widgets_q),
                 crate::obj::into_obj(log_cfg_q),
             ],
@@ -100,7 +100,7 @@ impl InitializeParams {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(process_id_q),
                 crate::obj::into_obj(client_info_q),
                 crate::obj::into_obj(root_uri_q),
@@ -206,7 +206,7 @@ impl InitializeResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(capabilities),
                 crate::obj::into_obj(server_info_q),
             ],
@@ -289,7 +289,7 @@ impl LogConfig {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(log_dir_q),
                 crate::obj::into_obj(allowed_methods_q),
                 crate::obj::into_obj(disallowed_methods_q),
@@ -352,7 +352,7 @@ impl ServerInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(name), crate::obj::into_obj(version_q)],
+            [crate::obj::into_obj(name), crate::obj::into_obj(version_q)],
             0,
         );
         ServerInfo(o)

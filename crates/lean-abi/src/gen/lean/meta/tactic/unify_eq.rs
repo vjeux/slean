@@ -16,7 +16,7 @@ impl UnifyEqResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(mvar_id),
                 crate::obj::into_obj(subst),
                 crate::obj::into_obj(num_new_eqs),

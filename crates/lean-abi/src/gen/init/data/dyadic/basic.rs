@@ -25,7 +25,7 @@ impl Dyadic {
     /// `Dyadic.ofOdd`
     pub fn of_odd(n: crate::Int, k: crate::Int) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(n), crate::obj::into_obj(k)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(n), crate::obj::into_obj(k)], 0);
         Dyadic(o)
     }
     pub fn view(&self) -> DyadicView<'_> {

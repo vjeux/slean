@@ -54,7 +54,7 @@ impl RCasesPatt {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(r#ref), crate::obj::into_obj(a1)],
+            [crate::obj::into_obj(r#ref), crate::obj::into_obj(a1)],
             0,
         );
         RCasesPatt(o)
@@ -64,7 +64,7 @@ impl RCasesPatt {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[crate::obj::into_obj(r#ref), crate::obj::into_obj(a1)],
+            [crate::obj::into_obj(r#ref), crate::obj::into_obj(a1)],
             0,
         );
         RCasesPatt(o)
@@ -72,7 +72,7 @@ impl RCasesPatt {
     /// `Lean.Elab.Tactic.RCases.RCasesPatt.clear`
     pub fn clear(r#ref: crate::init::prelude::Syntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(r#ref)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(r#ref)], 0);
         RCasesPatt(o)
     }
     /// `Lean.Elab.Tactic.RCases.RCasesPatt.explicit`
@@ -83,7 +83,7 @@ impl RCasesPatt {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[crate::obj::into_obj(r#ref), crate::obj::into_obj(a1)],
+            [crate::obj::into_obj(r#ref), crate::obj::into_obj(a1)],
             0,
         );
         RCasesPatt(o)
@@ -97,7 +97,7 @@ impl RCasesPatt {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             4,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(a1),
                 crate::obj::into_obj(a2),
@@ -114,7 +114,7 @@ impl RCasesPatt {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             5,
-            &[crate::obj::into_obj(r#ref), crate::obj::into_obj(a1)],
+            [crate::obj::into_obj(r#ref), crate::obj::into_obj(a1)],
             0,
         );
         RCasesPatt(o)
@@ -127,7 +127,7 @@ impl RCasesPatt {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             6,
-            &[crate::obj::into_obj(r#ref), crate::obj::into_obj(a1)],
+            [crate::obj::into_obj(r#ref), crate::obj::into_obj(a1)],
             0,
         );
         RCasesPatt(o)

@@ -21,7 +21,7 @@ impl LogConfig {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(log_file),
                 crate::obj::into_obj(allowed_methods_q),
                 crate::obj::into_obj(disallowed_methods_q),
@@ -94,19 +94,19 @@ impl MessageMethod {
     /// `Lean.Server.Logging.MessageMethod.request`
     pub fn request(method: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(method)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(method)], 0);
         MessageMethod(o)
     }
     /// `Lean.Server.Logging.MessageMethod.rpcRequest`
     pub fn rpc_request(method: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(method)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(method)], 0);
         MessageMethod(o)
     }
     /// `Lean.Server.Logging.MessageMethod.notification`
     pub fn notification(method: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(method)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(method)], 0);
         MessageMethod(o)
     }
     pub fn view(&self) -> MessageMethodView<'_> {
@@ -141,7 +141,7 @@ impl LogEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(time), crate::obj::into_obj(msg)],
+            [crate::obj::into_obj(time), crate::obj::into_obj(msg)],
             2,
         );
         unsafe { o.set_scalar::<u8>(16, direction as u8) };

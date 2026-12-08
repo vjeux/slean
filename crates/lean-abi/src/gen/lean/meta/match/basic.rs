@@ -20,7 +20,7 @@ impl Alt {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(idx),
                 crate::obj::into_obj(rhs),
@@ -112,7 +112,7 @@ impl AltLHS {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(fvar_decls),
                 crate::obj::into_obj(patterns),
@@ -178,7 +178,7 @@ impl Example {
     /// `Lean.Meta.Match.Example.var`
     pub fn var(a0: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0)], 0);
         Example(o)
     }
     /// `Lean.Meta.Match.Example.underscore`
@@ -191,19 +191,19 @@ impl Example {
         a1: crate::List<crate::lean::meta::r#match::basic::Example>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
         Example(o)
     }
     /// `Lean.Meta.Match.Example.val`
     pub fn val(a0: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(a0)], 0);
         Example(o)
     }
     /// `Lean.Meta.Match.Example.arrayLit`
     pub fn array_lit(a0: crate::List<crate::lean::meta::r#match::basic::Example>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(a0)], 0);
         Example(o)
     }
     pub fn view(&self) -> ExampleView<'_> {
@@ -249,7 +249,7 @@ impl MatcherResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(matcher),
                 crate::obj::into_obj(counter_examples),
                 crate::obj::into_obj(unused_alt_idxs),
@@ -336,13 +336,13 @@ impl Pattern {
     /// `Lean.Meta.Match.Pattern.inaccessible`
     pub fn inaccessible(e: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(e)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(e)], 0);
         Pattern(o)
     }
     /// `Lean.Meta.Match.Pattern.var`
     pub fn var(fvar_id: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(fvar_id)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(fvar_id)], 0);
         Pattern(o)
     }
     /// `Lean.Meta.Match.Pattern.ctor`
@@ -355,7 +355,7 @@ impl Pattern {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[
+            [
                 crate::obj::into_obj(ctor_name),
                 crate::obj::into_obj(us),
                 crate::obj::into_obj(params),
@@ -368,7 +368,7 @@ impl Pattern {
     /// `Lean.Meta.Match.Pattern.val`
     pub fn val(e: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(e)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(e)], 0);
         Pattern(o)
     }
     /// `Lean.Meta.Match.Pattern.arrayLit`
@@ -379,7 +379,7 @@ impl Pattern {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             4,
-            &[crate::obj::into_obj(r#type), crate::obj::into_obj(xs)],
+            [crate::obj::into_obj(r#type), crate::obj::into_obj(xs)],
             0,
         );
         Pattern(o)
@@ -393,7 +393,7 @@ impl Pattern {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             5,
-            &[
+            [
                 crate::obj::into_obj(var_id),
                 crate::obj::into_obj(p),
                 crate::obj::into_obj(h_id),
@@ -458,7 +458,7 @@ impl Problem {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(mvar_id),
                 crate::obj::into_obj(vars),
                 crate::obj::into_obj(alts),

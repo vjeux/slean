@@ -12,7 +12,7 @@ impl CacheEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(key), crate::obj::into_obj(decl_name)],
+            [crate::obj::into_obj(key), crate::obj::into_obj(decl_name)],
             0,
         );
         CacheEntry(o)
@@ -49,7 +49,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(scope),
                 crate::obj::into_obj(ground),
                 crate::obj::into_obj(under_applied),
@@ -133,7 +133,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(processed_decls),
                 crate::obj::into_obj(working_decls),
                 crate::obj::into_obj(local_spec_param_info),

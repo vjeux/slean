@@ -10,7 +10,7 @@ impl LocalDecl_ {
     /// `Lean.Meta.ExtractLets.LocalDecl'.mk`
     pub fn mk(decl: crate::lean::local_context::LocalDecl, is_let: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(decl)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(decl)], 1);
         unsafe { o.set_scalar::<u8>(8, is_let as u8) };
         LocalDecl_(o)
     }
@@ -45,7 +45,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(given_names),
                 crate::obj::into_obj(decls),
                 crate::obj::into_obj(value_map),

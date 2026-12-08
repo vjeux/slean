@@ -32,7 +32,7 @@ impl IntroResult {
     /// `_private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.IntroResult.done`
     pub fn done(goal: crate::lean::meta::tactic::grind::types::Goal) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(goal)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(goal)], 0);
         IntroResult(o)
     }
     /// `_private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.IntroResult.newHyp`
@@ -43,7 +43,7 @@ impl IntroResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[crate::obj::into_obj(fvar_id), crate::obj::into_obj(goal)],
+            [crate::obj::into_obj(fvar_id), crate::obj::into_obj(goal)],
             0,
         );
         IntroResult(o)
@@ -51,7 +51,7 @@ impl IntroResult {
     /// `_private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.IntroResult.newDepHyp`
     pub fn new_dep_hyp(goal: crate::lean::meta::tactic::grind::types::Goal) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(goal)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(goal)], 0);
         IntroResult(o)
     }
     /// `_private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.IntroResult.newLocal`
@@ -62,7 +62,7 @@ impl IntroResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[crate::obj::into_obj(fvar_id), crate::obj::into_obj(goal)],
+            [crate::obj::into_obj(fvar_id), crate::obj::into_obj(goal)],
             0,
         );
         IntroResult(o)

@@ -61,13 +61,13 @@ impl Alt {
         b: crate::lean::compiler::ir::basic::FnBody,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(info), crate::obj::into_obj(b)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(info), crate::obj::into_obj(b)], 0);
         Alt(o)
     }
     /// `Lean.IR.Alt.default`
     pub fn default(b: crate::lean::compiler::ir::basic::FnBody) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(b)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(b)], 0);
         Alt(o)
     }
     pub fn view(&self) -> AltView<'_> {
@@ -106,7 +106,7 @@ impl Arg {
     /// `Lean.IR.Arg.var`
     pub fn var(id: crate::lean::compiler::ir::basic::VarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(id)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(id)], 0);
         Arg(o)
     }
     /// `Lean.IR.Arg.erased`
@@ -141,7 +141,7 @@ impl CtorInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(cidx),
                 crate::obj::into_obj(size),
@@ -225,7 +225,7 @@ impl Decl {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(f),
                 crate::obj::into_obj(xs),
                 crate::obj::into_obj(r#type),
@@ -246,7 +246,7 @@ impl Decl {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(f),
                 crate::obj::into_obj(xs),
                 crate::obj::into_obj(r#type),
@@ -303,7 +303,7 @@ impl DeclInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(sorry_dep_q),
                 crate::obj::into_obj(max_jp),
                 crate::obj::into_obj(max_var),
@@ -416,13 +416,13 @@ impl Expr {
         ys: crate::Array<crate::lean::compiler::ir::basic::Arg>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(i), crate::obj::into_obj(ys)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(i), crate::obj::into_obj(ys)], 0);
         Expr(o)
     }
     /// `Lean.IR.Expr.reset`
     pub fn reset(n: crate::Nat, x: crate::lean::compiler::ir::basic::VarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(n), crate::obj::into_obj(x)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(n), crate::obj::into_obj(x)], 0);
         Expr(o)
     }
     /// `Lean.IR.Expr.reuse`
@@ -435,7 +435,7 @@ impl Expr {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[
+            [
                 crate::obj::into_obj(x),
                 crate::obj::into_obj(i),
                 crate::obj::into_obj(ys),
@@ -448,13 +448,13 @@ impl Expr {
     /// `Lean.IR.Expr.proj`
     pub fn proj(i: crate::Nat, x: crate::lean::compiler::ir::basic::VarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(i), crate::obj::into_obj(x)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(i), crate::obj::into_obj(x)], 0);
         Expr(o)
     }
     /// `Lean.IR.Expr.uproj`
     pub fn uproj(i: crate::Nat, x: crate::lean::compiler::ir::basic::VarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(i), crate::obj::into_obj(x)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(i), crate::obj::into_obj(x)], 0);
         Expr(o)
     }
     /// `Lean.IR.Expr.sproj`
@@ -466,7 +466,7 @@ impl Expr {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             5,
-            &[
+            [
                 crate::obj::into_obj(n),
                 crate::obj::into_obj(offset),
                 crate::obj::into_obj(x),
@@ -481,7 +481,7 @@ impl Expr {
         ys: crate::Array<crate::lean::compiler::ir::basic::Arg>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(6, &[crate::obj::into_obj(c), crate::obj::into_obj(ys)], 0);
+        let mut o = crate::Obj::ctor(6, [crate::obj::into_obj(c), crate::obj::into_obj(ys)], 0);
         Expr(o)
     }
     /// `Lean.IR.Expr.pap`
@@ -490,7 +490,7 @@ impl Expr {
         ys: crate::Array<crate::lean::compiler::ir::basic::Arg>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(7, &[crate::obj::into_obj(c), crate::obj::into_obj(ys)], 0);
+        let mut o = crate::Obj::ctor(7, [crate::obj::into_obj(c), crate::obj::into_obj(ys)], 0);
         Expr(o)
     }
     /// `Lean.IR.Expr.ap`
@@ -499,7 +499,7 @@ impl Expr {
         ys: crate::Array<crate::lean::compiler::ir::basic::Arg>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(8, &[crate::obj::into_obj(x), crate::obj::into_obj(ys)], 0);
+        let mut o = crate::Obj::ctor(8, [crate::obj::into_obj(x), crate::obj::into_obj(ys)], 0);
         Expr(o)
     }
     /// `Lean.IR.Expr.box`
@@ -508,25 +508,25 @@ impl Expr {
         x: crate::lean::compiler::ir::basic::VarId,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(9, &[crate::obj::into_obj(ty), crate::obj::into_obj(x)], 0);
+        let mut o = crate::Obj::ctor(9, [crate::obj::into_obj(ty), crate::obj::into_obj(x)], 0);
         Expr(o)
     }
     /// `Lean.IR.Expr.unbox`
     pub fn unbox(x: crate::lean::compiler::ir::basic::VarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(10, &[crate::obj::into_obj(x)], 0);
+        let mut o = crate::Obj::ctor(10, [crate::obj::into_obj(x)], 0);
         Expr(o)
     }
     /// `Lean.IR.Expr.lit`
     pub fn lit(v: crate::lean::compiler::ir::basic::LitVal) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(11, &[crate::obj::into_obj(v)], 0);
+        let mut o = crate::Obj::ctor(11, [crate::obj::into_obj(v)], 0);
         Expr(o)
     }
     /// `Lean.IR.Expr.isShared`
     pub fn is_shared(x: crate::lean::compiler::ir::basic::VarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(12, &[crate::obj::into_obj(x)], 0);
+        let mut o = crate::Obj::ctor(12, [crate::obj::into_obj(x)], 0);
         Expr(o)
     }
     pub fn view(&self) -> ExprView<'_> {
@@ -711,7 +711,7 @@ impl FnBody {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(x),
                 crate::obj::into_obj(ty),
                 crate::obj::into_obj(e),
@@ -731,7 +731,7 @@ impl FnBody {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(j),
                 crate::obj::into_obj(xs),
                 crate::obj::into_obj(v),
@@ -751,7 +751,7 @@ impl FnBody {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[
+            [
                 crate::obj::into_obj(x),
                 crate::obj::into_obj(i),
                 crate::obj::into_obj(y),
@@ -770,7 +770,7 @@ impl FnBody {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[
+            [
                 crate::obj::into_obj(x),
                 crate::obj::into_obj(cidx),
                 crate::obj::into_obj(b),
@@ -789,7 +789,7 @@ impl FnBody {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             4,
-            &[
+            [
                 crate::obj::into_obj(x),
                 crate::obj::into_obj(i),
                 crate::obj::into_obj(y),
@@ -811,7 +811,7 @@ impl FnBody {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             5,
-            &[
+            [
                 crate::obj::into_obj(x),
                 crate::obj::into_obj(i),
                 crate::obj::into_obj(offset),
@@ -834,7 +834,7 @@ impl FnBody {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             6,
-            &[
+            [
                 crate::obj::into_obj(x),
                 crate::obj::into_obj(n),
                 crate::obj::into_obj(b),
@@ -856,7 +856,7 @@ impl FnBody {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             7,
-            &[
+            [
                 crate::obj::into_obj(x),
                 crate::obj::into_obj(n),
                 crate::obj::into_obj(b),
@@ -873,7 +873,7 @@ impl FnBody {
         b: crate::lean::compiler::ir::basic::FnBody,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(8, &[crate::obj::into_obj(x), crate::obj::into_obj(b)], 0);
+        let mut o = crate::Obj::ctor(8, [crate::obj::into_obj(x), crate::obj::into_obj(b)], 0);
         FnBody(o)
     }
     /// `Lean.IR.FnBody.case`
@@ -886,7 +886,7 @@ impl FnBody {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             9,
-            &[
+            [
                 crate::obj::into_obj(tid),
                 crate::obj::into_obj(x),
                 crate::obj::into_obj(x_type),
@@ -899,7 +899,7 @@ impl FnBody {
     /// `Lean.IR.FnBody.ret`
     pub fn ret(x: crate::lean::compiler::ir::basic::Arg) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(10, &[crate::obj::into_obj(x)], 0);
+        let mut o = crate::Obj::ctor(10, [crate::obj::into_obj(x)], 0);
         FnBody(o)
     }
     /// `Lean.IR.FnBody.jmp`
@@ -908,7 +908,7 @@ impl FnBody {
         ys: crate::Array<crate::lean::compiler::ir::basic::Arg>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(11, &[crate::obj::into_obj(j), crate::obj::into_obj(ys)], 0);
+        let mut o = crate::Obj::ctor(11, [crate::obj::into_obj(j), crate::obj::into_obj(ys)], 0);
         FnBody(o)
     }
     /// `Lean.IR.FnBody.unreachable`
@@ -1098,7 +1098,7 @@ impl IRType {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             10,
-            &[
+            [
                 crate::obj::into_obj(lean_type_name),
                 crate::obj::into_obj(types),
             ],
@@ -1114,7 +1114,7 @@ impl IRType {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             11,
-            &[
+            [
                 crate::obj::into_obj(lean_type_name),
                 crate::obj::into_obj(types),
             ],
@@ -1214,13 +1214,13 @@ impl LitVal {
     /// `Lean.IR.LitVal.num`
     pub fn num(v: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(v)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(v)], 0);
         LitVal(o)
     }
     /// `Lean.IR.LitVal.str`
     pub fn str(v: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(v)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(v)], 0);
         LitVal(o)
     }
     pub fn view(&self) -> LitValView<'_> {
@@ -1259,7 +1259,7 @@ impl LocalContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(vars), crate::obj::into_obj(jps)],
+            [crate::obj::into_obj(vars), crate::obj::into_obj(jps)],
             0,
         );
         LocalContext(o)
@@ -1345,7 +1345,7 @@ impl LocalContextEntry {
     /// `Lean.IR.LocalContextEntry.param`
     pub fn param(a0: crate::lean::compiler::ir::basic::IRType) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0)], 0);
         LocalContextEntry(o)
     }
     /// `Lean.IR.LocalContextEntry.localVar`
@@ -1354,7 +1354,7 @@ impl LocalContextEntry {
         a1: crate::lean::compiler::ir::basic::Expr,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
         LocalContextEntry(o)
     }
     pub fn view(&self) -> LocalContextEntryView<'_> {
@@ -1384,7 +1384,7 @@ impl Param {
         ty: crate::lean::compiler::ir::basic::IRType,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(x), crate::obj::into_obj(ty)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(x), crate::obj::into_obj(ty)], 1);
         unsafe { o.set_scalar::<u8>(16, borrow as u8) };
         Param(o)
     }

@@ -30,7 +30,7 @@ impl ArgValView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(lit), crate::obj::into_obj(value)],
+            [crate::obj::into_obj(lit), crate::obj::into_obj(value)],
             0,
         );
         ArgValView(o)
@@ -38,7 +38,7 @@ impl ArgValView {
     /// `Lean.Doc.ArgValView.name`
     pub fn name(x: crate::init::prelude::TSyntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(x)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(x)], 0);
         ArgValView(o)
     }
     /// `Lean.Doc.ArgValView.num`
@@ -46,7 +46,7 @@ impl ArgValView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[crate::obj::into_obj(lit), crate::obj::into_obj(value)],
+            [crate::obj::into_obj(lit), crate::obj::into_obj(value)],
             0,
         );
         ArgValView(o)
@@ -104,11 +104,7 @@ impl ArgView {
     /// `Lean.Doc.ArgView.anon`
     pub fn anon(stx: crate::init::prelude::TSyntax, val: crate::init::prelude::TSyntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            0,
-            &[crate::obj::into_obj(stx), crate::obj::into_obj(val)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(stx), crate::obj::into_obj(val)], 0);
         ArgView(o)
     }
     /// `Lean.Doc.ArgView.named`
@@ -124,7 +120,7 @@ impl ArgView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(parens),
                 crate::obj::into_obj(name),
@@ -145,7 +141,7 @@ impl ArgView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[
+            [
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(sign),
                 crate::obj::into_obj(name),
@@ -244,73 +240,73 @@ impl BlockView {
     /// `Lean.Doc.BlockView.para`
     pub fn para(view_: crate::lean::doc_string::view::ParaView) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(view_)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(view_)], 0);
         BlockView(o)
     }
     /// `Lean.Doc.BlockView.ul`
     pub fn ul(view_: crate::lean::doc_string::view::UnorderedListView) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(view_)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(view_)], 0);
         BlockView(o)
     }
     /// `Lean.Doc.BlockView.ol`
     pub fn ol(view_: crate::lean::doc_string::view::OrderedListView) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(view_)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(view_)], 0);
         BlockView(o)
     }
     /// `Lean.Doc.BlockView.dl`
     pub fn dl(view_: crate::lean::doc_string::view::DescListView) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(view_)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(view_)], 0);
         BlockView(o)
     }
     /// `Lean.Doc.BlockView.blockquote`
     pub fn blockquote(view_: crate::lean::doc_string::view::BlockquoteView) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(view_)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(view_)], 0);
         BlockView(o)
     }
     /// `Lean.Doc.BlockView.codeblock`
     pub fn codeblock(view_: crate::lean::doc_string::view::CodeBlockView) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[crate::obj::into_obj(view_)], 0);
+        let mut o = crate::Obj::ctor(5, [crate::obj::into_obj(view_)], 0);
         BlockView(o)
     }
     /// `Lean.Doc.BlockView.directive`
     pub fn directive(view_: crate::lean::doc_string::view::DirectiveView) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(6, &[crate::obj::into_obj(view_)], 0);
+        let mut o = crate::Obj::ctor(6, [crate::obj::into_obj(view_)], 0);
         BlockView(o)
     }
     /// `Lean.Doc.BlockView.command`
     pub fn command(view_: crate::lean::doc_string::view::CommandView) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(7, &[crate::obj::into_obj(view_)], 0);
+        let mut o = crate::Obj::ctor(7, [crate::obj::into_obj(view_)], 0);
         BlockView(o)
     }
     /// `Lean.Doc.BlockView.header`
     pub fn header(view_: crate::lean::doc_string::view::HeaderView) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(8, &[crate::obj::into_obj(view_)], 0);
+        let mut o = crate::Obj::ctor(8, [crate::obj::into_obj(view_)], 0);
         BlockView(o)
     }
     /// `Lean.Doc.BlockView.linkRef`
     pub fn link_ref(view_: crate::lean::doc_string::view::LinkRefView) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(9, &[crate::obj::into_obj(view_)], 0);
+        let mut o = crate::Obj::ctor(9, [crate::obj::into_obj(view_)], 0);
         BlockView(o)
     }
     /// `Lean.Doc.BlockView.footnoteRef`
     pub fn footnote_ref(view_: crate::lean::doc_string::view::FootnoteRefView) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(10, &[crate::obj::into_obj(view_)], 0);
+        let mut o = crate::Obj::ctor(10, [crate::obj::into_obj(view_)], 0);
         BlockView(o)
     }
     /// `Lean.Doc.BlockView.metadata`
     pub fn metadata(view_: crate::lean::doc_string::view::MetadataView) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(11, &[crate::obj::into_obj(view_)], 0);
+        let mut o = crate::Obj::ctor(11, [crate::obj::into_obj(view_)], 0);
         BlockView(o)
     }
     pub fn view(&self) -> BlockViewView<'_> {
@@ -401,7 +397,7 @@ impl BlockquoteView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(marker),
                 crate::obj::into_obj(content),
@@ -449,7 +445,7 @@ impl BoldView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(opener),
                 crate::obj::into_obj(content),
@@ -507,7 +503,7 @@ impl CodeBlockView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(open_fence),
                 crate::obj::into_obj(name_q),
@@ -582,7 +578,7 @@ impl CodeView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(opener),
                 crate::obj::into_obj(content),
@@ -639,7 +635,7 @@ impl CommandView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(brace_open),
                 crate::obj::into_obj(name),
@@ -703,7 +699,7 @@ impl DescItemView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(marker),
                 crate::obj::into_obj(term),
@@ -757,7 +753,7 @@ impl DescListView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(stx), crate::obj::into_obj(items)],
+            [crate::obj::into_obj(stx), crate::obj::into_obj(items)],
             0,
         );
         DescListView(o)
@@ -799,7 +795,7 @@ impl DirectiveView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(opener),
                 crate::obj::into_obj(name),
@@ -871,7 +867,7 @@ impl EmphView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(opener),
                 crate::obj::into_obj(content),
@@ -928,7 +924,7 @@ impl FootnoteRefView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(opener),
                 crate::obj::into_obj(name),
@@ -992,7 +988,7 @@ impl FootnoteView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(opener),
                 crate::obj::into_obj(name),
@@ -1048,7 +1044,7 @@ impl HeaderView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(marker),
                 crate::obj::into_obj(level),
@@ -1105,7 +1101,7 @@ impl ImageView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(opener),
                 crate::obj::into_obj(alt),
@@ -1209,61 +1205,61 @@ impl InlineView {
     /// `Lean.Doc.InlineView.text`
     pub fn text(view_: crate::lean::doc_string::view::TextView) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(view_)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(view_)], 0);
         InlineView(o)
     }
     /// `Lean.Doc.InlineView.emph`
     pub fn emph(view_: crate::lean::doc_string::view::EmphView) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(view_)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(view_)], 0);
         InlineView(o)
     }
     /// `Lean.Doc.InlineView.bold`
     pub fn bold(view_: crate::lean::doc_string::view::BoldView) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(view_)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(view_)], 0);
         InlineView(o)
     }
     /// `Lean.Doc.InlineView.code`
     pub fn code(view_: crate::lean::doc_string::view::CodeView) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(view_)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(view_)], 0);
         InlineView(o)
     }
     /// `Lean.Doc.InlineView.math`
     pub fn math(view_: crate::lean::doc_string::view::MathView) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(view_)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(view_)], 0);
         InlineView(o)
     }
     /// `Lean.Doc.InlineView.link`
     pub fn link(view_: crate::lean::doc_string::view::LinkView) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[crate::obj::into_obj(view_)], 0);
+        let mut o = crate::Obj::ctor(5, [crate::obj::into_obj(view_)], 0);
         InlineView(o)
     }
     /// `Lean.Doc.InlineView.image`
     pub fn image(view_: crate::lean::doc_string::view::ImageView) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(6, &[crate::obj::into_obj(view_)], 0);
+        let mut o = crate::Obj::ctor(6, [crate::obj::into_obj(view_)], 0);
         InlineView(o)
     }
     /// `Lean.Doc.InlineView.footnote`
     pub fn footnote(view_: crate::lean::doc_string::view::FootnoteView) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(7, &[crate::obj::into_obj(view_)], 0);
+        let mut o = crate::Obj::ctor(7, [crate::obj::into_obj(view_)], 0);
         InlineView(o)
     }
     /// `Lean.Doc.InlineView.linebreak`
     pub fn linebreak(view_: crate::lean::doc_string::view::LinebreakView) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(8, &[crate::obj::into_obj(view_)], 0);
+        let mut o = crate::Obj::ctor(8, [crate::obj::into_obj(view_)], 0);
         InlineView(o)
     }
     /// `Lean.Doc.InlineView.role`
     pub fn role(view_: crate::lean::doc_string::view::RoleView) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(9, &[crate::obj::into_obj(view_)], 0);
+        let mut o = crate::Obj::ctor(9, [crate::obj::into_obj(view_)], 0);
         InlineView(o)
     }
     pub fn view(&self) -> InlineViewView<'_> {
@@ -1320,7 +1316,7 @@ impl LinebreakView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(stx), crate::obj::into_obj(newline)],
+            [crate::obj::into_obj(stx), crate::obj::into_obj(newline)],
             0,
         );
         LinebreakView(o)
@@ -1358,7 +1354,7 @@ impl LinkRefView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(opener),
                 crate::obj::into_obj(name),
@@ -1440,7 +1436,7 @@ impl LinkTargetView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(opener),
                 crate::obj::into_obj(url),
@@ -1460,7 +1456,7 @@ impl LinkTargetView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(opener),
                 crate::obj::into_obj(name),
@@ -1506,7 +1502,7 @@ impl LinkView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(opener),
                 crate::obj::into_obj(content),
@@ -1573,7 +1569,7 @@ impl MathView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(marker),
                 crate::obj::into_obj(code),
@@ -1629,7 +1625,7 @@ impl MetadataView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(opener),
                 crate::obj::into_obj(contents),
@@ -1684,7 +1680,7 @@ impl OrderedListItemView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(marker),
                 crate::obj::into_obj(contents),
@@ -1731,7 +1727,7 @@ impl OrderedListView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(start),
                 crate::obj::into_obj(items),
@@ -1780,7 +1776,7 @@ impl ParaView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(stx), crate::obj::into_obj(content)],
+            [crate::obj::into_obj(stx), crate::obj::into_obj(content)],
             0,
         );
         ParaView(o)
@@ -1822,7 +1818,7 @@ impl RoleView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(brace_open),
                 crate::obj::into_obj(name),
@@ -1907,7 +1903,7 @@ impl TextView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(stx), crate::obj::into_obj(content)],
+            [crate::obj::into_obj(stx), crate::obj::into_obj(content)],
             0,
         );
         TextView(o)
@@ -1943,7 +1939,7 @@ impl UnorderedListItemView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(marker),
                 crate::obj::into_obj(contents),
@@ -1989,7 +1985,7 @@ impl UnorderedListView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(stx), crate::obj::into_obj(items)],
+            [crate::obj::into_obj(stx), crate::obj::into_obj(items)],
             0,
         );
         UnorderedListView(o)

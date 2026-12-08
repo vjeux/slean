@@ -29,13 +29,13 @@ impl Origin {
     /// `Lean.Meta.Grind.Origin.decl`
     pub fn decl(decl_name: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(decl_name)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(decl_name)], 0);
         Origin(o)
     }
     /// `Lean.Meta.Grind.Origin.fvar`
     pub fn fvar(fvar_id: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(fvar_id)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(fvar_id)], 0);
         Origin(o)
     }
     /// `Lean.Meta.Grind.Origin.stx`
@@ -43,7 +43,7 @@ impl Origin {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[crate::obj::into_obj(id), crate::obj::into_obj(r#ref)],
+            [crate::obj::into_obj(id), crate::obj::into_obj(r#ref)],
             0,
         );
         Origin(o)
@@ -51,7 +51,7 @@ impl Origin {
     /// `Lean.Meta.Grind.Origin.local`
     pub fn local(id: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(id)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(id)], 0);
         Origin(o)
     }
     pub fn view(&self) -> OriginView<'_> {
@@ -91,7 +91,7 @@ impl<T0: crate::Handle> TheoremLike<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(get_symbols),
                 crate::obj::into_obj(set_symbols),
                 crate::obj::into_obj(get_origin),
@@ -165,7 +165,7 @@ impl<T0: crate::Handle> Theorems<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(smap),
                 crate::obj::into_obj(origins),
                 crate::obj::into_obj(erased),

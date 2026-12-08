@@ -16,7 +16,7 @@ impl Case {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(c),
                 crate::obj::into_obj(fvar_id),
                 crate::obj::into_obj(saved),
@@ -74,7 +74,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(cases), crate::obj::into_obj(dec_vars)],
+            [crate::obj::into_obj(cases), crate::obj::into_obj(dec_vars)],
             0,
         );
         State(o)

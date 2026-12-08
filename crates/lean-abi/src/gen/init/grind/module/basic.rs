@@ -16,7 +16,7 @@ impl<T0: crate::Handle> AddCommGroup<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_add_comm_monoid),
                 crate::obj::into_obj(to_neg),
                 crate::obj::into_obj(to_sub),
@@ -77,7 +77,7 @@ impl<T0: crate::Handle> AddCommMonoid<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(to_zero), crate::obj::into_obj(to_add)],
+            [crate::obj::into_obj(to_zero), crate::obj::into_obj(to_add)],
             0,
         );
         AddCommMonoid(o, core::marker::PhantomData)
@@ -119,7 +119,7 @@ impl<T0: crate::Handle> IntModule<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_add_comm_group),
                 crate::obj::into_obj(nsmul),
                 crate::obj::into_obj(zsmul),
@@ -186,7 +186,7 @@ impl<T0: crate::Handle> NatModule<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_add_comm_monoid),
                 crate::obj::into_obj(nsmul),
             ],

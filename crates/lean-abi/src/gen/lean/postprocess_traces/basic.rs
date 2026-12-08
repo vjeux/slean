@@ -32,7 +32,7 @@ impl TraceTree {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(data),
                 crate::obj::into_obj(msg),
                 crate::obj::into_obj(children),
@@ -45,7 +45,7 @@ impl TraceTree {
     /// `Lean.PostprocessTraces.TraceTree.leaf`
     pub fn leaf(msg: crate::lean::message::MessageData) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(msg)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(msg)], 0);
         TraceTree(o)
     }
     pub fn view(&self) -> TraceTreeView<'_> {

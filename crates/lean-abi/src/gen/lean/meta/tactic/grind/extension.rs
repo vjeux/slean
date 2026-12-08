@@ -48,7 +48,7 @@ impl CnstrRHS {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(level_names),
                 crate::obj::into_obj(num_m_vars),
                 crate::obj::into_obj(expr),
@@ -101,7 +101,7 @@ impl EMatchTheorem {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(level_params),
                 crate::obj::into_obj(proof),
                 crate::obj::into_obj(num_params),
@@ -256,11 +256,7 @@ impl EMatchTheoremConstraint {
         rhs: crate::lean::meta::tactic::grind::extension::CnstrRHS,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            0,
-            &[crate::obj::into_obj(lhs), crate::obj::into_obj(rhs)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(lhs), crate::obj::into_obj(rhs)], 0);
         EMatchTheoremConstraint(o)
     }
     /// `Lean.Meta.Grind.EMatchTheoremConstraint.defEq`
@@ -269,66 +265,62 @@ impl EMatchTheoremConstraint {
         rhs: crate::lean::meta::tactic::grind::extension::CnstrRHS,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            1,
-            &[crate::obj::into_obj(lhs), crate::obj::into_obj(rhs)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(lhs), crate::obj::into_obj(rhs)], 0);
         EMatchTheoremConstraint(o)
     }
     /// `Lean.Meta.Grind.EMatchTheoremConstraint.sizeLt`
     pub fn size_lt(lhs: crate::Nat, n: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(lhs), crate::obj::into_obj(n)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(lhs), crate::obj::into_obj(n)], 0);
         EMatchTheoremConstraint(o)
     }
     /// `Lean.Meta.Grind.EMatchTheoremConstraint.depthLt`
     pub fn depth_lt(lhs: crate::Nat, n: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(lhs), crate::obj::into_obj(n)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(lhs), crate::obj::into_obj(n)], 0);
         EMatchTheoremConstraint(o)
     }
     /// `Lean.Meta.Grind.EMatchTheoremConstraint.genLt`
     pub fn gen_lt(n: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(n)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(n)], 0);
         EMatchTheoremConstraint(o)
     }
     /// `Lean.Meta.Grind.EMatchTheoremConstraint.isGround`
     pub fn is_ground(bvar_idx: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[crate::obj::into_obj(bvar_idx)], 0);
+        let mut o = crate::Obj::ctor(5, [crate::obj::into_obj(bvar_idx)], 0);
         EMatchTheoremConstraint(o)
     }
     /// `Lean.Meta.Grind.EMatchTheoremConstraint.isValue`
     pub fn is_value(bvar_idx: crate::Nat, strict: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(6, &[crate::obj::into_obj(bvar_idx)], 1);
+        let mut o = crate::Obj::ctor(6, [crate::obj::into_obj(bvar_idx)], 1);
         unsafe { o.set_scalar::<u8>(8, strict as u8) };
         EMatchTheoremConstraint(o)
     }
     /// `Lean.Meta.Grind.EMatchTheoremConstraint.maxInsts`
     pub fn max_insts(n: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(7, &[crate::obj::into_obj(n)], 0);
+        let mut o = crate::Obj::ctor(7, [crate::obj::into_obj(n)], 0);
         EMatchTheoremConstraint(o)
     }
     /// `Lean.Meta.Grind.EMatchTheoremConstraint.guard`
     pub fn guard(e: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(8, &[crate::obj::into_obj(e)], 0);
+        let mut o = crate::Obj::ctor(8, [crate::obj::into_obj(e)], 0);
         EMatchTheoremConstraint(o)
     }
     /// `Lean.Meta.Grind.EMatchTheoremConstraint.check`
     pub fn check(e: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(9, &[crate::obj::into_obj(e)], 0);
+        let mut o = crate::Obj::ctor(9, [crate::obj::into_obj(e)], 0);
         EMatchTheoremConstraint(o)
     }
     /// `Lean.Meta.Grind.EMatchTheoremConstraint.notValue`
     pub fn not_value(bvar_idx: crate::Nat, strict: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(10, &[crate::obj::into_obj(bvar_idx)], 1);
+        let mut o = crate::Obj::ctor(10, [crate::obj::into_obj(bvar_idx)], 1);
         unsafe { o.set_scalar::<u8>(8, strict as u8) };
         EMatchTheoremConstraint(o)
     }
@@ -419,21 +411,21 @@ impl EMatchTheoremKind {
     /// `Lean.Meta.Grind.EMatchTheoremKind.eqLhs`
     pub fn eq_lhs(r#gen: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 1);
+        let mut o = crate::Obj::ctor(0, [], 1);
         unsafe { o.set_scalar::<u8>(0, r#gen as u8) };
         EMatchTheoremKind(o)
     }
     /// `Lean.Meta.Grind.EMatchTheoremKind.eqRhs`
     pub fn eq_rhs(r#gen: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[], 1);
+        let mut o = crate::Obj::ctor(1, [], 1);
         unsafe { o.set_scalar::<u8>(0, r#gen as u8) };
         EMatchTheoremKind(o)
     }
     /// `Lean.Meta.Grind.EMatchTheoremKind.eqBoth`
     pub fn eq_both(r#gen: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[], 1);
+        let mut o = crate::Obj::ctor(2, [], 1);
         unsafe { o.set_scalar::<u8>(0, r#gen as u8) };
         EMatchTheoremKind(o)
     }
@@ -448,7 +440,7 @@ impl EMatchTheoremKind {
     /// `Lean.Meta.Grind.EMatchTheoremKind.bwd`
     pub fn bwd(r#gen: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[], 1);
+        let mut o = crate::Obj::ctor(5, [], 1);
         unsafe { o.set_scalar::<u8>(0, r#gen as u8) };
         EMatchTheoremKind(o)
     }
@@ -463,7 +455,7 @@ impl EMatchTheoremKind {
     /// `Lean.Meta.Grind.EMatchTheoremKind.default`
     pub fn default(r#gen: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(8, &[], 1);
+        let mut o = crate::Obj::ctor(8, [], 1);
         unsafe { o.set_scalar::<u8>(0, r#gen as u8) };
         EMatchTheoremKind(o)
     }
@@ -532,32 +524,32 @@ impl Entry {
     /// `Lean.Meta.Grind.Entry.ext`
     pub fn ext(decl_name: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(decl_name)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(decl_name)], 0);
         Entry(o)
     }
     /// `Lean.Meta.Grind.Entry.funCC`
     pub fn fun_cc(decl_name: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(decl_name)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(decl_name)], 0);
         Entry(o)
     }
     /// `Lean.Meta.Grind.Entry.cases`
     pub fn cases(decl_name: crate::init::prelude::Name, eager: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(decl_name)], 1);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(decl_name)], 1);
         unsafe { o.set_scalar::<u8>(8, eager as u8) };
         Entry(o)
     }
     /// `Lean.Meta.Grind.Entry.ematch`
     pub fn ematch(thm: crate::lean::meta::tactic::grind::extension::EMatchTheorem) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(thm)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(thm)], 0);
         Entry(o)
     }
     /// `Lean.Meta.Grind.Entry.inj`
     pub fn inj(thm: crate::lean::meta::tactic::grind::extension::InjectiveTheorem) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(thm)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(thm)], 0);
         Entry(o)
     }
     pub fn view(&self) -> EntryView<'_> {
@@ -610,7 +602,7 @@ impl ExtensionState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(cases_types),
                 crate::obj::into_obj(ext_thms),
                 crate::obj::into_obj(fun_cc),
@@ -715,7 +707,7 @@ impl InjectiveTheorem {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(level_params),
                 crate::obj::into_obj(proof),
                 crate::obj::into_obj(symbols),

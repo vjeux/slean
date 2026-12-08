@@ -12,7 +12,7 @@ impl<T1: crate::Handle> MonadBacktrack<T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(save_state),
                 crate::obj::into_obj(restore_state),
             ],

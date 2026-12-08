@@ -23,7 +23,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(options_per_pos),
                 crate::obj::into_obj(curr_namespace),
                 crate::obj::into_obj(open_decls),
@@ -140,7 +140,7 @@ impl OmissionReason {
     /// `Lean.PrettyPrinter.Delaborator.OmissionReason.string`
     pub fn string(s: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(s)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(s)], 0);
         OmissionReason(o)
     }
     pub fn view(&self) -> OmissionReasonView<'_> {
@@ -171,7 +171,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(steps),
                 crate::obj::into_obj(infos),
                 crate::obj::into_obj(hole_iter),

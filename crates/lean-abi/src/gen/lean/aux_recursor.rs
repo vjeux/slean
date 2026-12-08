@@ -27,7 +27,7 @@ impl NoConfusionInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(arity),
                 crate::obj::into_obj(lhs),
                 crate::obj::into_obj(rhs),
@@ -41,7 +41,7 @@ impl NoConfusionInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[crate::obj::into_obj(arity), crate::obj::into_obj(fields)],
+            [crate::obj::into_obj(arity), crate::obj::into_obj(fields)],
             0,
         );
         NoConfusionInfo(o)

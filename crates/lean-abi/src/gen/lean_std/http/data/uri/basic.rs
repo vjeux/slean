@@ -48,7 +48,7 @@ impl RequestTarget {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(path), crate::obj::into_obj(query)],
+            [crate::obj::into_obj(path), crate::obj::into_obj(query)],
             0,
         );
         RequestTarget(o)
@@ -56,13 +56,13 @@ impl RequestTarget {
     /// `Std.Http.RequestTarget.absoluteForm`
     pub fn absolute_form(uri: crate::lean_std::http::data::uri::basic::URI) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(uri)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(uri)], 0);
         RequestTarget(o)
     }
     /// `Std.Http.RequestTarget.authorityForm`
     pub fn authority_form(authority: crate::lean_std::http::data::uri::basic::Authority) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(authority)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(authority)], 0);
         RequestTarget(o)
     }
     /// `Std.Http.RequestTarget.asteriskForm`
@@ -124,7 +124,7 @@ impl URI {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(scheme),
                 crate::obj::into_obj(authority),
                 crate::obj::into_obj(path),
@@ -229,7 +229,7 @@ impl Authority {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(user_info),
                 crate::obj::into_obj(host),
                 crate::obj::into_obj(port),
@@ -292,7 +292,7 @@ impl Builder {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(scheme),
                 crate::obj::into_obj(user_info),
                 crate::obj::into_obj(host),
@@ -408,19 +408,19 @@ impl Host {
     /// `Std.Http.URI.Host.name`
     pub fn name(name: crate::init::prelude::Subtype<crate::Str, crate::Obj>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(name)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(name)], 0);
         Host(o)
     }
     /// `Std.Http.URI.Host.ipv4`
     pub fn ipv4(ipv4: crate::lean_std::net::addr::IPv4Addr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(ipv4)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(ipv4)], 0);
         Host(o)
     }
     /// `Std.Http.URI.Host.ipv6`
     pub fn ipv6(ipv6: crate::lean_std::net::addr::IPv6Addr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(ipv6)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(ipv6)], 0);
         Host(o)
     }
     pub fn view(&self) -> HostView<'_> {
@@ -457,7 +457,7 @@ impl Origin {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(scheme), crate::obj::into_obj(host)],
+            [crate::obj::into_obj(scheme), crate::obj::into_obj(host)],
             2,
         );
         unsafe { o.set_scalar::<u16>(16, port) };
@@ -504,7 +504,7 @@ impl Path {
         absolute: bool,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(segments)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(segments)], 1);
         unsafe { o.set_scalar::<u8>(8, absolute as u8) };
         Path(o)
     }
@@ -561,7 +561,7 @@ impl Port {
     /// `Std.Http.URI.Port.value`
     pub fn value(port: u16) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[], 2);
+        let mut o = crate::Obj::ctor(2, [], 2);
         unsafe { o.set_scalar::<u16>(0, port) };
         Port(o)
     }
@@ -600,7 +600,7 @@ impl RelativeRef {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(authority),
                 crate::obj::into_obj(path),
                 crate::obj::into_obj(query),
@@ -693,7 +693,7 @@ impl UserInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(username),
                 crate::obj::into_obj(password),
             ],
@@ -754,13 +754,13 @@ impl URIReference {
     /// `Std.Http.URIReference.absolute`
     pub fn absolute(uri: crate::lean_std::http::data::uri::basic::URI) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(uri)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(uri)], 0);
         URIReference(o)
     }
     /// `Std.Http.URIReference.relative`
     pub fn relative(r#ref: crate::lean_std::http::data::uri::basic::RelativeRef) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(r#ref)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(r#ref)], 0);
         URIReference(o)
     }
     pub fn view(&self) -> URIReferenceView<'_> {

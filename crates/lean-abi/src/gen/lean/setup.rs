@@ -47,7 +47,7 @@ impl Import {
         is_meta: bool,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(module)], 3);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(module)], 3);
         unsafe { o.set_scalar::<u8>(8, import_all as u8) };
         unsafe { o.set_scalar::<u8>(9, is_exported as u8) };
         unsafe { o.set_scalar::<u8>(10, is_meta as u8) };
@@ -144,7 +144,7 @@ impl ModuleArtifacts {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(lean_q),
                 crate::obj::into_obj(olean_q),
                 crate::obj::into_obj(olean_server_q),
@@ -266,7 +266,7 @@ impl ModuleHeader {
     /// `Lean.ModuleHeader.mk`
     pub fn mk(imports: crate::Array<crate::lean::setup::Import>, is_module: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(imports)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(imports)], 1);
         unsafe { o.set_scalar::<u8>(8, is_module as u8) };
         ModuleHeader(o)
     }
@@ -306,7 +306,7 @@ impl ModuleSetup {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(package_q),
                 crate::obj::into_obj(imports_q),
@@ -404,7 +404,7 @@ impl Plugin {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(path), crate::obj::into_obj(init_fn_q)],
+            [crate::obj::into_obj(path), crate::obj::into_obj(init_fn_q)],
             0,
         );
         Plugin(o)

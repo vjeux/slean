@@ -12,7 +12,7 @@ impl<T0: crate::Handle> Rcc<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(lower), crate::obj::into_obj(upper)],
+            [crate::obj::into_obj(lower), crate::obj::into_obj(upper)],
             0,
         );
         Rcc(o, core::marker::PhantomData)
@@ -155,7 +155,7 @@ impl<T0: crate::Handle> Rco<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(lower), crate::obj::into_obj(upper)],
+            [crate::obj::into_obj(lower), crate::obj::into_obj(upper)],
             0,
         );
         Rco(o, core::marker::PhantomData)
@@ -394,7 +394,7 @@ impl<T0: crate::Handle> Roc<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(lower), crate::obj::into_obj(upper)],
+            [crate::obj::into_obj(lower), crate::obj::into_obj(upper)],
             0,
         );
         Roc(o, core::marker::PhantomData)
@@ -537,7 +537,7 @@ impl<T0: crate::Handle> Roo<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(lower), crate::obj::into_obj(upper)],
+            [crate::obj::into_obj(lower), crate::obj::into_obj(upper)],
             0,
         );
         Roo(o, core::marker::PhantomData)

@@ -16,7 +16,7 @@ impl<T0: crate::Handle> FullAdderInput<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(lhs),
                 crate::obj::into_obj(rhs),
                 crate::obj::into_obj(cin),
@@ -72,7 +72,7 @@ impl<T0: crate::Handle> FullAdderOutput<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(aig),
                 crate::obj::into_obj(out),
                 crate::obj::into_obj(cout),

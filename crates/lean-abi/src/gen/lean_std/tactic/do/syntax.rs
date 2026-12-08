@@ -19,7 +19,7 @@ impl Config {
         internalize: bool,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(step_limit)], 7);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(step_limit)], 7);
         unsafe { o.set_scalar::<u8>(8, trivial as u8) };
         unsafe { o.set_scalar::<u8>(9, leave as u8) };
         unsafe { o.set_scalar::<u8>(10, elim_lets as u8) };
@@ -122,7 +122,7 @@ impl MCasesPat {
     /// `Lean.Parser.Tactic.MCasesPat.one`
     pub fn one(name: crate::init::prelude::TSyntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(name)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(name)], 0);
         MCasesPat(o)
     }
     /// `Lean.Parser.Tactic.MCasesPat.clear`
@@ -132,25 +132,25 @@ impl MCasesPat {
     /// `Lean.Parser.Tactic.MCasesPat.tuple`
     pub fn tuple(args: crate::List<crate::lean_std::tactic::r#do::syntax::MCasesPat>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(args)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(args)], 0);
         MCasesPat(o)
     }
     /// `Lean.Parser.Tactic.MCasesPat.alts`
     pub fn alts(args: crate::List<crate::lean_std::tactic::r#do::syntax::MCasesPat>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(args)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(args)], 0);
         MCasesPat(o)
     }
     /// `Lean.Parser.Tactic.MCasesPat.pure`
     pub fn pure(h: crate::init::prelude::TSyntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(h)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(h)], 0);
         MCasesPat(o)
     }
     /// `Lean.Parser.Tactic.MCasesPat.stateful`
     pub fn stateful(h: crate::init::prelude::TSyntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[crate::obj::into_obj(h)], 0);
+        let mut o = crate::Obj::ctor(5, [crate::obj::into_obj(h)], 0);
         MCasesPat(o)
     }
     pub fn view(&self) -> MCasesPatView<'_> {
@@ -215,31 +215,31 @@ impl MRefinePat {
     /// `Lean.Parser.Tactic.MRefinePat.one`
     pub fn one(name: crate::init::prelude::TSyntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(name)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(name)], 0);
         MRefinePat(o)
     }
     /// `Lean.Parser.Tactic.MRefinePat.tuple`
     pub fn tuple(args: crate::List<crate::lean_std::tactic::r#do::syntax::MRefinePat>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(args)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(args)], 0);
         MRefinePat(o)
     }
     /// `Lean.Parser.Tactic.MRefinePat.pure`
     pub fn pure(h: crate::init::prelude::TSyntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(h)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(h)], 0);
         MRefinePat(o)
     }
     /// `Lean.Parser.Tactic.MRefinePat.stateful`
     pub fn stateful(h: crate::init::prelude::TSyntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(h)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(h)], 0);
         MRefinePat(o)
     }
     /// `Lean.Parser.Tactic.MRefinePat.hole`
     pub fn hole(name: crate::init::prelude::TSyntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(name)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(name)], 0);
         MRefinePat(o)
     }
     pub fn view(&self) -> MRefinePatView<'_> {

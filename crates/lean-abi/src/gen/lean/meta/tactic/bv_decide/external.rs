@@ -16,7 +16,7 @@ impl SatOptions {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(configuration),
                 crate::obj::into_obj(long_options),
                 crate::obj::into_obj(options),
@@ -70,7 +70,7 @@ impl SolverResult {
     /// `Lean.Meta.Tactic.BVDecide.External.SolverResult.sat`
     pub fn sat(assignment: crate::Array<crate::Prod<crate::Boxed<bool>, crate::Nat>>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(assignment)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(assignment)], 0);
         SolverResult(o)
     }
     /// `Lean.Meta.Tactic.BVDecide.External.SolverResult.unsat`
@@ -110,7 +110,7 @@ impl<T0: crate::Handle> TimedOut<T0> {
     /// `Lean.Meta.Tactic.BVDecide.External.TimedOut.success`
     pub fn success(x: T0) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(x)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(x)], 0);
         TimedOut(o, core::marker::PhantomData)
     }
     /// `Lean.Meta.Tactic.BVDecide.External.TimedOut.timeout`

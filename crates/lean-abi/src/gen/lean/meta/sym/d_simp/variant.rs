@@ -16,7 +16,7 @@ impl SymDSimpVariant {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(pre_q),
                 crate::obj::into_obj(post_q),
                 crate::obj::into_obj(config),
@@ -71,7 +71,7 @@ impl SymDSimpVariantEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(name), crate::obj::into_obj(variant)],
+            [crate::obj::into_obj(name), crate::obj::into_obj(variant)],
             0,
         );
         SymDSimpVariantEntry(o)

@@ -18,7 +18,7 @@ impl BacktrackConfig {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(max_depth),
                 crate::obj::into_obj(proc),
                 crate::obj::into_obj(suspend),

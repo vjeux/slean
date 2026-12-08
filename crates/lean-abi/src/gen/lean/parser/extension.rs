@@ -22,19 +22,19 @@ impl<T0: crate::Handle> AliasValue<T0> {
     /// `Lean.Parser.AliasValue.const`
     pub fn r#const(p: T0) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(p)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(p)], 0);
         AliasValue(o, core::marker::PhantomData)
     }
     /// `Lean.Parser.AliasValue.unary`
     pub fn unary(p: crate::Closure) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(p)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(p)], 0);
         AliasValue(o, core::marker::PhantomData)
     }
     /// `Lean.Parser.AliasValue.binary`
     pub fn binary(p: crate::Closure) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(p)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(p)], 0);
         AliasValue(o, core::marker::PhantomData)
     }
     pub fn view(&self) -> AliasValueView<'_, T0> {
@@ -68,7 +68,7 @@ impl ParserAliasInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(decl_name),
                 crate::obj::into_obj(stack_sz_q),
             ],
@@ -163,13 +163,13 @@ impl Entry {
     /// `Lean.Parser.ParserExtension.Entry.token`
     pub fn token(val: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(val)], 0);
         Entry(o)
     }
     /// `Lean.Parser.ParserExtension.Entry.kind`
     pub fn kind(val: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(val)], 0);
         Entry(o)
     }
     /// `Lean.Parser.ParserExtension.Entry.category`
@@ -181,7 +181,7 @@ impl Entry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[
+            [
                 crate::obj::into_obj(cat_name),
                 crate::obj::into_obj(decl_name),
             ],
@@ -201,7 +201,7 @@ impl Entry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[
+            [
                 crate::obj::into_obj(cat_name),
                 crate::obj::into_obj(decl_name),
                 crate::obj::into_obj(p),
@@ -268,13 +268,13 @@ impl OLeanEntry {
     /// `Lean.Parser.ParserExtension.OLeanEntry.token`
     pub fn token(val: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(val)], 0);
         OLeanEntry(o)
     }
     /// `Lean.Parser.ParserExtension.OLeanEntry.kind`
     pub fn kind(val: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(val)], 0);
         OLeanEntry(o)
     }
     /// `Lean.Parser.ParserExtension.OLeanEntry.category`
@@ -286,7 +286,7 @@ impl OLeanEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[
+            [
                 crate::obj::into_obj(cat_name),
                 crate::obj::into_obj(decl_name),
             ],
@@ -304,7 +304,7 @@ impl OLeanEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[
+            [
                 crate::obj::into_obj(cat_name),
                 crate::obj::into_obj(decl_name),
                 crate::obj::into_obj(prio),
@@ -359,7 +359,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(tokens),
                 crate::obj::into_obj(kinds),
                 crate::obj::into_obj(categories),
@@ -449,13 +449,13 @@ impl ParserResolution {
     /// `Lean.Parser.ParserResolution.category`
     pub fn category(cat: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(cat)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(cat)], 0);
         ParserResolution(o)
     }
     /// `Lean.Parser.ParserResolution.parser`
     pub fn parser(decl: crate::init::prelude::Name, is_descr: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(decl)], 1);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(decl)], 1);
         unsafe { o.set_scalar::<u8>(8, is_descr as u8) };
         ParserResolution(o)
     }
@@ -464,7 +464,7 @@ impl ParserResolution {
         p: crate::lean::parser::extension::AliasValue<crate::lean::parser::types::Parser>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(p)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(p)], 0);
         ParserResolution(o)
     }
     pub fn view(&self) -> ParserResolutionView<'_> {

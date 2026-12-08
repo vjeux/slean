@@ -53,7 +53,7 @@ impl RedirectOutcome {
     /// `Std.Http.Protocol.H1.RedirectOutcome.follow`
     pub fn follow(plan: crate::lean_std::http::protocol::h1::redirect::RedirectPlan) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(plan)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(plan)], 0);
         RedirectOutcome(o)
     }
     pub fn view(&self) -> RedirectOutcomeView<'_> {
@@ -88,7 +88,7 @@ impl RedirectPlan {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(origin),
                 crate::obj::into_obj(target),
                 crate::obj::into_obj(headers),

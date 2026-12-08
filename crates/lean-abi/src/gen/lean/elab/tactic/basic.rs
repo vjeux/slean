@@ -10,7 +10,7 @@ impl Context {
     /// `Lean.Elab.Tactic.Context.mk`
     pub fn mk(elaborator: crate::init::prelude::Name, recover: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(elaborator)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(elaborator)], 1);
         unsafe { o.set_scalar::<u8>(8, recover as u8) };
         Context(o)
     }
@@ -44,7 +44,7 @@ impl EvalTacticFailure {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(exception), crate::obj::into_obj(state)],
+            [crate::obj::into_obj(exception), crate::obj::into_obj(state)],
             0,
         );
         EvalTacticFailure(o)

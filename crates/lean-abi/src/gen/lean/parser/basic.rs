@@ -84,7 +84,7 @@ impl ParserCategory {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(decl_name),
                 crate::obj::into_obj(kinds),
                 crate::obj::into_obj(tables),
@@ -162,7 +162,7 @@ impl PrattParsingTables {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(leading_table),
                 crate::obj::into_obj(leading_parsers),
                 crate::obj::into_obj(trailing_table),
@@ -233,7 +233,7 @@ impl RecoveryContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(initial_pos),
                 crate::obj::into_obj(initial_size),
             ],

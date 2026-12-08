@@ -14,7 +14,7 @@ impl JpCasesAlt {
         depends_on_discr: bool,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(decl)], 2);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(decl)], 2);
         unsafe { o.set_scalar::<u8>(8, default as u8) };
         unsafe { o.set_scalar::<u8>(9, depends_on_discr as u8) };
         JpCasesAlt(o)
@@ -59,7 +59,7 @@ impl JpCasesInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(param_idx),
                 crate::obj::into_obj(ctor_names),
             ],

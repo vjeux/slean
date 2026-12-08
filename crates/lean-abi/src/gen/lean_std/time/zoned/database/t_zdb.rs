@@ -52,13 +52,13 @@ impl TZSpec {
     /// `Std.Time.Database.TZdb.TZSpec.filePath`
     pub fn file_path(p: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(p)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(p)], 0);
         TZSpec(o)
     }
     /// `Std.Time.Database.TZdb.TZSpec.zoneId`
     pub fn zone_id(id: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(id)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(id)], 0);
         TZSpec(o)
     }
     pub fn view(&self) -> TZSpecView<'_> {

@@ -33,7 +33,7 @@ impl InjectionAnyResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[crate::obj::into_obj(fvar_id), crate::obj::into_obj(mvar_id)],
+            [crate::obj::into_obj(fvar_id), crate::obj::into_obj(mvar_id)],
             0,
         );
         InjectionAnyResult(o)

@@ -37,7 +37,7 @@ impl LCtx {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(params_pure),
                 crate::obj::into_obj(params_impure),
                 crate::obj::into_obj(let_decls_pure),

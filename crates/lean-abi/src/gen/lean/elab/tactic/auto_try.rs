@@ -20,7 +20,7 @@ impl Candidate {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(kind),
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(env),
@@ -115,7 +115,7 @@ impl TriggerKind {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(tactic_seq),
                 crate::obj::into_obj(insert_pos),
             ],

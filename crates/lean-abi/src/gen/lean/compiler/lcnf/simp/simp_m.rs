@@ -17,7 +17,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(decl_name),
                 crate::obj::into_obj(config),
                 crate::obj::into_obj(inline_stack),
@@ -80,7 +80,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(subst),
                 crate::obj::into_obj(used),
                 crate::obj::into_obj(binder_renaming),

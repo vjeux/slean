@@ -15,7 +15,7 @@ impl ApplyWorkspaceEditParams {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(label_q), crate::obj::into_obj(edit)],
+            [crate::obj::into_obj(label_q), crate::obj::into_obj(edit)],
             0,
         );
         ApplyWorkspaceEditParams(o)
@@ -54,7 +54,7 @@ impl ChangeAnnotation {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(label),
                 crate::obj::into_obj(description_q),
             ],
@@ -101,7 +101,7 @@ impl Command {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(title),
                 crate::obj::into_obj(command),
                 crate::obj::into_obj(arguments_q),
@@ -156,7 +156,7 @@ impl CreateFile {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(uri),
                 crate::obj::into_obj(options_q),
                 crate::obj::into_obj(annotation_id_q),
@@ -203,7 +203,7 @@ impl CreateFileOptions {
     /// `Lean.Lsp.CreateFile.Options.mk`
     pub fn mk(overwrite: bool, ignore_if_exists: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 2);
+        let mut o = crate::Obj::ctor(0, [], 2);
         unsafe { o.set_scalar::<u8>(0, overwrite as u8) };
         unsafe { o.set_scalar::<u8>(1, ignore_if_exists as u8) };
         CreateFileOptions(o)
@@ -239,7 +239,7 @@ impl DeleteFile {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(uri),
                 crate::obj::into_obj(options_q),
                 crate::obj::into_obj(annotation_id_q),
@@ -286,7 +286,7 @@ impl DeleteFileOptions {
     /// `Lean.Lsp.DeleteFile.Options.mk`
     pub fn mk(recursive: bool, ignore_if_not_exists: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 2);
+        let mut o = crate::Obj::ctor(0, [], 2);
         unsafe { o.set_scalar::<u8>(0, recursive as u8) };
         unsafe { o.set_scalar::<u8>(1, ignore_if_not_exists as u8) };
         DeleteFileOptions(o)
@@ -336,25 +336,25 @@ impl DocumentChange {
     /// `Lean.Lsp.DocumentChange.create`
     pub fn create(a0: crate::lean::data::lsp::basic::CreateFile) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0)], 0);
         DocumentChange(o)
     }
     /// `Lean.Lsp.DocumentChange.rename`
     pub fn rename(a0: crate::lean::data::lsp::basic::RenameFile) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0)], 0);
         DocumentChange(o)
     }
     /// `Lean.Lsp.DocumentChange.delete`
     pub fn delete(a0: crate::lean::data::lsp::basic::DeleteFile) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(a0)], 0);
         DocumentChange(o)
     }
     /// `Lean.Lsp.DocumentChange.edit`
     pub fn edit(a0: crate::lean::data::lsp::basic::TextDocumentEdit) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(a0)], 0);
         DocumentChange(o)
     }
     pub fn view(&self) -> DocumentChangeView<'_> {
@@ -394,7 +394,7 @@ impl DocumentFilter {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(language_q),
                 crate::obj::into_obj(scheme_q),
                 crate::obj::into_obj(pattern_q),
@@ -437,7 +437,7 @@ impl Location {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(uri), crate::obj::into_obj(range)],
+            [crate::obj::into_obj(uri), crate::obj::into_obj(range)],
             0,
         );
         Location(o)
@@ -474,7 +474,7 @@ impl LocationLink {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(origin_selection_range_q),
                 crate::obj::into_obj(target_uri),
                 crate::obj::into_obj(target_range),
@@ -531,7 +531,7 @@ impl MarkupContent {
     /// `Lean.Lsp.MarkupContent.mk`
     pub fn mk(kind: crate::lean::data::lsp::basic::MarkupKind, value: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(value)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(value)], 1);
         unsafe { o.set_scalar::<u8>(8, kind as u8) };
         MarkupContent(o)
     }
@@ -623,7 +623,7 @@ impl<T0: crate::Handle> ProgressParams<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(token), crate::obj::into_obj(value)],
+            [crate::obj::into_obj(token), crate::obj::into_obj(value)],
             0,
         );
         ProgressParams(o, core::marker::PhantomData)
@@ -666,7 +666,7 @@ impl RenameFile {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(old_uri),
                 crate::obj::into_obj(new_uri),
                 crate::obj::into_obj(options_q),
@@ -824,7 +824,7 @@ impl TextDocumentEdit {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(text_document),
                 crate::obj::into_obj(edits),
             ],
@@ -905,7 +905,7 @@ impl TextDocumentItem {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(uri),
                 crate::obj::into_obj(language_id),
                 crate::obj::into_obj(version),
@@ -959,7 +959,7 @@ impl TextDocumentPositionParams {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(text_document),
                 crate::obj::into_obj(position),
             ],
@@ -1050,7 +1050,7 @@ impl TextEdit {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(range),
                 crate::obj::into_obj(new_text),
                 crate::obj::into_obj(lean_ext_snippet_q),
@@ -1109,7 +1109,7 @@ impl VersionedTextDocumentIdentifier {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(uri), crate::obj::into_obj(version_q)],
+            [crate::obj::into_obj(uri), crate::obj::into_obj(version_q)],
             0,
         );
         VersionedTextDocumentIdentifier(o)
@@ -1148,7 +1148,7 @@ impl WorkDoneProgressBegin {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_work_done_progress_report),
                 crate::obj::into_obj(title),
             ],
@@ -1191,7 +1191,7 @@ impl WorkDoneProgressEnd {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(kind), crate::obj::into_obj(message_q)],
+            [crate::obj::into_obj(kind), crate::obj::into_obj(message_q)],
             0,
         );
         WorkDoneProgressEnd(o)
@@ -1263,7 +1263,7 @@ impl WorkDoneProgressReport {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(kind),
                 crate::obj::into_obj(message_q),
                 crate::obj::into_obj(percentage_q),
@@ -1330,7 +1330,7 @@ impl WorkspaceEdit {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(changes_q),
                 crate::obj::into_obj(document_changes_q),
                 crate::obj::into_obj(change_annotations_q),

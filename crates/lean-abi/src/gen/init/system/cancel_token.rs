@@ -15,7 +15,7 @@ impl CancelToken {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(promise), crate::obj::into_obj(set_ref)],
+            [crate::obj::into_obj(promise), crate::obj::into_obj(set_ref)],
             0,
         );
         CancelToken(o)

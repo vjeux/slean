@@ -25,7 +25,7 @@ impl BackwardRules {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(triple_intro),
                 crate::obj::into_obj(state_arg_intro),
                 crate::obj::into_obj(prop_pre_intro),
@@ -192,7 +192,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(backward_rules),
                 crate::obj::into_obj(frame_procs),
                 crate::obj::into_obj(hyp_simp_methods),
@@ -327,7 +327,7 @@ impl FrameDB {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(tree), crate::obj::into_obj(entries)],
+            [crate::obj::into_obj(tree), crate::obj::into_obj(entries)],
             0,
         );
         FrameDB(o)
@@ -374,7 +374,7 @@ impl FrameEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(pat),
                 crate::obj::into_obj(var_names),
                 crate::obj::into_obj(frame_stx),
@@ -444,7 +444,7 @@ impl Scope {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(specs),
                 crate::obj::into_obj(jps),
                 crate::obj::into_obj(last_lifted_pre_q),
@@ -530,7 +530,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(spec_backward_rule_cache),
                 crate::obj::into_obj(split_backward_rule_cache),
                 crate::obj::into_obj(lattice_backward_rule_cache),

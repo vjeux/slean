@@ -18,7 +18,7 @@ impl<T0: crate::Handle> LazyDiscrTree<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(tries), crate::obj::into_obj(roots)],
+            [crate::obj::into_obj(tries), crate::obj::into_obj(roots)],
             0,
         );
         LazyDiscrTree(o, core::marker::PhantomData)
@@ -80,7 +80,7 @@ impl Cache {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(ngen),
                 crate::obj::into_obj(core),
                 crate::obj::into_obj(meta),
@@ -159,7 +159,7 @@ impl ImportFailure {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(module),
                 crate::obj::into_obj(r#const),
                 crate::obj::into_obj(exception),
@@ -202,7 +202,7 @@ impl<T0: crate::Handle> InitEntry<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(key), crate::obj::into_obj(entry)],
+            [crate::obj::into_obj(key), crate::obj::into_obj(entry)],
             0,
         );
         InitEntry(o, core::marker::PhantomData)
@@ -243,7 +243,7 @@ impl<T0: crate::Handle> InitResults<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(tree), crate::obj::into_obj(errors)],
+            [crate::obj::into_obj(tree), crate::obj::into_obj(errors)],
             0,
         );
         InitResults(o, core::marker::PhantomData)
@@ -316,19 +316,19 @@ impl Key {
     /// `Lean.Meta.LazyDiscrTree.Key.const`
     pub fn r#const(a0: crate::init::prelude::Name, a1: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
         Key(o)
     }
     /// `Lean.Meta.LazyDiscrTree.Key.fvar`
     pub fn fvar(a0: crate::lean::expr::FVarId, a1: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
         Key(o)
     }
     /// `Lean.Meta.LazyDiscrTree.Key.lit`
     pub fn lit(a0: crate::lean::expr::Literal) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(a0)], 0);
         Key(o)
     }
     /// `Lean.Meta.LazyDiscrTree.Key.star`
@@ -348,7 +348,7 @@ impl Key {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             6,
-            &[
+            [
                 crate::obj::into_obj(a0),
                 crate::obj::into_obj(a1),
                 crate::obj::into_obj(a2),
@@ -471,7 +471,7 @@ impl PartialMatch {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(todo),
                 crate::obj::into_obj(score),
                 crate::obj::into_obj(c),
@@ -520,7 +520,7 @@ impl<T0: crate::Handle> PreDiscrTree<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(roots), crate::obj::into_obj(tries)],
+            [crate::obj::into_obj(roots), crate::obj::into_obj(tries)],
             0,
         );
         PreDiscrTree(o, core::marker::PhantomData)
@@ -583,7 +583,7 @@ impl<T0: crate::Handle> Trie<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(values),
                 crate::obj::into_obj(star),
                 crate::obj::into_obj(children),

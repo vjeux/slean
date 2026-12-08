@@ -118,7 +118,7 @@ impl FileEvent {
     /// `Lean.Lsp.FileEvent.mk`
     pub fn mk(uri: crate::Str, r#type: crate::lean::data::lsp::workspace::FileChangeType) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(uri)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(uri)], 1);
         unsafe { o.set_scalar::<u8>(8, r#type as u8) };
         FileEvent(o)
     }
@@ -151,7 +151,7 @@ impl FileSystemWatcher {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(glob_pattern),
                 crate::obj::into_obj(kind_q),
             ],
@@ -186,7 +186,7 @@ impl WorkspaceFolder {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(uri), crate::obj::into_obj(name)],
+            [crate::obj::into_obj(uri), crate::obj::into_obj(name)],
             0,
         );
         WorkspaceFolder(o)

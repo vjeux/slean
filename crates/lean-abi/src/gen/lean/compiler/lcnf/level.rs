@@ -19,7 +19,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(next_idx),
                 crate::obj::into_obj(map),
                 crate::obj::into_obj(param_names),

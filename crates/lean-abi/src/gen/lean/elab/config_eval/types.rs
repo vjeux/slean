@@ -20,7 +20,7 @@ impl ConfigItem {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(option),
                 crate::obj::into_obj(value),
@@ -133,7 +133,7 @@ impl<T0: crate::Handle> EvalExpr<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(eval_expr),
                 crate::obj::into_obj(expected_type_q),
             ],
@@ -174,7 +174,7 @@ impl<T0: crate::Handle> EvalTerm<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(eval_term),
                 crate::obj::into_obj(type_expr),
             ],

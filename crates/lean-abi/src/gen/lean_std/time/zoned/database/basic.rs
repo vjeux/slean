@@ -12,7 +12,7 @@ impl<T0: crate::Handle> Database<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(get_zone_rules),
                 crate::obj::into_obj(get_local_zone_rules),
             ],

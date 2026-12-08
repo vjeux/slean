@@ -17,7 +17,7 @@ impl Result {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(invariants),
                 crate::obj::into_obj(vcs),
                 crate::obj::into_obj(inline_handled_invariants),
@@ -85,7 +85,7 @@ impl WorkItem {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(goal), crate::obj::into_obj(scope)],
+            [crate::obj::into_obj(goal), crate::obj::into_obj(scope)],
             0,
         );
         WorkItem(o)

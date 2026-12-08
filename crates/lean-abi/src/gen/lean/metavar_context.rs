@@ -15,7 +15,7 @@ impl DelayedMetavarAssignment {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(fvars),
                 crate::obj::into_obj(mvar_id_pending),
             ],
@@ -53,7 +53,7 @@ impl DependsOnState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(visited), crate::obj::into_obj(mctx)],
+            [crate::obj::into_obj(visited), crate::obj::into_obj(mctx)],
             0,
         );
         DependsOnState(o)
@@ -98,7 +98,7 @@ impl LevelMetavarDecl {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(depth), crate::obj::into_obj(index)],
+            [crate::obj::into_obj(depth), crate::obj::into_obj(index)],
             0,
         );
         LevelMetavarDecl(o)
@@ -130,7 +130,7 @@ impl LocalInstance {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(class_name), crate::obj::into_obj(fvar)],
+            [crate::obj::into_obj(class_name), crate::obj::into_obj(fvar)],
             0,
         );
         LocalInstance(o)
@@ -196,7 +196,7 @@ impl MetavarContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(depth),
                 crate::obj::into_obj(level_assign_depth),
                 crate::obj::into_obj(lmvar_counter),
@@ -437,7 +437,7 @@ impl LevelMVarToParamContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(param_name_prefix),
                 crate::obj::into_obj(already_used_pred),
                 crate::obj::into_obj(except),
@@ -488,7 +488,7 @@ impl LevelMVarToParamState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(mctx),
                 crate::obj::into_obj(param_names),
                 crate::obj::into_obj(next_param_idx),
@@ -566,7 +566,7 @@ impl MkBindingContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(quot_context),
                 crate::obj::into_obj(mvar_ids_to_abstract),
             ],
@@ -629,7 +629,7 @@ impl Exception {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(mctx),
                 crate::obj::into_obj(lctx),
                 crate::obj::into_obj(to_revert),
@@ -691,7 +691,7 @@ impl MkBindingState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(mctx),
                 crate::obj::into_obj(next_macro_scope),
                 crate::obj::into_obj(ngen),
@@ -765,7 +765,7 @@ impl MkBindingMContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(quot_context),
                 crate::obj::into_obj(lctx),
             ],
@@ -805,7 +805,7 @@ impl UnivMVarParamResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(mctx),
                 crate::obj::into_obj(new_param_names),
                 crate::obj::into_obj(next_param_idx),
@@ -868,7 +868,7 @@ impl MetavarDecl {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(user_name),
                 crate::obj::into_obj(lctx),
                 crate::obj::into_obj(r#type),
@@ -989,7 +989,7 @@ impl<T0: crate::Handle> MonadMCtx<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(get_m_ctx),
                 crate::obj::into_obj(modify_m_ctx),
             ],

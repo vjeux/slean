@@ -25,7 +25,7 @@ impl CodeAction {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_work_done_progress_params),
                 crate::obj::into_obj(to_partial_result_params),
                 crate::obj::into_obj(title),
@@ -180,7 +180,7 @@ impl CodeActionClientCapabilities {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(dynamic_registration_q),
                 crate::obj::into_obj(is_preferred_support_q),
                 crate::obj::into_obj(disabled_support_q),
@@ -276,7 +276,7 @@ impl CodeActionContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(diagnostics),
                 crate::obj::into_obj(only_q),
                 crate::obj::into_obj(trigger_kind_q),
@@ -446,7 +446,7 @@ impl CodeActionOptions {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(code_action_kinds_q),
                 crate::obj::into_obj(resolve_provider_q),
             ],
@@ -495,7 +495,7 @@ impl CodeActionParams {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_work_done_progress_params),
                 crate::obj::into_obj(to_partial_result_params),
                 crate::obj::into_obj(text_document),

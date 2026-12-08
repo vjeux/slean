@@ -16,7 +16,7 @@ impl Data {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(index_q),
                 crate::obj::into_obj(lowlink_q),
             ],
@@ -64,7 +64,7 @@ impl<T0: crate::Handle> State<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(stack),
                 crate::obj::into_obj(next_index),
                 crate::obj::into_obj(data),

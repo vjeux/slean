@@ -15,7 +15,7 @@ impl DeclTheoremNames {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(thms), crate::obj::into_obj(unfold_q)],
+            [crate::obj::into_obj(thms), crate::obj::into_obj(unfold_q)],
             0,
         );
         DeclTheoremNames(o)
@@ -54,7 +54,7 @@ impl Theorem {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(expr),
                 crate::obj::into_obj(pattern),
                 crate::obj::into_obj(rhs),
@@ -128,7 +128,7 @@ impl Theorems {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(thms), crate::obj::into_obj(fallback)],
+            [crate::obj::into_obj(thms), crate::obj::into_obj(fallback)],
             0,
         );
         Theorems(o)

@@ -26,7 +26,7 @@ impl TraceAction {
     /// `Lean.Elab.Tactic.BVDecide.BVTrace.TraceAction.check`
     pub fn check(path: crate::init::system::file_path::FilePath) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(path)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(path)], 0);
         TraceAction(o)
     }
     /// `Lean.Elab.Tactic.BVDecide.BVTrace.TraceAction.decide`
@@ -59,7 +59,7 @@ impl TraceResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(lemmas), crate::obj::into_obj(action)],
+            [crate::obj::into_obj(lemmas), crate::obj::into_obj(action)],
             0,
         );
         TraceResult(o)

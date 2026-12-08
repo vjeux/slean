@@ -10,11 +10,7 @@ impl Rat {
     /// `Rat.mk'`
     pub fn mk(num: crate::Int, den: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            0,
-            &[crate::obj::into_obj(num), crate::obj::into_obj(den)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(num), crate::obj::into_obj(den)], 0);
         Rat(o)
     }
     pub fn num(&self) -> &crate::Int {

@@ -70,7 +70,7 @@ impl ShellOptions {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(lean_opts),
                 crate::obj::into_obj(forwarded_args),
                 crate::obj::into_obj(opts),

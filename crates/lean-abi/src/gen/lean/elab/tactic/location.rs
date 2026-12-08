@@ -25,7 +25,7 @@ impl Location {
     /// `Lean.Elab.Tactic.Location.targets`
     pub fn targets(hypotheses: crate::Array<crate::init::prelude::Syntax>, r#type: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(hypotheses)], 1);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(hypotheses)], 1);
         unsafe { o.set_scalar::<u8>(8, r#type as u8) };
         Location(o)
     }

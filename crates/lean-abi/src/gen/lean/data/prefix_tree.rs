@@ -16,7 +16,7 @@ impl<T0: crate::Handle, T1: crate::Handle> PrefixTreeNode<T0, T1> {
         >,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
         PrefixTreeNode(o, core::marker::PhantomData)
     }
     pub fn a0(&self) -> &crate::Option<T1> {

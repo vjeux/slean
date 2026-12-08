@@ -62,17 +62,13 @@ impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle> Entry<T0, T1, T2> 
     /// `Lean.PersistentHashMap.Entry.entry`
     pub fn entry(key: T0, val: T1) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            0,
-            &[crate::obj::into_obj(key), crate::obj::into_obj(val)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(key), crate::obj::into_obj(val)], 0);
         Entry(o, core::marker::PhantomData)
     }
     /// `Lean.PersistentHashMap.Entry.ref`
     pub fn r#ref(node: T2) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(node)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(node)], 0);
         Entry(o, core::marker::PhantomData)
     }
     /// `Lean.PersistentHashMap.Entry.null`
@@ -132,13 +128,13 @@ impl<T0: crate::Handle, T1: crate::Handle> Node<T0, T1> {
         >,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(es)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(es)], 0);
         Node(o, core::marker::PhantomData)
     }
     /// `Lean.PersistentHashMap.Node.collision`
     pub fn collision(ks: crate::Array<T0>, vs: crate::Array<T1>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(ks), crate::obj::into_obj(vs)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(ks), crate::obj::into_obj(vs)], 0);
         Node(o, core::marker::PhantomData)
     }
     pub fn view(&self) -> NodeView<'_, T0, T1> {
@@ -179,7 +175,7 @@ impl Stats {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(num_nodes),
                 crate::obj::into_obj(num_null),
                 crate::obj::into_obj(num_collisions),

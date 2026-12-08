@@ -16,7 +16,7 @@ impl<T0: crate::Handle> Alternative<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_applicative),
                 crate::obj::into_obj(failure),
                 crate::obj::into_obj(or_else),
@@ -103,7 +103,7 @@ impl<T1: crate::Handle> MonadControl<T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(lift_with),
                 crate::obj::into_obj(restore_m),
             ],
@@ -144,7 +144,7 @@ impl<T0: crate::Handle, T1: crate::Handle> MonadControlT<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(lift_with),
                 crate::obj::into_obj(restore_m),
             ],

@@ -15,7 +15,7 @@ impl<T0: crate::Handle, T1: crate::Handle> IndexMultiMap<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(entries), crate::obj::into_obj(indexes)],
+            [crate::obj::into_obj(entries), crate::obj::into_obj(indexes)],
             0,
         );
         IndexMultiMap(o, core::marker::PhantomData)

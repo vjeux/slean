@@ -12,7 +12,7 @@ impl NameInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(host), crate::obj::into_obj(service)],
+            [crate::obj::into_obj(host), crate::obj::into_obj(service)],
             0,
         );
         NameInfo(o)

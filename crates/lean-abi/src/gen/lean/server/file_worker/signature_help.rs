@@ -13,7 +13,7 @@ impl Candidate {
         app_stx: crate::init::prelude::Syntax,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(app_stx)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(app_stx)], 1);
         unsafe { o.set_scalar::<u8>(8, kind as u8) };
         Candidate(o)
     }

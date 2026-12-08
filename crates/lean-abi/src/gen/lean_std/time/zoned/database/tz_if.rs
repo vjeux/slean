@@ -18,7 +18,7 @@ impl Header {
         charcnt: u32,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 25);
+        let mut o = crate::Obj::ctor(0, [], 25);
         unsafe { o.set_scalar::<u8>(24, version) };
         unsafe { o.set_scalar::<u32>(0, isutcnt) };
         unsafe { o.set_scalar::<u32>(4, isstdcnt) };
@@ -90,7 +90,7 @@ impl LeapSecond {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(transition_time),
                 crate::obj::into_obj(correction),
             ],
@@ -123,7 +123,7 @@ impl LocalTimeType {
     /// `Std.Time.TimeZone.TZif.LocalTimeType.mk`
     pub fn mk(gmt_offset: crate::Int, is_dst: bool, abbreviation_index: u8) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(gmt_offset)], 2);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(gmt_offset)], 2);
         unsafe { o.set_scalar::<u8>(8, is_dst as u8) };
         unsafe { o.set_scalar::<u8>(9, abbreviation_index) };
         LocalTimeType(o)
@@ -163,7 +163,7 @@ impl TZif {
         v2: crate::Option<crate::lean_std::time::zoned::database::tz_if::TZifV2>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(v1), crate::obj::into_obj(v2)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(v1), crate::obj::into_obj(v2)], 0);
         TZif(o)
     }
     pub fn v1(&self) -> &crate::lean_std::time::zoned::database::tz_if::TZifV1 {
@@ -213,7 +213,7 @@ impl TZifV1 {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(header),
                 crate::obj::into_obj(transition_times),
                 crate::obj::into_obj(transition_indices),
@@ -317,7 +317,7 @@ impl TZifV2 {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_t_zif_v1),
                 crate::obj::into_obj(footer),
             ],

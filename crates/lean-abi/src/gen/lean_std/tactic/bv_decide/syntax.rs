@@ -28,7 +28,7 @@ impl BVDecideConfig {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(timeout),
                 crate::obj::into_obj(max_steps),
                 crate::obj::into_obj(cegar_rounds),

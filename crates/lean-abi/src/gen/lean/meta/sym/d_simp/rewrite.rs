@@ -15,7 +15,7 @@ impl Decls {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(thms), crate::obj::into_obj(to_unfold)],
+            [crate::obj::into_obj(thms), crate::obj::into_obj(to_unfold)],
             0,
         );
         Decls(o)

@@ -26,14 +26,14 @@ impl UnquoteState {
     /// `_private.Std.Http.Internal.String.0.Std.Http.Internal.UnquoteState.valid`
     pub fn valid(escaped: bool, acc: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(acc)], 1);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(acc)], 1);
         unsafe { o.set_scalar::<u8>(8, escaped as u8) };
         UnquoteState(o)
     }
     /// `_private.Std.Http.Internal.String.0.Std.Http.Internal.UnquoteState.done`
     pub fn done(result: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(result)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(result)], 0);
         UnquoteState(o)
     }
     /// `_private.Std.Http.Internal.String.0.Std.Http.Internal.UnquoteState.invalid`

@@ -20,13 +20,13 @@ impl AttrValView {
     /// `Lean.Html.Syntax.AttrValView.str`
     pub fn str(stx: crate::init::prelude::TSyntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(stx)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(stx)], 0);
         AttrValView(o)
     }
     /// `Lean.Html.Syntax.AttrValView.interp`
     pub fn interp(stx: crate::Obj) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(stx)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(stx)], 0);
         AttrValView(o)
     }
     pub fn view(&self) -> AttrValViewView<'_> {
@@ -65,19 +65,19 @@ impl AttrView {
     /// `Lean.Html.Syntax.AttrView.val`
     pub fn val(stx: crate::lean::data::html::syntax::ValAttrView) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(stx)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(stx)], 0);
         AttrView(o)
     }
     /// `Lean.Html.Syntax.AttrView.bool`
     pub fn bool(stx: crate::init::prelude::TSyntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(stx)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(stx)], 0);
         AttrView(o)
     }
     /// `Lean.Html.Syntax.AttrView.interp`
     pub fn interp(is_many: bool, stx: crate::Obj) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(stx)], 1);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(stx)], 1);
         unsafe { o.set_scalar::<u8>(8, is_many as u8) };
         AttrView(o)
     }
@@ -124,19 +124,19 @@ impl ContentItemView {
     /// `Lean.Html.Syntax.ContentItemView.element`
     pub fn element(stx: crate::init::prelude::TSyntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(stx)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(stx)], 0);
         ContentItemView(o)
     }
     /// `Lean.Html.Syntax.ContentItemView.textComments`
     pub fn text_comments(stx: crate::lean::data::html::syntax::TextCommentsView) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(stx)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(stx)], 0);
         ContentItemView(o)
     }
     /// `Lean.Html.Syntax.ContentItemView.interp`
     pub fn interp(is_many: bool, stx: crate::Obj) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(stx)], 1);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(stx)], 1);
         unsafe { o.set_scalar::<u8>(8, is_many as u8) };
         ContentItemView(o)
     }
@@ -175,7 +175,7 @@ impl ElementView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(start_tag),
                 crate::obj::into_obj(children_q),
                 crate::obj::into_obj(end_tag_q),
@@ -231,7 +231,7 @@ impl InterpView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(open_brace),
                 crate::obj::into_obj(term),
                 crate::obj::into_obj(close_brace),
@@ -279,7 +279,7 @@ impl TagView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(lt),
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(attrs),
@@ -388,7 +388,7 @@ impl ValAttrView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(eq),
                 crate::obj::into_obj(val),
@@ -429,7 +429,7 @@ impl TextAcc {
     /// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.TextAcc.mk`
     pub fn mk(out: crate::Str, pending_ws: bool, pending_newline: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(out)], 2);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(out)], 2);
         unsafe { o.set_scalar::<u8>(8, pending_ws as u8) };
         unsafe { o.set_scalar::<u8>(9, pending_newline as u8) };
         TextAcc(o)

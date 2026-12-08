@@ -65,7 +65,7 @@ impl Key {
         expr: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(w), crate::obj::into_obj(expr)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(w), crate::obj::into_obj(expr)], 0);
         Key(o)
     }
     pub fn w(&self) -> &crate::Nat {
@@ -104,7 +104,7 @@ impl Return {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(result), crate::obj::into_obj(cache)],
+            [crate::obj::into_obj(result), crate::obj::into_obj(cache)],
             0,
         );
         Return(o)
@@ -146,7 +146,7 @@ impl<T0: crate::Handle> WithCache<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(val), crate::obj::into_obj(cache)],
+            [crate::obj::into_obj(val), crate::obj::into_obj(cache)],
             0,
         );
         WithCache(o, core::marker::PhantomData)

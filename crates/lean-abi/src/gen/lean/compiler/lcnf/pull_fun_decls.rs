@@ -16,7 +16,7 @@ impl ToPull {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(decl), crate::obj::into_obj(used)],
+            [crate::obj::into_obj(decl), crate::obj::into_obj(used)],
             1,
         );
         unsafe { o.set_scalar::<u8>(16, is_fun as u8) };

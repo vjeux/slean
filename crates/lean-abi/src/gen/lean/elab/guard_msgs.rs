@@ -80,7 +80,7 @@ impl GuardMsgsSpec {
         substring: bool,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(filter_fn)], 4);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(filter_fn)], 4);
         unsafe { o.set_scalar::<u8>(8, whitespace as u8) };
         unsafe { o.set_scalar::<u8>(9, ordering as u8) };
         unsafe { o.set_scalar::<u8>(10, report_positions as u8) };

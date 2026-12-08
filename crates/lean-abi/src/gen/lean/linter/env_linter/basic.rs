@@ -17,7 +17,7 @@ impl EnvLinter {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(test),
                 crate::obj::into_obj(no_errors_found),
                 crate::obj::into_obj(errors_found),
@@ -72,7 +72,7 @@ impl NamedEnvLinter {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_env_linter),
                 crate::obj::into_obj(opt_name),
                 crate::obj::into_obj(decl_name),

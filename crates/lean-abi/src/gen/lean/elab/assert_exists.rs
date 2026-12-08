@@ -16,7 +16,7 @@ impl AssertExists {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(given_name),
                 crate::obj::into_obj(mod_name),
             ],

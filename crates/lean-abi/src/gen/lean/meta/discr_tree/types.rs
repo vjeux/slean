@@ -102,19 +102,19 @@ impl Key {
     /// `Lean.Meta.DiscrTree.Key.lit`
     pub fn lit(a0: crate::lean::expr::Literal) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(a0)], 0);
         Key(o)
     }
     /// `Lean.Meta.DiscrTree.Key.fvar`
     pub fn fvar(a0: crate::lean::expr::FVarId, a1: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
         Key(o)
     }
     /// `Lean.Meta.DiscrTree.Key.const`
     pub fn r#const(a0: crate::init::prelude::Name, a1: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
         Key(o)
     }
     /// `Lean.Meta.DiscrTree.Key.arrow`
@@ -126,7 +126,7 @@ impl Key {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             6,
-            &[
+            [
                 crate::obj::into_obj(a0),
                 crate::obj::into_obj(a1),
                 crate::obj::into_obj(a2),
@@ -196,7 +196,7 @@ impl<T0: crate::Handle> Trie<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(key), crate::obj::into_obj(child)],
+            [crate::obj::into_obj(key), crate::obj::into_obj(child)],
             0,
         );
         Trie(o, core::marker::PhantomData)
@@ -214,7 +214,7 @@ impl<T0: crate::Handle> Trie<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[crate::obj::into_obj(vs), crate::obj::into_obj(children)],
+            [crate::obj::into_obj(vs), crate::obj::into_obj(children)],
             0,
         );
         Trie(o, core::marker::PhantomData)

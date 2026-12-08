@@ -17,7 +17,7 @@ impl BinderView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(id),
                 crate::obj::into_obj(r#type),
@@ -73,7 +73,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(fvars),
                 crate::obj::into_obj(lctx),
                 crate::obj::into_obj(local_insts),
@@ -135,7 +135,7 @@ impl LetConfig {
         eq_q: crate::Option<crate::init::prelude::TSyntax>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(eq_q)], 5);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(eq_q)], 5);
         unsafe { o.set_scalar::<u8>(8, nondep as u8) };
         unsafe { o.set_scalar::<u8>(9, used_only as u8) };
         unsafe { o.set_scalar::<u8>(10, zeta as u8) };
@@ -206,7 +206,7 @@ impl LetIdDeclView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(id),
                 crate::obj::into_obj(binders),
                 crate::obj::into_obj(r#type),

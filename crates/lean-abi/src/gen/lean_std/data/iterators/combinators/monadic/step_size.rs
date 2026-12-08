@@ -16,7 +16,7 @@ impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle> StepSizeIterator<T
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(next_idx),
                 crate::obj::into_obj(n),
                 crate::obj::into_obj(inner),

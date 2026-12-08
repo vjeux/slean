@@ -16,7 +16,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(params), crate::obj::into_obj(anchors)],
+            [crate::obj::into_obj(params), crate::obj::into_obj(anchors)],
             1,
         );
         unsafe { o.set_scalar::<u8>(16, has_sorry as u8) };

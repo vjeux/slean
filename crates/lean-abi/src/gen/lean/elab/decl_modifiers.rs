@@ -49,7 +49,7 @@ impl ExpandDeclIdResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(short_name),
                 crate::obj::into_obj(decl_name),
                 crate::obj::into_obj(level_names),
@@ -112,7 +112,7 @@ impl Modifiers {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(doc_string_q),
                 crate::obj::into_obj(attrs),

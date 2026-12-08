@@ -20,13 +20,13 @@ impl Arg {
     /// `Lean.Elab.Term.Arg.stx`
     pub fn stx(val: crate::init::prelude::Syntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(val)], 0);
         Arg(o)
     }
     /// `Lean.Elab.Term.Arg.expr`
     pub fn expr(val: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(val)], 0);
         Arg(o)
     }
     pub fn view(&self) -> ArgView<'_> {
@@ -58,7 +58,7 @@ impl NamedArg {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(val),

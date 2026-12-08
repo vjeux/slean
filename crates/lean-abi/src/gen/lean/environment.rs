@@ -46,7 +46,7 @@ impl AsyncConstantInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(sig),
                 crate::obj::into_obj(const_info),
@@ -156,7 +156,7 @@ impl DeclChangeLog {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(size), crate::obj::into_obj(entries)],
+            [crate::obj::into_obj(size), crate::obj::into_obj(entries)],
             0,
         );
         DeclChangeLog(o)
@@ -190,7 +190,7 @@ impl EffectiveImport {
         has_data: bool,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(to_import)], 2);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(to_import)], 2);
         unsafe { o.set_scalar::<u8>(8, ir_phases as u8) };
         unsafe { o.set_scalar::<u8>(9, has_data as u8) };
         EffectiveImport(o)
@@ -237,7 +237,7 @@ impl<T0: crate::Handle> EnvExtension<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(idx),
                 crate::obj::into_obj(mk_initial),
                 crate::obj::into_obj(async_mode),
@@ -359,7 +359,7 @@ impl AsyncMode {
     /// `Lean.EnvExtension.AsyncMode.async`
     pub fn r#async(branch: crate::lean::environment::AsyncBranch) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[], 1);
+        let mut o = crate::Obj::ctor(3, [], 1);
         unsafe { o.set_scalar::<u8>(0, branch as u8) };
         AsyncMode(o)
     }
@@ -403,7 +403,7 @@ impl WriteLog {
     /// `Lean.EnvExtension.WriteLog.decl`
     pub fn decl(decl_name: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(decl_name)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(decl_name)], 0);
         WriteLog(o)
     }
     /// `Lean.EnvExtension.WriteLog.unlogged`
@@ -451,7 +451,7 @@ impl LeanEnvironment {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(base),
                 crate::obj::into_obj(server_base_exts),
                 crate::obj::into_obj(checked),
@@ -643,7 +643,7 @@ impl AddConstAsyncResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(main_env),
                 crate::obj::into_obj(async_env),
                 crate::obj::into_obj(const_name),
@@ -775,7 +775,7 @@ impl PromiseCheckedResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(main_env),
                 crate::obj::into_obj(async_env),
                 crate::obj::into_obj(checked_env_promise),
@@ -868,7 +868,7 @@ impl EnvironmentHeader {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(main_module),
                 crate::obj::into_obj(imports),
                 crate::obj::into_obj(regions),
@@ -1000,7 +1000,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(env), crate::obj::into_obj(opts)],
+            [crate::obj::into_obj(env), crate::obj::into_obj(opts)],
             0,
         );
         Context(o)
@@ -1038,7 +1038,7 @@ impl ImportState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(module_name_map),
                 crate::obj::into_obj(module_names),
             ],
@@ -1088,7 +1088,7 @@ impl Diagnostics {
     /// `Lean.Kernel.Diagnostics.mk`
     pub fn mk(unfold_counter: crate::Obj, enabled: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(unfold_counter)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(unfold_counter)], 1);
         unsafe { o.set_scalar::<u8>(8, enabled as u8) };
         Diagnostics(o)
     }
@@ -1135,7 +1135,7 @@ impl KernelEnvironment {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(constants),
                 crate::obj::into_obj(diagnostics),
                 crate::obj::into_obj(const2_mod_idx),
@@ -1349,7 +1349,7 @@ impl Exception {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(env), crate::obj::into_obj(name)],
+            [crate::obj::into_obj(env), crate::obj::into_obj(name)],
             0,
         );
         Exception(o)
@@ -1362,7 +1362,7 @@ impl Exception {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[crate::obj::into_obj(env), crate::obj::into_obj(name)],
+            [crate::obj::into_obj(env), crate::obj::into_obj(name)],
             0,
         );
         Exception(o)
@@ -1376,7 +1376,7 @@ impl Exception {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[
+            [
                 crate::obj::into_obj(env),
                 crate::obj::into_obj(decl),
                 crate::obj::into_obj(given_type),
@@ -1394,7 +1394,7 @@ impl Exception {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[
+            [
                 crate::obj::into_obj(env),
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(expr),
@@ -1412,7 +1412,7 @@ impl Exception {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             4,
-            &[
+            [
                 crate::obj::into_obj(env),
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(expr),
@@ -1430,7 +1430,7 @@ impl Exception {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             5,
-            &[
+            [
                 crate::obj::into_obj(env),
                 crate::obj::into_obj(lctx),
                 crate::obj::into_obj(expr),
@@ -1448,7 +1448,7 @@ impl Exception {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             6,
-            &[
+            [
                 crate::obj::into_obj(env),
                 crate::obj::into_obj(lctx),
                 crate::obj::into_obj(expr),
@@ -1468,7 +1468,7 @@ impl Exception {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             7,
-            &[
+            [
                 crate::obj::into_obj(env),
                 crate::obj::into_obj(lctx),
                 crate::obj::into_obj(name),
@@ -1489,7 +1489,7 @@ impl Exception {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             8,
-            &[
+            [
                 crate::obj::into_obj(env),
                 crate::obj::into_obj(lctx),
                 crate::obj::into_obj(expr),
@@ -1510,7 +1510,7 @@ impl Exception {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             9,
-            &[
+            [
                 crate::obj::into_obj(env),
                 crate::obj::into_obj(lctx),
                 crate::obj::into_obj(app),
@@ -1530,7 +1530,7 @@ impl Exception {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             10,
-            &[
+            [
                 crate::obj::into_obj(env),
                 crate::obj::into_obj(lctx),
                 crate::obj::into_obj(proj),
@@ -1548,7 +1548,7 @@ impl Exception {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             11,
-            &[
+            [
                 crate::obj::into_obj(env),
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(r#type),
@@ -1560,7 +1560,7 @@ impl Exception {
     /// `Lean.Kernel.Exception.other`
     pub fn other(msg: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(12, &[crate::obj::into_obj(msg)], 0);
+        let mut o = crate::Obj::ctor(12, [crate::obj::into_obj(msg)], 0);
         Exception(o)
     }
     /// `Lean.Kernel.Exception.deterministicTimeout`
@@ -1710,7 +1710,7 @@ impl ModuleData {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(imports),
                 crate::obj::into_obj(const_names),
                 crate::obj::into_obj(constants),
@@ -1787,7 +1787,7 @@ impl<T0: crate::Handle> MonadEnv<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(get_env),
                 crate::obj::into_obj(modify_env),
             ],
@@ -1828,7 +1828,7 @@ impl<T0: crate::Handle> OLeanEntries<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(exported),
                 crate::obj::into_obj(server),
                 crate::obj::into_obj(private),
@@ -1921,7 +1921,7 @@ impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle> PersistentEnvExten
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_env_extension),
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(add_imported_fn),
@@ -2024,7 +2024,7 @@ impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle>
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_persistent_env_extension_descr_core),
                 crate::obj::into_obj(export_entries_fn),
             ],
@@ -2086,7 +2086,7 @@ impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle>
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(mk_initial),
                 crate::obj::into_obj(add_imported_fn),
@@ -2215,7 +2215,7 @@ impl<T0: crate::Handle, T1: crate::Handle> PersistentEnvExtensionState<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(imported_entries),
                 crate::obj::into_obj(state),
             ],
@@ -2261,7 +2261,7 @@ impl AsyncConst {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(const_info),
                 crate::obj::into_obj(exts_q),
                 crate::obj::into_obj(aconsts_impl),
@@ -2326,7 +2326,7 @@ impl AsyncConsts {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(size),
                 crate::obj::into_obj(rev_list),
                 crate::obj::into_obj(map),
@@ -2383,7 +2383,7 @@ impl AsyncContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(decl_prefix),
                 crate::obj::into_obj(realizing_stack),
             ],
@@ -2425,7 +2425,7 @@ impl ConstPromiseVal {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(private_const_info),
                 crate::obj::into_obj(exported_const_info),
                 crate::obj::into_obj(exts),
@@ -2521,7 +2521,7 @@ impl RealizeConstResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(new_consts),
                 crate::obj::into_obj(replay_kernel),
                 crate::obj::into_obj(r#dyn),
@@ -2591,7 +2591,7 @@ impl ImportedModule {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_effective_import),
                 crate::obj::into_obj(parts),
                 crate::obj::into_obj(ir_parts),
@@ -2690,7 +2690,7 @@ impl RealizationContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(env),
                 crate::obj::into_obj(opts),
                 crate::obj::into_obj(realize_map_ref),
@@ -2733,7 +2733,7 @@ impl<T0: crate::Handle> VisibilityMap<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(private), crate::obj::into_obj(public)],
+            [crate::obj::into_obj(private), crate::obj::into_obj(public)],
             0,
         );
         VisibilityMap(o, core::marker::PhantomData)

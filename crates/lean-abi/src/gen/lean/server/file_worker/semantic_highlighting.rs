@@ -17,7 +17,7 @@ impl AbsoluteLspSemanticToken {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(pos),
                 crate::obj::into_obj(tail_pos),
                 crate::obj::into_obj(priority),
@@ -83,7 +83,7 @@ impl LeanSemanticToken {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(stx), crate::obj::into_obj(priority)],
+            [crate::obj::into_obj(stx), crate::obj::into_obj(priority)],
             1,
         );
         unsafe { o.set_scalar::<u8>(16, r#type as u8) };
@@ -164,7 +164,7 @@ impl HandleOverlapState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(non_overlapping),
                 crate::obj::into_obj(current_q),
                 crate::obj::into_obj(surrounding),

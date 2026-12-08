@@ -12,7 +12,7 @@ impl Atom {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(width),
                 crate::obj::into_obj(atom_number),
             ],
@@ -58,7 +58,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(hypotheses),
                 crate::obj::into_obj(config),
             ],
@@ -107,7 +107,7 @@ impl FunAtom {
     /// `Lean.Meta.Tactic.BVDecide.FunAtom.mk`
     pub fn mk(fun_expr: crate::lean::expr::Expr, is_bool_atom: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(fun_expr)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(fun_expr)], 1);
         unsafe { o.set_scalar::<u8>(8, is_bool_atom as u8) };
         FunAtom(o)
     }
@@ -142,7 +142,7 @@ impl FunState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(atoms),
                 crate::obj::into_obj(masks),
                 crate::obj::into_obj(patterns),
@@ -209,7 +209,7 @@ impl LemmaState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(lemmas),
                 crate::obj::into_obj(bv_expr_cache),
                 crate::obj::into_obj(bv_pred_cache),
@@ -330,7 +330,7 @@ impl ReifiedBVExpr {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(width),
                 crate::obj::into_obj(bv_expr),
                 crate::obj::into_obj(original_expr),
@@ -402,7 +402,7 @@ impl ReifiedBVLogical {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(bv_expr),
                 crate::obj::into_obj(original_expr),
                 crate::obj::into_obj(evals_at_atoms_prime),
@@ -472,7 +472,7 @@ impl ReifiedBVPred {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(bv_pred),
                 crate::obj::into_obj(original_expr),
                 crate::obj::into_obj(evals_at_atoms_prime),
@@ -535,7 +535,7 @@ impl SatAtBVLogical {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(bv_expr),
                 crate::obj::into_obj(sat_at_atoms),
                 crate::obj::into_obj(expr),
@@ -609,7 +609,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(atoms),
                 crate::obj::into_obj(atoms_assignment_expr_cache),
                 crate::obj::into_obj(atoms_assignment_map_cache),

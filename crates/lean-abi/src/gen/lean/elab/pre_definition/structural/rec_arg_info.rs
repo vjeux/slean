@@ -19,7 +19,7 @@ impl RecArgInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(fn_name),
                 crate::obj::into_obj(fixed_param_perm),
                 crate::obj::into_obj(rec_arg_pos),

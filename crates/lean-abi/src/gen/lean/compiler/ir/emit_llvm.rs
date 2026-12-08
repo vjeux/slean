@@ -22,7 +22,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(env),
                 crate::obj::into_obj(mod_name),
                 crate::obj::into_obj(jp_map),
@@ -179,7 +179,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(var2val), crate::obj::into_obj(jp2bb)],
+            [crate::obj::into_obj(var2val), crate::obj::into_obj(jp2bb)],
             0,
         );
         State(o)

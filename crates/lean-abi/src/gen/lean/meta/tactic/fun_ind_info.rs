@@ -19,7 +19,7 @@ impl FunIndInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(fun_name),
                 crate::obj::into_obj(fun_ind_name),
                 crate::obj::into_obj(level_mask),

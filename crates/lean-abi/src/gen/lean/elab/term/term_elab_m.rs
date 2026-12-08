@@ -15,7 +15,7 @@ impl TacticSavedState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(term), crate::obj::into_obj(tactic)],
+            [crate::obj::into_obj(term), crate::obj::into_obj(tactic)],
             0,
         );
         TacticSavedState(o)
@@ -93,7 +93,7 @@ impl TacticFinishedSnapshot {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_snapshot),
                 crate::obj::into_obj(state_q),
                 crate::obj::into_obj(more_snaps),
@@ -170,7 +170,7 @@ impl TacticParsedSnapshot {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(transformed),
                 crate::obj::into_obj(next),
             ],
@@ -251,7 +251,7 @@ impl<T0: crate::Handle> TacticParsedSnapshotInner<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_snapshot),
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(inner_q),
@@ -425,7 +425,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(decl_name_q),
                 crate::obj::into_obj(macro_stack),
                 crate::obj::into_obj(auto_bound_implicit_context),
@@ -648,7 +648,7 @@ impl LVal {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(i),
                 crate::obj::into_obj(levels),
@@ -668,7 +668,7 @@ impl LVal {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(levels),
@@ -724,7 +724,7 @@ impl LetRecToLift {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(fvar_id),
                 crate::obj::into_obj(attrs),
@@ -880,7 +880,7 @@ impl LevelMVarErrorInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(lctx),
                 crate::obj::into_obj(expr),
                 crate::obj::into_obj(r#ref),
@@ -938,7 +938,7 @@ impl MVarErrorInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(mvar_id),
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(kind),
@@ -1002,7 +1002,7 @@ impl MVarErrorKind {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(lctx), crate::obj::into_obj(ctx)],
+            [crate::obj::into_obj(lctx), crate::obj::into_obj(ctx)],
             0,
         );
         MVarErrorKind(o)
@@ -1014,7 +1014,7 @@ impl MVarErrorKind {
     /// `Lean.Elab.Term.MVarErrorKind.custom`
     pub fn custom(msg_data: crate::lean::message::MessageData) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(msg_data)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(msg_data)], 0);
         MVarErrorKind(o)
     }
     pub fn view(&self) -> MVarErrorKindView<'_> {
@@ -1051,7 +1051,7 @@ impl SavedContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(decl_name_q),
                 crate::obj::into_obj(options),
                 crate::obj::into_obj(open_decls),
@@ -1135,7 +1135,7 @@ impl TermSavedState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(meta), crate::obj::into_obj(elab)],
+            [crate::obj::into_obj(meta), crate::obj::into_obj(elab)],
             0,
         );
         TermSavedState(o)
@@ -1180,7 +1180,7 @@ impl TermState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(level_names),
                 crate::obj::into_obj(synthetic_m_vars),
                 crate::obj::into_obj(pending_m_vars),
@@ -1282,7 +1282,7 @@ impl SyntheticMVarDecl {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(stx), crate::obj::into_obj(kind)],
+            [crate::obj::into_obj(stx), crate::obj::into_obj(kind)],
             0,
         );
         SyntheticMVarDecl(o)
@@ -1342,7 +1342,7 @@ impl SyntheticMVarKind {
     /// `Lean.Elab.Term.SyntheticMVarKind.typeClass`
     pub fn type_class(extra_error_msg_q: crate::Option<crate::lean::message::MessageData>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(extra_error_msg_q)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(extra_error_msg_q)], 0);
         SyntheticMVarKind(o)
     }
     /// `Lean.Elab.Term.SyntheticMVarKind.coe`
@@ -1356,7 +1356,7 @@ impl SyntheticMVarKind {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(header_q),
                 crate::obj::into_obj(expected_type),
                 crate::obj::into_obj(e),
@@ -1377,7 +1377,7 @@ impl SyntheticMVarKind {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[
+            [
                 crate::obj::into_obj(tactic_code),
                 crate::obj::into_obj(ctx),
                 crate::obj::into_obj(kind),
@@ -1390,7 +1390,7 @@ impl SyntheticMVarKind {
     /// `Lean.Elab.Term.SyntheticMVarKind.postponed`
     pub fn postponed(ctx: crate::lean::elab::term::term_elab_m::SavedContext) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(ctx)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(ctx)], 0);
         SyntheticMVarKind(o)
     }
     pub fn view(&self) -> SyntheticMVarKindView<'_> {
@@ -1459,7 +1459,7 @@ impl TacticMVarKind {
     /// `Lean.Elab.Term.TacticMVarKind.autoParam`
     pub fn auto_param(arg_name: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(arg_name)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(arg_name)], 0);
         TacticMVarKind(o)
     }
     /// `Lean.Elab.Term.TacticMVarKind.fieldAutoParam`
@@ -1470,7 +1470,7 @@ impl TacticMVarKind {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[
+            [
                 crate::obj::into_obj(field_name),
                 crate::obj::into_obj(struct_name),
             ],
@@ -1518,7 +1518,7 @@ impl UseImplicitLambdaResult {
     /// `Lean.Elab.Term.UseImplicitLambdaResult.yes`
     pub fn yes(expected_type: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(expected_type)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(expected_type)], 0);
         UseImplicitLambdaResult(o)
     }
     /// `Lean.Elab.Term.UseImplicitLambdaResult.postpone`

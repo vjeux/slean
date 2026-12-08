@@ -13,11 +13,7 @@ impl<T0: crate::Handle> State<T0> {
         map: crate::lean_std::data::hash_map::basic::HashMap<T0, crate::Nat>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            0,
-            &[crate::obj::into_obj(max), crate::obj::into_obj(map)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(max), crate::obj::into_obj(map)], 0);
         State(o, core::marker::PhantomData)
     }
     pub fn max(&self) -> &crate::Nat {

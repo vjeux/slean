@@ -16,7 +16,7 @@ impl Barrier {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(lock),
                 crate::obj::into_obj(cvar),
                 crate::obj::into_obj(num_threads),
@@ -66,7 +66,7 @@ impl BarrierState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(count),
                 crate::obj::into_obj(generation_id),
             ],

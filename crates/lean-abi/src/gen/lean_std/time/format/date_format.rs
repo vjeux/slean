@@ -16,7 +16,7 @@ impl DateFormat {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(minimal_days_in_first_week),
                 crate::obj::into_obj(symbols),
             ],
@@ -96,7 +96,7 @@ impl DateFormatSymbols {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(month_long),
                 crate::obj::into_obj(month_short),
                 crate::obj::into_obj(month_narrow),
@@ -424,7 +424,7 @@ impl DayPeriodSymbols {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(am),
                 crate::obj::into_obj(pm),
                 crate::obj::into_obj(noon),

@@ -43,7 +43,7 @@ impl CtorFieldInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[crate::obj::into_obj(i), crate::obj::into_obj(r#type)],
+            [crate::obj::into_obj(i), crate::obj::into_obj(r#type)],
             0,
         );
         CtorFieldInfo(o)
@@ -51,7 +51,7 @@ impl CtorFieldInfo {
     /// `Lean.Compiler.LCNF.CtorFieldInfo.usize`
     pub fn usize(i: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(i)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(i)], 0);
         CtorFieldInfo(o)
     }
     /// `Lean.Compiler.LCNF.CtorFieldInfo.scalar`
@@ -59,7 +59,7 @@ impl CtorFieldInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[
+            [
                 crate::obj::into_obj(sz),
                 crate::obj::into_obj(offset),
                 crate::obj::into_obj(r#type),
@@ -77,7 +77,7 @@ impl CtorFieldInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             5,
-            &[
+            [
                 crate::obj::into_obj(depth),
                 crate::obj::into_obj(i),
                 crate::obj::into_obj(r#type),
@@ -126,7 +126,7 @@ impl CtorLayout {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(ctor_info),
                 crate::obj::into_obj(field_info),
             ],

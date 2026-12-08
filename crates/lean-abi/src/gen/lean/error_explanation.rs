@@ -16,7 +16,7 @@ impl ErrorExplanation {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(doc),
                 crate::obj::into_obj(metadata),
                 crate::obj::into_obj(decl_loc_q),
@@ -74,7 +74,7 @@ impl Metadata {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(summary),
                 crate::obj::into_obj(since_version),
                 crate::obj::into_obj(removed_version_q),

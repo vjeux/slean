@@ -18,7 +18,7 @@ impl<T0: crate::Handle> MonadLog<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_monad_file_map),
                 crate::obj::into_obj(get_ref),
                 crate::obj::into_obj(get_file_name),

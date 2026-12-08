@@ -18,13 +18,13 @@ impl DiagnosticCode {
     /// `Lean.Lsp.DiagnosticCode.int`
     pub fn int(i: crate::Int) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(i)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(i)], 0);
         DiagnosticCode(o)
     }
     /// `Lean.Lsp.DiagnosticCode.string`
     pub fn string(s: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(s)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(s)], 0);
         DiagnosticCode(o)
     }
     pub fn view(&self) -> DiagnosticCodeView<'_> {
@@ -51,7 +51,7 @@ impl DiagnosticRelatedInformation {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(location),
                 crate::obj::into_obj(message),
             ],
@@ -170,7 +170,7 @@ impl<T0: crate::Handle> DiagnosticWith<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(range),
                 crate::obj::into_obj(full_range_q),
                 crate::obj::into_obj(severity_q),
@@ -407,7 +407,7 @@ impl PublishDiagnosticsParams {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(uri),
                 crate::obj::into_obj(version_q),
                 crate::obj::into_obj(is_incremental_q),

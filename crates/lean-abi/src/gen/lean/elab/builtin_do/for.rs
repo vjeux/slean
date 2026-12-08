@@ -19,7 +19,7 @@ impl ForInApp {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(xs),
                 crate::obj::into_obj(init),
                 crate::obj::into_obj(body),

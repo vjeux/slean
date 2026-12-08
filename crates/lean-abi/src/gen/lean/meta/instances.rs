@@ -16,7 +16,7 @@ impl DefaultInstanceEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(class_name),
                 crate::obj::into_obj(instance_name),
                 crate::obj::into_obj(priority),
@@ -62,7 +62,7 @@ impl DefaultInstances {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(default_instances),
                 crate::obj::into_obj(priorities),
             ],
@@ -110,7 +110,7 @@ impl InstanceEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(keys),
                 crate::obj::into_obj(val),
                 crate::obj::into_obj(priority),
@@ -186,7 +186,7 @@ impl Instances {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(discr_tree),
                 crate::obj::into_obj(instance_names),
                 crate::obj::into_obj(erased),

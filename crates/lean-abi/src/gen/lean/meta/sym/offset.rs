@@ -21,13 +21,13 @@ impl Offset {
     /// `Lean.Meta.Sym.Offset.num`
     pub fn num(k: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(k)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(k)], 0);
         Offset(o)
     }
     /// `Lean.Meta.Sym.Offset.add`
     pub fn add(e: crate::lean::expr::Expr, k: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(e), crate::obj::into_obj(k)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(e), crate::obj::into_obj(k)], 0);
         Offset(o)
     }
     pub fn view(&self) -> OffsetView<'_> {

@@ -16,7 +16,7 @@ impl InlayHint {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_inlay_hint_info),
                 crate::obj::into_obj(lctx),
                 crate::obj::into_obj(deferred_resolution),
@@ -75,7 +75,7 @@ impl InlayHintInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(position),
                 crate::obj::into_obj(label),
                 crate::obj::into_obj(kind_q),
@@ -207,7 +207,7 @@ impl InlayHintLabel {
     /// `Lean.Elab.InlayHintLabel.name`
     pub fn name(n: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(n)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(n)], 0);
         InlayHintLabel(o)
     }
     /// `Lean.Elab.InlayHintLabel.parts`
@@ -215,7 +215,7 @@ impl InlayHintLabel {
         p: crate::Array<crate::lean::elab::info_tree::inlay_hints::InlayHintLabelPart>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(p)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(p)], 0);
         InlayHintLabel(o)
     }
     pub fn view(&self) -> InlayHintLabelView<'_> {
@@ -250,7 +250,7 @@ impl InlayHintLabelPart {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(value),
                 crate::obj::into_obj(tooltip_q),
                 crate::obj::into_obj(location_q),
@@ -300,7 +300,7 @@ impl InlayHintLinkLocation {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(module), crate::obj::into_obj(range)],
+            [crate::obj::into_obj(module), crate::obj::into_obj(range)],
             0,
         );
         InlayHintLinkLocation(o)
@@ -332,7 +332,7 @@ impl InlayHintTextEdit {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(range), crate::obj::into_obj(new_text)],
+            [crate::obj::into_obj(range), crate::obj::into_obj(new_text)],
             0,
         );
         InlayHintTextEdit(o)

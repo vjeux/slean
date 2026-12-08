@@ -18,7 +18,7 @@ impl MkMatcherInput {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(matcher_name),
                 crate::obj::into_obj(match_type),
                 crate::obj::into_obj(discr_infos),
@@ -100,7 +100,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(used),
                 crate::obj::into_obj(overlaps),
                 crate::obj::into_obj(counter_examples),
@@ -155,7 +155,7 @@ impl MatcherKey {
     /// `_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.MatcherKey.mk`
     pub fn mk(value: crate::lean::expr::Expr, compile: bool, is_private: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(value)], 2);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(value)], 2);
         unsafe { o.set_scalar::<u8>(8, compile as u8) };
         unsafe { o.set_scalar::<u8>(9, is_private as u8) };
         MatcherKey(o)

@@ -12,7 +12,7 @@ impl<T0: crate::Handle> Cursor<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(prefix), crate::obj::into_obj(suffix)],
+            [crate::obj::into_obj(prefix), crate::obj::into_obj(suffix)],
             0,
         );
         Cursor(o, core::marker::PhantomData)

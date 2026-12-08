@@ -12,7 +12,7 @@ impl ChunkedBuffer {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(data), crate::obj::into_obj(size)],
+            [crate::obj::into_obj(data), crate::obj::into_obj(size)],
             0,
         );
         ChunkedBuffer(o)

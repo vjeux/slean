@@ -28,7 +28,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(config),
                 crate::obj::into_obj(user_config),
                 crate::obj::into_obj(zeta_delta_set),
@@ -185,7 +185,7 @@ impl Diagnostics {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(used_thm_counter),
                 crate::obj::into_obj(tried_thm_counter),
                 crate::obj::into_obj(congr_thm_counter),
@@ -243,7 +243,7 @@ impl Methods {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(pre),
                 crate::obj::into_obj(post),
                 crate::obj::into_obj(dpre),
@@ -314,7 +314,7 @@ impl Result {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(expr), crate::obj::into_obj(proof_q)],
+            [crate::obj::into_obj(expr), crate::obj::into_obj(proof_q)],
             1,
         );
         unsafe { o.set_scalar::<u8>(16, cache as u8) };
@@ -357,7 +357,7 @@ impl SimprocEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_simproc_o_lean_entry),
                 crate::obj::into_obj(proc),
             ],
@@ -407,7 +407,7 @@ impl SimprocOLeanEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(decl_name), crate::obj::into_obj(keys)],
+            [crate::obj::into_obj(decl_name), crate::obj::into_obj(keys)],
             1,
         );
         unsafe { o.set_scalar::<u8>(16, post as u8) };
@@ -459,7 +459,7 @@ impl Simprocs {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(pre),
                 crate::obj::into_obj(post),
                 crate::obj::into_obj(simproc_names),
@@ -545,7 +545,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(cache),
                 crate::obj::into_obj(congr_cache),
                 crate::obj::into_obj(dsimp_cache),
@@ -621,7 +621,7 @@ impl Stats {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(used_theorems),
                 crate::obj::into_obj(diag),
             ],
@@ -676,19 +676,19 @@ impl Step {
     /// `Lean.Meta.Simp.Step.done`
     pub fn done(r: crate::lean::meta::tactic::simp::types::Result) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(r)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(r)], 0);
         Step(o)
     }
     /// `Lean.Meta.Simp.Step.visit`
     pub fn visit(e: crate::lean::meta::tactic::simp::types::Result) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(e)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(e)], 0);
         Step(o)
     }
     /// `Lean.Meta.Simp.Step.continue`
     pub fn r#continue(e_q: crate::Option<crate::lean::meta::tactic::simp::types::Result>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(e_q)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(e_q)], 0);
         Step(o)
     }
     pub fn view(&self) -> StepView<'_> {
@@ -727,7 +727,7 @@ impl UsedSimps {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(map), crate::obj::into_obj(size)],
+            [crate::obj::into_obj(map), crate::obj::into_obj(size)],
             0,
         );
         UsedSimps(o)

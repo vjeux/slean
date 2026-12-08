@@ -182,13 +182,13 @@ impl<T0: crate::Handle, T1: crate::Handle> IterStep<T0, T1> {
     /// `Std.IterStep.yield`
     pub fn r#yield(it: T0, out: T1) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(it), crate::obj::into_obj(out)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(it), crate::obj::into_obj(out)], 0);
         IterStep(o, core::marker::PhantomData)
     }
     /// `Std.IterStep.skip`
     pub fn skip(it: T0) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(it)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(it)], 0);
         IterStep(o, core::marker::PhantomData)
     }
     /// `Std.IterStep.done`

@@ -213,7 +213,7 @@ impl Local {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(fvar_id),
                 crate::obj::into_obj(lctx),
@@ -296,7 +296,7 @@ impl Option {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(name), crate::obj::into_obj(decl_name)],
+            [crate::obj::into_obj(name), crate::obj::into_obj(decl_name)],
             0,
         );
         Option(o)
@@ -362,7 +362,7 @@ impl Syntax {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(category), crate::obj::into_obj(stx)],
+            [crate::obj::into_obj(category), crate::obj::into_obj(stx)],
             0,
         );
         Syntax(o)
@@ -553,7 +553,7 @@ impl DocHighlight {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(name), crate::obj::into_obj(signature)],
+            [crate::obj::into_obj(name), crate::obj::into_obj(signature)],
             0,
         );
         DocHighlight(o)
@@ -567,7 +567,7 @@ impl DocHighlight {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(user_name),
                 crate::obj::into_obj(fvar_id),
                 crate::obj::into_obj(r#type),
@@ -584,7 +584,7 @@ impl DocHighlight {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[crate::obj::into_obj(name), crate::obj::into_obj(signature)],
+            [crate::obj::into_obj(name), crate::obj::into_obj(signature)],
             0,
         );
         DocHighlight(o)
@@ -594,7 +594,7 @@ impl DocHighlight {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[crate::obj::into_obj(name), crate::obj::into_obj(decl_name)],
+            [crate::obj::into_obj(name), crate::obj::into_obj(decl_name)],
             0,
         );
         DocHighlight(o)
@@ -611,7 +611,7 @@ impl DocHighlight {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             5,
-            &[crate::obj::into_obj(kind), crate::obj::into_obj(type_q)],
+            [crate::obj::into_obj(kind), crate::obj::into_obj(type_q)],
             0,
         );
         DocHighlight(o)

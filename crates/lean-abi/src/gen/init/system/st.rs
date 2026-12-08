@@ -20,13 +20,13 @@ impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle> ESTOut<T0, T1, T2>
     /// `EST.Out.ok`
     pub fn ok(a0: T2) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0)], 0);
         ESTOut(o, core::marker::PhantomData)
     }
     /// `EST.Out.error`
     pub fn error(a0: T0) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0)], 0);
         ESTOut(o, core::marker::PhantomData)
     }
     pub fn view(&self) -> ESTOutView<'_, T0, T1, T2> {

@@ -23,7 +23,7 @@ impl RecursorInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(recursor_name),
                 crate::obj::into_obj(type_name),
                 crate::obj::into_obj(univ_level_pos),
@@ -140,7 +140,7 @@ impl RecursorUnivLevelPos {
     /// `Lean.Meta.RecursorUnivLevelPos.majorType`
     pub fn major_type(idx: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(idx)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(idx)], 0);
         RecursorUnivLevelPos(o)
     }
     pub fn view(&self) -> RecursorUnivLevelPosView<'_> {

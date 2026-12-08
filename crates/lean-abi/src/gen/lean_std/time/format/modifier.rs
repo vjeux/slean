@@ -98,7 +98,7 @@ impl Fraction {
     /// `Std.Time.Fraction.truncated`
     pub fn truncated(digits: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(digits)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(digits)], 0);
         Fraction(o)
     }
     pub fn view(&self) -> FractionView<'_> {
@@ -287,26 +287,26 @@ impl Modifier {
     /// `Std.Time.Modifier.G`
     pub fn g(presentation: crate::lean_std::time::format::modifier::Text) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 1);
+        let mut o = crate::Obj::ctor(0, [], 1);
         unsafe { o.set_scalar::<u8>(0, presentation as u8) };
         Modifier(o)
     }
     /// `Std.Time.Modifier.u`
     pub fn u(presentation: crate::lean_std::time::format::modifier::Year) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(presentation)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(presentation)], 0);
         Modifier(o)
     }
     /// `Std.Time.Modifier.y`
     pub fn y(presentation: crate::lean_std::time::format::modifier::Year) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(presentation)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(presentation)], 0);
         Modifier(o)
     }
     /// `Std.Time.Modifier.D`
     pub fn d(presentation: crate::lean_std::time::format::modifier::Number) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(presentation)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(presentation)], 0);
         Modifier(o)
     }
     /// `Std.Time.Modifier.M`
@@ -317,7 +317,7 @@ impl Modifier {
         >,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(presentation)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(presentation)], 0);
         Modifier(o)
     }
     /// `Std.Time.Modifier.L`
@@ -328,13 +328,13 @@ impl Modifier {
         >,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[crate::obj::into_obj(presentation)], 0);
+        let mut o = crate::Obj::ctor(5, [crate::obj::into_obj(presentation)], 0);
         Modifier(o)
     }
     /// `Std.Time.Modifier.d`
     pub fn d_6(presentation: crate::lean_std::time::format::modifier::Number) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(6, &[crate::obj::into_obj(presentation)], 0);
+        let mut o = crate::Obj::ctor(6, [crate::obj::into_obj(presentation)], 0);
         Modifier(o)
     }
     /// `Std.Time.Modifier.Q`
@@ -345,7 +345,7 @@ impl Modifier {
         >,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(7, &[crate::obj::into_obj(presentation)], 0);
+        let mut o = crate::Obj::ctor(7, [crate::obj::into_obj(presentation)], 0);
         Modifier(o)
     }
     /// `Std.Time.Modifier.q`
@@ -356,31 +356,31 @@ impl Modifier {
         >,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(8, &[crate::obj::into_obj(presentation)], 0);
+        let mut o = crate::Obj::ctor(8, [crate::obj::into_obj(presentation)], 0);
         Modifier(o)
     }
     /// `Std.Time.Modifier.Y`
     pub fn y_9(presentation: crate::lean_std::time::format::modifier::Year) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(9, &[crate::obj::into_obj(presentation)], 0);
+        let mut o = crate::Obj::ctor(9, [crate::obj::into_obj(presentation)], 0);
         Modifier(o)
     }
     /// `Std.Time.Modifier.w`
     pub fn w(presentation: crate::lean_std::time::format::modifier::Number) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(10, &[crate::obj::into_obj(presentation)], 0);
+        let mut o = crate::Obj::ctor(10, [crate::obj::into_obj(presentation)], 0);
         Modifier(o)
     }
     /// `Std.Time.Modifier.W`
     pub fn w_11(presentation: crate::lean_std::time::format::modifier::Number) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(11, &[crate::obj::into_obj(presentation)], 0);
+        let mut o = crate::Obj::ctor(11, [crate::obj::into_obj(presentation)], 0);
         Modifier(o)
     }
     /// `Std.Time.Modifier.E`
     pub fn e(presentation: crate::lean_std::time::format::modifier::Text) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(12, &[], 1);
+        let mut o = crate::Obj::ctor(12, [], 1);
         unsafe { o.set_scalar::<u8>(0, presentation as u8) };
         Modifier(o)
     }
@@ -392,7 +392,7 @@ impl Modifier {
         >,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(13, &[crate::obj::into_obj(presentation)], 0);
+        let mut o = crate::Obj::ctor(13, [crate::obj::into_obj(presentation)], 0);
         Modifier(o)
     }
     /// `Std.Time.Modifier.c`
@@ -403,142 +403,142 @@ impl Modifier {
         >,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(14, &[crate::obj::into_obj(presentation)], 0);
+        let mut o = crate::Obj::ctor(14, [crate::obj::into_obj(presentation)], 0);
         Modifier(o)
     }
     /// `Std.Time.Modifier.F`
     pub fn f(presentation: crate::lean_std::time::format::modifier::Number) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(15, &[crate::obj::into_obj(presentation)], 0);
+        let mut o = crate::Obj::ctor(15, [crate::obj::into_obj(presentation)], 0);
         Modifier(o)
     }
     /// `Std.Time.Modifier.a`
     pub fn a(presentation: crate::lean_std::time::format::modifier::Text) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(16, &[], 1);
+        let mut o = crate::Obj::ctor(16, [], 1);
         unsafe { o.set_scalar::<u8>(0, presentation as u8) };
         Modifier(o)
     }
     /// `Std.Time.Modifier.b`
     pub fn b(presentation: crate::lean_std::time::format::modifier::Text) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(17, &[], 1);
+        let mut o = crate::Obj::ctor(17, [], 1);
         unsafe { o.set_scalar::<u8>(0, presentation as u8) };
         Modifier(o)
     }
     /// `Std.Time.Modifier.B`
     pub fn b_18(presentation: crate::lean_std::time::format::modifier::Text) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(18, &[], 1);
+        let mut o = crate::Obj::ctor(18, [], 1);
         unsafe { o.set_scalar::<u8>(0, presentation as u8) };
         Modifier(o)
     }
     /// `Std.Time.Modifier.h`
     pub fn h(presentation: crate::lean_std::time::format::modifier::Number) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(19, &[crate::obj::into_obj(presentation)], 0);
+        let mut o = crate::Obj::ctor(19, [crate::obj::into_obj(presentation)], 0);
         Modifier(o)
     }
     /// `Std.Time.Modifier.K`
     pub fn k(presentation: crate::lean_std::time::format::modifier::Number) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(20, &[crate::obj::into_obj(presentation)], 0);
+        let mut o = crate::Obj::ctor(20, [crate::obj::into_obj(presentation)], 0);
         Modifier(o)
     }
     /// `Std.Time.Modifier.k`
     pub fn k_21(presentation: crate::lean_std::time::format::modifier::Number) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(21, &[crate::obj::into_obj(presentation)], 0);
+        let mut o = crate::Obj::ctor(21, [crate::obj::into_obj(presentation)], 0);
         Modifier(o)
     }
     /// `Std.Time.Modifier.H`
     pub fn h_22(presentation: crate::lean_std::time::format::modifier::Number) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(22, &[crate::obj::into_obj(presentation)], 0);
+        let mut o = crate::Obj::ctor(22, [crate::obj::into_obj(presentation)], 0);
         Modifier(o)
     }
     /// `Std.Time.Modifier.m`
     pub fn m_23(presentation: crate::lean_std::time::format::modifier::Number) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(23, &[crate::obj::into_obj(presentation)], 0);
+        let mut o = crate::Obj::ctor(23, [crate::obj::into_obj(presentation)], 0);
         Modifier(o)
     }
     /// `Std.Time.Modifier.s`
     pub fn s(presentation: crate::lean_std::time::format::modifier::Number) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(24, &[crate::obj::into_obj(presentation)], 0);
+        let mut o = crate::Obj::ctor(24, [crate::obj::into_obj(presentation)], 0);
         Modifier(o)
     }
     /// `Std.Time.Modifier.S`
     pub fn s_25(presentation: crate::lean_std::time::format::modifier::Fraction) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(25, &[crate::obj::into_obj(presentation)], 0);
+        let mut o = crate::Obj::ctor(25, [crate::obj::into_obj(presentation)], 0);
         Modifier(o)
     }
     /// `Std.Time.Modifier.A`
     pub fn a_26(presentation: crate::lean_std::time::format::modifier::Number) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(26, &[crate::obj::into_obj(presentation)], 0);
+        let mut o = crate::Obj::ctor(26, [crate::obj::into_obj(presentation)], 0);
         Modifier(o)
     }
     /// `Std.Time.Modifier.n`
     pub fn n(presentation: crate::lean_std::time::format::modifier::Number) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(27, &[crate::obj::into_obj(presentation)], 0);
+        let mut o = crate::Obj::ctor(27, [crate::obj::into_obj(presentation)], 0);
         Modifier(o)
     }
     /// `Std.Time.Modifier.N`
     pub fn n_28(presentation: crate::lean_std::time::format::modifier::Number) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(28, &[crate::obj::into_obj(presentation)], 0);
+        let mut o = crate::Obj::ctor(28, [crate::obj::into_obj(presentation)], 0);
         Modifier(o)
     }
     /// `Std.Time.Modifier.V`
     pub fn v(presentation: crate::lean_std::time::format::modifier::ZoneId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(29, &[], 1);
+        let mut o = crate::Obj::ctor(29, [], 1);
         unsafe { o.set_scalar::<u8>(0, presentation as u8) };
         Modifier(o)
     }
     /// `Std.Time.Modifier.z`
     pub fn z(presentation: crate::lean_std::time::format::modifier::ZoneName) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(30, &[], 1);
+        let mut o = crate::Obj::ctor(30, [], 1);
         unsafe { o.set_scalar::<u8>(0, presentation as u8) };
         Modifier(o)
     }
     /// `Std.Time.Modifier.v`
     pub fn v_31(presentation: crate::lean_std::time::format::modifier::ZoneName) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(31, &[], 1);
+        let mut o = crate::Obj::ctor(31, [], 1);
         unsafe { o.set_scalar::<u8>(0, presentation as u8) };
         Modifier(o)
     }
     /// `Std.Time.Modifier.O`
     pub fn o(presentation: crate::lean_std::time::format::modifier::OffsetO) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(32, &[], 1);
+        let mut o = crate::Obj::ctor(32, [], 1);
         unsafe { o.set_scalar::<u8>(0, presentation as u8) };
         Modifier(o)
     }
     /// `Std.Time.Modifier.X`
     pub fn x(presentation: crate::lean_std::time::format::modifier::OffsetX) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(33, &[], 1);
+        let mut o = crate::Obj::ctor(33, [], 1);
         unsafe { o.set_scalar::<u8>(0, presentation as u8) };
         Modifier(o)
     }
     /// `Std.Time.Modifier.x`
     pub fn x_34(presentation: crate::lean_std::time::format::modifier::OffsetX) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(34, &[], 1);
+        let mut o = crate::Obj::ctor(34, [], 1);
         unsafe { o.set_scalar::<u8>(0, presentation as u8) };
         Modifier(o)
     }
     /// `Std.Time.Modifier.Z`
     pub fn z_35(presentation: crate::lean_std::time::format::modifier::OffsetZ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(35, &[], 1);
+        let mut o = crate::Obj::ctor(35, [], 1);
         unsafe { o.set_scalar::<u8>(0, presentation as u8) };
         Modifier(o)
     }
@@ -964,7 +964,7 @@ impl Year {
     /// `Std.Time.Year.extended`
     pub fn extended(num: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(num)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(num)], 0);
         Year(o)
     }
     pub fn view(&self) -> YearView<'_> {

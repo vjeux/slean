@@ -16,7 +16,7 @@ impl EqData {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(e),
                 crate::obj::into_obj(r),
                 crate::obj::into_obj(c),

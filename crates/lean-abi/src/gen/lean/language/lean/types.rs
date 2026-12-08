@@ -26,7 +26,7 @@ impl CommandElaboratingSnapshot {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_snapshot),
                 crate::obj::into_obj(elab_snap),
                 crate::obj::into_obj(result_snap),
@@ -140,7 +140,7 @@ impl CommandParsedSnapshot {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_snapshot),
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(parser_state),
@@ -235,7 +235,7 @@ impl CommandResultSnapshot {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_snapshot),
                 crate::obj::into_obj(cmd_state),
                 crate::obj::into_obj(code_quality_entry_tasks),
@@ -305,7 +305,7 @@ impl HeaderParsedSnapshot {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_snapshot),
                 crate::obj::into_obj(meta_snap),
                 crate::obj::into_obj(ictx),
@@ -387,7 +387,7 @@ impl HeaderParsedState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(parser_state),
                 crate::obj::into_obj(processed_snap),
             ],
@@ -444,7 +444,7 @@ impl HeaderProcessedSnapshot {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_snapshot),
                 crate::obj::into_obj(meta_snap),
                 crate::obj::into_obj(result_q),
@@ -510,7 +510,7 @@ impl HeaderProcessedState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(cmd_state),
                 crate::obj::into_obj(first_cmd_snap),
             ],

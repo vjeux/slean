@@ -16,7 +16,7 @@ impl Answer {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(result),
                 crate::obj::into_obj(result_type),
                 crate::obj::into_obj(size),
@@ -68,7 +68,7 @@ impl ConsumerNode {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(mvar),
                 crate::obj::into_obj(key),
                 crate::obj::into_obj(mctx),
@@ -130,7 +130,7 @@ impl SynthInstanceContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(max_result_size),
                 crate::obj::into_obj(max_heartbeats),
             ],
@@ -172,7 +172,7 @@ impl GeneratorNode {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(mvar),
                 crate::obj::into_obj(key),
                 crate::obj::into_obj(mctx),
@@ -248,7 +248,7 @@ impl Instance {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(val), crate::obj::into_obj(synth_order)],
+            [crate::obj::into_obj(val), crate::obj::into_obj(synth_order)],
             0,
         );
         Instance(o)
@@ -291,7 +291,7 @@ impl MkTableKeyState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(next_idx),
                 crate::obj::into_obj(lmap),
                 crate::obj::into_obj(emap),
@@ -392,7 +392,7 @@ impl SynthInstanceState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(result_q),
                 crate::obj::into_obj(generator_stack),
                 crate::obj::into_obj(resume_stack),
@@ -500,7 +500,7 @@ impl SubgoalsResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(subgoals),
                 crate::obj::into_obj(inst_val),
                 crate::obj::into_obj(inst_type_body),
@@ -546,7 +546,7 @@ impl TableEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(waiters), crate::obj::into_obj(answers)],
+            [crate::obj::into_obj(waiters), crate::obj::into_obj(answers)],
             0,
         );
         TableEntry(o)
@@ -592,7 +592,7 @@ impl Waiter {
     /// `Lean.Meta.SynthInstance.Waiter.consumerNode`
     pub fn consumer_node(a0: crate::lean::meta::synth_instance::ConsumerNode) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0)], 0);
         Waiter(o)
     }
     /// `Lean.Meta.SynthInstance.Waiter.root`
@@ -660,7 +660,7 @@ impl PreprocessResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#type),
                 crate::obj::into_obj(cache_key_type),
             ],
@@ -710,7 +710,7 @@ impl SynthNormContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(norm_type),
                 crate::obj::into_obj(canon_local_insts),
                 crate::obj::into_obj(fvar_types),
@@ -776,7 +776,7 @@ impl SynthNormState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(fvar_set),
                 crate::obj::into_obj(idx2fvar),
                 crate::obj::into_obj(types),

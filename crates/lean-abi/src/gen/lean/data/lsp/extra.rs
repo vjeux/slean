@@ -75,7 +75,7 @@ impl LeanDidOpenTextDocumentParams {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_did_open_text_document_params),
                 crate::obj::into_obj(dependency_build_mode_q),
             ],
@@ -161,7 +161,7 @@ impl LeanFileProgressParams {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(text_document),
                 crate::obj::into_obj(processing),
             ],
@@ -210,7 +210,7 @@ impl LeanFileProgressProcessingInfo {
         kind: crate::lean::data::lsp::extra::LeanFileProgressKind,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(range)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(range)], 1);
         unsafe { o.set_scalar::<u8>(8, kind as u8) };
         LeanFileProgressProcessingInfo(o)
     }
@@ -248,7 +248,7 @@ impl LeanImport {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(module), crate::obj::into_obj(kind)],
+            [crate::obj::into_obj(module), crate::obj::into_obj(kind)],
             0,
         );
         LeanImport(o)
@@ -285,7 +285,7 @@ impl LeanImportKind {
         meta_kind: crate::lean::data::lsp::extra::LeanImportMetaKind,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 3);
+        let mut o = crate::Obj::ctor(0, [], 3);
         unsafe { o.set_scalar::<u8>(0, is_private as u8) };
         unsafe { o.set_scalar::<u8>(1, is_all as u8) };
         unsafe { o.set_scalar::<u8>(2, meta_kind as u8) };
@@ -363,7 +363,7 @@ impl LeanModule {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(uri),
                 crate::obj::into_obj(data_q),
@@ -513,7 +513,7 @@ impl LineRange {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(start), crate::obj::into_obj(end)],
+            [crate::obj::into_obj(start), crate::obj::into_obj(end)],
             0,
         );
         LineRange(o)
@@ -571,7 +571,7 @@ impl PlainGoal {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(rendered), crate::obj::into_obj(goals)],
+            [crate::obj::into_obj(rendered), crate::obj::into_obj(goals)],
             0,
         );
         PlainGoal(o)
@@ -643,7 +643,7 @@ impl PlainTermGoal {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(goal), crate::obj::into_obj(range)],
+            [crate::obj::into_obj(goal), crate::obj::into_obj(range)],
             0,
         );
         PlainTermGoal(o)
@@ -720,7 +720,7 @@ impl RpcCallParams {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_text_document_position_params),
                 crate::obj::into_obj(method),
                 crate::obj::into_obj(params),
@@ -812,7 +812,7 @@ impl RpcKeepAliveParams {
     /// `Lean.Lsp.RpcKeepAliveParams.mk`
     pub fn mk(uri: crate::Str, session_id: u64) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(uri)], 8);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(uri)], 8);
         unsafe { o.set_scalar::<u64>(8, session_id) };
         RpcKeepAliveParams(o)
     }
@@ -850,7 +850,7 @@ impl RpcOptions {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(highlight_matches_provider_q),
                 crate::obj::into_obj(rpc_wire_format_q),
             ],
@@ -904,7 +904,7 @@ impl RpcReleaseParams {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(uri), crate::obj::into_obj(refs)],
+            [crate::obj::into_obj(uri), crate::obj::into_obj(refs)],
             8,
         );
         unsafe { o.set_scalar::<u64>(16, session_id) };
@@ -973,7 +973,7 @@ impl WaitForDiagnosticsParams {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(uri), crate::obj::into_obj(version)],
+            [crate::obj::into_obj(uri), crate::obj::into_obj(version)],
             0,
         );
         WaitForDiagnosticsParams(o)
@@ -1031,7 +1031,7 @@ impl WaitForILeansParams {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(uri_q), crate::obj::into_obj(version_q)],
+            [crate::obj::into_obj(uri_q), crate::obj::into_obj(version_q)],
             0,
         );
         WaitForILeansParams(o)

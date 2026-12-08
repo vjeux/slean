@@ -15,7 +15,7 @@ impl InterpContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(decls),
                 crate::obj::into_obj(curr_fn_idx),
             ],
@@ -61,7 +61,7 @@ impl InterpState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(assignments),
                 crate::obj::into_obj(fun_vals),
             ],
@@ -152,13 +152,13 @@ impl Value {
         vs: crate::Array<crate::lean::compiler::lcnf::elim_dead_branches::Value>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(i), crate::obj::into_obj(vs)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(i), crate::obj::into_obj(vs)], 0);
         Value(o)
     }
     /// `Lean.Compiler.LCNF.UnreachableBranches.Value.choice`
     pub fn choice(vs: crate::List<crate::lean::compiler::lcnf::elim_dead_branches::Value>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(vs)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(vs)], 0);
         Value(o)
     }
     pub fn view(&self) -> ValueView<'_> {

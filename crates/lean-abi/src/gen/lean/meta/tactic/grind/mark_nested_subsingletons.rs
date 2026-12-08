@@ -24,13 +24,13 @@ impl ProofOrDecidableResult {
     /// `_private.Lean.Meta.Tactic.Grind.MarkNestedSubsingletons.0.Lean.Meta.Grind.ProofOrDecidableResult.proof`
     pub fn proof(r#type: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(r#type)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(r#type)], 0);
         ProofOrDecidableResult(o)
     }
     /// `_private.Lean.Meta.Tactic.Grind.MarkNestedSubsingletons.0.Lean.Meta.Grind.ProofOrDecidableResult.decidable`
     pub fn decidable(p: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(p)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(p)], 0);
         ProofOrDecidableResult(o)
     }
     pub fn view(&self) -> ProofOrDecidableResultView<'_> {

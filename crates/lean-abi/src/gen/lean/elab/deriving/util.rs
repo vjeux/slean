@@ -17,7 +17,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(inst_name),
                 crate::obj::into_obj(type_infos),
                 crate::obj::into_obj(aux_fun_names),
@@ -76,7 +76,7 @@ impl Header {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(binders),
                 crate::obj::into_obj(arg_names),
                 crate::obj::into_obj(target_names),

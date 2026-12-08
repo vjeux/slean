@@ -33,19 +33,19 @@ impl AppImplicitArg {
     /// `Lean.PrettyPrinter.Delaborator.AppImplicitArg.regular`
     pub fn regular(s: crate::init::prelude::TSyntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(s)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(s)], 0);
         AppImplicitArg(o)
     }
     /// `Lean.PrettyPrinter.Delaborator.AppImplicitArg.optional`
     pub fn optional(name: crate::init::prelude::Name, s: crate::init::prelude::TSyntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(name), crate::obj::into_obj(s)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(name), crate::obj::into_obj(s)], 0);
         AppImplicitArg(o)
     }
     /// `Lean.PrettyPrinter.Delaborator.AppImplicitArg.named`
     pub fn named(s: crate::init::prelude::TSyntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(s)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(s)], 0);
         AppImplicitArg(o)
     }
     pub fn view(&self) -> AppImplicitArgView<'_> {
@@ -87,7 +87,7 @@ impl AppMatchState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(info),
                 crate::obj::into_obj(matcher_ty),
                 crate::obj::into_obj(motive),
@@ -211,7 +211,7 @@ impl ParamKind {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(name), crate::obj::into_obj(def_val)],
+            [crate::obj::into_obj(name), crate::obj::into_obj(def_val)],
             2,
         );
         unsafe { o.set_scalar::<u8>(16, b_info as u8) };

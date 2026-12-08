@@ -20,7 +20,7 @@ impl ConfigOptions {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(small_threshold),
                 crate::obj::into_obj(max_rec_inline),
                 crate::obj::into_obj(max_rec_inline_if_reduce),

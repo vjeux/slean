@@ -15,7 +15,7 @@ impl DeclarationLocation {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(module), crate::obj::into_obj(range)],
+            [crate::obj::into_obj(module), crate::obj::into_obj(range)],
             0,
         );
         DeclarationLocation(o)
@@ -55,7 +55,7 @@ impl DeclarationRange {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(pos),
                 crate::obj::into_obj(char_utf16),
                 crate::obj::into_obj(end_pos),
@@ -109,7 +109,7 @@ impl DeclarationRanges {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(range),
                 crate::obj::into_obj(selection_range),
             ],

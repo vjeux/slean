@@ -16,7 +16,7 @@ impl Ctx {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(decls),
                 crate::obj::into_obj(curr_decl),
                 crate::obj::into_obj(param_set),
@@ -121,73 +121,73 @@ impl OwnReason {
     /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.resetReuse`
     pub fn reset_reuse(result_f_var: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(result_f_var)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(result_f_var)], 0);
         OwnReason(o)
     }
     /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.constructorResult`
     pub fn constructor_result(result_f_var: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(result_f_var)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(result_f_var)], 0);
         OwnReason(o)
     }
     /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.constructorArg`
     pub fn constructor_arg(result_f_var: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(result_f_var)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(result_f_var)], 0);
         OwnReason(o)
     }
     /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.forwardProjectionProp`
     pub fn forward_projection_prop(result_f_var: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(result_f_var)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(result_f_var)], 0);
         OwnReason(o)
     }
     /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.backwardProjectionProp`
     pub fn backward_projection_prop(result_f_var: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(result_f_var)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(result_f_var)], 0);
         OwnReason(o)
     }
     /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.functionCallResult`
     pub fn function_call_result(result_f_var: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[crate::obj::into_obj(result_f_var)], 0);
+        let mut o = crate::Obj::ctor(5, [crate::obj::into_obj(result_f_var)], 0);
         OwnReason(o)
     }
     /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.functionCallArg`
     pub fn function_call_arg(result_f_var: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(6, &[crate::obj::into_obj(result_f_var)], 0);
+        let mut o = crate::Obj::ctor(6, [crate::obj::into_obj(result_f_var)], 0);
         OwnReason(o)
     }
     /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.fvarCall`
     pub fn fvar_call(result_f_var: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(7, &[crate::obj::into_obj(result_f_var)], 0);
+        let mut o = crate::Obj::ctor(7, [crate::obj::into_obj(result_f_var)], 0);
         OwnReason(o)
     }
     /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.partialApplication`
     pub fn partial_application(result_f_var: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(8, &[crate::obj::into_obj(result_f_var)], 0);
+        let mut o = crate::Obj::ctor(8, [crate::obj::into_obj(result_f_var)], 0);
         OwnReason(o)
     }
     /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.tailCallPreservation`
     pub fn tail_call_preservation(func_name: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(9, &[crate::obj::into_obj(func_name)], 0);
+        let mut o = crate::Obj::ctor(9, [crate::obj::into_obj(func_name)], 0);
         OwnReason(o)
     }
     /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.jpArgPropagation`
     pub fn jp_arg_propagation(jp_f_var: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(10, &[crate::obj::into_obj(jp_f_var)], 0);
+        let mut o = crate::Obj::ctor(10, [crate::obj::into_obj(jp_f_var)], 0);
         OwnReason(o)
     }
     /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.jpTailCallPreservation`
     pub fn jp_tail_call_preservation(jp_f_var: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(11, &[crate::obj::into_obj(jp_f_var)], 0);
+        let mut o = crate::Obj::ctor(11, [crate::obj::into_obj(jp_f_var)], 0);
         OwnReason(o)
     }
     /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.ownedAnnotation`
@@ -257,7 +257,7 @@ impl ParamMap {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(map),
                 crate::obj::into_obj(annotated_borrows),
             ],
@@ -327,7 +327,7 @@ impl Key {
     /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.Key.decl`
     pub fn decl(name: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(name)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(name)], 0);
         Key(o)
     }
     /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.Key.jp`
@@ -335,7 +335,7 @@ impl Key {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[crate::obj::into_obj(name), crate::obj::into_obj(jp_id)],
+            [crate::obj::into_obj(name), crate::obj::into_obj(jp_id)],
             0,
         );
         Key(o)
@@ -369,7 +369,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(owned), crate::obj::into_obj(param_map)],
+            [crate::obj::into_obj(owned), crate::obj::into_obj(param_map)],
             1,
         );
         unsafe { o.set_scalar::<u8>(16, modified as u8) };

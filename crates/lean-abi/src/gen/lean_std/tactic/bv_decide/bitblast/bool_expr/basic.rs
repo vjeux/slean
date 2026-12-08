@@ -36,13 +36,13 @@ impl<T0: crate::Handle> BoolExpr<T0> {
     /// `Std.Tactic.BVDecide.BoolExpr.literal`
     pub fn literal(a0: T0) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0)], 0);
         BoolExpr(o, core::marker::PhantomData)
     }
     /// `Std.Tactic.BVDecide.BoolExpr.const`
     pub fn r#const(a0: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[], 1);
+        let mut o = crate::Obj::ctor(1, [], 1);
         unsafe { o.set_scalar::<u8>(0, a0 as u8) };
         BoolExpr(o, core::marker::PhantomData)
     }
@@ -51,7 +51,7 @@ impl<T0: crate::Handle> BoolExpr<T0> {
         a0: crate::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExpr<T0>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(a0)], 0);
         BoolExpr(o, core::marker::PhantomData)
     }
     /// `Std.Tactic.BVDecide.BoolExpr.gate`
@@ -61,7 +61,7 @@ impl<T0: crate::Handle> BoolExpr<T0> {
         a2: crate::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExpr<T0>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(a1), crate::obj::into_obj(a2)], 1);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(a1), crate::obj::into_obj(a2)], 1);
         unsafe { o.set_scalar::<u8>(16, a0 as u8) };
         BoolExpr(o, core::marker::PhantomData)
     }
@@ -74,7 +74,7 @@ impl<T0: crate::Handle> BoolExpr<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             4,
-            &[
+            [
                 crate::obj::into_obj(a0),
                 crate::obj::into_obj(a1),
                 crate::obj::into_obj(a2),

@@ -10,7 +10,7 @@ impl Entry {
     /// `Lean.Linter.Extra.UnnecessarySeqFocus.Entry.mk`
     pub fn mk(stx: crate::init::prelude::Syntax, used: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(stx)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(stx)], 1);
         unsafe { o.set_scalar::<u8>(8, used as u8) };
         Entry(o)
     }

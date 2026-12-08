@@ -69,7 +69,7 @@ impl NodeInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(children), crate::obj::into_obj(lctx)],
+            [crate::obj::into_obj(children), crate::obj::into_obj(lctx)],
             0,
         );
         NodeInfo(o)

@@ -15,7 +15,7 @@ impl LeanProcessingContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_processing_context),
                 crate::obj::into_obj(first_diff_pos_q),
             ],
@@ -68,7 +68,7 @@ impl SetupImportsResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(main_module_name),
                 crate::obj::into_obj(package_q),
                 crate::obj::into_obj(imports),

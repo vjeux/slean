@@ -16,7 +16,7 @@ impl MkHInjTypeResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(thm_type),
                 crate::obj::into_obj(us),
                 crate::obj::into_obj(num_indices),

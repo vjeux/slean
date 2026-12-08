@@ -12,7 +12,7 @@ impl HomoPredTheorem {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(decl_name), crate::obj::into_obj(arity)],
+            [crate::obj::into_obj(decl_name), crate::obj::into_obj(arity)],
             0,
         );
         HomoPredTheorem(o)

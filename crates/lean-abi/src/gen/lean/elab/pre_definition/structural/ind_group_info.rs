@@ -12,7 +12,7 @@ impl IndGroupInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(all), crate::obj::into_obj(num_nested)],
+            [crate::obj::into_obj(all), crate::obj::into_obj(num_nested)],
             0,
         );
         IndGroupInfo(o)
@@ -48,7 +48,7 @@ impl IndGroupInst {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_ind_group_info),
                 crate::obj::into_obj(levels),
                 crate::obj::into_obj(params),

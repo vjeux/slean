@@ -22,7 +22,7 @@ impl Error {
     /// `Std.Internal.Parsec.Error.other`
     pub fn other(s: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(s)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(s)], 0);
         Error(o)
     }
     pub fn view(&self) -> ErrorView<'_> {
@@ -54,7 +54,7 @@ impl<T0: crate::Handle> Input<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(pos),
                 crate::obj::into_obj(next),
                 crate::obj::into_obj(curr),
@@ -150,21 +150,13 @@ impl<T0: crate::Handle, T1: crate::Handle> ParseResult<T0, T1> {
     /// `Std.Internal.Parsec.ParseResult.success`
     pub fn success(pos: T1, res: T0) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            0,
-            &[crate::obj::into_obj(pos), crate::obj::into_obj(res)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(pos), crate::obj::into_obj(res)], 0);
         ParseResult(o, core::marker::PhantomData)
     }
     /// `Std.Internal.Parsec.ParseResult.error`
     pub fn error(pos: T1, err: crate::lean_std::internal::parsec::basic::Error) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            1,
-            &[crate::obj::into_obj(pos), crate::obj::into_obj(err)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(pos), crate::obj::into_obj(err)], 0);
         ParseResult(o, core::marker::PhantomData)
     }
     pub fn view(&self) -> ParseResultView<'_, T0, T1> {

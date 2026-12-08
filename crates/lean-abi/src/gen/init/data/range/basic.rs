@@ -12,7 +12,7 @@ impl Range {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(start),
                 crate::obj::into_obj(stop),
                 crate::obj::into_obj(step),

@@ -12,7 +12,7 @@ impl Call {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(expr),
                 crate::obj::into_obj(relevant_args),
             ],
@@ -52,7 +52,7 @@ impl SeenCalls {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(calls), crate::obj::into_obj(seen)],
+            [crate::obj::into_obj(calls), crate::obj::into_obj(seen)],
             0,
         );
         SeenCalls(o)

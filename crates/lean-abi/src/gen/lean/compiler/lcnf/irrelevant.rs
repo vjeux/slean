@@ -16,7 +16,7 @@ impl TrivialStructureInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(ctor_name),
                 crate::obj::into_obj(num_params),
                 crate::obj::into_obj(field_idx),

@@ -17,7 +17,7 @@ impl InlayHintState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(old_inlay_hints),
                 crate::obj::into_obj(old_finished_snaps),
                 crate::obj::into_obj(last_edit_timestamp_q),

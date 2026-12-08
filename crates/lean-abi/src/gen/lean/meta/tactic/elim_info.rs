@@ -16,7 +16,7 @@ impl CustomEliminator {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(type_names),
                 crate::obj::into_obj(elim_name),
             ],
@@ -116,7 +116,7 @@ impl ElimAltInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(decl_name_q),
                 crate::obj::into_obj(num_fields),
@@ -174,7 +174,7 @@ impl ElimInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(elim_expr),
                 crate::obj::into_obj(elim_type),
                 crate::obj::into_obj(motive_pos),

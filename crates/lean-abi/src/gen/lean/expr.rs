@@ -450,13 +450,13 @@ impl Literal {
     /// `Lean.Literal.natVal`
     pub fn nat_val(val: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(val)], 0);
         Literal(o)
     }
     /// `Lean.Literal.strVal`
     pub fn str_val(val: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(val)], 0);
         Literal(o)
     }
     pub fn view(&self) -> LiteralView<'_> {

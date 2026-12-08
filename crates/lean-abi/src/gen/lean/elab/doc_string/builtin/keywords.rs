@@ -12,7 +12,7 @@ impl Atom {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(name), crate::obj::into_obj(category)],
+            [crate::obj::into_obj(name), crate::obj::into_obj(category)],
             0,
         );
         Atom(o)

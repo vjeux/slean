@@ -133,7 +133,7 @@ impl Context {
     /// `Lean.Level.PP.Context.mk`
     pub fn mk(mvars: bool, l_index_q: crate::Closure) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(l_index_q)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(l_index_q)], 1);
         unsafe { o.set_scalar::<u8>(8, mvars as u8) };
         Context(o)
     }
@@ -183,31 +183,31 @@ impl Result {
     /// `Lean.Level.PP.Result.leaf`
     pub fn leaf(a0: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0)], 0);
         Result(o)
     }
     /// `Lean.Level.PP.Result.num`
     pub fn num(a0: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0)], 0);
         Result(o)
     }
     /// `Lean.Level.PP.Result.offset`
     pub fn offset(a0: crate::lean::level::Result, a1: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
         Result(o)
     }
     /// `Lean.Level.PP.Result.maxNode`
     pub fn max_node(a0: crate::List<crate::lean::level::Result>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(a0)], 0);
         Result(o)
     }
     /// `Lean.Level.PP.Result.imaxNode`
     pub fn imax_node(a0: crate::List<crate::lean::level::Result>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(a0)], 0);
         Result(o)
     }
     pub fn view(&self) -> ResultView<'_> {

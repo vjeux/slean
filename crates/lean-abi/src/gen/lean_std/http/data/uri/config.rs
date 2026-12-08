@@ -22,7 +22,7 @@ impl Config {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(max_scheme_length),
                 crate::obj::into_obj(max_host_length),
                 crate::obj::into_obj(max_user_info_length),

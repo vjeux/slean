@@ -50,14 +50,14 @@ impl Format {
     /// `Std.Format.align`
     pub fn align(force: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[], 1);
+        let mut o = crate::Obj::ctor(2, [], 1);
         unsafe { o.set_scalar::<u8>(0, force as u8) };
         Format(o)
     }
     /// `Std.Format.text`
     pub fn text(a0: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(a0)], 0);
         Format(o)
     }
     /// `Std.Format.nest`
@@ -65,7 +65,7 @@ impl Format {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             4,
-            &[crate::obj::into_obj(indent), crate::obj::into_obj(f)],
+            [crate::obj::into_obj(indent), crate::obj::into_obj(f)],
             0,
         );
         Format(o)
@@ -76,7 +76,7 @@ impl Format {
         a1: crate::init::data::format::basic::Format,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
+        let mut o = crate::Obj::ctor(5, [crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
         Format(o)
     }
     /// `Std.Format.group`
@@ -85,14 +85,14 @@ impl Format {
         behavior: crate::init::data::format::basic::FlattenBehavior,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(6, &[crate::obj::into_obj(a0)], 1);
+        let mut o = crate::Obj::ctor(6, [crate::obj::into_obj(a0)], 1);
         unsafe { o.set_scalar::<u8>(8, behavior as u8) };
         Format(o)
     }
     /// `Std.Format.tag`
     pub fn tag(a0: crate::Nat, a1: crate::init::data::format::basic::Format) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(7, &[crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
+        let mut o = crate::Obj::ctor(7, [crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
         Format(o)
     }
     pub fn view(&self) -> FormatView<'_> {
@@ -147,7 +147,7 @@ impl FlattenAllowability {
     /// `Std.Format.FlattenAllowability.allow`
     pub fn allow(fits: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 1);
+        let mut o = crate::Obj::ctor(0, [], 1);
         unsafe { o.set_scalar::<u8>(0, fits as u8) };
         FlattenAllowability(o)
     }
@@ -212,7 +212,7 @@ impl<T0: crate::Handle> MonadPrettyFormat<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(push_output),
                 crate::obj::into_obj(push_newline),
                 crate::obj::into_obj(curr_column),
@@ -319,7 +319,7 @@ impl SpaceResult {
     /// `_private.Init.Data.Format.Basic.0.Std.Format.SpaceResult.mk`
     pub fn mk(found_line: bool, found_flattened_hard_line: bool, space: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(space)], 2);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(space)], 2);
         unsafe { o.set_scalar::<u8>(8, found_line as u8) };
         unsafe { o.set_scalar::<u8>(9, found_flattened_hard_line as u8) };
         SpaceResult(o)
@@ -358,7 +358,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(out), crate::obj::into_obj(column)],
+            [crate::obj::into_obj(out), crate::obj::into_obj(column)],
             0,
         );
         State(o)
@@ -394,7 +394,7 @@ impl WorkGroup {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(fla), crate::obj::into_obj(items)],
+            [crate::obj::into_obj(fla), crate::obj::into_obj(items)],
             1,
         );
         unsafe { o.set_scalar::<u8>(16, flb as u8) };
@@ -446,7 +446,7 @@ impl WorkItem {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(f),
                 crate::obj::into_obj(indent),
                 crate::obj::into_obj(active_tags),

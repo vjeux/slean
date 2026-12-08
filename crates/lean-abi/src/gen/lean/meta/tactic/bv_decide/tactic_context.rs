@@ -20,7 +20,7 @@ impl TacticContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(expr_def),
                 crate::obj::into_obj(cert_def),
                 crate::obj::into_obj(reflection_def),

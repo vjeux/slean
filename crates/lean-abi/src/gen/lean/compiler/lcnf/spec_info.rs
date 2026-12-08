@@ -16,7 +16,7 @@ impl SpecEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(decl_name),
                 crate::obj::into_obj(params_info),
             ],
@@ -81,7 +81,7 @@ impl SpecParamInfo {
     /// `Lean.Compiler.LCNF.SpecParamInfo.fixedInst`
     pub fn fixed_inst(weak: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 1);
+        let mut o = crate::Obj::ctor(0, [], 1);
         unsafe { o.set_scalar::<u8>(0, weak as u8) };
         SpecParamInfo(o)
     }

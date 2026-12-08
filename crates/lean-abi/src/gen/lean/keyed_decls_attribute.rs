@@ -16,7 +16,7 @@ impl<T0: crate::Handle> KeyedDeclsAttribute<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(defn),
                 crate::obj::into_obj(table_ref),
                 crate::obj::into_obj(ext),
@@ -75,7 +75,7 @@ impl<T0: crate::Handle> AttributeEntry<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_o_lean_entry),
                 crate::obj::into_obj(value),
             ],
@@ -137,7 +137,7 @@ impl<T0: crate::Handle> Def<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(builtin_name),
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(descr),
@@ -227,7 +227,7 @@ impl<T0: crate::Handle> ExtensionState<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(new_entries),
                 crate::obj::into_obj(table),
                 crate::obj::into_obj(decl_names),
@@ -296,7 +296,7 @@ impl OLeanEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(key), crate::obj::into_obj(decl_name)],
+            [crate::obj::into_obj(key), crate::obj::into_obj(decl_name)],
             0,
         );
         OLeanEntry(o)

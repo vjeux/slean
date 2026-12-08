@@ -18,7 +18,7 @@ impl<T0: crate::Handle> Context<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(op),
                 crate::obj::into_obj(comm),
                 crate::obj::into_obj(idem),
@@ -105,7 +105,7 @@ impl<T0: crate::Handle> ContextInformation<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(is_neutral),
                 crate::obj::into_obj(is_comm),
                 crate::obj::into_obj(is_idem),
@@ -161,7 +161,7 @@ impl<T0: crate::Handle, T1: crate::Handle> EvalInformation<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(arbitrary),
                 crate::obj::into_obj(eval_op),
                 crate::obj::into_obj(eval_var),
@@ -222,17 +222,13 @@ impl Expr {
     /// `Lean.Data.AC.Expr.var`
     pub fn var(x: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(x)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(x)], 0);
         Expr(o)
     }
     /// `Lean.Data.AC.Expr.op`
     pub fn op(lhs: crate::init::data::ac::Expr, rhs: crate::init::data::ac::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            1,
-            &[crate::obj::into_obj(lhs), crate::obj::into_obj(rhs)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(lhs), crate::obj::into_obj(rhs)], 0);
         Expr(o)
     }
     pub fn view(&self) -> ExprView<'_> {
@@ -260,7 +256,7 @@ impl<T0: crate::Handle> Variable<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(value), crate::obj::into_obj(neutral)],
+            [crate::obj::into_obj(value), crate::obj::into_obj(neutral)],
             0,
         );
         Variable(o, core::marker::PhantomData)

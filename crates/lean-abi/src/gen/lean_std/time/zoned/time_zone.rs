@@ -17,7 +17,7 @@ impl TimeZone {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(offset),
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(abbreviation),

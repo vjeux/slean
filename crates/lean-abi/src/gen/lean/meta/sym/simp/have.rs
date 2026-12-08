@@ -19,7 +19,7 @@ impl ToBetaAppResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(u3b1),
                 crate::obj::into_obj(u),
                 crate::obj::into_obj(e),
@@ -89,7 +89,7 @@ impl GetUnivsResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(arg_univs),
                 crate::obj::into_obj(fn_univs),
             ],
@@ -128,7 +128,7 @@ impl SimpHaveResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(result),
                 crate::obj::into_obj(u3b1),
                 crate::obj::into_obj(u),

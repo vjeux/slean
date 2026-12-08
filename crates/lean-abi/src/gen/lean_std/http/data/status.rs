@@ -10,7 +10,7 @@ impl CustomStatus {
     /// `Std.Http.CustomStatus.mk`
     pub fn mk(code: u16, phrase: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(phrase)], 2);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(phrase)], 2);
         unsafe { o.set_scalar::<u16>(8, code) };
         CustomStatus(o)
     }
@@ -425,7 +425,7 @@ impl Status {
     /// `Std.Http.Status.other`
     pub fn other(status: crate::lean_std::http::data::status::CustomStatus) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(63, &[crate::obj::into_obj(status)], 0);
+        let mut o = crate::Obj::ctor(63, [crate::obj::into_obj(status)], 0);
         Status(o)
     }
     pub fn view(&self) -> StatusView<'_> {

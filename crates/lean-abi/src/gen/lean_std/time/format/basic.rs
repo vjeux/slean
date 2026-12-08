@@ -20,7 +20,7 @@ impl Awareness {
     /// `Std.Time.Awareness.only`
     pub fn only(a0: crate::lean_std::time::zoned::time_zone::TimeZone) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0)], 0);
         Awareness(o)
     }
     /// `Std.Time.Awareness.any`
@@ -52,7 +52,7 @@ impl<T0: crate::Handle, T1: crate::Handle> Format<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(format), crate::obj::into_obj(parse)],
+            [crate::obj::into_obj(format), crate::obj::into_obj(parse)],
             0,
         );
         Format(o, core::marker::PhantomData)
@@ -91,7 +91,7 @@ impl FormatConfig {
         dateformat: crate::lean_std::time::format::date_format::DateFormat,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(dateformat)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(dateformat)], 1);
         unsafe { o.set_scalar::<u8>(8, allow_leap_seconds as u8) };
         FormatConfig(o)
     }
@@ -136,13 +136,13 @@ impl FormatPart {
     /// `Std.Time.FormatPart.string`
     pub fn string(val: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(val)], 0);
         FormatPart(o)
     }
     /// `Std.Time.FormatPart.modifier`
     pub fn modifier(modifier: crate::lean_std::time::format::modifier::Modifier) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(modifier)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(modifier)], 0);
         FormatPart(o)
     }
     pub fn view(&self) -> FormatPartView<'_> {
@@ -175,7 +175,7 @@ impl GenericFormat {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(config), crate::obj::into_obj(string)],
+            [crate::obj::into_obj(config), crate::obj::into_obj(string)],
             0,
         );
         GenericFormat(o)
@@ -256,7 +256,7 @@ impl DateBuilder {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(g),
                 crate::obj::into_obj(y),
                 crate::obj::into_obj(u),

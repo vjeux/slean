@@ -15,7 +15,7 @@ impl Constraint {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(lower_bound),
                 crate::obj::into_obj(upper_bound),
             ],

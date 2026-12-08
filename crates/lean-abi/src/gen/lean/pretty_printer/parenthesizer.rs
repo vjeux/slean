@@ -10,7 +10,7 @@ impl Context {
     /// `Lean.PrettyPrinter.Parenthesizer.Context.mk`
     pub fn mk(cat: crate::init::prelude::Name, force_parens: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(cat)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(cat)], 1);
         unsafe { o.set_scalar::<u8>(8, force_parens as u8) };
         Context(o)
     }
@@ -49,7 +49,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(stx_trav),
                 crate::obj::into_obj(cont_prec),
                 crate::obj::into_obj(cont_cat),

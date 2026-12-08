@@ -30,13 +30,13 @@ impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle, T3: crate::Handle>
         a1: crate::init::data::iterators::basic::IterM<T1, T2, T3>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
         Append(o, core::marker::PhantomData)
     }
     /// `Std.Iterators.Types.Append.snd`
     pub fn snd(a0: crate::init::data::iterators::basic::IterM<T1, T2, T3>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0)], 0);
         Append(o, core::marker::PhantomData)
     }
     pub fn view(&self) -> AppendView<'_, T0, T1, T2, T3> {

@@ -16,7 +16,7 @@ impl DiseqCnstr {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(lhs),
                 crate::obj::into_obj(rhs),
                 crate::obj::into_obj(h),
@@ -121,7 +121,7 @@ impl DiseqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(a),
                 crate::obj::into_obj(b),
                 crate::obj::into_obj(ea),
@@ -134,13 +134,13 @@ impl DiseqCnstrProof {
     /// `Lean.Meta.Grind.AC.DiseqCnstrProof.erase_dup`
     pub fn erase_dup(c: crate::lean::meta::tactic::grind::ac::types::DiseqCnstr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(c)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(c)], 0);
         DiseqCnstrProof(o)
     }
     /// `Lean.Meta.Grind.AC.DiseqCnstrProof.erase0`
     pub fn erase0(c: crate::lean::meta::tactic::grind::ac::types::DiseqCnstr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(c)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(c)], 0);
         DiseqCnstrProof(o)
     }
     /// `Lean.Meta.Grind.AC.DiseqCnstrProof.simp_exact`
@@ -150,7 +150,7 @@ impl DiseqCnstrProof {
         c2: crate::lean::meta::tactic::grind::ac::types::DiseqCnstr,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(c1), crate::obj::into_obj(c2)], 1);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(c1), crate::obj::into_obj(c2)], 1);
         unsafe { o.set_scalar::<u8>(16, lhs as u8) };
         DiseqCnstrProof(o)
     }
@@ -164,7 +164,7 @@ impl DiseqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             4,
-            &[
+            [
                 crate::obj::into_obj(s),
                 crate::obj::into_obj(c1),
                 crate::obj::into_obj(c2),
@@ -184,7 +184,7 @@ impl DiseqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             5,
-            &[
+            [
                 crate::obj::into_obj(s),
                 crate::obj::into_obj(c1),
                 crate::obj::into_obj(c2),
@@ -204,7 +204,7 @@ impl DiseqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             6,
-            &[
+            [
                 crate::obj::into_obj(s),
                 crate::obj::into_obj(c1),
                 crate::obj::into_obj(c2),
@@ -225,7 +225,7 @@ impl DiseqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             7,
-            &[
+            [
                 crate::obj::into_obj(s1),
                 crate::obj::into_obj(s2),
                 crate::obj::into_obj(c1),
@@ -337,7 +337,7 @@ impl EqCnstr {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(lhs),
                 crate::obj::into_obj(rhs),
                 crate::obj::into_obj(h),
@@ -495,7 +495,7 @@ impl EqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(a),
                 crate::obj::into_obj(b),
                 crate::obj::into_obj(ea),
@@ -508,19 +508,19 @@ impl EqCnstrProof {
     /// `Lean.Meta.Grind.AC.EqCnstrProof.erase_dup`
     pub fn erase_dup(c: crate::lean::meta::tactic::grind::ac::types::EqCnstr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(c)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(c)], 0);
         EqCnstrProof(o)
     }
     /// `Lean.Meta.Grind.AC.EqCnstrProof.erase0`
     pub fn erase0(c: crate::lean::meta::tactic::grind::ac::types::EqCnstr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(c)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(c)], 0);
         EqCnstrProof(o)
     }
     /// `Lean.Meta.Grind.AC.EqCnstrProof.swap`
     pub fn swap(c: crate::lean::meta::tactic::grind::ac::types::EqCnstr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(c)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(c)], 0);
         EqCnstrProof(o)
     }
     /// `Lean.Meta.Grind.AC.EqCnstrProof.simp_exact`
@@ -530,7 +530,7 @@ impl EqCnstrProof {
         c2: crate::lean::meta::tactic::grind::ac::types::EqCnstr,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(c1), crate::obj::into_obj(c2)], 1);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(c1), crate::obj::into_obj(c2)], 1);
         unsafe { o.set_scalar::<u8>(16, lhs as u8) };
         EqCnstrProof(o)
     }
@@ -544,7 +544,7 @@ impl EqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             5,
-            &[
+            [
                 crate::obj::into_obj(s),
                 crate::obj::into_obj(c1),
                 crate::obj::into_obj(c2),
@@ -564,7 +564,7 @@ impl EqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             6,
-            &[
+            [
                 crate::obj::into_obj(s),
                 crate::obj::into_obj(c1),
                 crate::obj::into_obj(c2),
@@ -584,7 +584,7 @@ impl EqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             7,
-            &[
+            [
                 crate::obj::into_obj(s),
                 crate::obj::into_obj(c1),
                 crate::obj::into_obj(c2),
@@ -605,7 +605,7 @@ impl EqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             8,
-            &[
+            [
                 crate::obj::into_obj(s1),
                 crate::obj::into_obj(s2),
                 crate::obj::into_obj(c1),
@@ -627,7 +627,7 @@ impl EqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             9,
-            &[
+            [
                 crate::obj::into_obj(r1),
                 crate::obj::into_obj(c),
                 crate::obj::into_obj(r2),
@@ -649,7 +649,7 @@ impl EqCnstrProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             10,
-            &[
+            [
                 crate::obj::into_obj(p),
                 crate::obj::into_obj(s),
                 crate::obj::into_obj(c),
@@ -666,7 +666,7 @@ impl EqCnstrProof {
         c1: crate::lean::meta::tactic::grind::ac::types::EqCnstr,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(11, &[crate::obj::into_obj(x), crate::obj::into_obj(c1)], 0);
+        let mut o = crate::Obj::ctor(11, [crate::obj::into_obj(x), crate::obj::into_obj(c1)], 0);
         EqCnstrProof(o)
     }
     /// `Lean.Meta.Grind.AC.EqCnstrProof.superpose_head_idempotent`
@@ -675,7 +675,7 @@ impl EqCnstrProof {
         c1: crate::lean::meta::tactic::grind::ac::types::EqCnstr,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(12, &[crate::obj::into_obj(x), crate::obj::into_obj(c1)], 0);
+        let mut o = crate::Obj::ctor(12, [crate::obj::into_obj(x), crate::obj::into_obj(c1)], 0);
         EqCnstrProof(o)
     }
     /// `Lean.Meta.Grind.AC.EqCnstrProof.superpose_tail_idempotent`
@@ -684,25 +684,25 @@ impl EqCnstrProof {
         c1: crate::lean::meta::tactic::grind::ac::types::EqCnstr,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(13, &[crate::obj::into_obj(x), crate::obj::into_obj(c1)], 0);
+        let mut o = crate::Obj::ctor(13, [crate::obj::into_obj(x), crate::obj::into_obj(c1)], 0);
         EqCnstrProof(o)
     }
     /// `Lean.Meta.Grind.AC.EqCnstrProof.refl`
     pub fn refl(s: crate::init::grind::ac::Seq) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(14, &[crate::obj::into_obj(s)], 0);
+        let mut o = crate::Obj::ctor(14, [crate::obj::into_obj(s)], 0);
         EqCnstrProof(o)
     }
     /// `Lean.Meta.Grind.AC.EqCnstrProof.erase_dup_rhs`
     pub fn erase_dup_rhs(c: crate::lean::meta::tactic::grind::ac::types::EqCnstr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(15, &[crate::obj::into_obj(c)], 0);
+        let mut o = crate::Obj::ctor(15, [crate::obj::into_obj(c)], 0);
         EqCnstrProof(o)
     }
     /// `Lean.Meta.Grind.AC.EqCnstrProof.erase0_rhs`
     pub fn erase0_rhs(c: crate::lean::meta::tactic::grind::ac::types::EqCnstr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(16, &[crate::obj::into_obj(c)], 0);
+        let mut o = crate::Obj::ctor(16, [crate::obj::into_obj(c)], 0);
         EqCnstrProof(o)
     }
     pub fn view(&self) -> EqCnstrProofView<'_> {
@@ -874,7 +874,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(structs),
                 crate::obj::into_obj(op_id_of),
                 crate::obj::into_obj(expr_to_op_ids),
@@ -952,7 +952,7 @@ impl Struct {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(id),
                 crate::obj::into_obj(r#type),
                 crate::obj::into_obj(u),

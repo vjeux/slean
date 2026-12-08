@@ -15,7 +15,7 @@ impl MkNameState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(seen), crate::obj::into_obj(consts)],
+            [crate::obj::into_obj(seen), crate::obj::into_obj(consts)],
             0,
         );
         MkNameState(o)

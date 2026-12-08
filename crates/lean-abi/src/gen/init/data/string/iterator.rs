@@ -10,7 +10,7 @@ impl Iterator {
     /// `String.Legacy.Iterator.mk`
     pub fn mk(s: crate::Str, i: crate::init::prelude::PosRaw) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(s), crate::obj::into_obj(i)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(s), crate::obj::into_obj(i)], 0);
         Iterator(o)
     }
     pub fn s(&self) -> &crate::Str {

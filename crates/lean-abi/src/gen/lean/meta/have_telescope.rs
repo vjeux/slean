@@ -17,7 +17,7 @@ impl HaveInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(type_back_deps),
                 crate::obj::into_obj(value_back_deps),
                 crate::obj::into_obj(decl),
@@ -87,7 +87,7 @@ impl HaveTelescopeInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(have_info),
                 crate::obj::into_obj(body_deps),
                 crate::obj::into_obj(body_type_deps),
@@ -211,7 +211,7 @@ impl SimpHaveResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(expr),
                 crate::obj::into_obj(expr_type),
                 crate::obj::into_obj(expr_init),

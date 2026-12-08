@@ -21,7 +21,7 @@ impl CanonState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(cache),
                 crate::obj::into_obj(cache_in_type),
             ],
@@ -88,7 +88,7 @@ impl Config {
     /// `Lean.Meta.Sym.Config.mk`
     pub fn mk(verbose: bool, enforce_unfold_reducible: bool, enforce_fold_projs: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 3);
+        let mut o = crate::Obj::ctor(0, [], 3);
         unsafe { o.set_scalar::<u8>(0, verbose as u8) };
         unsafe { o.set_scalar::<u8>(1, enforce_unfold_reducible as u8) };
         unsafe { o.set_scalar::<u8>(2, enforce_fold_projs as u8) };
@@ -151,7 +151,7 @@ impl CongrInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(prefix_size),
                 crate::obj::into_obj(suffix_size),
             ],
@@ -162,13 +162,13 @@ impl CongrInfo {
     /// `Lean.Meta.Sym.CongrInfo.interlaced`
     pub fn interlaced(rewritable: crate::Array<crate::Boxed<bool>>) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(rewritable)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(rewritable)], 0);
         CongrInfo(o)
     }
     /// `Lean.Meta.Sym.CongrInfo.congrTheorem`
     pub fn congr_theorem(thm: crate::lean::meta::congr_theorems::CongrTheorem) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(thm)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(thm)], 0);
         CongrInfo(o)
     }
     pub fn view(&self) -> CongrInfoView<'_> {
@@ -206,7 +206,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(shared_exprs),
                 crate::obj::into_obj(config),
             ],
@@ -242,7 +242,7 @@ impl ProofInstArgInfo {
     /// `Lean.Meta.Sym.ProofInstArgInfo.mk`
     pub fn mk(is_proof: bool, is_instance: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 2);
+        let mut o = crate::Obj::ctor(0, [], 2);
         unsafe { o.set_scalar::<u8>(0, is_proof as u8) };
         unsafe { o.set_scalar::<u8>(1, is_instance as u8) };
         ProofInstArgInfo(o)
@@ -316,7 +316,7 @@ impl SharedExprs {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(true_expr),
                 crate::obj::into_obj(false_expr),
                 crate::obj::into_obj(nat_z_expr),
@@ -405,7 +405,7 @@ impl SymState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(share),
                 crate::obj::into_obj(max_f_var),
                 crate::obj::into_obj(proof_inst_info),
@@ -540,7 +540,7 @@ impl<T0: crate::Handle> SymExtension<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(id), crate::obj::into_obj(mk_initial)],
+            [crate::obj::into_obj(id), crate::obj::into_obj(mk_initial)],
             0,
         );
         SymExtension(o, core::marker::PhantomData)

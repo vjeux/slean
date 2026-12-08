@@ -12,7 +12,7 @@ impl SubExpr {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(expr), crate::obj::into_obj(pos)],
+            [crate::obj::into_obj(expr), crate::obj::into_obj(pos)],
             0,
         );
         SubExpr(o)
@@ -60,25 +60,25 @@ impl GoalLocation {
     /// `Lean.SubExpr.GoalLocation.hyp`
     pub fn hyp(a0: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(a0)], 0);
         GoalLocation(o)
     }
     /// `Lean.SubExpr.GoalLocation.hypType`
     pub fn hyp_type(a0: crate::lean::expr::FVarId, a1: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
         GoalLocation(o)
     }
     /// `Lean.SubExpr.GoalLocation.hypValue`
     pub fn hyp_value(a0: crate::lean::expr::FVarId, a1: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(a0), crate::obj::into_obj(a1)], 0);
         GoalLocation(o)
     }
     /// `Lean.SubExpr.GoalLocation.target`
     pub fn target(a0: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(a0)], 0);
         GoalLocation(o)
     }
     pub fn view(&self) -> GoalLocationView<'_> {
@@ -116,7 +116,7 @@ impl GoalsLocation {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(mvar_id), crate::obj::into_obj(loc)],
+            [crate::obj::into_obj(mvar_id), crate::obj::into_obj(loc)],
             0,
         );
         GoalsLocation(o)

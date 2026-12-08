@@ -16,7 +16,7 @@ impl CbvTheoremsLookupState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(eqn_theorems),
                 crate::obj::into_obj(unfold_theorems),
                 crate::obj::into_obj(match_theorems),

@@ -20,7 +20,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_inductive_val),
                 crate::obj::into_obj(lparams),
                 crate::obj::into_obj(params),

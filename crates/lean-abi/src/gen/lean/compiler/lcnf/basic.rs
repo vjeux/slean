@@ -35,7 +35,7 @@ impl Alt {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(ctor_name),
                 crate::obj::into_obj(params),
                 crate::obj::into_obj(code),
@@ -52,7 +52,7 @@ impl Alt {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[crate::obj::into_obj(info), crate::obj::into_obj(code)],
+            [crate::obj::into_obj(info), crate::obj::into_obj(code)],
             0,
         );
         Alt(o)
@@ -60,7 +60,7 @@ impl Alt {
     /// `Lean.Compiler.LCNF.Alt.default`
     pub fn default(code: crate::lean::compiler::lcnf::basic::Code) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(code)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(code)], 0);
         Alt(o)
     }
     pub fn view(&self) -> AltView<'_> {
@@ -113,13 +113,13 @@ impl Arg {
     /// `Lean.Compiler.LCNF.Arg.fvar`
     pub fn fvar(fvar_id: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(fvar_id)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(fvar_id)], 0);
         Arg(o)
     }
     /// `Lean.Compiler.LCNF.Arg.type`
     pub fn r#type(expr: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(expr)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(expr)], 0);
         Arg(o)
     }
     pub fn view(&self) -> ArgView<'_> {
@@ -152,7 +152,7 @@ impl Cases {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(type_name),
                 crate::obj::into_obj(result_type),
                 crate::obj::into_obj(discr),
@@ -292,7 +292,7 @@ impl Code {
         k: crate::lean::compiler::lcnf::basic::Code,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(decl), crate::obj::into_obj(k)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(decl), crate::obj::into_obj(k)], 0);
         Code(o)
     }
     /// `Lean.Compiler.LCNF.Code.fun`
@@ -301,7 +301,7 @@ impl Code {
         k: crate::lean::compiler::lcnf::basic::Code,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(decl), crate::obj::into_obj(k)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(decl), crate::obj::into_obj(k)], 0);
         Code(o)
     }
     /// `Lean.Compiler.LCNF.Code.jp`
@@ -310,7 +310,7 @@ impl Code {
         k: crate::lean::compiler::lcnf::basic::Code,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(decl), crate::obj::into_obj(k)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(decl), crate::obj::into_obj(k)], 0);
         Code(o)
     }
     /// `Lean.Compiler.LCNF.Code.jmp`
@@ -321,7 +321,7 @@ impl Code {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[crate::obj::into_obj(fvar_id), crate::obj::into_obj(args)],
+            [crate::obj::into_obj(fvar_id), crate::obj::into_obj(args)],
             0,
         );
         Code(o)
@@ -329,19 +329,19 @@ impl Code {
     /// `Lean.Compiler.LCNF.Code.cases`
     pub fn cases(cases: crate::lean::compiler::lcnf::basic::Cases) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(cases)], 0);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(cases)], 0);
         Code(o)
     }
     /// `Lean.Compiler.LCNF.Code.return`
     pub fn r#return(fvar_id: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[crate::obj::into_obj(fvar_id)], 0);
+        let mut o = crate::Obj::ctor(5, [crate::obj::into_obj(fvar_id)], 0);
         Code(o)
     }
     /// `Lean.Compiler.LCNF.Code.unreach`
     pub fn unreach(r#type: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(6, &[crate::obj::into_obj(r#type)], 0);
+        let mut o = crate::Obj::ctor(6, [crate::obj::into_obj(r#type)], 0);
         Code(o)
     }
     /// `Lean.Compiler.LCNF.Code.oset`
@@ -354,7 +354,7 @@ impl Code {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             7,
-            &[
+            [
                 crate::obj::into_obj(fvar_id),
                 crate::obj::into_obj(i),
                 crate::obj::into_obj(y),
@@ -374,7 +374,7 @@ impl Code {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             8,
-            &[
+            [
                 crate::obj::into_obj(fvar_id),
                 crate::obj::into_obj(i),
                 crate::obj::into_obj(y),
@@ -396,7 +396,7 @@ impl Code {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             9,
-            &[
+            [
                 crate::obj::into_obj(fvar_id),
                 crate::obj::into_obj(i),
                 crate::obj::into_obj(offset),
@@ -417,7 +417,7 @@ impl Code {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             10,
-            &[
+            [
                 crate::obj::into_obj(fvar_id),
                 crate::obj::into_obj(cidx),
                 crate::obj::into_obj(k),
@@ -437,7 +437,7 @@ impl Code {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             11,
-            &[
+            [
                 crate::obj::into_obj(fvar_id),
                 crate::obj::into_obj(n),
                 crate::obj::into_obj(k),
@@ -460,7 +460,7 @@ impl Code {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             12,
-            &[
+            [
                 crate::obj::into_obj(fvar_id),
                 crate::obj::into_obj(n),
                 crate::obj::into_obj(objs_q),
@@ -480,7 +480,7 @@ impl Code {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             13,
-            &[crate::obj::into_obj(fvar_id), crate::obj::into_obj(k)],
+            [crate::obj::into_obj(fvar_id), crate::obj::into_obj(k)],
             0,
         );
         Code(o)
@@ -642,19 +642,19 @@ impl CodeDecl {
     /// `Lean.Compiler.LCNF.CodeDecl.let`
     pub fn r#let(decl: crate::lean::compiler::lcnf::basic::LetDecl) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(decl)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(decl)], 0);
         CodeDecl(o)
     }
     /// `Lean.Compiler.LCNF.CodeDecl.fun`
     pub fn fun(decl: crate::lean::compiler::lcnf::basic::FunDecl) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(decl)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(decl)], 0);
         CodeDecl(o)
     }
     /// `Lean.Compiler.LCNF.CodeDecl.jp`
     pub fn jp(decl: crate::lean::compiler::lcnf::basic::FunDecl) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(decl)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(decl)], 0);
         CodeDecl(o)
     }
     /// `Lean.Compiler.LCNF.CodeDecl.oset`
@@ -666,7 +666,7 @@ impl CodeDecl {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[
+            [
                 crate::obj::into_obj(fvar_id),
                 crate::obj::into_obj(i),
                 crate::obj::into_obj(y),
@@ -684,7 +684,7 @@ impl CodeDecl {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             4,
-            &[
+            [
                 crate::obj::into_obj(fvar_id),
                 crate::obj::into_obj(i),
                 crate::obj::into_obj(y),
@@ -704,7 +704,7 @@ impl CodeDecl {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             5,
-            &[
+            [
                 crate::obj::into_obj(fvar_id),
                 crate::obj::into_obj(i),
                 crate::obj::into_obj(offset),
@@ -720,7 +720,7 @@ impl CodeDecl {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             6,
-            &[crate::obj::into_obj(fvar_id), crate::obj::into_obj(cidx)],
+            [crate::obj::into_obj(fvar_id), crate::obj::into_obj(cidx)],
             0,
         );
         CodeDecl(o)
@@ -735,7 +735,7 @@ impl CodeDecl {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             7,
-            &[crate::obj::into_obj(fvar_id), crate::obj::into_obj(n)],
+            [crate::obj::into_obj(fvar_id), crate::obj::into_obj(n)],
             2,
         );
         unsafe { o.set_scalar::<u8>(16, check as u8) };
@@ -753,7 +753,7 @@ impl CodeDecl {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             8,
-            &[
+            [
                 crate::obj::into_obj(fvar_id),
                 crate::obj::into_obj(n),
                 crate::obj::into_obj(objs_q),
@@ -767,7 +767,7 @@ impl CodeDecl {
     /// `Lean.Compiler.LCNF.CodeDecl.del`
     pub fn del(fvar_id: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(9, &[crate::obj::into_obj(fvar_id)], 0);
+        let mut o = crate::Obj::ctor(9, [crate::obj::into_obj(fvar_id)], 0);
         CodeDecl(o)
     }
     pub fn view(&self) -> CodeDeclView<'_> {
@@ -849,7 +849,7 @@ impl CtorInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(cidx),
                 crate::obj::into_obj(size),
@@ -915,7 +915,7 @@ impl Decl {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_signature),
                 crate::obj::into_obj(value),
                 crate::obj::into_obj(inline_attr_q),
@@ -992,13 +992,13 @@ impl DeclValue {
     /// `Lean.Compiler.LCNF.DeclValue.code`
     pub fn code(code: crate::lean::compiler::lcnf::basic::Code) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(code)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(code)], 0);
         DeclValue(o)
     }
     /// `Lean.Compiler.LCNF.DeclValue.extern`
     pub fn r#extern(extern_attr_data: crate::lean::compiler::extern_attr::ExternAttrData) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(extern_attr_data)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(extern_attr_data)], 0);
         DeclValue(o)
     }
     pub fn view(&self) -> DeclValueView<'_> {
@@ -1034,7 +1034,7 @@ impl FunDecl {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(fvar_id),
                 crate::obj::into_obj(binder_name),
                 crate::obj::into_obj(params),
@@ -1101,7 +1101,7 @@ impl LetDecl {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(fvar_id),
                 crate::obj::into_obj(binder_name),
                 crate::obj::into_obj(r#type),
@@ -1236,7 +1236,7 @@ impl LetValue {
     /// `Lean.Compiler.LCNF.LetValue.lit`
     pub fn lit(value: crate::lean::compiler::lcnf::basic::LitValue) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(value)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(value)], 0);
         LetValue(o)
     }
     /// `Lean.Compiler.LCNF.LetValue.erased`
@@ -1252,7 +1252,7 @@ impl LetValue {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[
+            [
                 crate::obj::into_obj(type_name),
                 crate::obj::into_obj(idx),
                 crate::obj::into_obj(r#struct),
@@ -1270,7 +1270,7 @@ impl LetValue {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[
+            [
                 crate::obj::into_obj(decl_name),
                 crate::obj::into_obj(us),
                 crate::obj::into_obj(args),
@@ -1287,7 +1287,7 @@ impl LetValue {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             4,
-            &[crate::obj::into_obj(fvar_id), crate::obj::into_obj(args)],
+            [crate::obj::into_obj(fvar_id), crate::obj::into_obj(args)],
             0,
         );
         LetValue(o)
@@ -1298,19 +1298,19 @@ impl LetValue {
         args: crate::Array<crate::lean::compiler::lcnf::basic::Arg>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[crate::obj::into_obj(i), crate::obj::into_obj(args)], 0);
+        let mut o = crate::Obj::ctor(5, [crate::obj::into_obj(i), crate::obj::into_obj(args)], 0);
         LetValue(o)
     }
     /// `Lean.Compiler.LCNF.LetValue.oproj`
     pub fn oproj(i: crate::Nat, var: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(6, &[crate::obj::into_obj(i), crate::obj::into_obj(var)], 0);
+        let mut o = crate::Obj::ctor(6, [crate::obj::into_obj(i), crate::obj::into_obj(var)], 0);
         LetValue(o)
     }
     /// `Lean.Compiler.LCNF.LetValue.uproj`
     pub fn uproj(i: crate::Nat, var: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(7, &[crate::obj::into_obj(i), crate::obj::into_obj(var)], 0);
+        let mut o = crate::Obj::ctor(7, [crate::obj::into_obj(i), crate::obj::into_obj(var)], 0);
         LetValue(o)
     }
     /// `Lean.Compiler.LCNF.LetValue.sproj`
@@ -1318,7 +1318,7 @@ impl LetValue {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             8,
-            &[
+            [
                 crate::obj::into_obj(n),
                 crate::obj::into_obj(offset),
                 crate::obj::into_obj(var),
@@ -1335,7 +1335,7 @@ impl LetValue {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             9,
-            &[crate::obj::into_obj(r#fn), crate::obj::into_obj(args)],
+            [crate::obj::into_obj(r#fn), crate::obj::into_obj(args)],
             0,
         );
         LetValue(o)
@@ -1348,7 +1348,7 @@ impl LetValue {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             10,
-            &[crate::obj::into_obj(r#fn), crate::obj::into_obj(args)],
+            [crate::obj::into_obj(r#fn), crate::obj::into_obj(args)],
             0,
         );
         LetValue(o)
@@ -1356,7 +1356,7 @@ impl LetValue {
     /// `Lean.Compiler.LCNF.LetValue.reset`
     pub fn reset(n: crate::Nat, var: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(11, &[crate::obj::into_obj(n), crate::obj::into_obj(var)], 0);
+        let mut o = crate::Obj::ctor(11, [crate::obj::into_obj(n), crate::obj::into_obj(var)], 0);
         LetValue(o)
     }
     /// `Lean.Compiler.LCNF.LetValue.reuse`
@@ -1369,7 +1369,7 @@ impl LetValue {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             12,
-            &[
+            [
                 crate::obj::into_obj(var),
                 crate::obj::into_obj(i),
                 crate::obj::into_obj(args),
@@ -1384,7 +1384,7 @@ impl LetValue {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             13,
-            &[crate::obj::into_obj(ty), crate::obj::into_obj(fvar_id)],
+            [crate::obj::into_obj(ty), crate::obj::into_obj(fvar_id)],
             0,
         );
         LetValue(o)
@@ -1392,13 +1392,13 @@ impl LetValue {
     /// `Lean.Compiler.LCNF.LetValue.unbox`
     pub fn unbox(fvar_id: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(14, &[crate::obj::into_obj(fvar_id)], 0);
+        let mut o = crate::Obj::ctor(14, [crate::obj::into_obj(fvar_id)], 0);
         LetValue(o)
     }
     /// `Lean.Compiler.LCNF.LetValue.isShared`
     pub fn is_shared(fvar_id: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(15, &[crate::obj::into_obj(fvar_id)], 0);
+        let mut o = crate::Obj::ctor(15, [crate::obj::into_obj(fvar_id)], 0);
         LetValue(o)
     }
     pub fn view(&self) -> LetValueView<'_> {
@@ -1525,47 +1525,47 @@ impl LitValue {
     /// `Lean.Compiler.LCNF.LitValue.nat`
     pub fn nat(val: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(val)], 0);
         LitValue(o)
     }
     /// `Lean.Compiler.LCNF.LitValue.str`
     pub fn str(val: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(val)], 0);
         LitValue(o)
     }
     /// `Lean.Compiler.LCNF.LitValue.uint8`
     pub fn uint8(val: u8) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[], 1);
+        let mut o = crate::Obj::ctor(2, [], 1);
         unsafe { o.set_scalar::<u8>(0, val) };
         LitValue(o)
     }
     /// `Lean.Compiler.LCNF.LitValue.uint16`
     pub fn uint16(val: u16) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[], 2);
+        let mut o = crate::Obj::ctor(3, [], 2);
         unsafe { o.set_scalar::<u16>(0, val) };
         LitValue(o)
     }
     /// `Lean.Compiler.LCNF.LitValue.uint32`
     pub fn uint32(val: u32) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[], 4);
+        let mut o = crate::Obj::ctor(4, [], 4);
         unsafe { o.set_scalar::<u32>(0, val) };
         LitValue(o)
     }
     /// `Lean.Compiler.LCNF.LitValue.uint64`
     pub fn uint64(val: u64) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[], 8);
+        let mut o = crate::Obj::ctor(5, [], 8);
         unsafe { o.set_scalar::<u64>(0, val) };
         LitValue(o)
     }
     /// `Lean.Compiler.LCNF.LitValue.usize`
     pub fn usize(val: u64) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(6, &[], 8);
+        let mut o = crate::Obj::ctor(6, [], 8);
         unsafe { o.set_scalar::<u64>(0, val) };
         LitValue(o)
     }
@@ -1613,7 +1613,7 @@ impl Param {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(fvar_id),
                 crate::obj::into_obj(binder_name),
                 crate::obj::into_obj(r#type),
@@ -1699,7 +1699,7 @@ impl Signature {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(level_params),
                 crate::obj::into_obj(r#type),

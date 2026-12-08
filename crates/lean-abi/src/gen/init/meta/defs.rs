@@ -15,7 +15,7 @@ impl ApplyConfig {
         approx: bool,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 4);
+        let mut o = crate::Obj::ctor(0, [], 4);
         unsafe { o.set_scalar::<u8>(0, new_goals as u8) };
         unsafe { o.set_scalar::<u8>(1, synth_assigned_instances as u8) };
         unsafe { o.set_scalar::<u8>(2, allow_synth_failures as u8) };
@@ -98,7 +98,7 @@ impl OmegaConfig {
         split_min_max: bool,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 4);
+        let mut o = crate::Obj::ctor(0, [], 4);
         unsafe { o.set_scalar::<u8>(0, split_disjunctions as u8) };
         unsafe { o.set_scalar::<u8>(1, split_nat_sub as u8) };
         unsafe { o.set_scalar::<u8>(2, split_nat_abs as u8) };
@@ -149,7 +149,7 @@ impl Config {
         new_goals: crate::init::meta::defs::ApplyNewGoals,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(occs)], 3);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(occs)], 3);
         unsafe { o.set_scalar::<u8>(8, transparency as u8) };
         unsafe { o.set_scalar::<u8>(9, offset_cnstrs as u8) };
         unsafe { o.set_scalar::<u8>(10, new_goals as u8) };
@@ -196,7 +196,7 @@ impl<T0: crate::Handle> MonadNameGenerator<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(get_n_gen),
                 crate::obj::into_obj(set_n_gen),
             ],

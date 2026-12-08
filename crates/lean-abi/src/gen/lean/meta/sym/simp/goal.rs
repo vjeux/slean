@@ -30,7 +30,7 @@ impl SimpGoalResult {
     /// `Lean.Meta.Sym.SimpGoalResult.goal`
     pub fn goal(mvar_id: crate::lean::expr::MVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(mvar_id)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(mvar_id)], 0);
         SimpGoalResult(o)
     }
     pub fn view(&self) -> SimpGoalResultView<'_> {

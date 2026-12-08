@@ -24,19 +24,19 @@ impl SplitInfo {
     /// `Lean.Elab.Tactic.Do.SplitInfo.ite`
     pub fn ite(e: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(e)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(e)], 0);
         SplitInfo(o)
     }
     /// `Lean.Elab.Tactic.Do.SplitInfo.dite`
     pub fn dite(e: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(e)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(e)], 0);
         SplitInfo(o)
     }
     /// `Lean.Elab.Tactic.Do.SplitInfo.cond`
     pub fn cond(e: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(e)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(e)], 0);
         SplitInfo(o)
     }
     /// `Lean.Elab.Tactic.Do.SplitInfo.matcher`
@@ -44,7 +44,7 @@ impl SplitInfo {
         matcher_app: crate::lean::meta::r#match::matcher_app::basic::MatcherApp,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(matcher_app)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(matcher_app)], 0);
         SplitInfo(o)
     }
     pub fn view(&self) -> SplitInfoView<'_> {

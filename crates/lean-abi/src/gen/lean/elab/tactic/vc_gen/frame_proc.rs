@@ -16,7 +16,7 @@ impl FrameBackwardRule {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(rule),
                 crate::obj::into_obj(split_vc_idx),
                 crate::obj::into_obj(frame_idx),
@@ -77,7 +77,7 @@ impl FrameDecision {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[crate::obj::into_obj(excess_states), crate::obj::into_obj(k)],
+            [crate::obj::into_obj(excess_states), crate::obj::into_obj(k)],
             0,
         );
         FrameDecision(o)
@@ -113,7 +113,7 @@ impl FrameGoal {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(frame),
                 crate::obj::into_obj(footprint),
                 crate::obj::into_obj(framed_app),
@@ -198,7 +198,7 @@ impl FrameInferenceInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(pre),
                 crate::obj::into_obj(le),
                 crate::obj::into_obj(unframed_app),
@@ -274,7 +274,7 @@ impl FrameProc {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(prog),
                 crate::obj::into_obj(op_head),
                 crate::obj::into_obj(mk_op_app_m),
@@ -388,7 +388,7 @@ impl FrameSplit {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(split_vc_proof),
                 crate::obj::into_obj(subgoals),
             ],

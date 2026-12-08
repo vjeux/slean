@@ -18,7 +18,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(mvar_id),
                 crate::obj::into_obj(mvar_decl),
                 crate::obj::into_obj(fvars),
@@ -127,7 +127,7 @@ impl DefEqArgsFirstPassResult {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(postponed_implicit),
                 crate::obj::into_obj(postponed_ho),
             ],
@@ -159,7 +159,7 @@ impl DefEqCacheKeyInfo {
         key: crate::lean::meta::basic::DefEqCacheKey,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(key)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(key)], 1);
         unsafe { o.set_scalar::<u8>(8, kind as u8) };
         DefEqCacheKeyInfo(o)
     }
@@ -243,13 +243,13 @@ impl DeltaStepResult {
     /// `Lean.Meta.DeltaStepResult.cont`
     pub fn cont(t: crate::lean::expr::Expr, s: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(t), crate::obj::into_obj(s)], 0);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(t), crate::obj::into_obj(s)], 0);
         DeltaStepResult(o)
     }
     /// `Lean.Meta.DeltaStepResult.diff`
     pub fn diff(t: crate::lean::expr::Expr, s: crate::lean::expr::Expr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(t), crate::obj::into_obj(s)], 0);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(t), crate::obj::into_obj(s)], 0);
         DeltaStepResult(o)
     }
     pub fn view(&self) -> DeltaStepResultView<'_> {

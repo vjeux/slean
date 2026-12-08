@@ -19,7 +19,7 @@ impl Alt {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(var_q),
                 crate::obj::into_obj(fun_name),
                 crate::obj::into_obj(pvars),

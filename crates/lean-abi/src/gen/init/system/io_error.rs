@@ -117,7 +117,7 @@ impl Error {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(filename),
                 crate::obj::into_obj(details),
             ],
@@ -129,63 +129,63 @@ impl Error {
     /// `IO.Error.otherError`
     pub fn other_error(os_code: u32, details: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(details)], 4);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(details)], 4);
         unsafe { o.set_scalar::<u32>(8, os_code) };
         Error(o)
     }
     /// `IO.Error.resourceBusy`
     pub fn resource_busy(os_code: u32, details: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(2, &[crate::obj::into_obj(details)], 4);
+        let mut o = crate::Obj::ctor(2, [crate::obj::into_obj(details)], 4);
         unsafe { o.set_scalar::<u32>(8, os_code) };
         Error(o)
     }
     /// `IO.Error.resourceVanished`
     pub fn resource_vanished(os_code: u32, details: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(3, &[crate::obj::into_obj(details)], 4);
+        let mut o = crate::Obj::ctor(3, [crate::obj::into_obj(details)], 4);
         unsafe { o.set_scalar::<u32>(8, os_code) };
         Error(o)
     }
     /// `IO.Error.unsupportedOperation`
     pub fn unsupported_operation(os_code: u32, details: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(4, &[crate::obj::into_obj(details)], 4);
+        let mut o = crate::Obj::ctor(4, [crate::obj::into_obj(details)], 4);
         unsafe { o.set_scalar::<u32>(8, os_code) };
         Error(o)
     }
     /// `IO.Error.hardwareFault`
     pub fn hardware_fault(os_code: u32, details: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(5, &[crate::obj::into_obj(details)], 4);
+        let mut o = crate::Obj::ctor(5, [crate::obj::into_obj(details)], 4);
         unsafe { o.set_scalar::<u32>(8, os_code) };
         Error(o)
     }
     /// `IO.Error.unsatisfiedConstraints`
     pub fn unsatisfied_constraints(os_code: u32, details: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(6, &[crate::obj::into_obj(details)], 4);
+        let mut o = crate::Obj::ctor(6, [crate::obj::into_obj(details)], 4);
         unsafe { o.set_scalar::<u32>(8, os_code) };
         Error(o)
     }
     /// `IO.Error.illegalOperation`
     pub fn illegal_operation(os_code: u32, details: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(7, &[crate::obj::into_obj(details)], 4);
+        let mut o = crate::Obj::ctor(7, [crate::obj::into_obj(details)], 4);
         unsafe { o.set_scalar::<u32>(8, os_code) };
         Error(o)
     }
     /// `IO.Error.protocolError`
     pub fn protocol_error(os_code: u32, details: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(8, &[crate::obj::into_obj(details)], 4);
+        let mut o = crate::Obj::ctor(8, [crate::obj::into_obj(details)], 4);
         unsafe { o.set_scalar::<u32>(8, os_code) };
         Error(o)
     }
     /// `IO.Error.timeExpired`
     pub fn time_expired(os_code: u32, details: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(9, &[crate::obj::into_obj(details)], 4);
+        let mut o = crate::Obj::ctor(9, [crate::obj::into_obj(details)], 4);
         unsafe { o.set_scalar::<u32>(8, os_code) };
         Error(o)
     }
@@ -194,7 +194,7 @@ impl Error {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             10,
-            &[
+            [
                 crate::obj::into_obj(filename),
                 crate::obj::into_obj(details),
             ],
@@ -208,7 +208,7 @@ impl Error {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             11,
-            &[
+            [
                 crate::obj::into_obj(filename),
                 crate::obj::into_obj(details),
             ],
@@ -226,7 +226,7 @@ impl Error {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             12,
-            &[
+            [
                 crate::obj::into_obj(filename),
                 crate::obj::into_obj(details),
             ],
@@ -244,7 +244,7 @@ impl Error {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             13,
-            &[
+            [
                 crate::obj::into_obj(filename),
                 crate::obj::into_obj(details),
             ],
@@ -262,7 +262,7 @@ impl Error {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             14,
-            &[
+            [
                 crate::obj::into_obj(filename),
                 crate::obj::into_obj(details),
             ],
@@ -280,7 +280,7 @@ impl Error {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             15,
-            &[
+            [
                 crate::obj::into_obj(filename),
                 crate::obj::into_obj(details),
             ],
@@ -298,7 +298,7 @@ impl Error {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             16,
-            &[
+            [
                 crate::obj::into_obj(filename),
                 crate::obj::into_obj(details),
             ],
@@ -314,7 +314,7 @@ impl Error {
     /// `IO.Error.userError`
     pub fn user_error(msg: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(18, &[crate::obj::into_obj(msg)], 0);
+        let mut o = crate::Obj::ctor(18, [crate::obj::into_obj(msg)], 0);
         Error(o)
     }
     pub fn view(&self) -> ErrorView<'_> {

@@ -12,7 +12,7 @@ impl Format {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(mantissa_bits_without_implicit),
                 crate::obj::into_obj(exponent_bits),
             ],

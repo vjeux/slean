@@ -17,7 +17,7 @@ impl MatchAltView {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(patterns),
                 crate::obj::into_obj(lhs),

@@ -12,7 +12,7 @@ impl EvalAction {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(eval), crate::obj::into_obj(print_val)],
+            [crate::obj::into_obj(eval), crate::obj::into_obj(print_val)],
             0,
         );
         EvalAction(o)

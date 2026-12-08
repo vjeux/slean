@@ -19,7 +19,7 @@ impl Suggestion {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(suggestion),
                 crate::obj::into_obj(pre_info_q),
                 crate::obj::into_obj(post_info_q),
@@ -104,17 +104,13 @@ impl SuggestionText {
     /// `Lean.Meta.Tactic.TryThis.SuggestionText.tsyntax`
     pub fn tsyntax(kind: crate::init::prelude::Name, a1: crate::init::prelude::TSyntax) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            0,
-            &[crate::obj::into_obj(kind), crate::obj::into_obj(a1)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(kind), crate::obj::into_obj(a1)], 0);
         SuggestionText(o)
     }
     /// `Lean.Meta.Tactic.TryThis.SuggestionText.string`
     pub fn string(a0: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(a0)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(a0)], 0);
         SuggestionText(o)
     }
     pub fn view(&self) -> SuggestionTextView<'_> {
@@ -146,7 +142,7 @@ impl TryThisInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(edit),
                 crate::obj::into_obj(code_action_title),
                 crate::obj::into_obj(suggestion),

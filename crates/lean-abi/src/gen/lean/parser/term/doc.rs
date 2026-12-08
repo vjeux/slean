@@ -16,7 +16,7 @@ impl RecommendedSpelling {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(notation),
                 crate::obj::into_obj(recommended_spelling),
                 crate::obj::into_obj(additional_information_q),

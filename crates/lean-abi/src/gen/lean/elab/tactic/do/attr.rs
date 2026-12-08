@@ -28,13 +28,13 @@ impl DoSpecAttrSpecProof {
     /// `Lean.Elab.Tactic.Do.SpecAttr.SpecProof.global`
     pub fn global(decl_name: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(decl_name)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(decl_name)], 0);
         DoSpecAttrSpecProof(o)
     }
     /// `Lean.Elab.Tactic.Do.SpecAttr.SpecProof.local`
     pub fn local(fvar_id: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(fvar_id)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(fvar_id)], 0);
         DoSpecAttrSpecProof(o)
     }
     /// `Lean.Elab.Tactic.Do.SpecAttr.SpecProof.stx`
@@ -46,7 +46,7 @@ impl DoSpecAttrSpecProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[
+            [
                 crate::obj::into_obj(id),
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(proof),
@@ -90,7 +90,7 @@ impl DoSpecAttrSpecTheorem {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(keys),
                 crate::obj::into_obj(prog),
                 crate::obj::into_obj(proof),
@@ -160,7 +160,7 @@ impl DoSpecAttrSpecTheorems {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(specs), crate::obj::into_obj(erased)],
+            [crate::obj::into_obj(specs), crate::obj::into_obj(erased)],
             0,
         );
         DoSpecAttrSpecTheorems(o)
@@ -222,13 +222,13 @@ impl VCGenSpecAttrSpecProof {
     /// `Lean.Elab.Tactic.VCGen.SpecAttr.SpecProof.global`
     pub fn global(decl_name: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(decl_name)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(decl_name)], 0);
         VCGenSpecAttrSpecProof(o)
     }
     /// `Lean.Elab.Tactic.VCGen.SpecAttr.SpecProof.local`
     pub fn local(fvar_id: crate::lean::expr::FVarId) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(fvar_id)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(fvar_id)], 0);
         VCGenSpecAttrSpecProof(o)
     }
     /// `Lean.Elab.Tactic.VCGen.SpecAttr.SpecProof.stx`
@@ -240,7 +240,7 @@ impl VCGenSpecAttrSpecProof {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[
+            [
                 crate::obj::into_obj(id),
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(proof),
@@ -284,7 +284,7 @@ impl VCGenSpecAttrSpecTheorem {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(pattern),
                 crate::obj::into_obj(proof),
                 crate::obj::into_obj(kind),
@@ -362,7 +362,7 @@ impl SpecTheoremKind {
     /// `Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheoremKind.simp`
     pub fn simp(eta_args: crate::Nat) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(eta_args)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(eta_args)], 0);
         SpecTheoremKind(o)
     }
     pub fn view(&self) -> SpecTheoremKindView<'_> {
@@ -392,7 +392,7 @@ impl VCGenSpecAttrSpecTheorems {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(specs), crate::obj::into_obj(erased)],
+            [crate::obj::into_obj(specs), crate::obj::into_obj(erased)],
             0,
         );
         VCGenSpecAttrSpecTheorems(o)

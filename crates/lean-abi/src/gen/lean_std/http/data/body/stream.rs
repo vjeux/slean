@@ -114,7 +114,7 @@ impl Consumer {
         >,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(promise)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(promise)], 0);
         Consumer(o)
     }
     /// `_private.Std.Http.Data.Body.Stream.0.Std.Http.Body.Channel.Consumer.select`
@@ -124,7 +124,7 @@ impl Consumer {
         >,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(finished)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(finished)], 0);
         Consumer(o)
     }
     pub fn view(&self) -> ConsumerView<'_> {
@@ -165,7 +165,7 @@ impl Producer {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(chunk), crate::obj::into_obj(done)],
+            [crate::obj::into_obj(chunk), crate::obj::into_obj(done)],
             0,
         );
         Producer(o)
@@ -210,7 +210,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(pending_producer),
                 crate::obj::into_obj(pending_consumer),
                 crate::obj::into_obj(interest_waiter),

@@ -15,7 +15,7 @@ impl Context {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(options), crate::obj::into_obj(table)],
+            [crate::obj::into_obj(options), crate::obj::into_obj(table)],
             0,
         );
         Context(o)
@@ -54,7 +54,7 @@ impl FormatterState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(stx_trav),
                 crate::obj::into_obj(lead_word),
                 crate::obj::into_obj(stack),
@@ -128,7 +128,7 @@ impl OneLineState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(line),
                 crate::obj::into_obj(column),
                 crate::obj::into_obj(tags),

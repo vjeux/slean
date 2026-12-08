@@ -12,7 +12,7 @@ impl<T0: crate::Handle> ListSliceData<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(list), crate::obj::into_obj(stop)],
+            [crate::obj::into_obj(list), crate::obj::into_obj(stop)],
             0,
         );
         ListSliceData(o, core::marker::PhantomData)

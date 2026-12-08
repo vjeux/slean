@@ -10,7 +10,7 @@ impl AccessRight {
     /// `IO.AccessRight.mk`
     pub fn mk(read: bool, write: bool, execution: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 3);
+        let mut o = crate::Obj::ctor(0, [], 3);
         unsafe { o.set_scalar::<u8>(0, read as u8) };
         unsafe { o.set_scalar::<u8>(1, write as u8) };
         unsafe { o.set_scalar::<u8>(2, execution as u8) };
@@ -50,7 +50,7 @@ impl DirEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(root), crate::obj::into_obj(file_name)],
+            [crate::obj::into_obj(root), crate::obj::into_obj(file_name)],
             0,
         );
         DirEntry(o)
@@ -123,7 +123,7 @@ impl Metadata {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(accessed),
                 crate::obj::into_obj(modified),
             ],
@@ -227,7 +227,7 @@ impl Stream {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(flush),
                 crate::obj::into_obj(read),
                 crate::obj::into_obj(write),
@@ -294,7 +294,7 @@ impl Buffer {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(data), crate::obj::into_obj(pos)],
+            [crate::obj::into_obj(data), crate::obj::into_obj(pos)],
             0,
         );
         Buffer(o)
@@ -324,7 +324,7 @@ impl SystemTime {
     /// `IO.FS.SystemTime.mk`
     pub fn mk(sec: crate::Int, nsec: u32) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(sec)], 4);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(sec)], 4);
         unsafe { o.set_scalar::<u32>(8, nsec) };
         SystemTime(o)
     }
@@ -359,7 +359,7 @@ impl FileRight {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(user),
                 crate::obj::into_obj(group),
                 crate::obj::into_obj(other),
@@ -402,7 +402,7 @@ impl Child {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(stdin),
                 crate::obj::into_obj(stdout),
                 crate::obj::into_obj(stderr),
@@ -445,7 +445,7 @@ impl Output {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(stdout), crate::obj::into_obj(stderr)],
+            [crate::obj::into_obj(stdout), crate::obj::into_obj(stderr)],
             4,
         );
         unsafe { o.set_scalar::<u32>(16, exit_code) };
@@ -493,7 +493,7 @@ impl SpawnArgs {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_stdio_config),
                 crate::obj::into_obj(cmd),
                 crate::obj::into_obj(args),
@@ -611,7 +611,7 @@ impl StdioConfig {
         stderr: crate::init::system::io::Stdio,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 3);
+        let mut o = crate::Obj::ctor(0, [], 3);
         unsafe { o.set_scalar::<u8>(0, stdin as u8) };
         unsafe { o.set_scalar::<u8>(1, stdout as u8) };
         unsafe { o.set_scalar::<u8>(2, stderr as u8) };

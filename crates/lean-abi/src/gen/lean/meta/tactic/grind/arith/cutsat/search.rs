@@ -10,7 +10,7 @@ impl DvdSolution {
     /// `Lean.Meta.Grind.Arith.Cutsat.DvdSolution.mk`
     pub fn mk(d: crate::Int, b: crate::Int) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(d), crate::obj::into_obj(b)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(d), crate::obj::into_obj(b)], 0);
         DvdSolution(o)
     }
     pub fn d(&self) -> &crate::Int {
@@ -50,13 +50,13 @@ impl FindIntValResult {
     /// `Lean.Meta.Grind.Arith.Cutsat.FindIntValResult.found`
     pub fn found(val: crate::Int) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(val)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(val)], 0);
         FindIntValResult(o)
     }
     /// `Lean.Meta.Grind.Arith.Cutsat.FindIntValResult.diseq`
     pub fn diseq(c: crate::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstr) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(c)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(c)], 0);
         FindIntValResult(o)
     }
     /// `Lean.Meta.Grind.Arith.Cutsat.FindIntValResult.dvd`

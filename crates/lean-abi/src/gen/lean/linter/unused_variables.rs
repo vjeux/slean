@@ -17,7 +17,7 @@ impl FVarDefinition {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(user_name),
                 crate::obj::into_obj(stx),
                 crate::obj::into_obj(opts),
@@ -85,7 +85,7 @@ impl References {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(const_decls),
                 crate::obj::into_obj(fvar_defs),
                 crate::obj::into_obj(fvar_uses),

@@ -10,7 +10,7 @@ impl Config {
     /// `Lean.Meta.Sym.DSimp.Config.mk`
     pub fn mk(max_steps: crate::Nat, instances: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(max_steps)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(max_steps)], 1);
         unsafe { o.set_scalar::<u8>(8, instances as u8) };
         Config(o)
     }
@@ -75,7 +75,7 @@ impl Methods {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(pre), crate::obj::into_obj(post)],
+            [crate::obj::into_obj(pre), crate::obj::into_obj(post)],
             0,
         );
         Methods(o)
@@ -116,14 +116,14 @@ impl Result {
     /// `Lean.Meta.Sym.DSimp.Result.rfl`
     pub fn rfl(done: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 1);
+        let mut o = crate::Obj::ctor(0, [], 1);
         unsafe { o.set_scalar::<u8>(0, done as u8) };
         Result(o)
     }
     /// `Lean.Meta.Sym.DSimp.Result.step`
     pub fn step(e_prime: crate::lean::expr::Expr, done: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(e_prime)], 1);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(e_prime)], 1);
         unsafe { o.set_scalar::<u8>(8, done as u8) };
         Result(o)
     }
@@ -152,7 +152,7 @@ impl State {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(num_steps), crate::obj::into_obj(cache)],
+            [crate::obj::into_obj(num_steps), crate::obj::into_obj(cache)],
             0,
         );
         State(o)

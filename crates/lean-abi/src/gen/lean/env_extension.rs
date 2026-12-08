@@ -81,7 +81,7 @@ impl<T0: crate::Handle, T1: crate::Handle> SimplePersistentEnvExtensionDescr<T0,
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(add_entry_fn),
                 crate::obj::into_obj(add_imported_fn),

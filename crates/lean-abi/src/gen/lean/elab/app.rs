@@ -15,7 +15,7 @@ impl ElabAppArgsContext {
         num_implicit_params: crate::Nat,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(num_implicit_params)], 3);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(num_implicit_params)], 3);
         unsafe { o.set_scalar::<u8>(8, ellipsis as u8) };
         unsafe { o.set_scalar::<u8>(9, explicit as u8) };
         unsafe { o.set_scalar::<u8>(10, result_is_out_param_support as u8) };
@@ -75,7 +75,7 @@ impl ElabAppArgsState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(f),
                 crate::obj::into_obj(f_type),
                 crate::obj::into_obj(f_args),
@@ -203,7 +203,7 @@ impl ElabElimContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(elim_info),
                 crate::obj::into_obj(expected_type),
             ],
@@ -246,7 +246,7 @@ impl ElabElimState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(f),
                 crate::obj::into_obj(f_type),
                 crate::obj::into_obj(named_args),
@@ -329,7 +329,7 @@ impl ElabElimInfo {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(elim_expr),
                 crate::obj::into_obj(elim_type),
                 crate::obj::into_obj(motive_pos),
@@ -413,7 +413,7 @@ impl LValResolution {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(base_struct_name),
                 crate::obj::into_obj(struct_name),
                 crate::obj::into_obj(field_name),
@@ -428,7 +428,7 @@ impl LValResolution {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[crate::obj::into_obj(struct_name), crate::obj::into_obj(idx)],
+            [crate::obj::into_obj(struct_name), crate::obj::into_obj(idx)],
             0,
         );
         LValResolution(o)
@@ -443,7 +443,7 @@ impl LValResolution {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             2,
-            &[
+            [
                 crate::obj::into_obj(base_struct_name),
                 crate::obj::into_obj(struct_name),
                 crate::obj::into_obj(const_name),
@@ -458,7 +458,7 @@ impl LValResolution {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             3,
-            &[crate::obj::into_obj(base_name), crate::obj::into_obj(fvar)],
+            [crate::obj::into_obj(base_name), crate::obj::into_obj(fvar)],
             0,
         );
         LValResolution(o)

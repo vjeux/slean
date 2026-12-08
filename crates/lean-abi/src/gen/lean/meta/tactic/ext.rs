@@ -16,7 +16,7 @@ impl ExtTheorem {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(decl_name),
                 crate::obj::into_obj(priority),
                 crate::obj::into_obj(keys),
@@ -67,7 +67,7 @@ impl ExtTheorems {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(tree), crate::obj::into_obj(erased)],
+            [crate::obj::into_obj(tree), crate::obj::into_obj(erased)],
             0,
         );
         ExtTheorems(o)

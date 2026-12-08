@@ -47,7 +47,7 @@ impl<T0: crate::Handle> AsyncStream<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(next), crate::obj::into_obj(stop)],
+            [crate::obj::into_obj(next), crate::obj::into_obj(stop)],
             0,
         );
         AsyncStream(o, core::marker::PhantomData)
@@ -85,7 +85,7 @@ impl<T0: crate::Handle, T1: crate::Handle> AsyncWrite<T0, T1> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(write),
                 crate::obj::into_obj(write_all),
                 crate::obj::into_obj(flush),

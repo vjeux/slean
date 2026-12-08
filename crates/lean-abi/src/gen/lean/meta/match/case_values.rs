@@ -16,7 +16,7 @@ impl CaseValuesSubgoal {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(mvar_id),
                 crate::obj::into_obj(new_hs),
                 crate::obj::into_obj(subst),

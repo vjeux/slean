@@ -17,7 +17,7 @@ impl SimpCongrTheorem {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(theorem_name),
                 crate::obj::into_obj(fun_name),
                 crate::obj::into_obj(hypotheses_pos),

@@ -52,7 +52,7 @@ impl<T0: crate::Handle> Clause<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(atoms),
                 crate::obj::into_obj(polarities),
             ],

@@ -48,7 +48,7 @@ impl AttributeExtensionOLeanEntry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(builder_id),
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(args),
@@ -100,7 +100,7 @@ impl AttributeExtensionState {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(new_entries), crate::obj::into_obj(map)],
+            [crate::obj::into_obj(new_entries), crate::obj::into_obj(map)],
             0,
         );
         AttributeExtensionState(o)
@@ -161,7 +161,7 @@ impl AttributeImpl {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_attribute_impl_core),
                 crate::obj::into_obj(add),
                 crate::obj::into_obj(erase),
@@ -215,7 +215,7 @@ impl AttributeImplCore {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(r#ref),
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(descr),
@@ -310,7 +310,7 @@ impl<T0: crate::Handle> EnumAttributes<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(attrs), crate::obj::into_obj(ext)],
+            [crate::obj::into_obj(attrs), crate::obj::into_obj(ext)],
             0,
         );
         EnumAttributes(o, core::marker::PhantomData)
@@ -379,7 +379,7 @@ impl<T0: crate::Handle> ParametricAttribute<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(attr), crate::obj::into_obj(ext)],
+            [crate::obj::into_obj(attr), crate::obj::into_obj(ext)],
             1,
         );
         unsafe { o.set_scalar::<u8>(16, preserve_order as u8) };
@@ -454,7 +454,7 @@ impl<T0: crate::Handle> ParametricAttributeImpl<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(to_attribute_impl_core),
                 crate::obj::into_obj(get_param),
                 crate::obj::into_obj(after_set),
@@ -541,7 +541,7 @@ impl TagAttribute {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(attr), crate::obj::into_obj(ext)],
+            [crate::obj::into_obj(attr), crate::obj::into_obj(ext)],
             0,
         );
         TagAttribute(o)

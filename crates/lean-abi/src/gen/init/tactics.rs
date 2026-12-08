@@ -13,7 +13,7 @@ impl DecideConfig {
     /// `Lean.Parser.Tactic.DecideConfig.mk`
     pub fn mk(kernel: bool, native: bool, zeta_reduce: bool, revert: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 4);
+        let mut o = crate::Obj::ctor(0, [], 4);
         unsafe { o.set_scalar::<u8>(0, kernel as u8) };
         unsafe { o.set_scalar::<u8>(1, native as u8) };
         unsafe { o.set_scalar::<u8>(2, zeta_reduce as u8) };
@@ -62,7 +62,7 @@ impl LibrarySearchConfig {
     /// `Lean.Parser.Tactic.LibrarySearchConfig.mk`
     pub fn mk(grind: bool, try_q: bool, star: bool, all: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 4);
+        let mut o = crate::Obj::ctor(0, [], 4);
         unsafe { o.set_scalar::<u8>(0, grind as u8) };
         unsafe { o.set_scalar::<u8>(1, try_q as u8) };
         unsafe { o.set_scalar::<u8>(2, star as u8) };

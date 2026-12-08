@@ -15,7 +15,7 @@ impl Shape {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(variables_kept),
                 crate::obj::into_obj(neqs),
             ],

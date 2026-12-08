@@ -10,7 +10,7 @@ impl<T0: crate::Handle> LspResponse<T0> {
     /// `Lean.Server.LspResponse.mk`
     pub fn mk(response: T0, is_complete: bool) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(response)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(response)], 1);
         unsafe { o.set_scalar::<u8>(8, is_complete as u8) };
         LspResponse(o, core::marker::PhantomData)
     }
@@ -57,7 +57,7 @@ impl RequestContext {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(rpc_sessions),
                 crate::obj::into_obj(doc),
                 crate::obj::into_obj(h_log),
@@ -146,7 +146,7 @@ impl RequestError {
     /// `Lean.Server.RequestError.mk`
     pub fn mk(code: crate::lean::data::json_rpc::ErrorCode, message: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(message)], 1);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(message)], 1);
         unsafe { o.set_scalar::<u8>(8, code as u8) };
         RequestError(o)
     }
@@ -177,7 +177,7 @@ impl RequestHandler {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(file_source),
                 crate::obj::into_obj(handle),
             ],
@@ -227,7 +227,7 @@ impl RequestHandlerCompleteness {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[
+            [
                 crate::obj::into_obj(refresh_method),
                 crate::obj::into_obj(refresh_interval_ms),
             ],
@@ -262,7 +262,7 @@ impl SerializedLspResponse {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(response_q),
                 crate::obj::into_obj(serialized),
             ],
@@ -319,13 +319,13 @@ impl<T0: crate::Handle> ServerRequestResponse<T0> {
     /// `Lean.Server.ServerRequestResponse.success`
     pub fn success(response: T0) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(response)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(response)], 0);
         ServerRequestResponse(o, core::marker::PhantomData)
     }
     /// `Lean.Server.ServerRequestResponse.failure`
     pub fn failure(code: crate::lean::data::json_rpc::ErrorCode, message: crate::Str) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(message)], 1);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(message)], 1);
         unsafe { o.set_scalar::<u8>(8, code as u8) };
         ServerRequestResponse(o, core::marker::PhantomData)
     }
@@ -368,7 +368,7 @@ impl StatefulRequestHandler {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(file_source),
                 crate::obj::into_obj(pure_handle),
                 crate::obj::into_obj(handle),

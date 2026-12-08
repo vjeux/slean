@@ -16,7 +16,7 @@ impl Entry {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[
+            [
                 crate::obj::into_obj(name),
                 crate::obj::into_obj(source),
                 crate::obj::into_obj(value),
@@ -76,7 +76,7 @@ impl Source {
     /// `Lean.Linter.CodeQuality.Source.module`
     pub fn module(name: crate::init::prelude::Name) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[crate::obj::into_obj(name)], 0);
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(name)], 0);
         Source(o)
     }
     /// `Lean.Linter.CodeQuality.Source.declaration`
@@ -87,7 +87,7 @@ impl Source {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             1,
-            &[crate::obj::into_obj(module), crate::obj::into_obj(name)],
+            [crate::obj::into_obj(module), crate::obj::into_obj(name)],
             0,
         );
         Source(o)
@@ -126,7 +126,7 @@ impl Value {
     /// `Lean.Linter.CodeQuality.Value.scalar`
     pub fn scalar(value: f64) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(0, &[], 8);
+        let mut o = crate::Obj::ctor(0, [], 8);
         unsafe { o.set_scalar::<f64>(0, value) };
         Value(o)
     }
@@ -135,7 +135,7 @@ impl Value {
         dictionary: crate::lean_std::data::tree_map::basic::TreeMap<crate::Str, crate::Boxed<f64>>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(1, &[crate::obj::into_obj(dictionary)], 0);
+        let mut o = crate::Obj::ctor(1, [crate::obj::into_obj(dictionary)], 0);
         Value(o)
     }
     pub fn view(&self) -> ValueView<'_> {

@@ -19,11 +19,7 @@ impl<T0: crate::Handle, T1: crate::Handle, T2: crate::Handle, T3: crate::Handle>
         it2: crate::Option<crate::init::data::iterators::basic::IterM<T1, T3, T2>>,
     ) -> Self {
         #[allow(unused_mut)]
-        let mut o = crate::Obj::ctor(
-            0,
-            &[crate::obj::into_obj(it1), crate::obj::into_obj(it2)],
-            0,
-        );
+        let mut o = crate::Obj::ctor(0, [crate::obj::into_obj(it1), crate::obj::into_obj(it2)], 0);
         Flatten(o, core::marker::PhantomData)
     }
     pub fn it1(

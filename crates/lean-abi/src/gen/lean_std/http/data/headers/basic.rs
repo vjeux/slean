@@ -12,7 +12,7 @@ impl<T0: crate::Handle> Header<T0> {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(parse), crate::obj::into_obj(serialize)],
+            [crate::obj::into_obj(parse), crate::obj::into_obj(serialize)],
             0,
         );
         Header(o, core::marker::PhantomData)
@@ -143,7 +143,7 @@ impl Host {
         #[allow(unused_mut)]
         let mut o = crate::Obj::ctor(
             0,
-            &[crate::obj::into_obj(host), crate::obj::into_obj(port)],
+            [crate::obj::into_obj(host), crate::obj::into_obj(port)],
             0,
         );
         Host(o)
