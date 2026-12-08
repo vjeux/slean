@@ -40,8 +40,11 @@ pub const USAGE: &str =
       a Lean stage-1 build directory (--lean-build, default target/lean4/build/release/stage1),
       against lean/lean.h in --include (default crates/slean-rt/include). Writes
       lib/lib<Pkg>.a and link-args.txt (for SLEAN_LINK_ARGS) to --out (default target/slean).
-  slean [stdlib flags]
-      `stdlib`, then `cargo build --release -p slean-cli` linked with its output.
+  slean [stdlib flags] [--toolchain-base DIR]
+      `stdlib`, then `cargo build --release -p slean-cli` linked with its output, then a
+      toolchain directory target/slean-toolchain (bin/lean = slean; the rest from
+      --toolchain-base, default elan's v4.36.0 release if installed, else the Lean build)
+      for `elan toolchain link slean target/slean-toolchain`.
 ";
 
 struct Unit {
@@ -69,11 +72,19 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 
 /// `cargo xtask slean`: `stdlib`, then `cargo build --release -p slean-cli` linking its output.
 pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let args = Args::parse(args, &["lean-build", "include", "out", "cc", "ar", "jobs"])?;
-    args.check(&["lean-build", "include", "out", "cc", "ar", "jobs"])?;
+    let flags = [
+        "lean-build",
+        "include",
+        "out",
+        "cc",
+        "ar",
+        "jobs",
+        "toolchain-base",
+    ];
+    let args = Args::parse(args, &flags)?;
+    args.check(&flags)?;
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
-    // The C symbols slean's Rust crates define replace Lean's C++ definitions: build the Rust
-    // side first (without the frontend) and read its libraries' symbol tables.
+    // The C symbols slean's Rust crates define replace Lean's C++ definitions.
     let rust_symbols = rust_defined_symbols(&cargo)?;
     let link_file = compile(&args, &rust_symbols)?;
     let status = Command::new(&cargo)
@@ -85,58 +96,180 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     if !status.success() {
         return Err("cargo build -p slean-cli failed".into());
     }
+    let root = util::repo_root();
+    let slean = root.join("target/release/slean");
+    eprintln!("slean: {}", slean.display());
+    let base = match args.value("toolchain-base") {
+        Some(d) => PathBuf::from(d),
+        None => official_toolchain().unwrap_or(lean_build_dir(&args)?),
+    };
+    let toolchain = assemble_toolchain(&slean, &base, &root.join("target/slean-toolchain"))?;
     eprintln!(
-        "slean: {}",
-        util::repo_root().join("target/release/slean").display()
+        "toolchain: {} (`elan toolchain link slean {}`, then `lean +slean` / `lake +slean`)",
+        toolchain.display(),
+        toolchain.display()
     );
     Ok(())
 }
 
-/// Builds `slean-cli` without the frontend and returns the global symbols defined by the
-/// workspace's Rust libraries (found from cargo's JSON artifact messages).
+/// Elan's install of the official Lean v4.36.0 release, if present.
+fn official_toolchain() -> Option<PathBuf> {
+    let elan = std::env::var_os("ELAN_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".elan")))?;
+    let dir = elan.join("toolchains/leanprover--lean4---v4.36.0");
+    dir.join("bin/lean").exists().then_some(dir)
+}
+
+/// A Lean toolchain directory around `slean`: `bin/lean` is a copy of slean (Lean finds its
+/// library relative to the real path of its executable); the other executables (Lake, which
+/// runs the `lean` next to it, the bundled C compiler, ...) are hard links to those of `base`,
+/// and `lib` and `include` link to `base`'s. `base` is the official release when elan has it
+/// (self-contained, with its own C toolchain), else the Lean build.
+fn assemble_toolchain(slean: &Path, base: &Path, dir: &Path) -> Result<PathBuf, String> {
+    let bin = dir.join("bin");
+    std::fs::create_dir_all(&bin).map_err(|e| format!("{}: {e}", bin.display()))?;
+    // Replace rather than overwrite in place: the old binary may be running.
+    let tmp = bin.join("lean.tmp");
+    std::fs::copy(slean, &tmp)
+        .map_err(|e| format!("{} -> {}: {e}", slean.display(), tmp.display()))?;
+    std::fs::rename(&tmp, bin.join("lean")).map_err(|e| e.to_string())?;
+    let entries =
+        std::fs::read_dir(base.join("bin")).map_err(|e| format!("{}: {e}", base.display()))?;
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        if name == "lean" {
+            continue;
+        }
+        let (from, to) = (entry.path(), bin.join(&name));
+        let _ = std::fs::remove_file(&to);
+        if let Ok(target) = std::fs::read_link(&from) {
+            std::os::unix::fs::symlink(&target, &to)
+                .map_err(|e| format!("{}: {e}", to.display()))?;
+        } else if std::fs::hard_link(&from, &to).is_err() {
+            std::fs::copy(&from, &to)
+                .map_err(|e| format!("{} -> {}: {e}", from.display(), to.display()))?;
+        }
+    }
+    for sub in ["lib", "include"] {
+        let link = dir.join(sub);
+        let target = base.join(sub);
+        if std::fs::read_link(&link).ok().as_deref() != Some(target.as_path()) {
+            let _ = std::fs::remove_file(&link);
+            std::os::unix::fs::symlink(&target, &link)
+                .map_err(|e| format!("{}: {e}", link.display()))?;
+        }
+    }
+    Ok(dir.to_path_buf())
+}
+
+/// The Lean stage-1 build directory: `--lean-build`, default target/lean4/build/release/stage1.
+fn lean_build_dir(args: &Args) -> Result<PathBuf, String> {
+    match args.value("lean-build") {
+        Some(d) => Ok(PathBuf::from(d)),
+        None => {
+            let d = util::repo_root().join("target/lean4/build/release/stage1");
+            if d.exists() {
+                Ok(d)
+            } else {
+                Err(format!(
+                    "no Lean build: pass --lean-build or run `cargo xtask lean-build`\n\nusage:\n{USAGE}"
+                ))
+            }
+        }
+    }
+}
+
+/// The output directory: `--out`, default `target/slean`.
+fn out_dir(args: &Args) -> PathBuf {
+    args.value("out")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| util::repo_root().join("target/slean"))
+}
+
+/// The C symbols defined by the Rust crates `slean` links (the workspace packages `slean-cli`
+/// depends on, transitively): functions and statics marked `#[unsafe(no_mangle)]` or
+/// `#[unsafe(export_name = "...")]` in their sources. A source scan, because release builds
+/// use LTO and their rlibs hold LLVM bitcode, not symbol tables. Definitions generated by
+/// macros are not seen (slean-rt's `#[abi]` ones are off in this build); a miss shows up as a
+/// duplicate symbol at link time, and a cfg'd-out definition as an undefined one.
 fn rust_defined_symbols(cargo: &str) -> Result<BTreeSet<String>, String> {
     let root = util::repo_root();
     let out = Command::new(cargo)
         .current_dir(&root)
-        .args([
-            // The dev profile: with the release profile's LTO, cargo builds dependencies as
-            // LLVM bitcode only, whose symbol tables the object reader cannot see. The C symbols
-            // defined are the same in both profiles.
-            "build",
-            "-p",
-            "slean-cli",
-            "--message-format=json-render-diagnostics",
-        ])
-        .env_remove("SLEAN_LINK_ARGS")
-        .stderr(std::process::Stdio::inherit())
+        .args(["metadata", "--format-version", "1", "--no-deps"])
         .output()
         .map_err(|e| e.to_string())?;
     if !out.status.success() {
-        return Err("cargo build -p slean-cli (without the frontend) failed".into());
+        return Err("cargo metadata failed".into());
     }
-    let workspace = format!("path+file://{}", root.display());
+    let meta: serde_json::Value = serde_json::from_slice(&out.stdout).map_err(|e| e.to_string())?;
+    let packages = meta["packages"].as_array().cloned().unwrap_or_default();
+    let by_name = |name: &str| packages.iter().find(|p| p["name"] == name);
+    // Workspace closure of slean-cli through its normal (not dev) dependencies.
+    let mut todo = vec!["slean-cli".to_string()];
+    let mut seen = BTreeSet::new();
+    while let Some(name) = todo.pop() {
+        if !seen.insert(name.clone()) {
+            continue;
+        }
+        let Some(p) = by_name(&name) else { continue };
+        for d in p["dependencies"].as_array().into_iter().flatten() {
+            if d["kind"].is_null()
+                && d["path"].is_string()
+                && let Some(n) = d["name"].as_str()
+            {
+                todo.push(n.to_string());
+            }
+        }
+    }
     let mut symbols = BTreeSet::new();
-    for line in String::from_utf8_lossy(&out.stdout).lines() {
-        let Ok(msg) = serde_json::from_str::<serde_json::Value>(line) else {
-            continue;
-        };
-        if msg["reason"] != "compiler-artifact" {
-            continue;
-        }
-        if !msg["package_id"]
-            .as_str()
-            .is_some_and(|p| p.starts_with(&workspace))
+    for name in &seen {
+        let Some(p) = by_name(name) else { continue };
+        let manifest = PathBuf::from(p["manifest_path"].as_str().unwrap_or_default());
+        let mut files = Vec::new();
+        util::walk(&manifest.parent().unwrap().join("src"), &mut files);
+        for f in files
+            .iter()
+            .filter(|f| f.extension().is_some_and(|e| e == "rs"))
         {
-            continue;
-        }
-        for f in msg["filenames"].as_array().into_iter().flatten() {
-            let Some(f) = f.as_str().filter(|f| f.ends_with(".rlib")) else {
-                continue;
-            };
-            symbols.extend(Library::read_lenient(Path::new(f))?.defined());
+            let text = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
+            symbols.extend(exported_names(&text));
         }
     }
     Ok(symbols)
+}
+
+/// Names exported by `#[unsafe(no_mangle)]`/`#[no_mangle]` items (the identifier after the next
+/// `fn` or `static`) and by `export_name = "..."` attributes.
+fn exported_names(text: &str) -> Vec<String> {
+    let mut names = Vec::new();
+    for (i, _) in text.match_indices("no_mangle") {
+        let before = &text[..i];
+        // Only attributes, not mentions in comments or strings.
+        let line_start = before.rfind('\n').map(|p| p + 1).unwrap_or(0);
+        if !text[line_start..i].trim_start().starts_with("#[") {
+            continue;
+        }
+        let rest = &text[i..];
+        let item = rest
+            .split(|c: char| !(c.is_alphanumeric() || c == '_'))
+            .filter(|w| !w.is_empty())
+            .skip_while(|w| *w != "fn" && *w != "static")
+            .nth(1);
+        if let Some(name) = item {
+            names.push(name.to_string());
+        }
+    }
+    for (i, _) in text.match_indices("export_name") {
+        let rest = &text[i..];
+        if let Some(q) = rest.find('"')
+            && let Some(len) = rest[q + 1..].find('"')
+        {
+            names.push(rest[q + 1..q + 1 + len].to_string());
+        }
+    }
+    names
 }
 
 /// Copies `lib` into `dir` with every definition of a symbol in `replaced` renamed to
@@ -179,18 +312,7 @@ fn rename_replaced(
 /// of symbols in `replaced` (defined by slean's Rust crates) are renamed out of the way.
 fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> {
     let root = util::repo_root();
-    let lean_build = match args.value("lean-build") {
-        Some(d) => PathBuf::from(d),
-        None => {
-            let d = root.join("target/lean4/build/release/stage1");
-            if !d.exists() {
-                return Err(format!(
-                    "no Lean build: pass --lean-build or run `cargo xtask lean-build`\n\nusage:\n{USAGE}"
-                ));
-            }
-            d
-        }
-    };
+    let lean_build = lean_build_dir(args)?;
     let include = args
         .value("include")
         .map(PathBuf::from)
@@ -201,10 +323,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
             include.display()
         ));
     }
-    let out = args
-        .value("out")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| root.join("target/slean"));
+    let out = out_dir(args);
     let cc = args
         .value("cc")
         .map(String::from)
