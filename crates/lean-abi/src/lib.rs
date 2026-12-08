@@ -17,6 +17,7 @@
 //!   so; the generated calls follow it); an owned parameter takes a `T`, cloned if need be.
 
 pub mod containers;
+pub mod monad;
 pub mod obj;
 
 #[allow(

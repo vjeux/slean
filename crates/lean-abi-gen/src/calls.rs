@@ -916,6 +916,7 @@ impl LayoutInventory {
 // Signature shapes, for the skeleton generator.
 
 pub mod sig;
+pub mod skeleton;
 
 /// The head constant of `e` under applications and metadata, if any.
 pub(crate) fn head_const(

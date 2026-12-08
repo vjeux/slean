@@ -36,6 +36,35 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if args.iter().any(|a| a == "--check-init-order") {
         return check_init_order(&args, &sysroot);
     }
+    if args.iter().any(|a| a == "--skeleton") {
+        let search = vec![sysroot.join("lib").join("lean")];
+        let mut tdb = TypeDb::load(&search[0])?;
+        let _ = tdb.emit_views(&|m: &str| !m.starts_with("Lake"));
+        let i = args.iter().position(|a| a == "--skeleton").unwrap_or(0);
+        let env = slean_ir::fileenv::FileEnv::open_modules(
+            &["Init", "Std", "Lean", "Lake"].map(slean_ir::name::Name::from_dotted),
+            &search,
+        )?;
+        let mut st = slean_term::Local::new(tdb.db.terms());
+        let (mut functions, mut skipped) = (0, 0);
+        for m in &args[i + 1..] {
+            let ir = lean_abi_gen::calls::module_ir(&search, m)?;
+            let sk = lean_abi_gen::calls::skeleton::module_skeleton(&tdb, &env, &mut st, &ir.decls);
+            println!(
+                "// ===== {m}: {} functions, {} skipped",
+                sk.functions,
+                sk.skipped.len()
+            );
+            println!("{}", sk.code);
+            for (d, why) in &sk.skipped {
+                println!("// skipped {d}: {why}");
+            }
+            functions += sk.functions;
+            skipped += sk.skipped.len();
+        }
+        eprintln!("abi-gen: {functions} functions, {skipped} skipped");
+        return Ok(());
+    }
     if args.iter().any(|a| a == "--sig") {
         let search = vec![sysroot.join("lib").join("lean")];
         let tdb = TypeDb::load(&search[0])?;
@@ -124,6 +153,33 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         ));
     }
     eprintln!("abi-gen: {nregs} built-in registrations translated");
+    // The skeletons of the modules named after --skeletons (calls, IR track), after their views.
+    if let Some(i) = args.iter().position(|a| a == "--skeletons") {
+        let search = vec![sysroot.join("lib").join("lean")];
+        let env = slean_ir::fileenv::FileEnv::open_modules(
+            &["Init", "Std", "Lean", "Lake"].map(slean_ir::name::Name::from_dotted),
+            &search,
+        )?;
+        let mut st = slean_term::Local::new(tdb.db.terms());
+        let (mut functions, mut skipped) = (0, Vec::new());
+        for m in args[i + 1..].iter().take_while(|a| !a.starts_with("--")) {
+            let ir = lean_abi_gen::calls::module_ir(&search, m)?;
+            let sk = lean_abi_gen::calls::skeleton::module_skeleton(&tdb, &env, &mut st, &ir.decls);
+            code.entry(m.clone()).or_default().push_str(&format!(
+                "// The module's compiled definitions, typed (lean-abi-gen's calls).\n{}",
+                sk.code
+            ));
+            functions += sk.functions;
+            skipped.extend(sk.skipped);
+        }
+        eprintln!(
+            "abi-gen: {functions} skeleton functions, {} skipped",
+            skipped.len()
+        );
+        for (d, why) in &skipped {
+            eprintln!("  skipped {d}: {why}");
+        }
+    }
     let files = lean_abi_gen::views::module_files(&code, &modules);
     let out = PathBuf::from("crates/lean-abi/src/gen");
     if out.exists() {

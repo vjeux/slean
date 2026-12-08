@@ -1,0 +1,396 @@
+//! Module skeletons (PORT-DESIGN.md §3): one typed Rust function per compiled definition of a
+//! module, forwarding to its compiled code by its C symbol. Parameter and result types come from
+//! the definition's Lean type ([`crate::types::TypeDb::rust_type_in`]); borrowing, boxing and
+//! erasure come from its IR signature; a `MetaM` or `CoreM` function takes the monad's handle
+//! (`lean_abi::monad`) in place of the contexts and state cells its type unfolds to.
+
+use super::sig::{Signature, signature};
+use crate::types::{Abi, RustTy, TypeDb, rust_ident, snake};
+use rustc_hash::FxHashSet;
+use slean_ir::fileenv::FileEnv;
+use slean_ir::interp::Env;
+use slean_ir::name::{Comp, Name};
+use slean_ir::types::{Decl, ExternEntry, IrType};
+use slean_term::{ExprView, Local, Terms};
+use std::fmt::Write as _;
+
+/// A module's skeleton.
+#[derive(Default)]
+pub struct Skeleton {
+    /// The functions, as Rust code at the module's scope.
+    pub code: String,
+    pub functions: usize,
+    /// Compiled definitions without a function, with the reason.
+    pub skipped: Vec<(String, String)>,
+}
+
+/// A monad with a handle in `lean_abi::monad`: its Lean name, the handle's type, and the fields
+/// holding the arguments it stands for, in their order.
+const HANDLES: &[(&str, &str, &[&str])] = &[
+    ("Lean.Core.CoreM", "crate::monad::CoreM<'_>", &["ctx", "st"]),
+    (
+        "Lean.Meta.MetaM",
+        "crate::monad::MetaM<'_>",
+        &["ctx", "st", "core.ctx", "core.st"],
+    ),
+];
+
+/// The C type of an IR type, `None` for `Void` (never passed) or an unsupported one.
+fn c_type(t: &IrType) -> Option<&'static str> {
+    Some(match t {
+        IrType::Object | IrType::TObject | IrType::Tagged | IrType::Erased => {
+            "*mut crate::lean_object"
+        }
+        IrType::UInt8 => "u8",
+        IrType::UInt16 => "u16",
+        IrType::UInt32 => "u32",
+        IrType::UInt64 => "u64",
+        IrType::USize => "usize",
+        IrType::Float => "f64",
+        IrType::Float32 => "f32",
+        IrType::Void | IrType::Struct(..) | IrType::Union(..) => return None,
+    })
+}
+
+/// Whether a Rust type crosses the ABI the way an IR type of that class does.
+fn agrees(rt: &RustTy, t: &IrType) -> bool {
+    match rt.abi() {
+        Abi::Erased => false,
+        Abi::Object | Abi::TObject => !t.is_scalar(),
+        Abi::Unboxed(s) => c_type(t) == Some(s.rust()),
+    }
+}
+
+/// The Rust type for a value whose Lean type maps to `rt` and whose IR type is `t`: `rt` when
+/// they agree, else the IR's own (`crate::Obj` for an object, the scalar for a scalar).
+fn fit(rt: RustTy, t: &IrType) -> RustTy {
+    if agrees(&rt, t) {
+        return rt;
+    }
+    match t {
+        IrType::UInt8 => RustTy::Scalar(crate::types::Scalar::U8),
+        IrType::UInt16 => RustTy::Scalar(crate::types::Scalar::U16),
+        IrType::UInt32 => RustTy::Scalar(crate::types::Scalar::U32),
+        IrType::UInt64 => RustTy::Scalar(crate::types::Scalar::U64),
+        IrType::USize => RustTy::Scalar(crate::types::Scalar::USize),
+        IrType::Float => RustTy::Scalar(crate::types::Scalar::F64),
+        IrType::Float32 => RustTy::Scalar(crate::types::Scalar::F32),
+        _ => RustTy::Obj,
+    }
+}
+
+/// The function name of a declaration: its last component (after a private prefix), snake case.
+fn base_name(n: &Name) -> String {
+    let comps = n.comps();
+    let last = comps.iter().rev().find_map(|c| match c {
+        Comp::Str(s) => Some(s.to_string()),
+        Comp::Num(_) => None,
+    });
+    rust_ident(&snake(&last.unwrap_or_else(|| "anonymous".into())))
+}
+
+/// The namespace component before the last one, snake case (for disambiguation).
+fn parent_name(n: &Name) -> Option<String> {
+    let strs: Vec<String> = n
+        .comps()
+        .iter()
+        .filter_map(|c| match c {
+            Comp::Str(s) => Some(s.to_string()),
+            Comp::Num(_) => None,
+        })
+        .collect();
+    (strs.len() >= 2).then(|| snake(&strs[strs.len() - 2]))
+}
+
+/// The type parameters `T<i>` a Rust type mentions.
+fn params_of(rt: &RustTy, out: &mut std::collections::BTreeSet<u32>) {
+    match rt {
+        RustTy::Param(i) => {
+            out.insert(*i);
+        }
+        RustTy::View { args, .. } => args.iter().for_each(|a| params_of(a, out)),
+        RustTy::Array(t) | RustTy::List(t) | RustTy::Option(t) => params_of(t, out),
+        RustTy::Prod(a, b) => {
+            params_of(a, out);
+            params_of(b, out);
+        }
+        _ => {}
+    }
+}
+
+/// How the compiled function returns: an `EIO ε α` result, a `BaseIO α` value, or a plain value.
+enum Ret {
+    Eio { value: RustTy, error: RustTy },
+    Plain(RustTy),
+}
+
+/// A type's spelling in a signature: scalars by value, handles with their scalar arguments boxed
+/// (the views' convention).
+fn spell(rt: &RustTy) -> String {
+    crate::views::render_field(rt, &[])
+}
+
+/// Rust code turning the owned C-ABI value `x` into a value of `rt`.
+fn decode(rt: &RustTy, x: &str) -> String {
+    match rt {
+        RustTy::Bool => format!("{x} != 0"),
+        RustTy::Scalar(_) | RustTy::Char | RustTy::Enum { .. } | RustTy::Erased => rt.from_abi(x),
+        _ => format!(
+            "unsafe {{ <{} as crate::Handle>::from_raw({x}) }}",
+            spell(rt)
+        ),
+    }
+}
+
+/// The head constant name and arguments of a type.
+fn spine(
+    tdb: &TypeDb,
+    st: &Local,
+    mut e: slean_term::ExprId,
+) -> (Option<String>, Vec<slean_term::ExprId>) {
+    let mut args = Vec::new();
+    loop {
+        match st.expr_view(e) {
+            ExprView::App(f, a) => {
+                args.push(a);
+                e = f;
+            }
+            ExprView::MData(_, x) => e = x,
+            ExprView::Const(c, _) => {
+                args.reverse();
+                return (Some(tdb.name(c)), args);
+            }
+            _ => {
+                args.reverse();
+                return (None, args);
+            }
+        }
+    }
+}
+
+/// The skeleton of `module` from its IR declarations `decls`.
+pub fn module_skeleton(tdb: &TypeDb, env: &FileEnv, st: &mut Local, decls: &[Decl]) -> Skeleton {
+    let mut sk = Skeleton::default();
+    // Names first, so that colliding ones are told apart by their namespace.
+    let mut fns: Vec<(&Decl, u32)> = Vec::new();
+    for d in decls {
+        if let Some(rec) = tdb.record(&d.name().to_string()) {
+            fns.push((d, rec));
+        }
+    }
+    let mut count: rustc_hash::FxHashMap<String, usize> = rustc_hash::FxHashMap::default();
+    for (d, _) in &fns {
+        *count.entry(base_name(d.name())).or_insert(0) += 1;
+    }
+    let mut used: FxHashSet<String> = FxHashSet::default();
+    for (d, rec) in fns {
+        let lean = d.name().to_string();
+        let mut name = base_name(d.name());
+        if count[&name] > 1 {
+            if let Some(p) = parent_name(d.name()) {
+                name = rust_ident(&format!("{}_{}", p, name.trim_start_matches("r#")));
+            }
+        }
+        while !used.insert(name.clone()) {
+            name = format!("{}_", name);
+        }
+        let ty = slean_term::ExprId(tdb.db.consts()[rec as usize].ty);
+        let arity = d.params().len();
+        let Some(sig) = signature(tdb, st, ty, arity) else {
+            sk.skipped.push((
+                lean,
+                format!("its type does not unfold to {arity} parameters"),
+            ));
+            continue;
+        };
+        match function(tdb, env, st, d, &sig, &name) {
+            Ok(code) => {
+                sk.code.push_str(&code);
+                sk.functions += 1;
+            }
+            Err(why) => sk.skipped.push((lean, why)),
+        }
+    }
+    sk
+}
+
+/// One forwarding function.
+fn function(
+    tdb: &TypeDb,
+    env: &FileEnv,
+    st: &mut Local,
+    d: &Decl,
+    sig: &Signature,
+    name: &str,
+) -> Result<String, String> {
+    let arity = d.params().len() as u32;
+    let lean = d.name().to_string();
+    // The C symbol, and whether it is an extern's C function (which takes no erased arguments).
+    let (symbol, extern_c) = match d {
+        Decl::Extern { ext, .. } => match ext.iter().find(|e| {
+            matches!(e, ExternEntry::Adhoc(b) | ExternEntry::Inline(b, _) | ExternEntry::Standard(b, _)
+                if { let s = b.to_string(); s == "c" || s == "all" })
+        }) {
+            Some(ExternEntry::Standard(_, c)) => (c.clone(), true),
+            Some(ExternEntry::Inline(..)) => return Err("an inline C extern".into()),
+            _ => (env.export_name(d.name()).unwrap_or_else(|| env.symbol_stem(d.name())), false),
+        },
+        _ => (env.export_name(d.name()).unwrap_or_else(|| env.symbol_stem(d.name())), false),
+    };
+    let monad = sig.monad.map(|m| tdb.name(m));
+    let handle = HANDLES.iter().find(|(m, _, fields)| {
+        monad.as_deref() == Some(*m)
+            && sig
+                .params
+                .iter()
+                .zip(d.params())
+                .filter(|(p, q)| p.from_monad && q.ty != IrType::Void)
+                .count()
+                == fields.len()
+    });
+    let mut rust_params: Vec<String> = Vec::new();
+    let mut c_params: Vec<String> = Vec::new();
+    let mut c_args: Vec<String> = Vec::new();
+    let mut generics = std::collections::BTreeSet::new();
+    let mut monad_k = 0;
+    if let Some((_, hty, _)) = handle {
+        rust_params.push(format!("m: {hty}"));
+    }
+    for (i, (p, q)) in sig.params.iter().zip(d.params()).enumerate() {
+        if q.ty == IrType::Void {
+            continue;
+        }
+        let cty = c_type(&q.ty).ok_or_else(|| format!("IR type {:?}", q.ty))?;
+        if q.ty == IrType::Erased {
+            if !extern_c {
+                c_params.push(format!("x{i}: {cty}"));
+                c_args.push("crate::Obj::boxed(0).into_raw()".into());
+            }
+            continue;
+        }
+        c_params.push(format!("x{i}: {cty}"));
+        if p.from_monad
+            && let Some((_, _, fields)) = handle
+        {
+            let f = format!("m.{}", fields[monad_k]);
+            monad_k += 1;
+            c_args.push(if q.borrow {
+                format!("crate::Handle::as_raw({f})")
+            } else {
+                format!("crate::Handle::into_raw({f}.clone())")
+            });
+            continue;
+        }
+        let rt = tdb.rust_type_in(st, p.ty, p.depth, arity);
+        if rt == RustTy::Erased {
+            // A type, a proof or another erased value the IR still takes.
+            c_args.push(if q.ty.is_scalar() {
+                "0".into()
+            } else {
+                "crate::Obj::boxed(0).into_raw()".into()
+            });
+            continue;
+        }
+        let rt = fit(rt, &q.ty);
+        params_of(&rt, &mut generics);
+        let pname = format!(
+            "{}{}",
+            rust_ident(&snake(&tdb.name(p.name))).trim_start_matches("r#"),
+            i
+        );
+        if q.borrow && !q.ty.is_scalar() {
+            rust_params.push(format!("{pname}: &{}", spell(&rt)));
+            c_args.push(format!("crate::Handle::as_raw({pname})"));
+        } else {
+            rust_params.push(format!("{pname}: {}", spell(&rt)));
+            c_args.push(rt.to_abi(&pname));
+        }
+    }
+    let rty = d.result_type();
+    let c_ret = c_type(rty).ok_or_else(|| format!("IR result type {rty:?}"))?;
+    let ret = match spine(tdb, st, sig.result) {
+        (Some(h), args) if h == "EST.Out" && args.len() == 3 && !rty.is_scalar() => Ret::Eio {
+            value: tdb.rust_type_in(st, args[2], arity, arity),
+            error: tdb.rust_type_in(st, args[0], arity, arity),
+        },
+        (Some(h), args) if h == "ST.Out" && args.len() == 2 => {
+            Ret::Plain(fit(tdb.rust_type_in(st, args[1], arity, arity), rty))
+        }
+        _ => Ret::Plain(fit(tdb.rust_type_in(st, sig.result, arity, arity), rty)),
+    };
+    let (ret_ty, decode) = match &ret {
+        Ret::Plain(rt) if *rt == RustTy::Erased => ("()".to_string(), "let _ = r;".to_string()),
+        Ret::Plain(rt) => {
+            params_of(rt, &mut generics);
+            (spell(rt), decode(rt, "r"))
+        }
+        Ret::Eio { value, error } => {
+            params_of(value, &mut generics);
+            params_of(error, &mut generics);
+            let error = if *error == RustTy::Erased {
+                RustTy::Obj
+            } else {
+                error.clone()
+            };
+            let (vty, map) = match value {
+                RustTy::Erased => ("()".to_string(), ".map(|_: crate::Obj| ())".to_string()),
+                RustTy::Bool | RustTy::Scalar(_) => (
+                    value.rust(),
+                    format!(".map(|b: crate::Boxed<{}>| b.get())", value.rust()),
+                ),
+                RustTy::Char => (
+                    "char".into(),
+                    ".map(|b: crate::Boxed<u32>| char::from_u32(b.get()).unwrap_or('\\0'))".into(),
+                ),
+                RustTy::Enum { repr, .. } => (
+                    value.rust(),
+                    format!(
+                        ".map(|b: crate::Boxed<{}>| {}::from_repr(b.get()))",
+                        repr.rust(),
+                        value.rust()
+                    ),
+                ),
+                _ => (spell(value), String::new()),
+            };
+            let inner = if map.is_empty() {
+                vty.clone()
+            } else {
+                "_".into()
+            };
+            (
+                format!("Result<{vty}, {}>", spell(&error)),
+                format!(
+                    "unsafe {{ crate::monad::eio::<{inner}, {}>(r) }}{map}",
+                    spell(&error)
+                ),
+            )
+        }
+    };
+    let generics = if generics.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "<{}>",
+            generics
+                .iter()
+                .map(|i| format!("T{i}: crate::Handle"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
+    };
+    let mut s = String::new();
+    let _ = writeln!(s, "/// `{lean}` (compiled: `{symbol}`)");
+    let _ = writeln!(
+        s,
+        "pub fn {name}{generics}({}) -> {ret_ty} {{",
+        rust_params.join(", ")
+    );
+    let _ = writeln!(s, "    unsafe extern \"C\" {{");
+    let _ = writeln!(s, "        #[link_name = \"{symbol}\"]");
+    let _ = writeln!(s, "        fn f({}) -> {c_ret};", c_params.join(", "));
+    let _ = writeln!(s, "    }}");
+    let _ = writeln!(s, "    let r = unsafe {{ f({}) }};", c_args.join(", "));
+    let _ = writeln!(s, "    {decode}");
+    let _ = writeln!(s, "}}\n");
+    Ok(s)
+}

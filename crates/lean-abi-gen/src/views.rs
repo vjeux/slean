@@ -819,7 +819,7 @@ fn generic_bounds(generics: &[u32]) -> String {
 }
 
 /// A type as a container element or a generic argument (scalars boxed).
-fn render(ty: &RustTy, generics: &[u32]) -> String {
+pub(crate) fn render(ty: &RustTy, generics: &[u32]) -> String {
     match ty {
         RustTy::Bool | RustTy::Scalar(_) | RustTy::Char | RustTy::Enum { .. } => {
             format!("crate::Boxed<{}>", ty.rust())
@@ -847,7 +847,7 @@ fn render(ty: &RustTy, generics: &[u32]) -> String {
 }
 
 /// A field's type in a constructor's parameters and getters: scalars unboxed, the rest handles.
-fn render_field(ty: &RustTy, generics: &[u32]) -> String {
+pub(crate) fn render_field(ty: &RustTy, generics: &[u32]) -> String {
     match ty {
         RustTy::Bool | RustTy::Scalar(_) | RustTy::Char | RustTy::Enum { .. } => ty.rust(),
         t => render(t, generics),
