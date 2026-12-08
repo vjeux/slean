@@ -205,6 +205,25 @@ fn graph_round_trips_mapped_and_relocated() {
         assert!(load_image(&dir.join("missing.img"), "fp-1", dep_regions(regions)).is_none());
         std::fs::write(dir.join("torn.img"), b"olean").unwrap();
         assert!(load_image(&dir.join("torn.img"), "fp-1", dep_regions(regions)).is_none());
+
+        // A dependency region away from its base address (a second copy of Init.Prelude: the
+        // first holds the base): the image's pointers into it follow it, through the image's
+        // relocation table, both when the image maps at its base and when it is relocated too.
+        let moved = read_prelude();
+        let mregions = mk_array(vec![moved]);
+        let deps = dep_regions(mregions);
+        assert_ne!(
+            deps[0].begin, deps[0].base_addr,
+            "the second copy is relocated"
+        );
+        let morig = sample_graph(lean_array_get_core(mregions, 0));
+        let mpath = dir.join("moved.img");
+        save_image(&mpath, "fp-m", morig, dep_regions(mregions)).unwrap();
+        for _ in 0..2 {
+            let mimg = load_image(&mpath, "fp-m", dep_regions(mregions)).expect("image loads");
+            check_graph(mimg, morig);
+        }
+        lean_dec(morig);
         lean_dec(orig);
         std::fs::remove_dir_all(&dir).unwrap();
     }
@@ -326,8 +345,19 @@ fn import_cache_hits_only_identical_keys() {
             (after.ctime(), after.ctime_nsec()),
             (before.ctime(), before.ctime_nsec())
         );
-        let miss = io_value(slean_import_image_load(
+        // the region as mapped before still has its recorded identity (its bytes are unchanged
+        // in memory), so the image still matches it in this process
+        let still = io_value(slean_import_image_load(
             imports, opts, 7, 3, names, cregions,
+        ));
+        assert_eq!(lean_obj_tag(still), 1);
+        // a process reading the rewritten file maps it under its new identity, and misses
+        let pair2 = io_value(lean_compacted_region_read(cname, cdeps, lean_box(0)));
+        let cregion2 = lean_ctor_get(pair2, 1);
+        lean_inc(cregion2);
+        let cregions2 = mk_array(vec![cregion2]);
+        let miss = io_value(slean_import_image_load(
+            imports, opts, 7, 3, names, cregions2,
         ));
         assert!(lean_is_scalar(miss), "a replaced region file must miss");
 

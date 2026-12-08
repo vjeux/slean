@@ -135,24 +135,24 @@ impl Digest {
     /// even when a tool restores its size and modification time.
     pub fn file(&mut self, path: &[u8]) {
         self.bytes(path);
-        let mut st: libc::stat = unsafe { std::mem::zeroed() };
-        let Ok(c) = std::ffi::CString::new(path) else {
-            self.u64(0);
-            return;
-        };
-        // SAFETY: `st` is written by stat.
-        if unsafe { libc::stat(c.as_ptr(), &mut st) } != 0 {
-            self.u64(0);
-            return;
+        match slean_olean_abi::archive::FileId::of_path(path) {
+            Some(id) => {
+                self.u64(1);
+                self.file_id(&id);
+            }
+            None => self.u64(0),
         }
-        self.u64(1);
-        self.u64(st.st_size as u64);
-        self.u64(st.st_mtime as u64);
-        self.u64(st.st_mtime_nsec as u64);
-        self.u64(st.st_ctime as u64);
-        self.u64(st.st_ctime_nsec as u64);
-        self.u64(st.st_dev);
-        self.u64(st.st_ino);
+    }
+
+    /// A file identity's fields (see [`Digest::file`]).
+    pub fn file_id(&mut self, id: &slean_olean_abi::archive::FileId) {
+        self.u64(id.size);
+        self.u64(id.mtime as u64);
+        self.u64(id.mtime_ns);
+        self.u64(id.ctime as u64);
+        self.u64(id.ctime_ns);
+        self.u64(id.dev);
+        self.u64(id.ino);
     }
 
     /// The running binary and every loaded library, by file identity.
@@ -212,10 +212,21 @@ pub unsafe fn import_fingerprint(
         }
         for i in 0..lean_array_size(regions) {
             let fname = lean_ctor_get(lean_array_get_core(regions, i), 0);
-            d.file(std::slice::from_raw_parts(
-                lean_string_cstr(fname),
-                lean_string_size(fname) - 1,
-            ));
+            let path =
+                std::slice::from_raw_parts(lean_string_cstr(fname), lean_string_size(fname) - 1);
+            // the identity of the bytes this process mapped (recorded when the region was read),
+            // else the file's current one
+            match std::str::from_utf8(path)
+                .ok()
+                .and_then(slean_olean_abi::reader::read_identity)
+            {
+                Some(id) => {
+                    d.bytes(path);
+                    d.u64(1);
+                    d.file_id(&id);
+                }
+                None => d.file(path),
+            }
         }
         Ok(d.finish())
     }
@@ -378,6 +389,135 @@ pub unsafe fn census(root: b_lean_obj_arg, deps: &[RegionView]) -> Census {
     }
 }
 
+/// The trailer of an image's relocation table: `[u32 word index]* count:u64 "SLRELOC1"`, after
+/// the region data (the reader ignores bytes past its tables).
+const RELOC_MAGIC: &[u8; 8] = b"SLRELOC1";
+/// File offset of a v3 region's data section: the header, then its size.
+const DATA_OFFSET: usize = slean_olean_abi::reader::HEADER_SIZE + 8;
+
+/// The fields of compacted data (`data`, mapped at `data_base`) that point outside it, i.e. into
+/// a dependency region, as 8-byte word indices into `data`. The object walk is the reader's
+/// (`region_reader`'s layouts).
+fn dep_ref_words(data: &[u8], data_base: u64) -> Result<Vec<u32>, String> {
+    let word = |o: usize| -> Result<u64, String> {
+        data.get(o..o + 8)
+            .map(|b| u64::from_le_bytes(b.try_into().unwrap()))
+            .ok_or_else(|| "truncated image".to_string())
+    };
+    let end = data_base + data.len() as u64;
+    let mut out = Vec::new();
+    let field = |o: usize, out: &mut Vec<u32>| -> Result<(), String> {
+        let v = word(o)?;
+        if v & 1 == 0 && v != 0 && !(data_base..end).contains(&v) {
+            out.push(u32::try_from(o / 8).map_err(|_| "image too large")?);
+        }
+        Ok(())
+    };
+    field(0, &mut out)?;
+    let mut next = 8usize;
+    while next < data.len() {
+        let h = word(next)?;
+        let (cs_sz, other, tag) = ((h >> 32) as u16 as usize, (h >> 48) as u8, (h >> 56) as u8);
+        let sz = match tag {
+            0..=243 => {
+                for i in 0..other as usize {
+                    field(next + 8 + 8 * i, &mut out)?;
+                }
+                cs_sz
+            }
+            245 => {
+                let n = ((word(next + 16)? >> 16) & 0xffff) as usize;
+                for i in 0..n {
+                    field(next + 24 + 8 * i, &mut out)?;
+                }
+                24 + 8 * n
+            }
+            246 => {
+                let (n, cap) = (word(next + 8)? as usize, word(next + 16)? as usize);
+                for i in 0..n {
+                    field(next + 24 + 8 * i, &mut out)?;
+                }
+                24 + 8 * cap
+            }
+            248 => 24 + word(next + 16)? as usize * other as usize,
+            249 => 32 + word(next + 16)? as usize,
+            250 => 24 + 8 * ((word(next + 8)? >> 32) as u32 as i32).unsigned_abs() as usize,
+            251 => {
+                // an unevaluated thunk's closure (always in the image), else its value
+                field(next + if word(next + 8)? == 0 { 16 } else { 8 }, &mut out)?;
+                24
+            }
+            252 => {
+                field(next + 8, &mut out)?;
+                24
+            }
+            244 | 253 => {
+                field(next + 8, &mut out)?;
+                16
+            }
+            t => return Err(format!("object with tag {t} in an image")),
+        };
+        if sz == 0 {
+            return Err("object of size 0 in an image".into());
+        }
+        next += sz.next_multiple_of(8);
+    }
+    Ok(out)
+}
+
+/// Appends the relocation table of a saved image (v3 region bytes).
+fn append_dep_refs(bytes: &mut Vec<u8>) -> Result<(), String> {
+    let base = u64::from_le_bytes(bytes[80..88].try_into().unwrap()) + DATA_OFFSET as u64;
+    let size = u64::from_le_bytes(
+        bytes[slean_olean_abi::reader::HEADER_SIZE..DATA_OFFSET]
+            .try_into()
+            .unwrap(),
+    ) as usize;
+    let words = dep_ref_words(&bytes[DATA_OFFSET..DATA_OFFSET + size], base)?;
+    bytes.reserve(4 * words.len() + 16);
+    for w in &words {
+        bytes.extend_from_slice(&w.to_le_bytes());
+    }
+    bytes.extend_from_slice(&(words.len() as u64).to_le_bytes());
+    bytes.extend_from_slice(RELOC_MAGIC);
+    Ok(())
+}
+
+/// Points the image's references into the regions `moved` at where those regions are (their
+/// `begin`), through the relocation table at the end of the image bytes at `buffer`. `false` if
+/// the image has no valid table.
+unsafe fn fix_dep_refs(buffer: *mut u8, size: usize, moved: &[RegionView]) -> bool {
+    unsafe {
+        let bytes = std::slice::from_raw_parts(buffer, size);
+        if size < DATA_OFFSET + 16 || &bytes[size - 8..] != RELOC_MAGIC {
+            return false;
+        }
+        let n = u64::from_le_bytes(bytes[size - 16..size - 8].try_into().unwrap()) as usize;
+        let Some(table) = (size - 16).checked_sub(4 * n) else {
+            return false;
+        };
+        let data = buffer.add(DATA_OFFSET) as *mut u64;
+        let data_words = (table.saturating_sub(DATA_OFFSET)) / 8;
+        let mut moved = moved.to_vec();
+        moved.sort_by_key(|d| d.base_addr);
+        for i in 0..n {
+            let w = u32::from_le_bytes(bytes[table + 4 * i..table + 4 * i + 4].try_into().unwrap())
+                as usize;
+            if w >= data_words {
+                return false;
+            }
+            let v = *data.add(w) as usize;
+            let j = moved.partition_point(|d| d.base_addr <= v);
+            if let Some(d) = j.checked_sub(1).map(|j| &moved[j])
+                && v < d.base_addr + d.size
+            {
+                *data.add(w) = (d.begin + (v - d.base_addr)) as u64;
+            }
+        }
+        true
+    }
+}
+
 /// Snapshot `root` into the image file `path` (written to a temporary name and renamed into
 /// place), with `fingerprint` checked again on load. Objects of `deps` are referenced, not
 /// copied. Fails on objects that cannot be compacted (external objects).
@@ -408,7 +548,12 @@ pub unsafe fn save_image(
         lean_ctor_set(pair, 1, root);
         let bytes = save_part(&mut st, pair, true);
         lean_dec(pair);
-        let bytes = bytes?;
+        let mut bytes = bytes?;
+        let t = std::time::Instant::now();
+        append_dep_refs(&mut bytes)?;
+        if std::env::var_os("SLEAN_IMAGE_STATS").is_some() {
+            eprintln!("slean-image: relocation table in {:?}", t.elapsed());
+        }
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         }
@@ -439,10 +584,35 @@ pub unsafe fn load_image(
             return None;
         }
         let stats = std::env::var_os("SLEAN_IMAGE_STATS").is_some();
-        let moved = deps.iter().filter(|d| d.begin != d.base_addr).count();
+        let moved: Vec<RegionView> = deps
+            .iter()
+            .filter(|d| d.begin != d.base_addr)
+            .copied()
+            .collect();
         let ndeps = deps.len();
         let t = std::time::Instant::now();
-        let l = read_file(p, deps).ok()?;
+        // With dependency regions away from their base addresses, read as if they were not and
+        // fix just the image's pointers into those (its relocation table), instead of walking
+        // every object.
+        let l = if moved.is_empty() {
+            read_file(p, deps).ok()?
+        } else {
+            let at_base: Vec<RegionView> = deps
+                .iter()
+                .map(|d| RegionView {
+                    begin: d.base_addr,
+                    ..*d
+                })
+                .collect();
+            let l = read_file(p, at_base).ok()?;
+            if !fix_dep_refs(l.buffer, l.size, &moved) {
+                slean_olean_abi::reader::release(l.buffer, l.size, l.is_mmap);
+                read_file(p, deps).ok()?
+            } else {
+                l
+            }
+        };
+        let moved = moved.len();
         if stats {
             eprintln!(
                 "slean-image: loaded {} bytes in {:?} ({}; {moved} of {ndeps} dependency regions not at their base address)",
