@@ -3,9 +3,16 @@
 //! including where the compiled code reuses an exclusive IO result or string slice in place, is
 //! the generated C's.
 
-use crate::cpp::dynlib::{
-    lean_dynlib_get, lean_dynlib_load, lean_dynlib_symbol_run_as_init, lean_mk_io_user_error,
-};
+unsafe extern "C-unwind" {
+    // slean-frontend's ports of Lean's C++ (`src/runtime/...`), and `IO.userError`'s export.
+    fn lean_dynlib_get(dynlib: *mut lean_object, name: *mut lean_object) -> *mut lean_object;
+    fn lean_dynlib_load(path: *mut lean_object) -> *mut lean_object;
+    fn lean_dynlib_symbol_run_as_init(
+        dynlib: *mut lean_object,
+        sym: *mut lean_object,
+    ) -> *mut lean_object;
+    fn lean_mk_io_user_error(s: *mut lean_object) -> *mut lean_object;
+}
 use slean_leanobj::port;
 use slean_leanobj::statics::StaticString;
 use slean_rt::lean::*;

@@ -896,6 +896,10 @@ dependencies = [
 [[package]]
 name = "slean-elab"
 version = "0.0.0"
+dependencies = [
+ "slean-leanobj",
+ "slean-rt",
+]
 
 [[package]]
 name = "slean-export"
@@ -909,6 +913,8 @@ dependencies = [
 name = "slean-frontend"
 version = "0.0.0"
 dependencies = [
+ "slean-core",
+ "slean-elab",
  "slean-grind",
  "slean-image",
  "slean-ir",

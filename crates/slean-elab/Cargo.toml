@@ -7,3 +7,5 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+slean-leanobj = { path = "../slean-leanobj" }
+slean-rt = { path = "../slean-rt" }

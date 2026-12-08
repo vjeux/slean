@@ -7,7 +7,6 @@
 //! it relies on and which track replaces it.
 
 pub mod cpp;
-pub mod lean;
 
 use std::ffi::{CString, OsString, c_char, c_int};
 
@@ -43,7 +42,7 @@ fn run(argc: c_int, argv: *mut *mut c_char) -> Option<i32> {
     std::hint::black_box(import_image_entry_points());
     std::hint::black_box(meta_entry_points());
     std::hint::black_box(kernel_entry_points());
-    std::hint::black_box(lean::entry_points());
+    std::hint::black_box(legacy_entry_points());
     // SAFETY: `argv` holds `argc` valid NUL-terminated strings followed by a null pointer and
     // outlives the call, as `main`'s arguments would.
     Some(unsafe { lean_main(argc, argv) })
@@ -87,5 +86,13 @@ pub fn meta_entry_points() -> &'static [*const ()] {
 pub fn kernel_entry_points() -> Vec<*const ()> {
     let mut v = slean_kernel_lean::entry_points();
     v.extend(slean_grind::entry_points());
+    v
+}
+
+/// The first attempt's module ports (slean-core's and slean-elab's `legacy`), referenced so the
+/// linker keeps them.
+pub fn legacy_entry_points() -> Vec<*const ()> {
+    let mut v = slean_core::legacy::entry_points();
+    v.extend(slean_elab::legacy::entry_points());
     v
 }

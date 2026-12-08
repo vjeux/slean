@@ -2,7 +2,10 @@
 //! Apache 2.0): the registry of internal exception ids (`registerInternalExceptionId`), kept in
 //! the `IO.Ref` `internalExceptionsRef` that the module's runtime initializer creates.
 
-use crate::cpp::dynlib::lean_mk_io_user_error;
+unsafe extern "C-unwind" {
+    // `IO.userError`'s export (`src/Init/System/IOError.lean`): consumes the message.
+    fn lean_mk_io_user_error(s: *mut lean_object) -> *mut lean_object;
+}
 use slean_leanobj::port;
 use slean_leanobj::statics::{ObjOnce, StaticArray, StaticClosure, StaticString, SyncPtr};
 use slean_rt::lean::*;
