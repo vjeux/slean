@@ -23,7 +23,7 @@ Lines: all lines; code: lines with code (no blank, comment or doc-comment lines)
 
 | Part | Modules | Lines | Code |
 |---|--:|--:|--:|
-| Lean's implementation (`src/Lean`) | 1258 | 290505 | 189088 |
+| Lean's implementation (`src/Lean`) | 1258 | 290646 | 189163 |
 | Lake (`src/lake`) | 166 | 31995 | 19823 |
 | LeanExport | 3 | 1026 | 835 |
 | Init (stays Lean) | 668 | 216532 | 140909 |
@@ -36,8 +36,8 @@ For comparison, Lean's C++ (`.cpp` and `.h`):
 |---|--:|--:|
 | `src/initialize` | 2 | 177 |
 | `src/kernel` | 34 | 7556 |
-| `src/library` | 37 | 5898 |
-| `src/runtime` | 83 | 18148 |
+| `src/library` | 38 | 5912 |
+| `src/runtime` | 83 | 18174 |
 | `src/shell` | 2 | 85 |
 | `src/util` | 32 | 3006 |
 
@@ -47,28 +47,28 @@ Totals per subtree of `src/Lean` (each directory with its root module, e.g. `Lea
 
 | Subtree | Modules | Lines | Code |
 |---|--:|--:|--:|
-| `Lean/*.lean (core: Environment, Expr, CoreM, ...)` | 50 | 19786 | 11288 |
+| `Lean/*.lean (core: Environment, Expr, CoreM, ...)` | 50 | 19852 | 11316 |
 | `Lean/Parser` | 18 | 8125 | 4505 |
 | `Lean/ParserCompiler` | 2 | 225 | 166 |
-| `Lean/Elab` | 323 | 77548 | 52130 |
+| `Lean/Elab` | 323 | 77581 | 52154 |
 | `Lean/Elab/Tactic` | 147 | 25635 | 17305 |
-| `Lean/Meta` | 494 | 103633 | 68189 |
-| `Lean/Meta/Tactic` | 298 | 58130 | 39771 |
+| `Lean/Meta` | 494 | 103644 | 68196 |
+| `Lean/Meta/Tactic` | 298 | 58133 | 39773 |
 | `Lean/Meta/Tactic/Grind` | 161 | 30538 | 20886 |
 | `Lean/Meta/Tactic/Simp` | 35 | 7518 | 5420 |
 | `Lean/Meta/Tactic/BVDecide` | 40 | 8106 | 5749 |
 | `Lean/Meta/Sym` | 81 | 14752 | 9199 |
-| `Lean/Compiler` | 119 | 27159 | 18536 |
-| `Lean/Compiler/LCNF` | 85 | 21076 | 14264 |
+| `Lean/Compiler` | 119 | 27166 | 18540 |
+| `Lean/Compiler/LCNF` | 85 | 21083 | 14268 |
 | `Lean/Compiler/IR` | 14 | 4112 | 3065 |
 | `Lean/PrettyPrinter` | 14 | 5273 | 3548 |
 | `Lean/DocString` | 11 | 7239 | 4059 |
 | `Lean/Linter` | 34 | 4030 | 2444 |
 | `Lean/Server` | 45 | 13258 | 9980 |
-| `Lean/Language` | 5 | 1800 | 948 |
+| `Lean/Language` | 5 | 1811 | 955 |
 | `Lean/Widget` | 10 | 1517 | 962 |
 | `Lean/Data` | 67 | 13160 | 7388 |
-| `Lean/Util` | 45 | 4094 | 2622 |
+| `Lean/Util` | 45 | 4107 | 2627 |
 | `Lean/LibrarySuggestions` | 6 | 1001 | 560 |
 | `Lean/PostprocessTraces` | 5 | 704 | 316 |
 | `Lean/Cadical` | 3 | 463 | 281 |
@@ -80,14 +80,14 @@ Who ports what ([PLAN.md](PLAN.md), "The Rust port"), by module prefix (`OWNERS`
 
 | Owner | Modules | Code |
 |---|--:|--:|
-| frontend | 224 | 41565 |
+| frontend | 224 | 41599 |
 | build | 221 | 30765 |
-| elaborator core | 151 | 24673 |
+| elaborator core | 151 | 24683 |
 | kernel | 191 | 23942 |
-| tactics | 185 | 22479 |
-| IR | 121 | 18706 |
+| tactics | 185 | 22481 |
+| IR | 121 | 18710 |
 | kernel perf | 128 | 16224 |
-| olean/db | 132 | 16016 |
+| olean/db | 132 | 16041 |
 | runtime | 71 | 14541 |
 | stays Lean | 1167 | 280660 |
 
@@ -102,21 +102,21 @@ Areas are directories, split while larger than 12000 code lines (`dir/*.lean`: t
 | `Lean/Cadical` | 3 | 463 | 281 | 77 | 74–78 | kernel perf |
 | `Std` | 499 | 198225 | 139751 | 77 | 6–120 | stays Lean |
 | `Lean/Data` | 67 | 13160 | 7388 | 80 | 19–136 | olean/db |
-| `Lean/Util` | 45 | 4094 | 2622 | 81 | 10–140 | olean/db 2588, elaborator core 34 |
-| `Lean/*.lean` | 51 | 19839 | 11335 | 87 | 1–179 | frontend 8843, olean/db 2492 |
+| `Lean/Util` | 45 | 4107 | 2627 | 81 | 10–140 | olean/db 2588, elaborator core 39 |
+| `Lean/*.lean` | 51 | 19905 | 11363 | 87 | 1–179 | frontend 8846, olean/db 2517 |
 | `lake/Lake/Check` | 3 | 235 | 165 | 93 | 83–93 | build |
 | `Lean/Compiler/*.lean` | 20 | 1971 | 1207 | 98 | 73–129 | IR |
 | `Lean/Meta/DiscrTree` | 5 | 1121 | 682 | 98 | 81–106 | elaborator core |
 | `Lean/Elab/InfoTree` | 6 | 1603 | 1010 | 103 | 85–125 | frontend |
-| `Lean/Meta/*.lean` | 79 | 23369 | 14299 | 103 | 43–176 | elaborator core |
+| `Lean/Meta/*.lean` | 79 | 23373 | 14301 | 103 | 43–176 | elaborator core |
 | `Lean/Compiler/IR` | 14 | 4112 | 3065 | 109 | 74–115 | IR |
 | `Lean/Meta/ArgsPacker` | 2 | 658 | 351 | 109 | 22–109 | elaborator core |
 | `Lean/Elab/Tactic/Omega` | 5 | 1901 | 1158 | 110 | 43–148 | tactics |
 | `Lean/ParserCompiler` | 2 | 225 | 166 | 110 | 105–110 | runtime |
 | `Lean/PrettyPrinter` | 14 | 5273 | 3548 | 111 | 77–124 | olean/db |
-| `Lean/Compiler/LCNF/*.lean` | 71 | 18440 | 12579 | 112 | 77–127 | IR |
-| `Lean/Meta/Match` | 19 | 3789 | 2586 | 114 | 82–135 | elaborator core |
-| `Lean/Meta/Tactic/*.lean` | 47 | 9701 | 6079 | 114 | 82–175 | tactics |
+| `Lean/Compiler/LCNF/*.lean` | 71 | 18447 | 12583 | 112 | 77–127 | IR |
+| `Lean/Meta/Match` | 19 | 3793 | 2589 | 114 | 82–135 | elaborator core |
+| `Lean/Meta/Tactic/*.lean` | 47 | 9704 | 6081 | 114 | 82–175 | tactics |
 | `Lean/Parser` | 18 | 8125 | 4505 | 114 | 94–123 | runtime |
 | `Lean/DocString` | 11 | 7239 | 4059 | 115 | 64–131 | runtime |
 | `Lean/Meta/Sym` | 81 | 14752 | 9199 | 119 | 53–169 | kernel perf |
@@ -134,8 +134,8 @@ Areas are directories, split while larger than 12000 code lines (`dir/*.lean`: t
 | `Lean/Elab/Tactic/Do` | 31 | 4886 | 3392 | 137 | 102–150 | tactics |
 | `Lean/Elab/Command` | 3 | 1330 | 856 | 138 | 119–139 | frontend |
 | `lake/Lake/CLI` | 15 | 6524 | 4172 | 138 | 75–182 | build |
-| `Lean/Elab/*.lean` | 71 | 24357 | 16089 | 139 | 81–178 | frontend |
-| `Lean/Language` | 5 | 1800 | 948 | 139 | 95–141 | frontend |
+| `Lean/Elab/*.lean` | 71 | 24390 | 16113 | 139 | 81–178 | frontend |
+| `Lean/Language` | 5 | 1811 | 955 | 139 | 95–141 | frontend |
 | `Lean/Linter` | 34 | 4030 | 2444 | 139 | 84–148 | runtime |
 | `Lean/PostprocessTraces` | 5 | 704 | 316 | 140 | 139–141 | frontend |
 | `Lean/Elab/ConfigEval` | 12 | 2082 | 1258 | 141 | 3–143 | frontend |

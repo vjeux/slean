@@ -18,6 +18,11 @@ pub struct SyncPtr(pub *const lean_object);
 unsafe impl Sync for SyncPtr {}
 
 impl SyncPtr {
+    /// A pointer to the static object `x`.
+    pub const fn of<T>(x: &'static T) -> Self {
+        SyncPtr(x as *const T as *const lean_object)
+    }
+
     /// The boxed scalar `n` (`lean_box`).
     pub const fn boxed(n: usize) -> Self {
         SyncPtr(((n << 1) | 1) as *const lean_object)
@@ -86,23 +91,36 @@ macro_rules! static_string {
 
 /// A static closure with no fixed arguments.
 #[repr(C)]
-pub struct StaticClosure {
+pub struct StaticClosure<const N: usize = 0> {
     header: lean_object,
     fun: *const c_void,
     arity: u16,
     num_fixed: u16,
+    fixed: [SyncPtr; N],
 }
 
 // SAFETY: never written.
-unsafe impl Sync for StaticClosure {}
+unsafe impl<const N: usize> Sync for StaticClosure<N> {}
 
-impl StaticClosure {
+impl StaticClosure<0> {
     pub const fn new(fun: *const c_void, arity: u16) -> Self {
+        StaticClosure::with_fixed(fun, arity, [])
+    }
+}
+
+impl<const N: usize> StaticClosure<N> {
+    /// A closure of `fun` (arity `arity`) with the first `N` arguments fixed.
+    pub const fn with_fixed(fun: *const c_void, arity: u16, fixed: [SyncPtr; N]) -> Self {
         StaticClosure {
-            header: header(size_of::<lean_closure_object>(), 0, LeanClosure as u8),
+            header: header(
+                size_of::<lean_closure_object>() + size_of::<*const lean_object>() * N,
+                0,
+                LeanClosure as u8,
+            ),
             fun,
             arity,
-            num_fixed: 0,
+            num_fixed: N as u16,
+            fixed,
         }
     }
 
