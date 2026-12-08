@@ -58,15 +58,19 @@ impl From<&str> for Delegated {
 }
 
 /// Runs `lake <args>` natively when covered, else says how Lean's Lake gets it. Covered so far:
-/// `lake build [lib targets]` in a workspace whose packages are all configured by
-/// `lakefile.toml` (decoded with Lake's exact messages), with a manifest, and whose plan
-/// slean-build supports (no executables, custom targets or native code), reported with Lake's
-/// monitor output (`--lake-output`); `lake setup-file` in such workspaces (see `setup_file`);
-/// and `lake env [cmd args...]` (see `lake_env`).
+/// `lake build [lib targets]` and `lake setup-file` (see `setup_file`), with Lake's monitor
+/// output, in workspaces whose plan slean-build supports (no executables, custom targets or
+/// native code): configured by `lakefile.toml` (decoded with Lake's exact messages), or by
+/// `lakefile.lean` through Lake's own loader (see `offer`); and `lake env [cmd args...]` (see
+/// `lake_env`).
 pub fn try_lake(args: &[String]) -> Lake {
     // On by default since Lake's tests pass with it (95 of 95, the same build outputs as Lean's
     // Lake gives); `SLEAN_LAKE_NATIVE=0` turns it off.
     if std::env::var_os("SLEAN_LAKE_NATIVE").is_some_and(|v| v == "0") {
+        return Lake::Delegate(None);
+    }
+    // The child side of `offer`: Lean's Lake, unchanged.
+    if super::offer::is_child(args) {
         return Lake::Delegate(None);
     }
     match try_native(args) {
@@ -114,12 +118,20 @@ fn try_native(args: &[String]) -> Result<i32, Delegated> {
         }
     }
     let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
+    if needs_lake_loader(&dir) {
+        return build_through_lake(&inv, args);
+    }
     let (ws, toolchain, manifest_missing) = load_toml_workspace(&dir)?;
     let plan = Plan::new(ws, toolchain, &inv.args).map_err(|e| format!("plan: {e}"))?;
     if manifest_missing {
         create_manifest(&dir, plan.ws.root())?;
     }
     log_native(args);
+    Ok(run_build(&plan, &inv))
+}
+
+/// Builds `plan` as `lake build` does: its exit code.
+fn run_build(plan: &Plan, inv: &Invocation) -> i32 {
     let opts = BuildOptions {
         jobs: std::thread::available_parallelism().map_or(4, |n| n.get()),
         rehash: inv.opts.rehash,
@@ -131,7 +143,7 @@ fn try_native(args: &[String]) -> Result<i32, Delegated> {
         lake_stderr: false,
     };
     let report = plan.build(&opts);
-    Ok(crate::cli::lake_summary(&plan, &opts, &report))
+    crate::cli::lake_summary(plan, &opts, &report)
 }
 
 /// The toolchain of slean's `lake`: the Lean installed next to it (Lake's co-located install),
@@ -234,8 +246,9 @@ fn setup_file(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
         return Err("LAKE_INVALID_CONFIG".into());
     }
     let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
-    if dir.join("lakefile.lean").exists() {
-        return Err("lakefile.lean".into());
+    if needs_lake_loader(&dir) {
+        // Lake reads the header (and stdin) itself.
+        return setup_file_through_lake(inv, args, &file);
     }
     let mut relayed: Option<Vec<String>> = None;
     let header = match header_arg.as_deref() {
@@ -306,12 +319,32 @@ fn run_setup_file(
     }
     let header = match header {
         Some(h) => h,
-        None => {
-            let text = std::fs::read_to_string(&path).map_err(|e| format!("read: {e}"))?;
-            super::header::parse_header(&text).map_err(|_| "header syntax")?
-        }
+        None => file_header(&path)?,
     };
     let (ws, toolchain, manifest_missing) = load_toml_workspace(dir)?;
+    let (plan, edited) = prepare_setup(ws, toolchain, path, header)?;
+    if manifest_missing {
+        create_manifest(dir, plan.ws.root())?;
+    }
+    log_native(args);
+    Ok(build_setup(&plan, &edited, inv))
+}
+
+/// `setupServerModule`'s header when none is given: the file's own (`Lean.parseImports'`).
+fn file_header(path: &std::path::Path) -> Result<super::header::Header, Delegated> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("read: {e}"))?;
+    Ok(super::header::parse_header(&text).map_err(|_| "header syntax")?)
+}
+
+/// The plan that builds the imports of the file at `path` with `header`, and the file as the
+/// build sees it (`setupEditedModule` when it is one of the workspace's modules, else
+/// `setupExternalModule`).
+fn prepare_setup(
+    ws: Workspace,
+    toolchain: Toolchain,
+    path: PathBuf,
+    header: super::header::Header,
+) -> Result<(Plan, super::build::EditedFile), Delegated> {
     let module = super::build::find_module_by_src(&ws, &path);
     let core_lib = toolchain.sysroot.join("lib").join("lean");
     let mut roots = Vec::new();
@@ -336,10 +369,16 @@ fn run_setup_file(
     let mut plan = Plan::from_roots(ws, toolchain, roots).map_err(|e| format!("plan: {e}"))?;
     // The `setup-file` job itself.
     plan.lake_targets = 1;
-    if manifest_missing {
-        create_manifest(dir, plan.ws.root())?;
-    }
-    log_native(args);
+    let edited = super::build::EditedFile {
+        file: path,
+        header,
+        module,
+    };
+    Ok((plan, edited))
+}
+
+/// Builds the imports of `edited` and prints its setup, as `lake setup-file` does: its exit code.
+fn build_setup(plan: &Plan, edited: &super::build::EditedFile, inv: &Invocation) -> i32 {
     let opts = BuildOptions {
         jobs: std::thread::available_parallelism().map_or(4, |n| n.get()),
         rehash: inv.opts.rehash,
@@ -350,25 +389,20 @@ fn run_setup_file(
         lake_output: true,
         lake_stderr: true,
     };
-    let edited = super::build::EditedFile {
-        file: path,
-        header,
-        module,
-    };
     let mut setup = None;
-    let report = plan.build_for(&opts, Some(&edited), &mut setup);
+    let report = plan.build_for(&opts, Some(edited), &mut setup);
     if !report.failed.is_empty() {
         super::build::lake_write(&opts, &crate::cli::lake_failures(&report));
         if opts.no_build {
-            return Ok(3);
+            return 3;
         }
         eprintln!("Failed to build module dependencies.");
-        return Ok(1);
+        return 1;
     }
     match setup {
         Some(Ok(v)) => {
             println!("{}", super::lean_json::compress(&v));
-            Ok(0)
+            0
         }
         other => {
             // Lake computes the setup once the imports are built; failing here is slean's bug.
@@ -378,9 +412,85 @@ fn run_setup_file(
             };
             eprintln!("error: slean: {e}");
             eprintln!("Failed to build module dependencies.");
-            Ok(1)
+            1
         }
     }
+}
+
+/// Whether the workspace at `dir` needs Lake's own loader: a `lakefile.lean` at the root, or in a
+/// dependency the manifest lists.
+fn needs_lake_loader(dir: &std::path::Path) -> bool {
+    dir.join("lakefile.lean").exists()
+        || (dir.join("lake-manifest.json").is_file() && !all_packages_toml(dir))
+}
+
+/// The workspace Lake described, loaded with its configurations, and its toolchain.
+fn described_workspace(d: &super::offer::Description) -> Result<(Workspace, Toolchain), String> {
+    let toolchain = lake_toolchain(&d.root)?;
+    let ws = Workspace::load_described(&d.root, &d.configs, &toolchain.lake)
+        .map_err(|e| format!("workspace: {e}"))?;
+    Ok((ws, toolchain))
+}
+
+/// A child Lake ran the command (`why` names the reason): logged as delegated.
+fn ran_through_lake(why: &str, args: &[String], code: i32) -> Result<i32, Delegated> {
+    log_line(&format!(
+        "delegated (lake loader: {why}): lake {}",
+        args.join(" ")
+    ));
+    Ok(code)
+}
+
+/// `lake build` of a workspace that needs Lake's loader (spec 031 FR14): Lake loads it in a child
+/// and describes it; slean builds when it plans the described workspace, else Lake runs the
+/// command it already loaded.
+fn build_through_lake(inv: &Invocation, args: &[String]) -> Result<i32, Delegated> {
+    let pending = match super::offer::offer(args)? {
+        super::offer::Offer::Ran(code) => return ran_through_lake("not described", args, code),
+        super::offer::Offer::Described(p) => p,
+    };
+    let planned = described_workspace(&pending.description)
+        .and_then(|(ws, tc)| Plan::new(ws, tc, &inv.args).map_err(|e| format!("plan: {e}")));
+    let plan = match planned {
+        Ok(plan) => plan,
+        Err(why) => return ran_through_lake(&why, args, pending.lake_runs()),
+    };
+    if let Err(code) = pending.native() {
+        return ran_through_lake("lake exited", args, code);
+    }
+    log_native(args);
+    Ok(run_build(&plan, inv))
+}
+
+/// `lake setup-file` of a workspace that needs Lake's loader: as [`build_through_lake`], with
+/// the header Lake read (`-` is Lake's to read from stdin).
+fn setup_file_through_lake(
+    inv: &Invocation,
+    args: &[String],
+    file: &str,
+) -> Result<i32, Delegated> {
+    let pending = match super::offer::offer(args)? {
+        super::offer::Offer::Ran(code) => return ran_through_lake("not described", args, code),
+        super::offer::Offer::Described(p) => p,
+    };
+    let path = std::fs::canonicalize(file).unwrap_or_else(|_| PathBuf::from(file));
+    let header = match &pending.description.header {
+        None => file_header(&path).map_err(|d| d.why),
+        Some(h) => header_json(&h.to_string()).ok_or_else(|| "header JSON".to_string()),
+    };
+    let prepared = header.and_then(|h| {
+        let (ws, tc) = described_workspace(&pending.description)?;
+        prepare_setup(ws, tc, path, h).map_err(|d| d.why)
+    });
+    let (plan, edited) = match prepared {
+        Ok(p) => p,
+        Err(why) => return ran_through_lake(&why, args, pending.lake_runs()),
+    };
+    if let Err(code) = pending.native() {
+        return ran_through_lake("lake exited", args, code);
+    }
+    log_native(args);
+    Ok(build_setup(&plan, &edited, inv))
 }
 
 /// What Lake does on a workspace's first load when the root requires nothing

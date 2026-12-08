@@ -246,6 +246,45 @@ pub struct Workspace {
 impl Workspace {
     /// Loads the workspace rooted at `root_dir`.
     pub fn load(root_dir: &Path, lake: &Path) -> Result<Workspace, ConfigError> {
+        Workspace::load_with(
+            root_dir,
+            &|file: &Path| config::load_config(file, lake),
+            lake,
+        )
+    }
+
+    /// Loads the workspace rooted at `root_dir` with the configurations Lake loaded: each
+    /// `lakefile.lean` package's configuration is the TOML `described` holds for its directory
+    /// (what `translate-config` writes for it), and `lakefile.toml` files are decoded as usual.
+    pub fn load_described(
+        root_dir: &Path,
+        described: &std::collections::HashMap<PathBuf, String>,
+        lake: &Path,
+    ) -> Result<Workspace, ConfigError> {
+        let config_of = |file: &Path| {
+            if file.extension().and_then(|e| e.to_str()) == Some("toml") {
+                return config::load_config(file, lake);
+            }
+            let dir = file
+                .parent()
+                .and_then(|d| std::fs::canonicalize(d).ok())
+                .unwrap_or_default();
+            match described.get(&dir) {
+                Some(toml) => config::parse_toml_config(toml),
+                None => Err(ConfigError(format!(
+                    "{}: not in Lake's description of the workspace",
+                    file.display()
+                ))),
+            }
+        };
+        Workspace::load_with(root_dir, &config_of, lake)
+    }
+
+    fn load_with(
+        root_dir: &Path,
+        config_of: &dyn Fn(&Path) -> Result<PackageConfig, ConfigError>,
+        lake: &Path,
+    ) -> Result<Workspace, ConfigError> {
         let root_dir = std::fs::canonicalize(root_dir)
             .map_err(|e| ConfigError(format!("{}: {e}", root_dir.display())))?;
         let manifest = Manifest::load(&root_dir)?;
@@ -255,7 +294,7 @@ impl Workspace {
                 root_dir.display()
             ))
         })?;
-        let root_cfg = config::load_config(&root_cfg_file, lake)?;
+        let root_cfg = config_of(&root_cfg_file)?;
         let mut packages = vec![Package {
             ws_idx: 0,
             dir: root_dir.clone(),
@@ -293,7 +332,7 @@ impl Workspace {
                                 dir.display()
                             ))
                         })?;
-                let cfg = config::load_config(&cfg_file, lake)?;
+                let cfg = config_of(&cfg_file)?;
                 packages.push(Package {
                     ws_idx: packages.len(),
                     dir,

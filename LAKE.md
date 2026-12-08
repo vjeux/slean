@@ -54,16 +54,20 @@ slean's `lake` runs these natively and hands everything else to the compiled Lak
   0.41 s for `slean build`.
 - `lake setup-file`, which the Lean server runs for every file it opens: jobs on stderr, the
   setup as compressed JSON, the stdin header relayed to Lake when delegating.
+- `lakefile.lean` workspaces through Lake's own loader (lean-patches/0071, spec 031 FR14): a
+  child run of the compiled Lake loads the workspace and describes it as JSON, then exits on
+  slean's verdict or runs the command itself. Mathlib is not described yet: ProofWidgets
+  declares custom `target`s (its JavaScript bundle), so Lake builds it.
 
-In the tests/lake and tests/pkg gate, 172 of 1,247 runs are native.
+In the tests/lake and tests/pkg gate, 207 of 1,249 runs are native (87 through Lake's loader).
 
 ## Next
 
 1. Lake's verbose monitor and its ANSI progress line on terminals (both delegated now).
 2. Executables, shared libraries and other facets on the build engine.
-3. `lakefile.lean` workspaces: a hook after Lake loads the workspace hands it to the Rust build
-   (parked until SAFETY.md's generated export glue), then custom targets and facets through the
-   views.
+3. Custom targets (ProofWidgets', hence Mathlib's builds): the described child could build them
+   on request, then custom facets through the views. In-process loading once SAFETY.md's
+   export glue exists.
 4. `Lean.Server` after the frontend's language driver and info trees; `Lean.Widget` last. The
    incremental engine's resident server (B4) is built here.
 

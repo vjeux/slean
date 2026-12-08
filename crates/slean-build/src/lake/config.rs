@@ -268,6 +268,8 @@ pub struct PackageConfig {
     pub lean: LeanConfig,
     pub extra_dep_targets: Vec<Name>,
     pub precompile_modules: bool,
+    /// `preferReleaseBuild`: the package's `extraDep` job fetches its cloud release.
+    pub prefer_release_build: bool,
     pub allow_import_all: bool,
     pub bootstrap: bool,
     pub enable_artifact_cache: Option<bool>,

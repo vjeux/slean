@@ -817,8 +817,38 @@ impl Plan {
             lake_pkgs,
         };
         plan.check_supported()?;
+        plan.check_acyclic()?;
         plan.compute_extra_deps()?;
         Ok(plan)
+    }
+
+    /// Refuses a plan whose imports form a cycle (a module importing itself included): Lake
+    /// reports it in the module's job (`module imports itself`, `build cycle detected`), which
+    /// the native report does not reproduce.
+    fn check_acyclic(&self) -> Result<(), String> {
+        let n = self.modules.len();
+        let mut indegree: Vec<usize> = self.deps.iter().map(|d| d.len()).collect();
+        let mut rdeps: Vec<Vec<usize>> = vec![Vec::new(); n];
+        for (i, ds) in self.deps.iter().enumerate() {
+            for &d in ds {
+                rdeps[d].push(i);
+            }
+        }
+        let mut ready: Vec<usize> = (0..n).filter(|&i| indegree[i] == 0).collect();
+        let mut done = 0;
+        while let Some(i) = ready.pop() {
+            done += 1;
+            for &r in &rdeps[i] {
+                indegree[r] -= 1;
+                if indegree[r] == 0 {
+                    ready.push(r);
+                }
+            }
+        }
+        match (0..n).find(|&i| indegree[i] > 0) {
+            Some(i) if done < n => Err(format!("import cycle through {}", self.modules[i].name)),
+            _ => Ok(()),
+        }
     }
 
     /// The number of jobs Lake's monitor counts for building this plan (`lake build`'s
@@ -982,6 +1012,10 @@ impl Plan {
             }
             if p.config.enable_artifact_cache == Some(true) {
                 bad.push("enableArtifactCache".into());
+            }
+            // Lake's `extraDep` job of a dependency fetches its cloud release first.
+            if p.config.prefer_release_build && p.ws_idx != 0 {
+                bad.push("preferReleaseBuild".into());
             }
             if !bad.is_empty() {
                 return Err(format!(
@@ -1383,7 +1417,7 @@ impl Plan {
             .map(|p| p.display().to_string())
             .collect::<Vec<_>>()
             .join(":");
-        let costs = self.estimated_costs();
+        let costs = self.estimated_costs(opts.lake_output);
         let order_prio =
             dag::critical_path(&self.deps, &costs.iter().map(|c| c.0).collect::<Vec<_>>());
         let measured: Vec<OnceLock<u64>> = (0..n).map(|_| OnceLock::new()).collect();
@@ -1429,7 +1463,7 @@ impl Plan {
             }
         }
         if !opts.dry_run && measured.iter().any(|m| m.get().is_some()) {
-            self.save_durations(&measured);
+            self.save_durations(&measured, opts.lake_output);
         }
         if let Some(e) = edited {
             *setup_out = Some(self.edited_setup(e, &done));
@@ -1481,7 +1515,21 @@ impl Plan {
         })
     }
 
-    fn durations_file(&self) -> PathBuf {
+    /// Where measured build times persist: `.lake/slean/` for slean's own commands; for
+    /// `lake`, which must write only what Lake writes (spec 031 FR3), the user's cache directory,
+    /// keyed by the workspace root.
+    fn durations_file(&self, lake: bool) -> PathBuf {
+        if lake {
+            let cache = std::env::var_os("XDG_CACHE_HOME")
+                .map(PathBuf::from)
+                .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
+                .unwrap_or_else(std::env::temp_dir);
+            let key = Hash::of_text(&self.ws.root_dir.to_string_lossy()).hex();
+            return cache
+                .join("slean")
+                .join("durations")
+                .join(format!("{key}.json"));
+        }
         self.ws
             .root_dir
             .join(".lake")
@@ -1492,8 +1540,8 @@ impl Plan {
     /// Each module's expected build time in milliseconds, and whether it was measured: the
     /// previous build's time, else half a millisecond per byte of source (on Mathlib, a rough
     /// median). Only relative values matter, for longest-path-first scheduling.
-    fn estimated_costs(&self) -> Vec<(u64, bool)> {
-        let known: HashMap<String, u64> = std::fs::read_to_string(self.durations_file())
+    fn estimated_costs(&self, lake: bool) -> Vec<(u64, bool)> {
+        let known: HashMap<String, u64> = std::fs::read_to_string(self.durations_file(lake))
             .ok()
             .and_then(|s| serde_json::from_str(&s).ok())
             .unwrap_or_default();
@@ -1515,7 +1563,7 @@ impl Plan {
     /// length; on `j` cores, at least the sum over `j`.
     pub fn critical_path_report(&self) -> (u64, u64, Vec<(Name, u64)>) {
         let costs: Vec<u64> = self
-            .estimated_costs()
+            .estimated_costs(false)
             .iter()
             .map(|&(ms, measured)| if measured { ms } else { 0 })
             .collect();
@@ -1539,8 +1587,8 @@ impl Plan {
         )
     }
 
-    fn save_durations(&self, measured: &[OnceLock<u64>]) {
-        let path = self.durations_file();
+    fn save_durations(&self, measured: &[OnceLock<u64>], lake: bool) {
+        let path = self.durations_file(lake);
         let mut known: BTreeMap<String, u64> = std::fs::read_to_string(&path)
             .ok()
             .and_then(|s| serde_json::from_str(&s).ok())

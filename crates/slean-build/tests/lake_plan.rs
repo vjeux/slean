@@ -154,3 +154,54 @@ fn no_build_failures_are_lakes() {
     );
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// spec 031 FR15: plans whose imports form a cycle go to Lake, which reports `module imports
+/// itself` and the build cycle in the module's job (tests/lake/tests/badImport).
+#[test]
+fn import_cycles_go_to_lake() {
+    let root = fresh("cycle");
+    write(
+        &root.join("lakefile.toml"),
+        "name = \"cyc\"\n\n[[lean_lib]]\nname = \"Lib\"\n",
+    );
+    write(&root.join("Lib/S.lean"), "import Lib.S\n");
+    write(&root.join("Lib/T.lean"), "import Lib.U\n");
+    write(&root.join("Lib/U.lean"), "import Lib.T\n");
+    write(&root.join("Lib/V.lean"), "def v := 1\n");
+    for target in ["+Lib.S", "+Lib.T"] {
+        let err = plan(&root, &[target]).err().expect("planned");
+        assert!(err.contains("import cycle"), "{target}: {err}");
+    }
+    assert!(plan(&root, &["+Lib.V"]).is_ok());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// spec 031 FR15: a dependency that prefers its cloud release (`preferReleaseBuild`) goes to
+/// Lake, whose `extraDep` job fetches the release first (tests/lake/tests/noRelease).
+#[test]
+fn release_builds_go_to_lake() {
+    let root = fresh("release");
+    write(
+        &root.join("dep/lakefile.toml"),
+        "name = \"dep\"\npreferReleaseBuild = true\n\n[[lean_lib]]\nname = \"Dep\"\n",
+    );
+    write(&root.join("dep/Dep.lean"), "def d := 1\n");
+    write(
+        &root.join("lakefile.toml"),
+        "name = \"test\"\n\n[[lean_lib]]\nname = \"Test\"\n\n[[require]]\nname = \"dep\"\npath = \"dep\"\n",
+    );
+    write(&root.join("Test.lean"), "import Dep\n");
+    let err = plan(&root, &["Test"]).err().expect("planned");
+    assert!(err.contains("preferReleaseBuild"), "{err}");
+    // The root's own preference fetches nothing.
+    write(
+        &root.join("dep/lakefile.toml"),
+        "name = \"dep\"\n\n[[lean_lib]]\nname = \"Dep\"\n",
+    );
+    write(
+        &root.join("lakefile.toml"),
+        "name = \"test\"\npreferReleaseBuild = true\n\n[[lean_lib]]\nname = \"Test\"\n\n[[require]]\nname = \"dep\"\npath = \"dep\"\n",
+    );
+    assert!(plan(&root, &["Test"]).is_ok());
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -97,6 +97,21 @@ frames follow tasks); without it they are identities too. Allocation- and heartb
 module's allocation sites change). When the frontend ports `Lean.Language.Lean`, the calls move
 into its Rust and the patch goes.
 
+### 0071-lake-slean-describe.patch
+
+For slean's native `lake` (the build track; spec 031): a hidden option,
+`--slean-describe=<dir>` (`LakeOptions.sleanDescribe?`, `Lake/CLI/Main.lean`), with which
+`lake build` and `lake setup-file` offer the workspace Lake loaded (`sleanDescribe`,
+`Lake/CLI/Serve.lean`). When every package declares only targets a `lakefile.toml` can express,
+Lake writes the packages (directory, configuration file, and the TOML that `translate-config`
+writes for each) and the setup header as JSON to `<dir>/workspace.json` and waits for
+`<dir>/verdict`: `native` exits with code 254 and slean's lake builds; anything else returns,
+and Lake runs the command as usual. slean's lake passes the option to a child run of itself for
+`lakefile.lean` workspaces only; an option is not inherited by the processes Lake starts, as an
+environment variable would be. Without the option nothing changes: no other code path, and
+`Lake.DSL` is untouched. A bridge until SAFETY.md's generated export glue lets slean call
+`sleanDescribe`'s JSON in-process (PORTING.md).
+
 ## Recording set (`--recording`)
 
 ### recording/0001-slean-hooks.patch

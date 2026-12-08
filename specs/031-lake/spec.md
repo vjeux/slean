@@ -28,6 +28,8 @@ slean's `lake` runs the commands its Rust implementation covers on slean-build's
 - **FR11 — The gate.** A change to the Lake path MUST pass Lean's `tests/lake` and `tests/pkg` with slean's toolchain before it lands.
 - **FR12 — `lake setup-file` as Lake runs it.** The native `setup-file` MUST report its jobs on stderr, print the file's module setup as compressed JSON on stdout, exit 2 silently without a configuration, and read a header only as Lean's derived `FromJson` does; when it has read the header from stdin (`-`) and then hands the invocation to Lake, it MUST pass that line as the argument instead.
 - **FR13 — Failures and `--no-build`.** The failures a build lists MUST be the jobs that logged an error, in the order they finished, not the modules skipped after a failed import. Under `--no-build`, an out-of-date module's job MUST fail with Lake's `target is out-of-date and needs to be rebuilt` and the run MUST exit 3 (a regression of Dec 8: the native build exited 1, listing skipped modules too).
+- **FR14 — Lake's loader for `lakefile.lean` (the describe protocol, lean-patches/0071).** For a workspace the Rust decoder cannot load itself (a `lakefile.lean` at the root or in a dependency), slean's `lake` MUST run itself as a child with `--slean-describe=<dir>` and nothing else changed, so that the processes Lake starts never inherit the request. The child, Lean's compiled Lake, MUST describe the workspace (writing it and waiting for a verdict) only when every package declares only targets a `lakefile.toml` can express, and MUST exit with 254 only on the `native` verdict. On any other verdict, and when it does not describe the workspace, the child runs the command, and its run (output, files, exit code) MUST be the result. slean MUST give the `native` verdict only for a workspace it plans, and it MUST NOT print or write anything before the verdict.
+- **FR15 — What else goes to Lake.** A plan whose imports form a cycle (a module importing itself included), and a dependency that prefers its cloud release (`preferReleaseBuild`), MUST go to Lake: it reports the cycle in the module's job and fetches the release in the package's `extraDep` job (tests/lake/tests/badImport and noRelease, regressions of Dec 8 once `lakefile.lean` workspaces became native).
 
 ## Verification plan
 
@@ -46,6 +48,8 @@ slean's `lake` runs the commands its Rust implementation covers on slean-build's
 | FR11 | `oracle lean-tests` | integration |
 | FR12 | `setup_file_headers_as_lake_reads_them`; `oracle lean-tests` (tests/lake/tests/setupFile and the setup-file runs of other tests) | unit, integration |
 | FR13 | `no_build_failures_are_lakes`; `oracle lean-tests` | unit, integration |
+| FR14 | `the_offer_is_an_argument_not_inherited`; `described_workspaces_build_natively_on_the_verdict`; `lake_runs_what_slean_does_not_build`; `undescribed_workspaces_are_lakes_run`; `oracle lean-tests` (the lakefile.lean workspaces of tests/lake and tests/pkg, both verdicts) | unit, integration |
+| FR15 | `import_cycles_go_to_lake`; `release_builds_go_to_lake`; `oracle lean-tests` | unit, integration |
 
 ## Decision log
 
@@ -65,6 +69,10 @@ Lake's verbose monitor shows every job in completion order, and on a terminal it
 
 The Lean server runs `lake setup-file <file> -` for every file it opens, so the native path covers it with the build's engine and Lake's monitor on stderr. The header line it reads from stdin cannot be put back for Lake; a delegated run passes it as the header argument, which Lake parses exactly as it parses the line. Considered and rejected: delegating every `-` invocation (the server's only form) and imitating Lake's JSON error messages. Dec 8, 2026.
 
+### DEC-5 — `lakefile.lean` through Lake's loader in a child, until `export!`
+
+Agreed with the coordinator, Dec 8: Lake itself loads `lakefile.lean` workspaces (elaboration, dependency resolution, manifest), so their load output and files stay Lake's, and the loaded workspace reaches the Rust build as JSON from a child run (FR14), which needs no FFI and no `unsafe`. A request in an environment variable was rejected: the processes Lake starts would inherit it. A verdict after the description (rather than the child exiting right away) lets slean refuse a plan without Lake loading the workspace twice. The child moves in-process once SAFETY.md's export glue exists. Dec 8, 2026.
+
 ## Open questions
 
-- **OQ1 — `lakefile.lean` workspaces.** They are the largest delegated group (200 runs of 1,249 in the gate). PORT-DESIGN.md sends them through slean's frontend; the plan is a Lake hook that hands the workspace Lake loaded to the Rust build, which needs SAFETY.md's generated export glue.
+- **OQ1 — `lakefile.lean` workspaces in-process.** FR14's child run costs a process start; once SAFETY.md's generated export glue exists, slean can call the patch's description in-process, with the same JSON.

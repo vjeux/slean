@@ -649,7 +649,12 @@ impl D {
                         p.fixed_toolchain = b;
                     }
                 }
-                "preferReleaseBuild" | "reservoir" | "libPrefixOnWindows" => {
+                "preferReleaseBuild" => {
+                    if let Ok(b) = self.bool(v) {
+                        p.prefer_release_build = b;
+                    }
+                }
+                "reservoir" | "libPrefixOnWindows" => {
                     let _ = self.bool(v);
                 }
                 "extraDepTargets" => {
@@ -1106,6 +1111,7 @@ pub fn load_toml_config(input: &str, file_name: &str) -> Result<PackageConfig, V
         lean: LeanConfig::default(),
         extra_dep_targets: Vec::new(),
         precompile_modules: false,
+        prefer_release_build: false,
         allow_import_all: false,
         bootstrap: false,
         enable_artifact_cache: None,
