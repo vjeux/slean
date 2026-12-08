@@ -50,6 +50,9 @@ pub fn entry_points() -> Vec<*const ()> {
         l_SleanCore_pArraySet as *const (),
         l_SleanCore_pArrayPop as *const (),
         l_SleanCore_pArrayGet as *const (),
+        l_SleanCore_nameRBMapInsert as *const (),
+        l_SleanCore_nameRBMapErase as *const (),
+        l_SleanCore_nameRBMapFind as *const (),
     ]
 }
 
@@ -178,6 +181,28 @@ pub unsafe extern "C" fn l_SleanCore_pArrayGet(_alpha: Obj, t: Obj, i: Obj) -> O
     unsafe {
         option(
             crate::data::persistent_array::get(t, lean_unbox(i)).map(|v| {
+                lean_inc(v);
+                v
+            }),
+        )
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanCore_nameRBMapInsert(t: Obj, k: Obj, v: Obj) -> Obj {
+    unsafe { crate::data::rbmap::insert(crate::name::quick_cmp, t, k, v) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanCore_nameRBMapErase(t: Obj, k: Obj) -> Obj {
+    unsafe { crate::data::rbmap::erase(crate::name::quick_cmp, k, t) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanCore_nameRBMapFind(t: Obj, k: Obj) -> Obj {
+    unsafe {
+        option(
+            crate::data::rbmap::find(crate::name::quick_cmp, t, k).map(|v| {
                 lean_inc(v);
                 v
             }),
