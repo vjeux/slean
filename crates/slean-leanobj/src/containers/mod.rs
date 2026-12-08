@@ -1,6 +1,6 @@
 //! Lean's containers on Lean objects, as Lean's compiler specializes them into the modules that
-//! use them: `Std.HashMap`/`Std.HashSet` ([`hash_map`]) and `Array.qsort` ([`array`]). Each
-//! operation allocates and reuses cells exactly
+//! use them: `Std.HashMap`/`Std.HashSet` ([`hash_map`]), `Array.qsort` ([`array`]) and
+//! `Lean.PersistentHashMap` ([`phash_map`]). Each operation allocates and reuses cells exactly
 //! where the compiled specialization does (heartbeats count small allocations; PORTING.md, "Write
 //! from the Lean source"), so ports of modules that use these containers stay heartbeat-exact.
 //!
@@ -13,6 +13,7 @@
 
 pub mod array;
 pub mod hash_map;
+pub mod phash_map;
 
 use slean_rt::lean::*;
 
