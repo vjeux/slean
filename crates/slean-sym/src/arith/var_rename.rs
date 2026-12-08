@@ -2,44 +2,45 @@
 //! its affiliates, Apache 2.0): renaming and collecting the variables of the commutative ring
 //! solver's `Power`, `Mon`, `Poly` and `Expr` (`Lean.Meta.Tactic.Grind.VarRename`'s `VarRename`
 //! and `VarCollector`).
+//!
+//! On lean-types' handles (SAFETY.md): the entry points below still take raw pointers until IR's
+//! `export!`, `collectVar` is `import!`ed here until lean-calls has it, and the `Std.HashMap`
+//! lookup goes through slean-leanobj's container until olean/db's safe twin lands.
 
-use crate::num::nat_of;
-use lean_abi::init::grind::ring::comm_solver::{
+use lean_obj::ffi::{as_raw, borrow, from_raw, into_raw};
+use lean_obj::{Nat, Obj};
+use lean_types::Option as LOption;
+use lean_types::init::grind::ring::comm_solver::{
     Expr, ExprView, Mon, MonView, Poly, PolyView, Power,
 };
-use lean_abi::{Handle, Nat};
+use lean_types::prelude::*;
 use slean_leanobj::compiled::O;
 use slean_leanobj::containers::{NAT, hash_map};
-use slean_rt::lean::*;
+use slean_rt::lean::lean_dec;
 
 const MODULE: &str = "Lean.Meta.Sym.Arith.VarRename";
 
-unsafe extern "C" {
-    fn l_Lean_Meta_Grind_collectVar(x: O, s: O) -> O;
+lean_obj::import! {
+    /// `Lean.Meta.Grind.collectVar`: `s.insert x`.
+    pub fn collect_var(x: Nat, s: Obj) -> Obj = "l_Lean_Meta_Grind_collectVar";
 }
 
 /// `f x` for `f : VarRename`, a one-field structure, so its `map : Std.HashMap Var Var` itself:
 /// `f.map[x]?.getD 0`.
-fn rename(f: O, x: &Nat) -> Nat {
-    unsafe {
-        let r = hash_map::get_opt(&NAT, f, x.as_raw());
-        if lean_is_scalar(r) {
-            return nat_of(0);
-        }
-        let v = lean_ctor_get(r, 0);
-        lean_inc(v);
-        lean_dec(r);
-        Nat::from_raw(v)
-    }
+fn rename(f: &Obj, x: &Nat) -> Nat {
+    // SAFETY: `f` is a `Std.HashMap Nat Nat`; `get_opt` borrows the map and the key and returns
+    // an owned `Option Nat`.
+    let r: LOption<Nat> = unsafe { from_raw(hash_map::get_opt(&NAT, as_raw(f), as_raw(x))) };
+    r.get().cloned().unwrap_or_else(|| Nat::small(0))
 }
 
 /// `Power.renameVars pw f`: `{ pw with x := f pw.x }`.
-pub fn power_rename_vars(pw: &Power, f: O) -> Power {
+pub fn power_rename_vars(pw: &Power, f: &Obj) -> Power {
     Power::mk(rename(f, pw.x()), pw.k().clone())
 }
 
 /// `Mon.renameVars m f`.
-pub fn mon_rename_vars(m: &Mon, f: O) -> Mon {
+pub fn mon_rename_vars(m: &Mon, f: &Obj) -> Mon {
     match m.view() {
         MonView::Unit => Mon::unit(),
         MonView::Mult { p, m } => Mon::mult(power_rename_vars(p, f), mon_rename_vars(m, f)),
@@ -47,7 +48,7 @@ pub fn mon_rename_vars(m: &Mon, f: O) -> Mon {
 }
 
 /// `Poly.renameVars p f`.
-pub fn poly_rename_vars(p: &Poly, f: O) -> Poly {
+pub fn poly_rename_vars(p: &Poly, f: &Obj) -> Poly {
     match p.view() {
         PolyView::Num { .. } => p.clone(),
         PolyView::Add { k, v, p } => {
@@ -57,7 +58,7 @@ pub fn poly_rename_vars(p: &Poly, f: O) -> Poly {
 }
 
 /// `Expr.renameVars e f`.
-pub fn expr_rename_vars(e: &Expr, f: O) -> Expr {
+pub fn expr_rename_vars(e: &Expr, f: &Obj) -> Expr {
     match e.view() {
         ExprView::Num { .. } | ExprView::NatCast { .. } | ExprView::IntCast { .. } => e.clone(),
         ExprView::Var { i } => Expr::var(rename(f, i)),
@@ -69,18 +70,13 @@ pub fn expr_rename_vars(e: &Expr, f: O) -> Expr {
     }
 }
 
-/// `collectVar x s`: `s.insert x`.
-fn collect_var(x: &Nat, s: O) -> O {
-    unsafe { l_Lean_Meta_Grind_collectVar(x.clone().into_raw(), s) }
-}
-
 /// `Power.collectVars pw s`.
-pub fn power_collect_vars(pw: &Power, s: O) -> O {
-    collect_var(pw.x(), s)
+pub fn power_collect_vars(pw: &Power, s: Obj) -> Obj {
+    collect_var(pw.x().clone(), s)
 }
 
 /// `Mon.collectVars m s`: the powers' variables, in order.
-pub fn mon_collect_vars(mut m: &Mon, mut s: O) -> O {
+pub fn mon_collect_vars(mut m: &Mon, mut s: Obj) -> Obj {
     while let MonView::Mult { p, m: rest } = m.view() {
         s = power_collect_vars(p, s);
         m = rest;
@@ -89,7 +85,7 @@ pub fn mon_collect_vars(mut m: &Mon, mut s: O) -> O {
 }
 
 /// `Poly.collectVars p s`: the monomials' variables, in order.
-pub fn poly_collect_vars(mut p: &Poly, mut s: O) -> O {
+pub fn poly_collect_vars(mut p: &Poly, mut s: Obj) -> Obj {
     while let PolyView::Add { v, p: rest, .. } = p.view() {
         s = mon_collect_vars(v, s);
         p = rest;
@@ -98,10 +94,10 @@ pub fn poly_collect_vars(mut p: &Poly, mut s: O) -> O {
 }
 
 /// `Expr.collectVars e s`: the variables, left to right.
-pub fn expr_collect_vars(e: &Expr, s: O) -> O {
+pub fn expr_collect_vars(e: &Expr, s: Obj) -> Obj {
     match e.view() {
         ExprView::Num { .. } | ExprView::NatCast { .. } | ExprView::IntCast { .. } => s,
-        ExprView::Var { i } => collect_var(i, s),
+        ExprView::Var { i } => collect_var(i.clone(), s),
         ExprView::Neg { a } | ExprView::Pow { a, .. } => expr_collect_vars(a, s),
         ExprView::Add { a, b } | ExprView::Sub { a, b } | ExprView::Mul { a, b } => {
             expr_collect_vars(b, expr_collect_vars(a, s))
@@ -109,15 +105,13 @@ pub fn expr_collect_vars(e: &Expr, s: O) -> O {
     }
 }
 
-fn own<T: Handle>(o: O) -> T {
-    unsafe { T::from_raw(o) }
-}
-
 macro_rules! rename_entry {
     ($name:ident, $boxed:ident, $lean:literal, $f:ident) => {
-        slean_leanobj::entry!(MODULE, $lean, fn $name(e: O, f: O) -> O, owned [e], $f(&own(e), f).into_raw());
+        slean_leanobj::entry!(MODULE, $lean, fn $name(e: O, f: O) -> O, owned [e],
+            into_raw($f(&from_raw(e), borrow(&f))));
         #[unsafe(no_mangle)]
         pub unsafe extern "C" fn $boxed(e: O, f: O) -> O {
+            // SAFETY: the boxed convention owns every argument; the unboxed form borrows `f`.
             unsafe {
                 let r = $name(e, f);
                 lean_dec(f);
@@ -126,7 +120,6 @@ macro_rules! rename_entry {
         }
     };
 }
-
 rename_entry!(
     l_Lean_Grind_CommRing_Power_renameVars,
     l_Lean_Grind_CommRing_Power_renameVars___boxed,
@@ -152,13 +145,13 @@ rename_entry!(
     expr_rename_vars
 );
 slean_leanobj::entry!(MODULE, "Lean.Grind.CommRing.Power.collectVars",
-    fn l_Lean_Grind_CommRing_Power_collectVars(e: O, s: O) -> O, owned [e, s], power_collect_vars(&own(e), s));
+    fn l_Lean_Grind_CommRing_Power_collectVars(e: O, s: O) -> O, owned [e, s], into_raw(power_collect_vars(&from_raw(e), from_raw(s))));
 slean_leanobj::entry!(MODULE, "Lean.Grind.CommRing.Mon.collectVars",
-    fn l_Lean_Grind_CommRing_Mon_collectVars(e: O, s: O) -> O, owned [e, s], mon_collect_vars(&own(e), s));
+    fn l_Lean_Grind_CommRing_Mon_collectVars(e: O, s: O) -> O, owned [e, s], into_raw(mon_collect_vars(&from_raw(e), from_raw(s))));
 slean_leanobj::entry!(MODULE, "Lean.Grind.CommRing.Poly.collectVars",
-    fn l_Lean_Grind_CommRing_Poly_collectVars(e: O, s: O) -> O, owned [e, s], poly_collect_vars(&own(e), s));
+    fn l_Lean_Grind_CommRing_Poly_collectVars(e: O, s: O) -> O, owned [e, s], into_raw(poly_collect_vars(&from_raw(e), from_raw(s))));
 slean_leanobj::entry!(MODULE, "Lean.Grind.CommRing.Expr.collectVars",
-    fn l_Lean_Grind_CommRing_Expr_collectVars(e: O, s: O) -> O, owned [e, s], expr_collect_vars(&own(e), s));
+    fn l_Lean_Grind_CommRing_Expr_collectVars(e: O, s: O) -> O, owned [e, s], into_raw(expr_collect_vars(&from_raw(e), from_raw(s))));
 
 slean_leanobj::module_init! {
     module: MODULE,

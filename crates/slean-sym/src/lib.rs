@@ -18,6 +18,7 @@ pub mod is_class;
 pub mod lit_values;
 pub mod max_fvar;
 pub mod monad;
+pub mod names;
 pub mod num;
 pub mod offset;
 pub mod simp;

@@ -1002,6 +1002,8 @@ name = "slean-grind"
 version = "0.0.0"
 dependencies = [
  "lean-abi",
+ "lean-obj",
+ "lean-types",
  "slean-leanobj",
  "slean-rt",
  "slean-sym",
@@ -1199,6 +1201,8 @@ name = "slean-sym"
 version = "0.0.0"
 dependencies = [
  "lean-abi",
+ "lean-obj",
+ "lean-types",
  "slean-leanobj",
  "slean-rt",
 ]
