@@ -1,8 +1,10 @@
-//! `slean build`: the command-line entry point.
+//! `slean build` and `slean setup-file`: the command-line entry points.
 
-use crate::lake::build::{BuildOptions, Plan, Toolchain};
+use crate::lake::build::{BuildOptions, EditedFile, Plan, Toolchain, find_module_by_src};
+use crate::lake::config::{find_config_file, string_to_name};
+use crate::lake::header::{Header, Import, parse_header};
 use crate::lake::workspace::Workspace;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 const USAGE: &str = "usage: slean build [<target>...] [options]
@@ -21,14 +23,18 @@ options:
   -v, --verbose     print every module's depHash
   -h, --help        this message";
 
+fn default_jobs() -> usize {
+    std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(1)
+}
+
 /// Runs `slean build` with the arguments after `build`; returns the exit code.
 pub fn main(args: &[String]) -> i32 {
     let mut dir = PathBuf::from(".");
     let mut targets = Vec::new();
     let mut opts = BuildOptions {
-        jobs: std::thread::available_parallelism()
-            .map(|n| n.get())
-            .unwrap_or(1),
+        jobs: default_jobs(),
         rehash: false,
         no_build: false,
         verbose: false,
@@ -105,4 +111,155 @@ fn usage_error(msg: &str) -> i32 {
 fn fail(msg: &str) -> i32 {
     eprintln!("error: {msg}");
     1
+}
+
+/// Parses a `Lean.ModuleHeader` as JSON (what the Lean server sends to `setup-file` on stdin).
+pub fn parse_header_json(s: &str) -> Option<Header> {
+    let v: serde_json::Value = serde_json::from_str(s.trim()).ok()?;
+    let imports = v
+        .get("imports")?
+        .as_array()?
+        .iter()
+        .map(|i| {
+            Some(Import {
+                module: string_to_name(i.get("module")?.as_str()?),
+                import_all: i
+                    .get("importAll")
+                    .and_then(|b| b.as_bool())
+                    .unwrap_or(false),
+                is_exported: i
+                    .get("isExported")
+                    .and_then(|b| b.as_bool())
+                    .unwrap_or(true),
+                is_meta: i.get("isMeta").and_then(|b| b.as_bool()).unwrap_or(false),
+            })
+        })
+        .collect::<Option<Vec<_>>>()?;
+    Some(Header {
+        imports,
+        is_module: v.get("isModule")?.as_bool()?,
+    })
+}
+
+/// `lake setup-file` (`lake/Lake/CLI/Serve.lean`) for the workspace at `dir`: builds the imports
+/// of `file` (with `header`, or the file's own) and returns its `ModuleSetup`. Errors carry Lake's
+/// exit code: 1 for a failure, 2 when `dir` has no Lake configuration, 3 when imports are out of
+/// date and `no_build` is set.
+pub fn setup_file_in(
+    dir: &Path,
+    file: &Path,
+    header: Option<Header>,
+    no_build: bool,
+) -> Result<serde_json::Value, (i32, String)> {
+    let config_file = find_config_file(dir, None).ok_or((2, String::new()))?;
+    let toolchain = Toolchain::detect(dir).map_err(|e| (1, e))?;
+    let path = std::fs::canonicalize(dir.join(file)).unwrap_or(file.to_path_buf());
+    if std::fs::canonicalize(&config_file).ok().as_ref() == Some(&path) {
+        let lake_lib = toolchain
+            .sysroot
+            .join("lib")
+            .join("lean")
+            .join("libLake_shared.so");
+        return Ok(
+            serde_json::json!({"name": "lakefile", "isModule": false, "importArts": {},
+            "dynlibs": [], "plugins": [{"path": lake_lib.display().to_string()}], "options": {}}),
+        );
+    }
+    let header = match header {
+        Some(h) => h,
+        None => {
+            let text = std::fs::read_to_string(&path)
+                .map_err(|e| (1, format!("{}: {e}", path.display())))?;
+            parse_header(&text).map_err(|e| {
+                (
+                    1,
+                    format!("{}:{}:{}: {}", file.display(), e.line, e.column, e.message),
+                )
+            })?
+        }
+    };
+    let ws = Workspace::load(dir, &toolchain.lake)
+        .map_err(|e| (1, format!("{}\nFailed to load the Lake workspace.", e.0)))?;
+    let module = find_module_by_src(&ws, &path);
+    let roots = header
+        .imports
+        .iter()
+        .filter_map(|imp| {
+            ws.find_modules(&imp.module)
+                .first()
+                .map(|&(pi, li)| (pi, li, imp.module.clone()))
+        })
+        .collect();
+    let plan = Plan::from_roots(ws, toolchain, roots).map_err(|e| (1, e))?;
+    let opts = BuildOptions {
+        jobs: default_jobs(),
+        rehash: false,
+        no_build,
+        verbose: false,
+        dry_run: false,
+    };
+    let edited = EditedFile {
+        file: path,
+        header,
+        module,
+    };
+    let mut setup = None;
+    let report = plan.build_for(&opts, Some(&edited), &mut setup);
+    if !report.failed.is_empty() {
+        return Err(if no_build {
+            (3, String::new())
+        } else {
+            (1, "Failed to build module dependencies.".into())
+        });
+    }
+    setup
+        .unwrap_or_else(|| Err("no setup computed".into()))
+        .map_err(|e| (1, e))
+}
+
+/// `slean setup-file <file> [-] [--no-build] [--no-cache]`: what the Lean server's file worker
+/// runs (as `$LAKE setup-file`, `src/Lean/Server/FileWorker/SetupFile.lean`) to build a file's
+/// imports and get its `ModuleSetup`. With `-`, the file's header comes as JSON on stdin. Exit
+/// codes follow Lake: 0 success (the setup on stdout), 1 error, 2 no Lake configuration in the
+/// current directory, 3 imports out of date with `--no-build`.
+pub fn setup_file(args: &[String]) -> i32 {
+    let mut file = None;
+    let mut header_from_stdin = false;
+    let mut no_build = false;
+    for a in args {
+        match a.as_str() {
+            "-" => header_from_stdin = true,
+            "--no-build" => no_build = true,
+            "--no-cache" => {}
+            f => file = Some(PathBuf::from(f)),
+        }
+    }
+    let Some(file) = file else {
+        eprintln!("usage: slean setup-file <file> [-] [--no-build] [--no-cache]");
+        return 1;
+    };
+    let header = if header_from_stdin {
+        let mut s = String::new();
+        if let Err(e) = std::io::Read::read_to_string(&mut std::io::stdin(), &mut s) {
+            return fail(&format!("reading the header from stdin: {e}"));
+        }
+        match parse_header_json(&s) {
+            Some(h) => Some(h),
+            None => return fail(&format!("invalid module header on stdin: {s}")),
+        }
+    } else {
+        None
+    };
+    match setup_file_in(Path::new("."), &file, header, no_build) {
+        Ok(v) => {
+            println!("{v}");
+            0
+        }
+        Err((code, msg)) => {
+            if !msg.is_empty() {
+                eprintln!("{msg}");
+            }
+            code
+        }
+    }
 }

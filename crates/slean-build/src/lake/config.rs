@@ -192,6 +192,7 @@ impl BuildType {
 pub struct LeanConfig {
     pub build_type: BuildType,
     pub lean_options: LeanOptions,
+    pub more_server_options: LeanOptions,
     pub more_lean_args: Vec<String>,
     pub weak_lean_args: Vec<String>,
     pub platform_independent: Option<bool>,
@@ -377,6 +378,10 @@ fn decode_lean_config(t: &toml::Table) -> LeanConfig {
         build_type,
         lean_options: t
             .get("leanOptions")
+            .map(decode_lean_options)
+            .unwrap_or_default(),
+        more_server_options: t
+            .get("moreServerOptions")
             .map(decode_lean_options)
             .unwrap_or_default(),
         more_lean_args: get_strings(t, "moreLeanArgs"),

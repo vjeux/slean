@@ -60,6 +60,13 @@ fn main() {
                 .collect();
             std::process::exit(slean_build::cli::main(&rest));
         }
+        Some("setup-file") => {
+            let rest: Vec<String> = args[2..]
+                .iter()
+                .map(|a| a.to_string_lossy().into_owned())
+                .collect();
+            std::process::exit(slean_build::cli::setup_file(&rest));
+        }
         _ => {}
     }
     match slean_frontend::lean_main_with(&args) {

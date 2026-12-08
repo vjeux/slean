@@ -15,8 +15,8 @@ fn write(path: &Path, text: &str) {
     std::fs::write(path, text).unwrap();
 }
 
-fn fixture() -> PathBuf {
-    let root = std::env::temp_dir().join(format!("slean-lake-compat-{}", std::process::id()));
+fn fixture(tag: &str) -> PathBuf {
+    let root = std::env::temp_dir().join(format!("slean-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let bar = root.join("bar");
     write(
@@ -87,7 +87,7 @@ fn slean(tc: &Toolchain, dir: &Path, dry_run: bool) -> (usize, usize, Vec<String
 
 #[test]
 fn lake_and_slean_agree() {
-    let ws = fixture();
+    let ws = fixture("lake-compat");
     let tc = toolchain(&ws);
 
     // Lake builds; slean computes the same depHash for every module.
@@ -124,4 +124,62 @@ fn lake_and_slean_agree() {
     assert_eq!(slean(&tc, &ws, false), (5, 0, vec![]));
 
     let _ = std::fs::remove_dir_all(ws.parent().unwrap());
+}
+
+/// `slean setup-file` returns what `lake setup-file` returns, for modules of each kind, a header
+/// given on stdin, and the lakefile itself.
+#[test]
+fn setup_file_matches_lake() {
+    let ws = fixture("setup-file");
+    let root = ws.parent().unwrap().to_path_buf();
+    let tc = toolchain(&ws);
+    let (ok, out) = lake(&tc, &ws, &["build"]);
+    assert!(ok, "lake build failed:\n{out}");
+    let lake_setup = |args: &[&str], stdin: Option<&str>| -> serde_json::Value {
+        use std::io::Write;
+        let mut child = Command::new(&tc.lake)
+            .args(args)
+            .current_dir(&ws)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(stdin.unwrap_or("").as_bytes())
+            .unwrap();
+        let out = child.wait_with_output().unwrap();
+        assert!(
+            out.status.success(),
+            "lake {args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        serde_json::from_slice(&out.stdout).unwrap()
+    };
+    for file in [
+        "Foo.lean",
+        "Foo/Basic.lean",
+        "Foo/Legacy.lean",
+        "Foo/Meta.lean",
+        "lakefile.toml",
+    ] {
+        let ours = slean_build::cli::setup_file_in(&ws, Path::new(file), None, false).unwrap();
+        assert_eq!(ours, lake_setup(&["setup-file", file], None), "{file}");
+    }
+    let header = r#"{"imports":[{"module":"Foo.Basic","importAll":false,"isExported":true,"isMeta":false},{"module":"Init","importAll":false,"isExported":true,"isMeta":false}],"isModule":true}"#;
+    let ours = slean_build::cli::setup_file_in(
+        &ws,
+        Path::new("Foo/Meta.lean"),
+        slean_build::cli::parse_header_json(header),
+        false,
+    )
+    .unwrap();
+    assert_eq!(
+        ours,
+        lake_setup(&["setup-file", "Foo/Meta.lean", "-"], Some(header))
+    );
+    let _ = std::fs::remove_dir_all(&root);
 }

@@ -92,12 +92,34 @@ impl Package {
 
     /// `LeanLib.leanOptions`: build type, then package, then library options.
     pub fn lib_lean_options(&self, lib: &LeanLibConfig) -> LeanOptions {
-        let bt = std::cmp::min_by_key(self.config.lean.build_type, lib.lean.build_type, |b| {
-            *b as u8
-        });
-        bt.lean_options()
+        self.lib_build_type(lib)
+            .lean_options()
             .append(&self.config.lean.lean_options)
             .append(&lib.lean.lean_options)
+    }
+
+    /// `LeanLib.buildType`: the lower of the package's and the library's.
+    pub fn lib_build_type(&self, lib: &LeanLibConfig) -> config::BuildType {
+        std::cmp::min_by_key(self.config.lean.build_type, lib.lean.build_type, |b| {
+            *b as u8
+        })
+    }
+
+    /// `Package.moreServerOptions`: the package's `leanOptions`, then its `moreServerOptions`.
+    pub fn server_options(&self) -> LeanOptions {
+        self.config
+            .lean
+            .lean_options
+            .append(&self.config.lean.more_server_options)
+    }
+
+    /// `LeanLib.serverOptions`, the options of a module opened in the editor.
+    pub fn lib_server_options(&self, lib: &LeanLibConfig) -> LeanOptions {
+        self.lib_build_type(lib)
+            .lean_options()
+            .append(&self.server_options())
+            .append(&lib.lean.lean_options)
+            .append(&lib.lean.more_server_options)
     }
 
     /// `LeanLib.leanArgs` (the build type adds none).

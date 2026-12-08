@@ -21,6 +21,7 @@ use std::time::Instant;
 /// The reference Lean toolchain that runs the builds.
 #[derive(Clone, Debug)]
 pub struct Toolchain {
+    pub sysroot: PathBuf,
     pub lean: PathBuf,
     pub lake: PathBuf,
     pub version: String,
@@ -71,6 +72,7 @@ impl Toolchain {
             .unwrap_or("")
             .to_string();
         Ok(Toolchain {
+            sysroot,
             lean,
             lake,
             version,
@@ -630,7 +632,15 @@ impl Plan {
                 resolve_target(&ws, t, &mut roots)?;
             }
         }
+        Plan::from_roots(ws, toolchain, roots)
+    }
 
+    /// A plan for the given modules (package, library, name) and all their workspace imports.
+    pub fn from_roots(
+        ws: Workspace,
+        toolchain: Toolchain,
+        roots: Vec<(usize, usize, Name)>,
+    ) -> Result<Plan, String> {
         let mut modules: Vec<Module> = Vec::new();
         let mut by_name: HashMap<Name, usize> = HashMap::new();
         let mut frontier = Vec::new();
@@ -901,12 +911,21 @@ impl Plan {
     /// `fetchImportInfo`.
     fn import_info(&self, i: usize, done: &[OnceLock<Done>]) -> Result<ImportInfo, String> {
         let m = &self.modules[i];
-        let header = &self.inputs[i].header;
+        self.import_info_for(&m.name, &m.lean_file, &self.inputs[i].header, done)
+    }
+
+    fn import_info_for(
+        &self,
+        name: &Name,
+        file: &Path,
+        header: &Header,
+        done: &[OnceLock<Done>],
+    ) -> Result<ImportInfo, String> {
         let non_module = !header.is_module;
-        let mut info = ImportInfo::nil(&m.name);
+        let mut info = ImportInfo::nil(name);
         for imp in &header.imports {
-            if imp.module == m.name {
-                return Err(format!("{}: module imports itself", m.lean_file.display()));
+            if &imp.module == name {
+                return Err(format!("{}: module imports itself", file.display()));
             }
             let mods = self.ws.find_modules(&imp.module);
             if mods.is_empty() {
@@ -915,7 +934,7 @@ impl Plan {
             if mods.len() > 1 {
                 return Err(format!(
                     "{}: module '{}' is provided by several packages; not supported by slean build yet",
-                    m.lean_file.display(),
+                    file.display(),
                     imp.module
                 ));
             }
@@ -937,7 +956,22 @@ impl Plan {
         direct: &HashMap<Name, Vec<Vec<PathBuf>>>,
         done: &[OnceLock<Done>],
     ) -> BTreeMap<String, Vec<Vec<PathBuf>>> {
-        let non_module = !self.inputs[i].header.is_module;
+        self.trans_import_arts_for(
+            self.inputs[i].header.is_module,
+            &self.inputs[i].imports,
+            direct,
+            done,
+        )
+    }
+
+    fn trans_import_arts_for(
+        &self,
+        is_module: bool,
+        direct_imports: &[(Import, Option<usize>)],
+        direct: &HashMap<Name, Vec<Vec<PathBuf>>>,
+        done: &[OnceLock<Done>],
+    ) -> BTreeMap<String, Vec<Vec<PathBuf>>> {
+        let non_module = !is_module;
         struct Entry {
             m: usize,
             import_all: bool,
@@ -961,7 +995,7 @@ impl Plan {
         let mut q: Vec<Entry> = Vec::new();
         // `foldr` over the direct imports, so the first import is enqueued last.
         let mut per_import: Vec<Vec<Entry>> = Vec::new();
-        for (imp, r) in self.inputs[i].imports.iter() {
+        for (imp, r) in direct_imports.iter() {
             let Some(m) = *r else { continue };
             let mut sub = Vec::new();
             enqueue(
@@ -1023,38 +1057,14 @@ impl Plan {
         let m = &self.modules[i];
         let p = &self.ws.packages[m.pkg];
         let l = &p.config.lean_libs[m.lib];
-        let opts: LeanOptions = p.lib_lean_options(l);
-        let mut o = Map::new();
-        for (n, v) in &opts.0 {
-            o.insert(n.to_string(), v.to_json());
-        }
         let arts = self.trans_import_arts(i, &info.direct_arts, done);
-        let mut a = Map::new();
-        for (k, v) in arts {
-            a.insert(
-                k,
-                Value::Array(
-                    v.into_iter()
-                        .map(|g| {
-                            Value::Array(
-                                g.into_iter()
-                                    .map(|p| Value::String(p.display().to_string()))
-                                    .collect(),
-                            )
-                        })
-                        .collect(),
-                ),
-            );
-        }
-        json!({
-            "name": m.name.to_string(),
-            "package": p.id(),
-            "isModule": self.inputs[i].header.is_module,
-            "importArts": Value::Object(a),
-            "dynlibs": [],
-            "plugins": [],
-            "options": Value::Object(o),
-        })
+        setup_value(
+            &m.name.to_string(),
+            p.id(),
+            self.inputs[i].header.is_module,
+            arts,
+            &p.lib_lean_options(l),
+        )
     }
 
     /// Hashes of the outputs, from `.hash` files unless `rehash` (`fetchFileHash`), writing the
@@ -1095,8 +1105,14 @@ impl Plan {
     }
 
     /// Builds the plan: every module whose trace differs from its `.trace` file is rebuilt with
-    /// the reference `lean`, in dependency order, longest remaining path first.
-    pub fn build(&self, opts: &BuildOptions) -> BuildReport {
+    /// the reference `lean`, in dependency order, longest remaining path first. With `edited`,
+    /// also computes the setup of that file (for `setup-file`) into `setup_out`.
+    pub fn build_for(
+        &self,
+        opts: &BuildOptions,
+        edited: Option<&EditedFile>,
+        setup_out: &mut Option<Result<Value, String>>,
+    ) -> BuildReport {
         let n = self.modules.len();
         let done: Vec<OnceLock<Done>> = (0..n).map(|_| OnceLock::new()).collect();
         let dep_hashes: Vec<OnceLock<Hash>> = (0..n).map(|_| OnceLock::new()).collect();
@@ -1152,7 +1168,54 @@ impl Plan {
         if !opts.dry_run && measured.iter().any(|m| m.get().is_some()) {
             self.save_durations(&measured);
         }
+        if let Some(e) = edited {
+            *setup_out = Some(self.edited_setup(e, &done));
+        }
         report
+    }
+
+    /// Builds the plan. See [`Plan::build_for`].
+    pub fn build(&self, opts: &BuildOptions) -> BuildReport {
+        let mut unused = None;
+        self.build_for(opts, None, &mut unused)
+    }
+
+    /// `setupEditedModule` / `setupExternalModule`: the setup of a file opened in the editor,
+    /// once its imports are built.
+    fn edited_setup(&self, e: &EditedFile, done: &[OnceLock<Done>]) -> Result<Value, String> {
+        let name = match &e.module {
+            Some((_, _, n)) => n.clone(),
+            None => Name::from_dotted("_unknown"),
+        };
+        let info = self.import_info_for(&name, &e.file, &e.header, done)?;
+        let imports: Vec<(Import, Option<usize>)> = e
+            .header
+            .imports
+            .iter()
+            .map(|imp| (imp.clone(), self.by_name.get(&imp.module).copied()))
+            .collect();
+        let arts =
+            self.trans_import_arts_for(e.header.is_module, &imports, &info.direct_arts, done);
+        Ok(match &e.module {
+            Some((pi, li, n)) => {
+                let p = &self.ws.packages[*pi];
+                let l = &p.config.lean_libs[*li];
+                setup_value(
+                    &n.to_string(),
+                    p.id(),
+                    e.header.is_module,
+                    arts,
+                    &p.lib_server_options(l),
+                )
+            }
+            None => setup_value(
+                "_unknown",
+                None,
+                e.header.is_module,
+                arts,
+                &self.ws.root().server_options(),
+            ),
+        })
     }
 
     fn durations_file(&self) -> PathBuf {
@@ -1403,6 +1466,81 @@ impl Plan {
         }
         Ok(log)
     }
+}
+
+/// The JSON of a `Lean.ModuleSetup`, as `lean --setup` and `lake setup-file` use it.
+fn setup_value(
+    name: &str,
+    package: Option<String>,
+    is_module: bool,
+    arts: BTreeMap<String, Vec<Vec<PathBuf>>>,
+    opts: &LeanOptions,
+) -> Value {
+    let mut o = Map::new();
+    for (n, v) in &opts.0 {
+        o.insert(n.to_string(), v.to_json());
+    }
+    let mut a = Map::new();
+    for (k, v) in arts {
+        a.insert(
+            k,
+            Value::Array(
+                v.into_iter()
+                    .map(|g| {
+                        Value::Array(
+                            g.into_iter()
+                                .map(|p| Value::String(p.display().to_string()))
+                                .collect(),
+                        )
+                    })
+                    .collect(),
+            ),
+        );
+    }
+    let mut obj = Map::new();
+    obj.insert("name".into(), json!(name));
+    if let Some(p) = package {
+        obj.insert("package".into(), json!(p));
+    }
+    obj.insert("isModule".into(), json!(is_module));
+    obj.insert("importArts".into(), Value::Object(a));
+    obj.insert("dynlibs".into(), json!([]));
+    obj.insert("plugins".into(), json!([]));
+    obj.insert("options".into(), Value::Object(o));
+    Value::Object(obj)
+}
+
+/// A file opened in the editor, for `setup-file`: a workspace module, or a file outside any
+/// library (`_unknown`).
+pub struct EditedFile {
+    pub file: PathBuf,
+    pub header: Header,
+    /// The workspace module the file is, if any: package, library and name.
+    pub module: Option<(usize, usize, Name)>,
+}
+
+/// `Lib.findModuleBySrc?` over the workspace: the module whose source file is `path`.
+pub fn find_module_by_src(ws: &Workspace, path: &Path) -> Option<(usize, usize, Name)> {
+    for p in &ws.packages {
+        for (li, l) in p.config.lean_libs.iter().enumerate() {
+            let src = p.lib_src_dir(l);
+            let Ok(rel) = path.strip_prefix(&src) else {
+                continue;
+            };
+            let Some(rel) = rel.to_str().and_then(|s| s.strip_suffix(".lean")) else {
+                continue;
+            };
+            let name = Name(
+                rel.split('/')
+                    .map(|c| super::hash::NamePart::Str(c.to_string()))
+                    .collect(),
+            );
+            if l.is_buildable_module(&name) {
+                return Some((p.ws_idx, li, name));
+            }
+        }
+    }
+    None
 }
 
 /// `LogEntry.ofSerialMessage` for a JSON message printed by `lean --json`: `None` if the line
