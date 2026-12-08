@@ -88,13 +88,6 @@ impl Slean {
                 env.push((k, v));
             }
         }
-        // Import images read and write a cache outside the oracle's control
-        // (~/.cache/slean/images: a second miss of an import set saves its image, later runs load
-        // it), so a result would depend on that cache's state, and so would CPU and memory. Off
-        // unless a run asks for them (`--images`, `--slean-env SLEAN_IMAGES=…`; spec 040 FR17).
-        if !env.iter().any(|(k, _)| k == "SLEAN_IMAGES") {
-            env.push(("SLEAN_IMAGES".to_string(), "0".to_string()));
-        }
         env.sort();
         let mut k = hash::KeyBuilder::new("slean");
         k.hash(hash::file(&bin)?);
@@ -214,4 +207,39 @@ mod tests {
         );
         assert_eq!(decline_reason(Some(2), "error: x", true), None);
     }
+}
+
+/// The import-image cache a slean environment uses, when images are on: its directory, the
+/// images it holds (count and bytes) and the import sets it has only marked as seen once (a
+/// second miss saves an image). `None` when images are off or no directory is set.
+pub fn image_cache_state(env: &[(String, String)]) -> Option<(PathBuf, usize, u64, usize)> {
+    if env.iter().any(|(k, v)| k == "SLEAN_IMAGES" && v == "0") {
+        return None;
+    }
+    let dir = PathBuf::from(&env.iter().find(|(k, _)| k == "SLEAN_IMAGE_DIR")?.1);
+    let (mut images, mut bytes, mut seen) = (0, 0, 0);
+    if let Ok(rd) = std::fs::read_dir(&dir) {
+        for e in rd.flatten() {
+            let name = e.file_name().to_string_lossy().to_string();
+            if name.ends_with(".seen") {
+                seen += 1;
+            } else if let Ok(m) = e.metadata()
+                && m.is_file()
+            {
+                images += 1;
+                bytes += m.len();
+            }
+        }
+    }
+    Some((dir, images, bytes, seen))
+}
+
+/// One line describing an image cache's state.
+pub fn image_cache_line(state: &(PathBuf, usize, u64, usize)) -> String {
+    format!(
+        "{} image(s), {:.1} GB, {} import set(s) seen once",
+        state.1,
+        state.2 as f64 / 1e9,
+        state.3
+    )
 }

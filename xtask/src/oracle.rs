@@ -506,7 +506,18 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // A context whose slean (if any) runs with `extra` added to its environment.
     let make_ctx = |extra: Vec<(String, String)>| -> Result<Ctx, String> {
         let slean = match &bin {
-            Some(b) => Some(Slean::with_env(b, [env.clone(), extra].concat())?),
+            Some(b) => {
+                // spec 040 FR17: images on (slean's default) with the oracle's own cache, unless
+                // the run sets its own (`--images` passes, `--slean-env`).
+                let mut all = [env.clone(), extra].concat();
+                if !all.iter().any(|(k, _)| k == "SLEAN_IMAGE_DIR") {
+                    all.push((
+                        "SLEAN_IMAGE_DIR".to_string(),
+                        work.join("images").to_string_lossy().to_string(),
+                    ));
+                }
+                Some(Slean::with_env(b, all)?)
+            }
             None => None,
         };
         Ctx::new(

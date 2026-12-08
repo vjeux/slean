@@ -33,7 +33,7 @@ Every compatibility claim about slean goes through the oracle (`cargo xtask orac
 - **FR14 — Module items replay Lake.** Module items MUST recompile each module with the command line and setup file Lake used for it, read from Lake's own trace.
 - **FR15 — lean-bench items.** Each lean-bench program MUST become items named after the program, with its theorems listed for the kernel's re-check.
 - **FR16 — Performance reports.** Reported ratios MUST be geometric means over the items both sides were measured on, with dates in UTC.
-- **FR17 — No outside caches.** A slean run MUST NOT depend on a cache outside the oracle's control: import images are off (`SLEAN_IMAGES=0`) unless the run asks for them (`--images`, `--slean-env`), so neither results nor measured CPU and memory depend on `~/.cache/slean/images`.
+- **FR17 — Import images as users run them.** Images are slean's default, so correctness runs MUST test them: slean runs with images on and the oracle's own warm cache (`SLEAN_IMAGE_DIR` under the oracle's work directory, never the user's `~/.cache`), and every run's summary MUST report the cache's state before and after. The nightly run MUST add a cold pass (an empty cache: every image saved, then loaded) and an images-off pass (`--images`). Only timing A/B runs (`xtask perf`) turn images off (`SLEAN_IMAGES=0`) unless asked.
 
 ## Verification plan
 

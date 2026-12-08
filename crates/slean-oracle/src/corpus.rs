@@ -2073,13 +2073,24 @@ mod tests {
         };
         let a = with(&[("SLEAN_IMAGES", "0")]);
         assert_ne!(a, with(&[("SLEAN_IMAGES", "1")]));
-        // spec 040 FR17: images are off unless asked for, so the default is SLEAN_IMAGES=0.
-        assert_eq!(a, with(&[]));
+        assert_ne!(a, with(&[]));
         assert_ne!(a, with(&[("SLEAN_IMAGES", "always")]));
-        let env = crate::slean::Slean::with_env(&bin, vec![]).unwrap().env;
-        assert!(
-            env.contains(&("SLEAN_IMAGES".to_string(), "0".to_string())),
-            "{env:?}"
+        // spec 040 FR17: the image cache a run uses is reported: off, or its directory's state.
+        let off = vec![("SLEAN_IMAGES".to_string(), "0".to_string())];
+        assert!(crate::slean::image_cache_state(&off).is_none());
+        let cache = dir.join("images");
+        std::fs::create_dir_all(&cache).unwrap();
+        std::fs::write(cache.join("k1"), [0u8; 10]).unwrap();
+        std::fs::write(cache.join("k2.seen"), b"").unwrap();
+        let on = vec![(
+            "SLEAN_IMAGE_DIR".to_string(),
+            cache.to_string_lossy().to_string(),
+        )];
+        let state = crate::slean::image_cache_state(&on).unwrap();
+        assert_eq!((state.1, state.2, state.3), (1, 10, 1));
+        assert_eq!(
+            crate::slean::image_cache_line(&state),
+            "1 image(s), 0.0 GB, 1 import set(s) seen once"
         );
         assert_ne!(a, with(&[("SLEAN_RUST", "none")]));
         assert_eq!(a, with(&[("SLEAN_IMAGES", "0")]));

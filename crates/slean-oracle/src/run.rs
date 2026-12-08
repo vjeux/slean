@@ -153,9 +153,31 @@ pub fn run(
             serial: i.serial,
         })
         .collect();
+    let images_before = ctx
+        .slean
+        .as_ref()
+        .and_then(|s| crate::slean::image_cache_state(&s.env));
     let mut results = pool::run(corpus.name(), jobs, ctx.jobs, |item| {
         corpus::check(ctx, item, sides.as_ref())
     });
+    // spec 040 FR17: the import-image cache's state, before and after (images are slean's
+    // default, so correctness runs test them with the oracle's own cache).
+    if let (Some(before), Some(after)) = (
+        images_before,
+        ctx.slean
+            .as_ref()
+            .and_then(|s| crate::slean::image_cache_state(&s.env)),
+    ) {
+        notes.push(format!(
+            "import images on, cache {}: before {}; after {} ({} saved during the run)",
+            before.0.display(),
+            crate::slean::image_cache_line(&before),
+            crate::slean::image_cache_line(&after),
+            after.1 as i64 - before.1 as i64
+        ));
+    } else if ctx.slean.is_some() {
+        notes.push("import images off".to_string());
+    }
     // Heartbeat-only differences of listed tests don't block (spec 004 FR11).
     crate::deferred::apply(
         &crate::deferred::parse(crate::deferred::LIST),

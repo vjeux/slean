@@ -120,6 +120,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                     .ok_or_else(|| format!("--slean-env {kv}: expected KEY=VALUE"))
             })
             .collect::<Result<Vec<_>, _>>()?;
+        // Timing A/B: import images off unless asked (spec 040 FR17), so no measured run saves
+        // or loads an image.
+        let mut env = env;
+        if !env.iter().any(|(k, _)| k == "SLEAN_IMAGES") {
+            env.push(("SLEAN_IMAGES".to_string(), "0".to_string()));
+        }
         Some(Slean::with_env(&bin, env)?)
     };
     let jobs = a.jobs.unwrap_or_else(|| {
