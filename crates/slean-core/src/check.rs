@@ -31,12 +31,18 @@ pub fn write_delta(
                 out.push(0xBAC0_0000_0000 | i);
                 return;
             }
+            if lean_ptr_tag(o) as u32 == LeanTask as u32 {
+                // Each run makes its own tasks (multi-threaded cells, so never counted 1).
+                out.push(0xC0DE_0000 | LeanTask as u64);
+                out.push(0x7A5C);
+                return;
+            }
             let rc = (*o).m_rc;
             if rc != 1 && (rc <= 0 || *budget == 0) || depth > 10_000 {
                 // A small cell goes by value whatever its count: a closed term (`#[]`, a literal,
                 // `PersistentArray.empty`) in one run is a fresh cell in the other.
                 let mark = out.len();
-                let mut limit = 24usize;
+                let mut limit = 64usize;
                 if depth <= 10_000 && small(o, out, &mut limit) {
                     return;
                 }

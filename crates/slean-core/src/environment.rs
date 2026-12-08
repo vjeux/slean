@@ -1451,6 +1451,16 @@ pub unsafe extern "C" fn l_Lean_importImageSave___boxed(
 
 /// Every entry point, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
+    let mut v = entry_points_kernel();
+    v.extend(entry_points_helpers());
+    v.extend(entry_points_writer());
+    v.extend(entry_points_eval());
+    v.extend(entry_points_import());
+    v
+}
+
+/// The import path's entry points.
+fn entry_points_import() -> Vec<*const ()> {
     vec![
         l_Lean_importModulesCore as *const (),
         l_Lean_importModulesCore___boxed as *const (),
@@ -1472,4 +1482,1430 @@ pub fn entry_points() -> Vec<*const ()> {
         l_Lean_importImageLoad___boxed as *const (),
         l_Lean_importImageSave___boxed as *const (),
     ]
+}
+
+// ---------------------------------------------------------------------------------------------
+// Kernel diagnostics, main module, kernel environments, list suffixes, async checks
+// ---------------------------------------------------------------------------------------------
+
+/// `Kernel.Environment.resetDiag`: `{ env with diagnostics.unfoldCounter := {} }`.
+pub fn kernel_env_reset_diag(env: KernelEnvironment) -> KernelEnvironment {
+    let d = env
+        .diagnostics()
+        .clone()
+        .with_unfold_counter(empty_phash_map());
+    env.with_diagnostics(d)
+}
+
+unsafe extern "C" fn kernel_reset_diag_lam(kenv: O) -> O {
+    unsafe { kernel_env_reset_diag(KernelEnvironment::from_raw(kenv)).into_raw() }
+}
+
+unsafe extern "C" fn kernel_enable_diag_lam(flag: O, kenv: O) -> O {
+    unsafe {
+        let kenv = KernelEnvironment::from_raw(kenv);
+        let d = kenv
+            .diagnostics()
+            .clone()
+            .with_enabled(lean_unbox(flag) != 0);
+        kenv.with_diagnostics(d).into_raw()
+    }
+}
+
+unsafe extern "C" fn kernel_set_diagnostics_lam(diag: O, kenv: O) -> O {
+    unsafe {
+        KernelEnvironment::from_raw(kenv)
+            .with_diagnostics(ev::Diagnostics::from_raw(diag))
+            .into_raw()
+    }
+}
+
+static KERNEL_RESET_DIAG_LAM: slean_leanobj::statics::StaticClosure =
+    slean_leanobj::statics::StaticClosure::new(kernel_reset_diag_lam as *const _, 1);
+
+/// `Kernel.enableDiag env flag`: `env.modifyCheckedAsync (·.enableDiag flag)`.
+pub fn kernel_enable_diag(env: LeanEnvironment, flag: bool) -> LeanEnvironment {
+    ev::modify_checked_async(
+        env,
+        closure(
+            kernel_enable_diag_lam as *const (),
+            2,
+            [Obj::boxed(flag as usize)],
+        ),
+    )
+}
+
+/// `Kernel.resetDiag env`: `env.modifyCheckedAsync (·.resetDiag)`.
+pub fn kernel_reset_diag(env: LeanEnvironment) -> LeanEnvironment {
+    ev::modify_checked_async(env, unsafe {
+        Closure::from_raw(KERNEL_RESET_DIAG_LAM.get())
+    })
+}
+
+/// `Kernel.setDiagnostics env diag`: `env.modifyCheckedAsync (·.setDiagnostics diag)`.
+pub fn kernel_set_diagnostics(env: LeanEnvironment, diag: ev::Diagnostics) -> LeanEnvironment {
+    ev::modify_checked_async(
+        env,
+        closure(kernel_set_diagnostics_lam as *const (), 2, [cast(diag)]),
+    )
+}
+
+unsafe extern "C" fn set_main_module_lam(m: O, kenv: O) -> O {
+    unsafe {
+        let kenv = KernelEnvironment::from_raw(kenv);
+        let h = kenv.header().clone().with_main_module(Name::from_raw(m));
+        kenv.with_header(h).into_raw()
+    }
+}
+
+/// `Environment.setMainModule env m`: the header's main module, also in the import-time
+/// environment of the realization context.
+pub fn set_main_module(env: LeanEnvironment, m: Name) -> LeanEnvironment {
+    let env =
+        ev::modify_checked_async(env, closure(set_main_module_lam as *const (), 2, [cast(m)]));
+    let ctx = match env.import_realization_ctx_q().get() {
+        None => LOption::none(),
+        Some(c) => LOption::some(c.clone().with_env(cast(env.clone()))),
+    };
+    env.with_import_realization_ctx_q(ctx)
+}
+
+/// `Environment.importEnv? env`: the environment just after importing.
+pub fn import_env_q(env: LeanEnvironment) -> LOption<LeanEnvironment> {
+    match env.import_realization_ctx_q().get() {
+        None => LOption::none(),
+        Some(c) => LOption::some(cast(c.env().clone())),
+    }
+}
+
+/// `Environment.ofKernelEnv env`: both visibility levels `env`, everything else empty.
+pub fn of_kernel_env(env: KernelEnvironment) -> LeanEnvironment {
+    let exts = env.extensions().clone();
+    mk_environment(env.clone(), env, exts)
+}
+
+/// `takeNewEntriesRevUnsafe newEntries oldEntries`: the cells of `newEntries` before its physical
+/// suffix `oldEntries`, reversed; when `oldEntries` is not a physical suffix, the leading
+/// `length newEntries - length oldEntries` entries, reversed.
+pub fn take_new_entries_rev(new_entries: O, old_entries: O) -> O {
+    unsafe {
+        let mut acc: Vec<O> = Vec::new();
+        let mut l = new_entries;
+        let found = loop {
+            if l == old_entries {
+                break true;
+            }
+            if lean_is_scalar(l) {
+                break false;
+            }
+            acc.push(lean_ctor_get(l, 0));
+            l = lean_ctor_get(l, 1);
+        };
+        if !found {
+            let len = |mut c: O| {
+                let mut n = 0usize;
+                while !lean_is_scalar(c) {
+                    n += 1;
+                    c = lean_ctor_get(c, 1);
+                }
+                n
+            };
+            let take = len(new_entries).saturating_sub(len(old_entries));
+            acc.truncate(take);
+        }
+        // `acc` is in `newEntries` order; the result lists it reversed.
+        let mut r = lean_box(0);
+        for &a in acc.iter() {
+            lean_inc(a);
+            let c = lean_alloc_ctor(1, 2, 0);
+            lean_ctor_set(c, 0, a);
+            lean_ctor_set(c, 1, r);
+            r = c;
+        }
+        lean_dec(new_entries);
+        r
+    }
+}
+
+/// `takeNewEntries newEntries oldEntries`: the new entries in their order in `newEntries`.
+pub fn take_new_entries(new_entries: O, old_entries: O) -> O {
+    unsafe {
+        let rev = take_new_entries_rev(new_entries, old_entries);
+        let mut r = lean_box(0);
+        let mut c = rev;
+        while !lean_is_scalar(c) {
+            let h = lean_ctor_get(c, 0);
+            lean_inc(h);
+            let n = lean_alloc_ctor(1, 2, 0);
+            lean_ctor_set(n, 0, h);
+            lean_ctor_set(n, 1, r);
+            r = n;
+            c = lean_ctor_get(c, 1);
+        }
+        lean_dec(rev);
+        r
+    }
+}
+
+/// `EnvExtension.asyncMayModify ext env asyncDecl asyncMode` (`asyncMode` borrowed).
+pub fn async_may_modify(
+    env: LeanEnvironment,
+    async_decl: Name,
+    async_mode: &ev::AsyncMode,
+) -> bool {
+    let Some(ctx) = env.async_ctx_q().get() else {
+        return true;
+    };
+    match async_mode.view() {
+        ev::AsyncModeView::Async {
+            branch: ev::AsyncBranch::MainEnv,
+            ..
+        } => ev::may_contain(ctx, &async_decl) && !name_eq(ctx.decl_prefix(), &async_decl),
+        ev::AsyncModeView::Async {
+            branch: ev::AsyncBranch::AsyncEnv,
+            ..
+        } => {
+            name_eq(ctx.decl_prefix(), &async_decl)
+                || (ev::may_contain(ctx, &async_decl)
+                    && ev::find_async_const_q(env.clone(), async_decl.clone(), false)
+                        .get()
+                        .is_some_and(|c| c.exts_q().get().is_none()))
+        }
+        _ => true,
+    }
+}
+
+/// `EnvExtension.panicUnloggedWrite ext env` (`env` borrowed): the panic of an unlogged write to
+/// an extension that logs writes; `env` is the result.
+pub fn panic_unlogged_write(ext: Obj, env: &Obj) -> O {
+    let name: Name = unsafe { ext.field::<Name>(4) }.clone();
+    let msg = format!(
+        "environment extension `{}` logs writes, so a write must name its declaration (`log := .decl`) or be marked `.unlogged`",
+        name_to_string(&name)
+    );
+    drop(ext);
+    unsafe {
+        let m = l_mkPanicMessageWithDecl(
+            Str::new("Lean.Environment").as_raw(),
+            Str::new("_private.Lean.Environment.0.Lean.EnvExtension.panicUnloggedWrite").as_raw(),
+            lean_usize_to_nat(1692),
+            lean_usize_to_nat(2),
+            Str::new(&msg).as_raw(),
+        );
+        lean_panic_fn_borrowed(env.as_raw(), m)
+    }
+}
+
+unsafe extern "C" {
+    fn l_mkPanicMessageWithDecl(module: O, decl: O, line: O, col: O, msg: O) -> O;
+}
+
+/// `a == b` on names (`Name.beq`).
+fn name_eq(a: &Name, b: &Name) -> bool {
+    unsafe { lean_name_eq(a.as_raw(), b.as_raw()) != 0 }
+}
+
+const DELTA: lean_abi::crosscheck::Shape<'static> =
+    lean_abi::crosscheck::Shape::Custom(&crate::check::write_delta);
+
+slean_leanobj::entry!(MODULE, "Lean.Kernel.Environment.resetDiag",
+    fn l_Lean_Kernel_Environment_resetDiag(env: O) -> O, owned [env], shape: DELTA,
+    kernel_env_reset_diag(own(env)).into_raw());
+
+slean_leanobj::entry!(MODULE, "Lean.Kernel.enableDiag",
+    fn l_Lean_Kernel_enableDiag(env: O, flag: u8) -> O, owned [env], shape: DELTA,
+    kernel_enable_diag(own(env), flag != 0).into_raw());
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_Lean_Kernel_enableDiag___boxed(env: O, flag: O) -> O {
+    unsafe { l_Lean_Kernel_enableDiag(env, lean_unbox(flag) as u8) }
+}
+
+slean_leanobj::entry!(MODULE, "Lean.Kernel.resetDiag",
+    fn l_Lean_Kernel_resetDiag(env: O) -> O, owned [env], shape: DELTA,
+    kernel_reset_diag(own(env)).into_raw());
+
+slean_leanobj::entry!(MODULE, "Lean.Kernel.setDiagnostics",
+    fn l_Lean_Kernel_setDiagnostics(env: O, diag: O) -> O, owned [env, diag], shape: DELTA,
+    kernel_set_diagnostics(own(env), own(diag)).into_raw());
+
+slean_leanobj::entry!(MODULE, "Lean.Environment.setMainModule",
+    fn l_Lean_Environment_setMainModule(env: O, m: O) -> O, owned [env, m], shape: DELTA,
+    set_main_module(own(env), own(m)).into_raw());
+
+slean_leanobj::entry!(MODULE, "Lean.Environment.importEnv?",
+    fn l_Lean_Environment_importEnv_x3f(env: O) -> O, owned [env], shape: DELTA,
+    import_env_q(own(env)).into_raw());
+
+slean_leanobj::entry!(MODULE, "Lean.Environment.ofKernelEnv",
+    fn l_Lean_Environment_ofKernelEnv(env: O) -> O, owned [env], shape: DELTA,
+    of_kernel_env(own(env)).into_raw());
+
+slean_leanobj::entry!(MODULE, "Lean.takeNewEntries",
+    fn l_Lean_takeNewEntries___redArg(new_entries: O, old_entries: O) -> O, owned [new_entries], shape: DELTA,
+    take_new_entries(new_entries, old_entries));
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_Lean_takeNewEntries(_a: O, new_entries: O, old_entries: O) -> O {
+    unsafe { l_Lean_takeNewEntries___redArg(new_entries, old_entries) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_Lean_takeNewEntries___boxed(_a: O, new_entries: O, old_entries: O) -> O {
+    unsafe {
+        let r = l_Lean_takeNewEntries___redArg(new_entries, old_entries);
+        lean_dec(old_entries);
+        r
+    }
+}
+
+slean_leanobj::entry!(MODULE, "Lean.takeNewEntriesRevUnsafe",
+    fn l___private_Lean_Environment_0__Lean_takeNewEntriesRevUnsafe___redArg(new_entries: O, old_entries: O) -> O, owned [new_entries], shape: DELTA,
+    take_new_entries_rev(new_entries, old_entries));
+
+slean_leanobj::entry!(MODULE, "Lean.EnvExtension.asyncMayModify",
+    fn l_Lean_EnvExtension_asyncMayModify___redArg(env: O, async_decl: O, async_mode: O) -> u8, owned [env, async_decl],
+    async_may_modify(own(env), own(async_decl), bor(&async_mode)) as u8);
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_Lean_EnvExtension_asyncMayModify(
+    _s: O,
+    _ext: O,
+    env: O,
+    async_decl: O,
+    async_mode: O,
+) -> u8 {
+    unsafe { l_Lean_EnvExtension_asyncMayModify___redArg(env, async_decl, async_mode) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_Lean_EnvExtension_asyncMayModify___boxed(
+    _s: O,
+    ext: O,
+    env: O,
+    async_decl: O,
+    async_mode: O,
+) -> O {
+    unsafe {
+        let r = l_Lean_EnvExtension_asyncMayModify___redArg(env, async_decl, async_mode);
+        lean_dec(ext);
+        lean_dec(async_mode);
+        lean_box(r as usize)
+    }
+}
+
+slean_leanobj::entry!(MODULE, "Lean.EnvExtension.panicUnloggedWrite",
+    fn l___private_Lean_Environment_0__Lean_EnvExtension_panicUnloggedWrite(_s: O, ext: O, env: O) -> O, unchecked,
+    panic_unlogged_write(own(ext), bor(&env)));
+
+/// The entry points of the batch above.
+pub fn entry_points_kernel() -> Vec<*const ()> {
+    vec![
+        l_Lean_Kernel_Environment_resetDiag as *const (),
+        l_Lean_Kernel_enableDiag as *const (),
+        l_Lean_Kernel_enableDiag___boxed as *const (),
+        l_Lean_Kernel_resetDiag as *const (),
+        l_Lean_Kernel_setDiagnostics as *const (),
+        l_Lean_Environment_setMainModule as *const (),
+        l_Lean_Environment_importEnv_x3f as *const (),
+        l_Lean_Environment_ofKernelEnv as *const (),
+        l_Lean_takeNewEntries as *const (),
+        l_Lean_takeNewEntries___boxed as *const (),
+        l_Lean_takeNewEntries___redArg as *const (),
+        l___private_Lean_Environment_0__Lean_takeNewEntriesRevUnsafe___redArg as *const (),
+        l_Lean_EnvExtension_asyncMayModify as *const (),
+        l_Lean_EnvExtension_asyncMayModify___boxed as *const (),
+        l_Lean_EnvExtension_asyncMayModify___redArg as *const (),
+        l___private_Lean_Environment_0__Lean_EnvExtension_panicUnloggedWrite as *const (),
+    ]
+}
+
+// ---------------------------------------------------------------------------------------------
+// Unsafety, heights, realization contexts, and the monad-generic helpers
+// ---------------------------------------------------------------------------------------------
+
+use lean_abi::lean::declaration::{
+    ConstantInfoView, Declaration, DefinitionSafety, DefinitionVal, ReducibilityHints,
+    ReducibilityHintsView, TheoremVal,
+};
+use lean_abi::lean::expr::Expr;
+
+unsafe extern "C" {
+    fn l___private_Lean_Environment_0__Lean_EnvExtension_getStateUnsafe___redArg(
+        inst: O,
+        ext: O,
+        env: O,
+        async_mode: O,
+        async_decl: O,
+        gen_recorded: u8,
+    ) -> O;
+    fn l_Lean_EnvExtension_modifyState___redArg(
+        ext: O,
+        env: O,
+        f: O,
+        async_mode: O,
+        async_decl: O,
+        bump_gen: u8,
+        log: O,
+    ) -> O;
+    static l_Lean_defHeightOverrideExt: O;
+}
+
+/// Every distinct subterm of `e` once (by address), parents before children.
+fn for_each_subterm(e: O, f: &mut impl FnMut(O) -> bool) {
+    let mut seen: std::collections::HashSet<usize> = std::collections::HashSet::new();
+    let mut stack = vec![e];
+    while let Some(x) = stack.pop() {
+        unsafe {
+            if lean_is_scalar(x) || !seen.insert(x as usize) {
+                continue;
+            }
+            if !f(x) {
+                return;
+            }
+            // Expr: bvar 0, fvar 1, mvar 2, sort 3, const 4, app 5, lam 6, forallE 7, letE 8,
+            // lit 9, mdata 10, proj 11.
+            let kids: &[u32] = match lean_ptr_tag(x) {
+                5 => &[1, 0],
+                6 | 7 => &[2, 1],
+                8 => &[3, 2, 1],
+                10 => &[1],
+                11 => &[2],
+                _ => &[],
+            };
+            for &i in kids {
+                stack.push(lean_ctor_get(x, i));
+            }
+        }
+    }
+}
+
+/// `Environment.hasUnsafe env e`: whether `e` mentions an unsafe constant (`e` borrowed).
+pub fn has_unsafe(env: LeanEnvironment, e: &Expr) -> bool {
+    let env = ev::set_exporting(env, false);
+    let mut found = false;
+    for_each_subterm(e.as_raw(), &mut |x| unsafe {
+        if lean_ptr_tag(x) == 4 {
+            let c: Name = share(&*(&lean_ctor_get(x, 0) as *const O as *const Name));
+            if let Some(ci) = ev::find_async_q(env.clone(), c, false).get() {
+                if ev::is_unsafe(ci.clone()) {
+                    found = true;
+                    return false;
+                }
+            }
+        }
+        true
+    });
+    found
+}
+
+/// `getMaxHeight env e`: the greatest height override or regular definition height among the
+/// constants `e` mentions.
+pub fn get_max_height(env: LeanEnvironment, e: Expr) -> u32 {
+    unsafe {
+        let ext = l_Lean_defHeightOverrideExt;
+        let overrides = l___private_Lean_Environment_0__Lean_EnvExtension_getStateUnsafe___redArg(
+            lean_box(1),
+            ext,
+            share::<Obj>(&env).into_raw(),
+            lean_ctor_get(ext, 2),
+            lean_box(0),
+            0,
+        );
+        let mut names: Vec<O> = Vec::new();
+        let mut seen: std::collections::HashSet<u128> = std::collections::HashSet::new();
+        for_each_subterm(e.as_raw(), &mut |x| {
+            if lean_ptr_tag(x) == 4 {
+                let n = lean_ctor_get(x, 0);
+                // distinct constants by name (`foldConsts` keeps a visited name set)
+                let h = slean_leanobj::fingerprint::name_fp(n);
+                if seen.insert(h) {
+                    names.push(n);
+                }
+            }
+            true
+        });
+        let mut max: u32 = 0;
+        for &n in &names {
+            if let Some(h) = tree_map::get(crate::name::quick_cmp, overrides, n) {
+                let h = lean_unbox(h) as u32;
+                if h > max {
+                    max = h;
+                }
+                continue;
+            }
+            lean_inc(n);
+            let Some(ci) = ev::find_async_q(env.clone(), Name::from_raw(n), false)
+                .get()
+                .cloned()
+            else {
+                continue;
+            };
+            if ci.kind() as u8 != 0 {
+                continue;
+            }
+            if let ConstantInfoView::DefnInfo { val } = ci.const_info().get().view() {
+                if let ReducibilityHintsView::Regular { a0: h } = val.hints().view() {
+                    if h > max {
+                        max = h;
+                    }
+                }
+            }
+        }
+        lean_dec(overrides);
+        drop(e);
+        max
+    }
+}
+
+unsafe extern "C" fn set_def_height_lam(decl_name: O, height: O, m: O) -> O {
+    unsafe {
+        let h = lean_unbox(height) as u32;
+        match tree_map::get(crate::name::quick_cmp, m, decl_name) {
+            Some(prev) => {
+                if lean_unbox(prev) as u32 != h {
+                    let msg = format!(
+                        "definition height override for `{}` is already set",
+                        name_to_string(&*(&decl_name as *const O as *const Name))
+                    );
+                    let pm = l_mkPanicMessageWithDecl(
+                        Str::new("Lean.Environment").as_raw(),
+                        Str::new("Lean.setDefHeightOverride").as_raw(),
+                        lean_usize_to_nat(3335),
+                        lean_usize_to_nat(8),
+                        Str::new(&msg).as_raw(),
+                    );
+                    let r = lean_panic_fn_borrowed(m, pm);
+                    lean_dec(m);
+                    lean_dec(decl_name);
+                    return r;
+                }
+                lean_dec(decl_name);
+                m
+            }
+            None => tree_map::insert(crate::name::quick_cmp, decl_name, height, m),
+        }
+    }
+}
+
+/// `setDefHeightOverride env declName height`: a write-once height override.
+pub fn set_def_height_override(env: Obj, decl_name: Name, height: u32) -> Obj {
+    unsafe {
+        let ext = l_Lean_defHeightOverrideExt;
+        lean_inc(ext);
+        lean_inc(decl_name.as_raw());
+        let f = closure(
+            set_def_height_lam as *const (),
+            3,
+            [cast(decl_name.clone()), Obj::boxed(height as usize)],
+        );
+        let log = Obj::ctor(1, [cast(decl_name)], 0);
+        Obj::from_raw(l_Lean_EnvExtension_modifyState___redArg(
+            ext,
+            env.into_raw(),
+            f.into_raw(),
+            lean_ctor_get(ext, 2),
+            lean_box(0),
+            1,
+            log.into_raw(),
+        ))
+    }
+}
+
+/// `Environment.areRealizationsEnabledForConst env c` (borrowed)
+pub fn are_realizations_enabled_for_const(env: &LeanEnvironment, c: &Name) -> bool {
+    ev::is_imported_const(env, c)
+        || unsafe {
+            tree_map::contains(
+                crate::name::quick_cmp,
+                env.local_realization_ctx_map().as_raw(),
+                c.as_raw(),
+            )
+        }
+}
+
+/// `Environment.realizationEnvContains env forConst c`
+pub fn realization_env_contains(env: LeanEnvironment, for_const: &Name, c: Name) -> bool {
+    let env = ev::set_exporting(env, false);
+    if ev::is_imported_const(&env, for_const) {
+        return ev::is_imported_const(&env, &c);
+    }
+    match unsafe {
+        tree_map::get(
+            crate::name::quick_cmp,
+            env.local_realization_ctx_map().as_raw(),
+            for_const.as_raw(),
+        )
+    } {
+        Some(ctx) => unsafe {
+            let ctx = &*(&ctx as *const O as *const RealizationContext);
+            let renv: LeanEnvironment = cast(ctx.env().clone());
+            ev::contains(ev::set_exporting(renv, false), c, true)
+        },
+        None => false,
+    }
+}
+
+/// `getMainModule` (`[Monad m] [MonadEnv m]`): `return (← getEnv).header.mainModule`.
+pub fn get_main_module_m(monad: Obj, monad_env: Obj) -> Obj {
+    let k = closure(main_module_lam as *const (), 2, [monad.clone()]);
+    bind(&monad, get_env(&monad_env), k)
+}
+
+unsafe extern "C" fn main_module_lam(monad: O, env: O) -> O {
+    unsafe {
+        let monad = Obj::from_raw(monad);
+        let env = LeanEnvironment::from_raw(env);
+        let h: &EnvironmentHeader = env.base().private().header();
+        let m: Obj = cast(h.main_module().clone());
+        drop(env);
+        pure(&monad, m).into_raw()
+    }
+}
+
+unsafe extern "C" fn set_exporting_lam(flag: O, env: O) -> O {
+    unsafe { ev::set_exporting(LeanEnvironment::from_raw(env), lean_unbox(flag) != 0).into_raw() }
+}
+
+unsafe extern "C" fn const_lam(c: O, x: O) -> O {
+    unsafe {
+        lean_dec(x);
+        c
+    }
+}
+
+unsafe extern "C" fn fst_lam(p: O) -> O {
+    unsafe {
+        let a = lean_ctor_get(p, 0);
+        lean_inc(a);
+        lean_dec(p);
+        a
+    }
+}
+
+static FST_LAM: slean_leanobj::statics::StaticClosure =
+    slean_leanobj::statics::StaticClosure::new(fst_lam as *const _, 1);
+
+/// `withExporting x isExporting` (`[Monad m] [MonadEnv m] [MonadFinally m] [MonadOptions m]`):
+/// `x` with `isExporting` set, restored afterwards (`tryFinally`); `x` alone when that changes
+/// nothing.
+pub fn with_exporting_m(
+    monad: Obj,
+    monad_env: Obj,
+    finally: Obj,
+    x: Obj,
+    is_exporting: bool,
+) -> Obj {
+    let get = get_env(&monad_env);
+    let k = closure(
+        with_exporting_lam1 as *const (),
+        6,
+        [
+            monad.clone(),
+            monad_env,
+            finally,
+            x,
+            Obj::boxed(is_exporting as usize),
+        ],
+    );
+    bind(&monad, get, k)
+}
+
+unsafe extern "C" fn with_exporting_lam1(
+    monad: O,
+    monad_env: O,
+    finally: O,
+    x: O,
+    is_exporting: O,
+    env: O,
+) -> O {
+    unsafe {
+        let env = LeanEnvironment::from_raw(env);
+        let old = env.is_exporting();
+        let is_module = env.base().private().header().is_module();
+        drop(env);
+        let is_exp = lean_unbox(is_exporting) != 0;
+        if !is_module || old == is_exp {
+            lean_dec(monad);
+            lean_dec(monad_env);
+            lean_dec(finally);
+            return x;
+        }
+        let monad = Obj::from_raw(monad);
+        let monad_env = Obj::from_raw(monad_env);
+        let set = modify_env(
+            &monad_env,
+            closure(
+                set_exporting_lam as *const (),
+                2,
+                [Obj::boxed(is_exp as usize)],
+            ),
+        );
+        let k = closure(
+            with_exporting_lam2 as *const (),
+            6,
+            [
+                monad.clone(),
+                monad_env,
+                Obj::from_raw(finally),
+                Obj::from_raw(x),
+                Obj::boxed(old as usize),
+            ],
+        );
+        bind(&monad, set, k).into_raw()
+    }
+}
+
+/// `try x finally modifyEnv (·.setExporting old)`: `(·.1) <$> tryFinally' x (fun _ => restore)`.
+unsafe extern "C" fn with_exporting_lam2(
+    monad: O,
+    monad_env: O,
+    finally: O,
+    x: O,
+    old: O,
+    u: O,
+) -> O {
+    unsafe {
+        lean_dec(u);
+        let monad = Obj::from_raw(monad);
+        let monad_env = Obj::from_raw(monad_env);
+        let restore = modify_env(
+            &monad_env,
+            closure(set_exporting_lam as *const (), 2, [Obj::from_raw(old)]),
+        );
+        let k = closure(const_lam as *const (), 2, [restore]);
+        let y = lean_apply_4(finally, lean_box(0), lean_box(0), x, k.into_raw());
+        map(&monad, Closure::from_raw(FST_LAM.get()), Obj::from_raw(y)).into_raw()
+    }
+}
+
+/// `withoutExporting x when`: `withExporting (isExporting := false) x` when `when`.
+pub fn without_exporting_m(monad: Obj, monad_env: Obj, finally: Obj, x: Obj, when: bool) -> Obj {
+    if when {
+        with_exporting_m(monad, monad_env, finally, x, false)
+    } else {
+        x
+    }
+}
+
+/// `mkDefinitionValInferringUnsafe name levelParams type value hints` (`[Monad m] [MonadEnv m]`)
+pub fn mk_definition_val_inferring_unsafe_m(
+    monad: Obj,
+    monad_env: Obj,
+    name: Obj,
+    level_params: Obj,
+    ty: Obj,
+    value: Obj,
+    hints: Obj,
+) -> Obj {
+    let k = closure(
+        mk_defn_val_lam as *const (),
+        7,
+        [monad.clone(), name, level_params, ty, value, hints],
+    );
+    bind(&monad, get_env(&monad_env), k)
+}
+
+unsafe extern "C" fn mk_defn_val_lam(
+    monad: O,
+    name: O,
+    level_params: O,
+    ty: O,
+    value: O,
+    hints: O,
+    env: O,
+) -> O {
+    unsafe {
+        let monad = Obj::from_raw(monad);
+        let env = LeanEnvironment::from_raw(env);
+        let ty: Expr = Expr::from_raw(ty);
+        let value: Expr = Expr::from_raw(value);
+        let unsafe_ = has_unsafe(env.clone(), &ty) || has_unsafe(env, &value);
+        let safety = if unsafe_ {
+            DefinitionSafety::Unsafe
+        } else {
+            DefinitionSafety::Safe
+        };
+        let name: Name = Name::from_raw(name);
+        let cv = lean_abi::lean::declaration::ConstantVal::mk(
+            name.clone(),
+            lean_abi::List::from_raw(level_params),
+            ty,
+        );
+        let dv = DefinitionVal::mk(
+            cv,
+            value,
+            ReducibilityHints::from_raw(hints),
+            safety,
+            lean_abi::List::cons(name, lean_abi::List::nil()),
+        );
+        pure(&monad, cast(dv)).into_raw()
+    }
+}
+
+/// `mkThmOrUnsafeDef thm` (`[Monad m] [MonadEnv m]`): the theorem, or an unsafe opaque definition
+/// when it mentions unsafe constants.
+pub fn mk_thm_or_unsafe_def_m(monad: Obj, monad_env: Obj, thm: Obj) -> Obj {
+    let k = closure(mk_thm_lam as *const (), 3, [monad.clone(), thm]);
+    bind(&monad, get_env(&monad_env), k)
+}
+
+unsafe extern "C" fn mk_thm_lam(monad: O, thm: O, env: O) -> O {
+    unsafe {
+        let monad = Obj::from_raw(monad);
+        let env = LeanEnvironment::from_raw(env);
+        let thm = TheoremVal::from_raw(thm);
+        let unsafe_ =
+            has_unsafe(env.clone(), thm.to_constant_val().r#type()) || has_unsafe(env, thm.value());
+        let d = if unsafe_ {
+            let dv = DefinitionVal::mk(
+                thm.to_constant_val().clone(),
+                thm.value().clone(),
+                ReducibilityHints::opaque(),
+                DefinitionSafety::Unsafe,
+                thm.all().clone(),
+            );
+            Declaration::defn_decl(dv)
+        } else {
+            Declaration::thm_decl(thm)
+        };
+        pure(&monad, cast(d)).into_raw()
+    }
+}
+
+/// `instMonadEnvOfMonadLift` (`[MonadLift m n] [MonadEnv m]`): `getEnv := liftM getEnv`,
+/// `modifyEnv := fun f => liftM (modifyEnv f)`.
+pub fn inst_monad_env_of_monad_lift(lift: Obj, monad_env: Obj) -> Obj {
+    let get: Obj = get_env(&monad_env);
+    let modify: Obj = unsafe { monad_env.field::<Obj>(1) }.clone();
+    drop(monad_env);
+    let lifted = unsafe {
+        Obj::from_raw(lean_apply_2(
+            {
+                lean_inc(lift.as_raw());
+                lift.as_raw()
+            },
+            lean_box(0),
+            get.into_raw(),
+        ))
+    };
+    let m = closure(
+        l_Lean_instMonadEnvOfMonadLift___redArg___lam__0 as *const (),
+        3,
+        [modify, lift],
+    );
+    Obj::ctor(0, [lifted, cast(m)], 0)
+}
+
+slean_leanobj::entry!(MODULE, "Lean.Environment.hasUnsafe",
+    fn l_Lean_Environment_hasUnsafe(env: O, e: O) -> u8, owned [env],
+    has_unsafe(own(env), bor(&e)) as u8);
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_Lean_Environment_hasUnsafe___boxed(env: O, e: O) -> O {
+    unsafe {
+        let r = l_Lean_Environment_hasUnsafe(env, e);
+        lean_dec(e);
+        lean_box(r as usize)
+    }
+}
+
+slean_leanobj::entry!(MODULE, "Lean.getMaxHeight",
+    fn l_Lean_getMaxHeight(env: O, e: O) -> u32, owned [env, e],
+    get_max_height(own(env), own(e)));
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_Lean_getMaxHeight___boxed(env: O, e: O) -> O {
+    unsafe { lean_box_uint32(l_Lean_getMaxHeight(env, e)) }
+}
+
+slean_leanobj::entry!(MODULE, "Lean.setDefHeightOverride",
+    fn l_Lean_setDefHeightOverride(env: O, decl_name: O, height: u32) -> O, owned [env, decl_name], shape: DELTA,
+    set_def_height_override(own(env), own(decl_name), height).into_raw());
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_Lean_setDefHeightOverride___boxed(env: O, decl_name: O, height: O) -> O {
+    unsafe {
+        let h = lean_unbox_uint32(height);
+        lean_dec(height);
+        l_Lean_setDefHeightOverride(env, decl_name, h)
+    }
+}
+
+slean_leanobj::entry!(MODULE, "Lean.Environment.areRealizationsEnabledForConst",
+    fn l_Lean_Environment_areRealizationsEnabledForConst(env: O, c: O) -> u8, owned [],
+    are_realizations_enabled_for_const(bor(&env), bor(&c)) as u8);
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_Lean_Environment_areRealizationsEnabledForConst___boxed(
+    env: O,
+    c: O,
+) -> O {
+    unsafe {
+        let r = l_Lean_Environment_areRealizationsEnabledForConst(env, c);
+        lean_dec(env);
+        lean_dec(c);
+        lean_box(r as usize)
+    }
+}
+
+slean_leanobj::entry!(MODULE, "Lean.Environment.realizationEnvContains",
+    fn l_Lean_Environment_realizationEnvContains(env: O, for_const: O, c: O) -> u8, owned [env, c],
+    realization_env_contains(own(env), bor(&for_const), own(c)) as u8);
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_Lean_Environment_realizationEnvContains___boxed(
+    env: O,
+    for_const: O,
+    c: O,
+) -> O {
+    unsafe {
+        let r = l_Lean_Environment_realizationEnvContains(env, for_const, c);
+        lean_dec(for_const);
+        lean_box(r as usize)
+    }
+}
+
+slean_leanobj::entry!(MODULE, "Lean.getMainModule",
+    fn l_Lean_getMainModule___redArg(monad: O, monad_env: O) -> O, unchecked,
+    get_main_module_m(own(monad), own(monad_env)).into_raw());
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_Lean_getMainModule(_m: O, monad: O, monad_env: O) -> O {
+    unsafe { l_Lean_getMainModule___redArg(monad, monad_env) }
+}
+
+slean_leanobj::entry!(MODULE, "Lean.withExporting",
+    fn l_Lean_withExporting(_m: O, _a: O, monad: O, monad_env: O, finally: O, _opts: O, x: O, is_exporting: u8) -> O, unchecked,
+    with_exporting_m(own(monad), own(monad_env), own(finally), own(x), is_exporting != 0).into_raw());
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_Lean_withExporting___boxed(
+    m: O,
+    a: O,
+    monad: O,
+    monad_env: O,
+    finally: O,
+    opts: O,
+    x: O,
+    is_exporting: O,
+) -> O {
+    unsafe {
+        let r = l_Lean_withExporting(
+            m,
+            a,
+            monad,
+            monad_env,
+            finally,
+            opts,
+            x,
+            lean_unbox(is_exporting) as u8,
+        );
+        lean_dec(opts);
+        r
+    }
+}
+
+slean_leanobj::entry!(MODULE, "Lean.withoutExporting",
+    fn l_Lean_withoutExporting___redArg(monad: O, monad_env: O, finally: O, x: O, when: u8) -> O, unchecked,
+    without_exporting_m(own(monad), own(monad_env), own(finally), own(x), when != 0).into_raw());
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_Lean_withoutExporting(
+    _m: O,
+    _a: O,
+    monad: O,
+    monad_env: O,
+    finally: O,
+    _opts: O,
+    x: O,
+    when: u8,
+) -> O {
+    unsafe { l_Lean_withoutExporting___redArg(monad, monad_env, finally, x, when) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_Lean_withoutExporting___boxed(
+    m: O,
+    a: O,
+    monad: O,
+    monad_env: O,
+    finally: O,
+    opts: O,
+    x: O,
+    when: O,
+) -> O {
+    unsafe {
+        let r = l_Lean_withoutExporting(
+            m,
+            a,
+            monad,
+            monad_env,
+            finally,
+            opts,
+            x,
+            lean_unbox(when) as u8,
+        );
+        lean_dec(opts);
+        r
+    }
+}
+
+slean_leanobj::entry!(MODULE, "Lean.mkDefinitionValInferringUnsafe",
+    fn l_Lean_mkDefinitionValInferringUnsafe(_m: O, monad: O, monad_env: O, name: O, level_params: O, ty: O, value: O, hints: O) -> O, unchecked,
+    mk_definition_val_inferring_unsafe_m(own(monad), own(monad_env), own(name), own(level_params), own(ty), own(value), own(hints)).into_raw());
+
+slean_leanobj::entry!(MODULE, "Lean.mkThmOrUnsafeDef",
+    fn l_Lean_mkThmOrUnsafeDef(_m: O, monad: O, monad_env: O, thm: O) -> O, unchecked,
+    mk_thm_or_unsafe_def_m(own(monad), own(monad_env), own(thm)).into_raw());
+
+slean_leanobj::entry!(MODULE, "Lean.instMonadEnvOfMonadLift",
+    fn l_Lean_instMonadEnvOfMonadLift(_m: O, _n: O, lift: O, monad_env: O) -> O, unchecked,
+    inst_monad_env_of_monad_lift(own(lift), own(monad_env)).into_raw());
+
+/// `fun f => liftM (modifyEnv f)` (the compiled lambda's parameters: `modifyEnv`, the lift, `f`).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_Lean_instMonadEnvOfMonadLift___redArg___lam__0(
+    modify_env: O,
+    lift: O,
+    f: O,
+) -> O {
+    unsafe {
+        let x = lean_apply_1(modify_env, f);
+        lean_apply_2(lift, lean_box(0), x)
+    }
+}
+
+/// The entry points of the batch above.
+pub fn entry_points_helpers() -> Vec<*const ()> {
+    vec![
+        l_Lean_Environment_hasUnsafe as *const (),
+        l_Lean_Environment_hasUnsafe___boxed as *const (),
+        l_Lean_getMaxHeight as *const (),
+        l_Lean_getMaxHeight___boxed as *const (),
+        l_Lean_setDefHeightOverride as *const (),
+        l_Lean_setDefHeightOverride___boxed as *const (),
+        l_Lean_Environment_areRealizationsEnabledForConst as *const (),
+        l_Lean_Environment_areRealizationsEnabledForConst___boxed as *const (),
+        l_Lean_Environment_realizationEnvContains as *const (),
+        l_Lean_Environment_realizationEnvContains___boxed as *const (),
+        l_Lean_getMainModule as *const (),
+        l_Lean_getMainModule___redArg as *const (),
+        l_Lean_withExporting as *const (),
+        l_Lean_withExporting___boxed as *const (),
+        l_Lean_withoutExporting as *const (),
+        l_Lean_withoutExporting___boxed as *const (),
+        l_Lean_withoutExporting___redArg as *const (),
+        l_Lean_mkDefinitionValInferringUnsafe as *const (),
+        l_Lean_mkThmOrUnsafeDef as *const (),
+        l_Lean_instMonadEnvOfMonadLift as *const (),
+        l_Lean_instMonadEnvOfMonadLift___redArg___lam__0 as *const (),
+    ]
+}
+
+// ---------------------------------------------------------------------------------------------
+// The module data written to .olean files
+// ---------------------------------------------------------------------------------------------
+
+unsafe extern "C" {
+    fn l_System_FilePath_addExtension(p: O, ext: O) -> O;
+    fn l_System_FilePath_withExtension(p: O, ext: O) -> O;
+    fn l_Lean_Name_append(a: O, b: O) -> O;
+    static l_Lean_instInhabitedModuleData: O;
+}
+
+/// `OLeanEntries.get e level`
+fn olean_entries_get(e: &Obj, level: u8) -> Obj {
+    unsafe { e.field::<Obj>(level as usize).clone() }
+}
+
+/// `mkModuleData env level extEntries?`: the module data of `env` at `level` (`extEntries?`
+/// borrowed: the extension entries of all levels, when computed already).
+pub fn mk_module_data(
+    env: LeanEnvironment,
+    level: u8,
+    ext_entries_q: &Obj,
+) -> IOResult<ModuleData> {
+    let env = ev::set_exporting(env, level != PRIVATE);
+    let entries: Obj = if ext_entries_q.is_scalar() {
+        let ee = eio(ev::compute_ext_entries(env.clone()))?;
+        olean_entries_get(&cast(ee), level)
+    } else {
+        olean_entries_get(unsafe { ext_entries_q.field::<Obj>(0) }, level)
+    };
+    let kenv = ev::to_kernel_env(env.clone());
+    // `kenv.constants.foldStage2`: the stage-2 map (`SMap` field 1) in `PersistentHashMap.foldl`
+    // order.
+    let map2 = unsafe { lean_ctor_get(kenv.constants().as_raw(), 1) };
+    let mut names: Vec<O> = Vec::new();
+    let mut infos: Vec<O> = Vec::new();
+    unsafe {
+        crate::data::persistent_hash_map::for_each(map2, &mut |k, v| {
+            names.push(k);
+            infos.push(v);
+        });
+    }
+    let constants: Vec<Obj> = if level == PRIVATE {
+        infos
+            .iter()
+            .map(|&c| unsafe { share(&*(&c as *const O as *const Obj)) })
+            .collect()
+    } else {
+        // Not all kernel constants are exported below `.private`; re-sorted by name so that the
+        // order does not depend on the filtered-out ones.
+        let mut cs: Vec<Obj> = names
+            .iter()
+            .filter_map(|&n| {
+                let n: Name = unsafe { share(&*(&n as *const O as *const Name)) };
+                ev::environment_find_q_(env.clone(), n, false)
+                    .get()
+                    .map(|c| cast::<Obj>(c.clone()))
+            })
+            .collect();
+        cs.sort_by(|a, b| unsafe {
+            crate::name::quick_cmp(const_info_name(a.as_raw()), const_info_name(b.as_raw()))
+        });
+        cs
+    };
+    // `ConstantInfo`'s first field is its `…Val`, whose first is the `ConstantVal`, whose first is
+    // the name.
+    let const_names: Vec<Name> = constants
+        .iter()
+        .map(|c| unsafe {
+            share(
+                &*(&lean_ctor_get(lean_ctor_get(lean_ctor_get(c.as_raw(), 0), 0), 0) as *const O
+                    as *const Name),
+            )
+        })
+        .collect();
+    let header = env.base().private().header().clone();
+    let extra = ev::get_ir_extra_const_names(env, ev::OLeanLevel::from_repr(level), false);
+    Ok(ModuleData::mk(
+        header.is_module(),
+        header.imports().clone(),
+        Array::from_vec(const_names),
+        Array::from_vec(constants.into_iter().map(cast).collect()),
+        extra,
+        cast(entries),
+    ))
+}
+
+/// `OLeanLevel.adjustFileName base level`
+fn adjust_file_name(base: &FilePath, level: u8) -> FilePath {
+    unsafe {
+        match level {
+            EXPORTED => base.clone(),
+            SERVER => FilePath::from_raw(l_System_FilePath_addExtension(
+                base.clone().into_raw(),
+                Str::new("server").as_raw(),
+            )),
+            _ => FilePath::from_raw(l_System_FilePath_addExtension(
+                base.clone().into_raw(),
+                Str::new("private").as_raw(),
+            )),
+        }
+    }
+}
+
+/// `writeModule env fname writeIR`: the module's `.olean` (its three parts under the module
+/// system, and the `.ir.sig`/`.ir` pair when `writeIR`).
+pub fn write_module(env: LeanEnvironment, fname: FilePath, write_ir: bool) -> IOResult<()> {
+    let main_module: Name = env.base().private().header().main_module().clone();
+    if env.base().private().header().is_module() {
+        let ext_entries = eio(ev::compute_ext_entries(env.clone()))?;
+        let ee: Obj = Obj::ctor(1, [cast(ext_entries)], 0);
+        let mut parts: Vec<Prod<FilePath, ModuleData>> = Vec::new();
+        for level in [EXPORTED, SERVER, PRIVATE] {
+            let data = mk_module_data(env.clone(), level, &ee)?;
+            parts.push(Prod::new(adjust_file_name(&fname, level), data));
+        }
+        eio(ev::save_module_data_parts(
+            &main_module,
+            &Array::from_vec(parts),
+        ))?;
+        if write_ir {
+            let ir_data = ev::mk_ir_data(env);
+            let ir_name: Name = unsafe {
+                Name::from_raw(l_Lean_Name_append(
+                    main_module.into_raw(),
+                    name_of("ir").into_raw(),
+                ))
+            };
+            let with_ext = |e: &str| unsafe {
+                FilePath::from_raw(l_System_FilePath_withExtension(
+                    fname.clone().into_raw(),
+                    Str::new(e).as_raw(),
+                ))
+            };
+            let default_data: ModuleData = unsafe { cast(global(l_Lean_instInhabitedModuleData)) };
+            let parts = Array::from_vec(vec![
+                Prod::new(with_ext("ir.sig"), default_data),
+                Prod::new(with_ext("ir"), ir_data),
+            ]);
+            eio(ev::save_module_data_parts(&ir_name, &parts))?;
+        }
+        Ok(())
+    } else {
+        let data = mk_module_data(env, PRIVATE, &Obj::boxed(0))?;
+        eio(ev::save_module_data(&fname, &main_module, &data))?;
+        Ok(())
+    }
+}
+
+slean_leanobj::entry!(MODULE, "Lean.mkModuleData",
+fn l_Lean_mkModuleData(env: O, level: u8, ext_entries_q: O) -> O, unchecked,
+match mk_module_data(own(env), level, bor(&ext_entries_q)) {
+    Ok(d) => io_ok(d),
+    Err(e) => e,
+});
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_Lean_mkModuleData___boxed(
+    env: O,
+    level: O,
+    ext_entries_q: O,
+    _w: O,
+) -> O {
+    unsafe {
+        let r = l_Lean_mkModuleData(env, lean_unbox(level) as u8, ext_entries_q);
+        lean_dec(ext_entries_q);
+        r
+    }
+}
+
+slean_leanobj::entry!(MODULE, "Lean.writeModule",
+fn l_Lean_writeModule(env: O, fname: O, write_ir: u8) -> O, unchecked,
+match write_module(own(env), own(fname), write_ir != 0) {
+    Ok(()) => io_ok(Obj::boxed(0)),
+    Err(e) => e,
+});
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_Lean_writeModule___boxed(env: O, fname: O, write_ir: O, _w: O) -> O {
+    unsafe { l_Lean_writeModule(env, fname, lean_unbox(write_ir) as u8) }
+}
+
+/// The entry points of the writer.
+pub fn entry_points_writer() -> Vec<*const ()> {
+    vec![
+        l_Lean_mkModuleData as *const (),
+        l_Lean_mkModuleData___boxed as *const (),
+        l_Lean_writeModule as *const (),
+        l_Lean_writeModule___boxed as *const (),
+    ]
+}
+
+// ---------------------------------------------------------------------------------------------
+// evalConst, the kernel's addDeclCore, branch lookups
+// ---------------------------------------------------------------------------------------------
+
+unsafe extern "C" {
+    fn lean_eval_const(env: O, opts: O, const_name: O) -> O;
+    fn lean_eval_check_meta(env: O, const_name: O) -> O;
+    fn lean_add_decl(
+        env: O,
+        max_heartbeats: usize,
+        max_rec_depth: usize,
+        decl: O,
+        cancel_tk: O,
+    ) -> O;
+}
+
+/// `Environment.evalConst α env opts constName checkMeta` (all borrowed): `Except String α`.
+pub fn eval_const(env: O, opts: O, const_name: O, check_meta: bool) -> O {
+    unsafe {
+        if check_meta {
+            lean_inc(env);
+            lean_inc(const_name);
+            let r = lean_eval_check_meta(env, const_name);
+            if lean_ptr_tag(r) == 0 {
+                return r;
+            }
+            lean_dec(r);
+        }
+        lean_eval_const(env, opts, const_name)
+    }
+}
+
+/// `Except.error (msg)`
+fn except_error(msg: &str) -> O {
+    Obj::ctor(0, [cast(Str::new(msg))], 0).into_raw()
+}
+
+/// `Environment.evalConstCheck α env opts typeName constName`: `evalConst` once `constName` is
+/// found with type `typeName` (`opts` borrowed).
+pub fn eval_const_check(env: LeanEnvironment, opts: O, type_name: Name, const_name: Name) -> O {
+    let unexpected = || {
+        except_error(&format!(
+            "unexpected type at '{}', `{}` expected",
+            name_to_string(&const_name),
+            name_to_string(&type_name)
+        ))
+    };
+    let info = ev::environment_find_q_(env.clone(), const_name.clone(), false);
+    let Some(info) = info.get() else {
+        return except_error(&format!(
+            "Unknown constant `{}`",
+            name_to_string(&const_name)
+        ));
+    };
+    // `ConstantInfo` → its `…Val` → `ConstantVal` → `type` (field 2)
+    let ty = unsafe { lean_ctor_get(lean_ctor_get(lean_ctor_get(info.as_raw(), 0), 0), 2) };
+    unsafe {
+        if lean_is_scalar(ty) || lean_ptr_tag(ty) != 4 {
+            return unexpected();
+        }
+        let c: &Name = &*(&lean_ctor_get(ty, 0) as *const O as *const Name);
+        if !name_eq(c, &type_name) {
+            return unexpected();
+        }
+    }
+    eval_const(env.as_raw(), opts, const_name.as_raw(), true)
+}
+
+/// `Environment.containsOnBranch env n` (borrowed): known on this branch, so that `findAsync?`
+/// does not block.
+pub fn contains_on_branch(env: &LeanEnvironment, n: &Name) -> bool {
+    if ev::async_consts_find_q(&ev::async_consts(env), n)
+        .get()
+        .is_some()
+    {
+        return true;
+    }
+    let base = if env.is_exporting() {
+        env.base().public()
+    } else {
+        env.base().private()
+    };
+    unsafe { smap::contains(&CONST_MAP_OPS, base.constants().as_raw(), n.as_raw()) }
+}
+
+static CONST_MAP_EMPTY: slean_leanobj::statics::ObjOnce = slean_leanobj::statics::ObjOnce::new();
+/// `ConstMap` (`SMap Name ConstantInfo`) lookups.
+static CONST_MAP_OPS: smap::SMapOps = smap::SMapOps {
+    key: &slean_leanobj::containers::NAME,
+    shape: crate::data::persistent_hash_map::REUSE,
+    empty: &CONST_MAP_EMPTY,
+};
+
+slean_leanobj::entry!(MODULE, "Lean.Environment.evalConst",
+    fn l_Lean_Environment_evalConst___redArg(env: O, opts: O, const_name: O, check_meta: u8) -> O, unchecked,
+    eval_const(env, opts, const_name, check_meta != 0));
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_Lean_Environment_evalConst(
+    _a: O,
+    env: O,
+    opts: O,
+    const_name: O,
+    check_meta: u8,
+) -> O {
+    unsafe { l_Lean_Environment_evalConst___redArg(env, opts, const_name, check_meta) }
+}
+
+slean_leanobj::entry!(MODULE, "Lean.Environment.evalConstCheck",
+    fn l_Lean_Environment_evalConstCheck___redArg(env: O, opts: O, type_name: O, const_name: O) -> O, unchecked,
+    eval_const_check(own(env), opts, own(type_name), own(const_name)));
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_Lean_Environment_evalConstCheck(
+    _a: O,
+    env: O,
+    opts: O,
+    type_name: O,
+    const_name: O,
+) -> O {
+    unsafe { l_Lean_Environment_evalConstCheck___redArg(env, opts, type_name, const_name) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_Lean_Environment_evalConstCheck___boxed(
+    a: O,
+    env: O,
+    opts: O,
+    type_name: O,
+    const_name: O,
+) -> O {
+    unsafe {
+        let r = l_Lean_Environment_evalConstCheck(a, env, opts, type_name, const_name);
+        lean_dec(opts);
+        r
+    }
+}
+
+/// `Kernel.Environment.addDeclCore`'s boxed form (the extern itself is `lean_add_decl`).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_Lean_Kernel_Environment_addDeclCore___boxed(
+    env: O,
+    max_heartbeats: O,
+    max_rec_depth: O,
+    decl: O,
+    cancel_tk: O,
+) -> O {
+    unsafe {
+        let r = lean_add_decl(
+            env,
+            lean_unbox_usize(max_heartbeats),
+            lean_unbox_usize(max_rec_depth),
+            decl,
+            cancel_tk,
+        );
+        lean_dec(max_heartbeats);
+        lean_dec(max_rec_depth);
+        lean_dec(decl);
+        lean_dec(cancel_tk);
+        r
+    }
+}
+
+slean_leanobj::entry!(MODULE, "Lean.Environment.containsOnBranch",
+    fn l_Lean_Environment_containsOnBranch(env: O, n: O) -> u8, owned [],
+    contains_on_branch(bor(&env), bor(&n)) as u8);
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_Lean_Environment_containsOnBranch___boxed(env: O, n: O) -> O {
+    unsafe {
+        let r = l_Lean_Environment_containsOnBranch(env, n);
+        lean_dec(env);
+        lean_dec(n);
+        lean_box(r as usize)
+    }
+}
+
+/// The entry points of the batch above.
+pub fn entry_points_eval() -> Vec<*const ()> {
+    vec![
+        l_Lean_Environment_evalConst as *const (),
+        l_Lean_Environment_evalConst___boxed as *const (),
+        l_Lean_Environment_evalConst___redArg as *const (),
+        l_Lean_Environment_evalConstCheck as *const (),
+        l_Lean_Environment_evalConstCheck___boxed as *const (),
+        l_Lean_Environment_evalConstCheck___redArg as *const (),
+        l_Lean_Kernel_Environment_addDeclCore___boxed as *const (),
+        l_Lean_Environment_containsOnBranch as *const (),
+        l_Lean_Environment_containsOnBranch___boxed as *const (),
+    ]
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_Lean_Environment_evalConst___boxed(
+    a: O,
+    env: O,
+    opts: O,
+    const_name: O,
+    check_meta: O,
+) -> O {
+    unsafe {
+        let r =
+            l_Lean_Environment_evalConst(a, env, opts, const_name, lean_unbox(check_meta) as u8);
+        lean_dec(env);
+        lean_dec(opts);
+        lean_dec(const_name);
+        r
+    }
+}
+
+/// A `ConstantInfo`'s name (borrowed): its `…Val`'s `ConstantVal`'s first field.
+unsafe fn const_info_name(c: O) -> O {
+    unsafe { lean_ctor_get(lean_ctor_get(lean_ctor_get(c, 0), 0), 0) }
 }

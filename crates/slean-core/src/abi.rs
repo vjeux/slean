@@ -125,3 +125,59 @@ impl<T: Handle> IntoObj for T {
         cast(self)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Monad dictionaries (the elaborator core's monad runtime will provide these)
+// ---------------------------------------------------------------------------------------------
+
+/// `x >>= k` with the `Monad m` dictionary `monad` (borrowed): `Bind.bind` is field 1.
+pub fn bind(monad: &Obj, x: Obj, k: lean_abi::Closure) -> Obj {
+    unsafe {
+        let b = monad.field::<lean_abi::Closure>(1);
+        lean_inc(b.as_raw());
+        Obj::from_raw(lean_apply_4(
+            b.as_raw(),
+            lean_box(0),
+            lean_box(0),
+            x.into_raw(),
+            k.into_raw(),
+        ))
+    }
+}
+
+/// `pure v`: `Applicative` is field 0 of `Monad`, `Pure.pure` field 1 of `Applicative`.
+pub fn pure(monad: &Obj, v: Obj) -> Obj {
+    unsafe {
+        let p = monad.field::<Obj>(0).field::<lean_abi::Closure>(1);
+        lean_inc(p.as_raw());
+        Obj::from_raw(lean_apply_2(p.as_raw(), lean_box(0), v.into_raw()))
+    }
+}
+
+/// `f <$> x`: `Functor` is field 0 of `Applicative`, `Functor.map` its field 0.
+pub fn map(monad: &Obj, f: lean_abi::Closure, x: Obj) -> Obj {
+    unsafe {
+        let m = monad
+            .field::<Obj>(0)
+            .field::<Obj>(0)
+            .field::<lean_abi::Closure>(0);
+        lean_inc(m.as_raw());
+        Obj::from_raw(lean_apply_4(
+            m.as_raw(),
+            lean_box(0),
+            lean_box(0),
+            f.into_raw(),
+            x.into_raw(),
+        ))
+    }
+}
+
+/// `getEnv` with the `MonadEnv m` dictionary (field 0).
+pub fn get_env(monad_env: &Obj) -> Obj {
+    unsafe { monad_env.field::<Obj>(0).clone() }
+}
+
+/// `modifyEnv f` with the `MonadEnv m` dictionary (field 1).
+pub fn modify_env(monad_env: &Obj, f: lean_abi::Closure) -> Obj {
+    unsafe { app1(monad_env.field::<lean_abi::Closure>(1), f) }
+}

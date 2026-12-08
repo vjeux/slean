@@ -66,7 +66,7 @@ The 27 `pub fn`s, one per definition of the Lean file (snake_case of the last co
 ## Findings for the generator
 
 - Closed terms: Lean shares `#[]`, `PersistentArray.empty` and literals as persistent cells, where
-  a port allocates fresh ones. `check::write_delta` now serializes cells of at most 24 words by
+  a port allocates fresh ones. `check::write_delta` now serializes cells of at most 64 words by
   value whatever their reference count, so the two compare equal (217 mismatches before, 0 after,
   on `tests/lean/env`).
 - `getState`'s `unreachable!` message comes from `mkPanicMessageWithDecl` with the module name,

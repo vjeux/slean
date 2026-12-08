@@ -820,39 +820,6 @@ fn default_ext(inst_alpha: Obj) -> Ext {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Monad dictionaries (elaborator core's monad runtime will provide these)
-// ---------------------------------------------------------------------------------------------
-
-/// `x >>= k` with the `Monad m` dictionary `monad` (borrowed): `Bind.bind` is field 1.
-fn bind(monad: &Obj, x: Obj, k: Closure) -> Obj {
-    unsafe {
-        let b = monad.field::<Closure>(1);
-        lean_inc(b.as_raw());
-        Obj::from_raw(lean_apply_4(
-            b.as_raw(),
-            lean_box(0),
-            lean_box(0),
-            x.into_raw(),
-            k.into_raw(),
-        ))
-    }
-}
-
-/// `pure v`: `Applicative` is field 0 of `Monad`, `Pure.pure` field 1 of `Applicative`.
-fn pure(monad: &Obj, v: Obj) -> Obj {
-    unsafe {
-        let p = monad.field::<Obj>(0).field::<Closure>(1);
-        lean_inc(p.as_raw());
-        Obj::from_raw(lean_apply_2(p.as_raw(), lean_box(0), v.into_raw()))
-    }
-}
-
-/// `modifyEnv f` with the `MonadEnv m` dictionary (field 1).
-fn modify_env(monad_env: &Obj, f: Closure) -> Obj {
-    unsafe { app1(monad_env.field::<Closure>(1), f) }
-}
-
-// ---------------------------------------------------------------------------------------------
 // ABI: closures handed to Lean (object parameters only; fixed arguments first)
 // ---------------------------------------------------------------------------------------------
 
