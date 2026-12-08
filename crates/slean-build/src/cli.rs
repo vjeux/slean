@@ -47,6 +47,7 @@ pub fn main(args: &[String]) -> i32 {
         no_build: false,
         verbose: false,
         dry_run: false,
+        lake_output: false,
     };
     let mut it = args.iter();
     while let Some(a) = it.next() {
@@ -79,6 +80,7 @@ pub fn main(args: &[String]) -> i32 {
             "--no-build" => opts.no_build = true,
             "--dry-run" => opts.dry_run = true,
             "--aot" => aot = true,
+            "--lake-output" => opts.lake_output = true,
             "-v" | "--verbose" => opts.verbose = true,
             s if s.starts_with('-') => return usage_error(&format!("unknown option '{s}'")),
             t => targets.push(t.to_string()),
@@ -122,6 +124,31 @@ pub fn main(args: &[String]) -> i32 {
         }
     }
     let total = start.elapsed();
+    if opts.lake_output {
+        // `Lake.reportResult`.
+        if report.failed.is_empty() {
+            let n = plan.lake_job_count();
+            let jobs = if n == 1 {
+                "1 job".to_string()
+            } else {
+                format!("{n} jobs")
+            };
+            if n == 0 {
+                println!("Nothing to build.");
+            } else if opts.no_build {
+                println!("All targets up-to-date ({jobs}).");
+            } else {
+                println!("Build completed successfully ({jobs}).");
+            }
+        } else {
+            println!("Some required targets logged failures:");
+            for f in &report.failed {
+                println!("- {f}");
+            }
+            return 1;
+        }
+        return 0;
+    }
     eprintln!(
         "{} modules: {} up to date, {} built, {} failed ({:.3} s, {:.3} s loading the workspace)",
         report.modules,
@@ -322,6 +349,7 @@ pub fn setup_file_in(
         no_build,
         verbose: false,
         dry_run: false,
+        lake_output: false,
     };
     let edited = EditedFile {
         file: path,

@@ -408,6 +408,36 @@ pub struct BuildOptions {
     pub verbose: bool,
     /// Only compute and report traces; never write or build.
     pub dry_run: bool,
+    /// Report jobs as Lake does (`Lake.Build.Run`'s monitor, on stdout): its job count, line
+    /// format and times, and replayed logs; the caller prints Lake's summary.
+    pub lake_output: bool,
+}
+
+/// Lake's `formatTime` for a job's time in milliseconds.
+pub fn lake_format_time(ms: u64) -> String {
+    if ms > 10000 {
+        format!("{}s", ms / 1000)
+    } else if ms > 1000 {
+        format!("{}.{}s", ms / 1000, (ms + 50) / 100 % 10)
+    } else {
+        format!("{ms}ms")
+    }
+}
+
+/// `LogLevel.icon` of the highest level among `levels` (`None` when there is none).
+pub fn lake_icon<'a>(levels: impl Iterator<Item = &'a str>) -> Option<char> {
+    let rank = |l: &str| match l {
+        "error" => 3,
+        "warning" => 2,
+        "info" => 1,
+        _ => 0,
+    };
+    let max = levels.filter(|l| rank(l) >= 1).map(rank).max()?;
+    Some(match max {
+        3 => '✖',
+        2 => '⚠',
+        _ => 'ℹ',
+    })
 }
 
 /// The result of a build.
@@ -430,6 +460,10 @@ pub struct Plan {
     pub deps: Vec<Vec<usize>>,
     /// Per library (package index, library index): its `extraDep` trace.
     extra_dep: HashMap<(usize, usize), ExtraDep>,
+    /// The library targets the plan was made for (Lake counts a `default` job for each).
+    pub lake_targets: usize,
+    /// The packages the plan's modules belong to (Lake counts an `extraDep` job for each).
+    lake_pkgs: usize,
 }
 
 /// A library's `extraDep` trace: computed by slean, or recovered from Lake on first use.
@@ -632,7 +666,12 @@ impl Plan {
                 resolve_target(&ws, t, &mut roots)?;
             }
         }
-        Plan::from_roots(ws, toolchain, roots)
+        let mut libs: Vec<(usize, usize)> = roots.iter().map(|(p, l, _)| (*p, *l)).collect();
+        libs.sort_unstable();
+        libs.dedup();
+        let mut plan = Plan::from_roots(ws, toolchain, roots)?;
+        plan.lake_targets = libs.len();
+        Ok(plan)
     }
 
     /// A plan for the given modules (package, library, name) and all their workspace imports.
@@ -692,6 +731,12 @@ impl Plan {
                 d
             })
             .collect();
+        let lake_pkgs = {
+            let mut pkgs: Vec<usize> = modules.iter().map(|m| m.pkg).collect();
+            pkgs.sort_unstable();
+            pkgs.dedup();
+            pkgs.len()
+        };
         let mut plan = Plan {
             ws,
             toolchain,
@@ -700,10 +745,60 @@ impl Plan {
             inputs,
             deps,
             extra_dep: HashMap::new(),
+            lake_targets: 0,
+            lake_pkgs,
         };
         plan.check_supported()?;
         plan.compute_extra_deps()?;
         Ok(plan)
+    }
+
+    /// The number of jobs Lake's monitor counts for building this plan (`lake build`'s
+    /// `Build completed successfully (N jobs).`): each package's `extraDep`, two per module (the
+    /// module and its `irArts`), and each library target's `default` facet.
+    pub fn lake_job_count(&self) -> usize {
+        self.lake_pkg_count() + 2 * self.modules.len() + self.lake_targets
+    }
+
+    fn lake_pkg_count(&self) -> usize {
+        self.lake_pkgs
+    }
+
+    /// A module job as Lake's monitor reports it (`reportJob`): shown when it was built (with
+    /// its time) or its log has entries at `info` or above (`trace` too when verbose), then the
+    /// log. `k` counts modules finished; Lake's index also counts the packages' `extraDep` jobs
+    /// and each finished module's `irArts`.
+    fn lake_report(
+        &self,
+        k: usize,
+        verb: &str,
+        name: &str,
+        ms: Option<u64>,
+        log: &[LogEntry],
+        opts: &BuildOptions,
+    ) {
+        let shown: Vec<&LogEntry> = log
+            .iter()
+            .filter(|e| opts.verbose || e.level != "trace")
+            .collect();
+        if ms.is_none() && shown.is_empty() {
+            return;
+        }
+        let icon = lake_icon(shown.iter().map(|e| e.level.as_str())).unwrap_or('✔');
+        let index = self.lake_pkg_count() + 2 * k - 1;
+        let time = ms
+            .filter(|ms| *ms > 0)
+            .map(|ms| format!(" ({})", lake_format_time(ms)))
+            .unwrap_or_default();
+        let mut out = format!(
+            "{icon} [{index}/{}] {verb} {name}{time}\n",
+            self.lake_job_count()
+        );
+        for e in shown {
+            out.push_str(&format!("{}: {}\n", e.level, e.message));
+        }
+        use std::io::Write;
+        let _ = std::io::stdout().lock().write_all(out.as_bytes());
     }
 
     fn check_supported(&self) -> Result<(), String> {
@@ -1329,9 +1424,14 @@ impl Plan {
         let total = self.modules.len();
         if up_to_date {
             if let Some(Ok(t)) = &saved {
-                for e in &t.log {
-                    if e.level != "trace" {
-                        eprintln!("{}: {}", e.level, e.message);
+                if opts.lake_output {
+                    let k = finished.load(Ordering::Relaxed) + 1;
+                    self.lake_report(k, "Replayed", &m.name.to_string(), None, &t.log, opts);
+                } else {
+                    for e in &t.log {
+                        if e.level != "trace" {
+                            eprintln!("{}: {}", e.level, e.message);
+                        }
                     }
                 }
             }
@@ -1358,7 +1458,7 @@ impl Plan {
             ));
         }
         let start = Instant::now();
-        let log = self.run_lean(i, &info, done, lean_path)?;
+        let log = self.run_lean(i, &info, done, lean_path, opts.lake_output)?;
         let _ = measured.set(start.elapsed().as_millis() as u64);
         let out = self.outputs(i, true, true)?;
         let tf = TraceFile {
@@ -1373,11 +1473,22 @@ impl Plan {
         let export = ExportInfo::new(m, &out, &info)?;
         let k = finished.fetch_add(1, Ordering::Relaxed) + 1;
         built.fetch_add(1, Ordering::Relaxed);
-        eprintln!(
-            "✔ [{k}/{total}] Built {} ({:.1}s)",
-            m.name,
-            start.elapsed().as_secs_f64()
-        );
+        if opts.lake_output {
+            self.lake_report(
+                k,
+                "Built",
+                &m.name.to_string(),
+                Some(start.elapsed().as_millis() as u64),
+                &tf.log,
+                opts,
+            );
+        } else {
+            eprintln!(
+                "✔ [{k}/{total}] Built {} ({:.1}s)",
+                m.name,
+                start.elapsed().as_secs_f64()
+            );
+        }
         Ok((
             Done {
                 status: Status::Built,
@@ -1395,6 +1506,7 @@ impl Plan {
         info: &ImportInfo,
         done: &[OnceLock<Done>],
         lean_path: &str,
+        quiet: bool,
     ) -> Result<Vec<LogEntry>, String> {
         let m = &self.modules[i];
         let p = &self.ws.packages[m.pkg];
@@ -1464,7 +1576,9 @@ impl Plan {
                     if entry.level == "error" {
                         has_errors = true;
                     }
-                    eprintln!("{}: {}", entry.level, entry.message);
+                    if !quiet {
+                        eprintln!("{}: {}", entry.level, entry.message);
+                    }
                     log.push(entry);
                 }
                 continue;
