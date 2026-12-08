@@ -10,7 +10,7 @@ pub const USAGE: &str = "  pre-push [--tests] [--no-fetch]
       The checks before every push to main, on the committed tree: fetches origin, requires
       HEAD to contain origin/main (rebased) and no uncommitted changes to tracked files, then
       `cargo fmt --all --check`, `cargo build --workspace --all-targets` and `cargo xtask
-      spec-check --base origin/main` (what CI runs).
+      spec-check --base origin/main` and `cargo xtask unsafe-report --check` (what CI runs).
       --tests also runs the tests of every crate the unpushed commits touch.
 ";
 
@@ -113,6 +113,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // disappears, a citation that doesn't resolve): CI runs it too.
     eprintln!("pre-push: spec-check against origin/main");
     crate::specs::run(["--base".to_string(), "origin/main".to_string()].into_iter())?;
+    // spec 003 FR1–FR3 (tier-3 forbid, unsafe budgets, the glue lint): CI runs it too.
+    eprintln!("pre-push: unsafe-report --check");
+    crate::unsafe_report::run(&["--check".to_string()])?;
     if args.has("tests") {
         let changed = git(&["diff", "--name-only", "origin/main..HEAD"])?;
         let files: Vec<&str> = changed.lines().collect();

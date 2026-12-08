@@ -1,0 +1,70 @@
+**ID**: `040-oracle-harness` · **Created**: 2026-12-08 · **Status**: Active · **Decider**: vjeux · **Owner**: oracle · **Builds on**: spec 001, spec 004
+
+# The oracle harness
+
+> The key words **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY** are to be interpreted as described in RFC 2119 and RFC 8174 when, and only when, they appear in capitals.
+
+## Intent
+
+Every compatibility claim about slean goes through the oracle (`cargo xtask oracle <corpus>`), so the oracle's own verdicts have to be right. These requirements keep it honest: it checks the reference first, compares exactly and normalizes only what Lean itself makes vary, never reuses a stale result, never lets an item pass without slean having run, and handles Lean's own run-to-run variation by measuring it.
+
+## Terms
+
+- **Corpus**: a set of items the oracle checks (Lean's tests, lean-bench, the Kernel Arena, Mathlib, …), listed by `cargo xtask oracle list`.
+- **Item**: one check: a test script, a command, a kernel check, a declaration comparison, a module compilation.
+- **Side**: the reference (spec 001's release Lean) or slean, each run on the item.
+- **Declined**: an item slean did not attempt (it said `slean: unsupported:`, or it never ran); neither a pass nor a failure.
+
+## Requirements
+
+- **FR1 — The reference meets each corpus's own bar.** A corpus MUST establish that the reference passes it the way the corpus defines passing (Lean's tests by their own scripts, the arena's verdicts equal to its official checker's, exports equal to the arena's at the pinned revision), and MUST report items where the reference doesn't instead of comparing slean with a failing reference.
+- **FR2 — Lean's tests by their own scripts.** Lean's tests MUST run through their own scripts (`run_test.sh`, `test.sh`) with the environment Lean's test setup gives them, leaving out exactly the tests Lean itself disables.
+- **FR3 — slean must have run.** A slean result MUST count only when slean ran during the item (its trace file) or the item runs slean directly; otherwise the item is declined with that reason. A `slean: unsupported:` line anywhere in the output declines the item with its reason.
+- **FR4 — Exact outputs, normalized only where Lean varies.** Outputs MUST be compared byte for byte except for what Lean's own runs vary in or its test scripts normalize: Lake's job indices, completion order and build times, metavariable numbers, measured durations and URLs, the latter agreeing with the test suite's own normalization.
+- **FR5 — Declarations by name and content.** Exports and declaration sets MUST be compared by name and content hash, independent of numbering and order, with unknown records rejected and the first differences located.
+- **FR6 — Kernel verdicts.** Kernel items MUST compare accept and reject verdicts with the expected outcome; a timeout or a decline never counts as agreement.
+- **FR7 — Results never stale.** A cached result MUST be reused only under a key covering every input (spec 004 FR4); results of runs that timed out MUST NOT be cached.
+- **FR8 — Lean's variation is measured, not guessed.** Where the reference's results vary between runs (heartbeats charged by timing-dependent task work), the oracle MUST run the reference several times, compare values stable over its runs exactly and varying ones against the observed range (spec 001 FR9, spec 004 FR11).
+- **FR9 — Isolated, bounded processes.** Each process MUST run in its own process group under a timeout that kills the whole group, with its output captured and its exit code, signal, wall and CPU time, peak memory and major page faults recorded.
+- **FR10 — Parallel, reported in order.** Items MUST run in parallel and be reported in the corpus's order, whatever order they finish in.
+- **FR11 — Reproducible edit sequences.** The edit corpus MUST generate the same edit sequences from the same seed and compare messages independently of progress output and of the order of concurrent messages.
+- **FR12 — Coverage selection.** `--affected` and `--affected-by` MUST run exactly the tests whose processes enter compiled functions of the named modules beyond a startup baseline, at most `--affected-max` of them, those reaching the most of the modules' functions.
+- **FR13 — Port progress from code.** The share of Lean's implementation ported MUST be computed from the code lines (no comments or blank lines) of the modules slean reports as ported, partial ports by their share of entry points, and the time per batch from `porting/batches.tsv`.
+- **FR14 — Module items replay Lake.** Module items MUST recompile each module with the command line and setup file Lake used for it, read from Lake's own trace.
+- **FR15 — lean-bench items.** Each lean-bench program MUST become items named after the program, with its theorems listed for the kernel's re-check.
+- **FR16 — Performance reports.** Reported ratios MUST be geometric means over the items both sides were measured on, with dates in UTC.
+
+## Verification plan
+
+| Req | Verification | Level |
+|---|---|---|
+| FR1 | `expected_exports_are_those_of_rev`; `oracle lean-tests`; `oracle arena` | unit, integration, corpus |
+| FR2 | `disabled_scripts`; `oracle lean-tests` | unit, integration |
+| FR3 | `reasons`; `oracle lean-tests` | unit, integration |
+| FR4 | `lake_output_is_order_and_time_independent`; `lake_job_indices_are_completion_order`; `agrees_with_perl`; `mvars`; `measurement_lines`; `urls`; `diff` | unit |
+| FR5 | `outputs_compare_by_name_and_hash`; `numbering_does_not_matter`; `unknown_records_are_errors`; `differences_are_located`; `inductive_blocks_become_declarations`; `names_are_escaped_when_needed` | unit |
+| FR6 | `kernel_verdicts`; `oracle arena` | unit, corpus |
+| FR7 | `cache_keys_cover_the_environment_and_the_harness_version`; `key_parts_are_length_prefixed` | unit |
+| FR8 | `stable_commands_exact_varying_within_range`; `a_one_heartbeat_drift_on_a_stable_command_fails`; `oracle heartbeats` | unit, integration |
+| FR9 | `exit_codes_and_timeouts`; `perf_output` | unit |
+| FR10 | `results_keep_the_input_order` | unit |
+| FR11 | `sequences_are_reproducible`; `messages_ignore_progress_and_order`; `oracle edits` | unit, integration |
+| FR12 | `lean_files_in_comments`; `select_by_name_and_prefix_with_a_cap`; `oracle coverage` | unit, integration |
+| FR13 | `counts_code_lines`; `areas_and_shares`; `mismatches_by_function`; `batches_time_split`; `oracle port-progress` | unit |
+| FR14 | `trace_commands_are_parsed`; `oracle mathlib-modules` | unit, corpus |
+| FR15 | `examples_get_names`; `kernel_recheck_lists_theorems`; `oracle lean-bench` | unit, integration |
+| FR16 | `geometric_means`; `dates`; `xtask perf` | unit |
+
+## Decision log
+
+### DEC-1 — Compare with the reference's own runs, not with recorded expectations
+
+The oracle runs the release Lean next to slean on every item and caches both, instead of comparing slean with expected outputs written once. Lean's tests do carry expected outputs, but the arena, lean-bench and Mathlib don't, and running the reference catches what an expectation file can't (the machine's own variation, a test that fails here for environmental reasons). Rejected: golden files for every corpus (they go stale with each change to the reference's setup). Dec 7, 2026.
+
+### DEC-2 — Measure Lean's run-to-run variation
+
+Heartbeat counts vary between runs of the release on 57 of 187 sampled files (676 of 5,663 commands, by up to 3,050), so a one-run comparison fails on noise. The oracle runs each side five times and compares stable commands exactly and varying ones against the observed range. Rejected: tolerances by percentage (they hide real drift on stable commands, which is what olean/db's +16..+24 finding was). Dec 8, 2026.
+
+### DEC-3 — A check that did nothing fails
+
+An item counts for slean only if slean ran (trace files), a variant run fails when its log shows no success, an image pass fails when nothing was saved or hit, coverage fails when no test wrote coverage. Each came from a check that silently passed without exercising its subject. Dec 8, 2026.
