@@ -138,28 +138,34 @@ pub fn print_error(msg: &str) {
 type GetHeartbeats = unsafe extern "C" fn() -> u64;
 type SetHeartbeats = unsafe extern "C" fn(u64);
 
-/// Lean's `lean::get_num_heartbeats` and `lean::set_heartbeats` (C++ symbols of the runtime), when
-/// this process exports them.
-fn heartbeat_fns() -> Option<(GetHeartbeats, SetHeartbeats)> {
-    static F: std::sync::OnceLock<Option<(usize, usize)>> = std::sync::OnceLock::new();
-    let f = F.get_or_init(|| {
+/// Lean's `lean::get_num_heartbeats` and `lean::set_heartbeats` (C++ symbols of the runtime,
+/// which slean-rt exports too): the only way to read and restore the count without allocating.
+/// A runtime without them is an error, not a silent change of every command's heartbeats.
+fn heartbeat_fns() -> (GetHeartbeats, SetHeartbeats) {
+    static F: std::sync::OnceLock<(usize, usize)> = std::sync::OnceLock::new();
+    let &(g, s) = F.get_or_init(|| {
         let get = lookup_symbol("_ZN4lean18get_num_heartbeatsEv");
         let set = lookup_symbol("_ZN4lean14set_heartbeatsEm");
-        (!get.is_null() && !set.is_null()).then_some((get as usize, set as usize))
+        if get.is_null() || set.is_null() {
+            panic!(
+                "slean-ir: the Lean runtime of this process does not export lean::get_num_heartbeats and lean::set_heartbeats; heartbeats would not match Lean's"
+            );
+        }
+        (get as usize, set as usize)
     });
     // SAFETY: the C++ functions `uint64_t get_num_heartbeats()` and `void set_heartbeats(uint64_t)`.
-    f.map(|(g, s)| unsafe {
+    unsafe {
         (
             std::mem::transmute::<usize, GetHeartbeats>(g),
             std::mem::transmute::<usize, SetHeartbeats>(s),
         )
-    })
+    }
 }
 
-/// This thread's heartbeats, when the process exports Lean's counter.
-pub fn heartbeats() -> Option<u64> {
+/// This thread's heartbeats.
+pub fn heartbeats() -> u64 {
     // SAFETY: reading this thread's count.
-    heartbeat_fns().map(|(get, _)| unsafe { get() })
+    unsafe { heartbeat_fns().0() }
 }
 
 /// Runs `f` without counting its allocations in this thread's heartbeats. For Lean objects
@@ -173,14 +179,10 @@ pub fn without_heartbeats<R>(f: impl FnOnce() -> R) -> R {
             unsafe { (self.0)(self.1) }
         }
     }
-    match heartbeat_fns() {
-        Some((get, set)) => {
-            // SAFETY: reading this thread's count.
-            let _restore = Restore(set, unsafe { get() });
-            f()
-        }
-        None => f(),
-    }
+    let (get, set) = heartbeat_fns();
+    // SAFETY: reading this thread's count.
+    let _restore = Restore(set, unsafe { get() });
+    f()
 }
 
 const RTLD_NOW: c_int = 2;
