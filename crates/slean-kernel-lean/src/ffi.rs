@@ -43,6 +43,7 @@ type KernelFn4 = unsafe extern "C" fn(
     *mut lean_object,
 ) -> *mut lean_object;
 type TrustLevelFn = unsafe extern "C" fn(*mut lean_object) -> u32;
+type MkCasesOnFn = unsafe extern "C" fn(*mut lean_object, *mut lean_object) -> *mut lean_object;
 
 /// `catch_kernel_exceptions`: `Except.ok r` or `Except.error ex`.
 fn catch(r: R<Obj>) -> *mut lean_object {
@@ -490,6 +491,35 @@ pub unsafe extern "C" fn lean_kernel_check(
         || unsafe {
             crosscheck::original::<KernelFn3>("lean_kernel_check").map(|f| f(obj_env, lctx, a))
         },
+    )
+}
+
+/// `mkCasesOnImp (env : Kernel.Environment) (declName : @& Name) : Except Kernel.Exception
+/// Declaration` (`library/constructions/cases_on.cpp`).
+///
+/// # Safety
+/// Lean's calling convention for this signature: `env` owned, `n` borrowed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lean_mk_cases_on(
+    env: *mut lean_object,
+    n: *mut lean_object,
+) -> *mut lean_object {
+    crate::initialize();
+    let rust = || unsafe {
+        let env = Environment::from_obj(Obj::from_owned(env));
+        // `name(n, true)`.
+        let n = Obj::from_borrowed(n);
+        catch(crate::cases_on::mk_cases_on(&env, &n))
+    };
+    if !crosscheck::enabled() {
+        return rust();
+    }
+    cross_checked(
+        "lean_mk_cases_on",
+        &[env],
+        &|r, out, ids| unsafe { except_shape(r, std::ptr::null_mut(), env, out, ids) },
+        rust,
+        || unsafe { crosscheck::original::<MkCasesOnFn>("lean_mk_cases_on").map(|f| f(env, n)) },
     )
 }
 

@@ -9,6 +9,7 @@
 //!
 //! Each module names the C++ file it ports. Lean is Apache 2.0 (see NOTICE).
 
+pub mod cases_on;
 pub mod cpp_map;
 pub mod declaration;
 pub mod environment;
@@ -39,6 +40,7 @@ pub fn entry_points() -> Vec<*const ()> {
         ffi::lean_kernel_whnf as *const (),
         ffi::lean_kernel_check as *const (),
         ffi::lean_internal_get_believer_trust_level as *const (),
+        ffi::lean_mk_cases_on as *const (),
         interrupt::slean_kernel_reset_heartbeat as *const (),
     ]
 }
@@ -57,6 +59,7 @@ pub fn initialize() {
         type_checker::initialize_type_checker();
         inductive::initialize_inductive();
         quot::initialize_quot();
+        cases_on::initialize_cases_on();
         slean_leanobj::abi::set_heartbeats(before);
     });
 }
