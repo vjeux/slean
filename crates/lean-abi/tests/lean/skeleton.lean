@@ -27,6 +27,9 @@ opaque instantiateTypeLevelParams : ConstantVal → List Level → CoreM Expr
 @[extern "l_SleanAbi_callsIsProp"] opaque callsIsProp : Expr → MetaM Bool
 @[extern "l_SleanAbi_callsHeadBeta"] opaque callsHeadBeta : Expr → Expr
 @[extern "l_SleanAbi_callsNatMkInstAdd"] opaque callsNatMkInstAdd : Unit → Expr
+@[extern "l_SleanAbi_nativeHeadBeta"] opaque nativeHeadBeta : Expr → Expr
+@[extern "l_SleanAbi_nativeIsProp"] opaque nativeIsProp : @& Expr → Bool
+@[extern "l_SleanAbi_nativeInferType"] opaque nativeInferType : Expr → MetaM Expr
 end SleanAbi
 
 /-- `rust` and `lean` return the same value, or throw exceptions with the same message. -/
@@ -63,6 +66,10 @@ def tests : MetaM Bool := do
     ok := (← same s!"lean-calls inferType {e}" (SleanAbi.callsInferType e) (inferType e)) && ok
     ok := (← same s!"lean-calls isProp {e}" (SleanAbi.callsIsProp e) (isProp e)) && ok
     ok := (← check s!"lean-calls headBeta {e}" (SleanAbi.callsHeadBeta e == e.headBeta)) && ok
+    -- spec 016 FR13: export!'s native entries.
+    ok := (← check s!"export! native headBeta {e}" (SleanAbi.nativeHeadBeta e == e.headBeta)) && ok
+    ok := (← check s!"export! native isProp {e}" (SleanAbi.nativeIsProp e == e.isProp)) && ok
+    ok := (← same s!"export! native inferType {e}" (SleanAbi.nativeInferType e) (inferType e)) && ok
     ok := (← same s!"isProp {e}" (SleanAbi.isProp e) (isProp e)) && ok
     ok := (← same s!"isType {e}" (SleanAbi.isType e) (isType e)) && ok
     ok := (← same s!"typeFormerTypeLevel {e}" (SleanAbi.typeFormerTypeLevel e)
@@ -88,6 +95,10 @@ def tests : MetaM Bool := do
   ok := (← check "instInhabitedOptionFlags" (SleanAbi.defaultOptionFlags () == default)) && ok
   -- spec 016 FR7/FR9: a constant through lean-calls' global!.
   ok := (← check "lean-calls Nat.mkInstAdd" (SleanAbi.callsNatMkInstAdd () == Nat.mkInstAdd)) && ok
+  -- spec 016 FR13: a constant defined in Rust (export!'s `global`, LCNF.Basic's port), read from
+  -- outside its module.
+  ok := (← check "export! global instInhabitedLitValue.default"
+    (Lean.Compiler.LCNF.instInhabitedLitValue.default == .nat 0)) && ok
   return ok
 
 def main : IO UInt32 := do

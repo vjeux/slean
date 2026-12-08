@@ -1,8 +1,14 @@
 //! Port of `Lean.Compiler.LCNF.Basic` (`src/Lean/Compiler/LCNF/Basic.lean`): code size measures.
 
 use lean_obj::Nat;
-use lean_types::lean::compiler::lcnf::basic::{Alt, AltView, Code, CodeView, Purity};
+use lean_types::lean::compiler::lcnf::basic::{Alt, AltView, Code, CodeView, LitValue, Purity};
 use lean_types::prelude::*;
+
+/// `Lean.Compiler.LCNF.instInhabitedLitValue.default`: `deriving Inhabited` takes the first
+/// constructor with default arguments, `.nat 0`.
+pub fn inst_inhabited_lit_value_default() -> LitValue {
+    LitValue::nat(Nat::from_u64(0))
+}
 
 /// `Alt.getCode`.
 fn alt_code(alt: &Alt) -> &Code {

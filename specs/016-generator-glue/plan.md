@@ -54,7 +54,12 @@ lean_obj::export! {
 - `red_arg sym(x1 borrowed, x3, void) boxed sym___boxed`: the reduced form's parameters by their full-form names, with the reduced form's own borrow flags; dropped ones are poisoned (`box(0)`, 0) (spec 016 FR5). Where the reduced form owns what the full form borrows (or the reverse), the entry releases (or retains) it.
 - Check mode: slots are annotated by role from the handle table, `slot cell` (compared) or `slot restored` (put back between the runs, not compared: grind's goal, grind and sym states); `cell` arguments are compared. Compared cells only: `crosscheck_m::monadic`; any restored cell: `crosscheck_m::monadic_cells` (which skips interrupted runs); none: `port::object`/`port::scalar`. `SLEAN_RUST` off forwards to the original. `unchecked` after the path (ports.txt `(unchecked)`, tactics' dictionary forms) runs the port alone.
 - Type parameters are instantiated with `Obj`.
-- To come: `native fn sym(..) -> T = path;` (runtime entries without an original: conversions only) and `global sym = path;` (a Rust value stored into a C-visible global after the original's initializer).
+- `global sym = path;` among the ports (a ported constant, from a `ports.txt` line naming a zero-parameter definition): after the original's initializer, `path()` is stored into the C-visible global `sym`, once, persistent. Code inside the original module keeps reading its own storage (spec 016 DEC-3) until `init!`.
+- `lean_obj::export! { native fn sym(params) -> T [via H] = path [boxed sym___boxed]; .. }`: C entries without an original (runtime functions lean.h calls, `@[extern]` implementations, test probes), with argument and result conversions only; `slot` parameters with `via H` give the Rust function a handle (an extern's trailing arguments are borrowed), `w: void` is the world (absent from the direct call, taken by the boxed form); `boxed` adds the boxed convention's entry, which the interpreter calls for an `@[extern]` declaration with scalar, borrowed or monadic arguments.
+
+## calls-aux.txt: checked imports of untyped declarations (spec 016 FR14)
+
+`<module>: <declaration> = fn <name>(<params>) -> <result>`, for specializations and `_redArg` forms a port must call. The author gives the Rust types (objects without `&`, the handle `m: &mut H` first); the generator checks the line against the IR and takes ownership from it, appending an `import!` item to the module's lean-calls file.
 
 ## trampoline!: closures
 

@@ -2,3 +2,4 @@
 # `cargo xtask abi-gen --exports --lean-build <dir>` generates src/gen/exports.rs from this list.
 Lean.Compiler.LCNF.Code.size = lcnf::basic::code_size
 Lean.Compiler.LCNF.Code.sizeLe = lcnf::basic::size_le
+Lean.Compiler.LCNF.instInhabitedLitValue.default = lcnf::basic::inst_inhabited_lit_value_default

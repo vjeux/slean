@@ -422,9 +422,41 @@ pub extern "C" fn l_SleanAbi_callsNatMkInstAdd(_unit: *mut lean_object) -> *mut 
     lean_obj::ffi::into_raw(lean_calls::lean::expr::NAT_MK_INST_ADD.get().clone())
 }
 
+// spec 016 FR13: C entries without an original (`export!`'s `native` form), called by the
+// `@[extern]` declarations of tests/lean/skeleton.lean.
+lean_obj::export! {
+    native fn l_SleanAbi_nativeHeadBeta(e: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = crate::selftest::native_head_beta;
+    native fn l_SleanAbi_nativeIsProp(e: &lean_types::lean::expr::Expr) -> bool = crate::selftest::native_is_prop boxed l_SleanAbi_nativeIsProp___boxed;
+    native fn l_SleanAbi_nativeInferType(e: lean_types::lean::expr::Expr, s0: slot, s1: slot, s2: slot, s3: slot, w: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_> = crate::selftest::native_infer_type boxed l_SleanAbi_nativeInferType___boxed;
+}
+
+/// `SleanAbi.nativeInferType`: `Lean.Meta.inferType` (through lean-calls) on the handle a
+/// native entry builds over the trailing arguments.
+pub fn native_infer_type(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> {
+    lean_calls::lean::meta::basic::infer_type(m, e)
+}
+
+/// `SleanAbi.nativeHeadBeta`: `Lean.Expr.headBeta` (through lean-calls).
+pub fn native_head_beta(e: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr {
+    lean_calls::lean::expr::head_beta(e)
+}
+
+/// `SleanAbi.nativeIsProp`: `Lean.Expr.isProp` (through lean-calls), on a borrowed argument.
+pub fn native_is_prop(e: &lean_types::lean::expr::Expr) -> bool {
+    lean_calls::lean::expr::is_prop(e)
+}
+
 /// The entry points, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
     vec![
+        l_SleanAbi_nativeHeadBeta as *const (),
+        l_SleanAbi_nativeIsProp as *const (),
+        l_SleanAbi_nativeIsProp___boxed as *const (),
+        l_SleanAbi_nativeInferType as *const (),
+        l_SleanAbi_nativeInferType___boxed as *const (),
         l_SleanAbi_callsNatMkInstAdd as *const (),
         l_SleanAbi_callsInferType as *const (),
         l_SleanAbi_callsInferType___boxed as *const (),

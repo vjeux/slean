@@ -118,3 +118,8 @@ lean_obj::global! {
     /// `Lean.Elab.instToFormatCustomInfo`
     pub static INST_TO_FORMAT_CUSTOM_INFO: lean_types::init::data::format::basic::ToFormat<lean_types::lean::elab::info_tree::types::CustomInfo> = "l_Lean_Elab_instToFormatCustomInfo";
 }
+// From calls-aux.txt, checked against the IR:
+lean_obj::import! {
+    /// `Lean.throwUnknownConstant._at_.Lean.getConstVal._at_.Lean.mkConstWithLevelParams._at_.Lean.Elab.addConstInfo._at_.Lean.Elab.realizeGlobalConstNoOverloadWithInfo.spec_0.spec_0.spec_1.spec_2._redArg` (calls-aux.txt)
+    pub fn throw_unknown_constant_at_add_const_info(m: &mut lean_types::monad::CoreM<'_>, const_name: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_mkConstWithLevelParams___at___00Lean_Elab_addConstInfo___at___00Lean_Elab_realizeGlobalConstNoOverloadWithInfo_spec__0_spec__0_spec__1_spec__2___redArg"(const_name, m..2);
+}

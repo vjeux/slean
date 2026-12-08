@@ -105,6 +105,19 @@ pub fn port_items(
         let d = *by_name
             .get(&p.lean)
             .ok_or_else(|| format!("{}: not a compiled declaration of {module}", p.lean))?;
+        // A constant: its value defined in Rust, stored into the C-visible global at init.
+        if d.params().is_empty() && matches!(d, Decl::Fdecl { .. }) {
+            if d.result_type().is_scalar() {
+                return Err(format!(
+                    "{}: a scalar constant (export!'s `global` holds objects)",
+                    p.lean
+                ));
+            }
+            let sym = c_name(d.name());
+            let _ = writeln!(code, "    global {sym} = crate::{};", p.rust);
+            symbols.push(sym);
+            continue;
+        }
         let rec = tdb
             .record(&p.lean)
             .ok_or_else(|| format!("{}: no constant", p.lean))?;

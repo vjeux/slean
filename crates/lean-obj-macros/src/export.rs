@@ -471,6 +471,9 @@ pub(crate) struct Module {
     globals: Vec<Ident>,
     scalar_globals: Vec<(Ident, CTy)>,
     ports: Vec<Port>,
+    /// Constants defined in Rust: `global sym = path;`, the value `path()` stored into the
+    /// C-visible global after the original's initializer.
+    global_ports: Vec<(Ident, Path)>,
 }
 
 fn idents(input: ParseStream) -> syn::Result<Vec<Ident>> {
@@ -568,8 +571,18 @@ impl Parse for Module {
         }
         input.parse::<Token![;]>()?;
         let mut ports = Vec::new();
+        let mut global_ports = Vec::new();
         while !input.is_empty() {
-            ports.push(input.parse()?);
+            if peek_kw(input, "global") {
+                input.parse::<Ident>()?;
+                let symbol: Ident = input.parse()?;
+                input.parse::<Token![=]>()?;
+                let path: Path = input.parse()?;
+                input.parse::<Token![;]>()?;
+                global_ports.push((symbol, path));
+            } else {
+                ports.push(input.parse()?);
+            }
         }
         Ok(Module {
             ident,
@@ -583,6 +596,68 @@ impl Parse for Module {
             globals,
             scalar_globals,
             ports,
+            global_ports,
+        })
+    }
+}
+
+/// `native fn sym(params) -> T = path [boxed sym___boxed];`: a C entry with no original (a runtime
+/// function lean.h or an `@[extern]` declaration names), converting its arguments and result only;
+/// `boxed` adds the boxed calling convention's entry (every argument an owned object), which the
+/// interpreter calls for an `@[extern]` declaration with scalar or borrowed arguments. `via H`
+/// with `slot` parameters gives the Rust function a monad handle over the trailing arguments (an
+/// `@[extern]` declaration's are borrowed); there is no check, so no state cells.
+pub(crate) struct Native {
+    symbol: Ident,
+    params: Vec<Param>,
+    ret: RetKind,
+    handle: Option<Type>,
+    rust: Path,
+    boxed: Option<Ident>,
+}
+
+impl Parse for Native {
+    fn parse(input: ParseStream) -> syn::Result<Self> {
+        kw(input, "native")?;
+        input.parse::<Token![fn]>()?;
+        let symbol: Ident = input.parse()?;
+        let ps;
+        parenthesized!(ps in input);
+        let params: Vec<Param> = Punctuated::<Param, Token![,]>::parse_terminated(&ps)?
+            .into_iter()
+            .collect();
+        for p in &params {
+            if cell_of(&p.kind) != Cell::None {
+                return Err(syn::Error::new(
+                    p.name.span(),
+                    "a native entry has no check, so no state cells",
+                ));
+            }
+        }
+        input.parse::<Token![->]>()?;
+        let ret = parse_ret(input)?;
+        let handle = if peek_kw(input, "via") {
+            input.parse::<Ident>()?;
+            Some(input.parse::<Type>()?)
+        } else {
+            None
+        };
+        input.parse::<Token![=]>()?;
+        let rust: Path = input.parse()?;
+        let boxed = if peek_kw(input, "boxed") {
+            input.parse::<Ident>()?;
+            Some(input.parse()?)
+        } else {
+            None
+        };
+        input.parse::<Token![;]>()?;
+        Ok(Native {
+            symbol,
+            params,
+            ret,
+            handle,
+            rust,
+            boxed,
         })
     }
 }
@@ -591,6 +666,7 @@ impl Parse for Module {
 pub(crate) enum Export {
     Module(Box<Module>),
     EntryPoints(Vec<Ident>),
+    Natives(Vec<Native>),
 }
 
 impl Parse for Export {
@@ -601,19 +677,33 @@ impl Parse for Export {
             input.parse::<Token![;]>()?;
             return Ok(Export::EntryPoints(ms));
         }
+        if peek_kw(input, "native") {
+            let mut natives = Vec::new();
+            while !input.is_empty() {
+                natives.push(input.parse()?);
+            }
+            return Ok(Export::Natives(natives));
+        }
         Ok(Export::Module(Box::new(input.parse()?)))
     }
 }
 
-/// The body of one entry: binds each argument the Rust function receives, calls it, encodes the
-/// result. `args[i]` is the full form's argument `i` as a C expression (`None` for the world),
-/// `red_borrowed[i]` whether the entry borrows it (the full form's flag, or the `_redArg` form's).
-fn call_body(port: &Port, args: &[Option<Tokens>], entry_borrows: &[bool]) -> syn::Result<Tokens> {
+/// The body of one entry: binds each argument the Rust function `rust` receives, calls it, encodes
+/// the result. `args[i]` is parameter `i` as a C expression (`None` for the world), and
+/// `entry_borrows[i]` whether the entry borrows it (the full form's flag, or the `_redArg` form's).
+fn call_body(
+    params: &[Param],
+    rust: &Path,
+    handle: Option<&Type>,
+    ret: &RetKind,
+    args: &[Option<Tokens>],
+    entry_borrows: &[bool],
+) -> syn::Result<Tokens> {
     let mut binds = Vec::new();
     let mut rust_args = Vec::new();
     let mut slots = Vec::new();
     let mut release = Vec::new();
-    for (i, (p, a)) in port.params.iter().zip(args).enumerate() {
+    for (i, (p, a)) in params.iter().zip(args).enumerate() {
         let Some(a) = a else { continue };
         let v = format_ident!("v{}", i);
         let cty = p.kind.cty().tokens();
@@ -659,8 +749,7 @@ fn call_body(port: &Port, args: &[Option<Tokens>], entry_borrows: &[bool]) -> sy
             }
         }
     }
-    let rust = &port.rust;
-    let call = if let Some(h) = &port.handle {
+    let call = if let Some(h) = handle {
         binds.push(quote! {
             let __slots = [#(#slots),*];
             let mut m = unsafe { <#h as ::lean_obj::monad::FromArgs>::from_args(&__slots) };
@@ -669,13 +758,13 @@ fn call_body(port: &Port, args: &[Option<Tokens>], entry_borrows: &[bool]) -> sy
     } else {
         if !slots.is_empty() {
             return Err(syn::Error::new_spanned(
-                &port.lean,
+                rust,
                 "slots without a `via` handle",
             ));
         }
         quote!(#rust(#(#rust_args),*))
     };
-    let enc = port.ret.encode();
+    let enc = ret.encode();
     Ok(quote! {
         #(#binds)*
         let r = #call;
@@ -839,7 +928,14 @@ fn expand_port(port: &Port) -> syn::Result<(Tokens, Vec<Ident>)> {
             Cell::None => {}
         }
     }
-    let body = call_body(port, &args, &borrows)?;
+    let body = call_body(
+        &port.params,
+        &port.rust,
+        port.handle.as_ref(),
+        &port.ret,
+        &args,
+        &borrows,
+    )?;
     out.extend(entry(
         port,
         &port.symbol,
@@ -914,7 +1010,14 @@ fn expand_port(port: &Port) -> syn::Result<(Tokens, Vec<Ident>)> {
                 }
             }
         }
-        let body = call_body(port, &args, &borrows)?;
+        let body = call_body(
+            &port.params,
+            &port.rust,
+            port.handle.as_ref(),
+            &port.ret,
+            &args,
+            &borrows,
+        )?;
         out.extend(entry(
             port,
             &red.symbol,
@@ -979,9 +1082,20 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
         ports.extend(t);
         port_symbols.extend(s);
     }
-    // After the original's initializer: its zero-initialized globals copied into the Rust ones.
+    // After the original's initializer: its zero-initialized globals copied into the Rust ones, and
+    // the constants defined in Rust stored (once, persistent, as Lean's initializer stores its
+    // constants).
+    let gp_syms: Vec<&Ident> = m.global_ports.iter().map(|(s, _)| s).collect();
+    let gp_paths: Vec<&Path> = m.global_ports.iter().map(|(_, p)| p).collect();
     let copy = quote! {
         #( #globals = ::slean_leanobj::port::original_global(#global_names); )*
+        #(
+            if #gp_syms.is_null() {
+                let v = ::lean_obj::ffi::into_raw(#gp_paths());
+                lean_mark_persistent(v);
+                #gp_syms = v;
+            }
+        )*
     };
     Ok(quote! {
         #[doc = concat!("`", #name, "`.")]
@@ -1002,6 +1116,10 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
             #(
                 #[unsafe(no_mangle)]
                 pub static mut #globals: O = ::std::ptr::null_mut();
+            )*
+            #(
+                #[unsafe(no_mangle)]
+                pub static mut #gp_syms: O = ::std::ptr::null_mut();
             )*
             #(
                 #[unsafe(no_mangle)]
@@ -1046,6 +1164,7 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                 v.extend([
                     #(&raw const #aliases as *const (),)*
                     #(&raw const #globals as *const (),)*
+                    #(&raw const #gp_syms as *const (),)*
                     #(&raw const #scalar_names as *const (),)*
                     #rt as *const (),
                     #mt as *const (),
@@ -1060,9 +1179,82 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
     })
 }
 
+/// A `native` entry: the C function, its arguments converted, the Rust function called, its result
+/// encoded (no original, no check).
+fn expand_native(n: &Native) -> syn::Result<Tokens> {
+    let mut decl = Vec::new();
+    let mut args = Vec::new();
+    let mut borrows = Vec::new();
+    for p in &n.params {
+        let void = matches!(p.kind, Kind::Void);
+        borrows.push(match &p.kind {
+            Kind::Object { borrowed, .. } => *borrowed,
+            Kind::Slot { owned, .. } => !owned,
+            _ => true,
+        });
+        let pn = &p.name;
+        if void {
+            // The world: absent from direct calls (the boxed form takes it).
+            args.push(None);
+            continue;
+        }
+        let t = p.kind.cty().tokens();
+        decl.push(quote!(#pn: #t));
+        args.push(Some(quote!(#pn)));
+    }
+    let body = call_body(
+        &n.params,
+        &n.rust,
+        n.handle.as_ref(),
+        &n.ret,
+        &args,
+        &borrows,
+    )?;
+    let sym = &n.symbol;
+    let ret = n.ret.cty().tokens();
+    let boxed_entry = match &n.boxed {
+        Some(b) => {
+            let ps: Vec<(Ident, CTy, bool, bool)> = n
+                .params
+                .iter()
+                .map(|p| {
+                    let borrowed_obj = matches!(
+                        p.kind,
+                        Kind::Object { borrowed: true, .. } | Kind::Slot { owned: false, .. }
+                    );
+                    (
+                        p.name.clone(),
+                        p.kind.cty(),
+                        matches!(p.kind, Kind::Void),
+                        borrowed_obj,
+                    )
+                })
+                .collect();
+            boxed(b, sym, &ps, n.ret.cty())?
+        }
+        None => Tokens::new(),
+    };
+    Ok(quote! {
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn #sym(#(#decl),*) -> #ret {
+            // SAFETY: the arguments are what the C declaration says: owned or borrowed objects
+            // (lean.h's lean_obj_arg / b_lean_obj_arg) and scalars.
+            #body
+        }
+        #boxed_entry
+    })
+}
+
 pub(crate) fn expand(e: &Export) -> syn::Result<Tokens> {
     match e {
         Export::Module(m) => expand_module(m),
+        Export::Natives(ns) => {
+            let mut out = Tokens::new();
+            for n in ns {
+                out.extend(expand_native(n)?);
+            }
+            Ok(out)
+        }
         Export::EntryPoints(ms) => Ok(quote! {
             /// Every entry point of the crate's ported modules, referenced from the binary so the
             /// linker keeps them.

@@ -1209,6 +1209,7 @@ impl LayoutInventory {
 // ---------------------------------------------------------------------------------------------
 // Signature shapes, for the skeleton generator.
 
+pub mod aux;
 pub mod exports;
 pub mod ground;
 pub mod sig;
