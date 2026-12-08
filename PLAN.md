@@ -34,14 +34,24 @@ Work is split into tracks. Each track owns its crates and has milestones. The re
 - **Q1.** `cargo xtask oracle <corpus>` runs Lean v4.36.0 and slean on a corpus and diffs messages and per-declaration exports. The corpora are Lean's test suite, lean-bench, Mathlib, a GRH formalization and the kernel arena. Fast GitHub Actions CI.
 - **Q2.** Per-commit performance tracking (instruction counts) against Lean v4.36.0, published in the repository.
 
-## Wave 2 (from week 2–3)
+### Incremental build: `slean-build`
+A real incremental compiler. The unit of work is a declaration, not a file. Work is redone only when something it actually read has changed, and results are shared across machines. For comparison, Lean today restarts elaboration at the first changed command of an edited file, and Lake rebuilds a file whenever its source or an imported public .olean changes.
+- **B0.** INCREMENTAL.md, the design, agreed with the frontend, olean/db and kernel tracks (the read hooks live in their code). It covers:
+  - the queries: header, commands, statements, bodies, kernel checks, code generation
+  - what each query records as read: constants (interface or body), extension entries through keyed lookups, options, syntax and macro tables, and the canonical order of what it saw
+  - fingerprints and early cutoff
+  - results that don't depend on source positions
+  - the on-disk store in slean-db
+  - what has to be deterministic
+- **B1.** `slean build`: Lake-compatible builds of a package and its dependencies, with early cutoff on public interfaces. It runs the reference `lean` per file at first, then slean's frontend. A no-op rebuild of Mathlib takes under 1 s.
+- **B2.** Declaration-level incremental elaboration on slean's frontend:
+  - editing a proof re-elaborates and re-checks only that proof
+  - editing a statement or an exposed definition re-runs only the declarations that read it, in any file
+  - an incremental build always produces exactly what a clean build produces; the oracle replays random edit sequences and compares
+- **B3.** A persistent, shared cache: proofs and check results keyed by content hash, shared across machines. Statements-first scheduling across cores and machines.
+- **B4.** A resident server: the command line, the editor (through Lean's language server protocol, for the VS Code extension) and CI share one engine and its warm caches.
 
-### Build: `slean-build`
-Lake-compatible builds on slean, plus:
-- statements-first scheduling
-- the shared proof cache
-- the resident build server
-- distribution across machines
+## Wave 2 (from week 2)
 
 ### Elaborator core
 Rust implementations of the elaborator's hot paths behind the same Lean API, using interned terms:
@@ -55,7 +65,7 @@ Rust implementations of the elaborator's hot paths behind the same Lean API, usi
 
 | Weeks | Milestones |
 |---|---|
-| 1 | K1, R1, F1, I1 started, O1, Q1 |
-| 2 | K2, R2, O2, Q2; wave 2 starts |
-| 3–4 | F2, O3, R3, I2 |
-| 4–6 | F3; build server and proof cache; elaborator core; published speed comparison with Lean |
+| 1 | K1, R1, F1, I1 started, O1, Q1, B0 |
+| 2 | K2, R2, O2, Q2, B1; elaborator core starts |
+| 3–4 | F2, O3, R3, I2, B2 |
+| 4–6 | F3, B3, B4; elaborator core; published speed comparison with Lean |
