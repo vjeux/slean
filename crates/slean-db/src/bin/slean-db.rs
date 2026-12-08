@@ -26,6 +26,7 @@ fn main() -> ExitCode {
         Some("stats") => cmd_stats(&args[1..]),
         Some("find") => cmd_find(&args[1..]),
         Some("verify") => cmd_verify(&args[1..]),
+        Some("instances") => cmd_instances(&args[1..]),
         _ => {
             eprintln!("usage: slean-db build|stats|find|verify ...");
             return ExitCode::from(2);
@@ -250,4 +251,46 @@ fn cmd_verify(args: &[String]) -> slean_db::Result<()> {
             errors.len()
         )))
     }
+}
+
+/// `instances <file> [--env=A,B]`: the instance tree of the environment importing A, B (default:
+/// the database's roots), in the format of the instance-tree oracle.
+fn cmd_instances(args: &[String]) -> slean_db::Result<()> {
+    let db = Db::open(Path::new(&args[0]))?;
+    let roots: Vec<u32> = match opt(args, "--env=") {
+        Some(list) => list
+            .split(',')
+            .map(|m| {
+                db.module_index(m).ok_or_else(|| {
+                    slean_db::Error::Corrupt(format!("no module {m} in the database"))
+                })
+            })
+            .collect::<slean_db::Result<_>>()?,
+        None => db.roots(),
+    };
+    let env = db.env(&roots);
+    let idx = db.instances();
+    if args.iter().any(|a| a == "--debug-roots") {
+        let mut seen = std::collections::HashSet::new();
+        for e in idx.global_entries(&env) {
+            let k = idx.keys(e)[0];
+            if seen.insert(k) {
+                let r = &idx.entries[e as usize];
+                println!(
+                    "{} {:016x} {} #{} pos {}",
+                    idx.key_string(&k),
+                    slean_db::dtree::key_hash(db.terms(), &k),
+                    db.module_name(r.module),
+                    r.index,
+                    env.position(r.module).unwrap()
+                );
+            }
+        }
+        return Ok(());
+    }
+    let stdout = std::io::stdout();
+    let mut out = std::io::BufWriter::new(stdout.lock());
+    idx.dump(&env, &mut out)
+        .map_err(|e| slean_db::Error::Io("stdout".into(), e))?;
+    Ok(())
 }

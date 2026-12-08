@@ -12,3 +12,4 @@ slean-olean = { path = "../slean-olean" }
 memmap2 = "0.9"
 rayon = "1.10"
 rustc-hash = "2"
+num-bigint = "0.5"

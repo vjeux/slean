@@ -534,6 +534,7 @@ name = "slean-db"
 version = "0.0.0"
 dependencies = [
  "memmap2",
+ "num-bigint",
  "rayon",
  "rustc-hash",
  "slean-olean",

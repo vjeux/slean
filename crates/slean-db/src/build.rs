@@ -1,12 +1,14 @@
 //! Building a database from the `.olean` files of an import closure.
 
+use crate::dtree::{K_ARROW, K_CONST, K_FVAR, K_LIT, K_OTHER, K_PROJ, K_STAR, KeyRec, TrieBuilder};
 use crate::error::{Error, Result};
-use crate::format::{self, ConstRec, ModuleRec, NONE, flag, kind, sec, vis};
+use crate::format::{self, ConstRec, DefaultRec, InstRec, ModuleRec, NONE, flag, kind, sec, vis};
 use crate::proof;
 use rayon::prelude::*;
-use rustc_hash::FxHashMap;
-use slean_olean::closure::{ModName, SearchPath, imports_of, open_closure};
+use rustc_hash::{FxHashMap, FxHashSet};
+use slean_olean::closure::{ClosureModule, ModName, SearchPath, imports_of, open_closure};
 use slean_olean::decode::{ConstantInfo, DefinitionSafety, QuotKind, ReducibilityHints};
+use slean_olean::ext::{Key, Literal, Scoped};
 use slean_olean::term::TermsSink;
 use slean_olean::{ModuleData, Ptr};
 use slean_term::{ExprId, NameId, Store, TermsMut};
@@ -21,6 +23,7 @@ pub struct BuildStats {
     pub constants: usize,
     pub proofs: usize,
     pub proof_bytes: usize,
+    pub instances: usize,
     pub term_bytes: usize,
     pub total_bytes: usize,
     pub open_closure: Duration,
@@ -36,6 +39,69 @@ struct ModOut {
     imports: Vec<(ModName, u8)>,
     /// Constant, the pointer of a theorem's value, visibility.
     consts: Vec<(CI, Option<Ptr>, u8)>,
+    /// Instance entries: record (module unset), keys, synthOrder.
+    insts: Vec<(InstRec, Vec<KeyRec>, Vec<u32>)>,
+    /// Default instances (module unset).
+    defaults: Vec<DefaultRec>,
+}
+
+/// The pointers of the entries of extension `ext` in the module's exported part, or `None` if
+/// the module has a single part (whose entries are all exported).
+fn exported_entries(m: &ClosureModule, ext: &str) -> Result<Option<FxHashSet<u64>>> {
+    let img = &m.image;
+    if img.parts().len() == 1 {
+        return Ok(None);
+    }
+    let public = ModuleData::read(img, img.parts()[0].root()).map_err(|e| e.in_file(&m.path))?;
+    let mut set = FxHashSet::default();
+    if let Some(arr) = public.entries_of(img, ext)? {
+        set.extend(img.array(arr)?.map(|p| p.0));
+    }
+    Ok(Some(set))
+}
+
+fn key_rec<T: TermsMut>(t: &mut T, k: &Key<NameId>) -> Result<KeyRec> {
+    let mut r = KeyRec::default();
+    match k {
+        Key::Star => r.kind = K_STAR,
+        Key::Other => r.kind = K_OTHER,
+        Key::Arrow => r.kind = K_ARROW,
+        Key::Lit(l) => {
+            r.kind = K_LIT;
+            match l {
+                Literal::Nat(slean_olean::Nat::Small(n)) => {
+                    r.lit = 0;
+                    r.a = *n as u32;
+                    r.b = (*n >> 32) as u32;
+                }
+                Literal::Nat(slean_olean::Nat::Big(limbs)) => {
+                    r.lit = 1;
+                    r.a = t.intern_big_nat(slean_term::nat_from_limbs(limbs)).0;
+                }
+                Literal::Str(s) => {
+                    r.lit = 2;
+                    r.a = t.intern_str(s).0;
+                }
+            }
+        }
+        Key::FVar(n, a) => {
+            r.kind = K_FVAR;
+            r.a = n.0;
+            r.b = *a;
+        }
+        Key::Const(n, a) => {
+            r.kind = K_CONST;
+            r.a = n.0;
+            r.b = *a;
+        }
+        Key::Proj(s, i, a) => {
+            r.kind = K_PROJ;
+            r.a = s.0;
+            r.b = *i;
+            r.c = *a;
+        }
+    }
+    Ok(r)
 }
 
 fn small(v: u64, what: &str) -> Result<u32> {
@@ -98,6 +164,79 @@ pub fn build(search: &SearchPath, roots: &[ModName]) -> Result<(Vec<u8>, BuildSt
                         }
                     }
                 }
+                // Instances and default instances (the private part's entries, a superset).
+                let mut insts = Vec::new();
+                if let Some(arr) = m.data.entries_of(img, "Lean.Meta.instanceExtension")? {
+                    let exported = exported_entries(m, "Lean.Meta.instanceExtension")?;
+                    let items: Vec<Ptr> = img.array(arr)?.collect();
+                    for (i, p) in items.into_iter().enumerate() {
+                        let e = dec
+                            .scoped_entry(p, |d, x| d.instance_entry(x))
+                            .map_err(|e| e.in_file(&m.path))?;
+                        let (scoped, ie) = match e {
+                            Scoped::Global(ie) => (NONE, ie),
+                            Scoped::Scoped(ns, ie) => (ns.0, ie),
+                        };
+                        if ie.keys.is_empty() {
+                            return Err(Error::Corrupt(format!(
+                                "{}: instance entry without keys",
+                                m.path.display()
+                            )));
+                        }
+                        let keys = ie
+                            .keys
+                            .iter()
+                            .map(|k| key_rec(&mut *dec.sink.0, k))
+                            .collect::<Result<Vec<_>>>()?;
+                        let synth = ie
+                            .synth_order
+                            .iter()
+                            .map(|&x| small(x, "synthOrder"))
+                            .collect::<Result<Vec<_>>>()?;
+                        let v = match &exported {
+                            None => vis::PRIVATE | vis::EXPORTED,
+                            Some(s) if s.contains(&p.0) => vis::PRIVATE | vis::EXPORTED,
+                            Some(_) => vis::PRIVATE,
+                        };
+                        let rec = InstRec {
+                            index: i as u32,
+                            val: ie.val.0,
+                            priority: small(ie.priority, "instance priority")?,
+                            global_name: ie.global_name.map_or(NONE, |n| n.0),
+                            scoped,
+                            attr_kind: ie.attr_kind,
+                            vis: v,
+                            ..InstRec::default()
+                        };
+                        insts.push((rec, keys, synth));
+                    }
+                }
+                let mut defaults = Vec::new();
+                if let Some(arr) = m
+                    .data
+                    .entries_of(img, "Lean.Meta.defaultInstanceExtension")?
+                {
+                    let exported = exported_entries(m, "Lean.Meta.defaultInstanceExtension")?;
+                    let items: Vec<Ptr> = img.array(arr)?.collect();
+                    for (i, p) in items.into_iter().enumerate() {
+                        let e = dec
+                            .default_instance_entry(p)
+                            .map_err(|e| e.in_file(&m.path))?;
+                        let v = match &exported {
+                            None => vis::PRIVATE | vis::EXPORTED,
+                            Some(s) if s.contains(&p.0) => vis::PRIVATE | vis::EXPORTED,
+                            Some(_) => vis::PRIVATE,
+                        };
+                        defaults.push(DefaultRec {
+                            module: 0,
+                            index: i as u32,
+                            class_name: e.class_name.0,
+                            instance_name: e.instance_name.0,
+                            priority: small(e.priority, "default instance priority")?,
+                            vis: u32::from(v),
+                        });
+                    }
+                }
                 drop(dec);
                 let mut name = NameId::ANONYMOUS;
                 for c in &m.name {
@@ -118,6 +257,8 @@ pub fn build(search: &SearchPath, roots: &[ModName]) -> Result<(Vec<u8>, BuildSt
                     is_module: m.data.is_module,
                     imports,
                     consts,
+                    insts,
+                    defaults,
                 })
             },
         )
@@ -221,6 +362,37 @@ pub fn build(search: &SearchPath, roots: &[ModName]) -> Result<(Vec<u8>, BuildSt
     for r in roots {
         format::put_u32(&mut roots_sec, module_index[r]);
     }
+    // Instances: records in module order, the trie of the global ones, default instances.
+    let mut inst_recs: Vec<InstRec> = Vec::new();
+    let mut inst_keys: Vec<KeyRec> = Vec::new();
+    let mut inst_synth: Vec<u32> = Vec::new();
+    let mut defaults: Vec<DefaultRec> = Vec::new();
+    let mut trie = TrieBuilder::default();
+    for (mi, out) in outs.iter().enumerate() {
+        for (rec, keys, synth) in &out.insts {
+            let id = inst_recs.len() as u32;
+            let mut r = *rec;
+            r.module = mi as u32;
+            r.keys = inst_keys.len() as u32;
+            r.nkeys = keys.len() as u32;
+            r.synth = inst_synth.len() as u32;
+            r.nsynth = synth.len() as u32;
+            inst_keys.extend_from_slice(keys);
+            inst_synth.extend_from_slice(synth);
+            if r.scoped == NONE {
+                trie.insert(keys, id);
+            }
+            inst_recs.push(r);
+        }
+        for d in &out.defaults {
+            defaults.push(DefaultRec {
+                module: mi as u32,
+                ..*d
+            });
+        }
+    }
+    let inst_trie = trie.finish(&frozen, |v| inst_recs[v as usize].module);
+    stats.instances = inst_recs.len();
     let terms = frozen.to_bytes();
     stats.term_bytes = terms.len();
     stats.constants = consts.len();
@@ -247,6 +419,18 @@ pub fn build(search: &SearchPath, roots: &[ModName]) -> Result<(Vec<u8>, BuildSt
             (sec::PROOF_OFFSETS, proof_offsets),
             (sec::PROOFS, proofs),
             (sec::ROOTS, roots_sec),
+            (sec::INST_ENTRIES, format::records_bytes(&inst_recs)),
+            (sec::INST_KEYS, format::records_bytes(&inst_keys)),
+            (sec::INST_SYNTH, format::records_bytes(&inst_synth)),
+            (sec::INST_NODES, format::records_bytes(&inst_trie.nodes)),
+            (
+                sec::INST_CHILDREN,
+                format::records_bytes(&inst_trie.children),
+            ),
+            (sec::INST_VALUES, format::records_bytes(&inst_trie.values)),
+            (sec::INST_MODS, format::records_bytes(&inst_trie.mods)),
+            (sec::INST_ROOTS, format::records_bytes(&inst_trie.roots)),
+            (sec::INST_DEFAULTS, format::records_bytes(&defaults)),
         ],
     );
     stats.assemble = t.elapsed();

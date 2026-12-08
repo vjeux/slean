@@ -9,7 +9,7 @@
 use crate::error::{Error, Result};
 
 pub const MAGIC: &[u8; 8] = b"SLEANDB1";
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 pub const HEADER_SIZE: usize = 4096;
 pub const ALIGN: usize = 4096;
 pub const NONE: u32 = u32::MAX;
@@ -35,6 +35,21 @@ pub mod sec {
     pub const PROOFS: u32 = 8;
     /// Root modules the database was built for (module indices, `u32`).
     pub const ROOTS: u32 = 9;
+    /// Instance index (`Lean.Meta.instanceExtension`): [`super::InstRec`] per entry, in
+    /// module order then entry order.
+    pub const INST_ENTRIES: u32 = 20;
+    /// The keys of the entries ([`crate::dtree::KeyRec`]).
+    pub const INST_KEYS: u32 = 21;
+    /// `synthOrder` of the entries (`u32`).
+    pub const INST_SYNTH: u32 = 22;
+    /// The trie of the global entries ([`crate::dtree::NodeRec`]) and its arrays (`u32`).
+    pub const INST_NODES: u32 = 23;
+    pub const INST_CHILDREN: u32 = 24;
+    pub const INST_VALUES: u32 = 25;
+    pub const INST_MODS: u32 = 26;
+    pub const INST_ROOTS: u32 = 27;
+    /// Default instances (`Lean.Meta.defaultInstanceExtension`): [`super::DefaultRec`].
+    pub const INST_DEFAULTS: u32 = 28;
 }
 
 /// A module.
@@ -217,3 +232,44 @@ pub fn parse_header(b: &[u8]) -> Result<Header> {
         sections,
     })
 }
+
+/// An instance entry (`InstanceEntry`, with its module and position).
+#[derive(Clone, Copy, Debug, Default)]
+#[repr(C)]
+pub struct InstRec {
+    pub module: u32,
+    /// Position among the module's entries of the extension.
+    pub index: u32,
+    /// `ExprId` of `val`.
+    pub val: u32,
+    pub priority: u32,
+    /// `NameId` of `globalName?`, or `NONE`.
+    pub global_name: u32,
+    /// `NameId` of the namespace of a scoped entry, or `NONE` for a global one.
+    pub scoped: u32,
+    pub keys: u32,
+    pub nkeys: u32,
+    pub synth: u32,
+    pub nsynth: u32,
+    /// `AttributeKind`: 0 global, 1 local, 2 scoped.
+    pub attr_kind: u8,
+    /// [`vis`] bits: which parts of the module hold the entry.
+    pub vis: u8,
+    pub _pad: u16,
+    pub _pad2: u32,
+}
+
+/// A default instance (`DefaultInstanceEntry`, with its module and position).
+#[derive(Clone, Copy, Debug, Default)]
+#[repr(C)]
+pub struct DefaultRec {
+    pub module: u32,
+    pub index: u32,
+    pub class_name: u32,
+    pub instance_name: u32,
+    pub priority: u32,
+    pub vis: u32,
+}
+
+const _: () = assert!(std::mem::size_of::<InstRec>() == 48);
+const _: () = assert!(std::mem::size_of::<DefaultRec>() == 24);

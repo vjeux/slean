@@ -36,6 +36,8 @@ fn main() -> ExitCode {
         Some("diff-constants") => cmd_diff_constants(&args[1..]),
         Some("diff-objects") => cmd_diff_objects(&args[1..]),
         Some("stats") => cmd_stats(&args[1..]),
+        Some("extensions") => cmd_extensions(&args[1..]),
+        Some("typed-ext") => cmd_typed_ext(&args[1..]),
         _ => {
             eprintln!("usage: slean-olean header|objects|module|decls|bench|recompact ...");
             return ExitCode::from(2);
@@ -585,5 +587,158 @@ fn cmd_stats(args: &[String]) -> Result<()> {
     println!("interface store (types, and values of non-theorems): {ei} exprs, {ni} names");
     println!("proof store (theorem values only): {ep} exprs, {np} names");
     println!("one store for everything: {ea} exprs, {na} names");
+    Ok(())
+}
+
+/// `extensions --roots=X <search path>`: every extension name in the closure's private parts,
+/// with its number of modules and entries.
+fn cmd_extensions(args: &[String]) -> Result<()> {
+    use slean_olean::closure::{SearchPath, mod_name, open_closure};
+    let roots: Vec<_> = args
+        .iter()
+        .find_map(|a| a.strip_prefix("--roots="))
+        .unwrap_or("Init")
+        .split(',')
+        .map(mod_name)
+        .collect();
+    let search = SearchPath::new(
+        args.iter()
+            .filter(|a| !a.starts_with("--"))
+            .map(std::path::PathBuf::from)
+            .collect(),
+    );
+    let closure = open_closure(&search, &roots)?;
+    let mut totals: std::collections::BTreeMap<String, (usize, usize)> = Default::default();
+    for m in &closure {
+        for &(name, arr) in &m.data.entries {
+            let n = m.image.name_string(name)?;
+            let len = m.image.obj(arr)?.array_len()?;
+            let t = totals.entry(n).or_default();
+            t.0 += 1;
+            t.1 += len;
+        }
+    }
+    let mut v: Vec<_> = totals.into_iter().collect();
+    v.sort_by(|a, b| b.1.1.cmp(&a.1.1));
+    for (n, (mods, entries)) in v {
+        println!("{entries:>9} {mods:>6} {n}");
+    }
+    Ok(())
+}
+
+/// `typed-ext --roots=X <search path>`: decode every instance and default-instance entry of the
+/// closure, and find the simp sets (extensions whose every entry decodes as a scoped
+/// `SimpEntry`).
+fn cmd_typed_ext(args: &[String]) -> Result<()> {
+    use slean_olean::closure::{SearchPath, mod_name, open_closure};
+    use slean_olean::ext::{Scoped, SimpEntry};
+    let roots: Vec<_> = args
+        .iter()
+        .find_map(|a| a.strip_prefix("--roots="))
+        .unwrap_or("Init")
+        .split(',')
+        .map(mod_name)
+        .collect();
+    let search = SearchPath::new(
+        args.iter()
+            .filter(|a| !a.starts_with("--"))
+            .map(std::path::PathBuf::from)
+            .collect(),
+    );
+    let t = Instant::now();
+    let closure = open_closure(&search, &roots)?;
+    // Per extension: (entries decoded as simp entries, entries that failed, theorems, scoped).
+    let results: Vec<
+        Result<(
+            usize,
+            usize,
+            usize,
+            std::collections::BTreeMap<String, (usize, usize, usize, usize)>,
+        )>,
+    > = closure
+        .par_iter()
+        .map(|m| {
+            let store = Store::new();
+            let mut b = store.builder();
+            let mut sink = TermsSink(&mut b);
+            let mut dec = Decoder::new(&m.image, &mut sink);
+            let (mut inst, mut scoped_inst, mut defaults) = (0, 0, 0);
+            let mut simp: std::collections::BTreeMap<String, (usize, usize, usize, usize)> =
+                Default::default();
+            for &(name, arr) in &m.data.entries {
+                let ext = m.image.name_string(name)?;
+                let items: Vec<slean_olean::Ptr> = m.image.array(arr)?.collect();
+                match ext.as_str() {
+                    "Lean.Meta.instanceExtension" => {
+                        for p in items {
+                            match dec
+                                .scoped_entry(p, |d, x| d.instance_entry(x))
+                                .map_err(|e| e.in_file(&m.path))?
+                            {
+                                Scoped::Global(_) => inst += 1,
+                                Scoped::Scoped(..) => scoped_inst += 1,
+                            }
+                        }
+                    }
+                    "Lean.Meta.defaultInstanceExtension" => {
+                        for p in items {
+                            dec.default_instance_entry(p)
+                                .map_err(|e| e.in_file(&m.path))?;
+                            defaults += 1;
+                        }
+                    }
+                    _ => {
+                        let s = simp.entry(ext).or_default();
+                        for p in items {
+                            match dec.scoped_entry(p, |d, x| d.simp_entry(x)) {
+                                Ok(e) => {
+                                    s.0 += 1;
+                                    let e = match e {
+                                        Scoped::Global(e) => e,
+                                        Scoped::Scoped(_, e) => {
+                                            s.3 += 1;
+                                            e
+                                        }
+                                    };
+                                    if matches!(e, SimpEntry::Thm(_)) {
+                                        s.2 += 1;
+                                    }
+                                }
+                                Err(_) => s.1 += 1,
+                            }
+                        }
+                    }
+                }
+            }
+            Ok((inst, scoped_inst, defaults, simp))
+        })
+        .collect();
+    let (mut inst, mut scoped_inst, mut defaults) = (0, 0, 0);
+    let mut simp: std::collections::BTreeMap<String, (usize, usize, usize, usize)> =
+        Default::default();
+    for r in results {
+        let (a, b, c, s) = r?;
+        inst += a;
+        scoped_inst += b;
+        defaults += c;
+        for (k, v) in s {
+            let e = simp.entry(k).or_default();
+            e.0 += v.0;
+            e.1 += v.1;
+            e.2 += v.2;
+            e.3 += v.3;
+        }
+    }
+    println!(
+        "instances: {inst} global, {scoped_inst} scoped; default instances: {defaults}; {:.2?}",
+        t.elapsed()
+    );
+    for (k, (ok, bad, thms, scoped)) in simp {
+        if ok > 0 && bad == 0 {
+            println!("simp set {k}: {ok} entries ({thms} theorems, {scoped} scoped)");
+        } else if ok > 0 {
+            println!("  partial: {k}: {ok} decode as SimpEntry, {bad} do not");
+        }
+    }
     Ok(())
 }

@@ -3,6 +3,7 @@
 //! environments exactly as Lean's `importModules` does. See DATABASE.md.
 
 pub mod build;
+pub mod dtree;
 pub mod error;
 pub mod format;
 pub mod proof;
@@ -65,6 +66,7 @@ pub struct Db {
     proof_offsets: Range<usize>,
     proofs: Range<usize>,
     roots: Range<usize>,
+    inst: [Range<usize>; 9],
 }
 
 impl Db {
@@ -110,6 +112,17 @@ impl Db {
             proof_offsets: find(sec::PROOF_OFFSETS)?,
             proofs: find(sec::PROOFS)?,
             roots: find(sec::ROOTS)?,
+            inst: [
+                find(sec::INST_ENTRIES)?,
+                find(sec::INST_KEYS)?,
+                find(sec::INST_SYNTH)?,
+                find(sec::INST_NODES)?,
+                find(sec::INST_CHILDREN)?,
+                find(sec::INST_VALUES)?,
+                find(sec::INST_MODS)?,
+                find(sec::INST_ROOTS)?,
+                find(sec::INST_DEFAULTS)?,
+            ],
             bytes,
         };
         // Cheap structural checks; `validate` checks every reference.
@@ -347,7 +360,8 @@ impl Db {
 
     /// The environment of a file whose imports are `roots` (module indices), as a
     /// non-`module` file imports them: every module of the closure with its private data.
-    /// Modules are ordered as Lean's `importModulesCore` orders them.
+    /// Modules are ordered as Lean's `importModulesCore` orders them. A source file imports
+    /// `Init` before its own imports unless it is a `prelude`: pass it first.
     pub fn env(&self, roots: &[u32]) -> Env {
         let n = self.modules().len();
         let mut pos = vec![NONE; n];
@@ -585,4 +599,170 @@ pub fn summary(db: &Db) -> String {
         c.mdatas,
         c.syntaxes
     )
+}
+
+/// The instance index of a database (`Lean.Meta.instanceExtension` and
+/// `Lean.Meta.defaultInstanceExtension`).
+pub struct InstanceIndex<'a> {
+    db: &'a Db,
+    pub entries: &'a [format::InstRec],
+    keys: &'a [dtree::KeyRec],
+    synth: &'a [u32],
+    pub trie: dtree::Trie<'a>,
+    pub defaults: &'a [format::DefaultRec],
+}
+
+impl Db {
+    /// The instance index.
+    pub fn instances(&self) -> InstanceIndex<'_> {
+        let s = |i: usize| self.sec(&self.inst[i]);
+        InstanceIndex {
+            db: self,
+            entries: format::records(s(0)).unwrap_or(&[]),
+            keys: format::records(s(1)).unwrap_or(&[]),
+            synth: format::records(s(2)).unwrap_or(&[]),
+            trie: dtree::Trie {
+                nodes: format::records(s(3)).unwrap_or(&[]),
+                children: format::records(s(4)).unwrap_or(&[]),
+                values: format::records(s(5)).unwrap_or(&[]),
+                mods: format::records(s(6)).unwrap_or(&[]),
+                roots: format::records(s(7)).unwrap_or(&[]),
+            },
+            defaults: format::records(s(8)).unwrap_or(&[]),
+        }
+    }
+}
+
+/// `String.quote`.
+fn lean_quote(s: &str) -> String {
+    let mut out = String::from("\"");
+    for c in s.chars() {
+        match c {
+            '\n' => out.push_str("\\n"),
+            '\t' => out.push_str("\\t"),
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            c if (c as u32) <= 31 || c == '\x7f' => {
+                out.push_str(&format!("\\x{:x}{:x}", c as u32 / 16, c as u32 % 16))
+            }
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+impl InstanceIndex<'_> {
+    pub fn keys(&self, e: u32) -> &[dtree::KeyRec] {
+        let r = &self.entries[e as usize];
+        &self.keys[r.keys as usize..(r.keys + r.nkeys) as usize]
+    }
+
+    pub fn synth_order(&self, e: u32) -> &[u32] {
+        let r = &self.entries[e as usize];
+        &self.synth[r.synth as usize..(r.synth + r.nsynth) as usize]
+    }
+
+    /// Where entry `e` is inserted in the environment (module position, entry position), or
+    /// `None` if the environment does not see it (private data of every module).
+    pub fn order(&self, env: &Env, e: u32) -> Option<(u32, u32)> {
+        let r = &self.entries[e as usize];
+        Some((env.position(r.module)?, r.index))
+    }
+
+    /// The global entries of the environment, in insertion order.
+    pub fn global_entries(&self, env: &Env) -> Vec<u32> {
+        let mut v: Vec<(u32, u32, u32)> = (0..self.entries.len() as u32)
+            .filter(|&e| self.entries[e as usize].scoped == NONE)
+            .filter_map(|e| self.order(env, e).map(|(p, i)| (p, i, e)))
+            .collect();
+        v.sort_unstable();
+        v.into_iter().map(|x| x.2).collect()
+    }
+
+    /// The roots of the environment's tree, in `PersistentHashMap.foldl` order.
+    pub fn roots(&self, env: &Env) -> Vec<u32> {
+        let by_key: FxHashMap<dtree::KeyRec, u32> = self
+            .trie
+            .roots
+            .iter()
+            .map(|&n| (self.trie.nodes[n as usize].key, n))
+            .collect();
+        let first = self
+            .global_entries(env)
+            .into_iter()
+            .map(|e| by_key[&self.keys(e)[0]]);
+        self.trie.roots(self.db.terms(), first)
+    }
+
+    /// The values of node `n` in the environment (`insertVal`: an entry with an equal `val`
+    /// replaces the earlier one in place).
+    pub fn values(&self, n: u32, env: &Env) -> Vec<u32> {
+        let t = self.db.terms();
+        self.trie.values(
+            n,
+            env,
+            |e| self.order(env, e),
+            |a, b| {
+                alpha_eq(
+                    t,
+                    ExprId(self.entries[a as usize].val),
+                    ExprId(self.entries[b as usize].val),
+                )
+            },
+        )
+    }
+
+    /// The text of a key, as the instance-tree oracle prints it.
+    pub fn key_string(&self, k: &dtree::KeyRec) -> String {
+        let t = self.db.terms();
+        let name = |n: u32| t.name_to_string(NameId(n));
+        match k.kind {
+            dtree::K_STAR => "*".into(),
+            dtree::K_OTHER => "◾".into(),
+            dtree::K_ARROW => "∀".into(),
+            dtree::K_LIT => match k.lit {
+                0 => format!("#{}", u64::from(k.a) | u64::from(k.b) << 32),
+                1 => format!("#{}", t.nat(slean_term::NatId(k.a))),
+                _ => lean_quote(t.str(slean_term::StrId(k.a))),
+            },
+            dtree::K_CONST => format!("{}/{}", name(k.a), k.b),
+            dtree::K_FVAR => format!("fvar:{}/{}", name(k.a), k.b),
+            _ => format!("{}.{}/{}", name(k.a), k.b, k.c),
+        }
+    }
+
+    /// The environment's instance tree in the oracle's format: one line per node, depth-first
+    /// (roots in fold order, children in array order), `key [name@priority, ...]`.
+    pub fn dump(&self, env: &Env, out: &mut impl std::io::Write) -> std::io::Result<()> {
+        let t = self.db.terms();
+        let mut stack: Vec<(u32, usize)> =
+            self.roots(env).into_iter().rev().map(|n| (n, 0)).collect();
+        while let Some((n, depth)) = stack.pop() {
+            let vals: Vec<String> = self
+                .values(n, env)
+                .iter()
+                .map(|&e| {
+                    let r = &self.entries[e as usize];
+                    let g = if r.global_name == NONE {
+                        "_".to_string()
+                    } else {
+                        t.name_to_string(NameId(r.global_name))
+                    };
+                    format!("{g}@{}", r.priority)
+                })
+                .collect();
+            writeln!(
+                out,
+                "{}{} [{}]",
+                " ".repeat(depth),
+                self.key_string(&self.trie.nodes[n as usize].key),
+                vals.join(", ")
+            )?;
+            for c in self.trie.children(n, env).into_iter().rev() {
+                stack.push((c, depth + 1));
+            }
+        }
+        Ok(())
+    }
 }
