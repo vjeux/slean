@@ -622,6 +622,8 @@ impl D {
                             "buildDir" => p.build_dir = f,
                             "leanLibDir" => p.lean_lib_dir = f,
                             "irDir" => p.ir_dir = f,
+                            "nativeLibDir" => p.native_lib_dir = f,
+                            "binDir" => p.bin_dir = f,
                             _ => {}
                         }
                     }
@@ -680,7 +682,12 @@ impl D {
                         p.enable_artifact_cache = b;
                     }
                 }
-                "restoreAllArtifacts" | "restoreAllArtifacts?" | "builtinLint" | "builtinLint?" => {
+                "restoreAllArtifacts" | "restoreAllArtifacts?" => {
+                    if let Ok(b) = self.opt_bool(v) {
+                        p.restore_all_artifacts = b;
+                    }
+                }
+                "builtinLint" | "builtinLint?" => {
                     let _ = self.opt_bool(v);
                 }
                 _ => {}
@@ -1083,12 +1090,15 @@ pub fn load_toml_config(input: &str, file_name: &str) -> Result<PackageConfig, V
         build_dir: PathBuf::from(".lake").join("build"),
         lean_lib_dir: PathBuf::from("lib").join("lean"),
         ir_dir: PathBuf::from("ir"),
+        native_lib_dir: PathBuf::from("lib"),
+        bin_dir: PathBuf::from("bin"),
         lean: LeanConfig::default(),
         extra_dep_targets: Vec::new(),
         precompile_modules: false,
         allow_import_all: false,
         bootstrap: false,
         enable_artifact_cache: None,
+        restore_all_artifacts: None,
         default_targets: Vec::new(),
         requires: Vec::new(),
         lean_libs: Vec::new(),

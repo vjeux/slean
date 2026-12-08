@@ -34,7 +34,7 @@ fn all_packages_toml(dir: &std::path::Path) -> bool {
 /// to Lean's Lake. Covered so far: `lake build [lib targets]` in a workspace whose packages are all
 /// configured by `lakefile.toml` (decoded with Lake's exact messages), with a manifest, and whose
 /// plan slean-build supports (no executables, custom targets or native code), reported with Lake's
-/// monitor output (`--lake-output`).
+/// monitor output (`--lake-output`); and `lake env [cmd args...]` (see `lake_env`).
 pub fn try_lake(args: &[String]) -> Option<i32> {
     // On by default since Lake's tests pass with it (95 of 95, the same build outputs as Lean's
     // Lake gives); `SLEAN_LAKE_NATIVE=0` turns it off.
@@ -42,6 +42,13 @@ pub fn try_lake(args: &[String]) -> Option<i32> {
         return None;
     }
     let inv = Invocation::parse(args).ok()?;
+    if inv.command.as_deref() == Some("env")
+        && inv.opts.other.is_empty()
+        && !inv.opts.wants_help
+        && inv.opts.config_file.is_none()
+    {
+        return lake_env(&inv);
+    }
     if inv.command.as_deref() != Some("build")
         || !inv.opts.other.is_empty()
         || inv.opts.wants_help
@@ -79,15 +86,7 @@ pub fn try_lake(args: &[String]) -> Option<i32> {
         return None;
     }
     let plan = Plan::new(ws, toolchain, &inv.args).ok()?;
-    if let Some(log) = std::env::var_os("SLEAN_LAKE_NATIVE_LOG")
-        && let Ok(mut f) = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(log)
-    {
-        use std::io::Write;
-        let _ = writeln!(f, "native: lake {}", args.join(" "));
-    }
+    log_native(args);
     let opts = BuildOptions {
         jobs: std::thread::available_parallelism().map_or(4, |n| n.get()),
         rehash: inv.opts.rehash,
@@ -98,4 +97,336 @@ pub fn try_lake(args: &[String]) -> Option<i32> {
     };
     let report = plan.build(&opts);
     Some(crate::cli::lake_summary(&plan, &opts, &report))
+}
+
+/// Appends the invocation to `SLEAN_LAKE_NATIVE_LOG`, when set (a record of what ran natively).
+fn log_native(args: &[String]) {
+    if let Some(log) = std::env::var_os("SLEAN_LAKE_NATIVE_LOG")
+        && let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(log)
+    {
+        use std::io::Write;
+        let _ = writeln!(f, "native: lake {}", args.join(" "));
+    }
+}
+
+/// `Lean.toolchain` and `Lean.githash` of Lean v4.36.0, which slean implements (Lake reports the
+/// ones compiled into it when it is collocated with its Lean).
+const LEAN_TOOLCHAIN: &str = "leanprover/lean4:v4.36.0";
+const LEAN_GITHASH: &str = "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9";
+
+fn env_var(k: &str) -> Option<String> {
+    std::env::var(k).ok()
+}
+
+/// `envToBool?` (`Lake.Config.InstallPath`).
+fn env_to_bool(s: &str) -> Option<bool> {
+    match s.to_ascii_lowercase().as_str() {
+        "y" | "yes" | "t" | "true" | "on" | "1" => Some(true),
+        "n" | "no" | "f" | "false" | "off" | "0" => Some(false),
+        _ => None,
+    }
+}
+
+/// Lake's `joinRelative` (`Lake.Util.FilePath`), the `/` of Lake's paths: either side `.` gives
+/// the other; otherwise `FilePath.join` (an absolute right side replaces the left).
+fn join_rel(a: &str, b: &str) -> String {
+    if b == "." {
+        a.to_string()
+    } else if a == "." || b.starts_with('/') {
+        b.to_string()
+    } else {
+        format!("{a}/{b}")
+    }
+}
+
+/// `getSearchPath`: the variable split at `:`, empty entries kept (`SearchPath.parse`).
+fn search_path(k: &str) -> Vec<String> {
+    env_var(k)
+        .map(|v| v.split(':').map(str::to_string).collect())
+        .unwrap_or_default()
+}
+
+fn path_str(p: &std::path::Path) -> String {
+    p.display().to_string()
+}
+
+/// `lake env` (`Lake.CLI.Main`'s `lake.env`, `Lake.Env.vars` without a configuration and
+/// `Workspace.augmentedEnvVars` with one): the variables printed as `VAR=value`, or the command
+/// run with them (an unset value removes the variable). Covered: slean's `lake` collocated with
+/// its `lean` (Lake's joint home), in a directory without a configuration or a `lakefile.toml`
+/// workspace with a manifest whose packages all use `lakefile.toml`.
+fn lake_env(inv: &Invocation) -> Option<i32> {
+    let exe = std::env::current_exe().ok()?;
+    let bin = exe.parent()?;
+    if !bin.join("lean").exists()
+        || env_var("LAKE_OVERRIDE_LEAN")
+            .as_deref()
+            .and_then(env_to_bool)
+            .unwrap_or(false)
+        // Lake parses it (and reports invalid JSON its way).
+        || env_var("LAKE_PKG_URL_MAP").is_some()
+    {
+        return None;
+    }
+    let sys = path_str(bin.parent()?);
+    let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
+    let ws = if dir.join("lakefile.toml").exists() || dir.join("lakefile.lean").exists() {
+        if dir.join("lakefile.lean").exists()
+            || !dir.join("lake-manifest.json").is_file()
+            || !all_packages_toml(&dir)
+        {
+            return None;
+        }
+        Some(Workspace::load(&dir, &bin.join("lake")).ok()?)
+    } else {
+        None
+    };
+    // A bootstrap root (Lean's own) takes its cache from elsewhere; Lake reports it.
+    if ws.as_ref().is_some_and(|w| w.root().config.bootstrap) {
+        return None;
+    }
+    // `findElanInstall?`.
+    let elan = match env_var("ELAN_HOME") {
+        Some(home) => {
+            let elan = env_var("ELAN").unwrap_or_else(|| "elan".into());
+            if elan.trim().is_empty() {
+                None
+            } else {
+                Some((elan, home))
+            }
+        }
+        None => None,
+    };
+    let toolchain = env_var("ELAN_TOOLCHAIN").unwrap_or_else(|| LEAN_TOOLCHAIN.into());
+    let home = env_var("HOME");
+    // `Env.compute.addCacheDirs`: `lakeCache?`.
+    let lake_cache: Option<String> = match env_var("LAKE_CACHE_DIR") {
+        Some(d) if d.is_empty() => None,
+        Some(d) => Some(d),
+        None => match &elan {
+            Some((_, h)) if !toolchain.is_empty() => {
+                // `ElanInstall.toolchainDir` with `toolchain2Dir`.
+                let t = toolchain.replace('/', "--").replace(':', "---");
+                Some(join_rel(
+                    &join_rel(&join_rel(&join_rel(h, "toolchains"), &t), "lake"),
+                    "cache",
+                ))
+            }
+            _ => env_var("XDG_CACHE_HOME")
+                .or_else(|| home.as_ref().map(|h| join_rel(h, ".cache")))
+                .map(|c| join_rel(&c, "lake")),
+        },
+    };
+    let bin_dir = join_rel(&sys, "bin");
+    // `LeanInstall.get`: `ar` and `cc` (`leanCc?` is set only for a custom compiler).
+    let ar = env_var("LEAN_AR").unwrap_or_else(|| {
+        let a = join_rel(&bin_dir, "llvm-ar");
+        if std::path::Path::new(&a).exists() {
+            a
+        } else {
+            env_var("AR").unwrap_or_else(|| "ar".into())
+        }
+    });
+    let lean_cc = match env_var("LEAN_CC") {
+        Some(cc) => Some(cc),
+        None if std::path::Path::new(&join_rel(&bin_dir, "clang")).exists() => None,
+        None => Some(env_var("CC").unwrap_or_else(|| "cc".into())),
+    };
+    let trim_url = |u: String| u.strip_suffix('/').map(str::to_string).unwrap_or(u);
+    let lean_lib_dir = join_rel(&join_rel(&sys, "lib"), "lean");
+    // `Env.baseVars`.
+    let mut vars: Vec<(&str, Option<String>)> = vec![
+        ("ELAN", elan.as_ref().map(|e| e.0.clone())),
+        ("ELAN_HOME", elan.as_ref().map(|e| e.1.clone())),
+        (
+            "ELAN_TOOLCHAIN",
+            Some(toolchain.clone()).filter(|t| !t.is_empty()),
+        ),
+        ("LAKE", Some(join_rel(&bin_dir, "lake"))),
+        ("LAKE_HOME", Some(sys.clone())),
+        (
+            "LAKE_CONFIG",
+            Some(
+                env_var("LAKE_CONFIG")
+                    .or_else(|| {
+                        home.as_ref()
+                            .map(|h| join_rel(&join_rel(h, ".lake"), "config.toml"))
+                    })
+                    .unwrap_or_default(),
+            ),
+        ),
+        ("LAKE_PKG_URL_MAP", Some("{}".into())),
+        (
+            "LAKE_NO_CACHE",
+            Some(
+                env_var("LAKE_NO_CACHE")
+                    .as_deref()
+                    .and_then(env_to_bool)
+                    .unwrap_or(false)
+                    .to_string(),
+            ),
+        ),
+        (
+            "LAKE_CACHE_KEY",
+            env_var("LAKE_CACHE_KEY").map(|k| k.trim().to_string()),
+        ),
+        (
+            "LAKE_CACHE_ARTIFACT_ENDPOINT",
+            env_var("LAKE_CACHE_ARTIFACT_ENDPOINT").map(trim_url),
+        ),
+        (
+            "LAKE_CACHE_REVISION_ENDPOINT",
+            env_var("LAKE_CACHE_REVISION_ENDPOINT").map(trim_url),
+        ),
+        (
+            "LAKE_CACHE_SERVICE",
+            env_var("LAKE_CACHE_SERVICE").map(|k| k.trim().to_string()),
+        ),
+        ("LEAN", Some(join_rel(&bin_dir, "lean"))),
+        ("LEAN_SYSROOT", Some(sys.clone())),
+        ("LEAN_AR", Some(ar)),
+        ("LEAN_CC", lean_cc),
+    ];
+    let env_bool = |k: &str| env_var(k).as_deref().and_then(env_to_bool);
+    let show_bool = |b: Option<bool>| Some(b.map(|b| b.to_string()).unwrap_or_default());
+    // The workspace's directories (`Workspace.binPath`, `leanPath`, `leanSrcPath`,
+    // `sharedLibPath`): Lake's folds put the last package first except for shared libraries.
+    let (mut ws_bin, mut ws_lib, mut ws_src, mut ws_shared) = (vec![], vec![], vec![], vec![]);
+    if let Some(ws) = &ws {
+        for p in ws.packages.iter().rev() {
+            let dir = path_str(&p.dir);
+            let build = join_rel(&dir, &path_str(&p.config.build_dir));
+            ws_bin.push(join_rel(&build, &path_str(&p.config.bin_dir)));
+            ws_lib.push(join_rel(&build, &path_str(&p.config.lean_lib_dir)));
+            let src = join_rel(&dir, &path_str(&p.config.src_dir));
+            for l in &p.config.lean_libs {
+                ws_src.push(join_rel(&src, &path_str(&l.src_dir)));
+            }
+        }
+        for p in &ws.packages {
+            let build = join_rel(&path_str(&p.dir), &path_str(&p.config.build_dir));
+            ws_shared.push(join_rel(&build, &path_str(&p.config.native_lib_dir)));
+        }
+    }
+    let root = ws.as_ref().map(|w| w.root());
+    let (cache_dir, artifact_cache, restore_artifacts) = match root {
+        // `Workspace.lakeCache` and the root package's settings under the environment's.
+        Some(r) => (
+            Some(
+                lake_cache
+                    .unwrap_or_else(|| join_rel(&join_rel(&path_str(&r.dir), ".lake"), "cache")),
+            ),
+            show_bool(env_bool("LAKE_ARTIFACT_CACHE").or(r.config.enable_artifact_cache)),
+            show_bool(env_bool("LAKE_RESTORE_ARTIFACTS").or(r.config.restore_all_artifacts)),
+        ),
+        None => (
+            Some(lake_cache.unwrap_or_default()),
+            show_bool(env_bool("LAKE_ARTIFACT_CACHE")),
+            show_bool(env_bool("LAKE_RESTORE_ARTIFACTS")),
+        ),
+    };
+    let mut lean_path = ws_lib;
+    lean_path.push(lean_lib_dir.clone());
+    lean_path.extend(search_path("LEAN_PATH"));
+    let mut src_path = ws_src;
+    src_path.push(join_rel(&join_rel(&join_rel(&sys, "src"), "lean"), "lake"));
+    src_path.extend(search_path("LEAN_SRC_PATH"));
+    let mut path = ws_bin;
+    path.push(bin_dir.clone());
+    path.extend(search_path("PATH"));
+    let mut shared = vec![lean_lib_dir, join_rel(&sys, "lib")];
+    shared.extend(ws_shared);
+    shared.extend(search_path("LD_LIBRARY_PATH"));
+    let githash = env_var("LEAN_GITHASH")
+        .filter(|g| !g.is_empty())
+        .unwrap_or_else(|| LEAN_GITHASH.into());
+    let bootstrap = root.is_some_and(|r| r.config.bootstrap);
+    vars.push(("LAKE_CACHE_DIR", cache_dir));
+    vars.push(("LAKE_ARTIFACT_CACHE", artifact_cache));
+    vars.push(("LAKE_RESTORE_ARTIFACTS", restore_artifacts));
+    vars.push(("LEAN_PATH", Some(lean_path.join(":"))));
+    vars.push(("LEAN_SRC_PATH", Some(src_path.join(":"))));
+    vars.push(("LEAN_GITHASH", if bootstrap { None } else { Some(githash) }));
+    vars.push(("PATH", Some(path.join(":"))));
+    vars.push(("LD_LIBRARY_PATH", Some(shared.join(":"))));
+    let mut args = vec!["env".to_string()];
+    args.extend(inv.args.iter().cloned());
+    log_native(&args);
+    if let Some((cmd, rest)) = inv.args.split_first() {
+        let mut c = std::process::Command::new(cmd);
+        c.args(rest);
+        for (k, v) in &vars {
+            match v {
+                Some(v) => c.env(k, v),
+                None => c.env_remove(k),
+            };
+        }
+        return Some(match c.status() {
+            Ok(st) => {
+                use std::os::unix::process::ExitStatusExt;
+                st.code()
+                    .or_else(|| st.signal().map(|s| 128 + s))
+                    .unwrap_or(1)
+            }
+            // What Lean's runtime prints when `IO.Process.spawn` cannot execute the command.
+            Err(_) => {
+                eprintln!("could not execute external process '{cmd}'");
+                255
+            }
+        });
+    }
+    let mut out = String::new();
+    for (k, v) in &vars {
+        out.push_str(&format!("{k}={}\n", v.as_deref().unwrap_or("")));
+    }
+    use std::io::Write;
+    let _ = std::io::stdout().lock().write_all(out.as_bytes());
+    Some(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Lake's paths as release `lake env` prints them for these configurations.
+    #[test]
+    fn join_relative_as_lake() {
+        // `srcDir = "./x"`, library `srcDir = "lib"`: `/tmp/srcd/./x/lib`.
+        assert_eq!(
+            join_rel(&join_rel("/tmp/srcd", "./x"), "lib"),
+            "/tmp/srcd/./x/lib"
+        );
+        // `srcDir = "x/."`, library `srcDir = "./lib"`: `/tmp/srcd/x/././lib`.
+        assert_eq!(
+            join_rel(&join_rel("/tmp/srcd", "x/."), "./lib"),
+            "/tmp/srcd/x/././lib"
+        );
+        // Defaults (`.` twice): the package directory itself.
+        assert_eq!(
+            join_rel(&join_rel("/tmp/archtest", "."), "."),
+            "/tmp/archtest"
+        );
+        // `buildDir = "b/"`: `/tmp/srcd/b//lib/lean`; an absolute library `srcDir` replaces.
+        assert_eq!(
+            join_rel(&join_rel("/tmp/srcd", "b/"), "lib/lean"),
+            "/tmp/srcd/b//lib/lean"
+        );
+        assert_eq!(join_rel("/tmp/srcd", "/abs"), "/abs");
+        assert_eq!(join_rel(".", "x"), "x");
+    }
+
+    #[test]
+    fn env_to_bool_as_lake() {
+        for s in ["y", "YES", "t", "True", "on", "1"] {
+            assert_eq!(env_to_bool(s), Some(true));
+        }
+        for s in ["n", "No", "f", "FALSE", "off", "0"] {
+            assert_eq!(env_to_bool(s), Some(false));
+        }
+        assert_eq!(env_to_bool(""), None);
+        assert_eq!(env_to_bool("2"), None);
+    }
 }
