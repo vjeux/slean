@@ -2575,7 +2575,11 @@ pub trait NameApi: Sized {
 
 impl NameApi for Name {
     fn anonymous() -> Self {
-        lean_obj::Lean::from_obj(lean_glue::overrides::l_Lean_Name_anonymous___override())
+        lean_obj::Lean::from_obj(
+            lean_glue::overrides::l_Lean_Name_anonymous___override
+                .get()
+                .clone(),
+        )
     }
     fn str(pre: crate::init::prelude::Name, str: lean_obj::LString) -> Self {
         lean_obj::Lean::from_obj(lean_glue::overrides::l_Lean_Name_str___override(

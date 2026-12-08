@@ -98,7 +98,11 @@ pub trait LevelApi: Sized {
 
 impl LevelApi for Level {
     fn zero() -> Self {
-        lean_obj::Lean::from_obj(lean_glue::overrides::l_Lean_Level_zero___override())
+        lean_obj::Lean::from_obj(
+            lean_glue::overrides::l_Lean_Level_zero___override
+                .get()
+                .clone(),
+        )
     }
     fn succ(a0: crate::lean::level::Level) -> Self {
         lean_obj::Lean::from_obj(lean_glue::overrides::l_Lean_Level_succ___override(

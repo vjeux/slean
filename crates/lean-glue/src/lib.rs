@@ -3,7 +3,7 @@
 //! `cargo xtask abi-gen --safe`. Every file is invocations of lean-obj's `import!` and `global!`
 //! (checked by the glue lint); the unsafe frame is inside those macros.
 
-#![allow(non_snake_case)]
+#![allow(non_snake_case, non_upper_case_globals)]
 
 pub mod globals;
 pub mod instances;

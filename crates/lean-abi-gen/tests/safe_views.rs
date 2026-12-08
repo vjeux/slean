@@ -1,0 +1,38 @@
+//! The safe views' glue, generated from the toolchain's .olean files (`LEAN_SYSROOT`).
+
+use lean_abi_gen::types::TypeDb;
+
+/// spec 026 FR7: a computed-field type's constructors build through Lean's `_override`; a
+/// nullary constructor's `_override` is a data global of the compiled code (Name.anonymous,
+/// Level.zero), read through `global!`, never called.
+#[test]
+fn nullary_overrides_are_globals_and_the_others_functions() {
+    let sysroot =
+        std::env::var_os("LEAN_SYSROOT").expect("LEAN_SYSROOT names the Lean v4.36.0 toolchain");
+    let lib = std::path::Path::new(&sysroot).join("lib").join("lean");
+    let tdb = TypeDb::load(&lib).expect("the toolchain's .olean files load");
+    let lines = tdb.override_glue_lines(&|m: &str| m == "Init.Prelude" || m == "Lean.Level");
+    let find = |sym: &str| {
+        lines
+            .iter()
+            .find(|(_, l)| l.contains(&format!("\"{sym}\"")))
+            .unwrap_or_else(|| panic!("no glue for {sym}"))
+            .0
+    };
+    assert!(
+        find("l_Lean_Name_anonymous___override"),
+        "Name.anonymous is a global"
+    );
+    assert!(
+        find("l_Lean_Level_zero___override"),
+        "Level.zero is a global"
+    );
+    assert!(
+        !find("l_Lean_Name_str___override"),
+        "Name.str is a function"
+    );
+    assert!(
+        !find("l_Lean_Level_succ___override"),
+        "Level.succ is a function"
+    );
+}

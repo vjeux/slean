@@ -699,10 +699,15 @@ fn ctor_fn(name: &str, c: &CtorView, g: &[u32]) -> (String, String) {
                 _ => format!("lean_obj::Value::into_obj({})", f.ident),
             })
             .collect();
-        format!(
-            "lean_obj::Lean::from_obj(lean_glue::overrides::{sym}({}))",
-            args.join(", ")
-        )
+        if args.is_empty() {
+            // A nullary constructor's `_override` is a data global (see `override_glue`).
+            format!("lean_obj::Lean::from_obj(lean_glue::overrides::{sym}.get().clone())")
+        } else {
+            format!(
+                "lean_obj::Lean::from_obj(lean_glue::overrides::{sym}({}))",
+                args.join(", ")
+            )
+        }
     } else if c.num_objs == 0 && c.scalar_sz == 0 {
         format!("lean_obj::Lean::from_obj(lean_obj::Obj::boxed({}))", c.cidx)
     } else {
@@ -814,7 +819,9 @@ fn computed_fty(place: &Field) -> Option<String> {
 }
 
 /// The glue line of a computed-field constructor's `_override` (Obj-typed, for lean-glue).
-pub(crate) fn override_glue(c: &CtorView) -> Option<String> {
+/// A nullary constructor's `_override` is a data global of the compiled code (set by its
+/// module's initializer), not a function: `(true, a global! item)` then.
+pub(crate) fn override_glue(c: &CtorView) -> Option<(bool, String)> {
     let sym = c.override_sym.as_ref()?;
     let params: Vec<String> = c
         .fields
@@ -831,16 +838,28 @@ pub(crate) fn override_glue(c: &CtorView) -> Option<String> {
             format!("{}: {t}", f.ident)
         })
         .collect();
-    Some(format!(
-        "    /// `{}._override`\n    pub fn {sym}({}) -> lean_obj::Obj = \"{sym}\";\n",
-        c.lean_name,
-        params.join(", ")
+    if params.is_empty() {
+        return Some((
+            true,
+            format!(
+                "    /// `{}._override`\n    pub static {sym}: lean_obj::Obj = \"{sym}\";\n",
+                c.lean_name
+            ),
+        ));
+    }
+    Some((
+        false,
+        format!(
+            "    /// `{}._override`\n    pub fn {sym}({}) -> lean_obj::Obj = \"{sym}\";\n",
+            c.lean_name,
+            params.join(", ")
+        ),
     ))
 }
 
 impl TypeDb {
     /// The glue lines of every computed-field constructor among the types `select` accepts.
-    pub fn override_glue_lines(&self, select: &dyn Fn(&str) -> bool) -> Vec<String> {
+    pub fn override_glue_lines(&self, select: &dyn Fn(&str) -> bool) -> Vec<(bool, String)> {
         let mut out = Vec::new();
         let mut names: Vec<String> = self.impure.keys().cloned().collect();
         names.sort();

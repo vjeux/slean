@@ -29,7 +29,7 @@ with the type's name.
 - **FR4 — Wrong shapes panic.** A value of the wrong shape MUST panic with the type's name and MUST NOT read outside the object.
 - **FR5 — Functional updates.** `with_<field>` MUST update the object in place when it is the only reference and copy it otherwise, so that every other holder keeps its value.
 - **FR6 — No unsafe code.** lean-types MUST compile under `#![forbid(unsafe_code)]`; calls into compiled Lean it needs (computed-field constructors, globals) go through lean-glue, whose files are invocations of lean-obj's `import!`/`global!` only.
-- **FR7 — Computed fields.** Constructors of computed-field types MUST build through Lean's `<ctor>._override`, so that the cached data is Lean's.
+- **FR7 — Computed fields.** Constructors of computed-field types MUST build through Lean's `<ctor>._override`, so that the cached data is Lean's. A nullary constructor's `_override` is a data global of the compiled code and MUST be read as one (`global!`), never called.
 - **FR8 — Lean's hashes and equality.** `Hash` and `Eq` for handles MUST come from Lean's own `Hashable` and `BEq` instances, never chosen by hand: generated for every non-generic type with derived instances (`<ns>.instHashable<T>.hash` / `instBEq<T>.beq`, imported through lean-glue), written by hand for Name, Level and Expr from their definitions (cached hashes; `Name.beq`, `lean_level_eq`, `lean_expr_eqv`). Generic types and types with hand-written instances are not covered yet.
 - **FR9 — Reproducible.** *(review)* Regenerating with `cargo xtask abi-gen --safe` on a clean tree MUST change nothing.
 
@@ -43,7 +43,7 @@ with the type's name.
 | FR4 | `a_wrong_shape_panics`; `out_of_range_fields_panic`; `out_of_range_scalars_panic` | unit |
 | FR5 | `structure_constructor_getters_and_updates`; `make_mut_copies_shared_objects` | unit |
 | FR6 | `review: lean-types builds with #![forbid(unsafe_code)]; the glue lint over lean-glue` | review |
-| FR7 | `review: generated computed-field constructors call lean_glue::overrides` | review |
+| FR7 | `nullary_overrides_are_globals_and_the_others_functions`; `review: generated computed-field constructors call lean_glue::overrides` | unit, review |
 | FR8 | `review: abi-gen --safe emits a HashEq impl per type with derived instances; lean-types' hash_eq.rs follows Init/Prelude.lean, Lean/Level.lean and Lean/Expr.lean` | review |
 | FR9 | `review: cargo xtask abi-gen --safe then git status shows no change` | review |
 
