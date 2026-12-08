@@ -1075,6 +1075,7 @@ name = "slean-parser"
 version = "0.0.0"
 dependencies = [
  "lean-abi",
+ "slean-core",
  "slean-leanobj",
  "slean-rt",
 ]

@@ -248,3 +248,13 @@ pub unsafe fn own_cell(o: O) -> O {
         r
     }
 }
+
+/// The fields `info rawVal val` of `Syntax.ident`, borrowed.
+pub fn ident_view(stx: &Syntax) -> core::option::Option<(&SourceInfo, &SubstringRaw, &Name)> {
+    match stx.view() {
+        lean_abi::init::prelude::SyntaxView::Ident {
+            info, raw_val, val, ..
+        } => Some((info, raw_val, val)),
+        _ => None,
+    }
+}
