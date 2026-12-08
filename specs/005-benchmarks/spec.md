@@ -38,9 +38,9 @@ Published numbers comparing slean with Lean must be reproducible and must not fl
 
 Lean's first Mathlib startup run read 16,365 pages from disk and took 57 s against 3.6 s warm. Best-of-N on a warmed, quiet machine with faults recorded measures the software, not the disk. Dec 8, 2026.
 
-### DEC-2 — Active; what counts as a run with major faults
+### DEC-2 — What counts as a run with major faults
 
-The TODO verifications became tests and `cargo xtask bench-summary`, which writes a results directory's summary.json from its runner files, logs and manifest: best runs among those without disk reads, a fast configuration's programs counted only where each fast path they rely on logged its success in every timed run, and totals per group computed from the data, also over the programs every configuration counts. A run "with major faults" is one with more than 100 (`MAJOR_FAULTS_LIMIT`, 400 KiB read from disk): a few faults on freshly written build outputs cost microseconds and occur in most runs of lake-parallel, while the warm-up runs this rule exists for had thousands. FR6 and FR8 are marked *(review)*, their checks being reviews already; FR7 is checked by a test over perf/. Asked by the coordinator on vjeux's spec rule. Dec 8, 2026.
+A run with more than 100 major faults (`MAJOR_FAULTS_LIMIT`, about 400 KiB read from disk) is never selected. A few faults on freshly written build outputs cost microseconds and occur in most runs of lake-parallel, while the warm-up runs this rule exists for had thousands. `cargo xtask bench-summary` computes each results directory's summary from its runner files, logs and manifest. Dec 8, 2026.
 
 ### DEC-3 — The Riemann programs are excluded
 

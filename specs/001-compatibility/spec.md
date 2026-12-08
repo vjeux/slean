@@ -46,24 +46,16 @@ slean is a drop-in replacement for Lean v4.36.0: any project that builds with Le
 
 ### DEC-1 — Lean v4.36.0 is the reference
 
-slean targets the latest release, not master, so the reference is stable and users can compare against a toolchain they have. It moves to v4.37.0 at its release. Rejected: tracking master (a moving target that no project builds against). Dec 7, 2026.
+slean targets the latest release, not master, so the reference is stable and users can compare against a toolchain they have. It moves to v4.37.0 at its release. Rejected: tracking master, a moving target that no project builds against. Dec 7, 2026.
 
 ### DEC-2 — Results first, speed through how the work is done
 
 Language changes that would allow faster designs (a canonical module order, step-counted limits, a mandatory module system, pure elaboration) are possible opt-in modes, never defaults, until FR8 holds. Reversing tie-breaks breaks 86% of the files of a 794-file project, so order is part of compatibility. Dec 7, 2026.
 
-### DEC-3 — Heartbeats: never more than Lean, exact where outcomes depend on it (superseded by DEC-5 and DEC-6)
-
-Exact heartbeat parity everywhere forced porters to mirror Lean's compiled C, at 18–100 lines an hour. Charging no more than Lean on stable commands, and matching outcomes wherever a limit decides them, keeps every timeout behaving the same without that cost. Lean's own counts vary between runs, so checks use the reference's observed range (FR9). Dec 8, 2026.
-
-### DEC-4 — Proofs may differ only in a fast mode
+### DEC-3 — Proofs may differ only in a fast mode
 
 A theorem's proof doesn't change what depends on it, so a fast mode may produce different proofs once outcomes match. Definitions' values must always match, because later files compute with them. Dec 7, 2026.
 
-### DEC-5 — Heartbeats: one guard, no precision work
+### DEC-4 — Heartbeat parity is deferred until after the port
 
-vjeux, Dec 8: "I feel like we're overdoing it with the heartbeat." Heartbeats decide an outcome only for a proof close to its limit, and the reference's own counts vary between runs (676 of 5,663 sampled commands across 10 runs, by up to 3,050). The only heartbeat check is the automated per-command gate: never more than the reference on reference-stable commands (spec 004 FR11). Undercharging is accepted. Per-call matching and allocation mirroring are not required, and DEC-3's "exact where outcomes depend on it" is replaced by FR1's outcome comparison. Dec 8, 2026.
-
-### DEC-6 — Heartbeat parity deferred until the port is done
-
-vjeux, Dec 8: "Can we continue the migration and just use a cheap heuristic for heartbeat and when we're done with everything then focus on heartbeat parity. This is not worth our time and budget right now when we haven't proven that the architecture will work for the entire project." FR5 becomes the cheap heuristic above, and the gate of DEC-5 becomes report-only. Heartbeat parity is its own phase after the port. Dec 8, 2026.
+vjeux, Dec 8: "Can we continue the migration and just use a cheap heuristic for heartbeat and when we're doing with everything then focus on heartbeat parity. This is not worth our time and budget right now when we haven't proven that the architecture will work for the entire project." Heartbeats affect an outcome only for a proof close to its limit, and the reference's own counts vary between runs (676 of 5,663 sampled commands across 10 runs, by up to 3,050). Until the heartbeat phase after the port, FR5's cheap heuristic applies, the oracle reports differences without failing (spec 004 FR11), and nobody matches heartbeats per call or mirrors Lean's allocations. Dec 8, 2026.

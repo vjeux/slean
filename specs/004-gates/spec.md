@@ -20,7 +20,7 @@ Ten agents push to one branch. These gates keep `main` building and compatible, 
 - **FR8 — Claims need evidence.** *(review)* A compatibility claim MUST cite an oracle run. A performance claim MUST cite same-machine before/after numbers in its commit message.
 - **FR9 — Regressions get tests.** *(review)* A bug fix MUST land with a test cited from a spec's Verification plan.
 - **FR10 — Specs are checked.** CI MUST run `cargo xtask spec-check`.
-- **FR11 — Heartbeat differences are reported (enforcement deferred).** The oracle MUST report, per file and in aggregate, the commands where slean charges more or less than the reference on reference-stable commands, and the share of exact commands. Until spec 001 FR5's heartbeat phase, these reports MUST NOT fail an item (spec 001 DEC-6). Commands that vary in the reference are compared with its observed range and reported. A test whose only difference from the reference is a heartbeat count MUST be listed in `crates/slean-oracle/data/deferred-heartbeat.txt` and reported as deferred, not failed; a listed test failing for another reason still fails.
+- **FR11 — Heartbeat differences are reported (enforcement deferred).** The oracle MUST report, per file and in aggregate, the commands where slean charges more or less than the reference on reference-stable commands, and the share of exact commands. Until spec 001 FR5's heartbeat phase, these reports MUST NOT fail an item (spec 001 DEC-4). Commands that vary in the reference are compared with its observed range and reported. A test whose only difference from the reference is a heartbeat count MUST be listed in `crates/slean-oracle/data/deferred-heartbeat.txt` and reported as deferred, not failed; a listed test failing for another reason still fails.
 - **FR12 — Pushes are of committed work.** `cargo xtask pre-push` MUST refuse while any tracked file has uncommitted changes, staged or not, and MUST then build the rebased tree, so that a commit that took a pre-staged index along with it (Dec 8: a staged `git mv` rode along with an unrelated fix and broke main) is refused before it reaches main.
 
 ## Verification plan
@@ -42,26 +42,10 @@ Ten agents push to one branch. These gates keep `main` building and compatible, 
 
 ## Decision log
 
-### DEC-1 — Gates from today's failures
+### DEC-1 — Why these gates
 
-Main broke for four minutes on a commit made over a staged index; a module swap segfaulted on `#eval 1 + 1` because only check mode had run; reference results cached before a harness change made eight tests fail falsely; .olean comparisons failed on embedded paths. Each became a requirement here. Dec 8, 2026.
+Each requirement answers a failure seen in practice: a commit made over a staged index broke the build (FR1, FR12); a port that passed only check mode crashed in plain mode, because check mode keeps the original's results (FR2); cached results outlived a change to how items run (FR4); .olean comparisons failed on embedded absolute paths (FR5). Dec 8, 2026.
 
-### DEC-2 — Active, every requirement tested
+### DEC-2 — Heartbeat differences are reported, not enforced
 
-The TODO verifications became tests: the landing gate (`oracle <corpus> --landing-gate` runs plain and check mode and fails unless both pass with no check-mode mismatch), cache keys over the environment and a harness version per item kind, path-substituted byte comparison, and the busy check, which `xtask perf` now applies too. Asked by the coordinator on vjeux's spec rule. Dec 8, 2026.
-
-### DEC-3 — Heartbeats decide pass or fail again (superseded by DEC-5)
-
-The heartbeats corpus had been made informational when the port moved to outcome parity; olean/db then found it passing 189 of 189 files while all ports together drifted +16 to +24 heartbeats per declaration and Lean.Environment alone -19 to -25, all stable over runs. A stable command now must match exactly, with a negative-control test (one heartbeat more fails). Asked by the coordinator. Dec 8, 2026.
-
-### DEC-4 — Never more, not exactly (superseded by DEC-5)
-
-DEC-3 first required exact equality on stable commands; that is stricter than the agreed design (PORT-DESIGN.md section 5, spec 001 FR5 and its DEC-3): slean must not charge more than Lean, and may charge less. An outcome that depends on a limit (a test asserting a timeout) is caught by the outcome comparison. The gate now fails on any overcharge of a stable command and reports undercharges; the negative control keeps "+1 fails" and adds "-1 passes and is reported". Corrected by the coordinator the same day. Dec 8, 2026.
-
-### DEC-5 — Heartbeat enforcement deferred
-
-vjeux, Dec 8: heartbeat parity is deferred until after the port (spec 001 DEC-6). FR11's gate reports and never fails. DEC-3 and DEC-4 are superseded. Dec 8, 2026.
-
-### DEC-6 — A tracked list of heartbeat-only differences
-
-With enforcement deferred (DEC-5), a test whose only difference from the reference is a heartbeat count must still not block a gate: such tests are listed in `crates/slean-oracle/data/deferred-heartbeat.txt` and reported as declined, "deferred: heartbeat", while their difference involves heartbeats or a timeout; a listed test failing otherwise still fails, and one that passes is reported for removal. Asked by the coordinator. Dec 8, 2026.
+Heartbeat parity is deferred until after the port (spec 001 DEC-4), so FR11 reports differences and never fails an item. A test whose only difference from the reference is a heartbeat count or a timeout is listed in `crates/slean-oracle/data/deferred-heartbeat.txt` and reported as declined, "deferred: heartbeat". A listed test that fails for another reason still fails, and one that passes is reported for removal from the list. Dec 8, 2026.

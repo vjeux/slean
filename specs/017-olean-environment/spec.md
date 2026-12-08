@@ -28,7 +28,7 @@ They must be indistinguishable from Lean's. A file written by slean is the file 
 - **FR5 — Lean's import phases.** An import MUST give every imported module the IR phases and flags (`irPhases`, `hasData`, `importAll`, `isExported`, `isMeta`) Lean's `importModulesCore` gives it.
 - **FR6 — Lean's empty hash maps.** A `Std.HashMap` created empty by a twin (`{}`, `emptyWithCapacity n`) MUST have Lean's bucket count, `(n * 4 / 3).nextPowerOfTwo` with `n = 8` for `{}`.
 
-Heartbeat parity for these ports follows spec 001 FR5 (deferred until after the port, DEC-6 there).
+Heartbeat parity for these ports follows spec 001 FR5 (deferred until after the port, DEC-4 there).
 
 ## Verification plan
 
