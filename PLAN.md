@@ -87,15 +87,15 @@ Milestones:
 - **P4.** No compiled Lean implementation code left: slean builds without Lean's C++ and without Lean's generated C; `Init`, `Std` and user code are compiled and run by slean itself.
 
 Owners (code lines of Lean source):
-- frontend: the porting framework and `slean-leanobj`; Lean's core files (`Expr`, `CoreM`, `Syntax`, ...), the elaborator core, `PreDefinition`, `do`, deriving, the language driver (~34k).
+- frontend: the porting framework and `slean-leanobj`; Lean's core files (`Expr`, `CoreM`, `Syntax`, ...), the elaborator core, `PreDefinition`, `do`, the language driver.
 - elaborator core: the Meta core (`whnf`, `isDefEq`, `inferType`, instantiation, type classes, `DiscrTree`, `Match`, constructions), `simp`, MetaM cross-checks, fast mode (~24.5k).
-- olean/db: environment, extensions, import, module data, `Lean.Data`, `Lean.Util`, the pretty printer (~17.5k); the API surface downstream libraries use.
+- olean/db: environment, extensions, import, module data, `Lean.Data`, `Lean.Util`, the pretty printer, and `Lean.Level`, `Lean.Declaration`, `Lean.Message`, `Lean.Exception`, `Lean.Log`; the API surface downstream libraries use.
 - build: Lake, the server, widgets (~31k); slean's own `lake`.
 - IR: the compiler (LCNF, IR, code generation to native code) (~18.5k).
 - runtime: the parser, the parser compiler, linters, doc strings (~14.5k).
 - kernel: `grind` (~23.5k). Kernel performance: `Meta/Sym`, `bv_decide` (~15k).
 - tactics: the tactic framework and the built-in tactics (~22k).
-- oracle: per-module parity, progress tracking, CI.
+- oracle: per-module parity, progress tracking, CI; `Lean.Elab.Deriving`.
 
 ## Rough timeline
 

@@ -8,6 +8,7 @@ pub mod hygiene;
 pub mod internal_exception_id;
 pub mod load_dynlib;
 pub mod modifiers;
+pub mod original_const_kind;
 pub mod private_name;
 pub mod runtime;
 pub mod to_level;
@@ -22,5 +23,6 @@ pub fn entry_points() -> Vec<*const ()> {
     v.extend(modifiers::entry_points());
     v.extend(hygiene::entry_points());
     v.extend(head_index::entry_points());
+    v.extend(original_const_kind::entry_points());
     v
 }
