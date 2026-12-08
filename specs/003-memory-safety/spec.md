@@ -27,6 +27,7 @@ slean works directly on Lean's reference-counted objects. Rust keeps that memory
 - **FR9 — Panics stop at the boundary.** A Rust panic MUST NOT unwind into C. The glue MUST abort with the panic's message, location and backtrace.
 - **FR10 — Memory errors are caught.** Every landed batch MUST pass Lean's smoke tests under the runtime's debug mode, which poisons freed memory and checks every reference-count operation.
 - **FR11 — Lean's catch rules.** Ported code MUST catch exceptions only through Lean's named combinators (`try_catch`, `try_catch_runtime`, `catch_internal_id`), never by matching every error, which would catch interrupts and heartbeat errors that Lean's `tryCatch` lets through.
+- **FR12 — Tier 1 honors the runtime's ownership.** A tier-1 wrapper MUST pass each runtime function its object arguments with the ownership the function declares: a borrowed pointer for `b_lean_obj_arg`, an owned reference of its own for `lean_obj_arg`.
 
 ## Verification plan
 
@@ -42,7 +43,8 @@ slean works directly on Lean's reference-counted objects. Rust keeps that memory
 | FR8 | `Shared` (its `compile_fail` doctest sends an `Obj` to a thread); `shared_values_cross_threads_with_balanced_counts`; `make_mut_on_a_shared_value_copies`; `persistent_holds_only_count_zero_objects` | unit |
 | FR9 | `catching_lets_the_panic_unwind`; TODO: a test that a panic in an export aborts with its message | unit |
 | FR10 | `oracle lean-tests-smoke` (run with the toolchain of cargo xtask slean --memcheck, spec 010); `inc_of_a_freed_object_aborts_with_a_report`; `double_free_aborts_with_a_report` | integration, unit |
-| FR11 | `review: cargo xtask lint-exceptions (36 findings in 7 crates on Dec 8 as their owners migrate; it joins CI at zero)` | review |
+| FR11 | `review: cargo xtask lint-exceptions (joins CI once its findings reach zero)` | review |
+| FR12 | `conversions_give_consuming_runtime_functions_their_own_reference` | unit |
 
 ## Decision log
 

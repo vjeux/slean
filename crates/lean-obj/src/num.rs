@@ -41,8 +41,9 @@ impl Nat {
     }
 
     pub fn to_int(&self) -> Int {
-        // SAFETY: borrows the number, returns an owned integer.
-        Int::from_obj(unsafe { Obj::from_raw(lean_nat_to_int(self.as_obj().as_raw())) })
+        // SAFETY: lean_nat_to_int consumes its argument (`lean_obj_arg`; a big number comes back
+        // as the same object), so it gets an owned reference of its own; returns an owned integer.
+        Int::from_obj(unsafe { Obj::from_raw(lean_nat_to_int(self.clone().into_obj().into_raw())) })
     }
 }
 
@@ -146,9 +147,10 @@ impl Int {
         if self.cmp(&Int::from_i64(0)) == Ordering::Less {
             return Nat::small(0);
         }
-        // SAFETY: a non-negative integer (lean_int_to_nat's precondition), borrowed; returns an
-        // owned natural number.
-        Nat::from_obj(unsafe { Obj::from_raw(lean_int_to_nat(self.obj.as_raw())) })
+        // SAFETY: a non-negative integer (lean_int_to_nat's precondition); lean_int_to_nat consumes
+        // its argument (`lean_obj_arg`), so it gets an owned reference of its own; returns an owned
+        // natural number.
+        Nat::from_obj(unsafe { Obj::from_raw(lean_int_to_nat(self.clone().into_obj().into_raw())) })
     }
 
     /// `Int.gcd` (a natural number).

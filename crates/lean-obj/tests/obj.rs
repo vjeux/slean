@@ -130,3 +130,21 @@ fn numbers_print_in_decimal() {
         "-340282366920938463426481119284349108225"
     );
 }
+
+/// spec 003 FR12: a runtime function that consumes its argument gets an owned reference of its
+/// own, so converting a big number leaves the original alive and shared, not freed twice.
+#[test]
+fn conversions_give_consuming_runtime_functions_their_own_reference() {
+    use lean_obj::{Int, Nat};
+    let big = Nat::from_u64(u64::MAX).mul(&Nat::from_u64(u64::MAX));
+    let i = big.to_int();
+    // A non-negative big integer is the big number itself: two owners now.
+    assert!(!big.as_obj().is_exclusive() || !i.as_obj().ptr_eq(big.as_obj()));
+    let n = i.to_nat();
+    assert!(!i.as_obj().is_exclusive() || !n.as_obj().ptr_eq(i.as_obj()));
+    drop(i);
+    drop(n);
+    assert!(big.as_obj().is_exclusive());
+    assert_eq!(big.to_string(), "340282366920938463426481119284349108225");
+    let _ = Int::from_i64(1);
+}
