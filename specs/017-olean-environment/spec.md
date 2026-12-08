@@ -27,6 +27,7 @@ They must be indistinguishable from Lean's. A file written by slean is the file 
 - **FR4 — Lean's environment semantics.** Environment branches (asynchronous elaboration), extension states in every `AsyncMode` and realized constants MUST behave as Lean's: the same messages, the same states on every branch, the same realizations.
 - **FR5 — Lean's import phases.** An import MUST give every imported module the IR phases and flags (`irPhases`, `hasData`, `importAll`, `isExported`, `isMeta`) Lean's `importModulesCore` gives it.
 - **FR6 — Lean's empty hash maps.** A `Std.HashMap` created empty by a twin (`{}`, `emptyWithCapacity n`) MUST have Lean's bucket count, `(n * 4 / 3).nextPowerOfTwo` with `n = 8` for `{}`.
+- **FR7 — Every global initialized.** A ported module's initializers MUST set every global its compiled original's initializers set (runtime, meta and regular), with the same values, including the auto-param syntax of structure fields and functions (`name := by exact decl_name%`), which the elaborator evaluates when a user omits the argument.
 
 Heartbeat parity for these ports follows spec 001 FR5 (deferred until after the port, DEC-4 there).
 
@@ -40,20 +41,12 @@ Heartbeat parity for these ports follows spec 001 FR5 (deferred until after the 
 | FR4 | `oracle slean-tests` | integration |
 | FR5 | `oracle slean-tests` | integration |
 | FR6 | `empty_hash_map_has_16_buckets` | unit |
+| FR7 | `oracle slean-tests` | integration |
 
-`oracle slean-tests` runs tests/lean/env: async_branches.lean, extension_modes.lean and realizations.lean (FR4), import_phases.lean (FR5).
+`oracle slean-tests` runs tests/lean/env: async_branches.lean, extension_modes.lean and realizations.lean (FR4), import_phases.lean (FR5), scoped_extension_autoparam.lean (FR7: scoped extension descriptors written without `name`).
 
 ## Decision log
 
 ### DEC-1 — Ports keep Lean's objects
 
 The environment and its extensions are ported over Lean's own objects, not converted to Rust structures, so the compiled Lean code that still reads them (most of the elaborator) sees no difference, and check mode can compare the port with the original call by call. That makes bit-compatibility of the twins a requirement rather than a goal (FR3). Dec 7, 2026.
-
-### DEC-2 — Today's regressions, each with its test
-
-- Byte identity of the Lake tests' build outputs looked broken; it was the oracle comparing two trees at different absolute paths (fixed in the harness, spec 004 FR5).
-- The import gave `Init.SizeOf` and `Init.Meta.Defs` the phase `comptime` instead of `all`: the recursion over imports read the import flags after raising them. FR5, import_phases.lean.
-- The `Std.HashMap` twin's `{}` had 8 buckets instead of 16. FR6, `empty_hash_map_has_16_buckets`.
-- The generation bump of a generation-tracked extension charged 3 heartbeats fewer than Lean; under spec 001 FR5 charging fewer is allowed, so it needs no requirement here.
-
-Dec 8, 2026.

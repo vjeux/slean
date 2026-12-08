@@ -1818,7 +1818,19 @@ slean_leanobj::module_init! {
         l_Lean_scopedEnvExtensionsRef = r;
         None
     };
-    meta: |_| None;
+    meta: |b| unsafe {
+        // The original's meta initializer sets the auto-param syntax of the `name` fields of
+        // `ScopedEnvExtension.Descr` and `SimpleScopedEnvExtension.Descr`, which the structure
+        // instance elaborator evaluates for a descriptor written without `name` (spec 017 FR7).
+        type F = unsafe extern "C" fn(u8) -> O;
+        let r = slean_leanobj::original!(F, "meta_initialize_Lean_ScopedEnvExtension")(b);
+        if lean_io_result_is_error(r) {
+            Some(r)
+        } else {
+            lean_dec(r);
+            None
+        }
+    };
 }
 
 /// Every entry point, referenced from the binary so the linker keeps them.

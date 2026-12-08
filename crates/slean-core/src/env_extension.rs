@@ -391,6 +391,10 @@ pub fn mk_tag_declaration_extension(name: O, async_mode: O, log_writes: u8) -> O
 #[unsafe(no_mangle)]
 pub static mut l_Lean_TagDeclarationExtension_instInhabited: O = std::ptr::null_mut();
 
+/// `TagDeclarationExtension.instInhabited._aux_1` (the same object).
+#[unsafe(no_mangle)]
+pub static mut l_Lean_TagDeclarationExtension_instInhabited___aux__1: O = std::ptr::null_mut();
+
 /// `TagDeclarationExtension.tag ext env declName`
 pub fn tag(ext: O, env: O, decl_name: O) -> O {
     unsafe {
@@ -1561,12 +1565,14 @@ slean_leanobj::module_init! {
     module: MODULE,
     names: runtime_initialize_Lean_EnvExtension, meta_initialize_Lean_EnvExtension, initialize_Lean_EnvExtension;
     imports: [Lean_Environment: runtime_initialize_Lean_Environment, initialize_Lean_Environment];
-    globals: [l_Lean_TagDeclarationExtension_instInhabited];
+    globals: [l_Lean_TagDeclarationExtension_instInhabited, l_Lean_TagDeclarationExtension_instInhabited___aux__1];
     aliases: [];
     runtime: |_| unsafe {
         let d = l_Lean_instInhabitedPersistentEnvExtension___redArg();
         lean_mark_persistent(d);
+        // The original sets `instInhabited` and its `_aux_1` to the same object (spec 017 FR7).
         l_Lean_TagDeclarationExtension_instInhabited = d;
+        l_Lean_TagDeclarationExtension_instInhabited___aux__1 = d;
         None
     };
     meta: |b| unsafe {
@@ -1618,6 +1624,7 @@ pub fn entry_points() -> Vec<*const ()> {
         l_Lean_registerSimplePersistentEnvExtension___boxed as *const (),
         l_Lean_registerSimplePersistentEnvExtension___redArg___boxed as *const (),
         &raw const l_Lean_TagDeclarationExtension_instInhabited as *const (),
+        &raw const l_Lean_TagDeclarationExtension_instInhabited___aux__1 as *const (),
         runtime_initialize_Lean_EnvExtension as *const (),
         meta_initialize_Lean_EnvExtension as *const (),
         initialize_Lean_EnvExtension as *const (),
