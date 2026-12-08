@@ -210,8 +210,6 @@ impl Corpus for LeanBench {
         // Exports, for the kernel and decls modes.
         let out_dir = ctx.work.join("lean-bench").join("exports");
         std::fs::create_dir_all(&out_dir).map_err(|e| e.to_string())?;
-        let lister = out_dir.join("lister.lean");
-        std::fs::write(&lister, LISTER).map_err(|e| e.to_string())?;
         let jobs: Vec<Job<&Bench>> = benches
             .iter()
             .map(|b| Job {
@@ -221,15 +219,7 @@ impl Corpus for LeanBench {
             })
             .collect();
         let exports = pool::run("lean-bench exports", jobs, ctx.jobs, |b| {
-            export_one(
-                ctx,
-                &root,
-                &proj,
-                mathlib_path.as_deref(),
-                b,
-                &out_dir,
-                &lister,
-            )
+            export_one(ctx, &root, &proj, mathlib_path.as_deref(), b, &out_dir)
         });
         for (b, r) in benches.iter().zip(exports) {
             match r {
@@ -265,8 +255,7 @@ impl Corpus for LeanBench {
                         && std::fs::read_to_string(&source)
                             .is_ok_and(|t| kernel_recheck(&t).is_some());
                     if !rechecks {
-                        let (root2, proj2, b2, lister2) =
-                            (root.clone(), proj.clone(), b.clone(), lister.clone());
+                        let (root2, proj2, b2) = (root.clone(), proj.clone(), b.clone());
                         let mpath = mathlib_path.clone();
                         let stem = b.name.replace('/', "-");
                         let build: crate::corpus::OleansBuild =
@@ -282,7 +271,6 @@ impl Corpus for LeanBench {
                                     bin,
                                     &dir,
                                     out,
-                                    &lister2,
                                 )
                                 .map(|_| ())
                             });
@@ -364,31 +352,6 @@ fn prepare_mathlib(ctx: &Ctx, root: &Path) -> Result<Vec<PathBuf>, String> {
     }
     Ok(s.split(':').map(PathBuf::from).collect())
 }
-
-/// Lists the constants that the modules given as arguments declare themselves (their
-/// `ModuleData.constNames`), one per line: `R <name>` for a root of the export, `I <name>` for
-/// an internal name, `U <name>` for a name that `leanexport`'s command line cannot express.
-/// From lean-bench's runner/src/kernels.rs.
-const LISTER: &str = r#"import Lean
-open Lean
-
-def main (args : List String) : IO UInt32 := do
-  initSearchPath (← findSysroot)
-  let mods := args.toArray.map fun m => (Syntax.decodeNameLit ("`" ++ m)).get!
-  let env ← importModules (mods.map fun m => { module := m }) {} (loadExts := false)
-  for m in mods do
-    let some idx := env.getModuleIdx? m
-      | throw (IO.userError s!"module {m} is not imported")
-    for n in env.header.moduleData[idx.toNat]!.constNames do
-      let s := n.toString (escape := true)
-      if n.isInternal then
-        IO.println s!"I {s}"
-      else if Syntax.decodeNameLit ("`" ++ s) == some n then
-        IO.println s!"R {s}"
-      else
-        IO.println s!"U {repr n}"
-  return 0
-"#;
 
 /// Gives every top-level `example` a name, so that its term becomes a constant of the module:
 /// a line whose first token is `example` (outside block comments) becomes
@@ -514,7 +477,6 @@ fn build_export(
     bin: &Path,
     dir: &Path,
     out: &Path,
-    lister: &Path,
 ) -> Result<Built, String> {
     let source = source_of(root, proj, b);
     fetch::remove_tree(dir)?;
@@ -592,43 +554,7 @@ fn build_export(
     }
     let roots = match explicit_roots {
         Some(ids) => ids,
-        None => {
-            let log = dir.join("constants.log");
-            let o = process::run(
-                &ctx.reference
-                    .spec("lean", dir)
-                    .arg("--run")
-                    .arg(lister)
-                    .args(&modules)
-                    .env("LEAN_PATH", join(&lean_path)?)
-                    .timeout(long),
-                &log,
-            )?;
-            let text = std::fs::read_to_string(&log).unwrap_or_default();
-            if o.exit != Exit::Code(0) {
-                return Err(format!(
-                    "listing the constants of {} failed ({}): {text}",
-                    b.name, o.exit
-                ));
-            }
-            let (mut roots, mut bad) = (vec![], vec![]);
-            for l in text.lines() {
-                match l.split_once(' ') {
-                    Some(("R", n)) => roots.push(n.to_string()),
-                    Some(("I", _)) => {}
-                    Some(("U", n)) => bad.push(n.to_string()),
-                    _ => return Err(format!("unexpected line from the lister: {l}")),
-                }
-            }
-            if !bad.is_empty() {
-                return Err(format!(
-                    "constants with names leanexport cannot express: {}",
-                    bad.join(", ")
-                ));
-            }
-            roots.sort();
-            roots
-        }
+        None => crate::lister::list_constants(ctx, dir, &modules, &lean_path)?,
     };
     if roots.is_empty() {
         return Err(format!("{} declares no exportable constants", b.name));
@@ -668,7 +594,6 @@ fn export_one(
     mathlib_path: Option<&[PathBuf]>,
     b: &Bench,
     out_dir: &Path,
-    lister: &Path,
 ) -> Result<(PathBuf, ExportRecord), String> {
     let stem = b.name.replace('/', "-");
     let out = out_dir.join(format!("{stem}.ndjson"));
@@ -691,7 +616,6 @@ fn export_one(
         &ctx.reference.dir.join("bin"),
         &dir,
         &out,
-        lister,
     )?;
     let rec = ExportRecord {
         key,

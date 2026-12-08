@@ -21,13 +21,32 @@ use std::time::Duration;
 
 #[derive(Clone, Debug)]
 pub struct EditsTask {
-    /// The Lake project (its sources are copied; `.lake` is not).
+    /// The Lake project (its sources are copied; `.lake` and `.git` are not).
     pub project: PathBuf,
     /// The Lean library directory of the modules edited, relative to the project, and its
     /// module prefix (`LakeParallel` for `LakeParallel/A3.lean` = `LakeParallel.A3`).
     pub library: String,
+    /// The modules edits may touch (all of the library's when empty).
+    pub editable: Vec<String>,
+    /// The build target (`+Mathlib.Order.Basic`), or the default targets.
+    pub target: Option<String>,
+    /// Built dependencies (`.lake/packages`), linked into every copy.
+    pub packages: Option<PathBuf>,
+    /// Extra environment of the builds (`CI=1` for Mathlib, whose cache is built with it).
+    pub env: Vec<(String, String)>,
+    /// Hand-written edits known to make sense on this project (each applied, then reverted).
+    pub scripted: Vec<ScriptedEdit>,
     pub kind: EditsKind,
     pub timeout: Duration,
+}
+
+/// Replaces `find` by `replace` in `module` (and back when applied again).
+#[derive(Clone, Debug)]
+pub struct ScriptedEdit {
+    pub module: String,
+    pub find: String,
+    pub replace: String,
+    pub what: String,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -67,6 +86,11 @@ struct State {
     /// Added theorems: name → module.
     added: BTreeMap<String, String>,
     counter: usize,
+    /// Scripted edits applied and not undone.
+    scripted_applied: std::collections::BTreeSet<usize>,
+    /// Renamed modules: original name → current name, and the current names.
+    renames: BTreeMap<String, String>,
+    renamed: std::collections::BTreeSet<String>,
 }
 
 /// The modules of the library: module name → file (relative to the project).
@@ -83,10 +107,21 @@ fn modules(dir: &Path, library: &str) -> Result<BTreeMap<String, PathBuf>, Strin
     Ok(out)
 }
 
+/// Whether a line is an import (`import M`, `public import M`, `meta import M`, …).
+fn is_import_line(l: &str) -> bool {
+    let words: Vec<&str> = l.split_whitespace().collect();
+    words.len() >= 2
+        && words[words.len() - 2] == "import"
+        && words[..words.len() - 2]
+            .iter()
+            .all(|w| matches!(*w, "public" | "meta" | "private"))
+}
+
 fn imports_of(text: &str) -> Vec<String> {
     text.lines()
-        .filter_map(|l| l.trim().strip_prefix("import "))
-        .map(|m| m.trim().to_string())
+        .filter(|l| is_import_line(l))
+        .filter_map(|l| l.split_whitespace().last())
+        .map(|m| m.to_string())
         .collect()
 }
 
@@ -95,11 +130,7 @@ fn after_header(lines: &[&str]) -> usize {
     let mut k = 0;
     for (i, l) in lines.iter().enumerate() {
         let t = l.trim();
-        if t.starts_with("import ")
-            || t.starts_with("public import ")
-            || t == "module"
-            || t == "prelude"
-        {
+        if is_import_line(t) || t == "module" || t == "prelude" {
             k = i + 1;
         }
     }
@@ -107,11 +138,15 @@ fn after_header(lines: &[&str]) -> usize {
 }
 
 /// Applies one random edit to the project in `dir` and describes it.
-fn edit(dir: &Path, library: &str, rng: &mut Rng, st: &mut State) -> Result<String, String> {
+fn edit(dir: &Path, t: &EditsTask, rng: &mut Rng, st: &mut State) -> Result<String, String> {
+    let library = t.library.as_str();
     let mods = modules(dir, library)?;
-    let names: Vec<&String> = mods.keys().collect();
+    let names: Vec<&String> = mods
+        .keys()
+        .filter(|m| t.editable.is_empty() || t.editable.contains(m) || st.renamed.contains(*m))
+        .collect();
     if names.is_empty() {
-        return Err(format!("no modules under {library}/"));
+        return Err(format!("no editable modules under {library}/"));
     }
     let read = |m: &str| -> Result<String, String> {
         let p = dir.join(&mods[m]);
@@ -121,6 +156,36 @@ fn edit(dir: &Path, library: &str, rng: &mut Rng, st: &mut State) -> Result<Stri
         let p = dir.join(&mods[m]);
         std::fs::write(&p, text).map_err(|e| format!("{}: {e}", p.display()))
     };
+    // A scripted edit, a fifth of the time when the project has some.
+    if !t.scripted.is_empty() && rng.below(5) == 0 {
+        let k = rng.below(t.scripted.len());
+        let s = &t.scripted[k];
+        let module = st
+            .renames
+            .get(&s.module)
+            .cloned()
+            .unwrap_or_else(|| s.module.clone());
+        let text = read(&module)?;
+        let undo = st.scripted_applied.contains(&k);
+        let (from, to) = if undo {
+            (&s.replace, &s.find)
+        } else {
+            (&s.find, &s.replace)
+        };
+        if !text.contains(from.as_str()) {
+            return Err(format!(
+                "the scripted edit `{}` does not apply to {module}: {from:?} not found",
+                s.what
+            ));
+        }
+        write(&module, &text.replacen(from.as_str(), to, 1))?;
+        if undo {
+            st.scripted_applied.remove(&k);
+            return Ok(format!("undo: {} ({module})", s.what));
+        }
+        st.scripted_applied.insert(k);
+        return Ok(format!("{} ({module})", s.what));
+    }
     // Kinds that need an added declaration fall back to adding one.
     let kind = rng.below(11);
     let has_added = !st.added.is_empty();
@@ -232,7 +297,7 @@ fn edit(dir: &Path, library: &str, rng: &mut Rng, st: &mut State) -> Result<Stri
             let text = read(&m)?;
             let lines: Vec<&str> = text.lines().collect();
             let idx: Vec<usize> = (0..lines.len())
-                .filter(|&i| lines[i].trim().starts_with("import "))
+                .filter(|&i| is_import_line(lines[i]))
                 .collect();
             let mut out: Vec<String> = lines.iter().map(|s| s.to_string()).collect();
             let rev: Vec<String> = idx.iter().rev().map(|&i| lines[i].to_string()).collect();
@@ -243,11 +308,17 @@ fn edit(dir: &Path, library: &str, rng: &mut Rng, st: &mut State) -> Result<Stri
             Ok(format!("reverse the imports of {m}"))
         }
         (9, _) => {
-            // Rename a module that is not the library's root, and every import of it.
+            // Rename a module that is neither the library's root nor the build target, and
+            // every import of it (`import`, `public import`, `meta import`, …).
+            let target_module = t
+                .target
+                .as_deref()
+                .map(|s| s.trim_start_matches('+'))
+                .unwrap_or("");
             let candidates: Vec<&String> = names
                 .iter()
                 .copied()
-                .filter(|m| m.as_str() != library && m.contains('.'))
+                .filter(|m| m.as_str() != library && m.contains('.') && m.as_str() != target_module)
                 .collect();
             if candidates.is_empty() {
                 return Ok("(no module to rename)".into());
@@ -261,19 +332,26 @@ fn edit(dir: &Path, library: &str, rng: &mut Rng, st: &mut State) -> Result<Stri
             std::fs::rename(&old_path, &new_path).map_err(|e| e.to_string())?;
             for f in modules(dir, library)?.into_values() {
                 let p = dir.join(&f);
-                let t = std::fs::read_to_string(&p).map_err(|e| e.to_string())?;
-                let lines: Vec<String> = t
+                let text = std::fs::read_to_string(&p).map_err(|e| e.to_string())?;
+                if !text.contains(old.as_str()) {
+                    continue;
+                }
+                let lines: Vec<String> = text
                     .lines()
                     .map(|l| {
-                        if l.trim() == format!("import {old}") {
-                            l.replace(&old, &new)
+                        let words: Vec<&str> = l.split_whitespace().collect();
+                        if words.len() >= 2
+                            && words.last() == Some(&old.as_str())
+                            && words[words.len() - 2] == "import"
+                        {
+                            l.replace(old.as_str(), &new)
                         } else {
                             l.to_string()
                         }
                     })
                     .collect();
-                let nt = lines.join("\n") + if t.ends_with('\n') { "\n" } else { "" };
-                if nt != t {
+                let nt = lines.join("\n") + if text.ends_with('\n') { "\n" } else { "" };
+                if nt != text {
                     std::fs::write(&p, nt).map_err(|e| e.to_string())?;
                 }
             }
@@ -282,6 +360,16 @@ fn edit(dir: &Path, library: &str, rng: &mut Rng, st: &mut State) -> Result<Stri
                     *v = new.clone();
                 }
             }
+            for v in st.renames.values_mut() {
+                if *v == old {
+                    *v = new.clone();
+                }
+            }
+            if !st.renames.values().any(|v| *v == new) {
+                st.renames.insert(old.clone(), new.clone());
+            }
+            st.renamed.remove(&old);
+            st.renamed.insert(new.clone());
             Ok(format!("rename {old} to {new}"))
         }
         (10, _) => {
@@ -380,28 +468,30 @@ fn artifacts(dir: &Path) -> Result<BTreeMap<PathBuf, crate::hash::H>, String> {
     Ok(out)
 }
 
-/// What differs between an incremental and a clean build. Files only in the incremental build
-/// are left over from earlier builds (outputs of a module since renamed, or of a module that
-/// no longer builds): Lake does not delete them either, so they are counted, not compared.
+/// What differs between two builds (`first` is the incremental one in a replay): files whose
+/// contents differ, files only in the second build, and the number of files only in the first.
+/// Files only in an incremental build are left over from earlier builds (outputs of a module
+/// since renamed, or of a module that no longer builds): Lake does not delete them either, so
+/// they are counted, not compared.
 fn differences(
-    inc: &BTreeMap<PathBuf, crate::hash::H>,
-    clean: &BTreeMap<PathBuf, crate::hash::H>,
-) -> (Vec<String>, usize) {
-    let mut out = vec![];
+    first: &BTreeMap<PathBuf, crate::hash::H>,
+    second: &BTreeMap<PathBuf, crate::hash::H>,
+) -> (Vec<PathBuf>, Vec<PathBuf>, usize) {
+    let (mut differ, mut only_second) = (vec![], vec![]);
     let mut stale = 0;
-    for (k, a) in inc {
-        match clean.get(k) {
+    for (k, a) in first {
+        match second.get(k) {
             Some(b) if a == b => {}
-            Some(_) => out.push(format!("{} differs", k.display())),
+            Some(_) => differ.push(k.clone()),
             None => stale += 1,
         }
     }
-    for k in clean.keys() {
-        if !inc.contains_key(k) {
-            out.push(format!("{} only in the clean build", k.display()));
+    for k in second.keys() {
+        if !first.contains_key(k) {
+            only_second.push(k.clone());
         }
     }
-    (out, stale)
+    (differ, only_second, stale)
 }
 
 struct Outcome {
@@ -411,9 +501,123 @@ struct Outcome {
     usage: Usage,
 }
 
-/// Compares two builds of the same sources in the same directory: their exit codes, messages
-/// and `.lake/build` contents (`left_dir` holds the first build's moved build directory).
+/// The `LEAN_PATH` of a Lake project whose build directory is `build`: its own `lib/lean`, then
+/// those of its packages.
+fn project_lean_path(project: &Path, build: &Path) -> Result<std::ffi::OsString, String> {
+    let mut dirs = vec![build.join("lib").join("lean")];
+    if let Ok(entries) = std::fs::read_dir(project.join(".lake").join("packages")) {
+        let mut pkgs: Vec<PathBuf> = entries
+            .flatten()
+            .map(|e| {
+                e.path()
+                    .join(".lake")
+                    .join("build")
+                    .join("lib")
+                    .join("lean")
+            })
+            .filter(|p| p.is_dir())
+            .collect();
+        pkgs.sort();
+        dirs.extend(pkgs);
+    }
+    std::env::join_paths(dirs).map_err(|e| e.to_string())
+}
+
+/// The declarations of a module whose `.olean` differs between two builds of a project: the
+/// module exported with the reference's `leanexport` from each build (imports resolved in the
+/// same build), compared declaration by declaration.
+fn olean_declarations_diff(
+    ctx: &Ctx,
+    project: &Path,
+    builds: (&Path, &Path),
+    names: (&str, &str),
+    olean: &Path,
+) -> Result<String, String> {
+    let module = olean
+        .strip_prefix("lib/lean")
+        .map_err(|_| format!("{} is not under lib/lean", olean.display()))?
+        .with_extension("")
+        .to_string_lossy()
+        .replace('/', ".");
+    let tmp = ctx.work.join("tmp");
+    std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
+    let key = crate::hash::bytes(format!("{}{module}", project.display()).as_bytes()).hex();
+    let mut exports = vec![];
+    for (build, name) in [(builds.0, names.0), (builds.1, names.1)] {
+        let out = tmp.join(format!("edits-{}-{name}.ndjson", &key[..16]));
+        let log = tmp.join(format!("edits-{}-{name}.log", &key[..16]));
+        let o = process::run_split(
+            &ctx.reference
+                .spec("leanexport", project)
+                .arg(&module)
+                .env("LEAN_PATH", project_lean_path(project, build)?)
+                .timeout(Duration::from_secs(1800)),
+            &out,
+            &log,
+        )?;
+        if o.exit != Exit::Code(0) {
+            return Ok(format!(
+                "{module}: leanexport failed on the {name} build ({}): {}",
+                o.exit,
+                process::tail(&log, 5)
+            ));
+        }
+        exports.push(crate::export::Export::read(&out)?);
+        let _ = std::fs::remove_file(&out);
+    }
+    let c = crate::export::compare(&exports[0], &exports[1], 10);
+    Ok(format!(
+        "{module} ({} = reference side, {} = other side): {}",
+        names.0,
+        names.1,
+        crate::corpus::describe_comparison(&c)
+    ))
+}
+
+/// Compares two build directories of the Lake project `project` (`cargo xtask oracle
+/// diff-builds`): every file but Lake's `.trace` and `.log.json` files, and the declarations of
+/// differing `.olean` files. Returns the differences (none when equal).
+pub fn compare_build_dirs(
+    ctx: &Ctx,
+    project: &Path,
+    a: &Path,
+    b: &Path,
+) -> Result<Vec<String>, String> {
+    let (differ, only_b, only_a) = differences(&artifacts(a)?, &artifacts(b)?);
+    let mut out: Vec<String> = differ
+        .iter()
+        .map(|p| format!("{} differs", p.display()))
+        .chain(
+            only_b
+                .iter()
+                .map(|p| format!("{} only in {}", p.display(), b.display())),
+        )
+        .collect();
+    if only_a > 0 {
+        out.push(format!("{only_a} file(s) only in {}", a.display()));
+    }
+    for o in differ
+        .iter()
+        .filter(|p| p.extension().is_some_and(|e| e == "olean"))
+        .take(10)
+    {
+        out.push(olean_declarations_diff(
+            ctx,
+            project,
+            (a, b),
+            ("first", "second"),
+            o,
+        )?);
+    }
+    Ok(out)
+}
+
+/// Compares two builds of the same sources in the same directory `project`: their exit codes,
+/// messages and build directories (the first build's directory was moved aside), and explains
+/// differing `.olean` files declaration by declaration.
 fn compare_builds(
+    ctx: &Ctx,
+    project: &Path,
     names: (&str, &str),
     left: (Exit, &str, &Path),
     right: (Exit, &str, &Path),
@@ -434,15 +638,36 @@ fn compare_builds(
             crate::normalize::line_diff(&ml.join("\n"), &mr.join("\n"), 30)
         ));
     }
-    let (diffs, stale) = differences(&artifacts(left.2)?, &artifacts(right.2)?);
-    if !diffs.is_empty() {
-        let mut d = diffs;
+    let (differ, only_right, stale) = differences(&artifacts(left.2)?, &artifacts(right.2)?);
+    if !differ.is_empty() || !only_right.is_empty() {
+        let mut d: Vec<String> = differ
+            .iter()
+            .map(|p| format!("{} differs", p.display()))
+            .chain(
+                only_right
+                    .iter()
+                    .map(|p| format!("{} only in the {} build", p.display(), names.1)),
+            )
+            .collect();
         if d.len() > 15 {
             let n = d.len() - 15;
             d.truncate(15);
             d.push(format!("… and {n} more"));
         }
         problems.push(format!("build outputs differ: {}", d.join("; ")));
+        for o in differ
+            .iter()
+            .filter(|p| p.extension().is_some_and(|e| e == "olean"))
+            .take(3)
+        {
+            problems.push(olean_declarations_diff(
+                ctx,
+                project,
+                (left.2, right.2),
+                names,
+                o,
+            )?);
+        }
     }
     Ok((problems, stale))
 }
@@ -461,7 +686,12 @@ fn run_sequence(
         .collect();
     let dir = ctx.work.join("edits").join(side).join(safe);
     fetch::remove_tree(&dir)?;
-    fetch::copy_tree(&t.project, &dir, &[".lake"])?;
+    fetch::copy_tree(&t.project, &dir, &[".lake", ".git"])?;
+    if let Some(p) = &t.packages {
+        std::fs::create_dir_all(dir.join(".lake")).map_err(|e| e.to_string())?;
+        std::os::unix::fs::symlink(p, dir.join(".lake").join("packages"))
+            .map_err(|e| format!("linking {}: {e}", p.display()))?;
+    }
     let logs = ctx
         .logs
         .join("edits")
@@ -491,6 +721,13 @@ fn run_sequence(
             }
             _ => ctx.reference.spec("lake", &dir).arg("build"),
         };
+        let mut spec = match &t.target {
+            Some(target) => spec.arg(target),
+            None => spec,
+        };
+        for (k, v) in &t.env {
+            spec = spec.env(k, v);
+        }
         let spec = if one_thread {
             spec.env("LEAN_NUM_THREADS", "1")
         } else {
@@ -544,6 +781,8 @@ fn run_sequence(
             }
             let (exit1, log1) = build("1-default-threads", false)?;
             let (problems, _) = compare_builds(
+                ctx,
+                &dir,
                 ("one-thread", "default-threads"),
                 (exit0, &log0, &aside),
                 (exit1, &log1, &build_dir),
@@ -567,7 +806,7 @@ fn run_sequence(
     // The most files left over from earlier builds seen after any step.
     let mut stale_total = 0;
     for step in 1..=steps {
-        let what = edit(&dir, &t.library, &mut rng, &mut st)?;
+        let what = edit(&dir, t, &mut rng, &mut st)?;
         done.push(what);
         let (inc_exit, inc_log) = build(&format!("{step}-incremental"), false)?;
         fetch::remove_tree(&aside)?;
@@ -576,6 +815,8 @@ fn run_sequence(
         }
         let (clean_exit, clean_log) = build(&format!("{step}-clean"), false)?;
         let (problems, stale) = compare_builds(
+            ctx,
+            &dir,
             ("incremental", "clean"),
             (inc_exit, &inc_log, &aside),
             (clean_exit, &clean_log, &build_dir),
@@ -645,6 +886,8 @@ pub fn check(ctx: &Ctx, item: &Item, t: &EditsTask) -> Result<ItemResult, String
         res.decline_reason = Some(reason);
         Status::Declined
     } else if s.ok {
+        // The edits that ran, for the report.
+        res.detail = s.detail;
         Status::Pass
     } else {
         res.detail = s.detail;

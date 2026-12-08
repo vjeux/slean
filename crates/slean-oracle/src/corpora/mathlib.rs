@@ -6,7 +6,7 @@
 //!   declaration with that export.
 
 use super::{Corpus, Options, Prepared};
-use crate::corpus::{Ctx, DeclsTask, Item, KernelTask, Outcome, Task};
+use crate::corpus::{Ctx, DeclsTask, Item, KernelTask, OleanCheckTask, Outcome, Task};
 use crate::fetch;
 use crate::hash::KeyBuilder;
 use crate::process::{self, Exit};
@@ -139,7 +139,20 @@ impl Corpus for Mathlib {
                     reference: export,
                     modules: vec!["Mathlib".into()],
                     constants: vec![],
-                    lean_path,
+                    lean_path: lean_path.clone(),
+                    timeout: Duration::from_secs(4 * 3600),
+                }),
+                cost: 10000.0,
+                serial: false,
+            },
+            // The whole closure checked from its .olean files by both kernels.
+            Item {
+                id: "olean/Mathlib".into(),
+                task: Task::OleanCheck(OleanCheckTask {
+                    root: "Mathlib".into(),
+                    search: lean_path,
+                    threads: None,
+                    version: REV.into(),
                     timeout: Duration::from_secs(4 * 3600),
                 }),
                 cost: 10000.0,

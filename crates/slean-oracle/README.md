@@ -22,8 +22,10 @@ too old for Lake's tests) need the proxy variables on the command line on machin
 proxy.
 
 `cargo xtask oracle diff <a.ndjson> <b.ndjson>` compares any two exports declaration by
-declaration and exits 1 if they differ. `cargo xtask perf` measures speed on the same items
-(see [`src/perf.rs`](src/perf.rs) and the results in [`perf/`](../../perf)).
+declaration and exits 1 if they differ; `cargo xtask oracle diff-builds <project> <build-a>
+<build-b>` compares two build directories of a Lake project (every file, and the declarations
+of differing `.olean` files). `cargo xtask perf` measures speed on the same items (see
+[`src/perf.rs`](src/perf.rs) and the results in [`perf/`](../../perf)).
 
 ## Corpora
 
@@ -36,7 +38,7 @@ declaration and exits 1 if they differ. `cargo xtask perf` measures speed on the
 | `lean-core` | the toolchain's own library (Init, Std, Lean, Lake, …) exported with `leanexport` | kernel, decls |
 | `lean-bench` | the programs of [lean-bench](https://github.com/vjeux/lean-bench), with its Mathlib v4.36.0 project | elab, kernel, decls, oleans |
 | `mathlib` | Mathlib v4.36.0 from its cache: the export of the whole library | kernel, decls |
-| `edits` | edit replay on Lake projects (lean-bench's 42-module `LakeParallel`) | edits |
+| `edits` | edit replay on Lake projects: lean-bench's 42-module `LakeParallel`, the closure of `Mathlib.Order.Basic` | edits |
 
 ## Modes
 
@@ -58,13 +60,17 @@ declaration and exits 1 if they differ. `cargo xtask perf` measures speed on the
   reference `lean` passed as `--slean`, every item passes (the positive control).
 - **edits**: random sequences of edits (add, edit, use and delete a declaration; edit its
   statement; insert blank lines; shift every declaration of a module; add an `open` or an
-  instance; reverse a file's imports; rename a module), each followed by an incremental build
-  and a clean build in the same directory: exit codes, messages and every file of
-  `.lake/build` (except Lake's `.trace` and `.log.json` files) must be equal. Also two clean
-  builds with one thread and with the default number. slean builds with `slean build`, the
-  reference side with Lake (whose results are the positive control). Files left in
-  `.lake/build` by earlier builds (a renamed module's outputs) are counted, not compared: Lake
-  leaves them too.
+  instance; reverse a file's imports; rename a module; hand-written edits of real proofs and
+  statements), each followed by an incremental build and a clean build in the same directory:
+  exit codes, messages and every file of `.lake/build` (except Lake's `.trace` and
+  `.log.json` files) must be equal, and a differing `.olean` is explained declaration by
+  declaration. Also two clean builds with one thread and with the default number. slean
+  builds with `slean build`, the reference side with Lake (whose results are the positive
+  control). Files left in `.lake/build` by earlier builds (a renamed module's outputs) are
+  counted, not compared: Lake leaves them too. Projects: lean-bench's 42-module
+  `LakeParallel`, and the 368-module closure of `Mathlib.Order.Basic` (built with `CI=1`, as
+  Mathlib's cache is, since `says` reads it), whose hand-written edits include a proof that
+  stops realizing `Ne.eq_def` (which changes the module's public `.olean`).
 
 ## What slean must do for the oracle
 

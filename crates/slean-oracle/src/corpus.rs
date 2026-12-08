@@ -123,6 +123,51 @@ pub enum Task {
     Cmd(CmdTask),
     Oleans(OleansTask),
     Edits(crate::edits::EditsTask),
+    OleanCheck(OleanCheckTask),
+}
+
+/// A whole import closure checked from its `.olean` files: the reference's `leanchecker
+/// --fresh <root>` (which replays every constant of the closure into a fresh environment)
+/// against `slean check --olean --roots=<root> <search dirs>`; both must accept.
+#[derive(Clone, Debug)]
+pub struct OleanCheckTask {
+    pub root: String,
+    /// The directories of the closure's `.olean` files besides the toolchain's own (`LEAN_PATH`
+    /// for the reference; slean also gets the reference toolchain's `lib/lean`).
+    pub search: Vec<PathBuf>,
+    /// slean's threads (`-j`), or all cores. (leanchecker is single-threaded.)
+    pub threads: Option<usize>,
+    /// What the `.olean` files are (Mathlib's commit, the toolchain): keys the cached results.
+    pub version: String,
+    pub timeout: Duration,
+}
+
+impl OleanCheckTask {
+    pub fn reference_spec(&self, ctx: &Ctx) -> Result<Spec, String> {
+        Ok(ctx
+            .reference
+            .spec("leanchecker", &ctx.work)
+            .arg("--fresh")
+            .arg(&self.root)
+            .env(
+                "LEAN_PATH",
+                std::env::join_paths(&self.search).map_err(|e| e.to_string())?,
+            )
+            .timeout(self.timeout))
+    }
+
+    pub fn slean_spec(&self, ctx: &Ctx, sl: &Slean) -> Spec {
+        let mut spec = toolchain::clean_env(Spec::new(&sl.bin, &ctx.work))
+            .arg("check")
+            .arg("--olean")
+            .arg(format!("--roots={}", self.root))
+            .arg(ctx.reference.dir.join("lib").join("lean"))
+            .args(self.search.iter().map(|p| p.as_os_str().to_owned()));
+        if let Some(n) = self.threads {
+            spec = spec.arg("-j").arg(n.to_string());
+        }
+        spec.timeout(self.timeout)
+    }
 }
 
 /// Builds a program with the toolchain whose `bin` directory is given (`.olean` files written
@@ -219,6 +264,7 @@ impl Item {
             Task::Decls(_) => Mode::Decls,
             Task::Oleans(_) => Mode::Oleans,
             Task::Edits(_) => Mode::Edits,
+            Task::OleanCheck(_) => Mode::Kernel,
         }
     }
 }
@@ -487,6 +533,94 @@ fn matches(expected: Outcome, v: Verdict) -> Option<bool> {
         (Outcome::Accept, Verdict::Accepted) | (Outcome::Reject, Verdict::Rejected) => Some(true),
         _ => Some(false),
     }
+}
+
+/// An import closure checked from its `.olean` files by both kernels; both must accept.
+fn check_olean_kernel(ctx: &Ctx, item: &Item, t: &OleanCheckTask) -> Result<ItemResult, String> {
+    let mut res = ItemResult {
+        id: item.id.clone(),
+        mode: Mode::Kernel,
+        status: Status::NotRun,
+        detail: String::new(),
+        decline_reason: None,
+        reference_ok: None,
+        reference_detail: String::new(),
+        reference_verdict: None,
+        reference_usage: None,
+        slean_usage: None,
+    };
+    let mut k = KeyBuilder::new("olean-check");
+    k.str(&t.root).str(&t.version).u64(t.timeout.as_secs());
+    for p in &t.search {
+        k.str(&p.to_string_lossy());
+    }
+    let base = k.finish();
+    if ctx.reference_kernel {
+        let key = KeyBuilder::new("leanchecker-fresh")
+            .hash(ctx.reference_id)
+            .hash(base)
+            .finish()
+            .hex();
+        let r = run_kernel_cmd(
+            ctx,
+            "reference-kernel",
+            &key,
+            t.reference_spec(ctx)?,
+            ctx.log("reference-kernel", &item.id),
+        )?;
+        let v = verdict(r.exit);
+        res.reference_usage = Some(r.usage);
+        res.reference_verdict = Some(v.arena_status().to_string());
+        if v == Verdict::Accepted {
+            res.reference_ok = Some(true);
+        } else {
+            res.reference_ok = Some(false);
+            res.reference_detail = format!(
+                "leanchecker --fresh {} says {v:?} ({}): {}",
+                t.root,
+                r.exit,
+                slean::truncate(r.output.trim(), 300)
+            );
+        }
+    }
+    let Some(sl) = &ctx.slean else {
+        return Ok(res);
+    };
+    let key = KeyBuilder::new("slean-check-olean")
+        .hash(sl.id)
+        .hash(ctx.reference_id)
+        .hash(base)
+        .u64(t.threads.unwrap_or(0) as u64)
+        .finish()
+        .hex();
+    let r = run_kernel_cmd(
+        ctx,
+        "slean-kernel",
+        &key,
+        t.slean_spec(ctx, sl),
+        ctx.log("slean-kernel", &item.id),
+    )?;
+    res.slean_usage = Some(r.usage);
+    res.status = match verdict(r.exit) {
+        Verdict::Accepted => Status::Pass,
+        Verdict::Declined => {
+            res.decline_reason = slean::decline_reason(r.exit.code(), &r.output, false);
+            Status::Declined
+        }
+        Verdict::Timeout => Status::Timeout,
+        Verdict::Rejected => {
+            res.detail = format!(
+                "rejected a closure the reference accepts: {}",
+                slean::truncate(r.output.trim(), 600)
+            );
+            Status::Fail
+        }
+        Verdict::Error => {
+            res.detail = format!("{}: {}", r.exit, slean::truncate(r.output.trim(), 600));
+            Status::Error
+        }
+    };
+    Ok(res)
 }
 
 fn check_kernel(ctx: &Ctx, item: &Item, t: &KernelTask) -> Result<ItemResult, String> {
@@ -1539,6 +1673,7 @@ pub fn check(ctx: &Ctx, item: &Item, sides: Option<&ScriptSides>) -> ItemResult 
         Task::Cmd(t) => check_cmd(ctx, item, t),
         Task::Oleans(t) => check_oleans(ctx, item, t),
         Task::Edits(t) => crate::edits::check(ctx, item, t),
+        Task::OleanCheck(t) => check_olean_kernel(ctx, item, t),
     };
     r.unwrap_or_else(|e| ItemResult {
         id: item.id.clone(),

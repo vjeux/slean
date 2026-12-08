@@ -220,6 +220,14 @@ fn run_specs(ctx: &Ctx, item: &Item, slean_side: bool) -> Result<(Vec<Spec>, Spe
             };
             Ok((vec![], spec.timeout(t.timeout), expected))
         }
+        Task::OleanCheck(t) => {
+            let spec = if slean_side {
+                t.slean_spec(ctx, ctx.slean.as_ref().ok_or("slean is not run")?)
+            } else {
+                t.reference_spec(ctx)?
+            };
+            Ok((vec![], spec, 0))
+        }
         Task::Cmd(t) => {
             let (bin, _) = corpus::cmd_side(ctx, slean_side)?;
             let dir = corpus::cmd_dir(ctx, item, t, slean_side)?;
@@ -235,7 +243,10 @@ fn run_specs(ctx: &Ctx, item: &Item, slean_side: bool) -> Result<(Vec<Spec>, Spe
 }
 
 fn measurable(item: &Item) -> bool {
-    matches!(item.task, Task::Kernel(_) | Task::Cmd(_))
+    matches!(
+        item.task,
+        Task::Kernel(_) | Task::Cmd(_) | Task::OleanCheck(_)
+    )
 }
 
 /// Measures `items` (with their corpus names): checks them with the oracle first (cached), then
@@ -281,6 +292,12 @@ pub fn measure(
                     .map(|r| format!(" ({r})"))
                     .unwrap_or_default()
             ));
+        }
+        if matches!(item.task, Task::OleanCheck(_)) {
+            notes.push(
+                "leanchecker's replay skips unsafe and partial constants, which slean checks"
+                    .to_string(),
+            );
         }
         out.push(PerfItem {
             corpus: corpus_name.clone(),
@@ -444,7 +461,9 @@ pub fn table(latest: &PerfReport, history: &[PerfReport]) -> String {
     groups.retain(|g| seen.insert(g.clone()));
     for (corpus, mode) in groups {
         let what = match mode {
-            Mode::Kernel => "kernel (`leanchecker --from-export` against `slean check`)",
+            Mode::Kernel => {
+                "kernel (exports: `leanchecker --from-export` against `slean check`; `olean/…`: `leanchecker --fresh` against `slean check --olean`)"
+            }
             Mode::Elab => "programs (`lean` against slean)",
             Mode::Decls | Mode::Oleans => "declarations",
             Mode::Edits => "incremental builds",

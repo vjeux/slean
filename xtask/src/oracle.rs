@@ -23,10 +23,11 @@ pub const USAGE: &str =
     about = "Run the reference Lean (v4.36.0) and slean on a corpus and compare them"
 )]
 struct OracleArgs {
-    /// The corpus (`list` prints them), or `diff <a.ndjson> <b.ndjson>` to compare two exports
-    /// declaration by declaration.
+    /// The corpus (`list` prints them); or `diff <a.ndjson> <b.ndjson>` to compare two exports
+    /// declaration by declaration; or `diff-builds <project> <build-a> <build-b>` to compare two
+    /// build directories of a Lake project (files, and the declarations of differing .oleans).
     corpus: String,
-    /// The two exports of `diff`.
+    /// The files of `diff` and `diff-builds`.
     files: Vec<PathBuf>,
     /// Only these modes: kernel, elab, decls, oleans (all by default).
     #[arg(long)]
@@ -148,8 +149,35 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             Err("the exports differ".into())
         };
     }
-    if !a.files.is_empty() {
+    if !a.files.is_empty() && a.corpus != "diff-builds" {
         return Err(format!("unexpected arguments: {:?}", a.files));
+    }
+    let work = work_dir(a.work_dir.clone());
+    std::fs::create_dir_all(&work).map_err(|e| format!("{}: {e}", work.display()))?;
+    let work = work.canonicalize().map_err(|e| e.to_string())?;
+    let reference = Reference::locate(
+        a.reference.as_deref(),
+        a.allow_other_reference,
+        &work.join("logs"),
+    )?;
+    if a.corpus == "diff-builds" {
+        let [project, x, y] = a.files.as_slice() else {
+            return Err(
+                "usage: cargo xtask oracle diff-builds <project> <build-dir-a> <build-dir-b>"
+                    .into(),
+            );
+        };
+        let ctx = Ctx::new(work.clone(), 1, reference, None, false, false)?;
+        let diffs = slean_oracle::edits::compare_build_dirs(&ctx, project, x, y)?;
+        for d in &diffs {
+            println!("{d}");
+        }
+        return if diffs.is_empty() {
+            println!("identical");
+            Ok(())
+        } else {
+            Err("the builds differ".into())
+        };
     }
     let corpus = corpora::by_name(&a.corpus).ok_or_else(|| {
         let names: Vec<&str> = corpora::all().iter().map(|c| c.name()).collect();
@@ -164,14 +192,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .iter()
         .map(|m| Mode::parse(m))
         .collect::<Result<Vec<_>, _>>()?;
-    let work = work_dir(a.work_dir);
-    std::fs::create_dir_all(&work).map_err(|e| format!("{}: {e}", work.display()))?;
-    let work = work.canonicalize().map_err(|e| e.to_string())?;
-    let reference = Reference::locate(
-        a.reference.as_deref(),
-        a.allow_other_reference,
-        &work.join("logs"),
-    )?;
     let slean = if a.reference_only {
         None
     } else {
