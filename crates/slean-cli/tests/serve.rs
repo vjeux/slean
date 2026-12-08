@@ -5,7 +5,7 @@
 //! Needs the reference Lean v4.36.0 toolchain: `LEAN_SYSROOT`, or `lean` on `PATH`.
 
 use serde_json::{Value, json};
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
