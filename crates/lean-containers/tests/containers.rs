@@ -271,3 +271,106 @@ fn expr_ptr_keys_are_pointers() {
         (a.obj().addr() >> 3) as u64
     );
 }
+
+fn by_value(a: &K, b: &K) -> std::cmp::Ordering {
+    a.obj().unbox().cmp(&b.obj().unbox())
+}
+
+/// Every node's size is its subtree's count and the weight balance (`delta` 3) holds.
+fn check_balanced(t: &Obj) -> usize {
+    if t.unbox() == Some(1) {
+        return 0;
+    }
+    let c = t.ctor().expect("a tree node");
+    let (l, r) = (check_balanced(c.field(3)), check_balanced(c.field(4)));
+    assert_eq!(
+        lean_obj::Nat::cast_ref(c.field(0)).to_small(),
+        Some(1 + l + r)
+    );
+    assert!(
+        l + r <= 1 || (l <= 3 * r && r <= 3 * l),
+        "balanced: {l} vs {r}"
+    );
+    1 + l + r
+}
+
+/// spec 017 FR3: the Std.TreeMap twin finds, inserts and erases as an ordered map does, stays
+/// weight-balanced, and folds in key order; TreeSet inserts keep an existing key.
+#[test]
+fn tree_map_matches_a_model() {
+    use lean_containers::{TreeMapExt, TreeSetExt};
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+    use lean_types::lean_std::data::tree_set::basic::TreeSet;
+    let mut m = TreeMap::<K, LString>::empty();
+    let mut s = TreeSet::<K>::empty();
+    let mut model = BTreeMap::new();
+    for (ins, k, v) in ops(11, 4000, 600) {
+        if ins {
+            m = m.insert(by_value, key(k), val(v));
+            s = s.insert(by_value, key(k));
+            model.insert(k, format!("v{v}"));
+        } else {
+            m = m.erase(by_value, &key(k));
+            s = s.erase(by_value, &key(k));
+            model.remove(&k);
+        }
+        assert_eq!(m.size(), model.len());
+    }
+    check_balanced(m.obj());
+    check_balanced(s.obj());
+    for k in 0..600 {
+        assert_eq!(
+            m.get(by_value, &key(k)).map(|v| v.as_str().to_string()),
+            model.get(&k).cloned()
+        );
+        assert_eq!(s.contains(by_value, &key(k)), model.contains_key(&k));
+    }
+    let got = m.foldl(Vec::new(), |mut acc, k, v| {
+        acc.push((k.obj().unbox().unwrap(), v.as_str().to_string()));
+        acc
+    });
+    assert_eq!(got, model.into_iter().collect::<Vec<_>>());
+    let shared = m.clone();
+    let n = shared.size();
+    let m2 = m.insert(by_value, key(100_000), val(0));
+    assert_eq!((shared.size(), m2.size()), (n, n + 1));
+}
+
+/// spec 017 FR3: `Nat` keys hash as Lean's `UInt64.ofNat` (the low 64 bits, big numbers
+/// included) and compare by value.
+#[test]
+fn nat_keys() {
+    use lean_containers::Key;
+    use lean_obj::Nat;
+    let big = Nat::from_limbs(&[5, 1]);
+    assert_eq!(big.key_hash(), 5);
+    assert_eq!(Nat::small(42).key_hash(), 42);
+    let mut m = HashMap::<Nat, Nat>::empty();
+    for i in 0..100 {
+        m = m.insert(Nat::small(i), Nat::small(i * 2));
+    }
+    m = m.insert(big.clone(), Nat::small(7));
+    assert_eq!(m.get(&Nat::small(21)).and_then(|v| v.to_small()), Some(42));
+    assert_eq!(
+        m.get(&Nat::from_limbs(&[5, 1])).and_then(|v| v.to_small()),
+        Some(7)
+    );
+    assert_eq!(m.size(), 101);
+}
+
+/// spec 017 FR3: `Int` keys hash as Lean's instance (`ofNat n ↦ 2n`, `negSucc n ↦ 2n + 1`,
+/// modulo 2^64).
+#[test]
+fn int_keys() {
+    use lean_containers::Key;
+    use lean_obj::Int;
+    for (x, h) in [(0i64, 0u64), (3, 6), (-1, 1), (-3, 5), (i64::MIN, u64::MAX)] {
+        assert_eq!(Int::from_i64(x).key_hash(), h, "hash of {x}");
+    }
+    let mut m = HashMap::<Int, LString>::empty();
+    for x in -50..50 {
+        m = m.insert(Int::from_i64(x), val((x + 50) as usize));
+    }
+    assert_eq!(m.get(&Int::from_i64(-7)).unwrap().as_str(), "v43");
+    assert_eq!(m.size(), 100);
+}

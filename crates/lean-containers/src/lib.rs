@@ -7,6 +7,8 @@
 //!
 //! - [`PersistentHashMapExt`], [`PersistentHashSetExt`]: `Lean.PersistentHashMap`/`PersistentHashSet`
 //!   (Lean/Data/PersistentHashMap.lean, Lean/Data/PersistentHashSet.lean).
+//! - [`TreeMapExt`], [`TreeSetExt`]: `Std.TreeMap`/`Std.TreeSet` (Std/Data/DTreeMap/Internal), with
+//!   `NameMap`/`NameSet` ordered by [`name::quick_cmp`].
 //! - [`HashMapExt`], [`HashSetExt`]: `Std.HashMap`/`Std.HashSet`
 //!   (Std/Data/DHashMap/Internal/Defs.lean, Std/Data/DHashMap/Internal/AssocList/Basic.lean).
 //!
@@ -18,11 +20,16 @@
 pub mod hash_map;
 pub mod hash_set;
 pub mod key;
+pub mod name;
 pub mod phash_map;
 pub mod phash_set;
+pub mod tree_map;
+pub mod tree_set;
 
 pub use hash_map::HashMapExt;
 pub use hash_set::HashSetExt;
 pub use key::Key;
 pub use phash_map::PersistentHashMapExt;
 pub use phash_set::PersistentHashSetExt;
+pub use tree_map::TreeMapExt;
+pub use tree_set::TreeSetExt;

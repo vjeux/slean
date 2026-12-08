@@ -4,28 +4,38 @@
 //! finds by that name.
 
 use crate::Obj;
-use crate::std_data::tree_map;
 use slean_rt::lean::*;
 
-/// `fun (t : NameMap α) (k : Name) (v : α) => t.insert k v` in Rust (all owned).
+type NameMapT = lean_types::lean_std::data::tree_map::basic::TreeMap<Name, lean_obj::Obj>;
+
+/// `fun (t : NameMap α) (k : Name) (v : α) => t.insert k v` through the safe twin
+/// (lean-containers; all owned).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn l_SleanCore_nameMapInsert(_alpha: Obj, t: Obj, k: Obj, v: Obj) -> Obj {
-    unsafe { tree_map::insert(crate::name::quick_cmp, k, v, t) }
+    use lean_containers::{TreeMapExt, name::quick_cmp};
+    use lean_obj::ffi;
+    // SAFETY: the three arguments are owned Lean values of the declared types.
+    unsafe {
+        ffi::into_raw(ffi::from_raw::<NameMapT>(t).insert(
+            quick_cmp,
+            ffi::from_raw(k),
+            ffi::from_raw(v),
+        ))
+    }
 }
 
-/// `fun (t : NameMap α) (k : Name) => t.find? k` in Rust (`t`, `k` borrowed).
+/// `fun (t : NameMap α) (k : Name) => t.find? k` through the safe twin (`t`, `k` borrowed).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn l_SleanCore_nameMapFind(_alpha: Obj, t: Obj, k: Obj) -> Obj {
+    use lean_containers::{TreeMapExt, name::quick_cmp};
+    use lean_obj::ffi;
+    // SAFETY: both arguments are borrowed Lean values of the declared types, alive for the call.
     unsafe {
-        match tree_map::get(crate::name::quick_cmp, t, k) {
-            Some(v) => {
-                lean_inc(v);
-                let s = lean_alloc_ctor(1, 1, 0);
-                lean_ctor_set(s, 0, v);
-                s
-            }
-            None => lean_box(0),
-        }
+        option(
+            ffi::borrow::<NameMapT>(&t)
+                .get(quick_cmp, ffi::borrow(&k))
+                .map(|v| ffi::into_raw(v.clone())),
+        )
     }
 }
 
@@ -56,10 +66,13 @@ pub fn entry_points() -> Vec<*const ()> {
     ]
 }
 
-/// `fun (t : NameMap α) (k : Name) => t.erase k` in Rust (`t` owned, `k` borrowed).
+/// `fun (t : NameMap α) (k : Name) => t.erase k` through the safe twin (`t` owned, `k` borrowed).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn l_SleanCore_nameMapErase(_alpha: Obj, t: Obj, k: Obj) -> Obj {
-    unsafe { tree_map::erase(crate::name::quick_cmp, k, t) }
+    use lean_containers::{TreeMapExt, name::quick_cmp};
+    use lean_obj::ffi;
+    // SAFETY: `t` is an owned map, `k` a borrowed name alive for the call.
+    unsafe { ffi::into_raw(ffi::from_raw::<NameMapT>(t).erase(quick_cmp, ffi::borrow(&k))) }
 }
 
 /// `fun (m : Std.HashMap Name α) (k : Name) (v : α) => m.insert k v` through the safe twin
