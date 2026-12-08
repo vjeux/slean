@@ -878,6 +878,7 @@ version = "0.0.0"
 name = "slean-core"
 version = "0.1.0"
 dependencies = [
+ "lean-abi",
  "slean-leanobj",
  "slean-rt",
 ]
@@ -1032,6 +1033,8 @@ version = "0.0.0"
 name = "slean-meta"
 version = "0.0.0"
 dependencies = [
+ "lean-abi",
+ "slean-core",
  "slean-leanobj",
  "slean-rt",
 ]

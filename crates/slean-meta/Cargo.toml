@@ -8,6 +8,8 @@ repository.workspace = true
 
 [dependencies]
 slean-leanobj = { path = "../slean-leanobj" }
+slean-core = { path = "../slean-core" }
+lean-abi = { path = "../lean-abi" }
 # API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
 slean-rt = { path = "../slean-rt" }
 

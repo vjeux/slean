@@ -11,8 +11,11 @@
 //! Ports:
 //! - [`level_params`]: `Expr.instantiateLevelParams` (function hook, lean-patches/0050).
 //! - [`discr_tree`]: `Lean.Meta.DiscrTree.Types`.
+//! - [`basic`]: the `MetaM` handle over slean-core's `CoreM` (contexts, state cells, save/restore) and
+//!   `Lean.Meta.Basic`'s telescopes, local instances and `isClass?`.
 #![allow(clippy::missing_safety_doc)]
 
+pub mod basic;
 pub mod discr_tree;
 pub mod format;
 pub mod heartbeat;
