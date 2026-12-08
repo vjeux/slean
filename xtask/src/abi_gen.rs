@@ -17,6 +17,9 @@ pub const USAGE: &str = "  abi-gen [--stats TYPE...]
       constructor, the modules building it, matching on it and reading each field, from the
       mono-phase LCNF of the same modules: <out>/<Module>.json per module of Lean and Lake
       defining used types, and <out>/summary.json.
+  abi-gen --check-init-order <dir of Lean's generated C, e.g. a build's stage1/lib/temp>
+      Checks lean_abi_gen::calls::init_order against the initializers of Lean's generated C, for
+      every module of Init, Std, Lean and Lake.
 ";
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -29,6 +32,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     if args.iter().any(|a| a == "--scan-layouts") {
         return scan_layouts(&args, &sysroot);
+    }
+    if args.iter().any(|a| a == "--check-init-order") {
+        return check_init_order(&args, &sysroot);
     }
     let start = std::time::Instant::now();
     let mut tdb = TypeDb::load(&sysroot.join("lib").join("lean"))?;
@@ -254,6 +260,127 @@ fn scan_symbols(args: &[String], sysroot: &std::path::Path) -> Result<(), String
         "abi-gen: wrote {written} module files and summary.json to {}",
         out.display()
     );
+    Ok(())
+}
+
+/// The calls a C module initializer makes for its init declarations, in order: the `res = f();`
+/// lines of function `fname` in `text` (Lean's generated C), without the imports' initializers
+/// (`res = <init>(builtin);`). `None` when `text` has no such function.
+fn c_init_calls<'a>(text: &'a str, fname: &str) -> Option<Vec<&'a str>> {
+    let header = format!("LEAN_EXPORT lean_object* {fname}(uint8_t builtin) {{");
+    let start = text.find(&header)?;
+    let body = &text[start..];
+    let body = &body[..body.find("\n}\n").unwrap_or(body.len())];
+    Some(
+        body.lines()
+            .filter_map(|l| l.trim_start().strip_prefix("res = "))
+            .filter(|r| !r.ends_with("(builtin);"))
+            .filter_map(|r| r.split_once('(').map(|(f, _)| f))
+            .collect(),
+    )
+}
+
+/// `--check-init-order`: [`lean_abi_gen::calls::init_order`] against Lean's generated C.
+fn check_init_order(args: &[String], sysroot: &std::path::Path) -> Result<(), String> {
+    use slean_ir::interp::Env;
+    use slean_ir::name::{IrPhases, Name, module_init_fn_name};
+    let dir = args
+        .iter()
+        .position(|a| a == "--check-init-order")
+        .and_then(|i| args.get(i + 1))
+        .map(PathBuf::from)
+        .ok_or("--check-init-order needs the directory of Lean's generated C")?;
+    let search = vec![sysroot.join("lib").join("lean")];
+    let roots: Vec<Name> = ["Init", "Std", "Lean", "Lake"]
+        .map(Name::from_dotted)
+        .to_vec();
+    let env = slean_ir::fileenv::FileEnv::open_modules(&roots, &search)?;
+    let (mut modules, mut entries, mut bad, mut no_c) = (0, 0, 0, 0);
+    for m in env.module_infos() {
+        let module = m.name.to_string();
+        let order = match lean_abi_gen::calls::init_order(&search, &module) {
+            Ok(o) => o,
+            Err(e) => {
+                println!("{module}: {e}");
+                bad += 1;
+                continue;
+            }
+        };
+        let mut rel = PathBuf::new();
+        for c in module.split('.') {
+            rel.push(c);
+        }
+        rel.set_extension("c");
+        let Ok(text) = std::fs::read_to_string(dir.join(&rel)) else {
+            no_c += 1;
+            continue;
+        };
+        let runtime = module_init_fn_name(&m.name, None, IrPhases::Runtime);
+        let comptime = module_init_fn_name(&m.name, None, IrPhases::Comptime);
+        let all = module_init_fn_name(&m.name, None, IrPhases::All);
+        let c_name = |f: &Name| env.export_name(f).unwrap_or_else(|| env.symbol_stem(f));
+        let expect = |keep: &dyn Fn(&lean_abi_gen::calls::InitEntry) -> bool| -> Vec<String> {
+            order
+                .iter()
+                .filter(|e| keep(e))
+                .map(|e| c_name(e.init_fn.as_ref().unwrap_or(&e.decl)))
+                .collect()
+        };
+        // `emitInitFn`: a module-system module's runtime initializer runs its non-`meta`
+        // declarations, its comptime one the `meta` ones with `isBuiltin := false` (so no builtin
+        // `IO Unit` action); another module's single initializer runs all of them.
+        let phases = match c_init_calls(&text, &runtime) {
+            Some(calls) => vec![
+                ("runtime", calls, expect(&|e| !e.meta)),
+                (
+                    "comptime",
+                    c_init_calls(&text, &comptime).unwrap_or_default(),
+                    expect(&|e| e.meta && (!e.builtin || e.init_fn.is_some())),
+                ),
+            ],
+            None => match c_init_calls(&text, &all) {
+                Some(calls) => vec![("all", calls, expect(&|_| true))],
+                None => {
+                    println!("{module}: no initializer in {}", rel.display());
+                    bad += 1;
+                    continue;
+                }
+            },
+        };
+        modules += 1;
+        let mut differs = false;
+        for (phase, calls, expected) in phases {
+            entries += expected.len();
+            if expected
+                .iter()
+                .map(String::as_str)
+                .ne(calls.iter().copied())
+            {
+                differs = true;
+                let k = expected
+                    .iter()
+                    .zip(&calls)
+                    .position(|(a, b)| a != b)
+                    .unwrap_or(expected.len().min(calls.len()));
+                println!(
+                    "{module} ({phase}): {} entries, the C initializer makes {} calls; first difference at {k}: {:?} vs {:?}",
+                    expected.len(),
+                    calls.len(),
+                    expected.get(k),
+                    calls.get(k)
+                );
+            }
+        }
+        if differs {
+            bad += 1;
+        }
+    }
+    println!(
+        "init order: {modules} modules with C checked ({entries} entries), {bad} differ or fail, {no_c} without a C file"
+    );
+    if bad > 0 {
+        return Err(format!("{bad} modules differ"));
+    }
     Ok(())
 }
 

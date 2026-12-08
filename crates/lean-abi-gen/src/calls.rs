@@ -111,6 +111,200 @@ fn uses(b: &FnBody, out: &mut Vec<Use>) {
     }
 }
 
+/// The IR of `module` on `search_path`: its `.ir` for a module-system module (the full IR), else
+/// its `.olean`.
+pub fn module_ir(
+    search_path: &[PathBuf],
+    module: &str,
+) -> Result<slean_ir::load::ModuleIr, String> {
+    let name = Name::from_dotted(module);
+    if let Some(ir) = find_module_file(search_path, &name, "ir") {
+        return slean_ir::load::read_ir_file(&ir).map_err(|e| format!("{}: {e}", ir.display()));
+    }
+    let olean = find_module_file(search_path, &name, "olean")
+        .ok_or_else(|| format!("module {module} not found"))?;
+    slean_ir::load::read_olean(&olean).map_err(|e| format!("{}: {e}", olean.display()))
+}
+
+/// A declaration a module's initializer runs (`emitDeclInit` in `LCNF/EmitC.lean`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InitEntry {
+    /// An `IO Unit` action (when `init_fn` is `None`), else the global receiving `init_fn`'s
+    /// result.
+    pub decl: Name,
+    pub init_fn: Option<Name>,
+    /// `[builtin_init]` (run by the compiled initializer only) rather than `[init]`.
+    pub builtin: bool,
+    /// A `meta` declaration: a module-system module runs it in its comptime initializer
+    /// (`meta_initialize_<M>`), the others in its runtime one (`runtime_initialize_<M>`).
+    pub meta: bool,
+}
+
+/// `(decl, initFn)` pairs of an init attribute's entries; an anonymous `initFn` is `None`.
+fn init_pairs<V: View>(entries: Vec<V>, builtin: bool) -> Result<Vec<InitEntry>, String> {
+    let mut d = Decoder::new();
+    let err = |e: slean_ir::decode::DecodeError| e.to_string();
+    entries
+        .into_iter()
+        .map(|e| {
+            let decl = d.name(e.field(0).map_err(err)?).map_err(err)?;
+            let f = d.name(e.field(1).map_err(err)?).map_err(err)?;
+            let init_fn = (!f.is_anonymous()).then_some(f);
+            Ok(InitEntry {
+                decl,
+                init_fn,
+                builtin,
+                meta: false,
+            })
+        })
+        .collect()
+}
+
+/// The entries of extension `ext` in a module's `.olean` chain (empty when it has none).
+fn olean_entries<'a>(
+    img: &'a Image,
+    md: &ModuleData,
+    ext: &str,
+) -> Result<Vec<FileObj<'a>>, String> {
+    match ext_entries(img, md, ext).map_err(|e| e.to_string())? {
+        Some(arr) => FileObj { img, ptr: arr }.array().map_err(|e| e.to_string()),
+        None => Ok(Vec::new()),
+    }
+}
+
+/// A source position: line, column.
+type Position = (usize, usize);
+
+/// The start of each declaration's range (`Lean.declRangeExt`: `(Name × DeclarationRanges)`
+/// pairs; `DeclarationRanges` is `[range, selectionRange]`, `DeclarationRange` is `[pos, ...]`,
+/// `Position` is `[line, column]`).
+fn decl_positions(img: &Image, md: &ModuleData) -> Result<FxHashMap<Name, (usize, usize)>, String> {
+    let err = |e: slean_ir::decode::DecodeError| e.to_string();
+    let mut d = Decoder::new();
+    let mut out = FxHashMap::default();
+    for e in olean_entries(img, md, "Lean.declRangeExt")? {
+        let pos = e
+            .field(1)
+            .map_err(err)?
+            .field(0)
+            .map_err(err)?
+            .field(0)
+            .map_err(err)?;
+        let (line, col) = (pos.field(0).map_err(err)?, pos.field(1).map_err(err)?);
+        if line.is_scalar() && col.is_scalar() {
+            let n = d.name(e.field(0).map_err(err)?).map_err(err)?;
+            out.insert(n, (line.unbox(), col.unbox()));
+        }
+    }
+    Ok(out)
+}
+
+/// The declarations `module`'s initializers run, in their order: the `[builtin_init]` entries
+/// (all exported to the `.olean`) and the `[init]` entries (in the IR). Both attributes keep
+/// their entries in the order they were applied (`preserveOrder` in `registerInitAttrUnsafe`,
+/// `Compiler/InitAttr.lean`), which is the order `emitInitFn` runs them in (`declOrderExt`, the
+/// order the declarations were compiled). When a module has both kinds, the two lists are merged
+/// by source position (`Lean.declRangeExt`); an entry without a range of its own, such as a
+/// `_regBuiltin` registration, follows the entry before it in its list.
+pub fn init_order(search_path: &[PathBuf], module: &str) -> Result<Vec<InitEntry>, String> {
+    let name = Name::from_dotted(module);
+    let olean = find_module_file(search_path, &name, "olean")
+        .ok_or_else(|| format!("module {module} not found"))?;
+    let img = Image::open_module(&olean).map_err(|e| format!("{}: {e}", olean.display()))?;
+    let md = ModuleData::read(&img, img.root()).map_err(|e| e.to_string())?;
+    let builtin = init_pairs(olean_entries(&img, &md, "Lean.builtinInitAttr")?, true)?;
+    let regular: Vec<InitEntry> = module_ir(search_path, module)?
+        .init_decls
+        .into_iter()
+        .map(|(decl, f)| InitEntry {
+            decl,
+            init_fn: (!f.is_anonymous()).then_some(f),
+            builtin: false,
+            meta: false,
+        })
+        .collect();
+    let mut out: Vec<InitEntry> = if builtin.is_empty() || regular.is_empty() {
+        builtin.into_iter().chain(regular).collect()
+    } else {
+        let pos = decl_positions(&img, &md)?;
+        // A `_regBuiltin` registration (`<parent>._regBuiltin.<...>`, `declareBuiltin`) has no
+        // range: it sits at its parent declaration's.
+        let parent_pos = |n: &Name| -> Option<(usize, usize)> {
+            let comps = n.comps();
+            let i = comps
+                .iter()
+                .position(|c| matches!(c, slean_ir::name::Comp::Str(s) if &**s == "_regBuiltin"))?;
+            let mut p = Name::anonymous();
+            for c in &comps[..i] {
+                p = match c {
+                    slean_ir::name::Comp::Str(s) => p.str(s),
+                    slean_ir::name::Comp::Num(k) => p.num(*k),
+                };
+            }
+            // The registration is private even when its parent is not: `_private.<M>.0.<parent>`.
+            let public = || -> Option<Name> {
+                let cs = p.comps();
+                matches!(cs.first(), Some(slean_ir::name::Comp::Str(s)) if &**s == "_private")
+                    .then_some(())?;
+                let z = cs
+                    .iter()
+                    .position(|c| matches!(c, slean_ir::name::Comp::Num(_)))?;
+                let mut q = Name::anonymous();
+                for c in &cs[z + 1..] {
+                    q = match c {
+                        slean_ir::name::Comp::Str(s) => q.str(s),
+                        slean_ir::name::Comp::Num(k) => q.num(*k),
+                    };
+                }
+                Some(q)
+            };
+            pos.get(&p)
+                .copied()
+                .or_else(|| public().and_then(|q| pos.get(&q).copied()))
+        };
+        let keyed = |list: Vec<InitEntry>| -> Result<Vec<(Position, InitEntry)>, String> {
+            let mut last = None;
+            list.into_iter()
+                .map(|e| {
+                    let own = pos
+                        .get(&e.decl)
+                        .or_else(|| e.init_fn.as_ref().and_then(|f| pos.get(f)))
+                        .copied()
+                        .or_else(|| parent_pos(&e.decl));
+                    last = own.or(last);
+                    let k = last.ok_or_else(|| {
+                        format!("{module}: no source position to order {}", e.decl)
+                    })?;
+                    Ok((k, e))
+                })
+                .collect()
+        };
+        let mut a = keyed(builtin)?.into_iter().peekable();
+        let mut b = keyed(regular)?.into_iter().peekable();
+        let mut merged = Vec::new();
+        loop {
+            let take_a = match (a.peek(), b.peek()) {
+                (Some((ka, _)), Some((kb, _))) => ka <= kb,
+                (Some(_), None) => true,
+                (None, Some(_)) => false,
+                (None, None) => break,
+            };
+            let next = if take_a { a.next() } else { b.next() };
+            merged.extend(next.map(|(_, e)| e));
+        }
+        merged
+    };
+    let mut d = Decoder::new();
+    let mut metas = FxHashSet::default();
+    for e in olean_entries(&img, &md, "Lean.metaExt")? {
+        metas.insert(d.name(e).map_err(|e| e.to_string())?);
+    }
+    for e in &mut out {
+        e.meta = metas.contains(&e.decl);
+    }
+    Ok(out)
+}
+
 /// The modules of `roots`' import closure on `search_path` (each root a module whose `.olean` is
 /// on it), their IR read, and every cross-module symbol reference resolved.
 pub fn scan_symbols(roots: &[String], search_path: &[PathBuf]) -> Result<Inventory, String> {
