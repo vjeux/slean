@@ -728,6 +728,23 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
             ));
             continue;
         }
+        // The globals the module's initializers set (zero-initialized data in Lean's C: every
+        // `l_...` object or scalar global, `_autoParam` syntax included): the port's initializers
+        // replace the original's, so a global the port leaves to the original is never set, and
+        // compiled code or the interpreter reading it by name finds null (a crash: spec 024 FR8's
+        // bug class). Warned about until every port sets its globals, then an error.
+        let unset: Vec<String> = crate::symbols::object_data_symbols(&u.o)?
+            .into_iter()
+            .filter(|(s, zeroed)| *zeroed && s.starts_with("l_") && !replaced.contains(s))
+            .map(|(s, _)| s)
+            .collect();
+        if !unset.is_empty() {
+            eprintln!(
+                "stdlib: warning: module {}'s port leaves globals that Lean's initializers set, which read as null (define them and set them in the port's initializers; required soon): {}",
+                u.module,
+                unset.join(" ")
+            );
+        }
         let orig = lib_dir.join("orig").join(format!("{}.o", u.module));
         let map = lib_dir.join("orig").join(format!("{}.syms", u.module));
         // Only the symbols Rust defines are renamed: the module's other globals keep their names,
