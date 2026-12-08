@@ -438,7 +438,25 @@ pub unsafe fn load_image(
         if !path.exists() {
             return None;
         }
+        let stats = std::env::var_os("SLEAN_IMAGE_STATS").is_some();
+        let moved = deps.iter().filter(|d| d.begin != d.base_addr).count();
+        let ndeps = deps.len();
+        let t = std::time::Instant::now();
         let l = read_file(p, deps).ok()?;
+        if stats {
+            eprintln!(
+                "slean-image: loaded {} bytes in {:?} ({}; {moved} of {ndeps} dependency regions not at their base address)",
+                l.size,
+                t.elapsed(),
+                if l.is_mmap && moved == 0 {
+                    "mapped"
+                } else if l.is_mmap {
+                    "mapped, relocated"
+                } else {
+                    "read, relocated"
+                },
+            );
+        }
         let pair = l.root;
         let ok =
             !lean_is_scalar(pair) && lean_ptr_tag(pair) == 0 && lean_ctor_num_objs(pair) == 2 && {
