@@ -12,9 +12,14 @@ order), on top of `slean build` and the incremental engine ([INCREMENTAL.md](INC
   `cargo xtask slean` installs it as `target/slean-toolchain/bin/lake`; it elaborates
   `lakefile.lean` in process, builds, links and runs executables.
 - `cargo xtask oracle lean-tests --slean target/slean-toolchain/bin/lean --filter lake` runs
-  Lean's Lake tests with slean's `lake` and `lean`: 97 items, 95 pass, 0 fail, 2 declined (both
-  disabled upstream with an early `exit 0`).
-- No Lake, server or widget module is ported yet.
+  Lean's Lake tests with slean's `lake` and `lean`: 95 items (the 2 disabled upstream with an
+  early `exit 0` are left out on both sides), 95 pass.
+- Ported (slean-leanobj's framework: `port::object`/`scalar`, `module_init!`,
+  `port::without_heartbeat_budget`): `Lake.Util.Casing`, `Lake.Util.String`, `Lake.Build.Trace`.
+  Each passes the Lake tests by default, under `SLEAN_RUST_CHECK=<module>` with no mismatch, and
+  with `SLEAN_RUST=none`, and a deliberately broken port is caught in both modes. Instances that
+  are static objects in Lean are the original's objects (`aliases`); results that are closures
+  or monadic actions are not cross-checked.
 
 ## What constrains a port
 
