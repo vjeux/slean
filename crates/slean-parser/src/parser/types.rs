@@ -942,6 +942,11 @@ fn opt_nat(o: O) -> Option<usize> {
 }
 
 macro_rules! entry {
+    // `O` is forwarded as the token itself: slean_leanobj::entry! picks its object arm (results
+    // compared by value in check mode) by matching it, which a captured `$r:ty` never does.
+    ($name:literal, fn $sym:ident($($a:ident),*) -> O, owned [$($o:ident),*], $body:expr) => {
+        slean_leanobj::entry!(MODULE, $name, fn $sym($($a: O),*) -> O, owned [$($o),*], $body);
+    };
     ($name:literal, fn $sym:ident($($a:ident),*) -> $r:ty, owned [$($o:ident),*], $body:expr) => {
         slean_leanobj::entry!(MODULE, $name, fn $sym($($a: O),*) -> $r, owned [$($o),*], $body);
     };

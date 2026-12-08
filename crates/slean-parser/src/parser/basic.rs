@@ -4295,6 +4295,11 @@ unsafe extern "C" fn flip_fn(f: O, b: O, a: O) -> O {
 
 /// An entry point compiled Lean code calls: Lean's original when the port is off, else `$body`.
 macro_rules! entry {
+    // `O` is forwarded as the token itself: slean_leanobj::entry! picks its object arm (results
+    // compared by value in check mode) by matching it, which a captured `$r:ty` never does.
+    ($name:literal, fn $sym:ident($($a:ident : $t:ty),*) -> O, owned [$($o:ident),*], $body:expr) => {
+        slean_leanobj::entry!(MODULE, $name, fn $sym($($a: $t),*) -> O, owned [$($o),*], $body);
+    };
     ($name:literal, fn $sym:ident($($a:ident : $t:ty),*) -> $r:ty, owned [$($o:ident),*], $body:expr) => {
         slean_leanobj::entry!(MODULE, $name, fn $sym($($a: $t),*) -> $r, owned [$($o),*], $body);
     };

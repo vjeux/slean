@@ -26,6 +26,7 @@ Code and data are ported differently (PORT-DESIGN.md, SAFETY.md §4). The combin
 - **FR6 — Switchable.** Each ported module MUST be switchable off with `SLEAN_RUST`. With it on, off, or any one module off, outcomes MUST be identical.
 - **FR7 — No unsafe.** `slean-parser` MUST compile under `#![forbid(unsafe_code)]` (spec 003 FR1).
 - **FR8 — Every global initialized.** A ported module's initializers MUST set every global Lean's initializers of that module set, auto parameters' syntax included (`meta_initialize_*`). A global left unset is read as null by compiled code or the interpreter, and slean crashes.
+- **FR9 — Check mode agrees.** In check mode (spec 004 FR2), every ported parser function's results MUST compare with Lean's by value, with no mismatch. That includes the parsers they build: closures are compared by arity and fixed arguments, so a port builds the closures Lean's compiled code builds, with the same fixed arguments.
 
 ## Verification plan
 
@@ -39,6 +40,7 @@ Code and data are ported differently (PORT-DESIGN.md, SAFETY.md §4). The combin
 | FR6 | `oracle lean-tests`; `oracle lean-tests-smoke --rust none`, `--rust all`, `--rust Lean.Parser.Types`, `--rust Lean.Parser.Basic` (each port alone) | integration |
 | FR7 | TODO: `xtask unsafe-report` with slean-parser on its forbid list | CI |
 | FR8 | `oracle slean-tests` (tests/lean/parser/input_context_auto_param.lean); `oracle lean-tests` | integration |
+| FR9 | `oracle lean-tests --affected Lean.Parser.Types --landing-gate`; TODO: Lean.Parser.Basic (its parser constructors build closures with other fixed arguments than Lean's, e.g. andthen's info) | integration |
 
 ## Decision log
 
