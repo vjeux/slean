@@ -113,6 +113,57 @@ fn fail(msg: &str) -> i32 {
     1
 }
 
+/// `slean serve [<args>...]`: `lake serve` with slean as `LAKE`, so the Lean language server's
+/// file workers build imports with `slean setup-file`. Starts the reference `lean --server` with
+/// the workspace's environment (`Workspace.augmentedEnvVars`).
+pub fn serve(args: &[String]) -> i32 {
+    let dir = PathBuf::from(".");
+    let toolchain = match Toolchain::detect(&dir) {
+        Ok(t) => t,
+        Err(e) => return fail(&e),
+    };
+    let mut cmd = std::process::Command::new(&toolchain.lean);
+    cmd.arg("--server").args(args);
+    let sysroot_lib = toolchain.sysroot.join("lib").join("lean");
+    if let Ok(exe) = std::env::current_exe() {
+        cmd.env("LAKE", exe);
+    }
+    cmd.env("LEAN", &toolchain.lean)
+        .env("LEAN_SYSROOT", &toolchain.sysroot)
+        .env("LEAN_GITHASH", &toolchain.githash);
+    match Workspace::load(&dir, &toolchain.lake) {
+        Ok(ws) => {
+            let join = |ps: Vec<PathBuf>| {
+                std::env::join_paths(ps)
+                    .map(|s| s.to_string_lossy().into_owned())
+                    .unwrap_or_default()
+            };
+            let mut lean_path = ws.lean_path();
+            lean_path.push(sysroot_lib.clone());
+            let mut src_path = Vec::new();
+            for p in &ws.packages {
+                for l in p.config.lean_libs.iter().rev() {
+                    src_path.push(p.lib_src_dir(l));
+                }
+            }
+            src_path.push(toolchain.sysroot.join("src").join("lean"));
+            cmd.env("LEAN_PATH", join(lean_path))
+                .env("LEAN_SRC_PATH", join(src_path));
+        }
+        Err(e) => {
+            eprintln!(
+                "warning: package configuration has errors, falling back to plain `lean --server`\n{}",
+                e.0
+            );
+            cmd.env("LAKE_INVALID_CONFIG", e.0);
+        }
+    }
+    match cmd.status() {
+        Ok(s) => s.code().unwrap_or(1),
+        Err(e) => fail(&format!("running {}: {e}", toolchain.lean.display())),
+    }
+}
+
 /// Parses a `Lean.ModuleHeader` as JSON (what the Lean server sends to `setup-file` on stdin).
 pub fn parse_header_json(s: &str) -> Option<Header> {
     let v: serde_json::Value = serde_json::from_str(s.trim()).ok()?;

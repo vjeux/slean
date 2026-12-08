@@ -15,3 +15,6 @@ slean-frontend = { path = "../slean-frontend" }
 slean-export = { path = "../slean-export" }
 slean-kernel = { path = "../slean-kernel" }
 slean-build = { path = "../slean-build" }
+
+[dev-dependencies]
+serde_json = "1"
