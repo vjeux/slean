@@ -1,0 +1,17 @@
+# Ported Lean declarations and their Rust functions (paths from this crate's root).
+# `cargo xtask abi-gen --exports --lean-build <dir>` generates src/gen/exports.rs from this list.
+Lean.Meta.Grind.collectVar = var_rename::collect_var
+Lean.Meta.Grind.FoundVars.toArray = var_rename::found_vars_to_array
+Lean.Meta.Grind.mkVarRename = var_rename::mk_var_rename
+Int.Internal.Linear.Poly.renameVars = arith::cutsat::var_rename::poly_rename_vars
+Int.Internal.Linear.Expr.renameVars = arith::cutsat::var_rename::expr_rename_vars
+Int.Internal.Linear.Poly.collectVars = arith::cutsat::var_rename::poly_collect_vars
+Int.Internal.Linear.Expr.collectVars = arith::cutsat::var_rename::expr_collect_vars
+Lean.Grind.Linarith.Poly.renameVars = arith::linear::var_rename::poly_rename_vars
+Lean.Grind.Linarith.Expr.renameVars = arith::linear::var_rename::expr_rename_vars
+Lean.Grind.Linarith.Poly.collectVars = arith::linear::var_rename::poly_collect_vars
+Lean.Grind.Linarith.Expr.collectVars = arith::linear::var_rename::expr_collect_vars
+Lean.Grind.AC.Seq.renameVars = ac::var_rename::seq_rename_vars
+Lean.Grind.AC.Expr.renameVars = ac::var_rename::expr_rename_vars
+Lean.Grind.AC.Seq.collectVars = ac::var_rename::seq_collect_vars
+Lean.Grind.AC.Expr.collectVars = ac::var_rename::expr_collect_vars

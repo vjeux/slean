@@ -19,20 +19,20 @@ pub mod synth_instance;
 pub mod theorems;
 mod util;
 pub mod var_rename;
-mod var_rename_entry;
+
+#[path = "gen/exports.rs"]
+pub mod exports;
 
 /// The entry points of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
-    let mut v = arith::types::entry_points();
+    let mut v = exports::entry_points();
+    v.extend(arith::types::entry_points());
     v.extend(check_result::entry_points());
     v.extend(cast_like::entry_points());
     v.extend(synth_instance::entry_points());
-    v.extend(var_rename::entry_points());
-    v.extend(ac::var_rename::entry_points());
+
     v.extend(ac::seq::entry_points());
     v.extend(ac::to_expr::entry_points());
-    v.extend(arith::cutsat::var_rename::entry_points());
-    v.extend(arith::linear::var_rename::entry_points());
     v.extend(arith::linear::to_expr::entry_points());
     v.extend(theorems::entry_points());
     v.extend(arith::util::entry_points());
