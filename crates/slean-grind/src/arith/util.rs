@@ -628,6 +628,11 @@ boxed_u8!(l_Lean_Meta_Grind_Arith_isNatType___boxed, l_Lean_Meta_Grind_Arith_isN
 boxed_u8!(l_Lean_Meta_Grind_Arith_isIntType___boxed, l_Lean_Meta_Grind_Arith_isIntType, (e), dec: [e]);
 boxed_u8!(l_Lean_Meta_Grind_Arith_isInstLENat___boxed, l_Lean_Meta_Grind_Arith_isInstLENat, (e), dec: [e]);
 
+/// `____intModuleMarker____ : Bool := true` (private), which compiled code reads by name: defined
+/// here and set by the port's initializer, as Lean's initializer sets it.
+#[unsafe(no_mangle)]
+pub static mut l___private_Lean_Meta_Tactic_Grind_Arith_Util_0__Lean_Meta_Grind_Arith_________intModuleMarker________: u8 = 0;
+
 slean_leanobj::module_init! {
     module: MODULE,
     names: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Util, meta_initialize_Lean_Meta_Tactic_Grind_Arith_Util, initialize_Lean_Meta_Tactic_Grind_Arith_Util;
@@ -636,6 +641,7 @@ slean_leanobj::module_init! {
         Lean_Meta_SynthInstance: runtime_initialize_Lean_Meta_SynthInstance, initialize_Lean_Meta_SynthInstance,
     ];
     globals: [l_Lean_Meta_Grind_Arith_getIntModuleVirtualParent];
+    scalar_globals: [l___private_Lean_Meta_Tactic_Grind_Arith_Util_0__Lean_Meta_Grind_Arith_________intModuleMarker________: u8];
     aliases: [];
     once_aliases: [
         INT_ZERO = "l_Lean_Meta_Grind_Arith_gcdExt___closed__0",
@@ -652,6 +658,7 @@ slean_leanobj::module_init! {
         unsafe {
             let p = VIRTUAL_PARENT.get(virtual_parent);
             l_Lean_Meta_Grind_Arith_getIntModuleVirtualParent = p;
+            l___private_Lean_Meta_Tactic_Grind_Arith_Util_0__Lean_Meta_Grind_Arith_________intModuleMarker________ = 1;
         }
         None
     };

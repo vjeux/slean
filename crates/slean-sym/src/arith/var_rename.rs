@@ -3,9 +3,9 @@
 //! solver's `Power`, `Mon`, `Poly` and `Expr` (`Lean.Meta.Tactic.Grind.VarRename`'s `VarRename`
 //! and `VarCollector`).
 //!
-//! On lean-types' handles (SAFETY.md): the entry points below still take raw pointers until IR's
-//! `export!`, `collectVar` is `import!`ed here until lean-calls has it, and the `Std.HashMap`
-//! lookup goes through slean-leanobj's container until olean/db's safe twin lands.
+//! On lean-types' handles (SAFETY.md), calling compiled Lean through lean-calls; the entry points
+//! below still take raw pointers until IR's `export!`, and the `Std.HashMap` lookup goes through
+//! slean-leanobj's container until olean/db's safe twin lands.
 
 use lean_obj::ffi::{as_raw, borrow, from_raw, into_raw};
 use lean_obj::{Nat, Obj};
@@ -20,10 +20,10 @@ use slean_rt::lean::lean_dec;
 
 const MODULE: &str = "Lean.Meta.Sym.Arith.VarRename";
 
-lean_obj::import! {
-    /// `Lean.Meta.Grind.collectVar`: `s.insert x`.
-    pub fn collect_var(x: Nat, s: Obj) -> Obj = "l_Lean_Meta_Grind_collectVar";
-}
+use lean_calls::lean::meta::tactic::grind::var_rename::collect_var;
+
+/// `VarCollector`'s state.
+type Vars = lean_types::lean_std::data::hash_set::basic::HashSet<Nat>;
 
 /// `f x` for `f : VarRename`, a one-field structure, so its `map : Std.HashMap Var Var` itself:
 /// `f.map[x]?.getD 0`.
@@ -71,12 +71,12 @@ pub fn expr_rename_vars(e: &Expr, f: &Obj) -> Expr {
 }
 
 /// `Power.collectVars pw s`.
-pub fn power_collect_vars(pw: &Power, s: Obj) -> Obj {
+pub fn power_collect_vars(pw: &Power, s: Vars) -> Vars {
     collect_var(pw.x().clone(), s)
 }
 
 /// `Mon.collectVars m s`: the powers' variables, in order.
-pub fn mon_collect_vars(mut m: &Mon, mut s: Obj) -> Obj {
+pub fn mon_collect_vars(mut m: &Mon, mut s: Vars) -> Vars {
     while let MonView::Mult { p, m: rest } = m.view() {
         s = power_collect_vars(p, s);
         m = rest;
@@ -85,7 +85,7 @@ pub fn mon_collect_vars(mut m: &Mon, mut s: Obj) -> Obj {
 }
 
 /// `Poly.collectVars p s`: the monomials' variables, in order.
-pub fn poly_collect_vars(mut p: &Poly, mut s: Obj) -> Obj {
+pub fn poly_collect_vars(mut p: &Poly, mut s: Vars) -> Vars {
     while let PolyView::Add { v, p: rest, .. } = p.view() {
         s = mon_collect_vars(v, s);
         p = rest;
@@ -94,7 +94,7 @@ pub fn poly_collect_vars(mut p: &Poly, mut s: Obj) -> Obj {
 }
 
 /// `Expr.collectVars e s`: the variables, left to right.
-pub fn expr_collect_vars(e: &Expr, s: Obj) -> Obj {
+pub fn expr_collect_vars(e: &Expr, s: Vars) -> Vars {
     match e.view() {
         ExprView::Num { .. } | ExprView::NatCast { .. } | ExprView::IntCast { .. } => s,
         ExprView::Var { i } => collect_var(i.clone(), s),

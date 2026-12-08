@@ -2,8 +2,8 @@
 //! affiliates, Apache 2.0): monomial and polynomial operations of the commutative ring solver
 //! (`Lean.Grind.CommRing`, whose types and core operations are in `Init.Grind.Ring.CommSolver`).
 //!
-//! On lean-types' handles (SAFETY.md): the entry points below still take raw pointers until IR's
-//! `export!`, and the compiled operations are `import!`ed here until lean-calls has them.
+//! On lean-types' handles (SAFETY.md), calling compiled Lean through lean-calls; the entry points
+//! below still take raw pointers until IR's `export!`.
 
 use crate::entry::{boxed_obj, boxed_u8};
 use lean_obj::ffi::{borrow, from_raw, into_raw};
@@ -17,16 +17,9 @@ use std::cmp::Ordering;
 
 const MODULE: &str = "Lean.Meta.Sym.Arith.Poly";
 
-// `Init.Grind.Ring.CommSolver`, compiled.
-lean_obj::import! {
-    pub fn mul_const_c(k: &Int, p: Poly, c: Nat) -> Poly = "l_Lean_Grind_CommRing_Poly_mulConstC";
-    pub fn mul_const(k: &Int, p: Poly) -> Poly = "l_Lean_Grind_CommRing_Poly_mulConst";
-    pub fn mul_mon_c(k: &Int, m: Mon, p: Poly, c: Nat) -> Poly = "l_Lean_Grind_CommRing_Poly_mulMonC";
-    pub fn mul_mon(k: &Int, m: Mon, p: Poly) -> Poly = "l_Lean_Grind_CommRing_Poly_mulMon";
-    pub fn combine_c(p1: Poly, p2: Poly, c: Nat) -> Poly = "l_Lean_Grind_CommRing_Poly_combineC";
-    pub fn combine(p1: Poly, p2: Poly) -> Poly = "l_Lean_Grind_CommRing_Poly_combine";
-    pub fn mon_degree(m: &Mon) -> Nat = "l_Lean_Grind_CommRing_Mon_degree";
-}
+use lean_calls::init::grind::ring::comm_solver::{
+    combine, combine_c, degree as mon_degree, mul_const, mul_const_c, mul_mon, mul_mon_c,
+};
 
 fn nat(n: usize) -> Nat {
     Nat::small(n)

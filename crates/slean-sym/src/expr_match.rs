@@ -42,12 +42,7 @@ pub mod safe {
     use lean_types::init::prelude::Name;
     use lean_types::lean::expr::{Expr, ExprView};
 
-    lean_obj::import! {
-        /// `Expr.cleanupAnnotations`.
-        pub fn cleanup_annotations(e: Expr) -> Expr = "l_Lean_Expr_cleanupAnnotations";
-        /// `Expr.appFnCleanup` (its proof argument erased).
-        pub fn app_fn_cleanup(e: Expr) -> Expr = "l_Lean_Expr_appFnCleanup___redArg";
-    }
+    use lean_calls::lean::expr::{app_fn_cleanup, cleanup_annotations};
 
     /// The head of `e`'s application spine and its arguments, in order.
     pub fn spine(e: &Expr) -> (Expr, Vec<Expr>) {

@@ -1259,6 +1259,7 @@ name = "slean-sym"
 version = "0.0.0"
 dependencies = [
  "lean-abi",
+ "lean-calls",
  "lean-obj",
  "lean-types",
  "slean-leanobj",

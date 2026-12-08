@@ -27,11 +27,16 @@ unsafe extern "C" {
     // `Init.Grind.AC` (stays Lean).
     fn l_Lean_Grind_AC_Seq_concat(a: *mut lean_object, b: *mut lean_object) -> *mut lean_object;
     fn l_Lean_Grind_AC_instBEqSeq_beq(a: *mut lean_object, b: *mut lean_object) -> u8;
-    // The original's private globals, which its own code reads.
-    static mut l___private_Lean_Meta_Tactic_Grind_AC_Seq_0__Lean_Grind_AC_instInhabitedStartsWithResult:
-        *mut lean_object;
-    static mut l___private_Lean_Meta_Tactic_Grind_AC_Seq_0__Lean_Grind_AC_a: *mut lean_object;
 }
+
+// The module's private globals (`instInhabitedStartsWithResult`, `a`), which compiled code reads by
+// name: defined here and set by the port's initializer, as Lean's initializer sets them.
+#[unsafe(no_mangle)]
+pub static mut l___private_Lean_Meta_Tactic_Grind_AC_Seq_0__Lean_Grind_AC_instInhabitedStartsWithResult:
+    *mut lean_object = std::ptr::null_mut();
+#[unsafe(no_mangle)]
+pub static mut l___private_Lean_Meta_Tactic_Grind_AC_Seq_0__Lean_Grind_AC_a: *mut lean_object =
+    std::ptr::null_mut();
 
 unsafe fn alloc1(tag: u32, a: *mut lean_object) -> *mut lean_object {
     unsafe {
@@ -914,7 +919,11 @@ slean_leanobj::module_init! {
         Init_Data_Ord: runtime_initialize_Init_Data_Ord, initialize_Init_Data_Ord,
         Init_Data_Nat_Internal_Linear: runtime_initialize_Init_Data_Nat_Internal_Linear, initialize_Init_Data_Nat_Internal_Linear,
     ];
-    globals: [l_Lean_Grind_AC_instInhabitedStartsWithResult_default];
+    globals: [
+        l_Lean_Grind_AC_instInhabitedStartsWithResult_default,
+        l___private_Lean_Meta_Tactic_Grind_AC_Seq_0__Lean_Grind_AC_instInhabitedStartsWithResult,
+        l___private_Lean_Meta_Tactic_Grind_AC_Seq_0__Lean_Grind_AC_a,
+    ];
     aliases: [l_Lean_Grind_AC_instOrdSeq__lean, l_Lean_Grind_AC_instAppendSeq__lean];
     runtime: |_| {
         unsafe {

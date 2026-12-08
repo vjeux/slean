@@ -530,6 +530,12 @@ boxed!(l_Lean_Meta_Sym_getMatchWithExtra___boxed, l_Lean_Meta_Sym_getMatchWithEx
 boxed!(l_Lean_Meta_Sym_getMatchWithExtra___redArg___boxed, l_Lean_Meta_Sym_getMatchWithExtra___redArg, (mctx, d, e),
     dec: [mctx, d, e]);
 
+/// `initCapacity` (private, `8`), which compiled code reads by name: defined here and set by the
+/// port's initializer, as Lean's initializer sets it.
+#[unsafe(no_mangle)]
+pub static mut l___private_Lean_Meta_Sym_Simp_DiscrTree_0__Lean_Meta_Sym_initCapacity: O =
+    std::ptr::null_mut();
+
 slean_leanobj::module_init! {
     module: MODULE,
     names: runtime_initialize_Lean_Meta_Sym_Simp_DiscrTree, meta_initialize_Lean_Meta_Sym_Simp_DiscrTree, initialize_Lean_Meta_Sym_Simp_DiscrTree;
@@ -540,9 +546,13 @@ slean_leanobj::module_init! {
         Lean_Meta_Sym_Eta: runtime_initialize_Lean_Meta_Sym_Eta, initialize_Lean_Meta_Sym_Eta,
         Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega,
     ];
-    globals: [];
+    globals: [l___private_Lean_Meta_Sym_Simp_DiscrTree_0__Lean_Meta_Sym_initCapacity];
     aliases: [];
-    runtime: |_| None;
+    runtime: |_| {
+        // SAFETY: initialization is single-threaded and runs before any reader.
+        unsafe { l___private_Lean_Meta_Sym_Simp_DiscrTree_0__Lean_Meta_Sym_initCapacity = lean_box(8) };
+        None
+    };
     meta: |_| None;
 }
 

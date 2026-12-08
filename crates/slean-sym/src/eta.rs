@@ -2,8 +2,8 @@
 //! affiliates, Apache 2.0): eta-reduction of `Sym` terms. `etaReduceWithCache` and
 //! `etaReduceAll` (`CoreM`, with `withIncRecDepth`) still forward to Lean's compiled code.
 //!
-//! On lean-types' handles (SAFETY.md): the entry points below still take raw pointers until IR's
-//! `export!`, and Lean's two runtime functions are `import!`ed here until lean-calls has them.
+//! On lean-types' handles (SAFETY.md), calling compiled Lean through lean-calls; the entry points
+//! below still take raw pointers until IR's `export!`.
 
 use lean_obj::Nat;
 use lean_obj::ffi::{borrow, into_raw};
@@ -14,12 +14,9 @@ use slean_rt::lean::*;
 
 const MODULE: &str = "Lean.Meta.Sym.Eta";
 
-lean_obj::import! {
-    /// `Expr.lowerLooseBVars e s d`.
-    pub fn lower_loose_bvars(e: &Expr, s: &Nat, d: &Nat) -> Expr = "lean_expr_lower_loose_bvars";
-    /// `Expr.hasLooseBVar e i`.
-    pub fn has_loose_bvar(e: &Expr, i: &Nat) -> bool = "lean_expr_has_loose_bvar";
-}
+use lean_calls::lean::expr::{
+    has_loose_b_var as has_loose_bvar, lower_loose_b_vars as lower_loose_bvars,
+};
 
 /// `hasLooseBVarsInRange e n`: a loose bound variable with index below `n`.
 pub fn has_loose_bvars_in_range(e: &Expr, n: usize) -> bool {
