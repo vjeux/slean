@@ -7,6 +7,7 @@
 //! PORTING.md and rewritten in this crate's style when their area comes up.
 
 pub mod error_utils;
+pub mod error_utils_safe;
 pub mod legacy;
 
 /// Every port's exported symbols, referenced from the binary so the linker keeps them.

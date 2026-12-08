@@ -961,6 +961,9 @@ name = "slean-elab"
 version = "0.0.0"
 dependencies = [
  "lean-abi",
+ "lean-calls",
+ "lean-obj",
+ "lean-types",
  "slean-leanobj",
  "slean-rt",
 ]
