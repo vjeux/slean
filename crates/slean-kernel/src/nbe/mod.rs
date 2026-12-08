@@ -306,6 +306,9 @@ pub(crate) struct Vk<'a> {
     trim_cache: Box<[(u32, u64, u32); TRIM_CACHE]>,
     /// Same-head applications whose arguments were found different (lazy delta).
     deq_fail: rustc_hash::FxHashSet<(u32, u32)>,
+    /// The arguments two applications of a constant must agree on, by (constant,
+    /// number of arguments) ([`Vk::relevant_args`]); kept across sessions.
+    arg_masks: FxHashMap<(u32, u32), u64>,
     const_ty: FxHashMap<(NameId, LevelsId), V>,
     delta: FxHashMap<(NameId, LevelsId), V>,
     rules: FxHashMap<(NameId, u32, LevelsId), V>,
@@ -410,6 +413,7 @@ impl<'a> Vk<'a> {
             support_cache: table((u32::MAX, 0)),
             trim_cache: table((u32::MAX, 0, 0)),
             deq_fail: Default::default(),
+            arg_masks: FxHashMap::default(),
             const_ty: FxHashMap::default(),
             delta: FxHashMap::default(),
             rules: FxHashMap::default(),

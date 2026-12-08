@@ -1,7 +1,7 @@
 //! Definitional equality of values. Follows Lean 4's `is_def_eq_core` (v4.36.0, as ported
-//! in [`crate::tc`]): quick checks, `whnf_core` with cheap projections, proof irrelevance,
-//! lazy delta reduction by definitional height, then congruence, eta, structure eta,
-//! string literal expansion and unit-like types.
+//! in [`crate::tc`]): quick checks, an argument probe for a common head, `whnf_core`,
+//! proof irrelevance, lazy delta reduction by definitional height, then congruence, eta,
+//! structure eta, string literal expansion and unit-like types.
 
 use slean_term::decl::*;
 use slean_term::*;
@@ -183,8 +183,8 @@ impl Vk<'_> {
                 self.deq_fail.insert(key);
             }
         }
-        let mut t_n = super::dbg_scope!(self, "whnf_core1", self.whnf_core(t, true))?;
-        let mut s_n = self.whnf_core(s, true)?;
+        let mut t_n = super::dbg_scope!(self, "whnf_core1", self.whnf_core(t))?;
+        let mut s_n = self.whnf_core(s)?;
         if (t_n != t || s_n != s)
             && let Some(r) = self.quick(t_n, s_n)?
         {
@@ -215,8 +215,8 @@ impl Vk<'_> {
         {
             return Ok(true);
         }
-        let t_nn = super::dbg_scope!(self, "whnf_core2", self.whnf_core(t_n, false))?;
-        let s_nn = self.whnf_core(s_n, false)?;
+        let t_nn = super::dbg_scope!(self, "whnf_core2", self.whnf_core(t_n))?;
+        let s_nn = self.whnf_core(s_n)?;
         if t_nn != t_n || s_nn != s_n {
             return self.def_eq_core(t_nn, s_nn);
         }
@@ -372,15 +372,15 @@ impl Vk<'_> {
     fn unfold_proj_app(&mut self, v: V) -> R<Option<V>> {
         let (h, _) = self.head(v);
         if self.tag(h) == Tag::Proj {
-            let n = self.whnf_core(v, false)?;
+            let n = self.whnf_core(v)?;
             return Ok((n != v).then_some(n));
         }
         Ok(None)
     }
 
-    fn unfold_cheap(&mut self, v: V) -> R<V> {
+    fn unfold_whnf_core(&mut self, v: V) -> R<V> {
         match self.unfold(v)? {
-            Some(u) => super::dbg_scope!(self, "lazy-unfold", self.whnf_core(u, true)),
+            Some(u) => super::dbg_scope!(self, "lazy-unfold", self.whnf_core(u)),
             None => reject("internal error: a delta head that does not unfold"),
         }
     }
@@ -471,24 +471,24 @@ impl Vk<'_> {
                 if let Some(s2) = self.unfold_proj_app(*s_n)? {
                     *s_n = s2;
                 } else {
-                    *t_n = self.unfold_cheap(*t_n)?;
+                    *t_n = self.unfold_whnf_core(*t_n)?;
                 }
             }
             (None, Some(_)) => {
                 if let Some(t2) = self.unfold_proj_app(*t_n)? {
                     *t_n = t2;
                 } else {
-                    *s_n = self.unfold_cheap(*s_n)?;
+                    *s_n = self.unfold_whnf_core(*s_n)?;
                 }
             }
             (Some(ht), Some(hs)) => {
                 let c = compare_hints(ht, hs);
                 if c < 0 {
                     self.remember(past, false, *t_n, ht);
-                    *t_n = self.unfold_cheap(*t_n)?;
+                    *t_n = self.unfold_whnf_core(*t_n)?;
                 } else if c > 0 {
                     self.remember(past, true, *s_n, hs);
-                    *s_n = self.unfold_cheap(*s_n)?;
+                    *s_n = self.unfold_whnf_core(*s_n)?;
                 } else {
                     // Lean compares the arguments of a common head first only for regular
                     // definitions.
@@ -521,8 +521,8 @@ impl Vk<'_> {
                             self.deq_fail.insert(key);
                         }
                     }
-                    *t_n = self.unfold_cheap(*t_n)?;
-                    *s_n = self.unfold_cheap(*s_n)?;
+                    *t_n = self.unfold_whnf_core(*t_n)?;
+                    *s_n = self.unfold_whnf_core(*s_n)?;
                 }
             }
         }
@@ -591,7 +591,14 @@ impl Vk<'_> {
         if ta.len() != sa.len() {
             return Ok(false);
         }
+        let mask = match self.const_head(t) {
+            Some((c, _, k)) => self.relevant_args(c, k),
+            None => u64::MAX,
+        };
         for (i, (&a, &b)) in ta.iter().zip(&sa).enumerate() {
+            if i < 64 && mask >> i & 1 == 0 {
+                continue;
+            }
             if !self.def_eq(a, b)? {
                 if crate::trace_delta() {
                     eprintln!(
@@ -606,6 +613,123 @@ impl Vk<'_> {
         Ok(true)
     }
 
+    /// The arguments (of the first 64) that two applications of constant `c` to `k`
+    /// arguments must agree on to be equal, as a mask (nano-lean's `relevant`). An
+    /// argument the definition's body does not mention is not one: both sides unfold to
+    /// the same term whatever it is. Nor is a proof whose proposition mentions only
+    /// arguments that are compared: equal propositions have equal proofs. Comparing only
+    /// these arguments decides equality when they agree and decides nothing when they
+    /// do not.
+    pub(super) fn relevant_args(&mut self, c: NameId, k: u32) -> u64 {
+        if let Some(&m) = self.arg_masks.get(&(c.0, k)) {
+            return m;
+        }
+        let k64 = k.min(64);
+        let all = if k64 == 64 {
+            u64::MAX
+        } else {
+            (1u64 << k64) - 1
+        };
+        let mut mask = all;
+        let Some(d) = self.decl(c) else {
+            return mask;
+        };
+        let value = match d {
+            ConstantInfo::Defn(x) if self.nat_op(c).is_none() => Some(x.value),
+            ConstantInfo::Thm(x) => Some(x.value),
+            _ => None,
+        };
+        if let Some(mut body) = value {
+            let mut consumed = 0u32;
+            while consumed < k64
+                && let ExprView::Lam(_, _, b, _) = self.ex(body).view()
+            {
+                body = b;
+                consumed += 1;
+            }
+            let sup = self.support(body);
+            if sup != u64::MAX {
+                let mut used = 0u64;
+                let mut m = sup;
+                while m != 0 {
+                    let j = m.trailing_zeros();
+                    m &= m - 1;
+                    if j < consumed {
+                        used |= 1 << (consumed - 1 - j);
+                    }
+                }
+                let lams = if consumed == 64 {
+                    u64::MAX
+                } else {
+                    (1u64 << consumed) - 1
+                };
+                mask = (mask & !lams) | used;
+            }
+        }
+        let mut ty = d.cval().ty;
+        let mut doms: smallvec::SmallVec<[ExprId; 16]> = smallvec::SmallVec::new();
+        for i in 0..k64 {
+            let ExprView::Pi(_, dom, b, _) = self.ex(ty).view() else {
+                break;
+            };
+            if mask >> i & 1 == 1 && self.is_prop_type(dom, &mut doms) {
+                // The proposition's variables: arguments `i - 1 - j`, all compared.
+                let s = self.support(dom);
+                let compared = s != u64::MAX && {
+                    let mut ok = true;
+                    let mut m = s;
+                    while m != 0 {
+                        let j = m.trailing_zeros();
+                        m &= m - 1;
+                        if j >= i || mask >> (i - 1 - j) & 1 == 0 {
+                            ok = false;
+                            break;
+                        }
+                    }
+                    ok
+                };
+                if compared {
+                    mask &= !(1 << i);
+                }
+            }
+            doms.push(dom);
+            ty = b;
+        }
+        self.arg_masks.insert((c.0, k), mask);
+        mask
+    }
+
+    /// Whether term `e` (under binders whose types are `doms`, innermost last) is a
+    /// proposition, judging by its head's declared type (nano-lean's `prop_type`).
+    fn is_prop_type(&self, e: ExprId, doms: &mut smallvec::SmallVec<[ExprId; 16]>) -> bool {
+        if let ExprView::Pi(_, d, b, _) = self.ex(e).view() {
+            doms.push(d);
+            let r = self.is_prop_type(b, doms);
+            doms.pop();
+            return r;
+        }
+        let mut h = e;
+        let mut nargs = 0u32;
+        while let ExprView::App(f, _) = self.ex(h).view() {
+            h = f;
+            nargs += 1;
+        }
+        let ty = match self.ex(h).view() {
+            ExprView::Const(n, _) => match self.decl(n) {
+                Some(d) => d.cval().ty,
+                None => return false,
+            },
+            ExprView::BVar(idx) => match doms.len().checked_sub(idx as usize + 1) {
+                Some(i) => doms[i],
+                None => return false,
+            },
+            _ => return false,
+        };
+        self.strip_pis(ty, nargs).is_some_and(|s| {
+            matches!(self.ex(s).view(), ExprView::Sort(l) if matches!(self.st.level_view(l), LevelView::Zero))
+        })
+    }
+
     /// `is_def_eq_app`: same head and pairwise equal arguments.
     fn def_eq_app(&mut self, t: V, s: V) -> R<bool> {
         let (nt, ns) = (self.node(t), self.node(s));
@@ -618,7 +742,14 @@ impl Vk<'_> {
         }
         let ta = self.args(t);
         let sa = self.args(s);
-        for (&a, &b) in ta.iter().zip(&sa) {
+        let mask = match self.const_head(t) {
+            Some((c, _, k)) => self.relevant_args(c, k),
+            None => u64::MAX,
+        };
+        for (i, (&a, &b)) in ta.iter().zip(&sa).enumerate() {
+            if i < 64 && mask >> i & 1 == 0 {
+                continue;
+            }
             if !self.def_eq(a, b)? {
                 return Ok(false);
             }

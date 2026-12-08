@@ -118,7 +118,7 @@ pub(crate) fn mix2(x: u64, y: u64) -> u64 {
 /// Results cached on a value.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Memo {
-    /// `whnf_core` (no cheap projections).
+    /// `whnf_core`.
     pub whnf_core: V,
     /// `whnf`.
     pub whnf: V,

@@ -21,9 +21,11 @@ fn nat_bytes(v: &BigUint) -> usize {
 }
 
 impl<'a> Vk<'a> {
-    /// `whnf_core`: projections, iota, quotients and `let` variables, no delta. With
-    /// `cheap_proj`, the structure of a projection is only brought to `whnf_core`.
-    pub(super) fn whnf_core(&mut self, v: V, cheap_proj: bool) -> R<V> {
+    /// `whnf_core`: projections, iota, quotients and `let` variables, no delta. The
+    /// structure of a projection is brought to `whnf`: Lean's `cheap_proj` (only
+    /// `whnf_core`, in definitional equality) is not used, as in nano-lean: it repeats
+    /// work that a memoized full reduction does once.
+    pub(super) fn whnf_core(&mut self, v: V) -> R<V> {
         let n = self.node(v);
         match n.tag {
             Tag::App | Tag::Proj => {}
@@ -39,14 +41,12 @@ impl<'a> Vk<'a> {
             return Ok(m);
         }
         self.guard()?;
-        let r = self.whnf_core_miss(v, cheap_proj)?;
-        if !cheap_proj {
-            self.memo_mut(v).whnf_core = r;
-        }
+        let r = self.whnf_core_miss(v)?;
+        self.memo_mut(v).whnf_core = r;
         Ok(r)
     }
 
-    fn whnf_core_miss(&mut self, v: V, cheap_proj: bool) -> R<V> {
+    fn whnf_core_miss(&mut self, v: V) -> R<V> {
         self.tick()?;
         let (h, _) = self.head(v);
         let hn = self.node(h);
@@ -58,23 +58,19 @@ impl<'a> Vk<'a> {
                 }
                 let args = self.args(v);
                 let r = self.apply(val, &args)?;
-                self.whnf_core(r, cheap_proj)
+                self.whnf_core(r)
             }
             Tag::Proj => {
-                let x = if cheap_proj {
-                    self.whnf_core(V(hn.c), cheap_proj)?
-                } else {
-                    self.whnf(V(hn.c))?
-                };
+                let x = self.whnf(V(hn.c))?;
                 let Some(f) = self.reduce_proj_core(NameId(hn.a), hn.b, x)? else {
                     return Ok(v);
                 };
                 let args = self.args(v);
                 let r = self.apply(f, &args)?;
-                self.whnf_core(r, cheap_proj)
+                self.whnf_core(r)
             }
             Tag::Const => match self.reduce_recursor(v)? {
-                Some(r) => self.whnf_core(r, cheap_proj),
+                Some(r) => self.whnf_core(r),
                 None => Ok(v),
             },
             _ => Ok(v),
@@ -117,7 +113,7 @@ impl<'a> Vk<'a> {
         // The values the loop passes through: they all have the same normal form.
         let mut chain: smallvec::SmallVec<[V; 8]> = smallvec::SmallVec::new();
         let r = loop {
-            let t1 = match self.whnf_core(t, false) {
+            let t1 = match self.whnf_core(t) {
                 Ok(x) => x,
                 Err(e) => {
                     if self.debug {
