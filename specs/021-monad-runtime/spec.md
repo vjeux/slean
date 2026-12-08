@@ -34,7 +34,7 @@ Ported code runs in Lean's monads (`CoreM`, `MetaM`, `TermElabM`, `TacticM`) thr
 | FR2 | `state_guard_updates_in_place`; `state_guard_puts_back_on_unwind`; `ci check` (the borrow checker rejects a call while a guard is alive) | unit, CI |
 | FR3 | `borrowed_read_keeps_state_exclusive` | unit |
 | FR4 | `oracle lean-tests`; `oracle tc-unifier-traces` | integration |
-| FR5 | `oracle slean-tests` (tests/lean/tactic/catch_flavours.lean); `xtask lint-exceptions`; `lint_exceptions_recognizes_error_matches` | integration, CI, unit |
+| FR5 | `runtime_exceptions_are_recognized`; `try_catch_lets_runtime_exceptions_through`; `oracle slean-tests` (tests/lean/tactic/catch_flavours.lean); `xtask lint-exceptions`; `lint_exceptions_recognizes_error_matches` | unit, integration, CI |
 | FR6 | `oracle slean-tests` (tests/lean/tactic/fallback.lean, recovery.lean); `oracle lean-tests` (tc_cache_check_hits_stale) | integration |
 | FR7 | `closure_call_passes_the_world` | unit |
 | FR8 | `closure_reentrant_application`; `ci check` (the `Fn + 'static` bound) | unit, CI |

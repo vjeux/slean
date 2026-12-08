@@ -73,3 +73,24 @@ pub fn try_finally<M: ?Sized, T, E: LeanException>(
     f(m)?;
     r
 }
+
+/// [`LeanException`] for a typed handle, through its kind: lean-types implements it for
+/// `Lean.Exception`'s kind (the orphan rule allows a foreign trait on its local kind type, not on
+/// `Lean<kind>`).
+pub trait ExceptionKind: crate::obj::Kind + Sized {
+    fn is_interrupt(e: &crate::obj::Lean<Self>) -> bool;
+    fn is_runtime(e: &crate::obj::Lean<Self>) -> bool;
+    fn internal_id(e: &crate::obj::Lean<Self>) -> Option<usize>;
+}
+
+impl<K: ExceptionKind> LeanException for crate::obj::Lean<K> {
+    fn is_interrupt(&self) -> bool {
+        K::is_interrupt(self)
+    }
+    fn is_runtime(&self) -> bool {
+        K::is_runtime(self)
+    }
+    fn internal_id(&self) -> Option<usize> {
+        K::internal_id(self)
+    }
+}
