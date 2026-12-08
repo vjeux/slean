@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 slean-rt = { path = "../slean-rt" }
+slean-leanobj = { path = "../slean-leanobj" }
 
 [dev-dependencies]
 slean-rt = { path = "../slean-rt", features = ["abi"] }

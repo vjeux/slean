@@ -20,3 +20,8 @@ pub use containers::*;
 pub use generated::*;
 pub use obj::{Handle, Obj};
 pub use slean_rt::lean::lean_object;
+
+/// The swap and check machinery generated exports use (PORTING.md "Unit and swap", "Switching",
+/// "Checking"): `port::enabled`, `port::original_cached`, `port::object`, `port::scalar`, and
+/// `module_init!` for a swapped module's initializers.
+pub use slean_leanobj::{crosscheck, module_init, port};
