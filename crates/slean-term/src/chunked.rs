@@ -4,9 +4,11 @@ use std::alloc::{self, Layout};
 use std::ptr;
 use std::sync::atomic::{AtomicPtr, Ordering};
 
-/// Entries per chunk.
+/// log2 of the entries per chunk.
 pub(crate) const CHUNK_BITS: u32 = 16;
-const CHUNK: usize = 1 << CHUNK_BITS;
+/// Entries per chunk.
+pub(crate) const CHUNK_LEN: usize = 1 << CHUNK_BITS;
+const CHUNK: usize = CHUNK_LEN;
 const CHUNK_MASK: u32 = (CHUNK as u32) - 1;
 /// Number of chunk slots: enough for every id below 2^31.
 const MAX_CHUNKS: usize = 1 << (31 - CHUNK_BITS);
@@ -18,6 +20,8 @@ const MAX_CHUNKS: usize = 1 << (31 - CHUNK_BITS);
 /// zeroed.
 pub(crate) struct Chunked<T: Copy> {
     chunks: Box<[AtomicPtr<T>]>,
+    /// The chunks point into memory owned elsewhere (a mapped file): never freed here.
+    mapped: bool,
 }
 
 // SAFETY: entries are plain data; concurrent access to distinct slots is coordinated
@@ -31,6 +35,26 @@ impl<T: Copy> Chunked<T> {
         v.resize_with(MAX_CHUNKS, || AtomicPtr::new(ptr::null_mut()));
         Chunked {
             chunks: v.into_boxed_slice(),
+            mapped: false,
+        }
+    }
+
+    /// An array whose chunks are the consecutive `CHUNK`-entry blocks at `ptr`, which must
+    /// hold `len` entries rounded up to a whole number of chunks, stay valid and never
+    /// change for the life of the array.
+    pub(crate) fn mapped(ptr: *const T, len: u32) -> Self {
+        let mut v = Vec::with_capacity(MAX_CHUNKS);
+        v.resize_with(MAX_CHUNKS, || AtomicPtr::new(ptr::null_mut()));
+        for (i, c) in v
+            .iter_mut()
+            .enumerate()
+            .take((len as usize).div_ceil(CHUNK))
+        {
+            *c = AtomicPtr::new(ptr.wrapping_add(i * CHUNK) as *mut T);
+        }
+        Chunked {
+            chunks: v.into_boxed_slice(),
+            mapped: true,
         }
     }
 
@@ -121,6 +145,9 @@ impl<T: Copy> Chunked<T> {
 
 impl<T: Copy> Drop for Chunked<T> {
     fn drop(&mut self) {
+        if self.mapped {
+            return;
+        }
         for c in self.chunks.iter() {
             let p = c.load(Ordering::Acquire);
             if !p.is_null() {

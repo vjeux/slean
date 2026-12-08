@@ -227,6 +227,9 @@ pub(crate) struct Data {
     pub(crate) syntaxes: Chunked<BoxEntry<SyntaxNode>>,
     /// Ids reserved so far, per kind.
     pub(crate) next: [AtomicU32; KINDS],
+    /// The string and level-list entries point into a mapped file (see `crate::mapped`), so
+    /// they are not freed with the store.
+    pub(crate) borrowed_strs: bool,
 }
 
 // SAFETY: the raw pointers in the entries point to heap objects owned by the store;
@@ -246,6 +249,7 @@ impl Data {
             mdatas: Chunked::new(),
             syntaxes: Chunked::new(),
             next: Default::default(),
+            borrowed_strs: false,
         }
     }
 
@@ -256,11 +260,14 @@ impl Data {
 
 impl Drop for Data {
     fn drop(&mut self) {
-        // SAFETY: the store owns every entry and nothing can use them any more.
-        let n = self.len(K_STR);
-        self.strs.for_each_slot(n, |_, e| unsafe { e.free() });
-        let n = self.len(K_LIST);
-        self.lists.for_each_slot(n, |_, e| unsafe { e.free() });
+        // SAFETY: the store owns every entry (except borrowed strings and level lists) and
+        // nothing can use them any more.
+        if !self.borrowed_strs {
+            let n = self.len(K_STR);
+            self.strs.for_each_slot(n, |_, e| unsafe { e.free() });
+            let n = self.len(K_LIST);
+            self.lists.for_each_slot(n, |_, e| unsafe { e.free() });
+        }
         let n = self.len(K_NAT);
         self.nats.for_each_slot(n, |_, e| unsafe { e.free() });
         let n = self.len(K_MDATA);
@@ -413,7 +420,11 @@ impl Store {
                 .map(|s| s.0.into_inner().unwrap_or_else(|e| e.into_inner()))
                 .collect::<Box<[_]>>()
         });
-        Frozen { data, index }
+        Frozen {
+            data,
+            index: FrozenIndex::Heap(index),
+            backing: None,
+        }
     }
 
     #[inline]
@@ -720,7 +731,16 @@ impl TermsMut for Builder<'_> {
 /// by any number of threads, each with its own [`crate::Local`] overlay.
 pub struct Frozen {
     pub(crate) data: Data,
-    index: [Box<[HashTable<u32>]>; KINDS],
+    pub(crate) index: FrozenIndex,
+    /// The mapped file the arrays point into, if any.
+    pub(crate) backing: Option<crate::mapped::Backing>,
+}
+
+/// How a frozen store finds existing nodes: the sharded tables of the store it came from, or
+/// open-addressing tables in a mapped file.
+pub(crate) enum FrozenIndex {
+    Heap([Box<[HashTable<u32>]>; KINDS]),
+    Flat([crate::mapped::FlatIndex; KINDS]),
 }
 
 impl Frozen {
@@ -764,9 +784,12 @@ impl Frozen {
         hash: u64,
         eq: impl Fn(&T) -> bool,
     ) -> Option<u32> {
-        self.index[kind][shard_of(hash)]
-            .find(hash, |&id| eq(table.get(id)))
-            .copied()
+        match &self.index {
+            FrozenIndex::Heap(index) => index[kind][shard_of(hash)]
+                .find(hash, |&id| eq(table.get(id)))
+                .copied(),
+            FrozenIndex::Flat(index) => index[kind].find(hash, |id| eq(table.get(id))),
+        }
     }
 
     #[inline]

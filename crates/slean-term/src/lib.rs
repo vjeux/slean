@@ -43,6 +43,7 @@ pub mod decl;
 pub mod hash;
 mod ids;
 mod local;
+mod mapped;
 mod mdata;
 mod node;
 mod store;
@@ -50,6 +51,7 @@ mod terms;
 
 pub use ids::*;
 pub use local::Local;
+pub use mapped::{Backing, TermCounts};
 pub use mdata::{DataValue, KVMap, NatValue, Preresolved, SourceInfo, Substring, SyntaxNode};
 pub use node::{
     ExprKind, ExprNode, ExprView, HAS_EXPR_MVAR, HAS_FVAR, HAS_LEVEL_MVAR, HAS_LEVEL_PARAM,
