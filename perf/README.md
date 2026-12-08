@@ -467,15 +467,15 @@ Lean's implementation replaced by Rust: 1079 of 210446 code lines (0.51%), 24 of
 
 Partial ports, counted above as not replaced: Lean.Environment (186 of 392 entry points)
 
-Time per landed batch, as the porters report it in `porting/batches.tsv` (10 batches): writing, verifying (checks and gates), debugging the ported code, and debugging the infrastructure (harness, build, generated code, other tracks).
+Time per landed batch, as the porters report it in `porting/batches.tsv` (11 batches): writing, verifying (checks and gates), debugging the ported code, and debugging the infrastructure (harness, build, generated code, other tracks).
 
 | agent | batches | Lean lines | writing | verifying | debugging (porting) | debugging (infrastructure) | hours | Lean lines per hour |
 |---|--:|--:|--:|--:|--:|--:|--:|--:|
 | elaborator-core | 3 | 678 | 1.2 h (46%) | 0.7 h (27%) | 0.6 h (23%) | 0.1 h (4%) | 2.5 | 266 |
 | kernel | 2 | 689 | 1.2 h (38%) | 0.9 h (29%) | 0.2 h (6%) | 0.9 h (27%) | 3.2 | 213 |
 | olean/db | 4 | 1184 | 1.0 h (33%) | 1.4 h (45%) | 0.1 h (5%) | 0.5 h (17%) | 3.1 | 384 |
-| tactics | 1 | 35 | 0.3 h (35%) | 0.4 h (50%) | 0.0 h (0%) | 0.1 h (15%) | 0.8 | 44 |
-| all | 10 | 2586 | 3.7 h (38%) | 3.4 h (35%) | 0.9 h (10%) | 1.6 h (17%) | 9.7 | 268 |
+| tactics | 2 | 70 | 0.5 h (31%) | 1.0 h (61%) | 0.0 h (0%) | 0.1 h (8%) | 1.6 | 45 |
+| all | 11 | 2621 | 3.9 h (37%) | 4.0 h (38%) | 0.9 h (9%) | 1.6 h (15%) | 10.4 | 252 |
 
 ## History
 
@@ -486,30 +486,51 @@ Time per landed batch, as the porters report it in `porting/batches.tsv` (10 bat
 | 2026-12-08T15:10:45Z | `0edc24260e0d` | lean-core, arena, lean-bench | 294 | 0.093 | 0.362 | 0.51% |
 | 2026-12-08T16:15:01Z | `0edc24260e0d-dirty` | mathlib | 1 | 0.121 | 0.009 | 0.51% |
 
+## Pilots
+
+The pilots of PORT-DESIGN.md section 6 and spec 002 DEC-7, ported on the safe API (spec 003) before porting at scale (`porting/pilots.tsv`): the Rust files whose header names the Lean source, their `unsafe` count (0 on the safe API), and the rate from `porting/batches.tsv`.
+
+| pilot | Lean module | owner | on main | Rust files | unsafe | Lean lines | hours | Lean lines per hour |
+|---|---|---|---|---|--:|--:|--:|--:|
+| type classes (riskiest semantics) | Lean.Meta.SynthInstance | elaborator core | yes | `crates/slean-meta/src/synth_instance.rs`, `crates/slean-meta/src/synth_instance_entry.rs` | 141 | 645 | 2.3 | 277 |
+| monad-generic | Lean.Elab.InfoTree.Main | frontend | no | — | — | — | — | — |
+| monad-generic (tactics) | Lean.Meta.Tactic.Repeat | tactics | yes | `crates/slean-tactic/src/meta/tactic/repeat.rs` | 0 | 35 | 1.6 | 23 |
+| extension table | Lean.ScopedEnvExtension | olean/db | yes | `crates/slean-core/src/scoped_env_extension.rs`, `crates/slean-olean/src/ext.rs` | 178 | 362 | 1.2 | 294 |
+| parser grammar (data-heavy) | Lean.Parser.Term | runtime | no | — | — | — | — | — |
+| grind solver | Lean.Meta.Tactic.Grind.Arith.Main | kernel | yes | `crates/slean-grind/src/arith/main.rs` | 7 | 127 | 2.2 | 57 |
+
 ## Specs
 
 `cargo xtask spec-check` (specs/README.md): requirements per spec, how many a test, command, corpus or CI step verifies, how many only a review covers, how many are still open, and the code's `spec NNN FR<n>` citations.
 
 | spec | status | owner | requirements | verified | review only | open | citations |
 |---|---|---|--:|--:|--:|--:|--:|
-| 001-compatibility | Active | coordinator, oracle | 10 | 10 | 0 | 0 | 12 |
-| 002-port-structure | Active | coordinator, frontend, IR | 8 | 6 | 2 | 0 | 0 |
-| 003-memory-safety | Draft | frontend (core API), every crate owner | 11 | 3 | 0 | 8 | 17 |
-| 004-gates | Active | oracle | 11 | 9 | 2 | 0 | 23 |
+| 001-compatibility | Active | coordinator, oracle | 10 | 10 | 0 | 0 | 14 |
+| 002-port-structure | Active | coordinator, frontend, IR | 8 | 6 | 2 | 0 | 1 |
+| 003-memory-safety | Draft | frontend (core API), every crate owner | 11 | 5 | 0 | 6 | 23 |
+| 004-gates | Active | oracle | 12 | 10 | 2 | 0 | 29 |
 | 005-benchmarks | Active | oracle | 8 | 6 | 2 | 0 | 11 |
+| 006-project-rules | Active | coordinator | 8 | 0 | 8 | 0 | 0 |
+| 009-panics | Draft | frontend | 5 | 2 | 3 | 0 | 2 |
+| 010-runtime | Active | runtime | 10 | 9 | 1 | 0 | 20 |
+| 011-import-images | Active | runtime | 7 | 7 | 0 | 0 | 11 |
 | 013-exact-kernel | Active | kernel | 8 | 7 | 1 | 0 | 5 |
 | 014-fast-kernel | Active | kernel perf | 7 | 7 | 0 | 0 | 2 |
 | 015-interpreter-jit-aot | Draft | IR | 6 | 3 | 0 | 3 | 0 |
-| 016-generator-glue | Draft | IR | 8 | 6 | 1 | 1 | 7 |
+| 016-generator-glue | Draft | IR | 10 | 8 | 1 | 1 | 13 |
+| 017-olean-environment | Active | olean/db | 6 | 6 | 0 | 0 | 12 |
+| 018-database | Active | olean/db | 7 | 7 | 0 | 0 | 8 |
 | 020-type-classes | Draft | elaborator core | 8 | 6 | 0 | 2 | 0 |
-| 021-monad-runtime | Draft | elaborator core | 10 | 9 | 0 | 1 | 21 |
-| 022-tactic-framework | Draft | tactics | 12 | 9 | 0 | 3 | 4 |
+| 021-monad-runtime | Draft | elaborator core | 10 | 9 | 0 | 1 | 28 |
+| 022-tactic-framework | Draft | tactics | 12 | 9 | 0 | 3 | 7 |
+| 023-elaborator | Draft | frontend | 5 | 3 | 2 | 0 | 0 |
+| 024-parser | Draft | runtime | 7 | 1 | 1 | 5 | 0 |
 | 025-grind-sym | Draft | kernel | 9 | 7 | 1 | 1 | 3 |
-| 026-views | Draft | frontend | 9 | 5 | 1 | 3 | 4 |
+| 026-views | Draft | frontend | 9 | 5 | 1 | 3 | 56 |
 | 030-incremental-build | Draft | build | 9 | 7 | 0 | 2 | 14 |
-| 031-lake | Active | build | 13 | 13 | 0 | 0 | 15 |
+| 031-lake | Active | build | 15 | 15 | 0 | 0 | 25 |
 | 040-oracle-harness | Active | oracle | 16 | 16 | 0 | 0 | 1 |
-| **all** | | | **163** | **129** | **10** | **24** | **139** |
+| **all** | | | **223** | **171** | **25** | **27** | **285** |
 
 ## Unsafe code
 
@@ -517,14 +538,16 @@ Time per landed batch, as the porters report it in `porting/batches.tsv` (10 bat
 
 | crate | tier | unsafe blocks | unsafe fns | budget | under budget by |
 |---|---|--:|--:|--:|--:|
-| lean-abi | pending | 48751 | 30052 | 48751 | 0 |
+| lean-abi | pending | 48750 | 30057 | 48751 | 1 |
 | lean-abi-gen | pending | 26 | 2 | 26 | 0 |
+| lean-calls | 2 (glue) | 0 | 0 | — | — |
 | lean-glue | 2 (glue) | 0 | 0 | — | — |
-| lean-obj | 1 | 68 | 17 | 68 | 0 |
+| lean-obj | 1 | 74 | 18 | 74 | 0 |
+| lean-obj-macros | — | 2 | 0 | — | — |
 | lean-types | 3 (forbid) | 0 | 0 | 0 | 0 |
 | slean-build | pending | 1 | 0 | 1 | 0 |
 | slean-cli | pending | 4 | 4 | 4 | 0 |
-| slean-core | pending | 763 | 499 | 763 | 0 |
+| slean-core | pending | 761 | 499 | 763 | 2 |
 | slean-coverage | pending | 9 | 3 | 9 | 0 |
 | slean-db | pending | 5 | 0 | 5 | 0 |
 | slean-elab | pending | 33 | 18 | 33 | 0 |
@@ -550,6 +573,6 @@ Time per landed batch, as the porters report it in `porting/batches.tsv` (10 bat
 | slean-server | 3 (forbid) | 0 | 0 | 0 | 0 |
 | slean-simp | 3 (forbid) | 0 | 0 | 0 | 0 |
 | slean-sym | pending | 187 | 30 | 187 | 0 |
-| slean-tactic | pending | 24 | 3 | 24 | 0 |
+| slean-tactic | pending | 11 | 4 | 11 | 0 |
 | slean-term | 1 | 38 | 6 | 38 | 0 |
-| **all** | | **53186** | **32834** | | |
+| **all** | | **53178** | **32841** | | |

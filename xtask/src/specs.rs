@@ -595,6 +595,8 @@ pub struct Coverage {
     pub created: String,
     /// Open questions.
     pub questions: usize,
+    /// Decisions in the log.
+    pub decisions: usize,
 }
 
 /// Checks every spec against the repository; returns the coverage and the errors.
@@ -682,6 +684,7 @@ pub fn check(
             citations: citations.iter().filter(|(_, n, _)| *n == s.number).count(),
             created: s.created.clone(),
             questions: s.questions.len(),
+            decisions: s.decisions.len(),
         });
     }
     // Citations in code: `spec NNN FR<n>` (a bare `spec NNN` is a mention, e.g. of a spec still
@@ -781,7 +784,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 "id": c.id, "status": c.status, "owner": c.owner,
                 "requirements": c.requirements, "verified": c.verified,
                 "review_only": c.review_only, "open": c.open, "citations": c.citations,
-                "created": c.created, "open_questions": c.questions,
+                "created": c.created, "open_questions": c.questions, "decisions": c.decisions,
             })).collect::<Vec<_>>(),
             "errors": errors,
         });

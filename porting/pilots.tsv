@@ -1,0 +1,12 @@
+# The pilots of PORT-DESIGN.md section 6 and spec 002 DEC-7: the hardest kinds of file, ported on
+# the safe API (spec 003) before porting at scale; their measured rates set the estimate. The
+# scoreboard (`cargo xtask scoreboard`, perf/README.md) shows each one: the Rust files whose
+# header names the Lean source, whether they are on main, their `unsafe` count, and the rate from
+# porting/batches.tsv. Owners: add the pilot you take, tab-separated.
+kind	module
+type classes (riskiest semantics)	Lean.Meta.SynthInstance
+monad-generic	Lean.Elab.InfoTree.Main
+monad-generic (tactics)	Lean.Meta.Tactic.Repeat
+extension table	Lean.ScopedEnvExtension
+parser grammar (data-heavy)	Lean.Parser.Term
+grind solver	Lean.Meta.Tactic.Grind.Arith.Main

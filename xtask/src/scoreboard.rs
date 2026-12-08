@@ -136,7 +136,189 @@ pub fn unsafe_section() -> Result<String, String> {
 
 /// Both sections, for the end of the page.
 pub fn sections() -> Result<String, String> {
-    Ok(format!("\n{}\n{}", specs_section()?, unsafe_section()?))
+    Ok(format!(
+        "\n{}\n{}\n{}",
+        pilots_section()?,
+        specs_section()?,
+        unsafe_section()?
+    ))
+}
+
+/// `unsafe` blocks, functions, impls and extern blocks in Rust source (comments skipped).
+pub fn unsafe_count(text: &str) -> usize {
+    let mut n = 0;
+    for line in text.lines() {
+        let code = line.split("//").next().unwrap_or("");
+        let mut rest = code;
+        while let Some(at) = rest.find("unsafe") {
+            let before_ok = at == 0 || {
+                let c = rest.as_bytes()[at - 1];
+                !c.is_ascii_alphanumeric() && c != b'_'
+            };
+            let after = rest[at + 6..].trim_start();
+            if before_ok
+                && (after.starts_with('{')
+                    || after.starts_with("fn ")
+                    || after.starts_with("impl")
+                    || after.starts_with("extern"))
+            {
+                n += 1;
+            }
+            rest = &rest[at + 6..];
+        }
+    }
+    n
+}
+
+/// The Rust files under crates/*/src whose header (first five lines) names `Lean/<path>.lean`
+/// for a module (generated ABI bindings and the oracle left out).
+fn rust_files_of(module: &str, files: &[(String, String)]) -> Vec<String> {
+    let path = format!(
+        "Lean/{}.lean",
+        module.trim_start_matches("Lean.").replace('.', "/")
+    );
+    let path = if module == "Lean" {
+        "Lean.lean".to_string()
+    } else {
+        path
+    };
+    files
+        .iter()
+        .filter(|(_, head)| {
+            head.match_indices(&path).any(|(i, _)| {
+                // `Lean/` begins the path or follows `src/`, a backtick, a space or a quote.
+                i == 0 || matches!(head.as_bytes()[i - 1], b'/' | b'`' | b' ' | b'"' | b'(')
+            })
+        })
+        .map(|(f, _)| f.clone())
+        .collect()
+}
+
+/// The pilots table (porting/pilots.tsv).
+pub fn pilots_section() -> Result<String, String> {
+    let root = repo_root();
+    let text = std::fs::read_to_string(root.join("porting/pilots.tsv")).unwrap_or_default();
+    let pilots: Vec<(String, String)> = text
+        .lines()
+        .filter(|l| !l.starts_with('#') && !l.trim().is_empty() && !l.starts_with("kind\t"))
+        .filter_map(|l| {
+            let (k, m) = l.split_once('\t')?;
+            Some((k.trim().to_string(), m.trim().to_string()))
+        })
+        .collect();
+    if pilots.is_empty() {
+        return Ok(String::new());
+    }
+    // Every crate's Rust files with their first five lines.
+    let mut files: Vec<(String, String)> = vec![];
+    for e in std::fs::read_dir(root.join("crates"))
+        .map_err(|e| e.to_string())?
+        .flatten()
+    {
+        let name = e.file_name().to_string_lossy().to_string();
+        if name == "lean-abi" || name == "slean-oracle" {
+            continue;
+        }
+        let mut found = vec![];
+        crate::util::walk(&e.path().join("src"), &mut found);
+        for f in found {
+            if f.extension().is_some_and(|x| x == "rs")
+                && let Ok(t) = std::fs::read_to_string(&f)
+            {
+                let head: String = t.lines().take(5).collect::<Vec<_>>().join("\n");
+                let rel = f.strip_prefix(&root).unwrap_or(&f).display().to_string();
+                files.push((rel, head));
+            }
+        }
+    }
+    files.sort();
+    let batches = slean_oracle::porting::read_batches(&root).unwrap_or_default();
+    let mut s = String::from(
+        "## Pilots\n\nThe pilots of PORT-DESIGN.md section 6 and spec 002 DEC-7, ported on the safe API (spec 003) before porting at scale (`porting/pilots.tsv`): the Rust files whose header names the Lean source, their `unsafe` count (0 on the safe API), and the rate from `porting/batches.tsv`.\n\n| pilot | Lean module | owner | on main | Rust files | unsafe | Lean lines | hours | Lean lines per hour |\n|---|---|---|---|---|--:|--:|--:|--:|\n",
+    );
+    for (kind, module) in &pilots {
+        let rs = rust_files_of(module, &files);
+        let unsafe_n: usize = rs
+            .iter()
+            .map(|f| unsafe_count(&std::fs::read_to_string(root.join(f)).unwrap_or_default()))
+            .sum();
+        let (mut lines, mut hours) = (0u64, 0.0f64);
+        for b in &batches {
+            if b.modules.split(',').any(|m| m.trim() == module) {
+                // Lines: the largest batch naming the module (a rewrite repeats its lines); a
+                // batch of several modules counts all its lines and hours for each of them.
+                lines = lines.max(b.lean_lines);
+                hours += b.writing_h + b.verifying_h + b.debugging_porting_h + b.debugging_infra_h;
+            }
+        }
+        s += &format!(
+            "| {kind} | {module} | {} | {} | {} | {} | {} | {} | {} |\n",
+            crate::porting::owner(module),
+            if rs.is_empty() { "no" } else { "yes" },
+            if rs.is_empty() {
+                "—".to_string()
+            } else {
+                rs.iter()
+                    .map(|f| format!("`{f}`"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            },
+            if rs.is_empty() {
+                "—".to_string()
+            } else {
+                unsafe_n.to_string()
+            },
+            if lines > 0 {
+                lines.to_string()
+            } else {
+                "—".into()
+            },
+            if hours > 0.0 {
+                format!("{hours:.1}")
+            } else {
+                "—".into()
+            },
+            if hours > 0.0 {
+                format!("{:.0}", lines as f64 / hours)
+            } else {
+                "—".into()
+            }
+        );
+    }
+    Ok(s)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unsafe_is_counted_outside_comments() {
+        let src = "unsafe fn a() {}\nlet x = unsafe { f() }; // unsafe { no }\n/// unsafe fn doc\nunsafe impl Send for X {}\nfn not_unsafe_named() {}\nunsafe extern \"C\" { }\n";
+        assert_eq!(unsafe_count(src), 4);
+        let files = vec![
+            (
+                "a.rs".to_string(),
+                "//! Port of `src/Lean/Meta/SynthInstance.lean`".to_string(),
+            ),
+            (
+                "b.rs".to_string(),
+                "//! Lean/ScopedEnvExtension.lean".to_string(),
+            ),
+            (
+                "c.rs".to_string(),
+                "//! see Lean/Meta/SynthInstanceExtra.lean".to_string(),
+            ),
+        ];
+        assert_eq!(
+            rust_files_of("Lean.Meta.SynthInstance", &files),
+            vec!["a.rs"]
+        );
+        assert_eq!(
+            rust_files_of("Lean.ScopedEnvExtension", &files),
+            vec!["b.rs"]
+        );
+    }
 }
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
