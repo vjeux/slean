@@ -260,13 +260,200 @@ impl Default for ObjOnce {
     }
 }
 
-/// A static `Name` (`Name.str` nodes with their cached hashes), as the compiler lays out a
-/// closed name: `static_name!(m; S0, H0; S1, H1; ...)` (one to six components) defines a module
-/// `m` whose `pub static N` is the name. `Si` is a [`StaticString`] static and `Hi` the hash of
-/// the name up to that component (the compiled node's 8 scalar bytes). The prefix nodes belong to
-/// this name alone, as each compiled closed term has its own.
+impl<const N: usize> StaticString<N> {
+    /// A string of fewer than `N - 1` bytes in a slot of `N` (its size and capacity are its own;
+    /// the rest of the slot is padding Lean never reads).
+    pub const fn padded(bytes: &[u8]) -> Self {
+        assert!(bytes.len() < N);
+        let mut data = [0u8; N];
+        let mut length = 0;
+        let mut i = 0;
+        while i < bytes.len() {
+            data[i] = bytes[i];
+            if bytes[i] & 0xc0 != 0x80 {
+                length += 1;
+            }
+            i += 1;
+        }
+        StaticString {
+            header: header(0, 0, LeanString as u8),
+            size: bytes.len() + 1,
+            capacity: bytes.len() + 1,
+            length,
+            data,
+        }
+    }
+}
+
+/// MurmurHash64A, Lean's `String.hash` (seed 11), at compile time.
+pub const fn string_hash(data: &[u8]) -> u64 {
+    const M: u64 = 0xc6a4a7935bd1e995;
+    const R: u32 = 47;
+    let len = data.len();
+    let mut h = 11u64 ^ (len as u64).wrapping_mul(M);
+    let mut i = 0;
+    while i + 8 <= len {
+        let mut k = 0u64;
+        let mut j = 0;
+        while j < 8 {
+            k |= (data[i + j] as u64) << (8 * j);
+            j += 1;
+        }
+        k = k.wrapping_mul(M);
+        k ^= k >> R;
+        k = k.wrapping_mul(M);
+        h ^= k;
+        h = h.wrapping_mul(M);
+        i += 8;
+    }
+    let rest = len - i;
+    if rest > 0 {
+        let mut j = rest;
+        while j > 0 {
+            j -= 1;
+            h ^= (data[i + j] as u64) << (8 * j);
+        }
+        h = h.wrapping_mul(M);
+    }
+    h ^= h >> R;
+    h = h.wrapping_mul(M);
+    h ^= h >> R;
+    h
+}
+
+/// Lean's `mixHash` (`lean_uint64_mix_hash`), at compile time.
+pub const fn mix_hash(mut h: u64, mut k: u64) -> u64 {
+    const M: u64 = 0xc6a4a7935bd1e995;
+    k = k.wrapping_mul(M);
+    k ^= k >> 47;
+    k ^= M;
+    h ^= k;
+    h.wrapping_mul(M)
+}
+
+/// The components of a dotted name (`a.b.0.c`: a numeric component is a `Name.num`).
+const fn name_parts(s: &str) -> usize {
+    let b = s.as_bytes();
+    let mut n = 1;
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'.' {
+            n += 1;
+        }
+        i += 1;
+    }
+    n
+}
+
+/// The longest component of a dotted name, plus its NUL.
+pub const fn name_slot(s: &str) -> usize {
+    let b = s.as_bytes();
+    let (mut best, mut cur, mut i) = (0, 0, 0);
+    while i < b.len() {
+        if b[i] == b'.' {
+            cur = 0;
+        } else {
+            cur += 1;
+            if cur > best {
+                best = cur;
+            }
+        }
+        i += 1;
+    }
+    best + 1
+}
+
+/// The number of components of a dotted name.
+pub const fn name_len(s: &str) -> usize {
+    name_parts(s)
+}
+
+/// A static `Name` (a chain of `Name.str` / `Name.num` objects with their cached hashes, as
+/// the compiler's closed terms): `static_name!(X = "Lean.Meta.foo")`, then `X.get()`. A
+/// numeric component (`_private.Lean.M.0.Lean.f`) is a `Name.num`.
+#[repr(C)]
+pub struct StaticName<const K: usize, const L: usize> {
+    strings: [StaticString<L>; K],
+    names: [StaticCtor<2, 8>; K],
+}
+
+impl<const K: usize, const L: usize> StaticName<K, L> {
+    /// `this` is the static being defined (its components point at each other).
+    pub const fn new(this: &'static Self, dotted: &str) -> Self {
+        let b = dotted.as_bytes();
+        let mut strings = [const { StaticString::<L>::padded(b"") }; K];
+        let mut names =
+            [const { StaticCtor::<2, 8>::new(0, [SyncPtr::boxed(0), SyncPtr::boxed(0)], [0; 8]) };
+                K];
+        let mut hash = 1723u64;
+        let (mut k, mut start, mut i) = (0, 0, 0);
+        while i <= b.len() {
+            if i == b.len() || b[i] == b'.' {
+                let part = b.split_at(start).1.split_at(i - start).0;
+                let mut numeric = !part.is_empty();
+                let mut value = 0u64;
+                let mut j = 0;
+                while j < part.len() {
+                    if part[j] < b'0' || part[j] > b'9' {
+                        numeric = false;
+                    } else {
+                        value = value * 10 + (part[j] - b'0') as u64;
+                    }
+                    j += 1;
+                }
+                let prefix = if k == 0 {
+                    SyncPtr::boxed(0)
+                } else {
+                    SyncPtr::of(&this.names[k - 1])
+                };
+                if numeric {
+                    hash = mix_hash(hash, value);
+                    names[k] = StaticCtor::new(
+                        2,
+                        [prefix, SyncPtr::boxed(value as usize)],
+                        hash.to_le_bytes(),
+                    );
+                } else {
+                    strings[k] = StaticString::padded(part);
+                    hash = mix_hash(hash, string_hash(part));
+                    names[k] = StaticCtor::new(
+                        1,
+                        [prefix, SyncPtr::of(&this.strings[k])],
+                        hash.to_le_bytes(),
+                    );
+                }
+                k += 1;
+                start = i + 1;
+            }
+            i += 1;
+        }
+        StaticName { strings, names }
+    }
+
+    pub fn get(&'static self) -> *mut lean_object {
+        self.names[K - 1].get()
+    }
+
+    /// The object as a `SyncPtr`, for other statics and aliased globals.
+    pub const fn ptr(&'static self) -> SyncPtr {
+        SyncPtr::of(&self.names[K - 1])
+    }
+}
+
+/// A static `Name` (`Name.str` nodes with their cached hashes), as the compiler lays out a closed
+/// name, in one of two forms:
+/// - `static_name!(X = "Lean.Meta.foo")`: the whole chain in one [`StaticName`] static, hashes
+///   computed at compile time (a numeric component is a `Name.num`); `X.get()`.
+/// - `static_name!(m; S0, H0; S1, H1; ...)` (one to six components) defines a module `m` whose
+///   `pub static N` is the name. `Si` is a [`StaticString`] static and `Hi` the hash of the name
+///   up to that component (the compiled node's 8 scalar bytes). The prefix nodes belong to this
+///   name alone, as each compiled closed term has its own.
 #[macro_export]
 macro_rules! static_name {
+    ($vis:vis $name:ident = $s:expr) => {
+        $vis static $name: $crate::statics::StaticName<{ $crate::statics::name_len($s) }, { $crate::statics::name_slot($s) }> =
+            $crate::statics::StaticName::new(&$name, $s);
+    };
     ($m:ident; $($s:expr, $h:expr);+ $(;)?) => {
         #[allow(unused)]
         pub mod $m {
@@ -306,6 +493,52 @@ mod tests {
             assert_eq!(lean_ctor_get(p, 1), A.get());
             assert_eq!(lean_ctor_get_uint64(p, 16), 1);
             assert_eq!(lean_ctor_get(p, 0), lean_box(0));
+        }
+    }
+}
+
+#[cfg(test)]
+mod name_tests {
+    use super::*;
+
+    crate::static_name!(LEAN = "Lean");
+    crate::static_name!(PRIVATE = "_private.Lean.OriginalConstKind.0.Lean.privateConstKindsExt");
+
+    #[test]
+    fn hashes_match_lean() {
+        // From the compiled closed terms of Lean v4.36.0 (`LEAN_SCALAR_PTR_LITERAL`).
+        assert_eq!(
+            mix_hash(1723, string_hash(b"Lean")),
+            u64::from_le_bytes([70, 193, 83, 126, 233, 67, 208, 165])
+        );
+        let mut h = mix_hash(1723, string_hash(b"_private"));
+        assert_eq!(h, u64::from_le_bytes([103, 214, 75, 80, 34, 198, 193, 153]));
+        h = mix_hash(h, string_hash(b"Lean"));
+        h = mix_hash(h, string_hash(b"OriginalConstKind"));
+        assert_eq!(h, u64::from_le_bytes([38, 35, 30, 26, 3, 124, 68, 19]));
+        h = mix_hash(h, 0);
+        assert_eq!(h, u64::from_le_bytes([47, 229, 144, 138, 87, 216, 24, 80]));
+        h = mix_hash(h, string_hash(b"Lean"));
+        h = mix_hash(h, string_hash(b"privateConstKindsExt"));
+        assert_eq!(h, u64::from_le_bytes([114, 164, 33, 147, 211, 59, 75, 212]));
+    }
+
+    #[test]
+    fn static_names_are_chains() {
+        unsafe {
+            let n = PRIVATE.get();
+            // `.str (.str (.num ..) "Lean") "privateConstKindsExt"`.
+            assert_eq!(lean_ptr_tag(n), 1);
+            assert_eq!(
+                (*(n as *const StaticCtor<2, 8>)).scalars,
+                [114, 164, 33, 147, 211, 59, 75, 212]
+            );
+            let num = lean_ctor_get(lean_ctor_get(n, 0), 0);
+            assert_eq!(lean_ptr_tag(num), 2);
+            assert_eq!(lean_ctor_get(num, 1), lean_box(0));
+            let l = LEAN.get();
+            assert_eq!(lean_ctor_get(l, 0), lean_box(0));
+            assert_eq!(lean_string_size(lean_ctor_get(l, 1)), 5);
         }
     }
 }

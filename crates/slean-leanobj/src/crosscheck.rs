@@ -120,13 +120,16 @@ pub fn object_call_with(
     let c = cpp().unwrap();
     let h1 = heartbeats();
     // SAFETY: `c` is a valid owned result.
+    begin_pair();
     let shape_c = unsafe { shape.of(c) };
     unsafe { lean_dec(c) };
     let h2 = heartbeats();
     let r = rust();
     let h3 = heartbeats();
     // SAFETY: `r` is a valid owned result.
+    second_of_pair();
     let shape_r = unsafe { shape.of(r) };
+    end_pair();
     if shape_c != shape_r {
         eprintln!(
             "slean: crosscheck failed for {symbol}: the Rust result differs from the C++ one ({} vs {} serialized words)",
@@ -228,13 +231,30 @@ pub unsafe fn serialize_diff(
     out: &mut Vec<u64>,
     ids: &mut FxHashMap<usize, u64>,
 ) {
+    let mut budget = usize::MAX;
+    unsafe { walk(new, old, out, ids, &mut budget) };
+}
+
+/// [`serialize_diff`] with a budget of nodes; `false` when it ran out (the output is then
+/// incomplete).
+unsafe fn walk(
+    new: *mut lean_object,
+    old: *mut lean_object,
+    out: &mut Vec<u64>,
+    ids: &mut FxHashMap<usize, u64>,
+    budget: &mut usize,
+) -> bool {
+    if *budget == 0 {
+        return false;
+    }
+    *budget -= 1;
     if new == old {
         out.push(u64::MAX);
-        return;
+        return true;
     }
     if lean_is_scalar(new) {
         out.extend([0, new as u64]);
-        return;
+        return true;
     }
     // A single-threaded object with a single reference is reached once: no id needed. (Its
     // reference count is the same in both results when they are equal, so both skip the same
@@ -243,7 +263,7 @@ pub unsafe fn serialize_diff(
     if rc != 1 {
         if let Some(id) = ids.get(&(new as usize)) {
             out.extend([1, *id]);
-            return;
+            return true;
         }
         let id = ids.len() as u64;
         ids.insert(new as usize, id);
@@ -266,7 +286,9 @@ pub unsafe fn serialize_diff(
                 } else {
                     std::ptr::null_mut()
                 };
-                serialize_diff(lean_ctor_get(new, i), o, out, ids);
+                if !walk(lean_ctor_get(new, i), o, out, ids, budget) {
+                    return false;
+                }
             }
         } else if tag == LeanString {
             write_string(new, out);
@@ -284,12 +306,14 @@ pub unsafe fn serialize_diff(
                 } else {
                     std::ptr::null_mut()
                 };
-                serialize_diff(lean_array_get_core(new, i), o, out, ids);
+                if !walk(lean_array_get_core(new, i), o, out, ids, budget) {
+                    return false;
+                }
             }
         } else if tag == LeanMPZ {
             // A big number (each run computes its own) by value.
             write_nat(new, out);
-        } else if tag == LeanTask && finished_task_value(new).is_some() {
+        } else if tag == LeanTask && task_finished_for_pair(new) {
             // A finished task (`Task.pure v`: each run creates its own) by its value.
             let v = finished_task_value(new).unwrap();
             let o = if old_same_kind {
@@ -297,7 +321,7 @@ pub unsafe fn serialize_diff(
             } else {
                 std::ptr::null_mut()
             };
-            serialize_diff(v, o, out, ids);
+            return walk(v, o, out, ids, budget);
         } else if tag == LeanTask {
             // A task still running (each run starts its own, e.g. the `checked` branch an
             // environment update maps over): its value is not there yet, and waiting could block
@@ -315,39 +339,70 @@ pub unsafe fn serialize_diff(
                 u64::from_le_bytes(w)
             }));
         } else if tag == LeanThunk {
-            // By value once evaluated.
             let v = (*(new as *mut lean_thunk_object))
                 .m_value
                 .load(std::sync::atomic::Ordering::Acquire);
             if v.is_null() {
                 out.push(PENDING_TASK);
             } else {
-                serialize_diff(v, std::ptr::null_mut(), out, ids);
+                return contents(v, out, budget);
             }
         } else if tag == LeanRef {
-            // An `IO.Ref` / `ST.Ref` (each run may create its own) by its current value.
-            let v = (*(new as *mut lean_ref_object)).m_value;
-            let o = if old_same_kind {
-                (*(old as *mut lean_ref_object)).m_value
-            } else {
-                std::ptr::null_mut()
-            };
-            serialize_diff(v, o, out, ids);
+            return contents((*(new as *mut lean_ref_object)).m_value, out, budget);
         } else if tag == LeanClosure {
-            // By arity and fixed arguments: a port's lambdas are its own functions, not the
-            // compiled module's.
+            // By arity and fixed arguments, not by function: a port's lambdas are its own
+            // functions, not the compiled module's.
             let c = new as *mut lean_closure_object;
             let fixed = (*c).m_num_fixed as usize;
             out.extend([(*c).m_arity as u64, fixed as u64]);
             let args = (*c).m_objs.as_ptr();
             for i in 0..fixed {
-                serialize_diff(*args.add(i), std::ptr::null_mut(), out, ids);
+                if !contents(*args.add(i), out, budget) {
+                    return false;
+                }
             }
         } else {
             out.push(new as u64);
         }
     }
+    true
 }
+
+/// Nodes a value inside a closure, ref or thunk may have to be written by value.
+const CONTENTS_BUDGET: usize = 256;
+
+/// A value inside a closure, a ref or an evaluated thunk (each run may create its own holder):
+/// by value when small (each run builds its own small values), otherwise by address (a large one,
+/// such as an environment a closure captures, is the same object in both runs, and walking it
+/// per call would cost the whole environment). Small values get their own ids. Charges the nodes
+/// visited to `budget`.
+unsafe fn contents(v: *mut lean_object, out: &mut Vec<u64>, budget: &mut usize) -> bool {
+    if lean_is_scalar(v) {
+        out.extend([0, v as u64]);
+        return true;
+    }
+    let mut tmp = Vec::new();
+    let mut ids = FxHashMap::default();
+    let allowed = CONTENTS_BUDGET.min(*budget);
+    let mut b = allowed;
+    if unsafe { walk(v, std::ptr::null_mut(), &mut tmp, &mut ids, &mut b) } {
+        *budget -= allowed - b;
+        out.push(SMALL_CONTENTS);
+        out.push(tmp.len() as u64);
+        out.extend(tmp);
+        true
+    } else if allowed < CONTENTS_BUDGET {
+        // The enclosing small value is over its own budget.
+        false
+    } else {
+        *budget -= allowed.min(*budget);
+        out.extend([LARGE_CONTENTS, v as u64]);
+        true
+    }
+}
+
+const SMALL_CONTENTS: u64 = 0x7a5c_0000_0000_0002;
+const LARGE_CONTENTS: u64 = 0x7a5c_0000_0000_0003;
 
 /// What [`serialize_diff`] writes for a task that has not finished.
 const PENDING_TASK: u64 = 0x7a5c_0000_0000_0001;
@@ -425,4 +480,54 @@ pub unsafe fn serialize(o: *mut lean_object) -> Vec<u64> {
 
 unsafe fn serialize_rec(o: *mut lean_object, out: &mut Vec<u64>, ids: &mut FxHashMap<usize, u64>) {
     unsafe { serialize_diff(o, std::ptr::null_mut(), out, ids) }
+}
+
+/// How the two serializations of a compared pair see tasks: a task the first one saw still
+/// running is written as running by the second too, even if it finished in between (the same
+/// task object reached from both results, such as a declaration's `constInfo` in an
+/// environment both runs read, must serialize the same way).
+enum TaskPass {
+    Off,
+    Record(FxHashMap<usize, bool>),
+    Replay(FxHashMap<usize, bool>),
+}
+
+thread_local! {
+    static TASK_PASS: std::cell::RefCell<TaskPass> = const { std::cell::RefCell::new(TaskPass::Off) };
+}
+
+/// Starts the first serialization of a compared pair (see [`TaskPass`]).
+pub fn begin_pair() {
+    TASK_PASS.with(|t| *t.borrow_mut() = TaskPass::Record(FxHashMap::default()));
+}
+
+/// Switches to the second serialization of the pair.
+pub fn second_of_pair() {
+    TASK_PASS.with(|t| {
+        let mut t = t.borrow_mut();
+        if let TaskPass::Record(m) = std::mem::replace(&mut *t, TaskPass::Off) {
+            *t = TaskPass::Replay(m);
+        }
+    });
+}
+
+/// Ends the pair.
+pub fn end_pair() {
+    TASK_PASS.with(|t| *t.borrow_mut() = TaskPass::Off);
+}
+
+/// Whether to write task `t` by its value, given the pair's first serialization.
+unsafe fn task_finished_for_pair(t: *mut lean_object) -> bool {
+    let now = unsafe { finished_task_value(t) }.is_some();
+    TASK_PASS.with(|p| match &mut *p.borrow_mut() {
+        TaskPass::Off => now,
+        TaskPass::Record(m) => {
+            m.insert(t as usize, now);
+            now
+        }
+        TaskPass::Replay(m) => match m.get(&(t as usize)) {
+            Some(&first) => first && now,
+            None => now,
+        },
+    })
 }

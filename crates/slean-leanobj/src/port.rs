@@ -420,13 +420,16 @@ pub fn object(
     let (r, wrote) = silenced(&rust);
     let h1 = heartbeats();
     // SAFETY: owned results.
+    crate::crosscheck::begin_pair();
     let shape_r = unsafe { shape.of(r) };
     unsafe { lean_dec(r) };
     let h2 = heartbeats();
     take_refs(owned);
     let l = lean();
     let h3 = heartbeats();
+    crate::crosscheck::second_of_pair();
     let shape_l = unsafe { shape.of(l) };
+    crate::crosscheck::end_pair();
     if shape_l != shape_r {
         log_mismatch(module, function, call, &digest(&shape_l), &digest(&shape_r));
     }
