@@ -50,8 +50,13 @@ enum Param {
     Erased,
     /// The `k`-th argument of the monad handle (borrowed, or owned when `owned`).
     Slot { k: usize, ty: String, owned: bool },
-    /// An object argument of the declaration's own, of Rust type `ty`.
-    Object { ty: String, borrowed: bool },
+    /// An object argument of the declaration's own, of Rust type `ty`; `cell` when it is an
+    /// `ST.Ref` (a `StateRefT` cell of a custom monad), whose changes the check compares.
+    Object {
+        ty: String,
+        borrowed: bool,
+        cell: bool,
+    },
     /// A scalar argument, converted by `conv` (from `x`).
     Scalar { conv: String },
 }
@@ -181,6 +186,8 @@ pub fn entries(
                         _ => Param::Object {
                             ty: outside(&spell(&rt)),
                             borrowed: q.borrow,
+                            cell: super::skeleton::spine(tdb, st, sp.ty).0.as_deref()
+                                == Some("ST.Ref"),
                         },
                     }
                 }
@@ -209,7 +216,9 @@ pub fn entries(
                         );
                         slots.push(format!("s{i}"));
                     }
-                    Param::Object { ty, borrowed: true } => {
+                    Param::Object {
+                        ty, borrowed: true, ..
+                    } => {
                         let _ = writeln!(
                             s,
                             "        let b{i} = core::mem::ManuallyDrop::new(unsafe {{ <{ty} as lean_abi::Handle>::from_raw({a}) }});"
@@ -219,6 +228,7 @@ pub fn entries(
                     Param::Object {
                         ty,
                         borrowed: false,
+                        ..
                     } => {
                         rargs.push(format!(
                             "unsafe {{ <{ty} as lean_abi::Handle>::from_raw({a}) }}"
@@ -269,7 +279,7 @@ pub fn entries(
                      args: &[Option<String>],
                      owned: &[String],
                      cells: &[String]|
-         -> String {
+         -> Result<String, String> {
             let mut code = String::new();
             let decl_params: Vec<String> = cps.iter().map(|(n, t)| format!("{n}: {t}")).collect();
             let types: Vec<&str> = cps.iter().map(|(_, t)| *t).collect();
@@ -301,7 +311,14 @@ pub fn entries(
             );
             let _ = writeln!(code, "    let rust = move || {{\n{}    }};", call(args));
             let owned = owned.join(", ");
-            if handle.is_some() && matches!(ret, Ret::Eio { .. }) {
+            // With state cells (the handle's, or `ST.Ref` arguments), the check snapshots them and
+            // compares their changes, and the original runs on the restored state.
+            if !cells.is_empty() {
+                if c_ret != O {
+                    return Err(format!(
+                        "{lean}: a scalar result with state cells, which crosscheck_m cannot check"
+                    ));
+                }
                 let _ = writeln!(
                     code,
                     "    unsafe {{ lean_abi::crosscheck_m::monadic(MODULE, \"{lean}\", &[{}], &[{owned}], rust, lean) }}",
@@ -319,7 +336,7 @@ pub fn entries(
                 );
             }
             let _ = writeln!(code, "}}\n");
-            code
+            Ok(code)
         };
         // The full form.
         let mut cps = Vec::new();
@@ -341,14 +358,19 @@ pub fn entries(
                         cells.push(x.clone());
                     }
                 }
-                Param::Object {
-                    borrowed: false, ..
-                } => owned.push(x.clone()),
+                Param::Object { borrowed, cell, .. } => {
+                    if !borrowed {
+                        owned.push(x.clone());
+                    }
+                    if *cell {
+                        cells.push(x.clone());
+                    }
+                }
                 _ => {}
             }
             args.push(Some(x));
         }
-        code.push_str(&entry(&sym, &cps, &args, &owned, &cells));
+        code.push_str(&entry(&sym, &cps, &args, &owned, &cells)?);
         symbols.push(sym.clone());
         // The boxed form: every argument owned and boxed; the borrowed ones are released after.
         let boxed = format!("{}._boxed", p.lean);
@@ -425,13 +447,20 @@ pub fn entries(
                                 cells.push(x.clone());
                             }
                         }
-                        Param::Object { .. } if !borrowed => owned.push(x.clone()),
+                        Param::Object { cell, .. } => {
+                            if !borrowed {
+                                owned.push(x.clone());
+                            }
+                            if *cell {
+                                cells.push(x.clone());
+                            }
+                        }
                         _ => {}
                     }
                 }
             }
             let rsym = c_name(&red.name);
-            code.push_str(&entry(&rsym, &cps, &full, &owned, &cells));
+            code.push_str(&entry(&rsym, &cps, &full, &owned, &cells)?);
             symbols.push(rsym.clone());
             let rboxed = format!("{red_name}._boxed");
             if by_name.contains_key(&rboxed) {

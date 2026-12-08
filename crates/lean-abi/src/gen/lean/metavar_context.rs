@@ -1572,9 +1572,12 @@ pub fn inst_repr_metavar_kind()
 -> crate::init::data::repr::Repr<crate::Boxed<crate::lean::metavar_context::MetavarKind>> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instReprMetavarKind"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::data::repr::Repr<crate::Boxed<crate::lean::metavar_context::MetavarKind>> as crate::Handle>::from_raw(r)
     }
@@ -1761,9 +1764,12 @@ pub fn inst_monad_hash_map_cache_adapter_expr_struct_eq_expr_m()
 > {
     unsafe extern "C" {
         #[link_name = "l_Lean_MetavarContext_MkBinding_instMonadHashMapCacheAdapterExprStructEqExprM"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::lean::util::monad_cache::MonadHashMapCacheAdapter<
             crate::lean::expr::ExprStructEq,
@@ -1799,9 +1805,12 @@ pub fn inst_monad_cache_expr_struct_eq_expr_m() -> crate::lean::util::monad_cach
 > {
     unsafe extern "C" {
         #[link_name = "l_Lean_MetavarContext_LevelMVarToParam_instMonadCacheExprStructEqExprM"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::lean::util::monad_cache::MonadCache<
             crate::lean::expr::ExprStructEq,
@@ -1893,9 +1902,12 @@ pub fn inst_to_string_exception()
 -> crate::init::data::to_string::basic::ToString<crate::lean::metavar_context::Exception> {
     unsafe extern "C" {
         #[link_name = "l_Lean_MetavarContext_MkBinding_instToStringException"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::data::to_string::basic::ToString<crate::lean::metavar_context::Exception> as crate::Handle>::from_raw(r)
     }
@@ -1985,9 +1997,12 @@ pub fn modify_expr_m_var_decl(
 pub fn depends_on_inst_monad_m_ctx_m() -> crate::lean::metavar_context::MonadMCtx<crate::Obj> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_MetavarContext_0__Lean_DependsOn_instMonadMCtxM"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::metavar_context::MonadMCtx<crate::Obj> as crate::Handle>::from_raw(r) }
 }
 
@@ -2184,9 +2199,12 @@ pub fn inst_inhabited_local_instance()
 -> crate::init::prelude::Inhabited<crate::lean::metavar_context::LocalInstance> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedLocalInstance"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::metavar_context::LocalInstance> as crate::Handle>::from_raw(r)
     }
@@ -2285,9 +2303,12 @@ pub fn inst_monad_m_ctx_state_m_metavar_context()
 -> crate::lean::metavar_context::MonadMCtx<crate::Obj> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instMonadMCtxStateMMetavarContext"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::metavar_context::MonadMCtx<crate::Obj> as crate::Handle>::from_raw(r) }
 }
 
@@ -2371,9 +2392,9 @@ pub fn dep_visit_app(
 pub fn inst_inhabited_metavar_kind_default() -> crate::lean::metavar_context::MetavarKind {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedMetavarKind_default"]
-        fn f() -> u8;
+        static G: u8;
     }
-    let r = unsafe { f() };
+    let r = unsafe { G };
     crate::lean::metavar_context::MetavarKind::from_repr(r)
 }
 
@@ -2614,9 +2635,12 @@ pub fn inst_b_eq_local_instance()
 -> crate::init::prelude::BEq<crate::lean::metavar_context::LocalInstance> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instBEqLocalInstance"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::BEq<crate::lean::metavar_context::LocalInstance> as crate::Handle>::from_raw(r)
     }
@@ -2638,9 +2662,12 @@ pub fn inst_inhabited_synth_norm_memo_slot_default()
 -> crate::lean::metavar_context::SynthNormMemoSlot {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedSynthNormMemoSlot_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::metavar_context::SynthNormMemoSlot as crate::Handle>::from_raw(r) }
 }
 
@@ -2727,9 +2754,12 @@ pub fn level_m_var_to_param_inst_monad_m_ctx_m()
 -> crate::lean::metavar_context::MonadMCtx<crate::Obj> {
     unsafe extern "C" {
         #[link_name = "l_Lean_MetavarContext_LevelMVarToParam_instMonadMCtxM"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::metavar_context::MonadMCtx<crate::Obj> as crate::Handle>::from_raw(r) }
 }
 
@@ -2863,9 +2893,12 @@ pub fn inst_inhabited_level_metavar_decl()
 -> crate::init::prelude::Inhabited<crate::lean::metavar_context::LevelMetavarDecl> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedLevelMetavarDecl"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::metavar_context::LevelMetavarDecl> as crate::Handle>::from_raw(r)
     }
@@ -3053,9 +3086,12 @@ pub fn add_expr_m_var_decl(
 pub fn mk_binding_inst_monad_m_ctx_m() -> crate::lean::metavar_context::MonadMCtx<crate::Obj> {
     unsafe extern "C" {
         #[link_name = "l_Lean_MetavarContext_MkBinding_instMonadMCtxM"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::metavar_context::MonadMCtx<crate::Obj> as crate::Handle>::from_raw(r) }
 }
 
@@ -3529,9 +3565,12 @@ pub fn inst_inhabited_synth_norm_memo_slot()
 -> crate::init::prelude::Inhabited<crate::lean::metavar_context::SynthNormMemoSlot> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedSynthNormMemoSlot"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::metavar_context::SynthNormMemoSlot> as crate::Handle>::from_raw(r)
     }
@@ -3671,9 +3710,12 @@ pub fn inst_inhabited_metavar_decl()
 -> crate::init::prelude::Inhabited<crate::lean::metavar_context::MetavarDecl> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedMetavarDecl"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::metavar_context::MetavarDecl> as crate::Handle>::from_raw(r)
     }
@@ -3775,9 +3817,12 @@ pub fn instantiate_local_decl_m_vars<T0: crate::Handle>(
 pub fn inst_inhabited_local_instance_default() -> crate::lean::metavar_context::LocalInstance {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedLocalInstance_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::metavar_context::LocalInstance as crate::Handle>::from_raw(r) }
 }
 
@@ -4109,9 +4154,12 @@ pub fn inst_hashable_local_instance()
 -> crate::init::prelude::Hashable<crate::lean::metavar_context::LocalInstance> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instHashableLocalInstance"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Hashable<crate::lean::metavar_context::LocalInstance> as crate::Handle>::from_raw(r)
     }
@@ -4140,9 +4188,12 @@ pub fn inst_inhabited_level_metavar_decl_default() -> crate::lean::metavar_conte
 {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedLevelMetavarDecl_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::metavar_context::LevelMetavarDecl as crate::Handle>::from_raw(r) }
 }
 
@@ -4151,9 +4202,12 @@ pub fn inst_inhabited_metavar_context()
 -> crate::init::prelude::Inhabited<crate::lean::metavar_context::MetavarContext> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedMetavarContext"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::metavar_context::MetavarContext> as crate::Handle>::from_raw(r)
     }
@@ -4206,9 +4260,9 @@ pub fn elim_m_var(
 pub fn inst_inhabited_metavar_kind() -> u8 {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedMetavarKind"]
-        fn f() -> u8;
+        static G: u8;
     }
-    let r = unsafe { f() };
+    let r = unsafe { G };
     r
 }
 
@@ -4846,9 +4900,12 @@ pub fn metavar_context_revert(
 pub fn inst_inhabited_metavar_decl_default() -> crate::lean::metavar_context::MetavarDecl {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedMetavarDecl_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::metavar_context::MetavarDecl as crate::Handle>::from_raw(r) }
 }
 

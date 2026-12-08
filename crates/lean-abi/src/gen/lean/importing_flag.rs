@@ -38,9 +38,12 @@ pub fn initializing() -> bool {
 pub fn run_initializers_ref() -> crate::Obj {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_ImportingFlag_0__Lean_runInitializersRef"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::Obj as crate::Handle>::from_raw(r) }
 }
 
@@ -58,9 +61,12 @@ pub fn enable_initializers_execution() -> crate::Unit {
 pub fn importing_ref() -> crate::Obj {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_ImportingFlag_0__Lean_importingRef"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::Obj as crate::Handle>::from_raw(r) }
 }
 

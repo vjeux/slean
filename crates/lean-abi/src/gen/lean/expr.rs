@@ -3565,9 +3565,12 @@ pub fn raw_nat_lit_q(a0: crate::lean::expr::Expr) -> crate::Option<crate::Nat> {
 pub fn int_lt_pred() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Expr_0__Lean_intLTPred"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -3597,9 +3600,12 @@ pub fn mdata_elim<T0: crate::Handle>(t1: crate::lean::expr::Expr, mdata3: crate:
 pub fn inst_b_eq_f_var_id() -> crate::init::prelude::BEq<crate::lean::expr::FVarId> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instBEqFVarId"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::init::prelude::BEq<crate::lean::expr::FVarId> as crate::Handle>::from_raw(r) }
 }
 
@@ -3637,9 +3643,12 @@ pub fn mk_nat_lit(n0: crate::Nat) -> crate::lean::expr::Expr {
 pub fn inst_inhabited_f_var_id_default() -> crate::lean::expr::FVarId {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedFVarId_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::FVarId as crate::Handle>::from_raw(r) }
 }
 
@@ -3657,9 +3666,12 @@ pub fn mk_lhs_goal_raw(e0: crate::lean::expr::Expr) -> crate::lean::expr::Expr {
 pub fn inst_coe_expr_expr_struct_eq() -> crate::init::coe::Coe<crate::lean::expr::ExprStructEq> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instCoeExprExprStructEq"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::coe::Coe<crate::lean::expr::ExprStructEq> as crate::Handle>::from_raw(r)
     }
@@ -3738,9 +3750,12 @@ pub fn mk_app_ex(
 pub fn nat_mk_inst_lt() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Nat_mkInstLT"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -3770,9 +3785,12 @@ pub fn inst_empty_collection_m_var_id_set() -> crate::init::core::EmptyCollectio
 > {
     unsafe extern "C" {
         #[link_name = "l_Lean_instEmptyCollectionMVarIdSet"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::core::EmptyCollection<
             crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::MVarId>,
@@ -3893,9 +3911,12 @@ pub fn get_forall_body_max_depth(
 pub fn int_mk_inst_pow() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Int_mkInstPow"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -3923,9 +3944,12 @@ pub fn inst_empty_collection_f_var_id_hash_set() -> crate::init::core::EmptyColl
 > {
     unsafe extern "C" {
         #[link_name = "l_Lean_instEmptyCollectionFVarIdHashSet"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::core::EmptyCollection<
             crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId>,
@@ -4048,9 +4072,12 @@ pub fn mk_app7(
 pub fn inst_repr_data_1() -> crate::init::data::repr::Repr<crate::Boxed<u64>> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instReprData__1"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::init::data::repr::Repr<crate::Boxed<u64>> as crate::Handle>::from_raw(r) }
 }
 
@@ -4250,9 +4277,12 @@ pub fn mk_iff(p0: crate::lean::expr::Expr, q1: crate::lean::expr::Expr) -> crate
 pub fn nat_mk_inst_add() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Nat_mkInstAdd"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -4443,9 +4473,12 @@ pub fn forall_domain(a0: &crate::lean::expr::Expr) -> crate::lean::expr::Expr {
 pub fn inst_lt_literal() -> crate::init::prelude::LT<crate::lean::expr::Literal> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instLTLiteral"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::init::prelude::LT<crate::lean::expr::Literal> as crate::Handle>::from_raw(r) }
 }
 
@@ -4453,9 +4486,12 @@ pub fn inst_lt_literal() -> crate::init::prelude::LT<crate::lean::expr::Literal>
 pub fn nat_mk_inst_h_pow() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Nat_mkInstHPow"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -4473,9 +4509,12 @@ pub fn sort__override(u0: crate::lean::level::Level) -> crate::lean::expr::Expr 
 pub fn inst_inhabited_m_var_id_default() -> crate::lean::expr::MVarId {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedMVarId_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::MVarId as crate::Handle>::from_raw(r) }
 }
 
@@ -4503,9 +4542,12 @@ pub fn mk_inst_of_nat_nat(n0: crate::lean::expr::Expr) -> crate::lean::expr::Exp
 pub fn inst_b_eq_m_var_id() -> crate::init::prelude::BEq<crate::lean::expr::MVarId> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instBEqMVarId"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::init::prelude::BEq<crate::lean::expr::MVarId> as crate::Handle>::from_raw(r) }
 }
 
@@ -4523,9 +4565,12 @@ pub fn is_string_lit(a0: &crate::lean::expr::Expr) -> bool {
 pub fn pattern_ref_annotation_key() -> crate::init::prelude::Name {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Expr_0__Lean_patternRefAnnotationKey"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::init::prelude::Name as crate::Handle>::from_raw(r) }
 }
 
@@ -4534,9 +4579,12 @@ pub fn inst_inhabited_expr_struct_eq()
 -> crate::init::prelude::Inhabited<crate::lean::expr::ExprStructEq> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedExprStructEq"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::expr::ExprStructEq> as crate::Handle>::from_raw(r)
     }
@@ -4564,9 +4612,12 @@ pub fn mk_dec_is_true(
 pub fn int_sub_fn() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Expr_0__Lean_intSubFn"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -4708,9 +4759,12 @@ pub fn expr_struct_eq_hash(a0: &crate::lean::expr::ExprStructEq) -> u64 {
 pub fn nat_mk_inst_h_div() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Nat_mkInstHDiv"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -4765,9 +4819,12 @@ pub fn bvar__override(de_bruijn_index0: crate::Nat) -> crate::lean::expr::Expr {
 pub fn expr_inst_b_eq() -> crate::init::prelude::BEq<crate::lean::expr::Expr> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Expr_instBEq"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::init::prelude::BEq<crate::lean::expr::Expr> as crate::Handle>::from_raw(r) }
 }
 
@@ -4796,9 +4853,12 @@ pub fn inst_inhabited_m_var_id_set__aux_1()
 -> crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::MVarId> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedMVarIdSet___aux__1"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::MVarId> as crate::Handle>::from_raw(r)
     }
@@ -4808,9 +4868,12 @@ pub fn inst_inhabited_m_var_id_set__aux_1()
 pub fn int_le_pred() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Expr_0__Lean_intLEPred"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -4838,9 +4901,12 @@ pub fn mk_b_var(idx0: crate::Nat) -> crate::lean::expr::Expr {
 pub fn int_mk_inst_h_div() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Int_mkInstHDiv"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -4951,9 +5017,12 @@ pub fn get_bounded_app_fn(
 pub fn inst_repr_expr() -> crate::init::data::repr::Repr<crate::lean::expr::Expr> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instReprExpr"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::data::repr::Repr<crate::lean::expr::Expr> as crate::Handle>::from_raw(r)
     }
@@ -5021,9 +5090,12 @@ pub fn mk_app10(
 pub fn int_eq_pred() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Expr_0__Lean_intEqPred"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -5157,9 +5229,12 @@ pub fn app_fn_bang_prime(a0: &crate::lean::expr::Expr) -> crate::lean::expr::Exp
 pub fn empty() -> crate::lean::data::kv_map::KVMap {
     unsafe extern "C" {
         #[link_name = "l_Lean_MData_empty"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::data::kv_map::KVMap as crate::Handle>::from_raw(r) }
 }
 
@@ -5194,9 +5269,12 @@ pub fn mk_forall_ex(
 pub fn nat_mk_inst_div() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Nat_mkInstDiv"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -5227,9 +5305,12 @@ pub fn is_pattern_with_ref(p0: &crate::lean::expr::Expr) -> bool {
 pub fn mk_inst_nat_cast() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Int_mkInstNatCast"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -5363,9 +5444,12 @@ pub fn is_type(a0: &crate::lean::expr::Expr) -> bool {
 pub fn nat_mk_inst_mul() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Nat_mkInstMul"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -5523,9 +5607,12 @@ pub fn is_lhs_goal_q(e0: &crate::lean::expr::Expr) -> crate::Option<crate::lean:
 pub fn int_mul_fn() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Expr_0__Lean_intMulFn"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -5570,9 +5657,12 @@ pub fn is_lambda(a0: &crate::lean::expr::Expr) -> bool {
 pub fn inst_inhabited_literal_default() -> crate::lean::expr::Literal {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedLiteral_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Literal as crate::Handle>::from_raw(r) }
 }
 
@@ -5629,9 +5719,12 @@ pub fn mk_app6(
 pub fn mk_inst_pow_nat() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Int_mkInstPowNat"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -5639,9 +5732,12 @@ pub fn mk_inst_pow_nat() -> crate::lean::expr::Expr {
 pub fn int_mk_inst_le() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Int_mkInstLE"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -5683,9 +5779,12 @@ pub fn update_forall_e_bang(
 pub fn inst_inhabited_m_var_id() -> crate::init::prelude::Inhabited<crate::lean::expr::MVarId> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedMVarId"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::expr::MVarId> as crate::Handle>::from_raw(r)
     }
@@ -5735,9 +5834,12 @@ pub fn mk_int_dvd(
 pub fn int_mk_inst_div() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Int_mkInstDiv"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -5810,9 +5912,12 @@ pub fn inst_empty_collection_f_var_id_map__aux_1() -> crate::Obj {
 pub fn nat_mk_inst_mod() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Nat_mkInstMod"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -5973,9 +6078,12 @@ pub fn inst_repr_binder_info()
 -> crate::init::data::repr::Repr<crate::Boxed<crate::lean::expr::BinderInfo>> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instReprBinderInfo"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::data::repr::Repr<crate::Boxed<crate::lean::expr::BinderInfo>> as crate::Handle>::from_raw(r)
     }
@@ -5986,9 +6094,12 @@ pub fn inst_b_eq_binder_info()
 -> crate::init::prelude::BEq<crate::Boxed<crate::lean::expr::BinderInfo>> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instBEqBinderInfo"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::BEq<crate::Boxed<crate::lean::expr::BinderInfo>> as crate::Handle>::from_raw(r)
     }
@@ -6041,9 +6152,12 @@ pub fn lit_value_bang(a0: &crate::lean::expr::Expr) -> crate::lean::expr::Litera
 pub fn nat_mk_inst_pow() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Nat_mkInstPow"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -6062,9 +6176,12 @@ pub fn inst_inhabited_f_var_id_hash_set__aux_1()
 -> crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedFVarIdHashSet___aux__1"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId> as crate::Handle>::from_raw(r)
     }
@@ -6074,9 +6191,12 @@ pub fn inst_inhabited_f_var_id_hash_set__aux_1()
 pub fn eager_refl_bool_false() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_eagerReflBoolFalse"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -6125,9 +6245,12 @@ pub fn inst_empty_collection_f_var_id_set__aux_1()
 -> crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instEmptyCollectionFVarIdSet___aux__1"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId> as crate::Handle>::from_raw(r)
     }
@@ -6191,9 +6314,12 @@ pub fn literal_lt(a0: &crate::lean::expr::Literal, a1: &crate::lean::expr::Liter
 pub fn prop_eq() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Expr_0__Lean_propEq"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -6201,9 +6327,12 @@ pub fn prop_eq() -> crate::lean::expr::Expr {
 pub fn nat_add_fn() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Expr_0__Lean_natAddFn"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -6211,9 +6340,12 @@ pub fn nat_add_fn() -> crate::lean::expr::Expr {
 pub fn int_mk_inst_sub() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Int_mkInstSub"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -6290,9 +6422,12 @@ pub fn expr_inst_to_string()
 -> crate::init::data::to_string::basic::ToString<crate::lean::expr::Expr> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Expr_instToString"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::data::to_string::basic::ToString<crate::lean::expr::Expr> as crate::Handle>::from_raw(r)
     }
@@ -6369,9 +6504,9 @@ pub fn m_var_id_set_of_list(
 pub fn inst_inhabited_binder_info_default() -> crate::lean::expr::BinderInfo {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedBinderInfo_default"]
-        fn f() -> u8;
+        static G: u8;
     }
-    let r = unsafe { f() };
+    let r = unsafe { G };
     crate::lean::expr::BinderInfo::from_repr(r)
 }
 
@@ -6380,9 +6515,12 @@ pub fn inst_empty_collection_f_var_id_hash_set__aux_1()
 -> crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instEmptyCollectionFVarIdHashSet___aux__1"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId> as crate::Handle>::from_raw(r)
     }
@@ -6476,9 +6614,9 @@ pub fn forall_e__override(
 pub fn inst_inhabited_binder_info() -> u8 {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedBinderInfo"]
-        fn f() -> u8;
+        static G: u8;
     }
-    let r = unsafe { f() };
+    let r = unsafe { G };
     r
 }
 
@@ -6497,9 +6635,12 @@ pub fn inst_inhabited_f_var_id_set__aux_1()
 -> crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedFVarIdSet___aux__1"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId> as crate::Handle>::from_raw(r)
     }
@@ -6539,9 +6680,12 @@ pub fn inst_singleton_f_var_id_f_var_id_set() -> crate::init::core::Singleton<
 > {
     unsafe extern "C" {
         #[link_name = "l_Lean_instSingletonFVarIdFVarIdSet"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::core::Singleton<
             crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId>,
@@ -6587,9 +6731,12 @@ pub fn has_level_param_ex(a0: crate::lean::expr::Expr) -> bool {
 pub fn nat_mk_inst_sub() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Nat_mkInstSub"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -6635,9 +6782,12 @@ pub fn mk_and_n(a0: crate::List<crate::lean::expr::Expr>) -> crate::lean::expr::
 pub fn nat_mk_inst_h_sub() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Nat_mkInstHSub"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -6824,9 +6974,12 @@ pub fn ctor_idx__impl_(x0: &crate::lean::expr::Literal) -> crate::Nat {
 pub fn int_nat_cast_fn() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Expr_0__Lean_intNatCastFn"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -6844,9 +6997,12 @@ pub fn quick_lt(a0: &crate::lean::expr::Expr, b1: &crate::lean::expr::Expr) -> b
 pub fn int_div_fn() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Expr_0__Lean_intDivFn"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -6920,9 +7076,12 @@ pub fn literal_hash(a0: &crate::lean::expr::Literal) -> u64 {
 pub fn inst_inhabited_expr() -> crate::init::prelude::Inhabited<crate::lean::expr::Expr> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedExpr"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::expr::Expr> as crate::Handle>::from_raw(r)
     }
@@ -6980,9 +7139,12 @@ pub fn inst_empty_collection_f_var_id_set() -> crate::init::core::EmptyCollectio
 > {
     unsafe extern "C" {
         #[link_name = "l_Lean_instEmptyCollectionFVarIdSet"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::core::EmptyCollection<
             crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId>,
@@ -7081,9 +7243,12 @@ pub fn inst_inhabited_m_var_id_set() -> crate::init::prelude::Inhabited<
 > {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedMVarIdSet"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<
             crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::MVarId>,
@@ -7125,9 +7290,12 @@ pub fn let_e__override(
 pub fn int_mk_inst_mul() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Int_mkInstMul"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -7145,9 +7313,12 @@ pub fn consume_type_annotations(e0: crate::lean::expr::Expr) -> crate::lean::exp
 pub fn int_mod_fn() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Expr_0__Lean_intModFn"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -7168,9 +7339,12 @@ pub fn mk_pattern_with_ref(
 pub fn nat_mul_fn() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Expr_0__Lean_natMulFn"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -7231,9 +7405,12 @@ pub fn equal(a0: &crate::lean::expr::Expr, b1: &crate::lean::expr::Expr) -> bool
 pub fn inst_hashable_f_var_id() -> crate::init::prelude::Hashable<crate::lean::expr::FVarId> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instHashableFVarId"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Hashable<crate::lean::expr::FVarId> as crate::Handle>::from_raw(r)
     }
@@ -7243,9 +7420,12 @@ pub fn inst_hashable_f_var_id() -> crate::init::prelude::Hashable<crate::lean::e
 pub fn inst_repr_m_var_id() -> crate::init::data::repr::Repr<crate::lean::expr::MVarId> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instReprMVarId"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::data::repr::Repr<crate::lean::expr::MVarId> as crate::Handle>::from_raw(r)
     }
@@ -7266,9 +7446,12 @@ pub fn inst_empty_collection_m_var_id_set__aux_1()
 -> crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::MVarId> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instEmptyCollectionMVarIdSet___aux__1"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::MVarId> as crate::Handle>::from_raw(r)
     }
@@ -7312,9 +7495,12 @@ pub fn lift_loose_b_vars(
 pub fn nat_le_pred() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Expr_0__Lean_natLEPred"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -7392,9 +7578,12 @@ pub fn with_app_rev<T0: crate::Handle>(e1: crate::lean::expr::Expr, k2: crate::C
 pub fn nat_mk_inst_le() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Nat_mkInstLE"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -7402,9 +7591,12 @@ pub fn nat_mk_inst_le() -> crate::lean::expr::Expr {
 pub fn inst_inhabited_literal() -> crate::init::prelude::Inhabited<crate::lean::expr::Literal> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedLiteral"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::expr::Literal> as crate::Handle>::from_raw(r)
     }
@@ -7454,9 +7646,12 @@ pub fn app_fn_bang(a0: &crate::lean::expr::Expr) -> crate::lean::expr::Expr {
 pub fn nat_pow_fn() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Expr_0__Lean_natPowFn"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -7465,9 +7660,12 @@ pub fn inst_hashable_binder_info()
 -> crate::init::prelude::Hashable<crate::Boxed<crate::lean::expr::BinderInfo>> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instHashableBinderInfo"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Hashable<crate::Boxed<crate::lean::expr::BinderInfo>> as crate::Handle>::from_raw(r)
     }
@@ -7477,9 +7675,12 @@ pub fn inst_hashable_binder_info()
 pub fn int_mk_inst_h_mul() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Int_mkInstHMul"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -7595,9 +7796,12 @@ pub fn update_forall_binder_infos(
 pub fn nat_mk_inst_h_add() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Nat_mkInstHAdd"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -7647,9 +7851,12 @@ pub fn lit_elim<T0: crate::Handle>(t1: crate::lean::expr::Expr, lit3: crate::Clo
 pub fn inst_hashable_m_var_id() -> crate::init::prelude::Hashable<crate::lean::expr::MVarId> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instHashableMVarId"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Hashable<crate::lean::expr::MVarId> as crate::Handle>::from_raw(r)
     }
@@ -7669,9 +7876,12 @@ pub fn ctor_name(a0: &crate::lean::expr::Expr) -> crate::Str {
 pub fn inst_inhabited_f_var_id() -> crate::init::prelude::Inhabited<crate::lean::expr::FVarId> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedFVarId"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::expr::FVarId> as crate::Handle>::from_raw(r)
     }
@@ -7729,9 +7939,12 @@ pub fn mk_data(
 pub fn inst_b_eq_literal() -> crate::init::prelude::BEq<crate::lean::expr::Literal> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instBEqLiteral"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::init::prelude::BEq<crate::lean::expr::Literal> as crate::Handle>::from_raw(r) }
 }
 
@@ -7739,9 +7952,12 @@ pub fn inst_b_eq_literal() -> crate::init::prelude::BEq<crate::lean::expr::Liter
 pub fn nat_sub_fn() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Expr_0__Lean_natSubFn"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -7994,9 +8210,12 @@ pub fn expr_struct_eq_inst_to_string()
 -> crate::init::data::to_string::basic::ToString<crate::lean::expr::ExprStructEq> {
     unsafe extern "C" {
         #[link_name = "l_Lean_ExprStructEq_instToString"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::data::to_string::basic::ToString<crate::lean::expr::ExprStructEq> as crate::Handle>::from_raw(r)
     }
@@ -8139,9 +8358,12 @@ pub fn expr_struct_eq_inst_hashable()
 -> crate::init::prelude::Hashable<crate::lean::expr::ExprStructEq> {
     unsafe extern "C" {
         #[link_name = "l_Lean_ExprStructEq_instHashable"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Hashable<crate::lean::expr::ExprStructEq> as crate::Handle>::from_raw(
             r,
@@ -8208,9 +8430,12 @@ pub fn inst_inhabited_f_var_id_set() -> crate::init::prelude::Inhabited<
 > {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedFVarIdSet"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<
             crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId>,
@@ -8232,9 +8457,12 @@ pub fn binder_info_hash(a0: crate::lean::expr::BinderInfo) -> u64 {
 pub fn nat_mk_inst_h_mul() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Nat_mkInstHMul"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -8396,9 +8624,12 @@ pub fn inst_hashable_m_var_id_hash(x0: &crate::lean::expr::MVarId) -> u64 {
 pub fn int_mk_type() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Int_mkType"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -8609,9 +8840,12 @@ pub fn get_arg_d(
 pub fn int_mk_inst_lt() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Int_mkInstLT"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -8740,9 +8974,12 @@ pub fn get_forall_binder_names(
 pub fn inst_inhabited_expr_struct_eq_default() -> crate::lean::expr::ExprStructEq {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedExprStructEq_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::ExprStructEq as crate::Handle>::from_raw(r) }
 }
 
@@ -8830,9 +9067,12 @@ pub fn inst_hashable_f_var_id_hash(x0: &crate::lean::expr::FVarId) -> u64 {
 pub fn mk_inst_nat_pow() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Nat_mkInstNatPow"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -8840,9 +9080,12 @@ pub fn mk_inst_nat_pow() -> crate::lean::expr::Expr {
 pub fn expr_struct_eq_inst_b_eq() -> crate::init::prelude::BEq<crate::lean::expr::ExprStructEq> {
     unsafe extern "C" {
         #[link_name = "l_Lean_ExprStructEq_instBEq"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::BEq<crate::lean::expr::ExprStructEq> as crate::Handle>::from_raw(r)
     }
@@ -8865,9 +9108,12 @@ pub fn annotation_q(
 pub fn expr_inst_hashable() -> crate::init::prelude::Hashable<crate::lean::expr::Expr> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Expr_instHashable"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Hashable<crate::lean::expr::Expr> as crate::Handle>::from_raw(r)
     }
@@ -8877,9 +9123,12 @@ pub fn expr_inst_hashable() -> crate::init::prelude::Hashable<crate::lean::expr:
 pub fn nat_eq_pred() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Expr_0__Lean_natEqPred"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -8897,9 +9146,12 @@ pub fn binder_info_ex(a0: crate::lean::expr::Expr) -> crate::lean::expr::BinderI
 pub fn int_mk_inst_h_pow() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Int_mkInstHPow"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -8917,9 +9169,12 @@ pub fn get_app_fn(a0: &crate::lean::expr::Expr) -> crate::lean::expr::Expr {
 pub fn int_add_fn() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Expr_0__Lean_intAddFn"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -8937,9 +9192,12 @@ pub fn is_prop(a0: &crate::lean::expr::Expr) -> bool {
 pub fn refl_bool_true() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_reflBoolTrue"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -8995,9 +9253,12 @@ pub fn mk_m_data_ex(
 pub fn nat_mk_type() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Nat_mkType"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -9005,9 +9266,12 @@ pub fn nat_mk_type() -> crate::lean::expr::Expr {
 pub fn inst_repr_f_var_id() -> crate::init::data::repr::Repr<crate::lean::expr::FVarId> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instReprFVarId"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::data::repr::Repr<crate::lean::expr::FVarId> as crate::Handle>::from_raw(r)
     }
@@ -9065,9 +9329,12 @@ pub fn get_app_args_n(
 pub fn int_mk_inst_h_add() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Int_mkInstHAdd"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -9098,9 +9365,12 @@ pub fn set_pp_numeric_types(e0: crate::lean::expr::Expr, flag1: bool) -> crate::
 pub fn nat_mk_inst_h_mod() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Nat_mkInstHMod"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -9319,9 +9589,12 @@ pub fn is_bool_false(e0: crate::lean::expr::Expr) -> bool {
 pub fn int_mk_inst_add() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Int_mkInstAdd"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -9387,9 +9660,12 @@ pub fn inst_repr_expr_repr(
 pub fn int_mk_inst_h_sub() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Int_mkInstHSub"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -9433,9 +9709,12 @@ pub fn set_pp_fun_binder_types(
 pub fn inst_repr_literal() -> crate::init::data::repr::Repr<crate::lean::expr::Literal> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instReprLiteral"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::data::repr::Repr<crate::lean::expr::Literal> as crate::Handle>::from_raw(r)
     }
@@ -9575,9 +9854,12 @@ pub fn inst_repr_literal_repr(
 pub fn int_neg_fn() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Expr_0__Lean_intNegFn"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -9683,9 +9965,12 @@ pub fn mk_sort_ex(a0: crate::lean::level::Level) -> crate::lean::expr::Expr {
 pub fn mk_inst_neg() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Int_mkInstNeg"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -9745,9 +10030,12 @@ pub fn mk_app_rev_range(
 pub fn refl_bool_false() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_reflBoolFalse"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -9973,9 +10261,12 @@ pub fn mdata_expr_bang(a0: &crate::lean::expr::Expr) -> crate::lean::expr::Expr 
 pub fn int_mk_inst_h_mod() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Int_mkInstHMod"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -10037,9 +10328,12 @@ pub fn is_forall(a0: &crate::lean::expr::Expr) -> bool {
 pub fn inst_hashable_literal() -> crate::init::prelude::Hashable<crate::lean::expr::Literal> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instHashableLiteral"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Hashable<crate::lean::expr::Literal> as crate::Handle>::from_raw(r)
     }
@@ -10114,9 +10408,12 @@ pub fn inst_inhabited_f_var_id_hash_set() -> crate::init::prelude::Inhabited<
 > {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedFVarIdHashSet"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<
             crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId>,
@@ -10193,9 +10490,12 @@ pub fn mk_int_neg(a0: crate::lean::expr::Expr) -> crate::lean::expr::Expr {
 pub fn inst_b_eq_data_1() -> crate::init::prelude::BEq<crate::Boxed<u64>> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instBEqData__1"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::init::prelude::BEq<crate::Boxed<u64>> as crate::Handle>::from_raw(r) }
 }
 
@@ -10227,9 +10527,12 @@ pub fn abstract_range(
 pub fn int_mk_inst_mod() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_Int_mkInstMod"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -10247,9 +10550,9 @@ pub fn hash_ex(a0: crate::lean::expr::Expr) -> u64 {
 pub fn inst_inhabited_data_1() -> u64 {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedData__1"]
-        fn f() -> u64;
+        static G: u64;
     }
-    let r = unsafe { f() };
+    let r = unsafe { G };
     r
 }
 
@@ -10294,9 +10597,12 @@ pub fn expr_has_level_m_var(e0: &crate::lean::expr::Expr) -> bool {
 pub fn int_pow_nat_fn() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Expr_0__Lean_intPowNatFn"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 
@@ -10344,9 +10650,9 @@ pub fn expr_has_expr_m_var(e0: &crate::lean::expr::Expr) -> bool {
 pub fn inst_inhabited_data_1__aux_1() -> u64 {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedData__1___aux__1"]
-        fn f() -> u64;
+        static G: u64;
     }
-    let r = unsafe { f() };
+    let r = unsafe { G };
     r
 }
 
@@ -10382,9 +10688,12 @@ pub fn let_body_bang(a0: &crate::lean::expr::Expr) -> crate::lean::expr::Expr {
 pub fn eager_refl_bool_true() -> crate::lean::expr::Expr {
     unsafe extern "C" {
         #[link_name = "l_Lean_eagerReflBoolTrue"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::expr::Expr as crate::Handle>::from_raw(r) }
 }
 

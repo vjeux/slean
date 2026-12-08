@@ -144,9 +144,12 @@ pub fn get_type_prime(
 pub fn terminal_tactics_as_sorry() -> crate::lean::data::options::Option<crate::Boxed<bool>> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_debug_terminalTacticsAsSorry"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::lean::data::options::Option<crate::Boxed<bool>> as crate::Handle>::from_raw(r)
     }
@@ -406,9 +409,12 @@ pub fn is_subsingleton(
 pub fn skip_assigned_instances() -> crate::lean::data::options::Option<crate::Boxed<bool>> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_tactic_skipAssignedInstances"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::lean::data::options::Option<crate::Boxed<bool>> as crate::Handle>::from_raw(r)
     }

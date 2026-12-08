@@ -26,9 +26,12 @@ pub fn get_q(dynlib0: &crate::Obj, sym1: &crate::Str) -> crate::Option<crate::Ob
 pub fn dynlib_impl() -> crate::init::prelude::Subtype<crate::Obj, crate::Obj> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_LoadDynlib_0__Lean_DynlibImpl"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::init::prelude::Subtype<crate::Obj, crate::Obj> as crate::Handle>::from_raw(r) }
 }
 

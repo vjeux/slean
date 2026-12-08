@@ -310,9 +310,34 @@ pub unsafe extern "C" fn l_SleanAbi_isMaxHeartbeat___boxed(
     Boxed::new(unsafe { l_SleanAbi_isMaxHeartbeat(ex) } != 0).into_raw()
 }
 
+/// spec 016 FR7: `SleanAbi.invalidExtMsg : Unit → String`, the private string constant
+/// `Lean.EnvExtension.invalidExtMsg` read through its skeleton function (its global variable).
+/// Before the fix, the skeleton called the variable as a function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanAbi_invalidExtMsg(_unit: *mut lean_object) -> *mut lean_object {
+    crate::lean::environment::invalid_ext_msg().into_raw()
+}
+
+/// spec 016 FR7: `SleanAbi.defaultOptionFlags : Unit → OptionFlags`, the scalar constant
+/// `Lean.instInhabitedOptionFlags` read through its skeleton function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanAbi_defaultOptionFlags(_unit: *mut lean_object) -> u16 {
+    core_m::inst_inhabited_option_flags()
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn l_SleanAbi_defaultOptionFlags___boxed(
+    _unit: *mut lean_object,
+) -> *mut lean_object {
+    Boxed::new(core_m::inst_inhabited_option_flags()).into_raw()
+}
+
 /// The entry points, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
     vec![
+        l_SleanAbi_invalidExtMsg as *const (),
+        l_SleanAbi_defaultOptionFlags as *const (),
+        l_SleanAbi_defaultOptionFlags___boxed as *const (),
         l_SleanAbi_getLevel as *const (),
         l_SleanAbi_isProp as *const (),
         l_SleanAbi_isType as *const (),

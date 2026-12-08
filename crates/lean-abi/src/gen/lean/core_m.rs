@@ -1913,9 +1913,12 @@ pub mod init {
 pub fn inst_monad_trace_core_m() -> crate::lean::util::trace::MonadTrace<crate::Obj> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_instMonadTraceCoreM"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::util::trace::MonadTrace<crate::Obj> as crate::Handle>::from_raw(r) }
 }
 
@@ -1991,9 +1994,12 @@ pub fn inst_inhabited_core_m() -> crate::init::prelude::Inhabited<crate::Obj> {
 pub fn inst_monad_except_of_exception_core_m() -> crate::init::prelude::MonadExceptOf<crate::Obj> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instMonadExceptOfExceptionCoreM"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::init::prelude::MonadExceptOf<crate::Obj> as crate::Handle>::from_raw(r) }
 }
 
@@ -2021,9 +2027,12 @@ pub fn checked_options(ctx0: &crate::lean::core_m::Context) -> crate::lean::data
 pub fn inst_b_eq_option_flags() -> crate::init::prelude::BEq<crate::Boxed<u16>> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instBEqOptionFlags"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::init::prelude::BEq<crate::Boxed<u16>> as crate::Handle>::from_raw(r) }
 }
 
@@ -2217,9 +2226,12 @@ pub fn get_recorded_option<T0: crate::Handle>(
 pub fn inst_monad_ref_core_m() -> crate::init::prelude::MonadRef<crate::Obj> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_instMonadRefCoreM"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::init::prelude::MonadRef<crate::Obj> as crate::Handle>::from_raw(r) }
 }
 
@@ -2255,9 +2267,12 @@ pub fn with_inc_rec_depth<T0: crate::Handle>(
 pub fn inst_monad_resolve_name_core_m() -> crate::lean::resolve_name::MonadResolveName<crate::Obj> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_instMonadResolveNameCoreM"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::lean::resolve_name::MonadResolveName<crate::Obj> as crate::Handle>::from_raw(r)
     }
@@ -2316,9 +2331,12 @@ pub fn record_option_access(
 pub fn inst_monad_lift_io_core_m() -> crate::init::prelude::MonadLift<crate::Obj> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_instMonadLiftIOCoreM"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::init::prelude::MonadLift<crate::Obj> as crate::Handle>::from_raw(r) }
 }
 
@@ -2390,9 +2408,12 @@ pub fn set_options(
 pub fn inst_monad_env_core_m() -> crate::lean::environment::MonadEnv<crate::Obj> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_instMonadEnvCoreM"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::environment::MonadEnv<crate::Obj> as crate::Handle>::from_raw(r) }
 }
 
@@ -2401,9 +2422,12 @@ pub fn inst_monad_decl_name_generator_core_m()
 -> crate::lean::core_m::MonadDeclNameGenerator<crate::Obj> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_instMonadDeclNameGeneratorCoreM"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::lean::core_m::MonadDeclNameGenerator<crate::Obj> as crate::Handle>::from_raw(r)
     }
@@ -2482,9 +2506,12 @@ pub fn map_error<T0: crate::Handle>(
 pub fn inst_monad_options_core_m() -> crate::lean::data::options::MonadOptions<crate::Obj> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_instMonadOptionsCoreM"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::data::options::MonadOptions<crate::Obj> as crate::Handle>::from_raw(r) }
 }
 
@@ -2518,9 +2545,9 @@ pub fn do_compile(
 pub fn inst_inhabited_option_flags_default() -> u16 {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedOptionFlags_default"]
-        fn f() -> u16;
+        static G: u16;
     }
-    let r = unsafe { f() };
+    let r = unsafe { G };
     r
 }
 
@@ -2528,9 +2555,12 @@ pub fn inst_inhabited_option_flags_default() -> u16 {
 pub fn _auto_param() -> crate::init::prelude::Syntax {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_Context_optionFlags__eq___autoParam"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::init::prelude::Syntax as crate::Handle>::from_raw(r) }
 }
 
@@ -2567,9 +2597,12 @@ pub fn instantiate_value_level_params(
 pub fn inst_monad_rec_depth_core_m() -> crate::lean::exception::MonadRecDepth<crate::Obj> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_instMonadRecDepthCoreM"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::exception::MonadRecDepth<crate::Obj> as crate::Handle>::from_raw(r) }
 }
 
@@ -2688,9 +2721,12 @@ pub fn check_unsupported<T0: crate::Handle>(
 pub fn r_async() -> crate::lean::data::options::Option<crate::Boxed<bool>> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Elab_async"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::lean::data::options::Option<crate::Boxed<bool>> as crate::Handle>::from_raw(r)
     }
@@ -2700,9 +2736,9 @@ pub fn r_async() -> crate::lean::data::options::Option<crate::Boxed<bool>> {
 pub fn inst_inhabited_option_flags() -> u16 {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedOptionFlags"]
-        fn f() -> u16;
+        static G: u16;
     }
-    let r = unsafe { f() };
+    let r = unsafe { G };
     r
 }
 
@@ -2745,9 +2781,12 @@ pub fn inst_monad_runtime_exception_core_m()
 -> crate::lean::core_m::MonadRuntimeException<crate::Obj> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instMonadRuntimeExceptionCoreM"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::lean::core_m::MonadRuntimeException<crate::Obj> as crate::Handle>::from_raw(r)
     }
@@ -2803,9 +2842,12 @@ pub fn check_interrupted(
 pub fn inst_inhabited_decl_name_generator_default() -> crate::lean::core_m::DeclNameGenerator {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedDeclNameGenerator_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::core_m::DeclNameGenerator as crate::Handle>::from_raw(r) }
 }
 
@@ -3004,9 +3046,12 @@ pub fn with_set_option_by_name<T0: crate::Handle, T1: crate::Handle>(
 pub fn mk_snapshot_q__auto_1() -> crate::init::prelude::Syntax {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_mkSnapshot_x3f___auto__1"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::init::prelude::Syntax as crate::Handle>::from_raw(r) }
 }
 
@@ -3047,9 +3092,12 @@ pub fn idxs(g0: &crate::lean::core_m::DeclNameGenerator) -> crate::List<crate::N
 pub fn inst_monad_log_core_m() -> crate::lean::log::MonadLog<crate::Obj> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_instMonadLogCoreM"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::log::MonadLog<crate::Obj> as crate::Handle>::from_raw(r) }
 }
 
@@ -3127,9 +3175,12 @@ pub fn set_message_log(
 pub fn diagnostics() -> crate::lean::data::options::Option<crate::Boxed<bool>> {
     unsafe extern "C" {
         #[link_name = "l_Lean_diagnostics"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::lean::data::options::Option<crate::Boxed<bool>> as crate::Handle>::from_raw(r)
     }
@@ -3334,9 +3385,12 @@ pub fn respect_transparency_types(f0: u16) -> bool {
 pub fn inst_monad_quotation_core_m() -> crate::init::prelude::MonadQuotation<crate::Obj> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_instMonadQuotationCoreM"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::init::prelude::MonadQuotation<crate::Obj> as crate::Handle>::from_raw(r) }
 }
 
@@ -3411,9 +3465,12 @@ pub fn try_catch<T0: crate::Handle>(
 pub fn inst_inhabited_cache_default() -> crate::lean::core_m::Cache {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_instInhabitedCache_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::core_m::Cache as crate::Handle>::from_raw(r) }
 }
 
@@ -3422,9 +3479,12 @@ pub fn inst_inhabited_recorded_deps()
 -> crate::init::prelude::Inhabited<crate::lean::core_m::RecordedDeps> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedRecordedDeps"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::core_m::RecordedDeps> as crate::Handle>::from_raw(r)
     }
@@ -3435,9 +3495,12 @@ pub fn inst_inhabited_decl_name_generator()
 -> crate::init::prelude::Inhabited<crate::lean::core_m::DeclNameGenerator> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedDeclNameGenerator"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::core_m::DeclNameGenerator> as crate::Handle>::from_raw(r)
     }
@@ -3471,9 +3534,12 @@ pub fn inst_monad_name_generator_core_m() -> crate::init::meta::defs::MonadNameG
 {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_instMonadNameGeneratorCoreM"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::meta::defs::MonadNameGenerator<crate::Obj> as crate::Handle>::from_raw(r)
     }
@@ -3548,9 +3614,12 @@ pub fn implicit_bump(f0: u16) -> bool {
 pub fn inst_hashable_option_flags() -> crate::init::prelude::Hashable<crate::Boxed<u16>> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instHashableOptionFlags"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::init::prelude::Hashable<crate::Boxed<u16>> as crate::Handle>::from_raw(r) }
 }
 
@@ -3610,9 +3679,12 @@ pub fn check_max_heartbeats_core(
 pub fn wrap_async_as_snapshot__auto_1() -> crate::init::prelude::Syntax {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_wrapAsyncAsSnapshot___auto__1"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::init::prelude::Syntax as crate::Handle>::from_raw(r) }
 }
 
@@ -3620,9 +3692,12 @@ pub fn wrap_async_as_snapshot__auto_1() -> crate::init::prelude::Syntax {
 pub fn compile_decls_ref() -> crate::Obj {
     unsafe extern "C" {
         #[link_name = "l_Lean_compileDeclsRef"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::Obj as crate::Handle>::from_raw(r) }
 }
 
@@ -3743,9 +3818,12 @@ pub fn mk_arrow(
 pub fn inst_monad_core_m() -> crate::init::prelude::Monad<crate::Obj> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_instMonadCoreM"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::init::prelude::Monad<crate::Obj> as crate::Handle>::from_raw(r) }
 }
 
@@ -3807,9 +3885,12 @@ pub fn throw_max_heartbeat(
 pub fn stderr_as_messages() -> crate::lean::data::options::Option<crate::Boxed<bool>> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_stderrAsMessages"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::lean::data::options::Option<crate::Boxed<bool>> as crate::Handle>::from_raw(r)
     }
@@ -3820,9 +3901,12 @@ pub fn inst_monad_info_tree_core_m()
 -> crate::lean::elab::info_tree::types::MonadInfoTree<crate::Obj> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_instMonadInfoTreeCoreM"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::lean::elab::info_tree::types::MonadInfoTree<crate::Obj> as crate::Handle>::from_raw(
             r,
@@ -3834,9 +3918,12 @@ pub fn inst_monad_info_tree_core_m()
 pub fn threshold() -> crate::lean::data::options::Option<crate::Nat> {
     unsafe extern "C" {
         #[link_name = "l_Lean_diagnostics_threshold"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::data::options::Option<crate::Nat> as crate::Handle>::from_raw(r) }
 }
 
@@ -3880,9 +3967,12 @@ pub fn inst_monad_with_options_core_m() -> crate::lean::data::options::MonadWith
 {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_instMonadWithOptionsCoreM"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::lean::data::options::MonadWithOptions<crate::Obj> as crate::Handle>::from_raw(r)
     }
@@ -3933,9 +4023,12 @@ pub fn lazy_whnf_core(f0: u16) -> bool {
 pub fn use_diagnostic_msg() -> crate::lean::message::MessageData {
     unsafe extern "C" {
         #[link_name = "l_Lean_useDiagnosticMsg"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::message::MessageData as crate::Handle>::from_raw(r) }
 }
 
@@ -3968,9 +4061,12 @@ pub fn lift_io_core<T0: crate::Handle>(
 pub fn supported_recursors() -> crate::Array<crate::init::prelude::Name> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_CoreM_0__Lean_supportedRecursors"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::Array<crate::init::prelude::Name> as crate::Handle>::from_raw(r) }
 }
 
@@ -4027,9 +4123,12 @@ pub fn log_snapshot_task(
 pub fn in_server() -> crate::lean::data::options::Option<crate::Boxed<bool>> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Elab_inServer"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::lean::data::options::Option<crate::Boxed<bool>> as crate::Handle>::from_raw(r)
     }
@@ -4039,9 +4138,12 @@ pub fn in_server() -> crate::lean::data::options::Option<crate::Boxed<bool>> {
 pub fn inst_add_message_context_core_m() -> crate::lean::message::AddMessageContext<crate::Obj> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_instAddMessageContextCoreM"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::message::AddMessageContext<crate::Obj> as crate::Handle>::from_raw(r) }
 }
 
@@ -4075,9 +4177,12 @@ pub fn mk_unique_name(
 pub fn module_name_at_timeout() -> crate::lean::data::options::Option<crate::Boxed<bool>> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_debug_moduleNameAtTimeout"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::lean::data::options::Option<crate::Boxed<bool>> as crate::Handle>::from_raw(r)
     }
@@ -4179,9 +4284,12 @@ pub fn compile_decls_impl(
 pub fn inst_inhabited_cache() -> crate::init::prelude::Inhabited<crate::lean::core_m::Cache> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Core_instInhabitedCache"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::core_m::Cache> as crate::Handle>::from_raw(r)
     }
@@ -4322,9 +4430,12 @@ pub fn inst_monad_runtime_exception_reader_t<T0: crate::Handle>(
 pub fn max_heartbeats() -> crate::lean::data::options::Option<crate::Nat> {
     unsafe extern "C" {
         #[link_name = "l_Lean_maxHeartbeats"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::data::options::Option<crate::Nat> as crate::Handle>::from_raw(r) }
 }
 
@@ -4332,9 +4443,12 @@ pub fn max_heartbeats() -> crate::lean::data::options::Option<crate::Nat> {
 pub fn cmdline_snapshots() -> crate::lean::data::options::Option<crate::Boxed<bool>> {
     unsafe extern "C" {
         #[link_name = "l_Lean_internal_cmdlineSnapshots"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::lean::data::options::Option<crate::Boxed<bool>> as crate::Handle>::from_raw(r)
     }
@@ -4356,9 +4470,12 @@ pub fn of_prefix(
 pub fn inst_inhabited_recorded_deps_default() -> crate::lean::core_m::RecordedDeps {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedRecordedDeps_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::core_m::RecordedDeps as crate::Handle>::from_raw(r) }
 }
 

@@ -88,9 +88,12 @@ pub fn find_sysroot(
 pub fn olean_root_cache_ref() -> crate::Obj {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Util_Path_0__Lean_oleanRootCacheRef"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::Obj as crate::Handle>::from_raw(r) }
 }
 
@@ -276,9 +279,12 @@ pub fn search_module_name_of_file_name(
 pub fn search_path_ref() -> crate::Obj {
     unsafe extern "C" {
         #[link_name = "l_Lean_searchPathRef"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::Obj as crate::Handle>::from_raw(r) }
 }
 

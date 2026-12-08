@@ -33,9 +33,12 @@ pub fn profileit<T0: crate::Handle>(
 pub fn profiler() -> crate::lean::data::options::Option<crate::Boxed<bool>> {
     unsafe extern "C" {
         #[link_name = "l_Lean_profiler"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::lean::data::options::Option<crate::Boxed<bool>> as crate::Handle>::from_raw(r)
     }
@@ -142,8 +145,11 @@ pub fn profileit_m<T0: crate::Handle>(
 pub fn threshold() -> crate::lean::data::options::Option<crate::Nat> {
     unsafe extern "C" {
         #[link_name = "l_Lean_profiler_threshold"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::data::options::Option<crate::Nat> as crate::Handle>::from_raw(r) }
 }

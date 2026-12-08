@@ -4006,9 +4006,12 @@ pub mod init {
 pub fn is_def_eq_stuck_exception_id() -> crate::lean::internal_exception_id::InternalExceptionId {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_isDefEqStuckExceptionId"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::lean::internal_exception_id::InternalExceptionId as crate::Handle>::from_raw(r)
     }
@@ -4414,9 +4417,12 @@ pub fn inst_inhabited_expr_config_cache_key_default() -> crate::lean::meta::basi
 {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instInhabitedExprConfigCacheKey_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::meta::basic::ExprConfigCacheKey as crate::Handle>::from_raw(r) }
 }
 
@@ -4424,9 +4430,12 @@ pub fn inst_inhabited_expr_config_cache_key_default() -> crate::lean::meta::basi
 pub fn inst_inhabited_state_default() -> crate::lean::meta::basic::State {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instInhabitedState_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::meta::basic::State as crate::Handle>::from_raw(r) }
 }
 
@@ -4591,9 +4600,12 @@ pub fn mk_fresh_expr_m_var_at(
 pub fn inst_inhabited_state() -> crate::init::prelude::Inhabited<crate::lean::meta::basic::State> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instInhabitedState"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::meta::basic::State> as crate::Handle>::from_raw(r)
     }
@@ -4713,9 +4725,12 @@ pub fn inst_b_eq_info_cache_key()
 -> crate::init::prelude::BEq<crate::lean::meta::basic::InfoCacheKey> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instBEqInfoCacheKey"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::BEq<crate::lean::meta::basic::InfoCacheKey> as crate::Handle>::from_raw(r)
     }
@@ -4725,9 +4740,12 @@ pub fn inst_b_eq_info_cache_key()
 pub fn inst_inhabited_cache_default() -> crate::lean::meta::basic::Cache {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instInhabitedCache_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::meta::basic::Cache as crate::Handle>::from_raw(r) }
 }
 
@@ -4842,9 +4860,12 @@ pub fn inst_hashable_def_eq_cache_key()
 -> crate::init::prelude::Hashable<crate::lean::meta::basic::DefEqCacheKey> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instHashableDefEqCacheKey"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Hashable<crate::lean::meta::basic::DefEqCacheKey> as crate::Handle>::from_raw(r)
     }
@@ -4918,9 +4939,12 @@ pub fn inst_type_name_realize_value_result()
 -> crate::init::dynamic::TypeName<crate::lean::meta::basic::RealizeValueResult> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_instTypeNameRealizeValueResult"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::dynamic::TypeName<crate::lean::meta::basic::RealizeValueResult> as crate::Handle>::from_raw(r)
     }
@@ -4972,9 +4996,12 @@ pub fn inst_type_name_realize_constant_result()
 -> crate::init::dynamic::TypeName<crate::lean::meta::basic::RealizeConstantResult> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_instTypeNameRealizeConstantResult"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::dynamic::TypeName<crate::lean::meta::basic::RealizeConstantResult> as crate::Handle>::from_raw(r)
     }
@@ -4984,9 +5011,12 @@ pub fn inst_type_name_realize_constant_result()
 pub fn inst_inhabited_config_with_key__private_1() -> crate::lean::meta::basic::ConfigWithKey {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instInhabitedConfigWithKey___private__1"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::meta::basic::ConfigWithKey as crate::Handle>::from_raw(r) }
 }
 
@@ -4994,9 +5024,12 @@ pub fn inst_inhabited_config_with_key__private_1() -> crate::lean::meta::basic::
 pub fn inst_monad_l_ctx_meta_m() -> crate::lean::local_context::MonadLCtx<crate::Obj> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instMonadLCtxMetaM"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::local_context::MonadLCtx<crate::Obj> as crate::Handle>::from_raw(r) }
 }
 
@@ -5134,9 +5167,12 @@ pub fn inst_type_name_fun_info() -> crate::init::dynamic::TypeName<crate::lean::
 {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instTypeNameFunInfo"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::dynamic::TypeName<crate::lean::meta::basic::FunInfo> as crate::Handle>::from_raw(r)
     }
@@ -5327,9 +5363,9 @@ pub fn get_level(
 pub fn at_matcher() -> bool {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_CanUnfoldPredicateConfig_atMatcher"]
-        fn f() -> u8;
+        static G: u8;
     }
-    let r = unsafe { f() };
+    let r = unsafe { G };
     r != 0
 }
 
@@ -5373,9 +5409,12 @@ pub fn inst_inhabited_def_eq_cache_key()
 -> crate::init::prelude::Inhabited<crate::lean::meta::basic::DefEqCacheKey> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instInhabitedDefEqCacheKey"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::meta::basic::DefEqCacheKey> as crate::Handle>::from_raw(r)
     }
@@ -5413,9 +5452,12 @@ pub fn inst_inhabited_persistent_synth_instance_cache_default()
 -> crate::lean::meta::basic::PersistentSynthInstanceCache {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instInhabitedPersistentSynthInstanceCache_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::lean::meta::basic::PersistentSynthInstanceCache as crate::Handle>::from_raw(r)
     }
@@ -5561,9 +5603,12 @@ pub fn inst_b_eq_def_eq_cache_key()
 -> crate::init::prelude::BEq<crate::lean::meta::basic::DefEqCacheKey> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instBEqDefEqCacheKey"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::BEq<crate::lean::meta::basic::DefEqCacheKey> as crate::Handle>::from_raw(r)
     }
@@ -5573,9 +5618,9 @@ pub fn inst_b_eq_def_eq_cache_key()
 pub fn inst_inhabited_proj_reduction_kind() -> u8 {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instInhabitedProjReductionKind"]
-        fn f() -> u8;
+        static G: u8;
     }
-    let r = unsafe { f() };
+    let r = unsafe { G };
     r
 }
 
@@ -6635,9 +6680,12 @@ pub fn inst_inhabited_abstract_m_vars_result_default()
 -> crate::lean::meta::basic::AbstractMVarsResult {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instInhabitedAbstractMVarsResult_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::meta::basic::AbstractMVarsResult as crate::Handle>::from_raw(r) }
 }
 
@@ -7220,9 +7268,12 @@ pub fn inst_inhabited_info_cache_key()
 -> crate::init::prelude::Inhabited<crate::lean::meta::basic::InfoCacheKey> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instInhabitedInfoCacheKey"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::meta::basic::InfoCacheKey> as crate::Handle>::from_raw(r)
     }
@@ -7288,9 +7339,12 @@ pub fn is_expr_def_eq_aux(
 pub fn inst_inhabited_expr_param_info_default() -> crate::lean::meta::basic::ExprParamInfo {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instInhabitedExprParamInfo_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::meta::basic::ExprParamInfo as crate::Handle>::from_raw(r) }
 }
 
@@ -7334,9 +7388,12 @@ pub fn inst_inhabited_abstract_m_vars_result()
 -> crate::init::prelude::Inhabited<crate::lean::meta::basic::AbstractMVarsResult> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instInhabitedAbstractMVarsResult"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::meta::basic::AbstractMVarsResult> as crate::Handle>::from_raw(r)
     }
@@ -7659,9 +7716,12 @@ pub fn inst_repr_can_unfold_predicate_config() -> crate::init::data::repr::Repr<
 {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instReprCanUnfoldPredicateConfig"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::init::data::repr::Repr<crate::Boxed<bool>> as crate::Handle>::from_raw(r) }
 }
 
@@ -7670,9 +7730,12 @@ pub fn inst_inhabited_postponed_entry()
 -> crate::init::prelude::Inhabited<crate::lean::meta::basic::PostponedEntry> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instInhabitedPostponedEntry"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::meta::basic::PostponedEntry> as crate::Handle>::from_raw(r)
     }
@@ -7839,9 +7902,12 @@ pub fn inst_repr_proj_reduction_kind()
 -> crate::init::data::repr::Repr<crate::Boxed<crate::lean::meta::basic::ProjReductionKind>> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instReprProjReductionKind"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::data::repr::Repr<crate::Boxed<crate::lean::meta::basic::ProjReductionKind>> as crate::Handle>::from_raw(r)
     }
@@ -8023,9 +8089,12 @@ pub fn inst_inhabited_expr_param_info()
 -> crate::init::prelude::Inhabited<crate::lean::meta::basic::ExprParamInfo> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instInhabitedExprParamInfo"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::meta::basic::ExprParamInfo> as crate::Handle>::from_raw(r)
     }
@@ -8045,9 +8114,12 @@ pub fn inst_hashable_info_cache_key__private_1(x0: &crate::lean::meta::basic::In
 pub fn inst_inhabited_config_default() -> crate::lean::meta::basic::Config {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instInhabitedConfig_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::meta::basic::Config as crate::Handle>::from_raw(r) }
 }
 
@@ -8087,9 +8159,12 @@ pub fn inst_b_eq_synth_instance_cache_key()
 -> crate::init::prelude::BEq<crate::lean::meta::basic::SynthInstanceCacheKey> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instBEqSynthInstanceCacheKey"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::BEq<crate::lean::meta::basic::SynthInstanceCacheKey> as crate::Handle>::from_raw(r)
     }
@@ -8519,9 +8594,9 @@ pub fn let_bounded_telescope<T0: crate::Handle>(
 pub fn can_unfold_predicate_config_default() -> bool {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_CanUnfoldPredicateConfig_default"]
-        fn f() -> u8;
+        static G: u8;
     }
-    let r = unsafe { f() };
+    let r = unsafe { G };
     r != 0
 }
 
@@ -8989,9 +9064,9 @@ pub fn with_tracking_zeta_delta_set<T0: crate::Handle>(
 pub fn inst_inhabited_can_unfold_predicate_config() -> u8 {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instInhabitedCanUnfoldPredicateConfig"]
-        fn f() -> u8;
+        static G: u8;
     }
-    let r = unsafe { f() };
+    let r = unsafe { G };
     r
 }
 
@@ -9089,9 +9164,12 @@ pub fn inst_hashable_synth_instance_cache_key()
 -> crate::init::prelude::Hashable<crate::lean::meta::basic::SynthInstanceCacheKey> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instHashableSynthInstanceCacheKey"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Hashable<crate::lean::meta::basic::SynthInstanceCacheKey> as crate::Handle>::from_raw(r)
     }
@@ -9102,9 +9180,12 @@ pub fn inst_b_eq_expr_config_cache_key()
 -> crate::init::prelude::BEq<crate::lean::meta::basic::ExprConfigCacheKey> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instBEqExprConfigCacheKey"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::BEq<crate::lean::meta::basic::ExprConfigCacheKey> as crate::Handle>::from_raw(r)
     }
@@ -9146,9 +9227,12 @@ pub fn inst_inhabited_config() -> crate::init::prelude::Inhabited<crate::lean::m
 {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instInhabitedConfig"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::meta::basic::Config> as crate::Handle>::from_raw(r)
     }
@@ -9323,9 +9407,12 @@ pub fn with_inc_rec_depth<T0: crate::Handle>(
 pub fn inst_monad_meta_m() -> crate::init::prelude::Monad<crate::Obj> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instMonadMetaM"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::init::prelude::Monad<crate::Obj> as crate::Handle>::from_raw(r) }
 }
 
@@ -9394,9 +9481,12 @@ pub fn inst_b_eq_abstract_m_vars_result()
 -> crate::init::prelude::BEq<crate::lean::meta::basic::AbstractMVarsResult> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instBEqAbstractMVarsResult"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::BEq<crate::lean::meta::basic::AbstractMVarsResult> as crate::Handle>::from_raw(r)
     }
@@ -9407,9 +9497,12 @@ pub fn inst_monad_backtrack_saved_state_meta_m()
 -> crate::lean::util::monad_backtrack::MonadBacktrack<crate::Obj> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instMonadBacktrackSavedStateMetaM"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::lean::util::monad_backtrack::MonadBacktrack<crate::Obj> as crate::Handle>::from_raw(
             r,
@@ -9560,9 +9653,12 @@ pub fn realize_const(
 pub fn inst_inhabited_info_cache_key_default() -> crate::lean::meta::basic::InfoCacheKey {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instInhabitedInfoCacheKey_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::meta::basic::InfoCacheKey as crate::Handle>::from_raw(r) }
 }
 
@@ -9625,9 +9721,12 @@ pub fn inst_inhabited_persistent_synth_instance_cache()
 -> crate::init::prelude::Inhabited<crate::lean::meta::basic::PersistentSynthInstanceCache> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_Basic_0__Lean_Meta_instInhabitedPersistentSynthInstanceCache"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::meta::basic::PersistentSynthInstanceCache> as crate::Handle>::from_raw(r)
     }
@@ -10025,9 +10124,12 @@ pub fn reset_def_eq_perm_caches(
 pub fn inst_inhabited_cache() -> crate::init::prelude::Inhabited<crate::lean::meta::basic::Cache> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instInhabitedCache"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::meta::basic::Cache> as crate::Handle>::from_raw(r)
     }
@@ -10070,9 +10172,12 @@ pub fn instantiate_lambda_aux(
 pub fn max_synth_pending_depth() -> crate::lean::data::options::Option<crate::Nat> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_maxSynthPendingDepth"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::data::options::Option<crate::Nat> as crate::Handle>::from_raw(r) }
 }
 
@@ -10165,9 +10270,12 @@ pub fn synth_cache(
 pub fn inst_monad_env_meta_m() -> crate::lean::environment::MonadEnv<crate::Obj> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instMonadEnvMetaM"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::environment::MonadEnv<crate::Obj> as crate::Handle>::from_raw(r) }
 }
 
@@ -10647,9 +10755,12 @@ pub fn inst_inhabited_config_with_key()
 -> crate::init::prelude::Inhabited<crate::lean::meta::basic::ConfigWithKey> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instInhabitedConfigWithKey"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::meta::basic::ConfigWithKey> as crate::Handle>::from_raw(r)
     }
@@ -10682,9 +10793,12 @@ pub fn run_meta_m<T0: crate::Handle>(
 pub fn inst_inhabited_context_default() -> crate::lean::meta::basic::Context {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instInhabitedContext_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::meta::basic::Context as crate::Handle>::from_raw(r) }
 }
 
@@ -10724,9 +10838,9 @@ pub fn get_local_instances(
 pub fn inst_inhabited_can_unfold_predicate_config_default() -> bool {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instInhabitedCanUnfoldPredicateConfig_default"]
-        fn f() -> u8;
+        static G: u8;
     }
-    let r = unsafe { f() };
+    let r = unsafe { G };
     r != 0
 }
 
@@ -11360,9 +11474,9 @@ pub fn forall_meta_telescope_reducing(
 pub fn inst_inhabited_proj_reduction_kind_default() -> crate::lean::meta::basic::ProjReductionKind {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instInhabitedProjReductionKind_default"]
-        fn f() -> u8;
+        static G: u8;
     }
-    let r = unsafe { f() };
+    let r = unsafe { G };
     crate::lean::meta::basic::ProjReductionKind::from_repr(r)
 }
 
@@ -11651,9 +11765,12 @@ pub fn modify_def_eq_transient_cache(
 pub fn inst_inhabited_diagnostics_default() -> crate::lean::meta::basic::Diagnostics {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instInhabitedDiagnostics_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::meta::basic::Diagnostics as crate::Handle>::from_raw(r) }
 }
 
@@ -11674,9 +11791,12 @@ pub fn inst_repr_config_2_repr(
 pub fn inst_alternative_meta_m() -> crate::init::control::basic::Alternative<crate::Obj> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instAlternativeMetaM"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::init::control::basic::Alternative<crate::Obj> as crate::Handle>::from_raw(r) }
 }
 
@@ -11792,9 +11912,12 @@ pub fn inst_inhabited_param_info()
 -> crate::init::prelude::Inhabited<crate::lean::meta::basic::ParamInfo> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instInhabitedParamInfo"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::meta::basic::ParamInfo> as crate::Handle>::from_raw(r)
     }
@@ -11804,9 +11927,12 @@ pub fn inst_inhabited_param_info()
 pub fn inst_repr_config_2() -> crate::init::data::repr::Repr<crate::lean::meta::basic::Config> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instReprConfig__2"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::data::repr::Repr<crate::lean::meta::basic::Config> as crate::Handle>::from_raw(
             r,
@@ -11922,9 +12048,12 @@ pub fn inst_inhabited_context() -> crate::init::prelude::Inhabited<crate::lean::
 {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instInhabitedContext"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::meta::basic::Context> as crate::Handle>::from_raw(r)
     }
@@ -12018,9 +12147,12 @@ pub fn with_inst_implicit_as_implicit<T0: crate::Handle>(
 pub fn inst_inhabited_postponed_entry_default() -> crate::lean::meta::basic::PostponedEntry {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instInhabitedPostponedEntry_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::meta::basic::PostponedEntry as crate::Handle>::from_raw(r) }
 }
 
@@ -12212,9 +12344,12 @@ pub fn inst_hashable_info_cache_key()
 -> crate::init::prelude::Hashable<crate::lean::meta::basic::InfoCacheKey> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instHashableInfoCacheKey"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Hashable<crate::lean::meta::basic::InfoCacheKey> as crate::Handle>::from_raw(r)
     }
@@ -12769,9 +12904,12 @@ pub fn infer_type(
 pub fn inst_add_message_context_meta_m() -> crate::lean::message::AddMessageContext<crate::Obj> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instAddMessageContextMetaM"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::message::AddMessageContext<crate::Obj> as crate::Handle>::from_raw(r) }
 }
 
@@ -12845,9 +12983,12 @@ pub fn is_def_eq(
 pub fn inst_monad_m_ctx_meta_m() -> crate::lean::metavar_context::MonadMCtx<crate::Obj> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instMonadMCtxMetaM"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::metavar_context::MonadMCtx<crate::Obj> as crate::Handle>::from_raw(r) }
 }
 
@@ -13254,9 +13395,12 @@ pub fn inst_hashable_expr_config_cache_key()
 -> crate::init::prelude::Hashable<crate::lean::meta::basic::ExprConfigCacheKey> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instHashableExprConfigCacheKey"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Hashable<crate::lean::meta::basic::ExprConfigCacheKey> as crate::Handle>::from_raw(r)
     }
@@ -13302,9 +13446,12 @@ pub fn inst_inhabited_expr_config_cache_key()
 -> crate::init::prelude::Inhabited<crate::lean::meta::basic::ExprConfigCacheKey> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instInhabitedExprConfigCacheKey"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::meta::basic::ExprConfigCacheKey> as crate::Handle>::from_raw(r)
     }
@@ -13364,9 +13511,12 @@ pub fn inst_inhabited_diagnostics()
 -> crate::init::prelude::Inhabited<crate::lean::meta::basic::Diagnostics> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instInhabitedDiagnostics"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::meta::basic::Diagnostics> as crate::Handle>::from_raw(r)
     }
@@ -13376,9 +13526,12 @@ pub fn inst_inhabited_diagnostics()
 pub fn inst_inhabited_param_info_default() -> crate::lean::meta::basic::ParamInfo {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instInhabitedParamInfo_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::meta::basic::ParamInfo as crate::Handle>::from_raw(r) }
 }
 
@@ -13442,9 +13595,12 @@ pub fn save_state(
 pub fn inst_inhabited_def_eq_cache_key_default() -> crate::lean::meta::basic::DefEqCacheKey {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_instInhabitedDefEqCacheKey_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::meta::basic::DefEqCacheKey as crate::Handle>::from_raw(r) }
 }
 

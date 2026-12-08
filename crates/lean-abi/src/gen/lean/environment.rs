@@ -4061,9 +4061,12 @@ pub fn inst_type_name_realize_const_key()
 -> crate::init::dynamic::TypeName<crate::lean::environment::RealizeConstKey> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Environment_0__Lean_Environment_instTypeNameRealizeConstKey"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::dynamic::TypeName<crate::lean::environment::RealizeConstKey> as crate::Handle>::from_raw(r)
     }
@@ -4866,9 +4869,12 @@ pub fn inst_inhabited_module_data()
 -> crate::init::prelude::Inhabited<crate::lean::environment::ModuleData> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedModuleData"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::environment::ModuleData> as crate::Handle>::from_raw(r)
     }
@@ -4928,9 +4934,12 @@ pub fn finalize_import(
 pub fn environment__private_1() -> crate::lean::environment::EnvironmentHeader {
     unsafe extern "C" {
         #[link_name = "l_Lean_Kernel_Environment___private__1"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::environment::EnvironmentHeader as crate::Handle>::from_raw(r) }
 }
 
@@ -5034,9 +5043,12 @@ pub fn inst_inhabited_async_consts()
 -> crate::init::prelude::Inhabited<crate::lean::environment::AsyncConsts> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Environment_0__Lean_instInhabitedAsyncConsts"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::environment::AsyncConsts> as crate::Handle>::from_raw(r)
     }
@@ -5201,9 +5213,12 @@ pub fn inst_repr_constant_kind()
 -> crate::init::data::repr::Repr<crate::Boxed<crate::lean::environment::ConstantKind>> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instReprConstantKind"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::data::repr::Repr<crate::Boxed<crate::lean::environment::ConstantKind>> as crate::Handle>::from_raw(r)
     }
@@ -5213,9 +5228,12 @@ pub fn inst_repr_constant_kind()
 pub fn inst_inhabited_env_extension_state() -> crate::init::prelude::Inhabited<crate::Obj> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedEnvExtensionState"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::init::prelude::Inhabited<crate::Obj> as crate::Handle>::from_raw(r) }
 }
 
@@ -5223,9 +5241,9 @@ pub fn inst_inhabited_env_extension_state() -> crate::init::prelude::Inhabited<c
 pub fn inst_inhabited_constant_kind_default() -> crate::lean::environment::ConstantKind {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedConstantKind_default"]
-        fn f() -> u8;
+        static G: u8;
     }
-    let r = unsafe { f() };
+    let r = unsafe { G };
     crate::lean::environment::ConstantKind::from_repr(r)
 }
 
@@ -5257,9 +5275,9 @@ pub fn find_const_val_q(
 pub fn inst_inhabited_visibility() -> u8 {
     unsafe extern "C" {
         #[link_name = "l_Lean_Environment_instInhabitedVisibility"]
-        fn f() -> u8;
+        static G: u8;
     }
-    let r = unsafe { f() };
+    let r = unsafe { G };
     r
 }
 
@@ -5268,9 +5286,12 @@ pub fn inst_b_eq_async_branch()
 -> crate::init::prelude::BEq<crate::Boxed<crate::lean::environment::AsyncBranch>> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instBEqAsyncBranch"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::BEq<crate::Boxed<crate::lean::environment::AsyncBranch>> as crate::Handle>::from_raw(r)
     }
@@ -5983,9 +6004,9 @@ pub fn get_main_module<T0: crate::Handle>(
 pub fn inst_inhabited_visibility_default() -> crate::lean::environment::Visibility {
     unsafe extern "C" {
         #[link_name = "l_Lean_Environment_instInhabitedVisibility_default"]
-        fn f() -> u8;
+        static G: u8;
     }
-    let r = unsafe { f() };
+    let r = unsafe { G };
     crate::lean::environment::Visibility::from_repr(r)
 }
 
@@ -6112,9 +6133,12 @@ pub fn async_env_elim<T0: crate::Handle>(
 pub fn inst_inhabited_module_data_default() -> crate::lean::environment::ModuleData {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedModuleData_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::environment::ModuleData as crate::Handle>::from_raw(r) }
 }
 
@@ -6194,9 +6218,12 @@ pub fn get_module_ir_entries<T0: crate::Handle, T1: crate::Handle, T2: crate::Ha
 pub fn inst_b_eq_module_idx() -> crate::init::prelude::BEq<crate::Nat> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instBEqModuleIdx"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::init::prelude::BEq<crate::Nat> as crate::Handle>::from_raw(r) }
 }
 
@@ -6204,9 +6231,12 @@ pub fn inst_b_eq_module_idx() -> crate::init::prelude::BEq<crate::Nat> {
 pub fn env_extension_entry_spec() -> crate::init::prelude::Subtype<crate::Obj, crate::Obj> {
     unsafe extern "C" {
         #[link_name = "l_Lean_EnvExtensionEntrySpec"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::init::prelude::Subtype<crate::Obj, crate::Obj> as crate::Handle>::from_raw(r) }
 }
 
@@ -6214,9 +6244,12 @@ pub fn env_extension_entry_spec() -> crate::init::prelude::Subtype<crate::Obj, c
 pub fn inst_inhabited_effective_import_default() -> crate::lean::environment::EffectiveImport {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedEffectiveImport_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::environment::EffectiveImport as crate::Handle>::from_raw(r) }
 }
 
@@ -6396,9 +6429,12 @@ pub fn unknown_constant_elim<T0: crate::Handle>(
 pub fn num_tracked_exts_ref() -> crate::Obj {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Environment_0__Lean_EnvExtension_numTrackedExtsRef"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::Obj as crate::Handle>::from_raw(r) }
 }
 
@@ -6492,9 +6528,12 @@ pub fn mark_quot_init(
 pub fn env_extensions_ref() -> crate::Obj {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Environment_0__Lean_EnvExtension_envExtensionsRef"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::Obj as crate::Handle>::from_raw(r) }
 }
 
@@ -6635,9 +6674,12 @@ pub fn set_checked_sync(
 pub fn inst_inhabited_async_consts_default() -> crate::lean::environment::AsyncConsts {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedAsyncConsts_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::environment::AsyncConsts as crate::Handle>::from_raw(r) }
 }
 
@@ -6645,9 +6687,12 @@ pub fn inst_inhabited_async_consts_default() -> crate::lean::environment::AsyncC
 pub fn skip_kernel_tc() -> crate::lean::data::options::Option<crate::Boxed<bool>> {
     unsafe extern "C" {
         #[link_name = "l_Lean_debug_skipKernelTC"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::lean::data::options::Option<crate::Boxed<bool>> as crate::Handle>::from_raw(r)
     }
@@ -6671,9 +6716,12 @@ pub fn inst_inhabited_import_state()
 -> crate::init::prelude::Inhabited<crate::lean::environment::ImportState> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedImportState"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::environment::ImportState> as crate::Handle>::from_raw(r)
     }
@@ -6683,9 +6731,12 @@ pub fn inst_inhabited_import_state()
 pub fn inst_inhabited_async_constant_info_default() -> crate::lean::environment::AsyncConstantInfo {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedAsyncConstantInfo_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::environment::AsyncConstantInfo as crate::Handle>::from_raw(r) }
 }
 
@@ -6693,9 +6744,12 @@ pub fn inst_inhabited_async_constant_info_default() -> crate::lean::environment:
 pub fn inst_to_string_module_idx() -> crate::init::data::to_string::basic::ToString<crate::Nat> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instToStringModuleIdx"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::data::to_string::basic::ToString<crate::Nat> as crate::Handle>::from_raw(r)
     }
@@ -7028,9 +7082,12 @@ pub fn inst_inhabited_async_constant_info()
 -> crate::init::prelude::Inhabited<crate::lean::environment::AsyncConstantInfo> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedAsyncConstantInfo"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::environment::AsyncConstantInfo> as crate::Handle>::from_raw(r)
     }
@@ -7041,9 +7098,12 @@ pub fn inst_leo_lean_level()
 -> crate::init::prelude::LE<crate::Boxed<crate::lean::environment::OLeanLevel>> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instLEOLeanLevel"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::LE<crate::Boxed<crate::lean::environment::OLeanLevel>> as crate::Handle>::from_raw(r)
     }
@@ -7142,9 +7202,12 @@ pub fn get_gen_at(
 pub fn inst_inhabited_import_state_default() -> crate::lean::environment::ImportState {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedImportState_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::environment::ImportState as crate::Handle>::from_raw(r) }
 }
 
@@ -7368,9 +7431,12 @@ pub fn commit_check_env(
 pub fn inst_inhabited_decl_change_log_default() -> crate::lean::environment::DeclChangeLog {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedDeclChangeLog_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::environment::DeclChangeLog as crate::Handle>::from_raw(r) }
 }
 
@@ -7401,9 +7467,12 @@ pub fn inst_repr_constant_kind_repr(
 pub fn inst_inhabited_async_mode_default() -> crate::lean::environment::AsyncMode {
     unsafe extern "C" {
         #[link_name = "l_Lean_EnvExtension_instInhabitedAsyncMode_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::environment::AsyncMode as crate::Handle>::from_raw(r) }
 }
 
@@ -7563,9 +7632,12 @@ pub fn inst_type_name_realize_const_result()
 -> crate::init::dynamic::TypeName<crate::lean::environment::RealizeConstResult> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Environment_0__Lean_Environment_instTypeNameRealizeConstResult"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::dynamic::TypeName<crate::lean::environment::RealizeConstResult> as crate::Handle>::from_raw(r)
     }
@@ -7638,9 +7710,9 @@ pub fn ctor_idx__impl___(x0: crate::lean::environment::ConstantKind) -> crate::N
 pub fn inst_inhabited_constant_kind() -> u8 {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedConstantKind"]
-        fn f() -> u8;
+        static G: u8;
     }
-    let r = unsafe { f() };
+    let r = unsafe { G };
     r
 }
 
@@ -7811,9 +7883,12 @@ pub fn export_ir_entries(
 pub fn inst_hashable_module_idx() -> crate::init::prelude::Hashable<crate::Nat> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instHashableModuleIdx"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::init::prelude::Hashable<crate::Nat> as crate::Handle>::from_raw(r) }
 }
 
@@ -8017,9 +8092,12 @@ pub fn update_env_attributes(
 pub fn def_height_override_ext() -> crate::lean::environment::EnvExtension<crate::Obj> {
     unsafe extern "C" {
         #[link_name = "l_Lean_defHeightOverrideExt"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::environment::EnvExtension<crate::Obj> as crate::Handle>::from_raw(r) }
 }
 
@@ -8117,9 +8195,12 @@ pub fn commit_checked(
 pub fn _auto_param() -> crate::init::prelude::Syntax {
     unsafe extern "C" {
         #[link_name = "l_Lean_PersistentEnvExtensionDescrCore_name___autoParam"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::init::prelude::Syntax as crate::Handle>::from_raw(r) }
 }
 
@@ -8157,9 +8238,12 @@ pub fn inst_b_eq_visibility()
 -> crate::init::prelude::BEq<crate::Boxed<crate::lean::environment::Visibility>> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Environment_instBEqVisibility"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::BEq<crate::Boxed<crate::lean::environment::Visibility>> as crate::Handle>::from_raw(r)
     }
@@ -8274,9 +8358,12 @@ pub fn inst_inhabited_decl_change_log()
 -> crate::init::prelude::Inhabited<crate::lean::environment::DeclChangeLog> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedDeclChangeLog"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::environment::DeclChangeLog> as crate::Handle>::from_raw(r)
     }
@@ -8455,9 +8542,12 @@ pub fn thm_elim<T0: crate::Handle>(t1: crate::lean::environment::ConstantKind, t
 pub fn inst_inhabited_diagnostics_default() -> crate::lean::environment::Diagnostics {
     unsafe extern "C" {
         #[link_name = "l_Lean_Kernel_instInhabitedDiagnostics_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::environment::Diagnostics as crate::Handle>::from_raw(r) }
 }
 
@@ -8466,9 +8556,12 @@ pub fn inst_inhabited_diagnostics()
 -> crate::init::prelude::Inhabited<crate::lean::environment::Diagnostics> {
     unsafe extern "C" {
         #[link_name = "l_Lean_Kernel_instInhabitedDiagnostics"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::environment::Diagnostics> as crate::Handle>::from_raw(r)
     }
@@ -8921,9 +9014,12 @@ pub fn inst_b_eq_realize_const_key()
 -> crate::init::prelude::BEq<crate::lean::environment::RealizeConstKey> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Environment_0__Lean_Environment_instBEqRealizeConstKey"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::BEq<crate::lean::environment::RealizeConstKey> as crate::Handle>::from_raw(r)
     }
@@ -9033,9 +9129,12 @@ pub fn mk_fallback_const_info(
 pub fn inst_inhabited_module_idx() -> crate::init::prelude::Inhabited<crate::Nat> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedModuleIdx"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::init::prelude::Inhabited<crate::Nat> as crate::Handle>::from_raw(r) }
 }
 
@@ -9257,9 +9356,12 @@ pub fn inst_hashable_realize_const_key()
 -> crate::init::prelude::Hashable<crate::lean::environment::RealizeConstKey> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Environment_0__Lean_Environment_instHashableRealizeConstKey"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Hashable<crate::lean::environment::RealizeConstKey> as crate::Handle>::from_raw(r)
     }
@@ -9270,9 +9372,12 @@ pub fn inst_b_eq_constant_kind()
 -> crate::init::prelude::BEq<crate::Boxed<crate::lean::environment::ConstantKind>> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instBEqConstantKind"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::BEq<crate::Boxed<crate::lean::environment::ConstantKind>> as crate::Handle>::from_raw(r)
     }
@@ -9432,9 +9537,12 @@ pub fn inst_inhabited_async_mode()
 -> crate::init::prelude::Inhabited<crate::lean::environment::AsyncMode> {
     unsafe extern "C" {
         #[link_name = "l_Lean_EnvExtension_instInhabitedAsyncMode"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::environment::AsyncMode> as crate::Handle>::from_raw(r)
     }
@@ -9498,9 +9606,12 @@ pub fn finalize_persistent_extensions(
 pub fn env_extension_state_spec() -> crate::init::core::Sigma<crate::Obj, crate::Obj> {
     unsafe extern "C" {
         #[link_name = "l_Lean_EnvExtensionStateSpec"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::init::core::Sigma<crate::Obj, crate::Obj> as crate::Handle>::from_raw(r) }
 }
 
@@ -9703,9 +9814,12 @@ pub fn realize_const(
 pub fn persistent_env_extensions_ref() -> crate::Obj {
     unsafe extern "C" {
         #[link_name = "l_Lean_persistentEnvExtensionsRef"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::Obj as crate::Handle>::from_raw(r) }
 }
 
@@ -9983,9 +10097,12 @@ pub fn inst_type_name_async_consts()
 -> crate::init::dynamic::TypeName<crate::lean::environment::AsyncConsts> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Environment_0__Lean_instTypeNameAsyncConsts"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::dynamic::TypeName<crate::lean::environment::AsyncConsts> as crate::Handle>::from_raw(r)
     }
@@ -10259,9 +10376,12 @@ pub fn get_ir_extra_const_names(
 pub fn _auto_1() -> crate::init::prelude::Syntax {
     unsafe extern "C" {
         #[link_name = "l_Lean_registerEnvExtension___auto__1"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::init::prelude::Syntax as crate::Handle>::from_raw(r) }
 }
 
@@ -10411,9 +10531,12 @@ pub fn environment_enable_diag(
 pub fn invalid_ext_msg() -> crate::Str {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Environment_0__Lean_EnvExtension_invalidExtMsg"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::Str as crate::Handle>::from_raw(r) }
 }
 
@@ -10631,9 +10754,12 @@ pub fn inst_ord_o_lean_level()
 -> crate::init::data::ord::basic::Ord<crate::Boxed<crate::lean::environment::OLeanLevel>> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instOrdOLeanLevel"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::data::ord::basic::Ord<crate::Boxed<crate::lean::environment::OLeanLevel>> as crate::Handle>::from_raw(r)
     }
@@ -10877,9 +11003,12 @@ pub fn inst_lto_lean_level()
 -> crate::init::prelude::LT<crate::Boxed<crate::lean::environment::OLeanLevel>> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instLTOLeanLevel"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::LT<crate::Boxed<crate::lean::environment::OLeanLevel>> as crate::Handle>::from_raw(r)
     }
@@ -10927,9 +11056,12 @@ pub fn inst_repr_o_lean_level()
 -> crate::init::data::repr::Repr<crate::Boxed<crate::lean::environment::OLeanLevel>> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instReprOLeanLevel"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::data::repr::Repr<crate::Boxed<crate::lean::environment::OLeanLevel>> as crate::Handle>::from_raw(r)
     }
@@ -11002,9 +11134,12 @@ pub fn inst_inhabited_effective_import()
 -> crate::init::prelude::Inhabited<crate::lean::environment::EffectiveImport> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedEffectiveImport"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::environment::EffectiveImport> as crate::Handle>::from_raw(r)
     }

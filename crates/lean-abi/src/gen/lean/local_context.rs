@@ -486,9 +486,12 @@ pub fn inst_repr_local_decl_kind()
 -> crate::init::data::repr::Repr<crate::Boxed<crate::lean::local_context::LocalDeclKind>> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instReprLocalDeclKind"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::data::repr::Repr<crate::Boxed<crate::lean::local_context::LocalDeclKind>> as crate::Handle>::from_raw(r)
     }
@@ -905,9 +908,12 @@ pub fn local_decl_ctor_elim<T0: crate::Handle>(
 pub fn empty() -> crate::lean::local_context::LocalContext {
     unsafe extern "C" {
         #[link_name = "l_Lean_LocalContext_empty"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::local_context::LocalContext as crate::Handle>::from_raw(r) }
 }
 
@@ -916,9 +922,12 @@ pub fn inst_inhabited_local_context()
 -> crate::init::prelude::Inhabited<crate::lean::local_context::LocalContext> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedLocalContext"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::local_context::LocalContext> as crate::Handle>::from_raw(r)
     }
@@ -1003,9 +1012,12 @@ pub fn add_decl(
 pub fn inst_inhabited_local_decl_default() -> crate::lean::local_context::LocalDecl {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedLocalDecl_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::local_context::LocalDecl as crate::Handle>::from_raw(r) }
 }
 
@@ -1402,9 +1414,12 @@ pub fn inst_hashable_local_decl_kind()
 -> crate::init::prelude::Hashable<crate::Boxed<crate::lean::local_context::LocalDeclKind>> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instHashableLocalDeclKind"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Hashable<crate::Boxed<crate::lean::local_context::LocalDeclKind>> as crate::Handle>::from_raw(r)
     }
@@ -1568,9 +1583,9 @@ pub fn mk_empty(a0: crate::Unit) -> crate::lean::local_context::LocalContext {
 pub fn inst_inhabited_local_decl_kind() -> u8 {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedLocalDeclKind"]
-        fn f() -> u8;
+        static G: u8;
     }
-    let r = unsafe { f() };
+    let r = unsafe { G };
     r
 }
 
@@ -1732,9 +1747,12 @@ pub fn inst_inhabited_local_decl()
 -> crate::init::prelude::Inhabited<crate::lean::local_context::LocalDecl> {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedLocalDecl"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::local_context::LocalDecl> as crate::Handle>::from_raw(r)
     }
@@ -2105,9 +2123,9 @@ pub fn binder_info(a0: &crate::lean::local_context::LocalDecl) -> crate::lean::e
 pub fn inst_inhabited_local_decl_kind_default() -> crate::lean::local_context::LocalDeclKind {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedLocalDeclKind_default"]
-        fn f() -> u8;
+        static G: u8;
     }
-    let r = unsafe { f() };
+    let r = unsafe { G };
     crate::lean::local_context::LocalDeclKind::from_repr(r)
 }
 
@@ -2418,9 +2436,12 @@ pub fn is_empty(lctx0: &crate::lean::local_context::LocalContext) -> bool {
 pub fn inst_inhabited_local_context_default() -> crate::lean::local_context::LocalContext {
     unsafe extern "C" {
         #[link_name = "l_Lean_instInhabitedLocalContext_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::local_context::LocalContext as crate::Handle>::from_raw(r) }
 }
 

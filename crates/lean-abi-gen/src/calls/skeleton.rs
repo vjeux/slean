@@ -530,9 +530,24 @@ fn function(
     );
     let _ = writeln!(s, "    unsafe extern \"C\" {{");
     let _ = writeln!(s, "        #[link_name = \"{symbol}\"]");
-    let _ = writeln!(s, "        fn f({}) -> {c_ret};", c_params.join(", "));
-    let _ = writeln!(s, "    }}");
-    let _ = writeln!(s, "    let r = unsafe {{ f({}) }};", c_args.join(", "));
+    if d.params().is_empty() && matches!(d, Decl::Fdecl { .. }) {
+        // A constant compiles to a global variable (computed by the module's initializer, or
+        // static data), not a function: read it, with a new reference for the caller.
+        let _ = writeln!(s, "        static G: {c_ret};");
+        let _ = writeln!(s, "    }}");
+        if rty.is_scalar() {
+            let _ = writeln!(s, "    let r = unsafe {{ G }};");
+        } else {
+            let _ = writeln!(
+                s,
+                "    let r = unsafe {{\n        slean_rt::lean::lean_inc(G);\n        G\n    }};"
+            );
+        }
+    } else {
+        let _ = writeln!(s, "        fn f({}) -> {c_ret};", c_params.join(", "));
+        let _ = writeln!(s, "    }}");
+        let _ = writeln!(s, "    let r = unsafe {{ f({}) }};", c_args.join(", "));
+    }
     let _ = writeln!(s, "    {decode}");
     let _ = writeln!(s, "}}\n");
     Ok(s)

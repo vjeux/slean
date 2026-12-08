@@ -174,7 +174,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         return Ok(());
     }
     if args.iter().any(|a| a == "--exports") {
-        return write_exports(&args, &sysroot);
+        return write_exports(&args);
     }
     if args.iter().any(|a| a == "--sig") {
         let search = vec![sysroot.join("lib").join("lean")];
@@ -536,6 +536,26 @@ fn scan_symbols(args: &[String], sysroot: &std::path::Path) -> Result<(), String
 /// The calls a C module initializer makes for its init declarations, in order: the `res = f();`
 /// lines of function `fname` in `text` (Lean's generated C), without the imports' initializers
 /// (`res = <init>(builtin);`). `None` when `text` has no such function.
+/// The imports' initializers a module's C initializer `fname` calls (`res = <f>(builtin);`), in
+/// order, as their stems (`initialize_<stem>`).
+fn c_import_calls(text: &str, fname: &str) -> Vec<String> {
+    let header = format!("LEAN_EXPORT lean_object* {fname}(uint8_t builtin) {{");
+    let Some(start) = text.find(&header) else {
+        return Vec::new();
+    };
+    let body = &text[start..];
+    let body = &body[..body.find("\n}\n").unwrap_or(body.len())];
+    body.lines()
+        .filter_map(|l| l.trim_start().strip_prefix("res = "))
+        .filter_map(|r| r.strip_suffix("(builtin);"))
+        .map(|f| {
+            f.trim_start_matches("runtime_")
+                .trim_start_matches("initialize_")
+                .to_string()
+        })
+        .collect()
+}
+
 fn c_init_calls(text: &str, fname: &str) -> Option<Vec<String>> {
     let header = format!("LEAN_EXPORT lean_object* {fname}(uint8_t builtin) {{");
     let start = text.find(&header)?;
@@ -568,7 +588,7 @@ fn c_init_calls(text: &str, fname: &str) -> Option<Vec<String>> {
 /// the module swaps whole. The required symbols come from the compiled objects (`--obj`, default
 /// `target/slean/obj`, from `cargo xtask slean`) and Lean's build (`--lean-build`, the directory
 /// with `lib/temp/libleanshell.a`).
-fn write_exports(args: &[String], sysroot: &std::path::Path) -> Result<(), String> {
+fn write_exports(args: &[String]) -> Result<(), String> {
     use std::collections::{BTreeMap, BTreeSet};
     use std::fmt::Write as _;
     let flag = |f: &str| {
@@ -593,7 +613,9 @@ fn write_exports(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
         eprintln!("abi-gen: no crates/*/ports.txt");
         return Ok(());
     }
-    let search = vec![sysroot.join("lib").join("lean")];
+    // The modules as the linked objects were compiled: the Lean build's own .oleans and .ir, with
+    // slean's lean-patches (a patch can add an import, as 0040 does to Lean.Elab.Import).
+    let search = vec![lean_build.join("lib").join("lean")];
     let mut tdb = TypeDb::load(&search[0])?;
     let _ = tdb.emit_views(&|m: &str| !m.starts_with("Lake"));
     let env = slean_ir::fileenv::FileEnv::open_modules(
@@ -630,7 +652,14 @@ fn write_exports(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                 &tdb, &env, &mut st, module, &ir.decls, ports,
             )?;
             let skip: BTreeSet<String> = symbols.iter().cloned().collect();
-            let raw = crate::lean_patches::skeleton(module, &ir, &obj, &referenced, &skip)?;
+            let raw = crate::lean_patches::skeleton(
+                module,
+                &ir,
+                &obj,
+                &referenced,
+                &skip,
+                &crate::lean_patches::import_order(&env, module),
+            )?;
             let name = module.replace('.', "_").to_lowercase();
             let _ = writeln!(out, "/// `{module}`.\npub mod {name} {{");
             for l in raw.lines().filter(|l| !l.starts_with("//!")) {
@@ -680,13 +709,17 @@ fn check_init_order(args: &[String], sysroot: &std::path::Path) -> Result<(), St
         .and_then(|i| args.get(i + 1))
         .map(PathBuf::from)
         .ok_or("--check-init-order needs the directory of Lean's generated C")?;
-    let search = vec![sysroot.join("lib").join("lean")];
+    // The .oleans of the same build as the C (`<build>/lib/temp` → `<build>/lib/lean`), so that
+    // slean's lean-patches are on both sides; the sysroot's otherwise.
+    let built = dir.parent().map(|p| p.join("lean")).filter(|p| p.is_dir());
+    let search = vec![built.unwrap_or_else(|| sysroot.join("lib").join("lean"))];
     let roots: Vec<Name> = ["Init", "Std", "Lean", "Lake"]
         .map(Name::from_dotted)
         .to_vec();
     let env = slean_ir::fileenv::FileEnv::open_modules(&roots, &search)?;
     let (mut modules, mut entries, mut bad, mut no_c) = (0, 0, 0, 0);
     let (mut set_diffs, mut constants, mut reordered) = (0, 0, 0);
+    let (mut import_diffs, mut imports) = (0, 0);
     for m in env.module_infos() {
         let module = m.name.to_string();
         let order = match lean_abi_gen::calls::init_schedule(&search, &module) {
@@ -747,6 +780,41 @@ fn check_init_order(args: &[String], sysroot: &std::path::Path) -> Result<(), St
         };
         modules += 1;
         let mut differs = false;
+        // spec 016 FR3: the generated initializers run the imports `ordered_imports` lists, from
+        // the header; C's initializers run exactly those, in that order.
+        {
+            let header = crate::lean_patches::import_order_of(&m);
+            let stems: std::collections::BTreeSet<&str> =
+                header.iter().map(|(s, _)| s.as_str()).collect();
+            let lists = crate::lean_patches::ordered_imports(&module, &header, &stems, &stems)?;
+            let phases: Vec<(&str, Vec<String>, &Vec<&str>)> =
+                if c_init_calls(&text, &runtime).is_some() {
+                    vec![
+                        ("runtime", c_import_calls(&text, &runtime), &lists.runtime),
+                        ("comptime", c_import_calls(&text, &comptime), &lists.meta),
+                    ]
+                } else {
+                    vec![("all", c_import_calls(&text, &all), &lists.all)]
+                };
+            for (phase, c_imports, mine) in phases {
+                imports += c_imports.len();
+                // An import the header lists twice is initialized twice by C; the second call
+                // returns at once (each initializer runs once), so first occurrences decide.
+                let mut firsts: Vec<&str> = Vec::new();
+                for c in &c_imports {
+                    if !firsts.contains(&c.as_str()) {
+                        firsts.push(c);
+                    }
+                }
+                if firsts != *mine {
+                    differs = true;
+                    import_diffs += 1;
+                    println!(
+                        "{module} ({phase}): C runs the imports as {c_imports:?}; the generated initializer as {mine:?}"
+                    );
+                }
+            }
+        }
         for (phase, calls, expected) in phases {
             entries += expected.len();
             constants += calls.iter().filter(|c| c.starts_with('=')).count();
@@ -795,7 +863,7 @@ fn check_init_order(args: &[String], sysroot: &std::path::Path) -> Result<(), St
         }
     }
     println!(
-        "init schedule: {modules} modules with C checked ({entries} steps, {constants} eager constants in C); {bad} differ (init entries out of order or other constants; {set_diffs} phases with different constant sets); {reordered} phases order independent steps differently; {no_c} without a C file"
+        "init schedule: {modules} modules with C checked ({entries} steps, {constants} eager constants in C, {imports} import initializer calls); {bad} differ (init entries out of order, other constants, or imports out of header order: {set_diffs} phases with different constant sets, {import_diffs} modules with imports out of order); {reordered} phases order independent steps differently; {no_c} without a C file"
     );
     if bad > 0 {
         return Err(format!("{bad} modules differ"));

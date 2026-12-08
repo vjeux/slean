@@ -21,6 +21,8 @@ opaque instantiateTypeLevelParams : ConstantVal → List Level → CoreM Expr
 @[extern "l_SleanAbi_ofOptions"] opaque ofOptions : @& Options → OptionFlags
 @[extern "l_SleanAbi_smartUnfolding"] opaque smartUnfolding : OptionFlags → Bool
 @[extern "l_SleanAbi_isMaxHeartbeat"] opaque isMaxHeartbeat : Exception → Bool
+@[extern "l_SleanAbi_invalidExtMsg"] opaque invalidExtMsg : Unit → String
+@[extern "l_SleanAbi_defaultOptionFlags"] opaque defaultOptionFlags : Unit → OptionFlags
 end SleanAbi
 
 /-- `rust` and `lean` return the same value, or throw exceptions with the same message. -/
@@ -70,6 +72,10 @@ def tests : MetaM Bool := do
     ok := (← check s!"smartUnfolding {opts}" (SleanAbi.smartUnfolding f == f.smartUnfolding)) && ok
   for ex in [Exception.error .missing "x", Exception.internal ⟨0⟩] do
     ok := (← check "isMaxHeartbeat" (SleanAbi.isMaxHeartbeat ex == ex.isMaxHeartbeat)) && ok
+  -- spec 016 FR7: constants' skeleton functions read their globals.
+  ok := (← check "invalidExtMsg"
+    (SleanAbi.invalidExtMsg () == "invalid environment extension has been accessed")) && ok
+  ok := (← check "instInhabitedOptionFlags" (SleanAbi.defaultOptionFlags () == default)) && ok
   return ok
 
 def main : IO UInt32 := do

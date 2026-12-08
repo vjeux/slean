@@ -597,9 +597,12 @@ pub fn inst_inhabited_result()
 -> crate::init::prelude::Inhabited<crate::lean::meta::let_to_have::Result> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_instInhabitedResult"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe {
         <crate::init::prelude::Inhabited<crate::lean::meta::let_to_have::Result> as crate::Handle>::from_raw(r)
     }
@@ -1304,9 +1307,12 @@ pub fn ensure_type(
 pub fn inst_coe_result_expr() -> crate::init::coe::Coe<crate::lean::expr::Expr> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_instCoeResultExpr"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::init::coe::Coe<crate::lean::expr::Expr> as crate::Handle>::from_raw(r) }
 }
 
@@ -1402,8 +1408,11 @@ pub fn visit_forall(
 pub fn default() -> crate::lean::meta::let_to_have::Result {
     unsafe extern "C" {
         #[link_name = "l_Lean_Meta_LetToHave_instInhabitedResult_default"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::lean::meta::let_to_have::Result as crate::Handle>::from_raw(r) }
 }

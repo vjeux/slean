@@ -121,9 +121,12 @@ pub fn save<T0: crate::Handle>(
 pub fn compactor_spec() -> crate::init::prelude::Subtype<crate::Obj, crate::Obj> {
     unsafe extern "C" {
         #[link_name = "l___private_Lean_CompactedRegion_0__Lean_CompactorSpec"]
-        fn f() -> *mut crate::lean_object;
+        static G: *mut crate::lean_object;
     }
-    let r = unsafe { f() };
+    let r = unsafe {
+        slean_rt::lean::lean_inc(G);
+        G
+    };
     unsafe { <crate::init::prelude::Subtype<crate::Obj, crate::Obj> as crate::Handle>::from_raw(r) }
 }
 

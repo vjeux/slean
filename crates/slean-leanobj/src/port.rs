@@ -582,10 +582,42 @@ pub fn original_global(symbol: &str) -> *mut lean_object {
 /// after `globals`, copied and shared the same way.
 #[macro_export]
 macro_rules! module_init {
+    // Without `phases`, the runtime initializer runs every import's runtime initializer and the
+    // comptime one none.
     (
         module: $module:expr,
         names: $rt:ident, $meta:ident, $init:ident;
         imports: [$($imp:ident: $imp_rt:ident, $imp_init:ident),* $(,)?];
+        globals: $globals:tt;
+        $(scalar_globals: $sg:tt;)?
+        aliases: $aliases:tt;
+        $(local_aliases: $la:tt;)?
+        $(once_aliases: $oa:tt;)?
+        runtime: $runtime:expr;
+        meta: $meta_body:expr;
+    ) => {
+        $crate::module_init! {
+            module: $module,
+            names: $rt, $meta, $init;
+            imports: [$($imp: $imp_rt, $imp_init),*];
+            phases: runtime [$($imp_rt),*], meta [];
+            globals: $globals;
+            $(scalar_globals: $sg;)?
+            aliases: $aliases;
+            $(local_aliases: $la;)?
+            $(once_aliases: $oa;)?
+            runtime: $runtime;
+            meta: $meta_body;
+        }
+    };
+    // `phases`, as Lean's `emitInitFn`: the runtime initializer runs the non-`meta` imports'
+    // runtime initializers, the comptime one the `meta` imports' runtime initializers; the
+    // combined initializer (`imports`) runs every import's.
+    (
+        module: $module:expr,
+        names: $rt:ident, $meta:ident, $init:ident;
+        imports: [$($imp:ident: $imp_rt:ident, $imp_init:ident),* $(,)?];
+        phases: runtime [$($rimp:ident),* $(,)?], meta [$($mimp:ident),* $(,)?];
         globals: [$($g:ident),* $(,)?];
         $(scalar_globals: [$($sg:ident: $st:ty),* $(,)?];)?
         aliases: [$($alias:ident),* $(,)?];
@@ -597,10 +629,23 @@ macro_rules! module_init {
         mod __module_init {
             unsafe extern "C" {
                 $(
-                    pub fn $imp_rt(builtin: u8) -> *mut $crate::__lean::lean_object;
                     pub fn $imp_init(builtin: u8) -> *mut $crate::__lean::lean_object;
                 )*
                 pub fn lean_initialize_runtime_module();
+            }
+            pub mod rt {
+                unsafe extern "C" {
+                    $(
+                        pub fn $rimp(builtin: u8) -> *mut $crate::__lean::lean_object;
+                    )*
+                }
+            }
+            pub mod meta {
+                unsafe extern "C" {
+                    $(
+                        pub fn $mimp(builtin: u8) -> *mut $crate::__lean::lean_object;
+                    )*
+                }
             }
             pub static mut RUNTIME: bool = false;
             pub static mut META: bool = false;
@@ -684,7 +729,7 @@ macro_rules! module_init {
                 }
                 __module_init::lean_initialize_runtime_module();
                 $(
-                    let res = __module_init::$imp_rt(builtin);
+                    let res = __module_init::rt::$rimp(builtin);
                     if lean_io_result_is_error(res) {
                         return res;
                     }
@@ -715,6 +760,13 @@ macro_rules! module_init {
                     return lean_io_result_mk_ok(lean_box(0));
                 }
                 __module_init::META = true;
+                $(
+                    let res = __module_init::meta::$mimp(builtin);
+                    if lean_io_result_is_error(res) {
+                        return res;
+                    }
+                    lean_dec_ref(res);
+                )*
                 if let Some(err) = body(builtin) {
                     return err;
                 }
