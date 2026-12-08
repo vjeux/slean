@@ -2,6 +2,7 @@
 pub mod class;
 pub mod core_m;
 pub mod data;
+pub mod doc_string;
 pub mod elab;
 pub mod environment;
 pub mod exception;
@@ -11,5 +12,7 @@ pub mod local_context;
 pub mod message;
 pub mod meta;
 pub mod metavar_context;
+pub mod parser;
+pub mod pretty_printer;
 pub mod reserved_name_action;
 pub mod util;

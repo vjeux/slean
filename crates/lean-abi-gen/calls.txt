@@ -61,3 +61,26 @@ Lean.Level
 # maxRecDepth.
 Init.Prelude
 Lean.Util.RecDepth
+# The runtime track's grammar generator (spec 024 FR4): the combinators the built-in grammars
+# call (ported or not), the formatter and parenthesizer combinators, and the grammar modules,
+# for references between them.
+Lean.Parser.Types
+Lean.Parser.Basic
+Lean.Parser.Extra
+Lean.Parser.Extension
+Lean.Parser.StrInterpolation
+Lean.PrettyPrinter.Formatter
+Lean.PrettyPrinter.Parenthesizer
+Lean.DocString.Parser
+Lean.Parser.Term.Doc
+Lean.Parser.Level
+Lean.Parser.Attr
+Lean.Parser.Term.Basic
+Lean.Parser.Term
+Lean.Parser.Do
+Lean.Parser.Command
+Lean.Parser.Tactic
+Lean.Parser.Syntax
+Lean.Parser.Module.Syntax
+Lean.Parser.Module
+Lean.Parser

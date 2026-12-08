@@ -770,7 +770,8 @@ fn write_calls(sysroot: &std::path::Path) -> Result<(), String> {
         }
         let mut file = root.clone();
         for c in p {
-            file.push(c);
+            // a raw identifier (`r#do`) names the file without its `r#`
+            file.push(c.trim_start_matches("r#"));
         }
         file.set_extension("rs");
         std::fs::create_dir_all(file.parent().unwrap()).map_err(|e| e.to_string())?;
