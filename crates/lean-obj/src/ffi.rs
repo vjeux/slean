@@ -152,13 +152,13 @@ macro_rules! import {
 /// A global of compiled Lean read through [`global!`]: the persistent object its module's
 /// initializer stored.
 pub struct Global<T: Value> {
-    read: fn() -> *mut lean_object,
+    read: fn() -> &'static *mut lean_object,
     _t: std::marker::PhantomData<fn() -> T>,
 }
 
 impl<T: Value> Global<T> {
     #[doc(hidden)]
-    pub const fn new(read: fn() -> *mut lean_object) -> Self {
+    pub const fn new(read: fn() -> &'static *mut lean_object) -> Self {
         Global {
             read,
             _t: std::marker::PhantomData,
@@ -167,14 +167,13 @@ impl<T: Value> Global<T> {
 
     /// The value; panics when the module's initializer has not run yet.
     pub fn get(&'static self) -> &'static T {
-        let p = (self.read)();
+        let slot = (self.read)();
         assert!(
-            !p.is_null(),
+            !slot.is_null(),
             "a Lean global is read before its module's initializer ran"
         );
-        let slot: &'static *mut lean_object = Box::leak(Box::new(p));
-        // SAFETY: the global holds a persistent object (set by its module's initializer, never
-        // replaced or freed), so a borrow of it lives forever; the slot is leaked once per read.
+        // SAFETY: the slot is the global variable itself ('static); it holds a persistent object
+        // (set by its module's initializer, never replaced or freed), so the borrow lives forever.
         unsafe { borrow::<T>(slot) }
     }
 }
@@ -196,8 +195,8 @@ macro_rules! global {
                 #[link_name = $sym]
                 static VAR: *mut $crate::ffi::lean_object;
             }
-            // SAFETY: reading the pointer-sized global compiled Lean defines.
-            unsafe { VAR }
+            // SAFETY: the address of the pointer-sized global compiled Lean defines ('static).
+            unsafe { &*core::ptr::addr_of!(VAR) }
         });
     )*};
 }

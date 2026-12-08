@@ -39,7 +39,7 @@ pub mod statics;
 
 pub use containers::{LArray, LString, Nat};
 pub use num::Int;
-pub use obj::{Ctor, CtorInit, CtorMut, Kind, Lean, Obj, Value};
+pub use obj::{Ctor, CtorInit, CtorMut, HashEq, Kind, Lean, Obj, Value};
 pub use ptrmap::PtrMap;
 pub use statics::LeanStatic;
 

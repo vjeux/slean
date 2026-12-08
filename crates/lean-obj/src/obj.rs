@@ -507,3 +507,27 @@ impl<K: Kind> Value for Lean<K> {
         self.obj
     }
 }
+
+/// Lean's `Hashable` and `BEq` instances of a type, for `Hash`/`Eq` on its handles (generated
+/// from Lean's own instances, never chosen by hand: a Lean hash map shared with compiled code
+/// must place keys where Lean does).
+pub trait HashEq: Kind {
+    /// `hash o` by the type's `Hashable` instance.
+    fn lean_hash(o: &Obj) -> u64;
+    /// `a == b` by the type's `BEq` instance.
+    fn lean_beq(a: &Obj, b: &Obj) -> bool;
+}
+
+impl<K: HashEq> std::hash::Hash for Lean<K> {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        state.write_u64(K::lean_hash(&self.obj));
+    }
+}
+
+impl<K: HashEq> PartialEq for Lean<K> {
+    fn eq(&self, other: &Self) -> bool {
+        K::lean_beq(&self.obj, &other.obj)
+    }
+}
+
+impl<K: HashEq> Eq for Lean<K> {}

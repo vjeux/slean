@@ -6,4 +6,5 @@
 #![allow(non_snake_case)]
 
 pub mod globals;
+pub mod instances;
 pub mod overrides;

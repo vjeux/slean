@@ -1142,6 +1142,52 @@ fn safe_views(sysroot: &std::path::Path) -> Result<(), String> {
         "{header}//! Globals of compiled Lean that lean-types reads.\n\nlean_obj::global! {{\n    /// `Lean.interruptExceptionId` (an `InternalExceptionId`, represented by its index).\n    pub static INTERRUPT_EXCEPTION_ID: lean_obj::Obj = \"l_Lean_interruptExceptionId\";\n}}\n"
     );
     std::fs::write("crates/lean-glue/src/globals.rs", globals).map_err(|e| e.to_string())?;
+    // Lean's Hashable/BEq instances of the key types (spec 026 FR8), for lean-types' HashEq impls.
+    let instances = format!(
+        "{header}//! Lean's `Hashable` and `BEq` instances that lean-types' `HashEq` impls call (spec 026 FR8).\n\nlean_obj::import! {{\n{}}}\n",
+        [
+            (
+                "Lean.Level.beq",
+                "lean_level_eq",
+                "a: &lean_obj::Obj, b: &lean_obj::Obj",
+                "bool"
+            ),
+            (
+                "Lean.Expr.eqv",
+                "lean_expr_eqv",
+                "a: &lean_obj::Obj, b: &lean_obj::Obj",
+                "bool"
+            ),
+            (
+                "Lean.instHashableMVarId.hash",
+                "l_Lean_instHashableMVarId_hash",
+                "x: &lean_obj::Obj",
+                "u64"
+            ),
+            (
+                "Lean.instBEqMVarId.beq",
+                "l_Lean_instBEqMVarId_beq",
+                "a: &lean_obj::Obj, b: &lean_obj::Obj",
+                "bool"
+            ),
+            (
+                "Lean.instHashableFVarId.hash",
+                "l_Lean_instHashableFVarId_hash",
+                "x: &lean_obj::Obj",
+                "u64"
+            ),
+            (
+                "Lean.instBEqFVarId.beq",
+                "l_Lean_instBEqFVarId_beq",
+                "a: &lean_obj::Obj, b: &lean_obj::Obj",
+                "bool"
+            ),
+        ]
+        .iter()
+        .map(|(d, s, ps, r)| format!("    /// `{d}`\n    pub fn {s}({ps}) -> {r} = \"{s}\";\n"))
+        .collect::<String>()
+    );
+    std::fs::write("crates/lean-glue/src/instances.rs", instances).map_err(|e| e.to_string())?;
     let status = std::process::Command::new("cargo")
         .args(["fmt", "-p", "lean-types", "-p", "lean-glue"])
         .status()

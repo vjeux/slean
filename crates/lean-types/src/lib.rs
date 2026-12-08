@@ -16,6 +16,7 @@ pub mod expr_data;
 #[path = "gen/mod.rs"]
 pub mod generated;
 pub mod globals;
+pub mod hash_eq;
 pub mod monad;
 pub mod prelude;
 
