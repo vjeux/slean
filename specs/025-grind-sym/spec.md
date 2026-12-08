@@ -6,7 +6,7 @@
 
 ## Intent
 
-`grind` (`Lean.Meta.Tactic.Grind`, then `Lean.Elab.Tactic.Grind`) and the symbolic framework it runs on (`Lean.Meta.Sym`) move to Rust (`slean-grind`, `slean-sym`) as faithful ports (spec 002). A user sees no difference: `grind`, `lia`, `grind?` and the `Sym` simplifier succeed and fail on the same goals with the same messages and traces, and every proof they build is checked by the kernel as before. Speed comes later from Rust-native e-graph tables, never from different answers.
+`grind` (`Lean.Meta.Tactic.Grind`, then `Lean.Elab.Tactic.Grind`) and the symbolic framework it runs on (`Lean.Meta.Sym`) move to Rust (`slean-grind`, `slean-sym`) as faithful ports (spec 002). A user sees no difference: `grind`, `lia`, `grind?` and the `Sym` simplifier succeed and fail on the same goals with the same messages and traces, and every proof they build is checked by the kernel as before. Speed comes from Rust-native e-graph tables (FR8), never from different answers. Heartbeats follow spec 001 FR5: parity is deferred until after the port (spec 001 DEC-4), so ported code charges through Lean's allocator and per step in loops that allocate no Lean objects.
 
 ## Terms
 
@@ -18,7 +18,7 @@
 
 - **FR1 — Same verdicts and messages.** On every goal, a ported `grind`/`Sym` function MUST succeed or fail exactly when Lean's does, with the same messages, issues, suggestions and traces (spec 001 FR1, FR6).
 - **FR2 — Kernel-checked proofs.** Every proof term grind builds MUST still go through the kernel, and the declarations it produces MUST equal the reference's (spec 001 FR2).
-- **FR3 — Solver data keeps Lean's layout and normal forms.** Solver data MUST keep Lean's memory layout (reached through lean-abi's views) and MUST be built in the normal forms Lean's code builds, constructor for constructor, since the kernel evaluates it in proofs by reflection.
+- **FR3 — Solver data keeps Lean's layout and normal forms.** Solver data MUST keep Lean's memory layout (read and built through the generated handles: lean-types on the safe API, lean-abi in the modules not moved to it yet) and MUST be built in the normal forms Lean's code builds, constructor for constructor, since the kernel evaluates it in proofs by reflection.
 - **FR4 — Address-keyed maps never reach results.** No result, message or proof MAY depend on the layout or iteration order of an address-keyed map. Every such map of a ported module MUST be listed in crates/slean-grind/ADDRESS-KEYS.md with the traversals of it that reach results, and a traversal that reaches results MUST be order-independent or follow Lean's order.
 - **FR5 — Check mode on every entry point.** Each ported entry point MUST run under check mode, which compares its result and the `MetaM` and `CoreM` states with Lean's original on every call. The goal, grind and sym states MUST be put back between the two runs and end as Lean's run left them, uncompared, because their address-keyed maps differ between runs (FR4).
 - **FR6 — Interrupted runs are not compared.** A call whose Lean run ends with the interrupt exception (another thread set the cancel token, as `first_par` does to the jobs that lose) MUST NOT be compared, and every other call MUST be.
@@ -44,7 +44,7 @@
 
 ### DEC-1 — Port by the bar of results and kernel-checked proofs
 
-The bar is the same verdicts and messages plus kernel-checked proofs, not the same internal states: grind's goal, grind and sym states hold address-keyed maps whose layout differs from run to run even in Lean. Check mode therefore compares results and the `MetaM`/`CoreM` states, and restores the others. Agreed in the port design review (PORT-DESIGN.md), Dec 8, 2026.
+The bar is the same verdicts and messages plus kernel-checked proofs, not the same internal states: grind's goal, grind and sym states hold address-keyed maps whose layout differs from run to run even in Lean. Check mode therefore compares results and the `MetaM`/`CoreM` states, and restores the others (PORT-DESIGN.md). Dec 8, 2026.
 
 ### DEC-2 — Solver data stays in Lean's types
 
@@ -52,8 +52,5 @@ Solver data is evaluated by the kernel in proofs by reflection, so it keeps Lean
 
 ### DEC-3 — Interrupted calls are not compared
 
-In tests/elab/try_library_suggestions.lean, `first_par` cancels the `grind` job that loses. Under load the cancellation could land between check mode's two runs: the port's run finished or stopped late, Lean's run stopped at once, and the states differed (8 mismatches in one full run, none when the file ran alone). Neither run is wrong; a cancelled computation has no single outcome. Rejected: retrying the call (the token stays set) and comparing up to the interruption (the two runs check the token at different times). Dec 8, 2026.
+`first_par` cancels the `grind` jobs that lose (tests/elab/try_library_suggestions.lean). Under load the cancellation can land between check mode's two runs, so one run stops early and the other late, and their states differ although neither is wrong: a cancelled computation has no single outcome. Rejected: retrying the call (the token stays set) and comparing up to the interruption (the two runs check the token at different times). Dec 8, 2026.
 
-## Open questions
-
-- **OQ1 — Heartbeats of ported functions.** Ported functions charge approximately the heartbeats of the Lean code they replace. Which grind tests depend on exact counts, and do they need explicit charges (spec 001 FR5)?

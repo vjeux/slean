@@ -19,7 +19,7 @@ When slean elaborates a file, every declaration goes through a kernel check (`ad
 - **FR1 — Same verdicts.** For every declaration the elaborator adds, the port MUST accept exactly when the C++ kernel accepts, and MUST reject with the same `KernelException` constructor and payload, so the same message is shown.
 - **FR2 — Same deterministic timeouts.** The port MUST count ticks at the C++ kernel's `check_system` points and MUST raise `deterministicTimeout` on the first tick past the limit, so a check times out exactly when Lean's does, after the same work.
 - **FR3 — Same recursion limits.** The port MUST raise `deepRecursion` at the C++ kernel's limits: its recursion depth (`maxRecDepth` times the kernel's factor) and its stack check (Lean's stack buffer below the thread's stack).
-- **FR4 — Same heartbeats.** A kernel check MUST allocate the Lean objects the C++ kernel allocates, so commands report the reference's heartbeats wherever the reference's count is stable (spec 001 FR5, FR9).
+- **FR4 — Same heartbeats.** A kernel check MUST allocate the Lean objects the C++ kernel allocates, so commands report the reference's heartbeats wherever the reference's count is stable (spec 001 FR9). The kernel keeps this parity although spec 001 FR5 defers heartbeat parity for the rest of slean (spec 001 DEC-4; DEC-4 below).
 - **FR5 — Tick count resets where Lean's does.** The tick counter MUST restart at zero wherever Lean's task manager resets its own: when a task starts running on a thread, inline `(sync := true)` tasks included (lean-patches/0060's hook). Without that patch it MUST fall back to resetting when a checking entry point's cancellation token changes.
 - **FR6 — Same iteration orders.** Where the C++ kernel's result depends on the iteration order of a libstdc++ `std::unordered_map` or `unordered_set`, the port MUST iterate in libstdc++'s order, rehash points included (spec 001 FR7).
 - **FR7 — Interrupts at the same points.** The port MUST check the cancellation token where the C++ kernel calls `check_interrupted`, and MUST raise `interrupted` there.
@@ -46,8 +46,12 @@ The elaborator's kernel must reproduce outcomes that depend on how much work a c
 
 ### DEC-2 — Reset the tick count through a runtime hook
 
-Lean's task manager resets the C++ tick counter when a task starts on a thread, which Rust code cannot observe. The first rule, resetting when the cancellation token changes, matched asynchronous checks but not synchronous ones that follow an inline task: in tests/elab/kernel_maxheartbeats.lean the timed-out check started at 1142 ticks instead of 0. lean-patches/0060 makes `reset_heartbeat` call a weak hook that the port defines. Rejected: counting tasks from Rust (tasks started by compiled C code are invisible). Dec 8, 2026.
+Lean's task manager resets the C++ tick counter when a task starts on a thread, which Rust code cannot observe. Resetting when the cancellation token changes covers asynchronous checks but not a synchronous check that follows an inline task (tests/elab/kernel_maxheartbeats.lean times out at a different point under that rule), so lean-patches/0060 makes `reset_heartbeat` call a weak hook that the port defines, and the token rule remains only as the fallback without the patch. Rejected: counting tasks from Rust (tasks started by compiled C code are invisible). Dec 8, 2026.
 
-### DEC-3 — Crosscheck on every call while the port is young
+### DEC-3 — Crosscheck every kernel call
 
 Lean's tests exercise the kernel through elaboration, where a wrong verdict can be masked by an earlier error. The crosscheck compares every call's result with the C++ kernel's, so a difference fails the test that caused it. Dec 8, 2026.
+
+### DEC-4 — The kernel keeps heartbeat parity
+
+Spec 001 DEC-4 defers heartbeat parity until after the port, for code being ported. The exact kernel already matches the C++ kernel's allocations and is validated against them (`oracle heartbeats`), and timeouts inside kernel checks depend on them, so it keeps FR4. New code is not held to this standard. Dec 8, 2026.
