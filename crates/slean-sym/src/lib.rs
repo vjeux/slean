@@ -6,13 +6,17 @@
 //! `SLEAN_RUST_CHECK` cross-checks it against the original.
 #![allow(clippy::missing_safety_doc, non_upper_case_globals)]
 
+pub mod alpha_share_common;
 pub mod arith;
 mod entry;
+pub mod eta;
 pub mod expr_match;
 pub mod expr_ptr;
+pub mod is_class;
 pub mod lit_values;
 pub mod num;
 pub mod offset;
+pub mod simp;
 
 /// The entry points of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
@@ -22,5 +26,9 @@ pub fn entry_points() -> Vec<*const ()> {
     v.extend(expr_ptr::entry_points());
     v.extend(lit_values::entry_points());
     v.extend(offset::entry_points());
+    v.extend(is_class::entry_points());
+    v.extend(alpha_share_common::entry_points());
+    v.extend(simp::discr_tree::entry_points());
+    v.extend(eta::entry_points());
     v
 }
