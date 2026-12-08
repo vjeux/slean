@@ -35,7 +35,7 @@ Code and data are ported differently (PORT-DESIGN.md, SAFETY.md §4). The combin
 | FR2 | `review: parser state types come from lean_abi::lean::parser::types` | review |
 | FR3 | `review: each ported function's comment names its Lean source` | review |
 | FR4 | `cargo xtask grammar-gen` reads definitions from the .olean (Decoder, never the IR); `grammar_terms_become_safe_calls`, `signatures_and_names` (xtask); TODO: generated modules exported and run by the oracle (with IR's export! and init!) | unit, integration |
-| FR5 | TODO: a test comparing the token and category tables after import with Lean's | unit |
+| FR5 | `oracle slean-tests` (tests/lean/parser/token_and_category_tables.lean: the token table and every category's keys, parsers and priorities in order, after `import Lean`) | integration |
 | FR6 | `oracle lean-tests`; TODO: a test that runs a sample with the ports on, off and each one off | integration |
 | FR7 | TODO: `xtask unsafe-report` with slean-parser on its forbid list | CI |
 | FR8 | `oracle slean-tests` (tests/lean/parser/input_context_auto_param.lean); `oracle lean-tests` | integration |
