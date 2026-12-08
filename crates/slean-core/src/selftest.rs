@@ -1,0 +1,38 @@
+//! Exported entry points that let Lean test files run the Rust twins next to Lean's compiled
+//! code (crates/slean-core/tests/lean, `cargo xtask core-selftest`). Each is the compiled symbol
+//! of an `@[extern]` declaration in `namespace SleanCore` of those files, which the interpreter
+//! finds by that name.
+
+use crate::Obj;
+use crate::std_data::tree_map;
+use slean_rt::lean::*;
+
+/// `fun (t : NameMap α) (k : Name) (v : α) => t.insert k v` in Rust (all owned).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanCore_nameMapInsert(_alpha: Obj, t: Obj, k: Obj, v: Obj) -> Obj {
+    unsafe { tree_map::insert(crate::name::quick_cmp, k, v, t) }
+}
+
+/// `fun (t : NameMap α) (k : Name) => t.find? k` in Rust (`t`, `k` borrowed).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanCore_nameMapFind(_alpha: Obj, t: Obj, k: Obj) -> Obj {
+    unsafe {
+        match tree_map::get(crate::name::quick_cmp, t, k) {
+            Some(v) => {
+                lean_inc(v);
+                let s = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(s, 0, v);
+                s
+            }
+            None => lean_box(0),
+        }
+    }
+}
+
+/// The entry points, referenced from the binary so the linker keeps them.
+pub fn entry_points() -> Vec<*const ()> {
+    vec![
+        l_SleanCore_nameMapInsert as *const (),
+        l_SleanCore_nameMapFind as *const (),
+    ]
+}

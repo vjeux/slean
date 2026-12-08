@@ -16,6 +16,8 @@ pub fn port_status() -> Vec<(&'static str, usize, usize)> {
 /// Every entry point of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
     let mut v = environment::entry_points();
+    // slean-core's test entry points (crates/slean-core/tests/lean).
+    v.extend(slean_core::selftest::entry_points());
     v.shrink_to_fit();
     v
 }

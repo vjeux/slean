@@ -1,0 +1,9 @@
+[package]
+name = "slean-core"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Lean's core vocabulary in Rust (PORT-DESIGN.md): Lean.Data and the Std containers Lean's data holds, over Lean's object layout"
+
+[dependencies]
+slean-rt = { path = "../slean-rt" }

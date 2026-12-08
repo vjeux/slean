@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 slean-leanobj = { path = "../slean-leanobj" }
+slean-core = { path = "../slean-core" }
 # Reads of local constants for incremental elaboration (INCREMENTAL.md 11).
 slean-record = { path = "../slean-record" }
 slean-olean = { path = "../slean-olean" }

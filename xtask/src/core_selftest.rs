@@ -1,0 +1,54 @@
+//! `cargo xtask core-selftest`: the differential tests of slean-core's Rust twins against Lean's
+//! compiled code. Each crates/slean-core/tests/lean/*.lean is run with the slean toolchain's
+//! `lean --run` (the twins are reached through `@[extern]` declarations of `namespace
+//! SleanCore`) and must exit 0.
+
+use std::path::Path;
+use std::process::Command;
+
+pub const USAGE: &str = "  core-selftest
+      Run slean-core's differential tests (crates/slean-core/tests/lean/*.lean) with
+      target/slean-toolchain/bin/lean --run; each compares a Rust twin with Lean's compiled code.
+";
+
+pub fn run(_args: impl Iterator<Item = String>) -> Result<(), String> {
+    let lean = Path::new("target/slean-toolchain/bin/lean");
+    if !lean.exists() {
+        return Err(
+            "target/slean-toolchain/bin/lean is missing: run `cargo xtask slean` first".into(),
+        );
+    }
+    let root = std::env::var("LEAN_SYSROOT").map_err(|_| "set LEAN_SYSROOT")?;
+    let dir = Path::new("crates/slean-core/tests/lean");
+    let mut files: Vec<_> = std::fs::read_dir(dir)
+        .map_err(|e| format!("{}: {e}", dir.display()))?
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| p.extension().is_some_and(|x| x == "lean"))
+        .collect();
+    files.sort();
+    let mut failed = Vec::new();
+    for f in &files {
+        let out = Command::new(lean.canonicalize().map_err(|e| e.to_string())?)
+            .arg("--run")
+            .arg(f.file_name().unwrap())
+            .current_dir(dir)
+            .env("LEAN_PATH", Path::new(&root).join("lib").join("lean"))
+            .output()
+            .map_err(|e| format!("{}: {e}", f.display()))?;
+        let text = String::from_utf8_lossy(&out.stdout);
+        println!(
+            "{}: {}",
+            f.display(),
+            text.trim_end().lines().last().unwrap_or("")
+        );
+        if !out.status.success() {
+            print!("{text}{}", String::from_utf8_lossy(&out.stderr));
+            failed.push(f.display().to_string());
+        }
+    }
+    if failed.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("failed: {}", failed.join(", ")))
+    }
+}

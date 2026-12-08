@@ -3,6 +3,7 @@
 mod abi_gen;
 mod c_scan;
 mod callgrind;
+mod core_selftest;
 mod downstream;
 mod downstream_summary;
 mod elab_prof;
@@ -49,6 +50,7 @@ fn usage() -> String {
         kbench::USAGE,
         kbench::BUILD_USAGE,
         callgrind::USAGE,
+        core_selftest::USAGE,
         downstream_summary::USAGE,
         port_skeleton::USAGE,
         ir::USAGE,
@@ -87,6 +89,7 @@ fn main() {
         Some("downstream-api") => downstream::run(args),
         Some("interfaces") => interfaces::run(args),
         Some("abi-gen") => abi_gen::run(args),
+        Some("core-selftest") => core_selftest::run(args),
         Some("downstream-summary") => downstream_summary::run(args),
         Some("port-skeleton") => port_skeleton::run(args),
         Some("elab-prof") => elab_prof::run(args),

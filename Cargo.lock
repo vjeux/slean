@@ -859,6 +859,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "slean-core"
+version = "0.1.0"
+dependencies = [
+ "slean-rt",
+]
+
+[[package]]
 name = "slean-db"
 version = "0.0.0"
 dependencies = [
@@ -1005,6 +1012,7 @@ version = "0.0.0"
 dependencies = [
  "libc",
  "rustc-hash",
+ "slean-core",
  "slean-leanobj",
  "slean-olean",
  "slean-record",
