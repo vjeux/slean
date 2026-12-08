@@ -717,6 +717,7 @@ impl D {
             extra_dep_targets: Vec::new(),
             needs: Vec::new(),
             precompile_modules: false,
+            precompile_library: false,
             allow_import_all: false,
             default_facets: None,
         };
@@ -747,8 +748,13 @@ impl D {
                 "libName" => {
                     let _ = self.string(v);
                 }
-                "libPrefixOnWindows" | "precompileLibrary" => {
+                "libPrefixOnWindows" => {
                     let _ = self.bool(v);
+                }
+                "precompileLibrary" => {
+                    if let Ok(b) = self.bool(v) {
+                        l.precompile_library = b;
+                    }
                 }
                 "needs" => {
                     if let Ok(n) = self.array(v, |d, v| d.build_key(v)) {

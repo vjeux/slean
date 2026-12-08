@@ -73,6 +73,12 @@ pub mod opaque {
         ),
     );
 
+    /// `POpaque.nonemptyType` (private, `opaque`): Lean's runtime initializer sets it to
+    /// `lean_box(0)`, the value of every erased proof or type, so it starts as that scalar here.
+    #[unsafe(no_mangle)]
+    pub static mut l___private_Lake_Util_Opaque_0__Lake_POpaque_nonemptyType: Obj =
+        std::ptr::without_provenance_mut(1);
+
     slean_leanobj::module_init! {
         module: MODULE,
         names: runtime_initialize_Lake_Util_Opaque, meta_initialize_Lake_Util_Opaque, initialize_Lake_Util_Opaque;
@@ -80,7 +86,7 @@ pub mod opaque {
             Init_Prelude: runtime_initialize_Init_Prelude, initialize_Init_Prelude,
             Init_Tactics: runtime_initialize_Init_Tactics, initialize_Init_Tactics,
         ];
-        globals: [];
+        globals: [l___private_Lake_Util_Opaque_0__Lake_POpaque_nonemptyType];
         aliases: [];
         runtime: |_| {
             port::without_heartbeat_budget(MODULE);
@@ -92,6 +98,7 @@ pub mod opaque {
     pub fn entry_points() -> Vec<*const ()> {
         let mut v = identity_entry_points();
         v.extend([
+            &raw const l___private_Lake_Util_Opaque_0__Lake_POpaque_nonemptyType as *const (),
             runtime_initialize_Lake_Util_Opaque as *const (),
             meta_initialize_Lake_Util_Opaque as *const (),
             initialize_Lake_Util_Opaque as *const (),

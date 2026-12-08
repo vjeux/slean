@@ -129,7 +129,7 @@ impl Module {
             ilean: at(&lib_dir, "ilean"),
             ir_sig: at(&lib_dir, "ir.sig"),
             ir: at(&lib_dir, "ir"),
-            ltar: at(&lib_dir, "ltar"),
+            ltar: at(&ir_dir, "ltar"),
             trace_file: at(&lib_dir, "trace"),
             c: at(&ir_dir, "c"),
             setup_file: at(&ir_dir, "setup.json"),
@@ -485,8 +485,12 @@ pub struct Plan {
     extra_dep: HashMap<(usize, usize), ExtraDep>,
     /// The library targets the plan was made for (Lake counts a `default` job for each).
     pub lake_targets: usize,
+    /// Those `default` jobs' captions (`pkg/Lib:default`), as Lake's verbose monitor shows them.
+    pub lake_default_jobs: Vec<String>,
     /// The packages the plan's modules belong to (Lake counts an `extraDep` job for each).
     lake_pkgs: usize,
+    /// The root modules, in the order the targets name them.
+    root_order: Vec<usize>,
 }
 
 /// A library's `extraDep` trace: computed by slean, or recovered from Lake on first use.
@@ -715,21 +719,29 @@ impl Plan {
         } else {
             targets.to_vec()
         };
-        let lib_targets = names
+        let lib_jobs: Vec<String> = names
             .iter()
-            .filter(|t| {
-                let base = t.rsplit('/').next().unwrap_or(t);
-                ws.packages.iter().any(|p| {
-                    p.config
-                        .lean_libs
-                        .iter()
-                        .any(|l| l.name.to_string() == base)
-                })
+            .filter_map(|t| {
+                let (pkg, base) = match t.rsplit_once('/') {
+                    Some((p, b)) => (Some(p), b),
+                    None => (None, t.as_str()),
+                };
+                ws.packages
+                    .iter()
+                    .filter(|p| pkg.is_none_or(|n| p.config.orig_name.to_string() == n))
+                    .find_map(|p| {
+                        p.config
+                            .lean_libs
+                            .iter()
+                            .find(|l| l.name.to_string() == base)
+                            .map(|l| format!("{}/{}:default", p.config.orig_name, l.name))
+                    })
             })
-            .count();
+            .collect();
         let _ = libs;
         let mut plan = Plan::from_roots(ws, toolchain, roots)?;
-        plan.lake_targets = lib_targets;
+        plan.lake_targets = lib_jobs.len();
+        plan.lake_default_jobs = lib_jobs;
         Ok(plan)
     }
 
@@ -749,6 +761,7 @@ impl Plan {
                 modules.push(Module::new(&ws, pi, li, n));
             }
         }
+        let root_order = frontier.clone();
         let mut inputs: Vec<Option<Input>> = vec![None; modules.len()];
         while !frontier.is_empty() {
             use rayon::prelude::*;
@@ -814,7 +827,9 @@ impl Plan {
             deps,
             extra_dep: HashMap::new(),
             lake_targets: 0,
+            lake_default_jobs: Vec::new(),
             lake_pkgs,
+            root_order,
         };
         plan.check_supported()?;
         plan.check_acyclic()?;
@@ -884,6 +899,9 @@ impl Plan {
         );
         for e in log {
             out.push_str(&format!("{}: {}\n", e.level, e.message));
+        }
+        if opts.verbose {
+            out.push_str(&self.lake_ran(index + 1, &format!("{name}:irArts")));
         }
         lake_write(opts, &out);
     }
@@ -964,10 +982,14 @@ impl Plan {
             })
             .collect();
         // Without output, a job shows only as progress, which quiet turns off.
-        if shown.is_empty() && (ms.is_none() || opts.quiet) {
+        // Without output, a job shows only as progress, which quiet turns off; verbose shows every
+        // job (`minAction := .unknown`).
+        if shown.is_empty() && (ms.is_none() || opts.quiet) && !opts.verbose {
             return;
         }
-        let icon = lake_icon(shown.iter().map(|e| e.level.as_str())).unwrap_or('✔');
+        // A trace entry (shown when verbose) has Lake's info icon too.
+        let icon = lake_icon(shown.iter().map(|e| e.level.as_str()))
+            .unwrap_or(if shown.is_empty() { '✔' } else { 'ℹ' });
         let index = self.lake_pkg_count() + 2 * k - 1;
         let time = ms
             .filter(|ms| *ms > 0)
@@ -980,7 +1002,8 @@ impl Plan {
         for e in shown {
             out.push_str(&format!("{}: {}\n", e.level, e.message));
         }
-        // The `irArts` job logs the same import warnings, so Lake shows it too.
+        // The `irArts` job logs the same import warnings, so Lake shows it too (and every job
+        // when verbose).
         if !pre.is_empty() {
             out.push_str(&format!(
                 "⚠ [{}/{}] Ran {name}:irArts\n",
@@ -990,11 +1013,69 @@ impl Plan {
             for e in &pre {
                 out.push_str(&format!("{}: {}\n", e.level, e.message));
             }
+        } else if opts.verbose {
+            out.push_str(&self.lake_ran(index + 1, &format!("{name}:irArts")));
         }
         lake_write(opts, &out);
     }
 
+    /// A job without output, as Lake's verbose monitor shows it.
+    fn lake_ran(&self, index: usize, caption: &str) -> String {
+        format!("✔ [{index}/{}] Ran {caption}\n", self.lake_job_count())
+    }
+
+    /// The jobs Lake's verbose monitor shows before any module's: the job computation (`[0/N]`)
+    /// and each package's `extraDep`, in the order Lake registers them (a package when the walk
+    /// from the targets first reaches one of its modules, before their imports).
+    fn lake_report_start(&self, opts: &BuildOptions) {
+        if !(opts.lake_output && opts.verbose) {
+            return;
+        }
+        let mut out = self.lake_ran(0, "job computation");
+        let mut seen = vec![false; self.modules.len()];
+        let mut pkgs: Vec<usize> = Vec::new();
+        let mut stack: Vec<usize> = self.root_order.iter().rev().copied().collect();
+        while let Some(i) = stack.pop() {
+            if std::mem::replace(&mut seen[i], true) {
+                continue;
+            }
+            if !pkgs.contains(&self.modules[i].pkg) {
+                pkgs.push(self.modules[i].pkg);
+            }
+            stack.extend(self.deps[i].iter().rev());
+        }
+        for (j, p) in pkgs.iter().enumerate() {
+            let name = &self.ws.packages[*p].config.orig_name;
+            out.push_str(&self.lake_ran(j + 1, &format!("{name}:extraDep")));
+        }
+        lake_write(opts, &out);
+    }
+
+    /// The jobs Lake's verbose monitor shows after the modules': each library target's
+    /// `default`.
+    fn lake_report_end(&self, opts: &BuildOptions) {
+        if !(opts.lake_output && opts.verbose) {
+            return;
+        }
+        let first = self.lake_pkg_count() + 2 * self.modules.len();
+        let out: String = self
+            .lake_default_jobs
+            .iter()
+            .enumerate()
+            .map(|(j, caption)| self.lake_ran(first + j + 1, caption))
+            .collect();
+        lake_write(opts, &out);
+    }
+
     fn check_supported(&self) -> Result<(), String> {
+        // Lake restores a module whose artifacts are missing from its `.ltar` archive
+        // (`leantar`), which slean-build does not.
+        if let Some(m) = self.modules.iter().find(|m| m.ltar.exists()) {
+            return Err(format!(
+                "{}: an artifact archive (.ltar) exists: not supported by slean build yet",
+                m.name
+            ));
+        }
         let mut seen = HashSet::new();
         for m in &self.modules {
             if !seen.insert((m.pkg, m.lib)) {
@@ -1006,6 +1087,9 @@ impl Plan {
             bad.extend(l.lean.unsupported.iter().cloned());
             if p.config.precompile_modules || l.precompile_modules {
                 bad.push("precompileModules".into());
+            }
+            if l.precompile_library {
+                bad.push("precompileLibrary".into());
             }
             if p.config.lean.precompile_imports || l.lean.precompile_imports {
                 bad.push("precompileImports".into());
@@ -1443,7 +1527,9 @@ impl Plan {
                 }
             }
         };
+        self.lake_report_start(opts);
         dag::run(&self.deps, &order_prio, opts.jobs, job);
+        self.lake_report_end(opts);
         let mut report = BuildReport {
             modules: n,
             up_to_date: 0,
@@ -1623,6 +1709,18 @@ impl Plan {
             .iter()
             .any(|&d| done[d].get().is_none_or(|d| d.export.is_none()))
         {
+            if opts.lake_output {
+                // Lake's job for a module whose import failed ends without a log: counted, and
+                // shown (as run) only when verbose.
+                let k = finished.fetch_add(1, Ordering::Relaxed) + 1;
+                if opts.verbose {
+                    let index = self.lake_pkg_count() + 2 * k - 1;
+                    let name = m.name.to_string();
+                    let out = self.lake_ran(index, &name)
+                        + &self.lake_ran(index + 1, &format!("{name}:irArts"));
+                    lake_write(opts, &out);
+                }
+            }
             return Ok((
                 Done {
                     status: Status::Skipped,

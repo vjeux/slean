@@ -205,3 +205,24 @@ fn release_builds_go_to_lake() {
     assert!(plan(&root, &["Test"]).is_ok());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// spec 031 FR15: a library with `precompileLibrary` (its shared library for importers,
+/// tests/lake/tests/precompileLink) and a module with an artifact archive (`.ltar`, which Lake
+/// unpacks when the artifacts are missing, tests/lake/tests/ltar) go to Lake.
+#[test]
+fn precompiled_libraries_and_archives_go_to_lake() {
+    let root = fresh("precompile");
+    write(
+        &root.join("lakefile.toml"),
+        "name = \"pre\"\n\n[[lean_lib]]\nname = \"Lib\"\nprecompileLibrary = true\n\n[[lean_lib]]\nname = \"Other\"\n",
+    );
+    write(&root.join("Lib.lean"), "def l := 1\n");
+    write(&root.join("Other.lean"), "def o := 1\n");
+    let err = plan(&root, &["Lib"]).err().expect("planned");
+    assert!(err.contains("precompileLibrary"), "{err}");
+    assert!(plan(&root, &["Other"]).is_ok());
+    write(&root.join(".lake/build/ir/Other.ltar"), "archive");
+    let err = plan(&root, &["Other"]).err().expect("planned");
+    assert!(err.contains(".ltar"), "{err}");
+    let _ = std::fs::remove_dir_all(&root);
+}

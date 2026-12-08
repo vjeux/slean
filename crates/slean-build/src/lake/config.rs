@@ -214,6 +214,8 @@ pub struct LeanLibConfig {
     pub extra_dep_targets: Vec<Name>,
     pub needs: Vec<String>,
     pub precompile_modules: bool,
+    /// `precompileLibrary`: Lake builds the library's shared library for its importers.
+    pub precompile_library: bool,
     pub allow_import_all: bool,
     /// `defaultFacets`, when the configuration sets it (Lake's default is `#[leanArts]`).
     pub default_facets: Option<Vec<Name>>,

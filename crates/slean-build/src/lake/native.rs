@@ -105,12 +105,8 @@ fn try_native(args: &[String]) -> Result<i32, Delegated> {
     if inv.opts.wants_help || inv.opts.json || inv.opts.config_file.is_some() {
         return Err("option -h/-J/-f".into());
     }
-    // Lake's verbose monitor shows every job (`minAction := .unknown`) in completion order, and
-    // on a terminal it draws its progress line in ANSI (`useAnsi`); the native report covers
-    // neither yet.
-    if inv.opts.verbose {
-        return Err("option -v".into());
-    }
+    // On a terminal Lake draws its progress line in ANSI (`useAnsi`), which the native report
+    // does not.
     {
         use std::io::IsTerminal;
         if std::io::stdout().is_terminal() {
@@ -159,11 +155,63 @@ fn lake_toolchain(dir: &std::path::Path) -> Result<Toolchain, String> {
     .map_err(|e| format!("toolchain: {e}"))
 }
 
+/// Whether Lake's artifact cache can change what this build does: written by it
+/// (`LAKE_ARTIFACT_CACHE` true), or holding artifacts Lake would restore instead of building
+/// (it reads the cache by default, `Package.isArtifactCacheReadable`). The cache is Lake's
+/// `lakeCache`: `LAKE_CACHE_DIR` (empty: the workspace's `.lake/cache`), else the toolchain's
+/// directory under elan, else the system cache's `lake`, else the workspace's.
+fn artifact_cache_in_use(root: &std::path::Path) -> bool {
+    artifact_cache_in_use_with(root, &env_var)
+}
+
+/// [`artifact_cache_in_use`] with `env` as the environment.
+fn artifact_cache_in_use_with(
+    root: &std::path::Path,
+    env_var: &dyn Fn(&str) -> Option<String>,
+) -> bool {
+    if env_var("LAKE_ARTIFACT_CACHE")
+        .as_deref()
+        .and_then(env_to_bool)
+        == Some(true)
+    {
+        return true;
+    }
+    let mut dirs: Vec<PathBuf> = vec![root.join(".lake").join("cache")];
+    match env_var("LAKE_CACHE_DIR") {
+        Some(d) if !d.is_empty() => dirs.push(PathBuf::from(d)),
+        Some(_) => {}
+        None => {
+            let home = env_var("HOME").map(PathBuf::from);
+            let elan = env_var("ELAN_HOME")
+                .map(PathBuf::from)
+                .or_else(|| home.as_ref().map(|h| h.join(".elan")));
+            let toolchain = env_var("ELAN_TOOLCHAIN").unwrap_or_else(|| LEAN_TOOLCHAIN.into());
+            if let Some(e) = elan {
+                // `ElanInstall.toolchainDir`: the name with `/` as `--` and `:` as `---`.
+                let dir = toolchain.replace('/', "--").replace(':', "---");
+                dirs.push(e.join("toolchains").join(dir).join("lake").join("cache"));
+            }
+            let cache_home = env_var("XDG_CACHE_HOME")
+                .map(PathBuf::from)
+                .or_else(|| home.map(|h| h.join(".cache")));
+            if let Some(c) = cache_home {
+                dirs.push(c.join("lake"));
+            }
+        }
+    }
+    dirs.iter().any(|d| {
+        std::fs::read_dir(d.join("artifacts")).is_ok_and(|mut entries| entries.next().is_some())
+    })
+}
+
 /// Loads the workspace at `dir` when every package is configured by `lakefile.toml`: the
 /// workspace, its toolchain, and whether the manifest is missing (to create, as Lake does).
 fn load_toml_workspace(dir: &std::path::Path) -> Result<(Workspace, Toolchain, bool), Delegated> {
     if dir.join("lakefile.lean").exists() || !dir.join("lakefile.toml").is_file() {
         return Err("lakefile.lean".into());
+    }
+    if artifact_cache_in_use(dir) {
+        return Err("artifact cache".into());
     }
     let manifest_missing = !dir.join("lake-manifest.json").is_file();
     // Every package must be configured by `lakefile.toml`: checked from the manifest before
@@ -426,6 +474,9 @@ fn needs_lake_loader(dir: &std::path::Path) -> bool {
 
 /// The workspace Lake described, loaded with its configurations, and its toolchain.
 fn described_workspace(d: &super::offer::Description) -> Result<(Workspace, Toolchain), String> {
+    if artifact_cache_in_use(&d.root) {
+        return Err("artifact cache".into());
+    }
     let toolchain = lake_toolchain(&d.root)?;
     let ws = Workspace::load_described(&d.root, &d.configs, &toolchain.lake)
         .map_err(|e| format!("workspace: {e}"))?;
@@ -894,5 +945,35 @@ mod tests {
         )
         .is_none());
         assert!(header_json("{\"isModule\":tru").is_none());
+    }
+
+    /// spec 031 FR15: Lake's artifact cache, when it is written (`LAKE_ARTIFACT_CACHE`) or holds
+    /// artifacts in the cache Lake reads (`LAKE_CACHE_DIR`, empty for the workspace's own), sends
+    /// the build to Lake (tests/lake/tests/ltar).
+    #[test]
+    fn artifact_caches_go_to_lake() {
+        let root = std::env::temp_dir().join(format!("slean-artcache-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let env = |vars: &'static [(&'static str, &'static str)]| {
+            move |k: &str| {
+                vars.iter()
+                    .find(|(n, _)| *n == k)
+                    .map(|(_, v)| v.to_string())
+            }
+        };
+        let local = env(&[("LAKE_CACHE_DIR", "")]);
+        assert!(!artifact_cache_in_use_with(&root, &local));
+        assert!(artifact_cache_in_use_with(
+            &root,
+            &env(&[("LAKE_CACHE_DIR", ""), ("LAKE_ARTIFACT_CACHE", "true")])
+        ));
+        let arts = root.join(".lake/cache/artifacts");
+        std::fs::create_dir_all(&arts).unwrap();
+        // An empty artifact directory holds nothing to restore.
+        assert!(!artifact_cache_in_use_with(&root, &local));
+        std::fs::write(arts.join("0123.olean"), "x").unwrap();
+        assert!(artifact_cache_in_use_with(&root, &local));
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

@@ -195,6 +195,10 @@ pub fn build(args: impl Iterator<Item = String>) -> Result<(), String> {
         (false, Some(d)) => Some(PathBuf::from(d)),
         (false, None) => Some(root.join("lean-patches")),
     };
+    let applied = match &patch_dir {
+        Some(dir) => read_patch_set(dir, args.has("recording"))?,
+        None => Vec::new(),
+    };
     if let Some(dir) = patch_dir {
         apply_patches(&src, &dir, args.has("recording"))?;
     }
@@ -229,7 +233,10 @@ pub fn build(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     run_cmd(&mut configure)?;
     run_cmd(&mut make)?;
-    eprintln!("lean-build: {}", src.join("build/release/stage1").display());
+    let stage1 = src.join("build/release/stage1");
+    std::fs::write(stage1.join(PATCH_RECORD), patch_record(&applied))
+        .map_err(|e| format!("{}: {e}", stage1.display()))?;
+    eprintln!("lean-build: {}", stage1.display());
     Ok(())
 }
 
@@ -252,37 +259,7 @@ type Patch = (String, Vec<u8>);
 /// files the patches touch are restored to `HEAD` (and the ones they create removed), with a
 /// message naming them. Then `dir` is applied from scratch.
 fn apply_patches(src: &Path, dir: &Path, recording: bool) -> Result<(), String> {
-    // The patches slean links (`dir/*.patch`), then with `recording` the read hooks of slean's
-    // measurements (`dir/recording/*.patch`), each set in name order.
-    let list = |d: &Path| -> Vec<PathBuf> {
-        let mut v: Vec<PathBuf> = std::fs::read_dir(d)
-            .map(|rd| rd.flatten().map(|e| e.path()).collect())
-            .unwrap_or_default();
-        v.retain(|p| p.is_file() && p.extension().is_some_and(|e| e == "patch"));
-        v.sort();
-        v
-    };
-    let mut files = list(dir);
-    if recording {
-        let r = list(&dir.join("recording"));
-        if r.is_empty() {
-            return Err(format!(
-                "{}: no recording patches",
-                dir.join("recording").display()
-            ));
-        }
-        files.extend(r);
-    }
-    let mut new: Vec<Patch> = Vec::new();
-    for f in &files {
-        let name = f
-            .strip_prefix(dir)
-            .unwrap_or(f)
-            .to_string_lossy()
-            .into_owned();
-        let bytes = std::fs::read(f).map_err(|e| format!("{}: {e}", f.display()))?;
-        new.push((name, bytes));
-    }
+    let new = read_patch_set(dir, recording)?;
     let out = Command::new("git")
         .current_dir(src)
         .args(["rev-parse", "--absolute-git-dir"])
@@ -491,6 +468,95 @@ fn stored_name(name: &str) -> String {
     name.replace('/', "__")
 }
 
+/// The patches slean links (`dir/*.patch`), then with `recording` the read hooks of slean's
+/// measurements (`dir/recording/*.patch`), each set in name order.
+fn read_patch_set(dir: &Path, recording: bool) -> Result<Vec<Patch>, String> {
+    let list = |d: &Path| -> Vec<PathBuf> {
+        let mut v: Vec<PathBuf> = std::fs::read_dir(d)
+            .map(|rd| rd.flatten().map(|e| e.path()).collect())
+            .unwrap_or_default();
+        v.retain(|p| p.is_file() && p.extension().is_some_and(|e| e == "patch"));
+        v.sort();
+        v
+    };
+    let mut files = list(dir);
+    if recording {
+        let r = list(&dir.join("recording"));
+        if r.is_empty() {
+            return Err(format!(
+                "{}: no recording patches",
+                dir.join("recording").display()
+            ));
+        }
+        files.extend(r);
+    }
+    let mut set: Vec<Patch> = Vec::new();
+    for f in &files {
+        let name = f
+            .strip_prefix(dir)
+            .unwrap_or(f)
+            .to_string_lossy()
+            .into_owned();
+        let bytes = std::fs::read(f).map_err(|e| format!("{}: {e}", f.display()))?;
+        set.push((name, bytes));
+    }
+    Ok(set)
+}
+
+/// The file in a Lean build directory (`stage1`) and in slean's toolchain that names the
+/// lean-patches set the build was made with (spec 031 FR16).
+pub const PATCH_RECORD: &str = "slean-lean-patches.txt";
+
+/// A patch set's record: a fingerprint of the names and contents (FNV-1a, in order), then the
+/// names, one per line.
+fn patch_record(set: &[Patch]) -> String {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for (name, bytes) in set {
+        for b in name
+            .bytes()
+            .chain([0])
+            .chain(bytes.iter().copied())
+            .chain([0])
+        {
+            h ^= b as u64;
+            h = h.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+    }
+    let mut r = format!("{h:016x}\n");
+    for (name, _) in set {
+        r.push_str(name);
+        r.push('\n');
+    }
+    r
+}
+
+/// Refuses a Lean build or toolchain at `dir` whose recorded lean-patches set is not `expected`
+/// (the tree's): a stale build links a Lean that lacks what slean's Rust expects of it.
+fn check_patch_record_against(dir: &Path, expected: &str) -> Result<(), String> {
+    let first = |s: &str| s.lines().next().unwrap_or("").to_string();
+    match std::fs::read_to_string(dir.join(PATCH_RECORD)) {
+        Ok(r) if r == expected => Ok(()),
+        Ok(r) => Err(format!(
+            "{} was built with lean-patches {} but the tree has {}: run `cargo xtask lean-build` \
+             (then `cargo xtask slean`)",
+            dir.display(),
+            first(&r),
+            first(expected)
+        )),
+        Err(_) => Err(format!(
+            "{} records no lean-patches set ({PATCH_RECORD}; it predates the record): run \
+             `cargo xtask lean-build` (then `cargo xtask slean`)",
+            dir.display()
+        )),
+    }
+}
+
+/// [`check_patch_record_against`] the tree's default set (`lean-patches/*.patch`).
+pub fn check_patch_record(dir: &Path) -> Result<(), String> {
+    let set = read_patch_set(&util::repo_root().join("lean-patches"), false)?;
+    check_patch_record_against(dir, &patch_record(&set))
+}
+
 /// The patch set recorded by [`apply_patches`], if any.
 fn read_record(record: &Path) -> Result<Option<Vec<Patch>>, String> {
     let Ok(order) = std::fs::read_to_string(record.join("order")) else {
@@ -519,6 +585,54 @@ fn write_record(record: &Path, applied: &[Patch]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn set(patches: &[(&str, &str)]) -> Vec<Patch> {
+        patches
+            .iter()
+            .map(|(n, b)| (n.to_string(), b.as_bytes().to_vec()))
+            .collect()
+    }
+
+    /// spec 031 FR16: a patch set's record changes with any patch's name, contents or order.
+    #[test]
+    fn patch_records_follow_every_patch() {
+        let base = patch_record(&set(&[("0001-a.patch", "x"), ("0002-b.patch", "y")]));
+        assert_eq!(
+            base,
+            patch_record(&set(&[("0001-a.patch", "x"), ("0002-b.patch", "y")]))
+        );
+        for other in [
+            set(&[("0001-a.patch", "x"), ("0002-b.patch", "z")]),
+            set(&[("0001-a.patch", "x"), ("0003-b.patch", "y")]),
+            set(&[("0002-b.patch", "y"), ("0001-a.patch", "x")]),
+            set(&[("0001-a.patch", "x")]),
+        ] {
+            assert_ne!(base, patch_record(&other));
+        }
+        assert!(base.ends_with("0001-a.patch\n0002-b.patch\n"));
+    }
+
+    /// spec 031 FR16: a Lean build or toolchain whose recorded set is not the tree's, or that
+    /// records none, is refused with the command that rebuilds it.
+    #[test]
+    fn stale_lean_builds_are_refused() {
+        let dir = std::env::temp_dir().join(format!("slean-patch-record-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let tree = patch_record(&set(&[("0071-lake-slean-describe.patch", "new")]));
+        let err = check_patch_record_against(&dir, &tree).unwrap_err();
+        assert!(err.contains("cargo xtask lean-build"), "{err}");
+        std::fs::write(
+            dir.join(PATCH_RECORD),
+            patch_record(&set(&[("0070-x.patch", "old")])),
+        )
+        .unwrap();
+        let err = check_patch_record_against(&dir, &tree).unwrap_err();
+        assert!(err.contains("cargo xtask lean-build"), "{err}");
+        std::fs::write(dir.join(PATCH_RECORD), &tree).unwrap();
+        assert!(check_patch_record_against(&dir, &tree).is_ok());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     fn git(dir: &Path, args: &[&str]) -> String {
         let out = Command::new("git")

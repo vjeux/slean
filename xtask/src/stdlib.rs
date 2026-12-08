@@ -160,6 +160,9 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         );
     }
     let rust_symbols = rust_defined_symbols(&cargo, !features.is_empty())?;
+    // slean's Rust expects the Lean build's lean-patches (spec 031 FR16).
+    let lean_build = lean_build_dir(&args)?;
+    crate::lean_build::check_patch_record(&lean_build)?;
     let link_file = compile(&args, &rust_symbols)?;
     let root = util::repo_root();
     // A coverage or memcheck build has its own Cargo target directory and toolchain, beside the
@@ -247,6 +250,10 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         "target/slean-toolchain"
     });
     let toolchain = assemble_toolchain(&slean, &lake, &base, &toolchain_dir)?;
+    // The toolchain records the lean-patches set it links, for the oracle's check.
+    let record = crate::lean_build::PATCH_RECORD;
+    std::fs::copy(lean_build.join(record), toolchain.join(record))
+        .map_err(|e| format!("{}: {e}", toolchain.join(record).display()))?;
     eprintln!(
         "toolchain: {} (`elan toolchain link slean {}`, then `lean +slean` / `lake +slean`)",
         toolchain.display(),

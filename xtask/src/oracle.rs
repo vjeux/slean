@@ -159,6 +159,21 @@ pub fn repo_root() -> PathBuf {
         .to_path_buf()
 }
 
+/// Refuses a slean toolchain assembled under this repository's `target/` (by `cargo xtask
+/// slean`) whose lean-patches set is not the tree's (spec 031 FR16): its Lean would lack what
+/// the tree's Rust expects, and every affected test would fail for that reason alone.
+fn check_slean_toolchain(bin: &std::path::Path) -> Result<(), String> {
+    let Some(dir) = bin.parent().and_then(|b| b.parent()) else {
+        return Ok(());
+    };
+    let dir = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
+    let target = std::fs::canonicalize(crate::util::repo_root().join("target")).unwrap_or_default();
+    if !dir.starts_with(&target) || !dir.join("bin").join("lake").exists() {
+        return Ok(());
+    }
+    crate::lean_build::check_patch_record(&dir)
+}
+
 pub fn build_slean() -> Result<PathBuf, String> {
     let root = repo_root();
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
@@ -363,7 +378,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         None
     } else {
         Some(match a.slean.clone() {
-            Some(p) => p,
+            Some(p) => {
+                check_slean_toolchain(&p)?;
+                p
+            }
             None => build_slean()?,
         })
     };
