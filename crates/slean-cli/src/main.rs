@@ -9,9 +9,10 @@
 //! - When `SLEAN_TRACE` names a file, every invocation appends its arguments to it, so that
 //!   the oracle can tell a test that ran slean from one that did not.
 //! - With `SLEAN_RUST_CHECK` and `SLEAN_RUST_CHECK_LOG` set, every process first appends
-//!   `{"check": <spec>, "ported": [<modules>]}` to the log, and with `SLEAN_CROSSCHECK` and
-//!   `SLEAN_CROSSCHECK_LOG` set, `{"crosscheck": <value>}`, so that a run with no mismatch
-//!   can be told from a run that checked nothing.
+//!   `{"check": <spec>, "ported": [<modules>], "pid": <pid>, "args": [<argv>]}` to the log (each
+//!   mismatch line carries the same `pid`, so it can be traced to its item), and with
+//!   `SLEAN_CROSSCHECK` and `SLEAN_CROSSCHECK_LOG` set, `{"crosscheck": <value>}`, so that a run
+//!   with no mismatch can be told from a run that checked nothing.
 //!
 //! `slean check FILE.ndjson [-j THREADS] [--stats] [--only NAME]... [--slowest N]` checks a
 //! lean4export NDJSON export with slean's kernel, with the Lean Kernel Arena's exit codes:
@@ -366,9 +367,14 @@ fn announce_checks() {
         append(
             log,
             format!(
-                "{{\"check\": \"{}\", \"ported\": [{}]}}\n",
+                "{{\"check\": \"{}\", \"ported\": [{}], \"pid\": {}, \"args\": [{}]}}\n",
                 esc(&spec),
-                ported.join(", ")
+                ported.join(", "),
+                std::process::id(),
+                std::env::args()
+                    .map(|a| format!("\"{}\"", esc(&a)))
+                    .collect::<Vec<_>>()
+                    .join(", ")
             ),
         );
     }

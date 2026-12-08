@@ -10,7 +10,8 @@
 //!   so the output never changes.
 //! - `SLEAN_RUST_CHECK_SHARING=1`: compare the results' sharing too.
 //! - `SLEAN_CHECK_HEARTBEATS=1`: compare heartbeats too (here and in `crosscheck`).
-//! - `SLEAN_RUST_CHECK_LOG=<file>`: where mismatches go, one JSON line each (default stderr).
+//! - `SLEAN_RUST_CHECK_LOG=<file>`: where mismatches go, one JSON line each with the process id
+//!   (default stderr).
 
 use crate::abi::{heartbeats, set_heartbeats};
 use crate::crosscheck::Shape;
@@ -357,11 +358,12 @@ pub fn log_mismatch(module: &str, function: &str, call: u64, expected: &str, act
             .replace('\n', "\\n")
     };
     let line = format!(
-        "{{\"module\": \"{}\", \"function\": \"{}\", \"call\": {call}, \"expected\": \"{}\", \"actual\": \"{}\"}}\n",
+        "{{\"module\": \"{}\", \"function\": \"{}\", \"call\": {call}, \"expected\": \"{}\", \"actual\": \"{}\", \"pid\": {}}}\n",
         esc(module),
         esc(function),
         esc(expected),
-        esc(actual)
+        esc(actual),
+        std::process::id()
     );
     match std::env::var_os("SLEAN_RUST_CHECK_LOG") {
         Some(path) => {
