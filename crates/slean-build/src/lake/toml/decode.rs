@@ -624,6 +624,7 @@ impl D {
                             "irDir" => p.ir_dir = f,
                             "nativeLibDir" => p.native_lib_dir = f,
                             "binDir" => p.bin_dir = f,
+                            "packagesDir" => p.packages_dir = f.display().to_string(),
                             _ => {}
                         }
                     }
@@ -643,7 +644,12 @@ impl D {
                         p.allow_import_all = b;
                     }
                 }
-                "preferReleaseBuild" | "reservoir" | "libPrefixOnWindows" | "fixedToolchain" => {
+                "fixedToolchain" => {
+                    if let Ok(b) = self.bool(v) {
+                        p.fixed_toolchain = b;
+                    }
+                }
+                "preferReleaseBuild" | "reservoir" | "libPrefixOnWindows" => {
                     let _ = self.bool(v);
                 }
                 "extraDepTargets" => {
@@ -1095,6 +1101,8 @@ pub fn load_toml_config(input: &str, file_name: &str) -> Result<PackageConfig, V
         ir_dir: PathBuf::from("ir"),
         native_lib_dir: PathBuf::from("lib"),
         bin_dir: PathBuf::from("bin"),
+        packages_dir: ".lake/packages".into(),
+        fixed_toolchain: false,
         lean: LeanConfig::default(),
         extra_dep_targets: Vec::new(),
         precompile_modules: false,

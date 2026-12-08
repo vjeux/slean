@@ -261,6 +261,10 @@ pub struct PackageConfig {
     /// `nativeLibDir` and `binDir`, under `buildDir`.
     pub native_lib_dir: PathBuf,
     pub bin_dir: PathBuf,
+    /// `packagesDir` as written (Lake's default `.lake/packages`) and `fixedToolchain`: the
+    /// manifest records both.
+    pub packages_dir: String,
+    pub fixed_toolchain: bool,
     pub lean: LeanConfig,
     pub extra_dep_targets: Vec<Name>,
     pub precompile_modules: bool,

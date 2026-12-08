@@ -74,12 +74,10 @@ fn try_native(args: &[String]) -> Result<i32, String> {
     if dir.join("lakefile.lean").exists() || !dir.join("lakefile.toml").is_file() {
         return Err("lakefile.lean".into());
     }
-    if !dir.join("lake-manifest.json").is_file() {
-        return Err("no manifest".into());
-    }
+    let manifest_missing = !dir.join("lake-manifest.json").is_file();
     // Every package must be configured by `lakefile.toml`: checked from the manifest before
     // loading, since loading a `lakefile.lean` would elaborate it (and write its `.olean`).
-    if !all_packages_toml(&dir) {
+    if !manifest_missing && !all_packages_toml(&dir) {
         return Err("dependency lakefile.lean".into());
     }
     // Lake's Lean is the one installed next to it.
@@ -100,6 +98,9 @@ fn try_native(args: &[String]) -> Result<i32, String> {
         return Err("dependency lakefile.lean".into());
     }
     let plan = Plan::new(ws, toolchain, &inv.args).map_err(|e| format!("plan: {e}"))?;
+    if manifest_missing {
+        create_manifest(&dir, plan.ws.root())?;
+    }
     log_native(args);
     let opts = BuildOptions {
         jobs: std::thread::available_parallelism().map_or(4, |n| n.get()),
@@ -111,6 +112,47 @@ fn try_native(args: &[String]) -> Result<i32, String> {
     };
     let report = plan.build(&opts);
     Ok(crate::cli::lake_summary(&plan, &opts, &report))
+}
+
+/// What Lake does on a workspace's first load when the root requires nothing
+/// (`Workspace.updateAndMaterialize`, Lake.Load.Resolve): it reports the missing manifest and the
+/// toolchain check (`updateToolchain`: with no dependencies, the root's `lean-toolchain` is the
+/// only candidate), then writes the manifest (`Manifest.save`: `Json.pretty`, whose objects list
+/// their keys in reverse order, and a newline). Roots with requirements, and names or paths that
+/// JSON or `Name.toString` would escape, are left to Lake.
+fn create_manifest(dir: &std::path::Path, root: &super::workspace::Package) -> Result<(), String> {
+    let cfg = &root.config;
+    if !cfg.requires.is_empty() {
+        return Err("no manifest".into());
+    }
+    let simple = |s: &str| {
+        let mut c = s.chars();
+        c.next()
+            .is_some_and(|f| f.is_ascii_alphabetic() || f == '_')
+            && c.all(|ch| ch.is_ascii_alphanumeric() || ch == '_')
+    };
+    let name = root.base_name.to_string();
+    if !name.split('.').all(simple)
+        || !cfg
+            .packages_dir
+            .chars()
+            .all(|c| c.is_ascii_graphic() && c != '"' && c != '\\')
+    {
+        return Err("no manifest: name or packagesDir needs escaping".into());
+    }
+    let toolchain = match std::fs::read_to_string(dir.join("lean-toolchain")) {
+        Ok(_) => "already up-to-date",
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => "no toolchain information found",
+        Err(_) => return Err("no manifest: unreadable lean-toolchain".into()),
+    };
+    let json = format!(
+        "{{\"version\": \"1.3.0\",\n \"packagesDir\": \"{}\",\n \"packages\": [],\n \"name\": \"{name}\",\n \"lakeDir\": \".lake\",\n \"fixedToolchain\": {}}}\n",
+        cfg.packages_dir, cfg.fixed_toolchain
+    );
+    eprintln!("info: {name}: no previous manifest, creating one from scratch");
+    eprintln!("info: toolchain not updated; {toolchain}");
+    std::fs::write(dir.join("lake-manifest.json"), json)
+        .map_err(|e| format!("writing lake-manifest.json: {e}"))
 }
 
 /// Appends the invocation to `SLEAN_LAKE_NATIVE_LOG`, when set (a record of what ran natively).
