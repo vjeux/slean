@@ -5,5 +5,6 @@ pub mod build;
 pub mod config;
 pub mod hash;
 pub mod header;
+pub mod toml;
 pub mod trace;
 pub mod workspace;
