@@ -782,7 +782,6 @@ unsafe fn task_finished_for_pair(t: *mut lean_object) -> bool {
 mod structural_tests {
     use super::*;
 
-
     unsafe fn ctor(tag: u32, fields: &[*mut lean_object]) -> *mut lean_object {
         unsafe {
             let c = lean_alloc_ctor(tag, fields.len() as u32, 0);

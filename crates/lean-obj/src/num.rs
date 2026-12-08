@@ -283,26 +283,77 @@ impl Nat {
             [l] if (*l as usize) <= LEAN_MAX_SMALL_NAT => return Nat::small(*l as usize),
             _ => {}
         }
-        let header = std::mem::size_of::<MpzObject>();
-        let sz = header + 8 * n;
-        // SAFETY: a fresh object of the mpz_object layout with the limbs inline after it (as the
-        // runtime's own big numbers are), its header written as a heap MPZ object's (byte size
-        // the struct's, as Lean's GMP-backed objects report), and positive size `n`.
-        unsafe {
-            let o = if sz <= LEAN_MAX_SMALL_OBJECT_SIZE {
-                lean_alloc_small_object(sz as u32)
-            } else {
-                lean_alloc_object(sz)
-            };
-            lean_set_st_header(o, LeanMPZ as u32, 0);
-            (*o).m_cs_sz = header as u16;
-            let m = o as *mut MpzObject;
-            let digits = (o as *mut u8).add(header) as *mut u64;
-            std::ptr::copy_nonoverlapping(limbs.as_ptr(), digits, n);
-            (*m).alloc = n as i32;
-            (*m).size = n as i32;
-            (*m).digits = digits;
-            Nat::from_obj(Obj::from_raw(o))
+        Nat::from_obj(alloc_mpz(false, limbs))
+    }
+}
+
+/// A heap MPZ object for nonzero trimmed limbs `mag` (negative when `neg`), the limbs inline,
+/// counting one heartbeat when it is bigger than a small object (as the runtime's
+/// `alloc_mpz_limbs`).
+fn alloc_mpz(neg: bool, mag: &[u64]) -> Obj {
+    let n = mag.len();
+    assert!(
+        n > 0 && mag[n - 1] != 0,
+        "alloc_mpz: limbs must be trimmed and nonzero"
+    );
+    let header = std::mem::size_of::<MpzObject>();
+    let sz = header + 8 * n;
+    // SAFETY: a fresh object of the mpz_object layout with the limbs inline after it (as the
+    // runtime's own big numbers are), its header written as a heap MPZ object's (byte size the
+    // struct's, as Lean's GMP-backed objects report), and size `±n` (the sign in the size).
+    unsafe {
+        let o = if sz <= LEAN_MAX_SMALL_OBJECT_SIZE {
+            lean_alloc_small_object(sz as u32)
+        } else {
+            slean_rt::alloc::lean_inc_heartbeat();
+            lean_alloc_object(sz)
+        };
+        lean_set_st_header(o, LeanMPZ as u32, 0);
+        (*o).m_cs_sz = header as u16;
+        let m = o as *mut MpzObject;
+        let digits = (o as *mut u8).add(header) as *mut u64;
+        std::ptr::copy_nonoverlapping(mag.as_ptr(), digits, n);
+        (*m).alloc = n as i32;
+        (*m).size = if neg { -(n as i32) } else { n as i32 };
+        (*m).digits = digits;
+        Obj::from_raw(o)
+    }
+}
+
+impl Int {
+    /// The sign and little-endian magnitude limbs of a big integer; `None` for a small (boxed)
+    /// one.
+    pub fn parts(&self) -> Option<(bool, &[u64])> {
+        let o = self.as_obj();
+        if o.is_scalar() {
+            return None;
         }
+        // SAFETY: as in `Nat::limbs`: an MPZ object's `digits` point at `|size|` limbs living as
+        // long as the object; the sign is the size's.
+        unsafe {
+            let p = o.as_raw();
+            assert!(lean_is_mpz(p), "Int: not a number: {o:?}");
+            let m = p as *const MpzObject;
+            let size = (*m).size;
+            Some((
+                size < 0,
+                std::slice::from_raw_parts((*m).digits, size.unsigned_abs() as usize),
+            ))
+        }
+    }
+
+    /// The integer with this sign and magnitude: trimmed, boxed in Lean's small range, zero
+    /// without a sign (as the runtime's `int_of_limbs`).
+    pub fn from_parts(neg: bool, mag: &[u64]) -> Int {
+        let n = mag.iter().rposition(|l| *l != 0).map_or(0, |i| i + 1);
+        let mag = &mag[..n];
+        if n <= 1 {
+            let m = mag.first().copied().unwrap_or(0) as i128;
+            let v = if neg { -m } else { m };
+            if LEAN_MIN_SMALL_INT as i128 <= v && v <= LEAN_MAX_SMALL_INT as i128 {
+                return Int::from_i64(v as i64);
+            }
+        }
+        Int::from_obj(alloc_mpz(neg, mag))
     }
 }

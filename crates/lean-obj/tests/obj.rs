@@ -307,3 +307,25 @@ fn strings_follow_leans_growth_rules() {
     let x = LString::new("é").push('ü').push('!');
     assert_eq!((x.as_str(), x.utf8_len()), ("éü!", 3));
 }
+
+/// spec 003 FR5: big integers by sign and magnitude, small ones boxed, zero unsigned,
+/// agreeing with the runtime's arithmetic.
+#[test]
+fn int_parts_round_trip() {
+    use lean_obj::{Int, Nat};
+    assert_eq!(Int::from_parts(true, &[5]).to_i64(), Some(-5));
+    assert_eq!(Int::from_parts(true, &[0, 0]).to_i64(), Some(0));
+    assert_eq!(Int::from_parts(true, &[0]).parts(), None);
+    assert_eq!(Int::from_i64(-7).parts(), None);
+    let big = Int::of_nat(&Nat::from_u64(u64::MAX).mul(&Nat::from_u64(3))).neg();
+    let (neg, mag) = big.parts().unwrap();
+    assert!(neg);
+    let again = Int::from_parts(neg, mag);
+    assert_eq!(again, big);
+    assert_eq!(again.to_string(), "-55340232221128654845");
+    assert_eq!(Int::from_parts(false, &[1 << 40]).to_i64(), Some(1 << 40));
+    assert_eq!(
+        Int::from_parts(false, &[1 << 40]).parts(),
+        Some((false, &[1u64 << 40][..]))
+    );
+}

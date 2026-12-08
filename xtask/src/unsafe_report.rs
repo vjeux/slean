@@ -226,7 +226,7 @@ fn part(path: &Path) -> &'static str {
 pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     ("slean-kernel", 6),
     ("slean-term", 38),
-    ("lean-obj", 109),
+    ("lean-obj", 115),
     // Development-only instrumentation (sanitizer-coverage callbacks), not linked into slean.
     ("slean-coverage", 7),
 ];
