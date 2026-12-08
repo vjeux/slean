@@ -68,7 +68,7 @@ pub struct Checked {
 pub unsafe fn compare(
     refs: &[*mut lean_object],
     owned: &[*mut lean_object],
-    port: impl FnOnce() -> *mut lean_object,
+    port: impl Fn() -> *mut lean_object,
     lean: impl FnOnce() -> *mut lean_object,
 ) -> Checked {
     unsafe {
@@ -94,6 +94,21 @@ pub unsafe fn compare(
         let h_lean = heartbeats() - before_lean;
         let words_lean = serialize_value(r_lean);
         let states_lean = serialize_states(refs, &snapshot);
+        // A heartbeat difference is confirmed by one more run of the port from the same state
+        // (see `port::warm_heartbeats`: the first use of a shared closed term allocates in
+        // whichever implementation runs first); Lean's resulting state is put back after it.
+        let heartbeats_agree = h_lean == h_port || {
+            let after: Vec<*mut lean_object> = refs.iter().map(|&r| lean_st_ref_get(r)).collect();
+            for (&r, &s) in refs.iter().zip(&snapshot) {
+                lean_inc(s);
+                lean_dec(lean_st_ref_put(r, s));
+            }
+            let warm = port::warm_heartbeats(owned, || lean_dec(port()));
+            for (&r, s) in refs.iter().zip(after) {
+                lean_dec(lean_st_ref_put(r, s));
+            }
+            warm == h_lean
+        };
         // Each run consumed a fresh reference; release the caller's.
         for &o in owned {
             lean_dec(o);
@@ -117,7 +132,7 @@ pub unsafe fn compare(
                 });
             }
         }
-        if h_lean != h_port {
+        if !heartbeats_agree {
             mismatches.push(Mismatch::Heartbeats {
                 lean: h_lean,
                 port: h_port,
@@ -145,7 +160,7 @@ pub unsafe fn monadic(
     function: &str,
     refs: &[*mut lean_object],
     owned: &[*mut lean_object],
-    port: impl FnOnce() -> *mut lean_object,
+    port: impl Fn() -> *mut lean_object,
     lean: impl FnOnce() -> *mut lean_object,
 ) -> *mut lean_object {
     if !port::checked(module) {

@@ -495,6 +495,20 @@ pub fn scalar<T: PartialEq + std::fmt::Debug>(
     l
 }
 
+/// The heartbeats of one more run of the port, on new references to the owned arguments. The
+/// caller still holds its own references (call it before releasing them). A
+/// heartbeat difference is confirmed by it before it is logged: the first use of a shared
+/// closed term (a `lean_obj_once` of another module, say) allocates in whichever
+/// implementation runs first, so a first run of the port can pay what the original then finds
+/// done. The rerun's result and side effects are dropped; entry points with effects compare
+/// through `crosscheck_m`, which restores their state.
+pub fn warm_heartbeats(owned: &[*mut lean_object], run: impl FnOnce()) -> u64 {
+    take_refs(owned);
+    let h = heartbeats();
+    run();
+    heartbeats() - h
+}
+
 /// A new reference to each argument (for one run of a checked entry point).
 fn take_refs(owned: &[*mut lean_object]) {
     for &a in owned {
@@ -536,6 +550,12 @@ pub fn original_global(symbol: &str) -> *mut lean_object {
 /// of the `aliases` (`SyncPtr` globals of static objects) at the original's object, so that
 /// objects built by the port and by the original share one identity, as in Lean, where there is
 /// one copy (sharing is visible in .olean files and in the cross-check).
+/// When `SLEAN_RUST_CHECK` covers the module, it also points the optional `local_aliases`
+/// (`static mut` `SyncPtr`s, each named with the original's local symbol of a closed term's
+/// object, `..._closed__N_value`) and `once_aliases` (`ObjOnce`s, each named with the original's
+/// `lean_obj_once` term, `..._closed__N`) at the original's objects, found in the executable's
+/// symbol table ([`local_symbols`]): check mode keeps the original's results, so ports must
+/// build with the same closed-term objects to compare equal.
 ///
 /// ```ignore
 /// slean_leanobj::module_init! {
@@ -556,6 +576,8 @@ macro_rules! module_init {
         imports: [$($imp:ident: $imp_rt:ident, $imp_init:ident),* $(,)?];
         globals: [$($g:ident),* $(,)?];
         aliases: [$($alias:ident),* $(,)?];
+        $(local_aliases: [$($la:ident = $lsym:expr),* $(,)?];)?
+        $(once_aliases: [$($oa:ident = $osym:expr),* $(,)?];)?
         runtime: $runtime:expr;
         meta: $meta_body:expr;
     ) => {
@@ -586,6 +608,32 @@ macro_rules! module_init {
             )*
         }
 
+        // Checked ports only: local statics and once terms adopt the original's objects.
+        #[allow(unused_variables, unused_mut)]
+        unsafe fn __alias_locals() {
+            let mut names: Vec<String> = Vec::new();
+            $($( names.push(String::from($lsym)); )*)?
+            $($(
+                let base: &str = $osym;
+                names.push(base.to_string());
+                names.push(format!("{base}_once"));
+                names.push(format!("_init_{base}"));
+            )*)?
+            if names.is_empty() {
+                return;
+            }
+            let addrs = $crate::port::local_symbols($module, &names);
+            let mut i = 0usize;
+            $($(
+                unsafe { $la = $crate::statics::SyncPtr(addrs[i] as *const $crate::__lean::lean_object) };
+                i += 1;
+            )*)?
+            $($(
+                unsafe { $oa.adopt(addrs[i], addrs[i + 1], addrs[i + 2]) };
+                i += 3;
+            )*)?
+        }
+
         #[allow(unused_variables)]
         unsafe fn __share_globals() {
             $(
@@ -612,6 +660,9 @@ macro_rules! module_init {
                     return lean_io_result_mk_ok(lean_box(0));
                 }
                 __module_init::RUNTIME = true;
+                if $crate::port::checked($module) {
+                    __alias_locals();
+                }
                 __module_init::lean_initialize_runtime_module();
                 $(
                     let res = __module_init::$imp_rt(builtin);
@@ -703,4 +754,111 @@ pub fn set_original_global(symbol: &str, value: *mut lean_object) {
     }
     // SAFETY: the symbol is a `lean_object*` variable.
     unsafe { *(p as *mut *mut lean_object) = value };
+}
+
+/// The local symbols of the running executable (its ELF `.symtab`), read once: the compiled
+/// modules' closed terms (`static const` objects, `lean_obj_once` cells and their `_init_`
+/// functions) are local, so `dlsym` cannot find them. Needs an unstripped binary.
+struct ExeSymbols {
+    /// `.symtab` entries (24 bytes each) and the `.strtab` they name into.
+    symtab: Vec<u8>,
+    strtab: Vec<u8>,
+    /// Run-time address minus link-time address (position-independent executables).
+    bias: usize,
+}
+
+fn exe_symbols() -> &'static ExeSymbols {
+    static SYMS: OnceLock<ExeSymbols> = OnceLock::new();
+    SYMS.get_or_init(|| {
+        let fail = |what: &str| -> ! {
+            eprintln!("slean: cannot read the executable's symbol table ({what}); local aliases need an unstripped binary");
+            std::process::abort();
+        };
+        use std::io::{Read, Seek, SeekFrom};
+        let mut f = std::fs::File::open("/proc/self/exe").unwrap_or_else(|_| fail("open"));
+        let mut read_at = |off: u64, len: usize| -> Vec<u8> {
+            let mut buf = vec![0u8; len];
+            f.seek(SeekFrom::Start(off)).unwrap_or_else(|_| fail("seek"));
+            f.read_exact(&mut buf).unwrap_or_else(|_| fail("read"));
+            buf
+        };
+        let u16_at = |b: &[u8], o: usize| u16::from_le_bytes([b[o], b[o + 1]]) as usize;
+        let u32_at = |b: &[u8], o: usize| u32::from_le_bytes(b[o..o + 4].try_into().unwrap());
+        let u64_at = |b: &[u8], o: usize| u64::from_le_bytes(b[o..o + 8].try_into().unwrap());
+        let eh = read_at(0, 64);
+        if &eh[0..4] != b"\x7fELF" || eh[4] != 2 {
+            fail("not a 64-bit ELF file");
+        }
+        let (shoff, shentsize, shnum) = (u64_at(&eh, 0x28), u16_at(&eh, 0x3a), u16_at(&eh, 0x3c));
+        let sh = read_at(shoff, shentsize * shnum);
+        let section = |i: usize| &sh[i * shentsize..(i + 1) * shentsize];
+        // SHT_SYMTAB = 2; sh_link is its string table.
+        let Some(sym_i) = (0..shnum).find(|&i| u32_at(section(i), 4) == 2) else {
+            fail("no .symtab")
+        };
+        let s = section(sym_i);
+        let (sym_off, sym_size, link) = (u64_at(s, 0x18), u64_at(s, 0x20), u32_at(s, 0x28));
+        let t = section(link as usize);
+        let (str_off, str_size) = (u64_at(t, 0x18), u64_at(t, 0x20));
+        let symtab = read_at(sym_off, sym_size as usize);
+        let strtab = read_at(str_off, str_size as usize);
+        // The bias: where a known global function is now, minus where the symbol table puts it.
+        let probe = CString::new("lean_initialize_runtime_module").unwrap();
+        // SAFETY: RTLD_DEFAULT lookup.
+        let now = unsafe { dlsym(std::ptr::null_mut(), probe.as_ptr()) } as usize;
+        let mut bias = None;
+        for e in symtab.chunks_exact(24) {
+            let name = &strtab[u32_at(e, 0) as usize..];
+            if name.starts_with(b"lean_initialize_runtime_module\0") && u64_at(e, 8) != 0 {
+                bias = Some(now.wrapping_sub(u64_at(e, 8) as usize));
+                break;
+            }
+        }
+        let Some(bias) = bias.filter(|_| now != 0) else { fail("no lean_initialize_runtime_module") };
+        ExeSymbols { symtab, strtab, bias }
+    })
+}
+
+/// The run-time addresses of the executable's local symbols `names` (closed terms of `module`'s
+/// original, for [`module_init!`]'s `local_aliases` and `once_aliases`). Aborts listing those
+/// it lacks.
+pub fn local_symbols(module: &str, names: &[String]) -> Vec<*mut c_void> {
+    let syms = exe_symbols();
+    let mut want: std::collections::HashMap<&[u8], usize> = names
+        .iter()
+        .enumerate()
+        .map(|(i, n)| (n.as_bytes(), i))
+        .collect();
+    let mut found = vec![std::ptr::null_mut(); names.len()];
+    for e in syms.symtab.chunks_exact(24) {
+        // STB_LOCAL symbols with a value.
+        let value = u64::from_le_bytes(e[8..16].try_into().unwrap());
+        if e[4] >> 4 != 0 || value == 0 {
+            continue;
+        }
+        let start = u32::from_le_bytes(e[0..4].try_into().unwrap()) as usize;
+        let len = syms.strtab[start..]
+            .iter()
+            .position(|&b| b == 0)
+            .unwrap_or(0);
+        if let Some(i) = want.remove(&syms.strtab[start..start + len]) {
+            found[i] = (value as usize).wrapping_add(syms.bias) as *mut c_void;
+            if want.is_empty() {
+                break;
+            }
+        }
+    }
+    if !want.is_empty() {
+        let mut missing: Vec<&str> = want
+            .keys()
+            .map(|n| std::str::from_utf8(n).unwrap())
+            .collect();
+        missing.sort();
+        eprintln!(
+            "slean: {module}: local symbols of the original not found: {}",
+            missing.join(", ")
+        );
+        std::process::abort();
+    }
+    found
 }

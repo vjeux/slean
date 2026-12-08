@@ -14,6 +14,7 @@
 #![allow(clippy::missing_safety_doc)]
 
 pub mod discr_tree;
+pub mod format;
 pub mod heartbeat;
 pub mod lean;
 pub mod level_params;

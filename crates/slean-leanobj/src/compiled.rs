@@ -291,3 +291,89 @@ impl MonadError {
         unsafe { lean_ctor_get(self.0, 2) }
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// The same on `ObjRef`s, for ports written with owned references (their drops release them).
+
+use crate::obj::ObjRef;
+
+/// [`take`]'s cell, owned: rebuilt by [`Cell::build`], or freed when dropped (the fields moved
+/// out: compiled code's `lean_del_object`).
+pub struct Cell(O);
+
+impl Cell {
+    /// [`build`] in this cell: the constructor `tag` with `fields` (owned).
+    pub fn build<const N: usize>(self, tag: u8, fields: [ObjRef; N]) -> ObjRef {
+        let c = self.0;
+        std::mem::forget(self);
+        // SAFETY: a cell from taking a constructor with `N` object fields.
+        unsafe {
+            debug_assert_eq!(lean_ctor_num_objs(c) as usize, N);
+            ObjRef::from_owned(build(Some(c), tag as u32, &fields.map(ObjRef::into_raw)))
+        }
+    }
+}
+
+impl Drop for Cell {
+    fn drop(&mut self) {
+        // SAFETY: its fields moved out.
+        unsafe { lean_free_object(self.0) }
+    }
+}
+
+/// [`take`] on a reference: the `N` object fields of the constructor `o`, owned, and its cell
+/// when `o` was exclusive.
+pub fn take_ref<const N: usize>(o: ObjRef) -> ([ObjRef; N], Option<Cell>) {
+    // SAFETY: `o` is an owned constructor with at least `N` object fields (caller's contract,
+    // as for `take`), and the fields come back owned.
+    unsafe {
+        let (cell, fields) = take::<N>(o.into_raw());
+        (fields.map(|f| ObjRef::from_owned(f)), cell.map(Cell))
+    }
+}
+
+/// [`build`] on references: the constructor `tag` with `fields` in `cell` when there is one,
+/// otherwise in a new allocation.
+pub fn build_ref<const N: usize>(cell: Option<Cell>, tag: u8, fields: [ObjRef; N]) -> ObjRef {
+    match cell {
+        Some(c) => c.build(tag, fields),
+        None => ctor(tag, fields, 0),
+    }
+}
+
+/// A new constructor `tag` with object `fields` (owned) and `scalars` zeroed bytes of scalar
+/// fields.
+pub fn ctor<const N: usize>(tag: u8, fields: [ObjRef; N], scalars: u32) -> ObjRef {
+    // SAFETY: a fresh constructor of that shape, its fields owned.
+    unsafe {
+        let o = lean_alloc_ctor(tag as u32, N as u32, scalars);
+        for (i, f) in fields.into_iter().enumerate() {
+            lean_ctor_set(o, i as u32, f.into_raw());
+        }
+        for b in 0..scalars {
+            lean_ctor_set_uint8(o, (N * 8) as u32 + b, 0);
+        }
+        ObjRef::from_owned(o)
+    }
+}
+
+/// A constructor that Lean's code builds in a cell the port does not materialize (the `EStateM`
+/// result of a call the port keeps in a Rust value, say, which Lean reuses when it is exclusive,
+/// as it always is): the same object, with its heartbeat refunded, as Lean's reuse costs none.
+pub fn ctor_in_lean_cell<const N: usize>(tag: u8, fields: [ObjRef; N]) -> ObjRef {
+    let o = ctor(tag, fields, 0);
+    crate::abi::set_heartbeats(crate::abi::heartbeats() - 1);
+    o
+}
+
+/// `lean_box(n)` as a reference (a scalar: nothing counted).
+pub fn boxed(n: usize) -> ObjRef {
+    // SAFETY: a scalar.
+    unsafe { ObjRef::from_owned(lean_box(n)) }
+}
+
+/// The constructor index of `o`: its tag, or its value when it is a boxed scalar.
+pub fn tag(o: &ObjRef) -> u32 {
+    // SAFETY: a valid object or scalar.
+    unsafe { lean_obj_tag(o.raw()) }
+}

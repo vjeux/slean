@@ -187,6 +187,17 @@ impl<const N: usize, const S: usize> StaticCtor<N, S> {
 pub struct ObjOnce {
     cell: UnsafeCell<lean_once_cell_t>,
     value: UnsafeCell<*mut lean_object>,
+    /// The original's cell for the same closed term, when [`ObjOnce::adopt`] made this one
+    /// use it (checked ports: one identity for both implementations).
+    alias: UnsafeCell<Option<OnceAlias>>,
+}
+
+/// A compiled module's `lean_obj_once` closed term: its value, its once cell, its `_init_`.
+#[derive(Clone, Copy)]
+struct OnceAlias {
+    value: *mut *mut lean_object,
+    cell: *mut lean_once_cell_t,
+    init: unsafe extern "C-unwind" fn() -> *mut lean_object,
 }
 
 // SAFETY: `lean_obj_once_cold` serializes the initialization; the value is persistent.
@@ -200,6 +211,26 @@ impl ObjOnce {
                 lock: AtomicI32::new(0),
             }),
             value: UnsafeCell::new(std::ptr::null_mut()),
+            alias: UnsafeCell::new(None),
+        }
+    }
+
+    /// Makes [`ObjOnce::get`] return the compiled original's value of the same closed term
+    /// (computed by the original's `_init_` on first use): `value`, `cell` and `init` are the
+    /// addresses of its `<closed>`, `<closed>_once` and `_init_<closed>`.
+    ///
+    /// # Safety
+    /// Called during module initialization, before any `get`; the addresses are the original's.
+    pub unsafe fn adopt(&'static self, value: *mut c_void, cell: *mut c_void, init: *mut c_void) {
+        unsafe {
+            *self.alias.get() = Some(OnceAlias {
+                value: value as *mut *mut lean_object,
+                cell: cell as *mut lean_once_cell_t,
+                init: std::mem::transmute::<
+                    *mut c_void,
+                    unsafe extern "C-unwind" fn() -> *mut lean_object,
+                >(init),
+            });
         }
     }
 
@@ -209,6 +240,12 @@ impl ObjOnce {
     ) -> *mut lean_object {
         // SAFETY: as `lean_obj_once`.
         unsafe {
+            if let Some(a) = *self.alias.get() {
+                if (*a.cell).state.load(Ordering::Acquire) == 1 {
+                    return *a.value;
+                }
+                return lean_obj_once_cold(a.value, a.cell, a.init);
+            }
             if (*self.cell.get()).state.load(Ordering::Acquire) == 1 {
                 return *self.value.get();
             }
@@ -220,5 +257,55 @@ impl ObjOnce {
 impl Default for ObjOnce {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+/// A static `Name` (`Name.str` nodes with their cached hashes), as the compiler lays out a
+/// closed name: `static_name!(m; S0, H0; S1, H1; ...)` (one to six components) defines a module
+/// `m` whose `pub static N` is the name. `Si` is a [`StaticString`] static and `Hi` the hash of
+/// the name up to that component (the compiled node's 8 scalar bytes). The prefix nodes belong to
+/// this name alone, as each compiled closed term has its own.
+#[macro_export]
+macro_rules! static_name {
+    ($m:ident; $($s:expr, $h:expr);+ $(;)?) => {
+        #[allow(unused)]
+        pub mod $m {
+            use super::*;
+            $crate::static_name!(@nodes [$crate::statics::SyncPtr::boxed(0)] [N0 N1 N2 N3 N4]; $($s, $h);+);
+        }
+    };
+    (@nodes [$prev:expr] [$n:ident $($pool:ident)*]; $s:expr, $h:expr $(; $rs:expr, $rh:expr)+) => {
+        static $n: $crate::statics::StaticCtor<2, 8> = $crate::static_name!(@node $prev, $s, $h);
+        $crate::static_name!(@nodes [$crate::statics::SyncPtr::of(&$n)] [$($pool)*]; $($rs, $rh);+);
+    };
+    (@nodes [$prev:expr] [$($pool:ident)*]; $s:expr, $h:expr) => {
+        pub static N: $crate::statics::StaticCtor<2, 8> = $crate::static_name!(@node $prev, $s, $h);
+    };
+    (@node $prev:expr, $s:expr, $h:expr) => {
+        $crate::statics::StaticCtor::<2, 8>::new(1, [$prev, $crate::statics::SyncPtr::of(&$s)], $h)
+    };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    static A: StaticString<2> = crate::static_string!("a");
+    static B: StaticString<2> = crate::static_string!("b");
+    crate::static_name!(ab; A, [1, 0, 0, 0, 0, 0, 0, 0]; B, [2, 0, 0, 0, 0, 0, 0, 0]);
+
+    #[test]
+    fn static_name_nodes() {
+        let n = ab::N.get();
+        unsafe {
+            assert_eq!(lean_ptr_tag(n), 1);
+            assert_eq!(lean_ctor_num_objs(n), 2);
+            assert_eq!(lean_ctor_get(n, 1), B.get());
+            assert_eq!(lean_ctor_get_uint64(n, 16), 2);
+            let p = lean_ctor_get(n, 0);
+            assert_eq!(lean_ctor_get(p, 1), A.get());
+            assert_eq!(lean_ctor_get_uint64(p, 16), 1);
+            assert_eq!(lean_ctor_get(p, 0), lean_box(0));
+        }
     }
 }
