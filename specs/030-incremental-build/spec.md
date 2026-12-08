@@ -39,25 +39,25 @@ After an edit, slean re-elaborates only the commands the edit can affect. Each c
 | FR6 | `volatile_results_are_not_cached` | unit |
 | FR7 | `verifying_traces_cut_off_on_unread_changes` | unit |
 | FR8 | `oracle heartbeats`; `oracle lean-tests` | integration |
-| FR9 | TODO: an oracle corpus that records the file before and after the edit and runs `slean-record-report` (by hand on Dec 8: 274 of 275 reused with keyed compiler phase extensions, 269 on main) | corpus |
+| FR9 | TODO: an oracle corpus that records the file before and after the edit and runs `slean-record-report` (by hand on main: 269 of 275 reused; 274 with keyed compiler phase extensions, a patch held until SAFETY.md's export glue) | corpus |
 
 ## Decision log
 
 ### DEC-1 — Versions by content, not by writer
 
-An extension written by a command was first versioned by the command's inputs, so any upstream change re-versioned every later write and staled every reader (62 of 275 reused). Versions now come from what is written: added entries, state differences, net no-op writes dropped (6de6c48: 70 reused), with the before-states of `sync` and `async` extensions too (37b61a8: 118). Dec 8, 2026.
+An extension's version comes from what a command writes: added entries, state differences (net no-op writes dropped), with the before-states of `sync` and `async` extensions. Rejected: versioning a write by the writing command's inputs, which re-versions every later write after any upstream change and makes every later reader stale. Dec 8, 2026.
 
 ### DEC-2 — Keyed accessors record keys, in the ports
 
-Precision comes from recording the key a lookup asks for rather than the whole extension (INCREMENTAL.md 11, agreed with olean/db): `record_ext_key` and `write_ext_key` in the Rust accessors, the whole-state access underneath run `unrecorded` (bdbe0b8, 93ad855: 269 reused). Dec 8, 2026.
+Precision comes from recording the key a lookup asks for rather than the whole extension (INCREMENTAL.md 11, agreed with olean/db): `record_ext_key` and `write_ext_key` in the Rust accessors, with the whole-state access underneath run `unrecorded`. Rejected: recording whole-extension reads and refining them afterwards, which cannot tell which key a reader needed. Dec 8, 2026.
 
 ### DEC-3 — Whole-write epochs keep keyed reads sound
 
-A write that bypasses an extension's keyed accessors (a realization's replay, a `modifyState` on a map's state) must invalidate the keyed readers; each extension's epoch moves with every write that is not key by key, by content (c3c70e8). Dec 8, 2026.
+A write that bypasses an extension's keyed accessors (a realization's replay, a `modifyState` on a map's state) must invalidate the keyed readers: each extension's epoch moves with every write that is not key by key, by content, and keyed reads include it. Rejected: assuming every write goes through the accessors, which is unsound. Dec 8, 2026.
 
 ### DEC-4 — A key moves by its final value
 
-The compiler saves a declaration twice, the first time with fresh ids that depend on earlier commands; other commands only see the last value, so a key's version moves by it (bd84e40: 258 to 274 reused with keyed phase extensions). Dec 8, 2026.
+The compiler saves a declaration twice, the first time with fresh ids that depend on earlier commands; other commands only see the last value, so a key's version moves by it. Rejected: moving by every value written, which makes every later reader of a recompiled declaration stale. Dec 8, 2026.
 
 ## Open questions
 
