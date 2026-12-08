@@ -23,7 +23,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 /// A module set from an environment variable: `None` when unset.
 enum Set {
     All,
-    Some(Vec<String>),
+    // A hash set: entry points ask on every call, and scanning a list of dozens of modules each
+    // time cost 10% of a run's instructions (elaborator core, typeclass-grh with 46 modules).
+    Some(crate::fx::FxHashSet<String>),
 }
 
 fn parse(var: &str) -> Option<Set> {
@@ -33,7 +35,7 @@ fn parse(var: &str) -> Option<Set> {
         return Some(Set::All);
     }
     if v == "none" || v.is_empty() {
-        return Some(Set::Some(Vec::new()));
+        return Some(Set::Some(Default::default()));
     }
     Some(Set::Some(
         v.split(',').map(|s| s.trim().to_string()).collect(),
@@ -43,7 +45,7 @@ fn parse(var: &str) -> Option<Set> {
 fn contains(set: &Set, module: &str) -> bool {
     match set {
         Set::All => true,
-        Set::Some(v) => v.iter().any(|m| m == module),
+        Set::Some(v) => !v.is_empty() && v.contains(module),
     }
 }
 
