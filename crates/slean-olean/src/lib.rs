@@ -9,7 +9,8 @@
 //! - [`decode`]: typed decoding of names, levels, expressions and declarations into any
 //!   [`decode::TermSink`].
 //! - [`term`]: decoding into `slean-term` (the shared interned store); [`print`] renders terms.
-//! - [`writer`]: Lean's object compactor, writing byte-identical files.
+//! - [`writer`]: Lean's object compactor, writing byte-identical files; [`encode`] lays out
+//!   slean-term values as Lean objects (computed fields included).
 //!
 //! Olean bytes are untrusted: malformed input yields [`Error`]s, never panics.
 
@@ -17,6 +18,7 @@
 
 pub mod closure;
 pub mod decode;
+pub mod encode;
 pub mod error;
 pub mod header;
 pub mod image;

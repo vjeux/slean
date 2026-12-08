@@ -72,6 +72,10 @@ pub struct Compactor<Id> {
     /// File offsets of the parts written so far.
     parts: Vec<usize>,
     stack: Vec<(Id, bool)>,
+    /// Also max-share bignums by value (Lean does not: each heap bignum is written once per
+    /// identity, and its bytes hold a pointer to itself, so equal values never share).
+    pub share_mpz: bool,
+    mpz_values: FxHashMap<(bool, Vec<u64>), usize>,
 }
 
 impl<Id: Copy + Eq + Hash> Compactor<Id> {
@@ -85,6 +89,8 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
             hasher: FxBuildHasher,
             parts: Vec::new(),
             stack: Vec::new(),
+            share_mpz: false,
+            mpz_values: FxHashMap::default(),
         }
     }
 
@@ -248,6 +254,12 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
                 self.save_max_sharing(id, off, size);
             }
             Node::Mpz(neg, limbs) => {
+                if self.share_mpz
+                    && let Some(&o) = self.mpz_values.get(&(neg, limbs.clone()))
+                {
+                    self.save(id, o);
+                    return Ok(());
+                }
                 // GMP: { int _mp_alloc; int _mp_size; mp_limb_t * _mp_d } then the limbs.
                 let size = 24 + 8 * limbs.len();
                 let off = self.alloc(size);
@@ -260,6 +272,9 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
                 self.put(off + 16, d);
                 for (i, l) in limbs.iter().enumerate() {
                     self.put(off + 24 + 8 * i, *l);
+                }
+                if self.share_mpz {
+                    self.mpz_values.insert((neg, limbs), off);
                 }
                 self.save(id, off);
             }
@@ -384,9 +399,16 @@ impl ObjGraph for ImageGraph<'_> {
 
 /// Re-compact every part of `img` from its roots and return the files' bytes.
 pub fn recompact(img: &Image) -> Result<Vec<Vec<u8>>> {
+    recompact_with(img, false)
+}
+
+/// [`recompact`], optionally max-sharing bignums too (to compare with a typed round trip, whose
+/// hash-consed terms cannot know which bignums were distinct heap objects).
+pub fn recompact_with(img: &Image, share_mpz: bool) -> Result<Vec<Vec<u8>>> {
     let first = img.parts().first().ok_or_else(|| corrupt("empty chain"))?;
     let h = first.header();
     let mut c = Compactor::new(h.base_addr);
+    c.share_mpz = share_mpz;
     let g = ImageGraph { img };
     let mut out = Vec::new();
     for part in img.parts() {

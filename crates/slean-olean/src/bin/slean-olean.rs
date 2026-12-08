@@ -5,8 +5,9 @@
 //! - `module <olean>`          imports, constant count, extension entries
 //! - `decls <olean> [--types]` decode every constant (optionally print types)
 //! - `bench <dir>...`          decode every module under the directories, in parallel
-//! - `recompact <path>...`     re-compact module chains (files or directories) and compare
-//!                             the bytes with the originals
+//! - `recompact [--typed] <path>...`  re-compact module chains (files or directories) and
+//!                             compare the bytes with the originals; `--typed` first decodes
+//!                             every constant into slean-term and encodes it back
 
 use rayon::prelude::*;
 use slean_olean::decode::{ConstantInfo, Decoder};
@@ -32,6 +33,8 @@ fn main() -> ExitCode {
         Some("decls") => cmd_decls(&args[1..]),
         Some("bench") => cmd_bench(&args[1..]),
         Some("recompact") => cmd_recompact(&args[1..]),
+        Some("diff-constants") => cmd_diff_constants(&args[1..]),
+        Some("diff-objects") => cmd_diff_objects(&args[1..]),
         _ => {
             eprintln!("usage: slean-olean header|objects|module|decls|bench|recompact ...");
             return ExitCode::from(2);
@@ -124,7 +127,12 @@ fn cmd_objects(args: &[String]) -> Result<()> {
     let mut rows: Vec<_> = hist.into_iter().collect();
     rows.sort_by_key(|r| std::cmp::Reverse(r.1.1));
     println!("{n} objects");
-    for (k, (count, bytes)) in rows.iter().take(40) {
+    let limit = if args.iter().any(|a| a == "--all") {
+        usize::MAX
+    } else {
+        40
+    };
+    for (k, (count, bytes)) in rows.iter().take(limit) {
         println!("{count:>10} {bytes:>12}  {k}");
     }
     Ok(())
@@ -274,8 +282,9 @@ fn cmd_bench(args: &[String]) -> Result<()> {
 /// Re-compact every module chain under the given files or directories with slean's writer and
 /// check that each part comes out byte for byte identical.
 fn cmd_recompact(args: &[String]) -> Result<()> {
+    let typed = args.iter().any(|a| a == "--typed");
     let mut files = Vec::new();
-    for a in args {
+    for a in args.iter().filter(|a| !a.starts_with("--")) {
         let p = Path::new(a);
         if p.is_dir() {
             find_oleans(p, &mut files).map_err(|e| slean_olean::Error::Io(a.into(), e))?;
@@ -292,7 +301,7 @@ fn cmd_recompact(args: &[String]) -> Result<()> {
             let mut errs = Vec::new();
             let mut chains = vec![f.clone()];
             let ir = f.with_extension("ir");
-            if ir.is_file() {
+            if ir.is_file() && !typed {
                 chains.push(ir);
             }
             for c in chains {
@@ -302,21 +311,30 @@ fn cmd_recompact(args: &[String]) -> Result<()> {
                     } else {
                         Image::open_module(&c)?
                     };
-                    let out = slean_olean::writer::recompact(&img)?;
+                    // Typed: the reference is the original re-compacted with bignums max-shared,
+                    // since hash-consed terms cannot know which bignums were distinct objects.
+                    let (out, reference) = if typed {
+                        (
+                            slean_olean::encode::roundtrip_constants(&img)?,
+                            slean_olean::writer::recompact_with(&img, true)?,
+                        )
+                    } else {
+                        let r = img.parts().iter().map(|p| p.bytes().to_vec()).collect();
+                        (slean_olean::writer::recompact(&img)?, r)
+                    };
                     let mut bad = Vec::new();
-                    for (part, new) in img.parts().iter().zip(&out) {
+                    for ((part, new), refb) in img.parts().iter().zip(&out).zip(&reference) {
                         bytes.fetch_add(new.len(), Ordering::Relaxed);
-                        if part.bytes() != new.as_slice() {
-                            let at = part
-                                .bytes()
+                        if refb != new {
+                            let at = refb
                                 .iter()
                                 .zip(new)
                                 .position(|(a, b)| a != b)
-                                .unwrap_or(part.len().min(new.len()));
+                                .unwrap_or(refb.len().min(new.len()));
                             bad.push(format!(
                                 "{}: differs at byte {at} (sizes {} vs {})",
                                 part.path().display(),
-                                part.len(),
+                                refb.len(),
                                 new.len()
                             ));
                         }
@@ -349,4 +367,94 @@ fn cmd_recompact(args: &[String]) -> Result<()> {
             errors.len()
         )))
     }
+}
+
+/// Debugging: encode each constant of a module back and report the first mismatching object.
+fn cmd_diff_constants(args: &[String]) -> Result<()> {
+    use slean_olean::encode::{Encoder, first_mismatch};
+    let img = Image::open_module(Path::new(&args[0]))?;
+    let store = Store::new();
+    let mut b = store.builder();
+    let mut decoded = Vec::new();
+    {
+        let mut sink = TermsSink(&mut b);
+        let mut dec = Decoder::new(&img, &mut sink);
+        let md = ModuleData::read(&img, img.root())?;
+        for &c in &md.constants {
+            decoded.push((c, dec.constant(c)?));
+        }
+    }
+    let mut enc = Encoder::new(&b);
+    let mut bad = 0;
+    for (p, ci) in &decoded {
+        let c = enc.constant(ci)?;
+        if let Some(m) = first_mismatch(&img, &enc, *p, c) {
+            bad += 1;
+            if bad <= 10 {
+                println!("{}: {m}", b.name_to_string(*ci.name()));
+            }
+        }
+    }
+    println!("{} constants, {bad} mismatch", decoded.len());
+    Ok(())
+}
+
+/// Debugging: typed round trip of one module, then print the first objects that differ.
+fn cmd_diff_objects(args: &[String]) -> Result<()> {
+    let path = Path::new(&args[0]);
+    let img = Image::open_module(path)?;
+    let mk = |out: Vec<Vec<u8>>| -> Result<Image> {
+        let parts: Vec<Part> = img
+            .parts()
+            .iter()
+            .zip(out)
+            .map(|(p, b)| Part::from_vec(p.path().to_path_buf(), b))
+            .collect::<Result<_>>()?;
+        Image::from_parts(parts)
+    };
+    let new = mk(slean_olean::encode::roundtrip_constants(&img)?)?;
+    // Compare with the original re-compacted with bignums max-shared (see `recompact --typed`).
+    let img = mk(slean_olean::writer::recompact_with(&img, true)?)?;
+    for pa in img.parts() {
+        let range = pa.object_range();
+        let mut addr = range.start;
+        let mut shown = 0;
+        while addr < range.end && shown < 1 {
+            let a = img.obj(Ptr(addr))?;
+            let b = new.obj(Ptr(addr))?;
+            if a.bytes() != b.bytes() {
+                shown += 1;
+                println!("{}: object at {addr:#x} differs", pa.path().display());
+                for (label, o, im) in [("orig", a, &img), ("new ", b, &new)] {
+                    let mut desc = format!(
+                        "  {label}: tag {} other {} size {} fields",
+                        o.tag(),
+                        o.other(),
+                        o.bytes().len()
+                    );
+                    for c in o.children() {
+                        let s = if c.is_scalar() {
+                            format!(" {c:?}")
+                        } else {
+                            let co = im.obj(c)?;
+                            let extra = if co.tag() == slean_olean::image::TAG_STRING {
+                                format!(" {:?}", co.str()?)
+                            } else {
+                                String::new()
+                            };
+                            format!(" {c:?}(tag {}{extra})", co.tag())
+                        };
+                        desc.push_str(&s);
+                    }
+                    if o.is_ctor() {
+                        let s = o.scalars();
+                        desc.push_str(&format!(" scalars {:?}", &s[..s.len().min(32)]));
+                    }
+                    println!("{desc}");
+                }
+            }
+            addr += a.aligned_size().max(b.aligned_size()) as u64;
+        }
+    }
+    Ok(())
 }

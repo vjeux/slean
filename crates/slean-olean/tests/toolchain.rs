@@ -157,3 +157,40 @@ fn closure_order() {
         }
     }
 }
+
+/// Re-compacting a module chain with slean's writer reproduces the files byte for byte.
+#[test]
+fn recompact_is_byte_identical() {
+    let lib = lib_lean();
+    for m in [
+        "Init/Prelude.olean",
+        "Init/Core.olean",
+        "Init/Data/Nat/Basic.olean",
+    ] {
+        let img = Image::open_module(&lib.join(m)).unwrap();
+        let out = slean_olean::writer::recompact(&img).unwrap();
+        for (part, new) in img.parts().iter().zip(&out) {
+            assert!(part.bytes() == new.as_slice(), "{}", part.path().display());
+        }
+    }
+}
+
+/// Decoding every constant into slean-term and encoding it back (computed fields included)
+/// reproduces the files, up to the identity of equal bignums, which hash-consing erases.
+#[test]
+fn typed_round_trip_is_byte_identical() {
+    let lib = lib_lean();
+    for m in [
+        "Init/Prelude.olean",
+        "Init/Core.olean",
+        "Init/GrindInstances/Ring/UInt.olean",
+        "Lean/Expr.olean",
+    ] {
+        let img = Image::open_module(&lib.join(m)).unwrap();
+        let out = slean_olean::encode::roundtrip_constants(&img).unwrap();
+        let reference = slean_olean::writer::recompact_with(&img, true).unwrap();
+        for ((part, new), r) in img.parts().iter().zip(&out).zip(&reference) {
+            assert!(r == new, "{}", part.path().display());
+        }
+    }
+}
