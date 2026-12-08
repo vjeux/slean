@@ -213,13 +213,90 @@ impl Vk<'_> {
         self.unit_like(t_n, s_n)
     }
 
-    /// Whether a value is certainly not a proof (a type or a literal), so that proof
-    /// irrelevance needs no type inference.
+    /// Whether a value is certainly not a proof, so that proof irrelevance needs no type
+    /// inference (nano-lean's `statically_not_proof`): a sort, a Pi type or a literal; an
+    /// application of a constant whose type, past its arguments, is a sort (a type); or
+    /// one whose type's head is a constant of a sort above `Prop` (data); or a local of
+    /// such a type.
     fn statically_not_proof(&self, v: V) -> bool {
-        matches!(
-            self.tag(v),
-            Tag::Sort | Tag::Pi | Tag::PiTyped | Tag::Nat | Tag::NatBig | Tag::Str
-        )
+        match self.tag(v) {
+            Tag::Sort | Tag::Pi | Tag::PiTyped | Tag::Nat | Tag::NatBig | Tag::Str => true,
+            Tag::Const | Tag::App => {
+                let Some((c, _, k)) = self.const_head(v) else {
+                    return false;
+                };
+                let Some(d) = self.decl(c) else {
+                    return false;
+                };
+                let Some(ty) = self.strip_pis(d.cval().ty, k) else {
+                    return false;
+                };
+                if self.ex(ty).kind() == ExprKind::Sort {
+                    return true;
+                }
+                self.type_of_data(ty)
+            }
+            Tag::FVar => {
+                let ty = self.lctx[self.node(v).a as usize].ty;
+                match self.tag(ty) {
+                    Tag::Sort => true,
+                    Tag::Const | Tag::App => self.const_head(ty).is_some_and(|(c, _, k)| {
+                        self.decl(c).is_some_and(|d| {
+                            self.strip_pis(d.cval().ty, k)
+                                .is_some_and(|s| self.positive_sort(s))
+                        })
+                    }),
+                    _ => false,
+                }
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether term `ty` is an application of a constant whose type, past its arguments,
+    /// is a sort above `Prop` (so a value of type `ty` is data, not a proof).
+    fn type_of_data(&self, ty: ExprId) -> bool {
+        let mut h = ty;
+        let mut k = 0u32;
+        while let ExprView::App(f, _) = self.ex(h).view() {
+            h = f;
+            k += 1;
+        }
+        let ExprView::Const(n, _) = self.ex(h).view() else {
+            return false;
+        };
+        self.decl(n).is_some_and(|d| {
+            self.strip_pis(d.cval().ty, k)
+                .is_some_and(|s| self.positive_sort(s))
+        })
+    }
+
+    /// Term `ty` past `k` Pi binders, if it has them.
+    fn strip_pis(&self, mut ty: ExprId, k: u32) -> Option<ExprId> {
+        for _ in 0..k {
+            let ExprView::Pi(_, _, b, _) = self.ex(ty).view() else {
+                return None;
+            };
+            ty = b;
+        }
+        Some(ty)
+    }
+
+    /// Whether term `s` is a sort whose level is never zero.
+    fn positive_sort(&self, s: ExprId) -> bool {
+        let ExprView::Sort(l) = self.ex(s).view() else {
+            return false;
+        };
+        self.positive_level(l)
+    }
+
+    fn positive_level(&self, l: LevelId) -> bool {
+        match self.st.level_view(l) {
+            LevelView::Succ(_) => true,
+            LevelView::Max(a, b) => self.positive_level(a) || self.positive_level(b),
+            LevelView::IMax(_, b) => self.positive_level(b),
+            _ => false,
+        }
     }
 
     fn proof_irrel(&mut self, t: V, s: V) -> R<Option<bool>> {
