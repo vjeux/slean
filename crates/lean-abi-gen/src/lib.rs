@@ -7,5 +7,6 @@
 
 pub mod builtins;
 pub mod calls;
+pub mod parsers;
 pub mod types;
 pub mod views;

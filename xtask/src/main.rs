@@ -16,6 +16,7 @@ mod lean_build;
 mod lean_patches;
 mod lean_scan;
 mod oracle;
+mod parsers_gen;
 mod perf;
 mod port_skeleton;
 mod porting;
@@ -51,6 +52,7 @@ fn usage() -> String {
         downstream::USAGE,
         interfaces::USAGE,
         abi_gen::USAGE,
+        parsers_gen::USAGE,
         kbench::USAGE,
         kbench::BUILD_USAGE,
         callgrind::USAGE,
@@ -85,6 +87,7 @@ fn main() {
         Some("lean-build") => lean_build::build(args),
         Some("lean-patches-check") => lean_patches::run(args),
         Some("port-sigs") => lean_patches::port_sigs(args),
+        Some("parsers-gen") => parsers_gen::run(args),
         Some("decl-sigs") => lean_patches::decl_sigs(args),
         Some("stdlib") => stdlib::run(args),
         Some("slean") => stdlib::build_slean(args),

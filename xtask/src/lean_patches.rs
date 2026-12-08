@@ -274,7 +274,10 @@ pub const PORT_SIGS_USAGE: &str =
 /// The undefined symbols of everything `cargo xtask slean` links besides the module objects'
 /// own definitions: every compiled Lean object under `obj` (`LakeMain.o` included) and Lean's
 /// C++ archives in `lean_build`.
-fn referenced_symbols(obj: &Path, lean_build: &Path) -> Result<BTreeSet<String>, String> {
+pub(crate) fn referenced_symbols(
+    obj: &Path,
+    lean_build: &Path,
+) -> Result<BTreeSet<String>, String> {
     let mut files = Vec::new();
     crate::util::walk(obj, &mut files);
     let mut referenced = BTreeSet::new();
@@ -300,7 +303,7 @@ fn referenced_symbols(obj: &Path, lean_build: &Path) -> Result<BTreeSet<String>,
 /// The symbols a port of `module` must define (see `stdlib`'s ported modules): among the
 /// object's definitions, its initializers, the native code of its public declarations and the
 /// symbols other linked code references.
-fn required_symbols(
+pub(crate) fn required_symbols(
     module: &str,
     obj: &Path,
     referenced: &BTreeSet<String>,

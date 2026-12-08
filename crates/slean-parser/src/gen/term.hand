@@ -1,0 +1,9 @@
+# Lean.Parser.Term: the declarations the hand-written port (src/parser/term.rs) defines; the
+# rest is generated (`cargo xtask parsers-gen --module Lean.Parser.Term --hand <this file>`).
+Lean.Parser.Command.commentBodyFn
+Lean.Parser.Command.docCommentCloseFn
+Lean.Parser.Command.docCommentOpen
+Lean.Parser.Command.versoCommentBodyFn
+Lean.Parser.Term.dropParens
+Lean.Parser.Term.isIdent
+Lean.Parser.Term.isIdentOrDotIdentOrProj
