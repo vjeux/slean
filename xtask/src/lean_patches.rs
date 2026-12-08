@@ -831,3 +831,77 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         Err(format!("{} declarations differ", errors.len()))
     }
 }
+
+pub const DECL_SIGS_USAGE: &str = "  decl-sigs --lib <lib/lean> <Decl>...
+      For calling compiled Lean functions from a Rust port: each declaration's C entry point as a
+      Rust `extern` line (`Void` parameters dropped, as in the unboxed C signature; scalars as
+      Rust integers, everything else `O`), its borrowed parameters marked, read from every .ir file
+      in --lib. A declaration's `_redArg` form is its own name (`Lean.f._redArg`).
+";
+
+/// The Rust type of an IR type in a C signature.
+fn rust_ty(t: &slean_ir::types::IrType) -> &'static str {
+    use slean_ir::types::IrType;
+    match t {
+        IrType::UInt8 => "u8",
+        IrType::UInt16 => "u16",
+        IrType::UInt32 => "u32",
+        IrType::UInt64 => "u64",
+        IrType::USize => "usize",
+        IrType::Float => "f64",
+        IrType::Float32 => "f32",
+        _ => "O",
+    }
+}
+
+/// `cargo xtask decl-sigs`: see [`DECL_SIGS_USAGE`].
+pub fn decl_sigs(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let mut lib = None;
+    let mut names = Vec::new();
+    let mut args = args;
+    while let Some(a) = args.next() {
+        match a.as_str() {
+            "--lib" => lib = Some(PathBuf::from(args.next().ok_or("--lib needs a value")?)),
+            n if !n.starts_with('-') => names.push(n.to_string()),
+            _ => return Err(format!("unknown argument {a}\n{DECL_SIGS_USAGE}")),
+        }
+    }
+    let lib = lib.ok_or_else(|| format!("--lib is required\n{DECL_SIGS_USAGE}"))?;
+    let want: BTreeSet<String> = names.iter().cloned().collect();
+    let found = for_each_ir(&lib, 16, |decls| {
+        decls
+            .iter()
+            .filter(|d| want.contains(&d.name().to_string()))
+            .map(|d| {
+                use slean_ir::types::IrType;
+                let params: Vec<String> = d
+                    .params()
+                    .iter()
+                    .filter(|p| p.ty != IrType::Void)
+                    .enumerate()
+                    .map(|(i, p)| {
+                        let b = if p.borrow { " /* @& */" } else { "" };
+                        format!("a{i}: {}{b}", rust_ty(&p.ty))
+                    })
+                    .collect();
+                let line = format!(
+                    "    fn {}({}) -> {}; // {} {}",
+                    d.name().mangle("l_"),
+                    params.join(", "),
+                    rust_ty(d.result_type()),
+                    d.name(),
+                    signature(d)
+                );
+                (d.name().to_string(), line)
+            })
+            .collect::<Vec<_>>()
+    })?;
+    let found: BTreeMap<String, String> = found.into_iter().flatten().collect();
+    for n in &names {
+        match found.get(n) {
+            Some(l) => println!("{l}"),
+            None => println!("    // {n}: not found"),
+        }
+    }
+    Ok(())
+}
