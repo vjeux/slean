@@ -16,7 +16,8 @@
 
 use super::{Corpus, Options, Prepared};
 use crate::corpus::{
-    CmdTask, Ctx, DeclsTask, Item, KernelTask, Outcome, OutputMode, Program, Step, Task, Tool,
+    CmdTask, Ctx, DeclsTask, Item, KernelTask, OleansTask, Outcome, OutputMode, Program, Step,
+    Task, Tool,
 };
 use crate::fetch;
 use crate::hash::KeyBuilder;
@@ -249,7 +250,7 @@ impl Corpus for LeanBench {
                     items.push(Item {
                         id: b.name.clone(),
                         task: Task::Decls(DeclsTask {
-                            reference: path,
+                            reference: path.clone(),
                             modules: rec.modules,
                             constants: rec.roots,
                             lean_path: rec.lean_path,
@@ -258,6 +259,44 @@ impl Corpus for LeanBench {
                         cost: 10.0,
                         serial: false,
                     });
+                    // The program compiled by slean (unless it only re-checks its imports).
+                    let source = source_of(&root, &proj, b);
+                    let rechecks = !source.is_dir()
+                        && std::fs::read_to_string(&source)
+                            .is_ok_and(|t| kernel_recheck(&t).is_some());
+                    if !rechecks {
+                        let (root2, proj2, b2, lister2) =
+                            (root.clone(), proj.clone(), b.clone(), lister.clone());
+                        let mpath = mathlib_path.clone();
+                        let stem = b.name.replace('/', "-");
+                        let build: crate::corpus::OleansBuild =
+                            std::sync::Arc::new(move |ctx: &Ctx, bin: &Path, out: &Path| {
+                                let dir =
+                                    ctx.work.join("lean-bench").join("build-slean").join(&stem);
+                                build_export(
+                                    ctx,
+                                    &root2,
+                                    &proj2,
+                                    mpath.as_deref(),
+                                    &b2,
+                                    bin,
+                                    &dir,
+                                    out,
+                                    &lister2,
+                                )
+                                .map(|_| ())
+                            });
+                        items.push(Item {
+                            id: b.name.clone(),
+                            task: Task::Oleans(OleansTask {
+                                reference: path,
+                                build,
+                                inputs: program_inputs(&source)?,
+                            }),
+                            cost: b.timeout_s as f64,
+                            serial: false,
+                        });
+                    }
                 }
                 Err(e) => notes.push(format!(
                     "{}: no export (so no kernel or decls item): {e}",
@@ -446,55 +485,51 @@ fn join(ps: &[PathBuf]) -> Result<std::ffi::OsString, String> {
     std::env::join_paths(ps).map_err(|e| e.to_string())
 }
 
-/// Exports one program with the reference toolchain (or reuses its export): returns the export
-/// and what produced it.
-fn export_one(
+/// What building and exporting a program produced.
+struct Built {
+    modules: Vec<String>,
+    roots: Vec<String>,
+    lean_path: Vec<PathBuf>,
+}
+
+/// The source of a program: its file, or its Lake project's directory.
+fn source_of(root: &Path, proj: &Path, b: &Bench) -> PathBuf {
+    match b.kind.as_str() {
+        "mathlib" => proj.join(b.path.strip_prefix("mathlib/").unwrap_or(&b.path)),
+        _ => root.join(&b.path),
+    }
+}
+
+/// Compiles program `b` with the toolchain whose `bin` directory is `bin` (the reference's, or
+/// a test toolchain whose `lean` is slean) into the fresh directory `dir`, lists the constants
+/// of its own modules and exports them and their dependencies with the reference's
+/// `leanexport` to `out`.
+#[allow(clippy::too_many_arguments)]
+fn build_export(
     ctx: &Ctx,
     root: &Path,
     proj: &Path,
     mathlib_path: Option<&[PathBuf]>,
     b: &Bench,
-    out_dir: &Path,
+    bin: &Path,
+    dir: &Path,
+    out: &Path,
     lister: &Path,
-) -> Result<(PathBuf, ExportRecord), String> {
-    let stem = b.name.replace('/', "-");
-    let out = out_dir.join(format!("{stem}.ndjson"));
-    let record_path = out_dir.join(format!("{stem}.json"));
-    let source = match b.kind.as_str() {
-        "mathlib" => proj.join(b.path.strip_prefix("mathlib/").unwrap_or(&b.path)),
-        _ => root.join(&b.path),
-    };
-    let mut k = KeyBuilder::new("lean-bench-export");
-    k.u64(EXPORT_VERSION)
-        .hash(ctx.reference_id)
-        .str(&serde_json::to_string(b).unwrap());
-    let mut files = vec![];
-    if source.is_dir() {
-        fetch::files_under(&source, Path::new(""), &[".lake"], &mut files)?;
-        for f in &files {
-            k.str(&f.to_string_lossy())
-                .hash(ctx.file_hash(&source.join(f))?);
-        }
-    } else {
-        k.hash(ctx.file_hash(&source)?);
-    }
-    if let Some(p) = mathlib_path {
-        for d in p {
-            k.str(&d.to_string_lossy());
-        }
-    }
-    let key = k.finish().hex();
-    if let Ok(text) = std::fs::read(&record_path)
-        && let Ok(rec) = serde_json::from_slice::<ExportRecord>(&text)
-        && rec.key == key
-        && out.is_file()
-    {
-        return Ok((out, rec));
-    }
-    let dir = ctx.work.join("lean-bench").join("build").join(&stem);
-    fetch::remove_tree(&dir)?;
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+) -> Result<Built, String> {
+    let source = source_of(root, proj, b);
+    fetch::remove_tree(dir)?;
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let long = Duration::from_secs(4 * 3600);
+    let mut path = std::ffi::OsString::from(bin);
+    if let Some(p) = std::env::var_os("PATH") {
+        path.push(":");
+        path.push(p);
+    }
+    let tool = |name: &str, cwd: &Path| {
+        crate::toolchain::clean_env(Spec::new(bin.join(name), cwd))
+            .env("PATH", &path)
+            .timeout(long)
+    };
     let mut lean_path: Vec<PathBuf> = vec![];
     let modules: Vec<String>;
     let mut explicit_roots = None;
@@ -518,16 +553,14 @@ fn export_one(
                 lean_path.insert(0, src.clone());
                 let log = dir.join("compile.log");
                 process::run_checked(
-                    &ctx.reference
-                        .spec("lean", &src)
+                    &tool("lean", &src)
                         .args(&b.args)
                         .arg("-R")
                         .arg(&src)
                         .arg("-o")
                         .arg(src.join("LeanBench").join(format!("{file_stem}.olean")))
                         .arg(&lean_file)
-                        .env("LEAN_PATH", join(&lean_path)?)
-                        .timeout(long),
+                        .env("LEAN_PATH", join(&lean_path)?),
                     &log,
                     &format!("compiling {}", b.name),
                 )?;
@@ -549,7 +582,7 @@ fn export_one(
                 std::fs::write(&p, name_examples(&text)).map_err(|e| e.to_string())?;
             }
             process::run_checked(
-                &ctx.reference.spec("lake", &pdir).arg("build").timeout(long),
+                &tool("lake", &pdir).arg("build"),
                 &dir.join("compile.log"),
                 &format!("lake build for {}", b.name),
             )?;
@@ -563,7 +596,7 @@ fn export_one(
             let log = dir.join("constants.log");
             let o = process::run(
                 &ctx.reference
-                    .spec("lean", &dir)
+                    .spec("lean", dir)
                     .arg("--run")
                     .arg(lister)
                     .args(&modules)
@@ -604,7 +637,7 @@ fn export_one(
     let log = dir.join("export.log");
     let spec: Spec = ctx
         .reference
-        .spec("leanexport", &dir)
+        .spec("leanexport", dir)
         .args(&modules)
         .arg("--")
         .args(&roots)
@@ -619,15 +652,90 @@ fn export_one(
             process::tail(&log, 20)
         ));
     }
-    std::fs::rename(&tmp, &out).map_err(|e| e.to_string())?;
-    let rec = ExportRecord {
-        key,
+    std::fs::rename(&tmp, out).map_err(|e| e.to_string())?;
+    Ok(Built {
         modules,
         roots,
         lean_path,
+    })
+}
+
+/// The reference export of one program (built or reused): its path and what produced it.
+fn export_one(
+    ctx: &Ctx,
+    root: &Path,
+    proj: &Path,
+    mathlib_path: Option<&[PathBuf]>,
+    b: &Bench,
+    out_dir: &Path,
+    lister: &Path,
+) -> Result<(PathBuf, ExportRecord), String> {
+    let stem = b.name.replace('/', "-");
+    let out = out_dir.join(format!("{stem}.ndjson"));
+    let record_path = out_dir.join(format!("{stem}.json"));
+    let key = export_key(ctx, root, proj, mathlib_path, b)?;
+    if let Ok(text) = std::fs::read(&record_path)
+        && let Ok(rec) = serde_json::from_slice::<ExportRecord>(&text)
+        && rec.key == key
+        && out.is_file()
+    {
+        return Ok((out, rec));
+    }
+    let dir = ctx.work.join("lean-bench").join("build").join(&stem);
+    let built = build_export(
+        ctx,
+        root,
+        proj,
+        mathlib_path,
+        b,
+        &ctx.reference.dir.join("bin"),
+        &dir,
+        &out,
+        lister,
+    )?;
+    let rec = ExportRecord {
+        key,
+        modules: built.modules,
+        roots: built.roots,
+        lean_path: built.lean_path,
     };
     crate::cache::write_atomic(&record_path, &serde_json::to_vec_pretty(&rec).unwrap())?;
     Ok((out, rec))
+}
+
+/// Everything a program's export depends on.
+fn export_key(
+    ctx: &Ctx,
+    root: &Path,
+    proj: &Path,
+    mathlib_path: Option<&[PathBuf]>,
+    b: &Bench,
+) -> Result<String, String> {
+    let source = source_of(root, proj, b);
+    let mut k = KeyBuilder::new("lean-bench-export");
+    k.u64(EXPORT_VERSION)
+        .hash(ctx.reference_id)
+        .str(&serde_json::to_string(b).unwrap());
+    for f in program_inputs(&source)? {
+        k.str(&f.to_string_lossy()).hash(ctx.file_hash(&f)?);
+    }
+    if let Some(p) = mathlib_path {
+        for d in p {
+            k.str(&d.to_string_lossy());
+        }
+    }
+    Ok(k.finish().hex())
+}
+
+/// The files of a program: the file itself, or every file of its project.
+fn program_inputs(source: &Path) -> Result<Vec<PathBuf>, String> {
+    if source.is_dir() {
+        let mut files = vec![];
+        fetch::files_under(source, Path::new(""), &[".lake"], &mut files)?;
+        Ok(files.into_iter().map(|f| source.join(f)).collect())
+    } else {
+        Ok(vec![source.to_path_buf()])
+    }
 }
 
 #[cfg(test)]

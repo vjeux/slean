@@ -25,10 +25,13 @@ use std::time::Duration;
 pub enum Mode {
     /// Kernel verdicts on exports (`slean check`).
     Kernel,
-    /// Lean's own tests: messages and exit codes (`slean lean`).
+    /// Programs and Lean's own tests: messages and exit codes (slean as `lean`).
     Elab,
-    /// Declarations read from `.olean` files (`slean export`).
+    /// Declarations read from the reference's `.olean` files (`slean export`).
     Decls,
+    /// Declarations of the `.olean` files slean writes (slean as `lean`, then the reference's
+    /// `leanexport`), compared with those of the reference's.
+    Oleans,
 }
 
 impl Mode {
@@ -37,6 +40,7 @@ impl Mode {
             Mode::Kernel => "kernel",
             Mode::Elab => "elab",
             Mode::Decls => "decls",
+            Mode::Oleans => "oleans",
         }
     }
 
@@ -45,7 +49,10 @@ impl Mode {
             "kernel" => Mode::Kernel,
             "elab" => Mode::Elab,
             "decls" => Mode::Decls,
-            _ => return Err(format!("unknown mode {s:?} (kernel, elab, decls)")),
+            "oleans" => Mode::Oleans,
+            _ => {
+                return Err(format!("unknown mode {s:?} (kernel, elab, decls, oleans)"));
+            }
         })
     }
 }
@@ -107,6 +114,32 @@ pub enum Task {
     Script(ScriptTask),
     Decls(DeclsTask),
     Cmd(CmdTask),
+    Oleans(OleansTask),
+}
+
+/// Builds a program with the toolchain whose `bin` directory is given (`.olean` files written
+/// by that `lean`) and exports its declarations with the reference's `leanexport` to the given
+/// file.
+pub type OleansBuild =
+    std::sync::Arc<dyn Fn(&Ctx, &Path, &Path) -> Result<(), String> + Send + Sync>;
+
+/// The declarations of the `.olean` files slean writes for a program, against the reference
+/// export of the same program.
+#[derive(Clone)]
+pub struct OleansTask {
+    pub reference: PathBuf,
+    pub build: OleansBuild,
+    /// Files whose contents key the cached result.
+    pub inputs: Vec<PathBuf>,
+}
+
+impl std::fmt::Debug for OleansTask {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("OleansTask")
+            .field("reference", &self.reference)
+            .field("inputs", &self.inputs)
+            .finish()
+    }
 }
 
 /// A tool of the side's toolchain: the reference's, or that of the toolchain directory whose
@@ -176,6 +209,7 @@ impl Item {
             Task::Kernel(_) => Mode::Kernel,
             Task::Script(_) | Task::Cmd(_) => Mode::Elab,
             Task::Decls(_) => Mode::Decls,
+            Task::Oleans(_) => Mode::Oleans,
         }
     }
 }
@@ -1368,6 +1402,111 @@ fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> 
 }
 
 // ---------------------------------------------------------------------------------------------
+// Olean items: the declarations of the .olean files slean writes
+// ---------------------------------------------------------------------------------------------
+
+fn check_oleans(ctx: &Ctx, item: &Item, t: &OleansTask) -> Result<ItemResult, String> {
+    let mut res = ItemResult {
+        id: item.id.clone(),
+        mode: Mode::Oleans,
+        status: Status::NotRun,
+        detail: String::new(),
+        decline_reason: None,
+        reference_ok: Some(true),
+        reference_detail: String::new(),
+        reference_verdict: None,
+        reference_usage: None,
+        slean_usage: None,
+    };
+    let Some(sl) = &ctx.slean else {
+        return Ok(res);
+    };
+    let mut k = KeyBuilder::new("slean-oleans");
+    k.u64(1)
+        .hash(sl.id)
+        .hash(ctx.reference_id)
+        .str(&item.id)
+        .hash(ctx.file_hash(&t.reference)?);
+    for i in &t.inputs {
+        k.str(&i.to_string_lossy()).hash(ctx.file_hash(i)?);
+    }
+    let key = k.finish().hex();
+    if let Some(r) = ctx.cache.get::<DeclsRun>("slean-oleans", &key) {
+        res.status = r.status;
+        res.detail = r.detail;
+        res.decline_reason = r.decline_reason;
+        return Ok(res);
+    }
+    let bin = ctx.slean_toolchain()?.join("bin");
+    let out = ctx.work.join("tmp").join(format!("{key}.oleans.ndjson"));
+    std::fs::create_dir_all(out.parent().unwrap()).map_err(|e| e.to_string())?;
+    let start = std::time::Instant::now();
+    let built = (t.build)(ctx, &bin, &out);
+    let usage = Usage {
+        wall_s: start.elapsed().as_secs_f64(),
+        user_s: 0.0,
+        sys_s: 0.0,
+        max_rss_kb: 0,
+        major_faults: 0,
+        instructions: None,
+    };
+    let run = match built {
+        Err(e) => match decline_marker(&e) {
+            Some(reason) => DeclsRun {
+                status: Status::Declined,
+                detail: String::new(),
+                decline_reason: Some(reason),
+                usage,
+            },
+            None => DeclsRun {
+                status: Status::Fail,
+                detail: format!(
+                    "building with slean or exporting its .olean files failed: {}",
+                    slean::truncate(e.trim(), 1500)
+                ),
+                decline_reason: None,
+                usage,
+            },
+        },
+        Ok(()) => {
+            let reference = Export::read(&t.reference)?;
+            match Export::read(&out) {
+                Err(e) => DeclsRun {
+                    status: Status::Fail,
+                    detail: format!("the export of slean's .olean files does not parse: {e}"),
+                    decline_reason: None,
+                    usage,
+                },
+                Ok(mine) => {
+                    let c = export::compare(&reference, &mine, 20);
+                    DeclsRun {
+                        status: if c.identical() {
+                            Status::Pass
+                        } else {
+                            Status::Fail
+                        },
+                        detail: if c.identical() {
+                            String::new()
+                        } else {
+                            describe_comparison(&c)
+                        },
+                        decline_reason: None,
+                        usage,
+                    }
+                }
+            }
+        }
+    };
+    let _ = std::fs::remove_file(&out);
+    ctx.cache.put("slean-oleans", &key, &run)?;
+    res.status = run.status;
+    res.detail = run.detail;
+    res.decline_reason = run.decline_reason;
+    res.slean_usage = Some(run.usage);
+    Ok(res)
+}
+
+// ---------------------------------------------------------------------------------------------
 // Checking items
 // ---------------------------------------------------------------------------------------------
 
@@ -1389,6 +1528,7 @@ pub fn check(ctx: &Ctx, item: &Item, sides: Option<&ScriptSides>) -> ItemResult 
         },
         Task::Decls(t) => check_decls(ctx, item, t),
         Task::Cmd(t) => check_cmd(ctx, item, t),
+        Task::Oleans(t) => check_oleans(ctx, item, t),
     };
     r.unwrap_or_else(|e| ItemResult {
         id: item.id.clone(),

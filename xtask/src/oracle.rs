@@ -23,9 +23,12 @@ pub const USAGE: &str =
     about = "Run the reference Lean (v4.36.0) and slean on a corpus and compare them"
 )]
 struct OracleArgs {
-    /// The corpus (`list` prints them).
+    /// The corpus (`list` prints them), or `diff <a.ndjson> <b.ndjson>` to compare two exports
+    /// declaration by declaration.
     corpus: String,
-    /// Only these modes: kernel, elab, decls (all by default).
+    /// The two exports of `diff`.
+    files: Vec<PathBuf>,
+    /// Only these modes: kernel, elab, decls, oleans (all by default).
     #[arg(long)]
     mode: Vec<String>,
     /// Only items whose id contains one of these substrings.
@@ -128,6 +131,25 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             println!("{:<12} {}", c.name(), c.description());
         }
         return Ok(());
+    }
+    if a.corpus == "diff" {
+        let [x, y] = a.files.as_slice() else {
+            return Err("usage: cargo xtask oracle diff <a.ndjson> <b.ndjson>".into());
+        };
+        let (ex, ey) = (
+            slean_oracle::export::Export::read(x)?,
+            slean_oracle::export::Export::read(y)?,
+        );
+        let c = slean_oracle::export::compare(&ex, &ey, a.details);
+        println!("{}", slean_oracle::corpus::describe_comparison(&c));
+        return if c.identical() {
+            Ok(())
+        } else {
+            Err("the exports differ".into())
+        };
+    }
+    if !a.files.is_empty() {
+        return Err(format!("unexpected arguments: {:?}", a.files));
     }
     let corpus = corpora::by_name(&a.corpus).ok_or_else(|| {
         let names: Vec<&str> = corpora::all().iter().map(|c| c.name()).collect();

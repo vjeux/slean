@@ -446,7 +446,7 @@ pub fn table(latest: &PerfReport, history: &[PerfReport]) -> String {
         let what = match mode {
             Mode::Kernel => "kernel (`leanchecker --from-export` against `slean check`)",
             Mode::Elab => "programs (`lean` against slean)",
-            Mode::Decls => "declarations",
+            Mode::Decls | Mode::Oleans => "declarations",
         };
         let _ = writeln!(s, "## {corpus}: {what}\n");
         let _ = writeln!(
