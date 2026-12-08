@@ -23,13 +23,11 @@ stubs! {
     // byte slices
     lean_byteslice_beq,
     // file system and processes (R2)
-    lean_chmod, lean_io_allocprof, lean_io_create_dir, lean_io_create_tempdir, lean_io_create_tempfile,
-    lean_io_get_tid, lean_io_hard_link, lean_io_metadata, lean_io_read_dir, lean_io_realpath,
-    lean_io_remove_dir, lean_io_remove_file, lean_io_rename, lean_io_symlink_metadata,
+    lean_io_allocprof,
     lean_io_process_child_kill, lean_io_process_child_pid, lean_io_process_child_take_stdin,
-    lean_io_process_child_try_wait, lean_io_process_child_wait, lean_io_process_get_current_dir,
-    lean_io_process_get_pid, lean_io_process_set_current_dir, lean_io_process_spawn,
-    lean_get_windows_local_timezone_id_at, lean_windows_get_next_transition,
+    lean_io_process_child_try_wait, lean_io_process_child_wait,
+    lean_io_process_spawn,
+
     // mutexes and condition variables (R2)
     lean_io_basemutex_new, lean_io_basemutex_lock, lean_io_basemutex_try_lock, lean_io_basemutex_unlock,
     lean_io_baserecmutex_new, lean_io_baserecmutex_lock, lean_io_baserecmutex_try_lock,

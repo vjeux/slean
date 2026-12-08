@@ -33,6 +33,7 @@ pub mod io;
 pub mod lean;
 pub mod nat;
 pub mod object;
+pub mod stack_overflow;
 pub mod string;
 pub mod stubs;
 pub mod task;

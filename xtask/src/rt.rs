@@ -90,8 +90,8 @@ fn parse_init(path: &Path, bench: bool) -> Result<Init, String> {
             init.lean_args = parse_words(v)?;
         } else if let Some(v) = line.strip_prefix("TEST_LEANC_ARGS=") {
             init.leanc_args = parse_words(v)?;
-        } else if line.starts_with("TEST_LEANI_ARGS=") {
-            // interpreter-only
+        } else if line.starts_with("TEST_LEANI_ARGS=") || line.starts_with("TEST_REPEAT") {
+            // interpreter-only, or benchmark measurement settings
         } else if line == "set_stack_size_to_maximum" {
             init.max_stack = true;
         } else {
@@ -220,8 +220,10 @@ fn run_tool(cmd: &mut Command, what: &str) -> Result<(), String> {
 
 fn imports_lean(src: &str) -> bool {
     src.lines().any(|l| {
-        let l = l.trim();
-        let l = l.strip_prefix("public ").unwrap_or(l);
+        let mut l = l.trim();
+        for p in ["public ", "private ", "meta "] {
+            l = l.strip_prefix(p).unwrap_or(l);
+        }
         l == "import Lean"
             || l.starts_with("import Lean.")
             || l == "import Lake"
@@ -231,6 +233,10 @@ fn imports_lean(src: &str) -> bool {
 
 fn run_test(ctx: &Ctx, file: &str) -> Outcome {
     let test = ctx.pile.join(file);
+    // Excluded from testing (or benchmarking) by Lean's suite.
+    if with_suffix(&test, if ctx.bench { ".no_bench" } else { ".no_test" }).exists() {
+        return Outcome::NotCompiled;
+    }
     if with_suffix(&test, ".no_compile").exists() || with_suffix(&test, ".no_compile_test").exists()
     {
         if !with_suffix(&test, ".do_compile_test").exists()
@@ -254,6 +260,7 @@ fn run_test_core(ctx: &Ctx, file: &str, test: &Path) -> Result<Outcome, String> 
     let init = parse_init(&with_suffix(test, ".init.sh"), ctx.bench)?;
     let work = ctx.tmp.join(file);
     std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+    run_hook(ctx, test, ".before.sh")?;
     let c_file = work.join("test.c");
     let lean = ctx.toolchain.join("bin").join("lean");
     let mut cmd = Command::new(&lean);
@@ -334,6 +341,7 @@ fn run_test_core(ctx: &Ctx, file: &str, test: &Path) -> Result<Outcome, String> 
             "expected exit code {want}, got {code}\n{out}"
         )));
     }
+    run_hook(ctx, test, ".after.sh")?;
     Ok(Outcome::Pass)
 }
 
@@ -455,4 +463,20 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     } else {
         Ok(())
     }
+}
+
+/// `run_before` / `run_after`: Lean's suite runs a test's `.before.sh` / `.after.sh` with bash in
+/// the pile directory.
+fn run_hook(ctx: &Ctx, test: &Path, suffix: &str) -> Result<(), String> {
+    let hook = with_suffix(test, suffix);
+    if !hook.exists() {
+        return Ok(());
+    }
+    let path = std::env::var("PATH").unwrap_or_default();
+    let mut cmd = Command::new("bash");
+    cmd.arg("--").arg(&hook).current_dir(&ctx.pile).env(
+        "PATH",
+        format!("{}:{path}", ctx.toolchain.join("bin").display()),
+    );
+    run_tool(&mut cmd, &format!("{}", hook.display()))
 }

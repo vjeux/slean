@@ -823,3 +823,372 @@ pub unsafe extern "C-unwind" fn lean_io_current_dir() -> lean_obj_res {
         }
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// File system
+
+unsafe fn mk_file_not_found_error(fname: b_lean_obj_arg) -> lean_obj_res {
+    unsafe {
+        lean_inc(fname);
+        lean_io_result_mk_error(lean_mk_io_error_no_file_or_directory(
+            fname,
+            libc::ENOENT as u32,
+            crate::string::mk_string(""),
+        ))
+    }
+}
+
+#[abi]
+pub unsafe extern "C-unwind" fn lean_io_realpath(filename: lean_obj_arg) -> lean_obj_res {
+    unsafe {
+        let Some(p) = c_path(filename) else {
+            let r = embedded_nul_error(filename);
+            lean_dec_ref(filename);
+            return r;
+        };
+        let mut buf = [0 as c_char; libc::PATH_MAX as usize];
+        let r = libc::realpath(p, buf.as_mut_ptr());
+        let res = if r.is_null() {
+            mk_file_not_found_error(filename)
+        } else {
+            lean_io_result_mk_ok(crate::string::mk_string_from_bytes(
+                core::ffi::CStr::from_ptr(r).to_bytes(),
+            ))
+        };
+        lean_dec_ref(filename);
+        res
+    }
+}
+
+/// `readDir : @& FilePath → IO (Array DirEntry)` with `DirEntry = {root, filename}`.
+#[abi]
+pub unsafe extern "C-unwind" fn lean_io_read_dir(dirname: b_lean_obj_arg) -> lean_obj_res {
+    unsafe {
+        let Some(p) = c_path(dirname) else {
+            return embedded_nul_error(dirname);
+        };
+        let dp = libc::opendir(p);
+        if dp.is_null() {
+            return io_error_errno(dirname);
+        }
+        let mut arr = lean_alloc_array(0, 0);
+        loop {
+            let entry = libc::readdir(dp);
+            if entry.is_null() {
+                break;
+            }
+            let name = core::ffi::CStr::from_ptr((*entry).d_name.as_ptr()).to_bytes();
+            if name == b"." || name == b".." {
+                continue;
+            }
+            let e = lean_alloc_ctor(0, 2, 0);
+            lean_inc(dirname);
+            lean_ctor_set(e, 0, dirname);
+            lean_ctor_set(e, 1, crate::string::mk_string_from_bytes(name));
+            arr = lean_array_push(arr, e);
+        }
+        libc::closedir(dp);
+        lean_io_result_mk_ok(arr)
+    }
+}
+
+unsafe fn timespec_to_obj(sec: i64, nsec: i64) -> lean_obj_res {
+    unsafe {
+        let o = lean_alloc_ctor(0, 1, 4);
+        lean_ctor_set(o, 0, lean_int64_to_int(sec));
+        lean_ctor_set_uint32(o, 8, nsec as u32);
+        o
+    }
+}
+
+/// `IO.FS.Metadata`: accessed, modified, byteSize, (nlink), type.
+unsafe fn metadata_core(st: &libc::stat) -> lean_obj_res {
+    unsafe {
+        let m = lean_alloc_ctor(0, 2, 2 * 8 + 1);
+        lean_ctor_set(m, 0, timespec_to_obj(st.st_atime, st.st_atime_nsec));
+        lean_ctor_set(m, 1, timespec_to_obj(st.st_mtime, st.st_mtime_nsec));
+        lean_ctor_set_uint64(m, 16, st.st_size as u64);
+        lean_ctor_set_uint64(m, 24, st.st_nlink as u64);
+        let fmt = st.st_mode & libc::S_IFMT;
+        let ty = match fmt {
+            libc::S_IFDIR => 0,
+            libc::S_IFREG => 1,
+            libc::S_IFLNK => 2,
+            _ => 3,
+        };
+        lean_ctor_set_uint8(m, 32, ty);
+        lean_io_result_mk_ok(m)
+    }
+}
+
+unsafe fn stat_common(filename: b_lean_obj_arg, follow: bool) -> lean_obj_res {
+    unsafe {
+        let Some(p) = c_path(filename) else {
+            return embedded_nul_error(filename);
+        };
+        let mut st: libc::stat = core::mem::zeroed();
+        let r = if follow {
+            libc::stat(p, &mut st)
+        } else {
+            libc::lstat(p, &mut st)
+        };
+        if r < 0 {
+            lean_io_result_mk_error(lean_decode_uv_error(-errno(), filename))
+        } else {
+            metadata_core(&st)
+        }
+    }
+}
+
+#[abi]
+pub unsafe extern "C-unwind" fn lean_io_metadata(filename: b_lean_obj_arg) -> lean_obj_res {
+    unsafe { stat_common(filename, true) }
+}
+
+#[abi]
+pub unsafe extern "C-unwind" fn lean_io_symlink_metadata(filename: b_lean_obj_arg) -> lean_obj_res {
+    unsafe { stat_common(filename, false) }
+}
+
+#[abi]
+pub unsafe extern "C-unwind" fn lean_io_create_dir(p: b_lean_obj_arg) -> lean_obj_res {
+    unsafe {
+        let Some(s) = c_path(p) else {
+            return embedded_nul_error(p);
+        };
+        if libc::mkdir(s, 0o777) == 0 {
+            lean_io_result_mk_ok(lean_box(0))
+        } else {
+            io_error_errno(p)
+        }
+    }
+}
+
+#[abi]
+pub unsafe extern "C-unwind" fn lean_io_remove_dir(p: b_lean_obj_arg) -> lean_obj_res {
+    unsafe {
+        let Some(s) = c_path(p) else {
+            return embedded_nul_error(p);
+        };
+        if libc::rmdir(s) == 0 {
+            lean_io_result_mk_ok(lean_box(0))
+        } else {
+            io_error_errno(p)
+        }
+    }
+}
+
+#[abi]
+pub unsafe extern "C-unwind" fn lean_io_rename(
+    from: b_lean_obj_arg,
+    to: b_lean_obj_arg,
+) -> lean_obj_res {
+    unsafe {
+        let Some(f) = c_path(from) else {
+            return embedded_nul_error(from);
+        };
+        let Some(t) = c_path(to) else {
+            return embedded_nul_error(to);
+        };
+        if libc::rename(f, t) == 0 {
+            return lean_io_result_mk_ok(lean_box(0));
+        }
+        let e = errno();
+        let mut both = lean_string_bytes(from).to_vec();
+        both.extend_from_slice(b" and/or ");
+        both.extend_from_slice(lean_string_bytes(to));
+        let out = crate::string::mk_string_from_bytes(&both);
+        let r = lean_io_result_mk_error(lean_decode_io_error(e, out));
+        lean_dec(out);
+        r
+    }
+}
+
+/// `hardLink (orig link : @& FilePath) : IO Unit`
+#[abi]
+pub unsafe extern "C-unwind" fn lean_io_hard_link(
+    orig: b_lean_obj_arg,
+    link: b_lean_obj_arg,
+) -> lean_obj_res {
+    unsafe {
+        let Some(o) = c_path(orig) else {
+            return embedded_nul_error(orig);
+        };
+        let Some(l) = c_path(link) else {
+            return embedded_nul_error(link);
+        };
+        if libc::link(o, l) == 0 {
+            lean_io_result_mk_ok(lean_box(0))
+        } else {
+            lean_io_result_mk_error(lean_decode_uv_error(-errno(), orig))
+        }
+    }
+}
+
+/// libuv's `uv_os_tmpdir`: `$TMPDIR`, `$TMP`, `$TEMP`, `$TEMPDIR`, else `/tmp`, without a
+/// trailing slash.
+fn uv_os_tmpdir() -> Vec<u8> {
+    let mut dir = ["TMPDIR", "TMP", "TEMP", "TEMPDIR"]
+        .iter()
+        .find_map(|v| std::env::var_os(v))
+        .map(|v| v.into_encoded_bytes())
+        .unwrap_or_else(|| b"/tmp".to_vec());
+    if dir.len() > 1 && dir.last() == Some(&b'/') {
+        dir.pop();
+    }
+    dir
+}
+
+/// The `tmp.XXXXXXXX` template in the temporary directory.
+fn temp_template() -> Result<Vec<u8>, c_int> {
+    let mut path = uv_os_tmpdir();
+    if path.is_empty() {
+        return Err(-libc::ENOENT);
+    }
+    if path.last() != Some(&b'/') {
+        path.push(b'/');
+    }
+    path.extend_from_slice(b"tmp.XXXXXXXX\0");
+    Ok(path)
+}
+
+/// `createTempFile : IO (Handle × FilePath)`
+#[abi]
+pub unsafe extern "C-unwind" fn lean_io_create_tempfile() -> lean_obj_res {
+    unsafe {
+        let mut path = match temp_template() {
+            Ok(p) => p,
+            Err(e) => {
+                return lean_io_result_mk_error(lean_decode_uv_error(e, core::ptr::null_mut()));
+            }
+        };
+        let fd = libc::mkostemp(path.as_mut_ptr() as *mut c_char, libc::O_CLOEXEC);
+        if fd < 0 {
+            return lean_io_result_mk_error(lean_decode_uv_error(-errno(), core::ptr::null_mut()));
+        }
+        let fp = libc::fdopen(fd, c"r+".as_ptr());
+        let pair = lean_alloc_ctor(0, 2, 0);
+        lean_ctor_set(pair, 0, io_wrap_handle(fp));
+        lean_ctor_set(
+            pair,
+            1,
+            crate::string::mk_string_from_bytes(&path[..path.len() - 1]),
+        );
+        lean_io_result_mk_ok(pair)
+    }
+}
+
+/// `createTempDir : IO FilePath`
+#[abi]
+pub unsafe extern "C-unwind" fn lean_io_create_tempdir() -> lean_obj_res {
+    unsafe {
+        let mut path = match temp_template() {
+            Ok(p) => p,
+            Err(e) => {
+                return lean_io_result_mk_error(lean_decode_uv_error(e, core::ptr::null_mut()));
+            }
+        };
+        if libc::mkdtemp(path.as_mut_ptr() as *mut c_char).is_null() {
+            return lean_io_result_mk_error(lean_decode_uv_error(-errno(), core::ptr::null_mut()));
+        }
+        lean_io_result_mk_ok(crate::string::mk_string_from_bytes(&path[..path.len() - 1]))
+    }
+}
+
+#[abi]
+pub unsafe extern "C-unwind" fn lean_io_remove_file(filename: b_lean_obj_arg) -> lean_obj_res {
+    unsafe {
+        let Some(p) = c_path(filename) else {
+            return embedded_nul_error(filename);
+        };
+        if libc::unlink(p) == 0 {
+            lean_io_result_mk_ok(lean_box(0))
+        } else {
+            lean_io_result_mk_error(lean_decode_uv_error(-errno(), filename))
+        }
+    }
+}
+
+/// `IO.setAccessRights (filename : @& String) (mode : UInt32) : IO Unit`
+#[abi]
+pub unsafe extern "C-unwind" fn lean_chmod(filename: b_lean_obj_arg, mode: u32) -> lean_obj_res {
+    unsafe {
+        let Some(p) = c_path(filename) else {
+            return embedded_nul_error(filename);
+        };
+        if libc::chmod(p, mode as libc::mode_t) == 0 {
+            lean_io_result_mk_ok(lean_box(0))
+        } else {
+            io_error_errno(filename)
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Process information (`src/runtime/process.cpp`)
+
+#[abi]
+pub unsafe extern "C-unwind" fn lean_io_process_get_current_dir() -> lean_obj_res {
+    unsafe {
+        let mut buf = [0 as c_char; libc::PATH_MAX as usize];
+        if libc::getcwd(buf.as_mut_ptr(), buf.len()).is_null() {
+            io_error_errno(core::ptr::null_mut())
+        } else {
+            lean_io_result_mk_ok(crate::string::mk_string_from_bytes(
+                core::ffi::CStr::from_ptr(buf.as_ptr()).to_bytes(),
+            ))
+        }
+    }
+}
+
+#[abi]
+pub unsafe extern "C-unwind" fn lean_io_process_set_current_dir(
+    path: b_lean_obj_arg,
+) -> lean_obj_res {
+    unsafe {
+        if libc::chdir(lean_string_cstr(path) as *const c_char) == 0 {
+            lean_io_result_mk_ok(lean_box(0))
+        } else {
+            io_error_errno(path)
+        }
+    }
+}
+
+#[abi]
+pub extern "C-unwind" fn lean_io_process_get_pid() -> u32 {
+    std::process::id()
+}
+
+#[abi]
+pub extern "C-unwind" fn lean_io_get_tid() -> u64 {
+    unsafe { libc::syscall(libc::SYS_gettid) as u64 }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Windows time zone database (not available elsewhere, as in Lean)
+
+/// `Std.Time.Database.Windows.getNextTransition`
+#[abi]
+pub unsafe extern "C-unwind" fn lean_windows_get_next_transition(
+    _tz: b_lean_obj_arg,
+    _tm: u64,
+    _default_time: u8,
+) -> lean_obj_res {
+    unsafe {
+        lean_io_result_mk_error(lean_mk_io_error_invalid_argument(
+            libc::EINVAL as u32,
+            crate::string::mk_string("failed to get timezone, its windows only."),
+        ))
+    }
+}
+
+/// `Std.Time.Database.Windows.getLocalTimeZoneIdentifierAt`
+#[abi]
+pub unsafe extern "C-unwind" fn lean_get_windows_local_timezone_id_at(_tm: u64) -> lean_obj_res {
+    unsafe {
+        lean_io_result_mk_error(lean_mk_io_error_invalid_argument(
+            libc::EINVAL as u32,
+            crate::string::mk_string("timezone retrieval is Windows-only"),
+        ))
+    }
+}

@@ -16,6 +16,7 @@ pub unsafe extern "C-unwind" fn lean_initialize_runtime_module() {
         return;
     }
     unsafe { crate::io::initialize_io() };
+    crate::stack_overflow::initialize_stack_overflow();
 }
 
 #[abi]
@@ -77,6 +78,7 @@ pub unsafe extern "C-unwind" fn lean_run_main(
         .stack_size(thread_stack_size())
         .spawn(move || {
             let a = args;
+            let _guard = crate::stack_overflow::StackGuard::new();
             SendPtr(unsafe { (a.0.0)(argc, a.0.1) })
         })
         .expect("failed to create thread");
