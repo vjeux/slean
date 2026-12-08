@@ -12,23 +12,29 @@ mod stdlib;
 mod symbols;
 mod util;
 
-fn usage() -> String {
-    format!(
-        "usage: cargo xtask <task> [args]
-
-tasks:
-{}{}  externs --lean-src <lean4 checkout> [--lean-lib DIR] [--out FILE] [--check]
+/// Each task's own usage text, concatenated: a list rather than a format string with one
+/// placeholder per task, so that tasks added concurrently cannot leave the two out of step.
+const EXTERNS_USAGE: &str =
+    "  externs --lean-src <lean4 checkout> [--lean-lib DIR] [--out FILE] [--check]
       Regenerate crates/slean-frontend/EXTERNS.md: every C/C++ function Lean's Lean code
       relies on, with its owner track. --lean-lib defaults to the checkout's
       build/release/stage1/lib/lean.
-{}{}{}{}{}",
+";
+
+fn usage() -> String {
+    let tasks = [
         lean_build::USAGE,
         stdlib::USAGE,
+        EXTERNS_USAGE,
         oracle::USAGE,
         perf::USAGE,
         ir::USAGE,
         rt::USAGE,
-        rt::BENCH_USAGE
+        rt::BENCH_USAGE,
+    ];
+    format!(
+        "usage: cargo xtask <task> [args]\n\ntasks:\n{}",
+        tasks.concat()
     )
 }
 
