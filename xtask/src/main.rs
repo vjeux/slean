@@ -25,6 +25,7 @@ mod rt;
 mod stdlib;
 mod symbols;
 mod tactic_prof;
+mod unsafe_report;
 mod util;
 
 /// Each task's own usage text, concatenated: a list rather than a format string with one
@@ -101,6 +102,7 @@ fn main() {
         Some("downstream-api") => downstream::run(args),
         Some("interfaces") => interfaces::run(args),
         Some("abi-gen") => abi_gen::run(args),
+        Some("unsafe-report") => unsafe_report::run(&args.collect::<Vec<_>>()),
         Some("core-selftest") => core_selftest::run(args),
         Some("abi-selftest") => core_selftest::run_abi(args),
         Some("tactic-selftest") => core_selftest::run_tactic(args),
