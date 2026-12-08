@@ -75,12 +75,22 @@ pub struct Index {
     pub created: u64,
     /// The corpus run.
     pub corpus: String,
-    /// Tests whose processes wrote coverage.
-    pub tests: usize,
+    /// The tests whose processes wrote coverage, indexed by `modules`.
+    pub test_ids: Vec<String>,
     /// Tests run with no coverage written (crashed, timed out, or slean not run).
     pub without_coverage: Vec<String>,
-    /// Module → tests (sorted).
-    pub modules: BTreeMap<String, Vec<String>>,
+    /// Module → (test index, number of the module's functions the test reaches beyond the
+    /// baseline), by test index.
+    pub modules: BTreeMap<String, Vec<(u32, u32)>>,
+}
+
+/// A selection of tests by the modules they reach.
+pub struct Selection {
+    pub tests: BTreeSet<String>,
+    /// The modules that matched.
+    pub modules: Vec<String>,
+    /// How many tests reach them, before `max`.
+    pub reaching: usize,
 }
 
 impl Index {
@@ -100,21 +110,39 @@ impl Index {
     }
 
     /// The tests that reach any module matching `patterns` (a module name, or a prefix ending
-    /// in `*`), and the modules matched.
-    pub fn select(&self, patterns: &[String]) -> (BTreeSet<String>, Vec<String>) {
-        let mut tests = BTreeSet::new();
-        let mut matched = vec![];
+    /// in `*`). With more than `max`, the `max` that reach the most of those modules' functions
+    /// (ties by id), so a central module still gets a few hundred of its most thorough tests.
+    pub fn select(&self, patterns: &[String], max: usize) -> Selection {
+        let mut score: BTreeMap<u32, u64> = BTreeMap::new();
+        let mut modules = vec![];
         for (m, ts) in &self.modules {
             let hit = patterns.iter().any(|p| match p.strip_suffix('*') {
                 Some(prefix) => m.starts_with(prefix),
                 None => m == p,
             });
             if hit {
-                matched.push(m.clone());
-                tests.extend(ts.iter().cloned());
+                modules.push(m.clone());
+                for &(t, n) in ts {
+                    *score.entry(t).or_default() += n as u64;
+                }
             }
         }
-        (tests, matched)
+        let reaching = score.len();
+        let mut ranked: Vec<(u32, u64)> = score.into_iter().collect();
+        ranked.sort_by(|a, b| {
+            b.1.cmp(&a.1)
+                .then_with(|| self.test_ids[a.0 as usize].cmp(&self.test_ids[b.0 as usize]))
+        });
+        let tests = ranked
+            .into_iter()
+            .take(max)
+            .map(|(t, _)| self.test_ids[t as usize].clone())
+            .collect();
+        Selection {
+            tests,
+            modules,
+            reaching,
+        }
     }
 }
 
@@ -300,14 +328,16 @@ pub fn build_index(
         corpus: corpus.to_string(),
         ..Index::default()
     };
-    let mut per_module: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut per_module: BTreeMap<String, Vec<(u32, u32)>> = BTreeMap::new();
     for id in ids {
         let dir = runs.join(item_key(id));
         let Ok(entries) = std::fs::read_dir(&dir) else {
             index.without_coverage.push(id.clone());
             continue;
         };
-        let mut reached: BTreeSet<&str> = BTreeSet::new();
+        // Distinct functions reached beyond the baseline, by module.
+        let mut reached: HashMap<&str, u32> = HashMap::new();
+        let mut seen: std::collections::HashSet<(String, u64)> = std::collections::HashSet::new();
         let mut any = false;
         let mut texts = vec![];
         for e in entries.flatten() {
@@ -330,17 +360,18 @@ pub fn build_index(
                 tables.insert(exe.to_string(), table);
             }
             let table = &tables[exe];
-            let skip = baseline.get(&exe_name(exe));
+            let name = exe_name(exe);
+            let skip = baseline.get(&name);
             any = true;
             for l in lines {
                 let Ok(off) = u64::from_str_radix(l.trim(), 16) else {
                     continue;
                 };
-                if skip.is_some_and(|s| s.contains(&off)) {
+                if skip.is_some_and(|s| s.contains(&off)) || !seen.insert((name.clone(), off)) {
                     continue;
                 }
                 if let Some(m) = table.get(&off).and_then(|s| modules_of.get(s)) {
-                    reached.insert(m.as_str());
+                    *reached.entry(m.as_str()).or_default() += 1;
                 }
             }
         }
@@ -348,18 +379,13 @@ pub fn build_index(
             index.without_coverage.push(id.clone());
             continue;
         }
-        index.tests += 1;
-        for m in reached {
-            per_module
-                .entry(m.to_string())
-                .or_default()
-                .insert(id.clone());
+        let t = index.test_ids.len() as u32;
+        index.test_ids.push(id.clone());
+        for (m, n) in reached {
+            per_module.entry(m.to_string()).or_default().push((t, n));
         }
     }
-    index.modules = per_module
-        .into_iter()
-        .map(|(m, ts)| (m, ts.into_iter().collect()))
-        .collect();
+    index.modules = per_module;
     Ok(index)
 }
 
@@ -386,20 +412,27 @@ mod tests {
     }
 
     #[test]
-    fn select_by_name_and_prefix() {
-        let mut idx = Index::default();
-        idx.modules.insert(
-            "Lean.Meta.SynthInstance".into(),
-            vec!["a".into(), "b".into()],
+    fn select_by_name_and_prefix_with_a_cap() {
+        let mut idx = Index {
+            test_ids: vec!["a".into(), "b".into(), "c".into(), "d".into()],
+            ..Index::default()
+        };
+        idx.modules
+            .insert("Lean.Meta.SynthInstance".into(), vec![(0, 5), (1, 50)]);
+        idx.modules.insert("Lean.Meta.Basic".into(), vec![(2, 1)]);
+        idx.modules.insert("Lean.Elab.Term".into(), vec![(3, 7)]);
+        let s = idx.select(&["Lean.Meta.*".into()], 100);
+        assert_eq!((s.tests.len(), s.modules.len(), s.reaching), (3, 2, 3));
+        let s = idx.select(&["Lean.Elab.Term".into()], 100);
+        assert_eq!(
+            s.tests.into_iter().collect::<Vec<_>>(),
+            vec!["d".to_string()]
         );
-        idx.modules
-            .insert("Lean.Meta.Basic".into(), vec!["c".into()]);
-        idx.modules
-            .insert("Lean.Elab.Term".into(), vec!["d".into()]);
-        let (t, m) = idx.select(&["Lean.Meta.*".into()]);
-        assert_eq!(t.len(), 3);
-        assert_eq!(m.len(), 2);
-        let (t, _) = idx.select(&["Lean.Elab.Term".into()]);
-        assert_eq!(t.into_iter().collect::<Vec<_>>(), vec!["d".to_string()]);
+        // Capped: the tests reaching the most of the modules' functions.
+        let s = idx.select(&["Lean.Meta.*".into()], 2);
+        assert_eq!(
+            (s.tests.into_iter().collect::<Vec<_>>(), s.reaching),
+            (vec!["a".to_string(), "b".to_string()], 3)
+        );
     }
 }

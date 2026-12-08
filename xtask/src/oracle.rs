@@ -56,6 +56,10 @@ struct OracleArgs {
     /// changed since this revision (e.g. origin/main), from the coverage index.
     #[arg(long)]
     affected_by: Option<String>,
+    /// With --affected/--affected-by: at most this many tests, those reaching the most of the
+    /// modules' functions.
+    #[arg(long, default_value_t = 300)]
+    affected_max: usize,
     /// `coverage`: the corpus to run with the coverage build (default lean-tests).
     #[arg(long)]
     coverage_corpus: Option<String>,
@@ -214,6 +218,10 @@ fn report_checks(log: &Path, slean_runs: usize) -> Result<usize, String> {
     }
     Ok(total)
 }
+
+/// One run of a corpus among several (`--images`, `--variant`): its label, the variables added
+/// to slean's environment, and a log variable given one file per item (its directory).
+type Pass = (String, Vec<(String, String)>, Option<(String, PathBuf)>);
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let argv = std::iter::once("cargo xtask oracle".to_string()).chain(args);
@@ -420,20 +428,30 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
             patterns.extend(named);
         }
-        let (tests, matched) = index.select(&patterns);
-        if matched.is_empty() {
+        let sel = index.select(&patterns, a.affected_max);
+        if sel.modules.is_empty() {
             return Err(format!(
                 "no module of the coverage index matches {}",
                 patterns.join(", ")
             ));
         }
+        let matched = &sel.modules;
         let shown: Vec<&str> = matched.iter().take(12).map(|s| s.as_str()).collect();
-        Some((
-            tests,
+        let capped = if sel.reaching > sel.tests.len() {
             format!(
-                "coverage selection (index of unix {}, {} tests, binary {}): the tests reaching {}{}",
+                " (the {} of their {} tests that reach the most of their functions: --affected-max)",
+                sel.tests.len(),
+                sel.reaching
+            )
+        } else {
+            String::new()
+        };
+        Some((
+            sel.tests.clone(),
+            format!(
+                "coverage selection (index of unix {}, {} tests, binary {}): the tests reaching {}{}{capped}",
                 index.created,
-                index.tests,
+                index.test_ids.len(),
                 &index.binary[..index.binary.len().min(12)],
                 shown.join(", "),
                 if matched.len() > shown.len() {
@@ -471,11 +489,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // reference and with the first (the baseline): its regressions fail the run.
     let run_passes = |title: &str,
                       file_tag: &str,
-                      passes: Vec<(String, Vec<(String, String)>)>|
-     -> Result<usize, String> {
+                      passes: Vec<Pass>|
+     -> Result<(usize, Vec<(String, slean_oracle::report::Report)>), String> {
         let mut reports = vec![];
-        for (label, extra) in passes {
-            let r = run::run(&make_ctx(extra)?, corpus.as_ref(), &opts, &modes)?;
+        for (label, extra, item_logs) in passes {
+            let mut ctx = make_ctx(extra)?;
+            ctx.item_logs = item_logs;
+            let r = run::run(&ctx, corpus.as_ref(), &opts, &modes)?;
             r.write(
                 &work
                     .join("reports")
@@ -519,7 +539,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 println!("{file_tag} {label}: regression: {x}");
             }
         }
-        Ok(total)
+        Ok((total, reports))
     };
     let var = |k: &str, v: &str| (k.to_string(), v.to_string());
     if a.corpus == "coverage" {
@@ -569,7 +589,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             "coverage index: {} (binary {}): {} of {} tests wrote coverage; {} modules reached; tests per module: median {median}, max {}",
             path.display(),
             &binary[..12],
-            index.tests,
+            index.test_ids.len(),
             ids.len(),
             index.modules.len(),
             sizes.last().copied().unwrap_or(0)
@@ -587,7 +607,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                     .join(", ")
             );
         }
-        return if index.tests == 0 {
+        return if index.test_ids.is_empty() {
             Err("no test wrote coverage: is --slean the coverage build?".into())
         } else {
             Ok(())
@@ -608,18 +628,24 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let dir = work.join("images").join(&nonce);
         std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         let dir_s = dir.to_string_lossy().to_string();
-        let save_log = dir.with_extension("save.log");
-        let hit_log = dir.with_extension("hit.log");
+        // Each item's slean processes log to a file of their own, so that every item whose
+        // saving pass saved an image must hit it in the loading pass.
+        let save_logs = dir.with_extension("save-logs");
+        let hit_logs = dir.with_extension("hit-logs");
+        for d in [&save_logs, &hit_logs] {
+            std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
+        }
+        let log_var = "SLEAN_IMAGE_LOG".to_string();
         let passes = vec![
-            ("off".to_string(), vec![var("SLEAN_IMAGES", "0")]),
+            ("off".to_string(), vec![var("SLEAN_IMAGES", "0")], None),
             (
                 "save".to_string(),
                 vec![
                     var("SLEAN_IMAGES", "always"),
                     var("SLEAN_IMAGE_DIR", &dir_s),
                     var("SLEAN_IMAGE_PASS", &format!("save-{nonce}")),
-                    var("SLEAN_IMAGE_LOG", &save_log.to_string_lossy()),
                 ],
+                Some((log_var.clone(), save_logs.clone())),
             ),
             (
                 "hit".to_string(),
@@ -627,11 +653,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                     var("SLEAN_IMAGES", "always"),
                     var("SLEAN_IMAGE_DIR", &dir_s),
                     var("SLEAN_IMAGE_PASS", &format!("hit-{nonce}")),
-                    var("SLEAN_IMAGE_LOG", &hit_log.to_string_lossy()),
                 ],
+                Some((log_var.clone(), hit_logs.clone())),
             ),
         ];
-        let total = run_passes(
+        let (total, reports) = run_passes(
             &format!("Import images (directory {})", dir.display()),
             "images",
             passes,
@@ -644,20 +670,43 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 .filter(|l| l.split(' ').next() == Some(event))
                 .count()
         };
-        let (saves, hits, misses) = (
-            events(&save_log, "save"),
-            events(&hit_log, "hit"),
-            events(&hit_log, "miss") + events(&hit_log, "reject"),
-        );
+        let (mut saves, mut hits, mut misses) = (0, 0, 0);
+        let mut unhit = vec![];
+        for x in &reports[2].1.results {
+            let key = format!("{}.log", slean_oracle::coverage::item_key(&x.id));
+            let (s, h) = (save_logs.join(&key), hit_logs.join(&key));
+            let (saved, hit) = (events(&s, "save"), events(&h, "hit"));
+            let missed = events(&h, "miss") + events(&h, "reject");
+            saves += saved;
+            hits += hit;
+            misses += missed;
+            if saved > 0 && hit == 0 {
+                let first = std::fs::read_to_string(&h)
+                    .unwrap_or_default()
+                    .lines()
+                    .next()
+                    .unwrap_or("no image event")
+                    .to_string();
+                unhit.push(format!("{}: saved {saved}, then {first}", x.id));
+            }
+        }
         println!(
-            "\n{images} file(s) in the image directory; saving pass: {saves} image(s) saved; loading pass: {hits} hit(s), {misses} miss(es) or rejection(s) (SLEAN_IMAGE_LOG)"
+            "\n{images} file(s) in the image directory; saving pass: {saves} image(s) saved; loading pass: {hits} hit(s), {misses} miss(es) or rejection(s) (SLEAN_IMAGE_LOG, one file per item)"
         );
+        for u in unhit.iter().take(a.details.max(10)) {
+            println!("images: no hit after a save: {u}");
+        }
         return if total > 0 {
             Err(format!("{total} regression(s) with import images"))
         } else if images == 0 || saves == 0 {
             Err("the saving pass wrote no image: the image passes checked nothing".into())
         } else if hits == 0 {
             Err("the loading pass hit no image: it checked nothing".into())
+        } else if !unhit.is_empty() {
+            Err(format!(
+                "{} item(s) saved an image and did not hit it when run again",
+                unhit.len()
+            ))
         } else {
             Ok(())
         };
@@ -703,12 +752,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         } else {
             a.variant_base.join(" ")
         };
-        let total = run_passes(
+        let (total, _) = run_passes(
             &format!("Variant {label} against {base_label}"),
             "variant",
             vec![
-                (base_label.replace([' ', '/'], "_"), base),
-                (label.replace([' ', '/'], "_"), extra),
+                (base_label.replace([' ', '/'], "_"), base, None),
+                (label.replace([' ', '/'], "_"), extra, None),
             ],
         )?;
         let mut silent = false;

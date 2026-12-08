@@ -123,7 +123,8 @@ core programs, the runtime track's `#hb` probe, and test files for ported code i
   type class resolution by almost all). Then any
   corpus of Lean's tests takes `--affected Lean.Meta.SynthInstance,Lean.Elab.Deriving.*` (module
   names, a trailing `*` for a prefix) or `--affected-by origin/main` (the Lean files named in the
-  comments of the Rust files changed since that revision) and runs only those tests. The index
+  comments of the Rust files changed since that revision) and runs only those tests, at most
+  `--affected-max` (300) of them: those reaching the most of the modules' functions. The index
   is of the code before the port: rebuild it when Lean's code moves, not for each port.
 - `lean-tests-smoke`: every 15th test of Lean's suite (305 of 4563, from every directory), about
   four minutes on 40 cores; the full `lean-tests` stays the landing bar.
@@ -133,7 +134,8 @@ core programs, the runtime track's `#hb` probe, and test files for ported code i
   `SLEAN_AOT_LOG` gives the variant a fresh log and fails when it logged no success, so a native
   path that silently stayed off cannot pass.
 - `--images`: import images off, saved to a fresh directory, then loaded from it
-  (`SLEAN_IMAGE_LOG` must show saves, then hits), each compared with the reference and with
+  (each item's slean processes log to a `SLEAN_IMAGE_LOG` of their own: an item that saved an
+  image must hit it when run again), each compared with the reference and with
   images off.
 - `port-progress --rate-since <unix>`: the share of Lean's implementation ported, and per agent
   the ports, Lean code lines ported and lines per hour since that time (a port counts from the

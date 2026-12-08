@@ -344,6 +344,9 @@ pub struct Ctx {
     /// `<dir>/<hash of the item id>/` (`SLEAN_COVERAGE_DIR`), and slean results are neither read
     /// from nor written to the cache.
     pub coverage: Option<PathBuf>,
+    /// A log variable given a file of its own per item on the slean side (`--images` checks
+    /// each item's image log): the variable and the directory of the files.
+    pub item_logs: Option<(String, PathBuf)>,
 }
 
 impl Ctx {
@@ -379,6 +382,7 @@ impl Ctx {
             file_hashes: Mutex::new(HashMap::new()),
             slean_tc: std::sync::OnceLock::new(),
             coverage: None,
+            item_logs: None,
         };
         ctx.load_file_hashes();
         Ok(ctx)
@@ -437,6 +441,16 @@ impl Ctx {
             .unwrap()
             .insert(path.to_path_buf(), (size, mtime, h));
         Ok(h)
+    }
+
+    /// The per-item log file of [`Ctx::item_logs`] for an item.
+    pub fn item_log_of(&self, id: &str) -> Option<(String, PathBuf)> {
+        self.item_logs.as_ref().map(|(var, dir)| {
+            (
+                var.clone(),
+                dir.join(format!("{}.log", crate::coverage::item_key(id))),
+            )
+        })
     }
 
     /// Where an item's slean runs write their coverage (`cargo xtask oracle coverage`).
@@ -990,7 +1004,8 @@ fn script_key(
 ) -> Result<String, String> {
     let mut k = KeyBuilder::new("script");
     // Bump when the way scripts run changes (tree layout, variables, what a run records).
-    k.u64(8);
+    // 9: the trees moved to side-ref/side-sln (build outputs embed their path).
+    k.u64(9);
     k.hash(side.id);
     if !side.is_slean {
         // The reference side's padding variables (see `reference_padding`).
@@ -1129,6 +1144,9 @@ fn run_script(
         spec = spec.env("SLEAN_TRACE", &trace);
         if let Some(d) = ctx.coverage_dir_of(&item.id) {
             spec = spec.env("SLEAN_COVERAGE_DIR", d);
+        }
+        if let Some((var, file)) = ctx.item_log_of(&item.id) {
+            spec = spec.env(var, file);
         }
         if let Some(sl) = &ctx.slean {
             spec = sl.apply(spec);
@@ -1699,15 +1717,19 @@ fn run_cmd_side(ctx: &Ctx, item: &Item, t: &CmdTask, slean_side: bool) -> Result
     std::fs::create_dir_all(trace.parent().unwrap()).map_err(|e| e.to_string())?;
     let _ = std::fs::remove_file(&trace);
     let coverage = ctx.coverage_dir_of(&item.id);
+    let item_log = ctx.item_log_of(&item.id);
     let mk = |s: &Step| -> Result<Spec, String> {
         let spec = cmd_step_spec(t, s, &bin, &dir)?;
         Ok(match (&ctx.slean, slean_side) {
             (Some(sl), true) => {
-                let spec = sl.apply(spec.env("SLEAN_TRACE", &trace));
-                match &coverage {
-                    Some(d) => spec.env("SLEAN_COVERAGE_DIR", d),
-                    None => spec,
+                let mut spec = sl.apply(spec.env("SLEAN_TRACE", &trace));
+                if let Some(d) = &coverage {
+                    spec = spec.env("SLEAN_COVERAGE_DIR", d);
                 }
+                if let Some((var, file)) = &item_log {
+                    spec = spec.env(var, file);
+                }
+                spec
             }
             _ => reference_padding(ctx, true)
                 .into_iter()

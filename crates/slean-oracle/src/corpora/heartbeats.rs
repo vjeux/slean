@@ -112,6 +112,9 @@ fn run(
     for (key, v) in &extra {
         spec = spec.env(key, v);
     }
+    if slean_side && let Some((var, file)) = ctx.item_log_of(&item.id) {
+        spec = spec.env(var, file);
+    }
     let log = ctx.log(ns, &format!("{}-{n}", item.id));
     std::fs::create_dir_all(log.parent().unwrap()).map_err(|e| e.to_string())?;
     let o = process::run(&spec, &log)?;
