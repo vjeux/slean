@@ -7,3 +7,4 @@
 
 pub mod calls;
 pub mod types;
+pub mod views;

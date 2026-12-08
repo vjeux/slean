@@ -23,6 +23,7 @@ use slean_olean::decode::ConstantInfo;
 use slean_olean::image::{Image, Ptr};
 use slean_olean::module::ModuleData;
 use slean_term::{ExprId, ExprView, NameId, NameView, Terms};
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 /// An IR type (`Lean.Compiler.LCNF.ImpureType`, `src/Lean/Compiler/LCNF/Types.lean`).
@@ -265,7 +266,7 @@ impl RustTy {
     pub fn abi_param(&self) -> &'static str {
         match self.abi() {
             Abi::Erased => "()",
-            Abi::Object | Abi::TObject => "*mut lean_object",
+            Abi::Object | Abi::TObject => "*mut crate::lean_object",
             Abi::Unboxed(s) => s.rust(),
         }
     }
@@ -289,10 +290,10 @@ impl RustTy {
     pub fn to_abi(&self, x: &str) -> String {
         match self {
             RustTy::Erased => "()".into(),
-            RustTy::Bool => format!("({x} as u8)"),
-            RustTy::Char => format!("({x} as u32)"),
+            RustTy::Bool => format!("{x} as u8"),
+            RustTy::Char => format!("{x} as u32"),
             RustTy::Scalar(_) => x.into(),
-            RustTy::Enum { .. } => format!("({x} as {})", self.abi_param()),
+            RustTy::Enum { .. } => format!("{x} as {}", self.abi_param()),
             _ => format!("crate::Handle::into_raw({x})"),
         }
     }
@@ -319,6 +320,9 @@ pub struct TypeDb {
     pub impure: FxHashMap<String, Impure>,
     /// Inductive name -> its only relevant field.
     pub trivial: FxHashMap<String, Trivial>,
+    /// The types that get views (set by [`TypeDb::emit_views`]); a reference to any other type is
+    /// an untyped object.
+    pub emitted: Option<rustc_hash::FxHashSet<String>>,
     names: FxHashMap<NameId, String>,
 }
 
@@ -467,12 +471,11 @@ pub fn module_path(module: &str) -> String {
     module
         .split('.')
         .enumerate()
-        .map(|(i, c)| {
-            if i == 0 && c == "Std" {
-                "lean_std".to_string()
-            } else {
-                snake(c)
-            }
+        .map(|(i, c)| match snake(c) {
+            _ if i == 0 && c == "Std" => "lean_std".to_string(),
+            // A child module `mod` would be the file `mod.rs`.
+            s if s == "r#mod" => "mod_".to_string(),
+            s => s,
         })
         .collect::<Vec<_>>()
         .join("::")
@@ -502,24 +505,27 @@ pub fn snake(s: &str) -> String {
 
 /// `s` as a Rust identifier (keywords raw, invalid characters replaced).
 pub fn rust_ident(s: &str) -> String {
-    let mut out: String = s
-        .chars()
-        .map(|c| {
-            if c.is_alphanumeric() || c == '_' {
-                c
-            } else {
-                '_'
+    let mut out = String::new();
+    for c in s.chars() {
+        match c {
+            'a'..='z' | 'A'..='Z' | '0'..='9' | '_' => out.push(c),
+            // Subscript digits (`it₁`).
+            '\u{2080}'..='\u{2089}' => out.push((b'0' + (c as u32 - 0x2080) as u8) as char),
+            c if c.is_alphanumeric() => {
+                let _ = write!(out, "u{:x}", c as u32);
             }
-        })
-        .collect();
+            _ => out.push('_'),
+        }
+    }
     if out.is_empty() || out.chars().next().is_some_and(|c| c.is_ascii_digit()) {
         out.insert(0, '_');
     }
-    const KW: [&str; 39] = [
-        "as", "break", "const", "continue", "crate", "else", "enum", "extern", "false", "fn",
-        "for", "if", "impl", "in", "let", "loop", "match", "mod", "move", "mut", "pub", "ref",
-        "return", "self", "Self", "static", "struct", "super", "trait", "true", "type", "unsafe",
-        "use", "where", "while", "async", "await", "dyn", "gen",
+    const KW: [&str; 52] = [
+        "abstract", "become", "box", "do", "final", "macro", "override", "priv", "typeof",
+        "unsized", "virtual", "yield", "try", "as", "break", "const", "continue", "crate", "else",
+        "enum", "extern", "false", "fn", "for", "if", "impl", "in", "let", "loop", "match", "mod",
+        "move", "mut", "pub", "ref", "return", "self", "Self", "static", "struct", "super",
+        "trait", "true", "type", "unsafe", "use", "where", "while", "async", "await", "dyn", "gen",
     ];
     if KW.contains(&out.as_str()) {
         if out == "self" || out == "Self" || out == "crate" || out == "super" {
@@ -574,6 +580,7 @@ impl TypeDb {
             layouts,
             impure,
             trivial,
+            emitted: None,
             names,
         })
     }
@@ -687,11 +694,31 @@ impl TypeDb {
                     "List" => RustTy::List(Box::new(arg(0))),
                     "Option" => RustTy::Option(Box::new(arg(0))),
                     "Prod" => RustTy::Prod(Box::new(arg(0)), Box::new(arg(1))),
-                    _ => self.named_type(&name, &args, depth, num_params),
+                    _ => match self.alias_value(&name, args.len()) {
+                        // A type abbreviation without parameters (`SyntaxNodeKind := Name`): its value.
+                        Some(v) => self.rust_type(v, 0, 0),
+                        None => self.named_type(&name, &args, depth, num_params),
+                    },
                 }
             }
             _ => RustTy::Obj,
         }
+    }
+
+    /// The value of `name` when it is a definition of a type with no parameters, applied to no
+    /// arguments (a type abbreviation).
+    fn alias_value(&self, name: &str, nargs: usize) -> Option<ExprId> {
+        if nargs != 0 {
+            return None;
+        }
+        let i = self.record(name)?;
+        let r = self.db.consts()[i as usize];
+        if r.kind != kind::DEFN
+            || !matches!(self.db.terms().expr_view(ExprId(r.ty)), ExprView::Sort(_))
+        {
+            return None;
+        }
+        self.db.constant(i).ok()?.value().copied()
     }
 
     fn named_type(&self, name: &str, args: &[ExprId], depth: u32, num_params: u32) -> RustTy {
@@ -699,6 +726,20 @@ impl TypeDb {
             // A definition (an abbreviation such as `Lean.MacroM`, a `def` type): untyped for now.
             return RustTy::Obj;
         };
+        if let Some(tr) = self.trivial.get(name) {
+            // Represented by its field: a scalar field makes the type that scalar.
+            if let Some(&(d, fty)) = self
+                .ctor_field_types(&tr.ctor, ind.num_params)
+                .get(tr.field_idx as usize)
+                && let ty @ (RustTy::Bool | RustTy::Scalar(_) | RustTy::Char | RustTy::Enum { .. }) =
+                    self.rust_type(fty, d, ind.num_params)
+            {
+                return ty;
+            }
+        }
+        if self.emitted.as_ref().is_some_and(|e| !e.contains(name)) {
+            return RustTy::Obj;
+        }
         if let Some(ir) = self.impure.get(name) {
             if let Some(s) = ir.scalar() {
                 return RustTy::Enum {
@@ -710,17 +751,40 @@ impl TypeDb {
                 return RustTy::Erased;
             }
         }
-        let args = args
-            .iter()
-            .take(ind.num_params as usize)
-            .map(|a| self.rust_type(*a, depth, num_params))
-            .filter(|a| *a != RustTy::Erased)
+        // The type arguments of the view's generic parameters (its parameters that are types).
+        let args = self
+            .type_params(&ind)
+            .into_iter()
+            .map(|p| {
+                args.get(p as usize)
+                    .map_or(RustTy::Obj, |a| self.rust_type(*a, depth, num_params))
+            })
+            .map(|a| if a == RustTy::Erased { RustTy::Obj } else { a })
             .collect();
         RustTy::View {
             path: self.view_path(name).unwrap_or_default(),
             args,
             trivial: self.trivial.contains_key(name),
         }
+    }
+
+    /// The field binders of constructor `ctor` (after `num_params` parameters): (depth, type).
+    fn ctor_field_types(&self, ctor: &str, num_params: u32) -> Vec<(u32, ExprId)> {
+        let Some(rec) = self.record(ctor) else {
+            return Vec::new();
+        };
+        let t = self.db.terms();
+        let mut e = ExprId(self.db.consts()[rec as usize].ty);
+        let mut k = 0u32;
+        let mut out = Vec::new();
+        while let ExprView::Pi(_, dom, body, _) = t.expr_view(e) {
+            if k >= num_params {
+                out.push((k, dom));
+            }
+            k += 1;
+            e = body;
+        }
+        out
     }
 
     fn closure_type(&self, ty: ExprId, depth: u32, num_params: u32) -> RustTy {

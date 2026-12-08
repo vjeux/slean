@@ -1,0 +1,72 @@
+//! Generated views on objects built in Rust (slean-rt's allocator): structures, inductives,
+//! enumerations, scalar fields, functional updates and containers.
+
+use lean_abi::init::prelude::{SourceInfo, SourceInfoView, Syntax, SyntaxView};
+use lean_abi::lean::data::position::Position;
+use lean_abi::lean::expr::BinderInfo;
+use lean_abi::{Array, BoxScalar, Boxed, Handle, List, Nat, Option, Str};
+
+#[test]
+fn structure_fields_and_updates() {
+    let p = Position::mk(Nat::from_u64(3), Nat::from_u64(7));
+    assert_eq!(p.line().small(), Some(3));
+    assert_eq!(p.column().small(), Some(7));
+    // Shared: the update copies, the original keeps its value.
+    let q = p.clone().with_line(Nat::from_u64(10));
+    assert_eq!(q.line().small(), Some(10));
+    assert_eq!(p.line().small(), Some(3));
+    // Exclusive: updated in place.
+    let raw = q.as_raw();
+    let r = q.with_column(Nat::from_u64(11));
+    assert_eq!(r.as_raw(), raw);
+    assert_eq!((r.line().small(), r.column().small()), (Some(10), Some(11)));
+}
+
+#[test]
+fn inductive_views() {
+    let atom = Syntax::atom(SourceInfo::none(), Str::new("foo"));
+    match atom.view() {
+        SyntaxView::Atom { info, val } => {
+            assert!(matches!(info.view(), SourceInfoView::None));
+            assert_eq!(val.as_str(), "foo");
+        }
+        _ => panic!("expected an atom"),
+    }
+    assert!(matches!(Syntax::missing().view(), SyntaxView::Missing));
+    let node = Syntax::node(
+        SourceInfo::none(),
+        lean_abi::init::prelude::Name::anonymous(),
+        Array::empty().push(atom.clone()),
+    );
+    match node.view() {
+        SyntaxView::Node { args, .. } => assert_eq!(args.len(), 1),
+        _ => panic!("expected a node"),
+    }
+}
+
+#[test]
+fn enums_and_containers() {
+    assert_eq!(BinderInfo::from_repr(2), BinderInfo::StrictImplicit);
+    let b = Boxed::new(BinderInfo::InstImplicit);
+    assert_eq!(b.get(), BinderInfo::InstImplicit);
+    assert_eq!(
+        unsafe { BinderInfo::unbox_obj(BinderInfo::Implicit.box_obj()) },
+        BinderInfo::Implicit
+    );
+    let l = List::cons(Nat::from_u64(1), List::cons(Nat::from_u64(2), List::nil()));
+    assert_eq!(
+        l.iter().map(|n| n.small().unwrap()).collect::<Vec<_>>(),
+        vec![1, 2]
+    );
+    let o = Option::some(Str::new("x"));
+    assert_eq!(o.get().map(|s| s.as_str()), Some("x"));
+    assert!(Option::<Str>::none().get().is_none());
+}
+
+/// Defined by Lean's `Init`, which unit tests do not link (slean-rt's panic path references it).
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn lean_io_eprintln(
+    _s: *mut lean_abi::lean_object,
+) -> *mut lean_abi::lean_object {
+    panic!("lean_io_eprintln: Init is not linked into this test")
+}

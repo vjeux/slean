@@ -15,7 +15,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         std::env::var_os("LEAN_SYSROOT").ok_or("set LEAN_SYSROOT to Lean v4.36.0's toolchain")?,
     );
     let start = std::time::Instant::now();
-    let tdb = TypeDb::load(&sysroot.join("lib").join("lean"))?;
+    let mut tdb = TypeDb::load(&sysroot.join("lib").join("lean"))?;
     eprintln!(
         "abi-gen: {} modules, {} constructor layouts, {} IR types, {} trivial structures ({:.1} s)",
         tdb.modules.len(),
@@ -31,7 +31,47 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         for name in &args[i + 1..] {
             print_type(&tdb, name);
         }
+        return Ok(());
     }
+    if args.iter().any(|a| a == "--grep") {
+        return Ok(());
+    }
+    // Lake gets its views with slean-lake (build track).
+    let views = tdb.emit_views(&|m: &str| !m.starts_with("Lake"));
+    let modules: Vec<String> = tdb
+        .modules
+        .iter()
+        .filter(|m| !m.starts_with("Lake"))
+        .cloned()
+        .collect();
+    let files = lean_abi_gen::views::module_files(&views.files, &modules);
+    let out = PathBuf::from("crates/lean-abi/src/gen");
+    if out.exists() {
+        std::fs::remove_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
+    }
+    let mut lines = 0usize;
+    for (rel, code) in &files {
+        let path = out.join(rel);
+        std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
+        std::fs::write(&path, code).map_err(|e| format!("{}: {e}", path.display()))?;
+        lines += code.lines().count();
+    }
+    // Checked in formatted, so that regenerating is a no-op under `cargo fmt --check`.
+    let status = std::process::Command::new("cargo")
+        .args(["fmt", "-p", "lean-abi"])
+        .status()
+        .map_err(|e| format!("cargo fmt: {e}"))?;
+    if !status.success() {
+        return Err("cargo fmt -p lean-abi failed".into());
+    }
+    eprintln!(
+        "abi-gen: {} views in {} files ({lines} lines) under {}; skipped: {} without a layout for every constructor, {} with spilled fields",
+        views.types,
+        files.len(),
+        out.display(),
+        views.skipped.no_layout.len(),
+        views.skipped.spilled.len()
+    );
     Ok(())
 }
 
