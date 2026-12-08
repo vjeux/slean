@@ -6,4 +6,10 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[lib]
+# `rlib` for Rust users (the IR interpreter, the frontend); `staticlib` for linking code generated
+# by Lean's compiler (`lean -c`) against slean-rt with a C toolchain.
+crate-type = ["rlib", "staticlib"]
+
 [dependencies]
+libc = "0.2"

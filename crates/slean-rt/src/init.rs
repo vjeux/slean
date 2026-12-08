@@ -1,0 +1,181 @@
+//! Runtime initialization, `main` support and platform information. Ported from
+//! `src/runtime/init_module.cpp`, `platform.cpp`, `thread.cpp`, `interrupt.cpp`, `memory.cpp`,
+//! `libuv.cpp`, `openssl.cpp` and `debug.cpp` (Lean 4, Apache 2.0).
+
+use crate::lean::*;
+use core::ffi::c_char;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+static INITIALIZED: AtomicBool = AtomicBool::new(false);
+
+/// Idempotent: called both by the generated `main` and by generated module initializers.
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn lean_initialize_runtime_module() {
+    if INITIALIZED.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    unsafe { crate::io::initialize_io() };
+}
+
+#[unsafe(no_mangle)]
+pub extern "C-unwind" fn lean_setup_args(_argc: i32, argv: *mut *mut c_char) -> *mut *mut c_char {
+    argv
+}
+
+/// Default stack size of threads running Lean code (`LEAN_DEFAULT_THREAD_STACK_SIZE`, 64-bit).
+static THREAD_STACK_SIZE: AtomicUsize = AtomicUsize::new(1024 * 1024 * 1024);
+/// Extra space reserved on top of a requested stack size (`LEAN_STACK_BUFFER_SPACE`).
+const STACK_BUFFER_SPACE: usize = 128 * 1024;
+
+pub fn thread_stack_size() -> usize {
+    THREAD_STACK_SIZE.load(Ordering::Relaxed)
+}
+
+fn set_thread_stack_size(sz: usize) {
+    THREAD_STACK_SIZE.store(sz + STACK_BUFFER_SPACE, Ordering::Relaxed);
+}
+
+/// `setThreadStackSize (sz : USize) : BaseIO Unit`
+#[unsafe(no_mangle)]
+pub extern "C-unwind" fn lean_internal_set_thread_stack_size(sz: usize) -> lean_obj_res {
+    set_thread_stack_size(sz);
+    lean_box(0)
+}
+
+fn set_thread_stack_size_from_env() {
+    if let Ok(v) = std::env::var("LEAN_STACK_SIZE_KB") {
+        let digits: String = v
+            .trim_start()
+            .chars()
+            .take_while(|c| c.is_ascii_digit())
+            .collect();
+        let sz = digits.parse::<usize>().unwrap_or(0) / 4 * 4 * 1024;
+        if sz > 0 {
+            set_thread_stack_size(sz);
+        }
+    }
+}
+
+struct SendPtr<T>(T);
+unsafe impl<T> Send for SendPtr<T> {}
+
+/// Runs the program's main function on a thread with Lean's stack size (unless
+/// `LEAN_MAIN_USE_THREAD=0`).
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn lean_run_main(
+    main_fn: unsafe extern "C-unwind" fn(i32, *mut *mut c_char) -> lean_obj_res,
+    argc: i32,
+    argv: *mut *mut c_char,
+) -> lean_obj_res {
+    set_thread_stack_size_from_env();
+    if std::env::var("LEAN_MAIN_USE_THREAD").as_deref() == Ok("0") {
+        return unsafe { main_fn(argc, argv) };
+    }
+    let args = SendPtr((main_fn, argv));
+    let h = std::thread::Builder::new()
+        .stack_size(thread_stack_size())
+        .spawn(move || {
+            let a = args;
+            SendPtr(unsafe { (a.0.0)(argc, a.0.1) })
+        })
+        .expect("failed to create thread");
+    match h.join() {
+        Ok(r) => r.0,
+        Err(e) => std::panic::resume_unwind(e),
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Platform and build information
+
+#[unsafe(no_mangle)]
+pub extern "C-unwind" fn lean_system_platform_nbits(_: lean_obj_arg) -> lean_obj_res {
+    lean_box(usize::BITS as usize)
+}
+#[unsafe(no_mangle)]
+pub extern "C-unwind" fn lean_system_platform_windows(_: lean_obj_arg) -> u8 {
+    cfg!(windows) as u8
+}
+#[unsafe(no_mangle)]
+pub extern "C-unwind" fn lean_system_platform_osx(_: lean_obj_arg) -> u8 {
+    cfg!(target_os = "macos") as u8
+}
+#[unsafe(no_mangle)]
+pub extern "C-unwind" fn lean_system_platform_linux(_: lean_obj_arg) -> u8 {
+    cfg!(target_os = "linux") as u8
+}
+#[unsafe(no_mangle)]
+pub extern "C-unwind" fn lean_system_platform_emscripten(_: lean_obj_arg) -> u8 {
+    0
+}
+
+/// The commit of the Lean release slean is compatible with (Lean v4.36.0).
+pub const LEAN_GITHASH: &str = "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9";
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn lean_get_githash(_: lean_obj_arg) -> lean_obj_res {
+    unsafe { crate::string::mk_string(LEAN_GITHASH) }
+}
+#[unsafe(no_mangle)]
+pub extern "C-unwind" fn lean_internal_has_llvm_backend(_: lean_obj_arg) -> u8 {
+    0
+}
+#[unsafe(no_mangle)]
+pub extern "C-unwind" fn lean_internal_has_address_sanitizer(_: lean_obj_arg) -> u8 {
+    0
+}
+#[unsafe(no_mangle)]
+pub extern "C-unwind" fn lean_internal_is_multi_thread(_: lean_obj_arg) -> u8 {
+    1
+}
+#[unsafe(no_mangle)]
+pub extern "C-unwind" fn lean_internal_is_debug(_: lean_obj_arg) -> u8 {
+    0
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn lean_internal_get_build_type(_: lean_obj_arg) -> lean_obj_res {
+    unsafe { crate::string::mk_string("Release") }
+}
+#[unsafe(no_mangle)]
+pub extern "C-unwind" fn lean_internal_get_default_max_heartbeat() -> lean_obj_res {
+    lean_box(0)
+}
+#[unsafe(no_mangle)]
+pub extern "C-unwind" fn lean_internal_get_default_max_memory() -> lean_obj_res {
+    lean_box(0)
+}
+
+static MAX_HEARTBEAT: AtomicUsize = AtomicUsize::new(0);
+static MAX_MEMORY: AtomicUsize = AtomicUsize::new(0);
+
+#[unsafe(no_mangle)]
+pub extern "C-unwind" fn lean_internal_set_max_heartbeat(max: usize) -> lean_obj_res {
+    MAX_HEARTBEAT.store(max, Ordering::Relaxed);
+    lean_box(0)
+}
+#[unsafe(no_mangle)]
+pub extern "C-unwind" fn lean_internal_set_max_memory(max: usize) -> lean_obj_res {
+    MAX_MEMORY.store(max, Ordering::Relaxed);
+    lean_box(0)
+}
+#[unsafe(no_mangle)]
+pub extern "C-unwind" fn lean_internal_get_hardware_concurrency(_: lean_obj_arg) -> u32 {
+    std::thread::available_parallelism()
+        .map(|n| n.get() as u32)
+        .unwrap_or(1)
+}
+/// `enableDebug (tag : @& String) : BaseIO Unit` (debug tags only matter in debug builds).
+#[unsafe(no_mangle)]
+pub extern "C-unwind" fn lean_internal_enable_debug(_tag: b_lean_obj_arg) -> lean_obj_res {
+    lean_box(0)
+}
+/// libuv 1.48.0, the version Lean v4.36.0 bundles.
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn lean_libuv_version(_: lean_obj_arg) -> lean_obj_res {
+    unsafe { lean_unsigned_to_nat(0x013000) }
+}
+/// OpenSSL 3.6.0, the version Lean v4.36.0 bundles.
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn lean_openssl_version(_: lean_obj_arg) -> lean_obj_res {
+    unsafe { lean_unsigned_to_nat(0x30600000) }
+}
