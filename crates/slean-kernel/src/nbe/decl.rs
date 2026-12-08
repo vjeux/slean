@@ -22,6 +22,13 @@ fn per_decl_stats() -> bool {
     *S.get_or_init(|| std::env::var("SLEAN_NBE_STATS").as_deref() == Ok("decl"))
 }
 
+/// Whether `SLEAN_DEBUG_DECL` asks to print each declaration's type and value (read once:
+/// a lookup of the environment per declaration is measurable on Mathlib).
+fn debug_decl() -> bool {
+    static S: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *S.get_or_init(|| std::env::var_os("SLEAN_DEBUG_DECL").is_some())
+}
+
 impl Vk<'_> {
     /// Starts checking a declaration with universe parameters `ps`.
     fn begin(&mut self, ps: &[NameId]) {
@@ -223,7 +230,7 @@ impl<'a> Worker<'a> {
             let ExportDecl::Constant(c) = &decls[k] else {
                 unreachable!()
             };
-            if std::env::var_os("SLEAN_DEBUG_DECL").is_some() {
+            if debug_decl() {
                 eprintln!("type: {}", self.tc.pp(c.cval().ty));
                 if let Some(v) = c.value() {
                     eprintln!("value: {}", self.tc.pp(v));
@@ -255,8 +262,15 @@ impl<'a> Worker<'a> {
 }
 
 /// Checks the declarations of an export selected by `opts` with the evaluation-based
-/// checker, on `opts.threads` threads (see [`crate::check_export_with`] for the scheduling
-/// and the verdict).
+/// checker, on `opts.threads` threads (see [`crate::check_export_with`] for the verdict).
+///
+/// Each worker starts with a contiguous part of the declarations (a quarter with four
+/// workers) and checks it in increasing order, so its caches serve the declarations that
+/// follow (as gruszka does). A worker whose part is done takes the second half of the
+/// largest part left, preferring one after the declarations it checked. A worker that
+/// takes a declaration before one it already checked first drops everything it learnt:
+/// its caches may hold facts about constants that declaration must not see (a term of
+/// an invalid export can mention a constant declared after it).
 pub fn check_export_nbe(store: &Frozen, decls: &[ExportDecl], opts: &CheckOptions) -> CheckReport {
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -279,8 +293,18 @@ pub fn check_export_nbe(store: &Frozen, decls: &[ExportDecl], opts: &CheckOption
         None => (0..decls.len()).collect(),
     };
     let threads = opts.threads.clamp(1, 1024);
-    const CHUNK: usize = 16;
-    let next = AtomicUsize::new(0);
+    // Each worker starts with a contiguous part of the declarations.
+    let chunks: Vec<Chunk> = (0..threads)
+        .map(|i| {
+            let c = Chunk::default();
+            let (a, b) = (i * todo.len() / threads, (i + 1) * todo.len() / threads);
+            if a < b {
+                c.set(a, b);
+            }
+            c
+        })
+        .collect();
+    let chunks = &chunks;
     let stop = AtomicBool::new(false);
     let errors: Mutex<Vec<CheckError>> = Mutex::new(Vec::new());
     let times: Mutex<Vec<(f64, usize)>> = Mutex::new(Vec::new());
@@ -336,8 +360,8 @@ pub fn check_export_nbe(store: &Frozen, decls: &[ExportDecl], opts: &CheckOption
         }
         let mut handles = Vec::new();
         for i in 0..threads {
-            let (env, next, stop, errors, times, todo, stats) =
-                (&env, &next, &stop, &errors, &times, &todo, &stats);
+            let (env, stop, errors, times, todo, stats) =
+                (&env, &stop, &errors, &times, &todo, &stats);
             let (current, started, checked) = (&current[i], &started[i], &checked);
             let h = std::thread::Builder::new()
                 .name(format!("slean-kernel-{i}"))
@@ -346,12 +370,29 @@ pub fn check_export_nbe(store: &Frozen, decls: &[ExportDecl], opts: &CheckOption
                     let mut w = Worker::with_supports(store, env, supports);
                     w.set_stack_room(crate::tc::STACK_SIZE);
                     let mut mine: Vec<(f64, usize)> = Vec::new();
+                    // The position (in `todo`) of the last declaration this worker checked.
+                    let mut last: Option<usize> = None;
                     loop {
-                        let start = next.fetch_add(CHUNK, Ordering::Relaxed);
-                        if start >= todo.len() || stop.load(Ordering::Relaxed) {
+                        if stop.load(Ordering::Relaxed) {
                             break;
                         }
-                        for &k in &todo[start..(start + CHUNK).min(todo.len())] {
+                        let pos = match chunks[i].take() {
+                            Some(p) => p,
+                            None => {
+                                // This worker's part is done: take half of the largest part
+                                // left, or the last declaration of one.
+                                match steal(chunks, i, last) {
+                                    Some(p) => p,
+                                    None => break,
+                                }
+                            }
+                        };
+                        if last.is_some_and(|l| pos < l) {
+                            w.reset();
+                        }
+                        last = Some(pos);
+                        let k = todo[pos];
+                        {
                             let t = (opts.slowest > 0).then(std::time::Instant::now);
                             started.store(t0.elapsed().as_millis() as u64, Ordering::Relaxed);
                             current.store(k + 1, Ordering::Relaxed);
@@ -432,5 +473,91 @@ pub fn check_export_nbe(store: &Frozen, decls: &[ExportDecl], opts: &CheckOption
             None => Ok(()),
         },
         slowest,
+    }
+}
+
+/// A worker's part of the declarations (positions in the list to check): the next one
+/// to take and the end, packed in one word, so that the owner taking declarations and
+/// another worker taking half of the part never take the same one.
+#[derive(Default)]
+struct Chunk(std::sync::atomic::AtomicU64);
+
+fn pack(next: usize, end: usize) -> u64 {
+    debug_assert!(next <= end && end <= u32::MAX as usize);
+    ((next as u64) << 32) | end as u64
+}
+
+fn unpack(w: u64) -> (usize, usize) {
+    ((w >> 32) as usize, (w & 0xffff_ffff) as usize)
+}
+
+impl Chunk {
+    /// Takes the next declaration of the part, if any is left.
+    fn take(&self) -> Option<usize> {
+        use std::sync::atomic::Ordering;
+        let mut cur = self.0.load(Ordering::Acquire);
+        loop {
+            let (next, end) = unpack(cur);
+            if next >= end {
+                return None;
+            }
+            match self.0.compare_exchange_weak(
+                cur,
+                pack(next + 1, end),
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            ) {
+                Ok(_) => return Some(next),
+                Err(c) => cur = c,
+            }
+        }
+    }
+
+    /// Makes `start..end` the part (by its owner, when its previous part is done).
+    fn set(&self, start: usize, end: usize) {
+        self.0
+            .store(pack(start, end), std::sync::atomic::Ordering::Release);
+    }
+}
+
+/// For worker `me`, whose part is done: the second half of the largest part left, whose
+/// first declaration it returns (the owner keeps the first half), or the last
+/// declaration of a part; `None` when every part is done.
+fn steal(chunks: &[Chunk], me: usize, last: Option<usize>) -> Option<usize> {
+    use std::sync::atomic::Ordering;
+    // A part after the last declaration checked first (no reset), then the largest.
+    let key = |w: u64| {
+        let (n, e) = unpack(w);
+        (last.is_none_or(|l| n + (e - n) / 2 > l), e - n)
+    };
+    loop {
+        let mut best: Option<(usize, u64)> = None;
+        for (j, c) in chunks.iter().enumerate() {
+            if j == me {
+                continue;
+            }
+            let cur = c.0.load(Ordering::Acquire);
+            let (n, e) = unpack(cur);
+            if n < e && best.is_none_or(|(_, b)| key(cur) > key(b)) {
+                best = Some((j, cur));
+            }
+        }
+        let (j, cur) = best?;
+        let (n, e) = unpack(cur);
+        if e - n == 1 {
+            if let Some(p) = chunks[j].take() {
+                return Some(p);
+            }
+            continue;
+        }
+        let mid = n + (e - n) / 2;
+        if chunks[j]
+            .0
+            .compare_exchange(cur, pack(n, mid), Ordering::AcqRel, Ordering::Acquire)
+            .is_ok()
+        {
+            chunks[me].set(mid + 1, e);
+            return Some(mid);
+        }
     }
 }

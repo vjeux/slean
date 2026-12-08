@@ -19,7 +19,7 @@
 - **FR1 — Arena verdicts.** On every arena test, `slean check` MUST give the expected outcome or time out. It MUST NOT accept a test that expects rejection, or reject one that expects acceptance. 271 of 272 tests pass; the one timeout is `corner-cases/eta-struct-major-and-no-whnf` (OQ1).
 - **FR2 — lean-bench accepted.** `slean check` MUST accept every lean-bench export (the oracle's `lean-bench` corpus, kernel mode).
 - **FR3 — Mathlib accepted.** `slean check` MUST accept the whole Mathlib export and every Mathlib declaration from its .olean files (all 789,559 of the closure today).
-- **FR4 — Parallel checking.** The verdict of `slean check -j N` MUST NOT depend on `N`. Workers share only immutable data: the frozen store, the environment and the support table.
+- **FR4 — Parallel checking.** The verdict of `slean check -j N` MUST NOT depend on `N`. Workers share only immutable data: the frozen store, the environment and the support table. A worker that checks a declaration before one it already checked MUST first drop what it learnt, since a term of an invalid export can name a constant declared after it.
 - **FR5 — The reader's store does not depend on threads.** The export reader MUST build the same store (`slean check --digest`) at any thread count, and with or without a contiguous expression block.
 - **FR6 — Declines are not verdicts.** When the evaluation-based kernel reaches a resource limit, it MUST decline. A decline MUST NOT be reported as acceptance or rejection.
 - **FR7 — Speedups are measured.** *(review)* A performance change to the kernel or the export reader MUST cite same-machine before/after numbers from `cargo xtask kbench` (instructions and wall) in its commit message, together with FR1–FR3 runs. A change that makes one export slower MUST name it.
@@ -31,7 +31,7 @@
 | FR1 | `oracle arena` | corpus |
 | FR2 | `oracle lean-bench` | integration |
 | FR3 | `oracle mathlib` | corpus |
-| FR4 | `nbe_verdict_does_not_depend_on_threads` | integration |
+| FR4 | `nbe_verdict_does_not_depend_on_threads`; `nbe_rejects_a_forward_reference_at_any_number_of_threads`; `nbe_backward_steal_forgets_later_constants` | integration |
 | FR5 | `chunk_boundaries_do_not_matter`; `reads_a_small_export`; `bulk_matches_interning_with_and_without_a_block` | unit |
 | FR6 | `oracle arena`; `oracle mathlib` (both report declines in their own column, never as a pass or a failure) | corpus |
 | FR7 | `xtask kbench`; `review: performance commits carry kbench before/after numbers and name any export that got slower` | review |
