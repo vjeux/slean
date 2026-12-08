@@ -1,0 +1,6632 @@
+{
+  "date": "2026-12-08T15:10:45Z",
+  "commit": "0edc24260e0d",
+  "slean": "4774cb44a8ce",
+  "reference": "Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)",
+  "machine": {
+    "cpu": "AMD EPYC-Genoa Processor",
+    "logical_cpus": 40,
+    "physical_cores": 40,
+    "memory_gib": 98.1,
+    "os": "CentOS Stream 9",
+    "kernel": "6.16.1"
+  },
+  "runs": 3,
+  "items": [
+    {
+      "corpus": "lean-core",
+      "id": "lean-core",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 788166734082,
+        "wall_s": 129.197317991,
+        "user_s": 127.728761,
+        "sys_s": 0.266329,
+        "max_rss_kb": 1196860,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 102078518643,
+        "wall_s": 6.632988523,
+        "user_s": 24.265245,
+        "sys_s": 0.209716,
+        "max_rss_kb": 1859276,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-core",
+      "id": "lean-core/LeanChecker",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 60443389178,
+        "wall_s": 9.098518971,
+        "user_s": 8.993097,
+        "sys_s": 0.031744,
+        "max_rss_kb": 192244,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 7627702888,
+        "wall_s": 0.480784199,
+        "user_s": 1.504245,
+        "sys_s": 0.053583,
+        "max_rss_kb": 563412,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-core",
+      "id": "lean-core/Leanc",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 34998695725,
+        "wall_s": 5.249656476,
+        "user_s": 5.173023,
+        "sys_s": 0.026035,
+        "max_rss_kb": 163840,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 4442578706,
+        "wall_s": 0.335124243,
+        "user_s": 0.90834,
+        "sys_s": 0.038412,
+        "max_rss_kb": 465140,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-core",
+      "id": "lean-core/LeanExport",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 62490009636,
+        "wall_s": 9.599717277,
+        "user_s": 9.482576,
+        "sys_s": 0.032036,
+        "max_rss_kb": 194136,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 7891766659,
+        "wall_s": 0.446636927,
+        "user_s": 1.5442040000000001,
+        "sys_s": 0.043651,
+        "max_rss_kb": 606036,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-core",
+      "id": "lean-core/LeanIR",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 68092255244,
+        "wall_s": 10.359652892,
+        "user_s": 10.240786,
+        "sys_s": 0.02619,
+        "max_rss_kb": 204184,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 8526703125,
+        "wall_s": 0.486781032,
+        "user_s": 1.6893150000000001,
+        "sys_s": 0.050438,
+        "max_rss_kb": 637444,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-core",
+      "id": "olean/Init/j1",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 314828692563,
+        "wall_s": 50.891156618,
+        "user_s": 50.305216,
+        "sys_s": 0.229934,
+        "max_rss_kb": 584800,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 50429246463,
+        "wall_s": 8.974637736,
+        "user_s": 13.659839,
+        "sys_s": 0.525728,
+        "max_rss_kb": 1721512,
+        "major_faults": 0
+      },
+      "notes": [
+        "leanchecker's replay skips unsafe and partial constants, which slean checks"
+      ]
+    },
+    {
+      "corpus": "lean-core",
+      "id": "olean/Lean",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 619323034939,
+        "wall_s": 106.936247248,
+        "user_s": 105.749404,
+        "sys_s": 0.521831,
+        "max_rss_kb": 1661052,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 128801726402,
+        "wall_s": 2.452570644,
+        "user_s": 45.53942,
+        "sys_s": 1.822023,
+        "max_rss_kb": 7552440,
+        "major_faults": 0
+      },
+      "notes": [
+        "leanchecker's replay skips unsafe and partial constants, which slean checks"
+      ]
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/closure-level-subst",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 179258007,
+        "wall_s": 0.058809532,
+        "user_s": 0.039415,
+        "sys_s": 0.014877,
+        "max_rss_kb": 106060,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12817399,
+        "wall_s": 0.028498404,
+        "user_s": 0.011707,
+        "sys_s": 0.018496,
+        "max_rss_kb": 196476,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/const-level-arity",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178043964,
+        "wall_s": 0.056666269,
+        "user_s": 0.03938,
+        "sys_s": 0.013936,
+        "max_rss_kb": 105100,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12634482,
+        "wall_s": 0.027529894,
+        "user_s": 0.010447,
+        "sys_s": 0.020738,
+        "max_rss_kb": 192428,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/constlevels",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 184656228,
+        "wall_s": 0.060880657,
+        "user_s": 0.038943,
+        "sys_s": 0.016816,
+        "max_rss_kb": 105092,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13835772,
+        "wall_s": 0.027728021,
+        "user_s": 0.010949,
+        "sys_s": 0.025539,
+        "max_rss_kb": 206736,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/ctor-num-fields",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 198640268,
+        "wall_s": 0.059805912,
+        "user_s": 0.03642,
+        "sys_s": 0.019938,
+        "max_rss_kb": 106380,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 14916763,
+        "wall_s": 0.029192727,
+        "user_s": 0.011475,
+        "sys_s": 0.024702,
+        "max_rss_kb": 204708,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/eta-ctor-alias",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 182251561,
+        "wall_s": 0.066336215,
+        "user_s": 0.038871,
+        "sys_s": 0.013039,
+        "max_rss_kb": 106380,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13263647,
+        "wall_s": 0.027482726,
+        "user_s": 0.011484,
+        "sys_s": 0.021954,
+        "max_rss_kb": 196508,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/inductive-forged-all",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178198305,
+        "wall_s": 0.058613942,
+        "user_s": 0.038497,
+        "sys_s": 0.014657,
+        "max_rss_kb": 105724,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12637075,
+        "wall_s": 0.028017264,
+        "user_s": 0.012733,
+        "sys_s": 0.021014,
+        "max_rss_kb": 186500,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/inductive-split-all",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 179423749,
+        "wall_s": 0.059397146,
+        "user_s": 0.041904,
+        "sys_s": 0.014205,
+        "max_rss_kb": 105068,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12776341,
+        "wall_s": 0.027197236,
+        "user_s": 0.008808,
+        "sys_s": 0.021564,
+        "max_rss_kb": 190120,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/k-rec-conv",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 184516973,
+        "wall_s": 0.05869487,
+        "user_s": 0.040323,
+        "sys_s": 0.013835,
+        "max_rss_kb": 106180,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13753977,
+        "wall_s": 0.028187299,
+        "user_s": 0.010512,
+        "sys_s": 0.02195,
+        "max_rss_kb": 198652,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/large-elim-param",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 180205753,
+        "wall_s": 0.057030026,
+        "user_s": 0.036281,
+        "sys_s": 0.015267,
+        "max_rss_kb": 105096,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13091747,
+        "wall_s": 0.028491271,
+        "user_s": 0.012059,
+        "sys_s": 0.02134,
+        "max_rss_kb": 192052,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/large-elim-prop-bool",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 185617825,
+        "wall_s": 0.059493391,
+        "user_s": 0.038186,
+        "sys_s": 0.014789,
+        "max_rss_kb": 105068,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 14173080,
+        "wall_s": 0.028623908,
+        "user_s": 0.010566,
+        "sys_s": 0.023773,
+        "max_rss_kb": 202916,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/level-imax-leq",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 180663939,
+        "wall_s": 0.059656568,
+        "user_s": 0.038172,
+        "sys_s": 0.015739,
+        "max_rss_kb": 105712,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12865469,
+        "wall_s": 0.027727157,
+        "user_s": 0.012647,
+        "sys_s": 0.018129,
+        "max_rss_kb": 180136,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/level-imax-normalization",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 180727413,
+        "wall_s": 0.059558789,
+        "user_s": 0.03582,
+        "sys_s": 0.018434,
+        "max_rss_kb": 105728,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13053204,
+        "wall_s": 0.027726983,
+        "user_s": 0.012676,
+        "sys_s": 0.015994,
+        "max_rss_kb": 187904,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/loose-bvar-value",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178379852,
+        "wall_s": 0.057223466,
+        "user_s": 0.033719,
+        "sys_s": 0.018967,
+        "max_rss_kb": 105076,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12665625,
+        "wall_s": 0.027134777,
+        "user_s": 0.008895,
+        "sys_s": 0.018769,
+        "max_rss_kb": 184240,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/nat-log2-not-native",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 198475897,
+        "wall_s": 0.06165327,
+        "user_s": 0.038535,
+        "sys_s": 0.016559,
+        "max_rss_kb": 104420,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 16955219,
+        "wall_s": 0.031308325,
+        "user_s": 0.011718,
+        "sys_s": 0.02598,
+        "max_rss_kb": 204744,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/nat-log2-not-native-bad",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 201707458,
+        "wall_s": 0.060119784,
+        "user_s": 0.037159,
+        "sys_s": 0.016486,
+        "max_rss_kb": 106380,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 17369430,
+        "wall_s": 0.029532108,
+        "user_s": 0.010947,
+        "sys_s": 0.018086,
+        "max_rss_kb": 208840,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/nat-rec-k-lie",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 181269547,
+        "wall_s": 0.067614969,
+        "user_s": 0.040906,
+        "sys_s": 0.01636,
+        "max_rss_kb": 106056,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12963481,
+        "wall_s": 0.028751529,
+        "user_s": 0.009106,
+        "sys_s": 0.02081,
+        "max_rss_kb": 200284,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/nat-rec-rules",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 190469965,
+        "wall_s": 0.06025817,
+        "user_s": 0.038942,
+        "sys_s": 0.016655,
+        "max_rss_kb": 106380,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12981496,
+        "wall_s": 0.029819109,
+        "user_s": 0.012492,
+        "sys_s": 0.021008,
+        "max_rss_kb": 180012,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/nat-shift-huge",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 358247673,
+        "wall_s": 0.076814606,
+        "user_s": 0.056807,
+        "sys_s": 0.017328,
+        "max_rss_kb": 106808,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 43124809,
+        "wall_s": 0.031993831,
+        "user_s": 0.020119,
+        "sys_s": 0.022969,
+        "max_rss_kb": 243996,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/nested-name-capture",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 190821457,
+        "wall_s": 0.058247097,
+        "user_s": 0.038071,
+        "sys_s": 0.014654,
+        "max_rss_kb": 106356,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 14496642,
+        "wall_s": 0.028352013,
+        "user_s": 0.007647,
+        "sys_s": 0.017297,
+        "max_rss_kb": 192476,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/nested-rec-hijack",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 183737545,
+        "wall_s": 0.058164062,
+        "user_s": 0.037273,
+        "sys_s": 0.014784,
+        "max_rss_kb": 105740,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13850310,
+        "wall_s": 0.027872118,
+        "user_s": 0.012395,
+        "sys_s": 0.019727,
+        "max_rss_kb": 194460,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/nested-rec-rule-nfields",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 201747840,
+        "wall_s": 0.06038366,
+        "user_s": 0.036174,
+        "sys_s": 0.015786,
+        "max_rss_kb": 106380,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 15981247,
+        "wall_s": 0.04295173,
+        "user_s": 0.013725,
+        "sys_s": 0.020182,
+        "max_rss_kb": 200676,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/nested-unused-param",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 200112820,
+        "wall_s": 0.060580996,
+        "user_s": 0.036583,
+        "sys_s": 0.017486,
+        "max_rss_kb": 106028,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 15621351,
+        "wall_s": 0.028868729,
+        "user_s": 0.012083,
+        "sys_s": 0.019747,
+        "max_rss_kb": 210916,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/open-term-cache-context",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 180034966,
+        "wall_s": 0.072091442,
+        "user_s": 0.032532,
+        "sys_s": 0.015831,
+        "max_rss_kb": 106048,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12655059,
+        "wall_s": 0.028115166,
+        "user_s": 0.012764,
+        "sys_s": 0.017766,
+        "max_rss_kb": 198336,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/orphan-rec",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178016160,
+        "wall_s": 0.057475276,
+        "user_s": 0.034435,
+        "sys_s": 0.016037,
+        "max_rss_kb": 105100,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12610014,
+        "wall_s": 0.027986991,
+        "user_s": 0.01333,
+        "sys_s": 0.019878,
+        "max_rss_kb": 184216,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/pi-closure-context",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178609970,
+        "wall_s": 0.058545789,
+        "user_s": 0.036175,
+        "sys_s": 0.014731,
+        "max_rss_kb": 106380,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12646155,
+        "wall_s": 0.029021387,
+        "user_s": 0.014188,
+        "sys_s": 0.020118,
+        "max_rss_kb": 192104,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/proj-non-structure",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 179788549,
+        "wall_s": 0.059032958,
+        "user_s": 0.035856,
+        "sys_s": 0.01272,
+        "max_rss_kb": 106044,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12970932,
+        "wall_s": 0.026978985,
+        "user_s": 0.009904,
+        "sys_s": 0.020511,
+        "max_rss_kb": 189944,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/proj-of-imax-prop",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 186066014,
+        "wall_s": 0.062182785,
+        "user_s": 0.036994,
+        "sys_s": 0.013625,
+        "max_rss_kb": 106060,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 14144356,
+        "wall_s": 0.027628842,
+        "user_s": 0.0115,
+        "sys_s": 0.017337,
+        "max_rss_kb": 208848,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/proj-of-param-prop",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 182840048,
+        "wall_s": 0.061393723,
+        "user_s": 0.038214,
+        "sys_s": 0.014616,
+        "max_rss_kb": 106040,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13531049,
+        "wall_s": 0.029608848,
+        "user_s": 0.010916,
+        "sys_s": 0.019483,
+        "max_rss_kb": 202684,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/proj-of-stuck-prop",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 328922863,
+        "wall_s": 0.076470528,
+        "user_s": 0.056056,
+        "sys_s": 0.013536,
+        "max_rss_kb": 106380,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 32921093,
+        "wall_s": 0.030535762,
+        "user_s": 0.017324,
+        "sys_s": 0.025305,
+        "max_rss_kb": 239116,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/proj-of-subst-prop",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 319173076,
+        "wall_s": 0.079749088,
+        "user_s": 0.056131,
+        "sys_s": 0.018162,
+        "max_rss_kb": 106360,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 32558388,
+        "wall_s": 0.031446372,
+        "user_s": 0.015671,
+        "sys_s": 0.022646,
+        "max_rss_kb": 239312,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/quot-bad-type",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 180246511,
+        "wall_s": 0.059131567,
+        "user_s": 0.03903,
+        "sys_s": 0.015779,
+        "max_rss_kb": 106060,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12979628,
+        "wall_s": 0.028199998,
+        "user_s": 0.011564,
+        "sys_s": 0.020521,
+        "max_rss_kb": 190376,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/rec-k-lie",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 180147070,
+        "wall_s": 0.060248046,
+        "user_s": 0.037728,
+        "sys_s": 0.01815,
+        "max_rss_kb": 106032,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12836198,
+        "wall_s": 0.028837388,
+        "user_s": 0.011966,
+        "sys_s": 0.019055,
+        "max_rss_kb": 192056,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/rec-missing-ih",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 330677851,
+        "wall_s": 0.074794326,
+        "user_s": 0.054116,
+        "sys_s": 0.018596,
+        "max_rss_kb": 107160,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 35758415,
+        "wall_s": 0.031493648,
+        "user_s": 0.016245,
+        "sys_s": 0.023703,
+        "max_rss_kb": 239572,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/rec-of-subst-prop",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 327268458,
+        "wall_s": 0.076790938,
+        "user_s": 0.056025,
+        "sys_s": 0.012947,
+        "max_rss_kb": 106380,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 32891593,
+        "wall_s": 0.043487513,
+        "user_s": 0.017096,
+        "sys_s": 0.017524,
+        "max_rss_kb": 241568,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/rec-rule-proof-irrel",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 192157712,
+        "wall_s": 0.059492249,
+        "user_s": 0.038464,
+        "sys_s": 0.013786,
+        "max_rss_kb": 106344,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 14527619,
+        "wall_s": 0.028118327,
+        "user_s": 0.012484,
+        "sys_s": 0.021303,
+        "max_rss_kb": 202592,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/rec-rule-proof-irrel-nested",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 196311455,
+        "wall_s": 0.061462452,
+        "user_s": 0.039751,
+        "sys_s": 0.01623,
+        "max_rss_kb": 106356,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 14861622,
+        "wall_s": 0.028503945,
+        "user_s": 0.011801,
+        "sys_s": 0.017698,
+        "max_rss_kb": 194416,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/rec-rule-wrong-arg",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 190197232,
+        "wall_s": 0.06025491,
+        "user_s": 0.036765,
+        "sys_s": 0.018741,
+        "max_rss_kb": 106380,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 14174803,
+        "wall_s": 0.029468757,
+        "user_s": 0.01005,
+        "sys_s": 0.021657,
+        "max_rss_kb": 198464,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/rec-type-proof-irrel",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 195623098,
+        "wall_s": 0.064798133,
+        "user_s": 0.037889,
+        "sys_s": 0.015963,
+        "max_rss_kb": 106376,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 14583962,
+        "wall_s": 0.029456982,
+        "user_s": 0.013406,
+        "sys_s": 0.019955,
+        "max_rss_kb": 202468,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/str-lit-utf8",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 507380606,
+        "wall_s": 0.102050638,
+        "user_s": 0.074885,
+        "sys_s": 0.018801,
+        "max_rss_kb": 108844,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 63235286,
+        "wall_s": 0.034412163,
+        "user_s": 0.020275,
+        "sys_s": 0.021905,
+        "max_rss_kb": 245636,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/str-lit-utf8-bad",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 591123883,
+        "wall_s": 0.105866589,
+        "user_s": 0.083728,
+        "sys_s": 0.017669,
+        "max_rss_kb": 110480,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 66717945,
+        "wall_s": 0.033910739,
+        "user_s": 0.025535,
+        "sys_s": 0.022289,
+        "max_rss_kb": 247744,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "bugs/unit-rec-rule",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 179527859,
+        "wall_s": 0.055925283,
+        "user_s": 0.035026,
+        "sys_s": 0.018756,
+        "max_rss_kb": 106348,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12764918,
+        "wall_s": 0.028357231,
+        "user_s": 0.010661,
+        "sys_s": 0.01675,
+        "max_rss_kb": 182144,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "corner-cases/alg-conv-trans-acc",
+      "mode": "kernel",
+      "reference": null,
+      "slean": null,
+      "notes": [
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_alg-conv-trans-acc-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_alg-conv-trans-acc-slean-1.log"
+      ]
+    },
+    {
+      "corpus": "arena",
+      "id": "corner-cases/alg-conv-trans-acc-left",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 213650182,
+        "wall_s": 0.061903255,
+        "user_s": 0.041933,
+        "sys_s": 0.016975,
+        "max_rss_kb": 104748,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 18832555,
+        "wall_s": 0.02943674,
+        "user_s": 0.012015,
+        "sys_s": 0.022505,
+        "max_rss_kb": 220828,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "corner-cases/alg-conv-trans-acc-right",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 214373811,
+        "wall_s": 0.064460032,
+        "user_s": 0.040945,
+        "sys_s": 0.011969,
+        "max_rss_kb": 104780,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 18915312,
+        "wall_s": 0.027956512,
+        "user_s": 0.013318,
+        "sys_s": 0.021574,
+        "max_rss_kb": 210872,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "corner-cases/alg-conv-trans-quot",
+      "mode": "kernel",
+      "reference": null,
+      "slean": null,
+      "notes": [
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_alg-conv-trans-quot-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_alg-conv-trans-quot-slean-1.log"
+      ]
+    },
+    {
+      "corpus": "arena",
+      "id": "corner-cases/alg-conv-trans-quot-left",
+      "mode": "kernel",
+      "reference": null,
+      "slean": null,
+      "notes": [
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_alg-conv-trans-quot-left-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_alg-conv-trans-quot-left-slean-1.log"
+      ]
+    },
+    {
+      "corpus": "arena",
+      "id": "corner-cases/alg-conv-trans-quot-left-def",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 182256740,
+        "wall_s": 0.059407073,
+        "user_s": 0.033759,
+        "sys_s": 0.01429,
+        "max_rss_kb": 104784,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13135708,
+        "wall_s": 0.033973963,
+        "user_s": 0.013215,
+        "sys_s": 0.019679,
+        "max_rss_kb": 194140,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "corner-cases/alg-conv-trans-quot-right",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 181547112,
+        "wall_s": 0.057029365,
+        "user_s": 0.035965,
+        "sys_s": 0.015481,
+        "max_rss_kb": 104780,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13001976,
+        "wall_s": 0.029513481,
+        "user_s": 0.008673,
+        "sys_s": 0.021562,
+        "max_rss_kb": 189952,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "corner-cases/eta-ctor",
+      "mode": "kernel",
+      "reference": null,
+      "slean": null,
+      "notes": [
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-ctor-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-ctor-slean-1.log"
+      ]
+    },
+    {
+      "corpus": "arena",
+      "id": "corner-cases/eta-rec-struct",
+      "mode": "kernel",
+      "reference": null,
+      "slean": null,
+      "notes": [
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-rec-struct-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-rec-struct-slean-1.log"
+      ]
+    },
+    {
+      "corpus": "arena",
+      "id": "corner-cases/eta-rule-k",
+      "mode": "kernel",
+      "reference": null,
+      "slean": null,
+      "notes": [
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-rule-k-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-rule-k-slean-1.log"
+      ]
+    },
+    {
+      "corpus": "arena",
+      "id": "corner-cases/eta-struct-major-and",
+      "mode": "kernel",
+      "reference": null,
+      "slean": null,
+      "notes": [
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-struct-major-and-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-struct-major-and-slean-1.log"
+      ]
+    },
+    {
+      "corpus": "arena",
+      "id": "corner-cases/eta-struct-major-and-no-whnf",
+      "mode": "kernel",
+      "reference": null,
+      "slean": null,
+      "notes": [
+        "reference not measured: it does not meet the item's expectation: the reference kernel: status timeout (timed out), correctness `error` in the arena's scoring; either verdict would be correct",
+        "slean not measured: timeout"
+      ]
+    },
+    {
+      "corpus": "arena",
+      "id": "corner-cases/eta-struct-major-no-whnf",
+      "mode": "kernel",
+      "reference": null,
+      "slean": {
+        "instructions": 15389273,
+        "wall_s": 0.027746487,
+        "user_s": 0.010557,
+        "sys_s": 0.020607,
+        "max_rss_kb": 204620,
+        "major_faults": 0
+      },
+      "notes": [
+        "reference not measured: it does not meet the item's expectation: the reference kernel: status timeout (timed out), correctness `error` in the arena's scoring; either verdict would be correct"
+      ]
+    },
+    {
+      "corpus": "arena",
+      "id": "corner-cases/eta-unit-like-nested",
+      "mode": "kernel",
+      "reference": null,
+      "slean": null,
+      "notes": [
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-nested-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-nested-slean-1.log"
+      ]
+    },
+    {
+      "corpus": "arena",
+      "id": "corner-cases/eta-unit-like-pi",
+      "mode": "kernel",
+      "reference": null,
+      "slean": null,
+      "notes": [
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-pi-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-pi-slean-1.log"
+      ]
+    },
+    {
+      "corpus": "arena",
+      "id": "corner-cases/eta-unit-like-proof-field",
+      "mode": "kernel",
+      "reference": null,
+      "slean": null,
+      "notes": [
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-proof-field-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-proof-field-slean-1.log"
+      ]
+    },
+    {
+      "corpus": "arena",
+      "id": "corner-cases/eta-unit-like-struct",
+      "mode": "kernel",
+      "reference": null,
+      "slean": null,
+      "notes": [
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-struct-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-struct-slean-1.log"
+      ]
+    },
+    {
+      "corpus": "arena",
+      "id": "corner-cases/imax-nested-absorption",
+      "mode": "kernel",
+      "reference": null,
+      "slean": null,
+      "notes": [
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_imax-nested-absorption-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_imax-nested-absorption-slean-1.log"
+      ]
+    },
+    {
+      "corpus": "arena",
+      "id": "corner-cases/imax-right-successor",
+      "mode": "kernel",
+      "reference": null,
+      "slean": null,
+      "notes": [
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_imax-right-successor-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_imax-right-successor-slean-1.log"
+      ]
+    },
+    {
+      "corpus": "arena",
+      "id": "corner-cases/large-elim-maybe-prop",
+      "mode": "kernel",
+      "reference": null,
+      "slean": null,
+      "notes": [
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_large-elim-maybe-prop-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_large-elim-maybe-prop-slean-1.log"
+      ]
+    },
+    {
+      "corpus": "arena",
+      "id": "corner-cases/let-value-type-mismatch",
+      "mode": "kernel",
+      "reference": null,
+      "slean": null,
+      "notes": [
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_let-value-type-mismatch-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_let-value-type-mismatch-slean-1.log"
+      ]
+    },
+    {
+      "corpus": "arena",
+      "id": "corner-cases/nested-nonuniform-param",
+      "mode": "kernel",
+      "reference": null,
+      "slean": null,
+      "notes": [
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_nested-nonuniform-param-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_nested-nonuniform-param-slean-1.log"
+      ]
+    },
+    {
+      "corpus": "arena",
+      "id": "corner-cases/nested-redex-aux",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 201500905,
+        "wall_s": 0.06202586,
+        "user_s": 0.036801,
+        "sys_s": 0.02045,
+        "max_rss_kb": 104776,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 17841415,
+        "wall_s": 0.029666555,
+        "user_s": 0.011737,
+        "sys_s": 0.018554,
+        "max_rss_kb": 192432,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "corner-cases/positivity-whnf",
+      "mode": "kernel",
+      "reference": null,
+      "slean": null,
+      "notes": [
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_positivity-whnf-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_positivity-whnf-slean-1.log"
+      ]
+    },
+    {
+      "corpus": "arena",
+      "id": "corner-cases/proj-maybe-prop",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 181055939,
+        "wall_s": 0.061800731,
+        "user_s": 0.037591,
+        "sys_s": 0.016875,
+        "max_rss_kb": 104760,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13083352,
+        "wall_s": 0.028474045,
+        "user_s": 0.009368,
+        "sys_s": 0.022147,
+        "max_rss_kb": 194468,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "corner-cases/proj-maybe-prop-past",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 181058668,
+        "wall_s": 0.059980234,
+        "user_s": 0.039456,
+        "sys_s": 0.016681,
+        "max_rss_kb": 104428,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13091271,
+        "wall_s": 0.029313424,
+        "user_s": 0.009676,
+        "sys_s": 0.026194,
+        "max_rss_kb": 200388,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "corner-cases/proof-param-ok",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178610214,
+        "wall_s": 0.05849249,
+        "user_s": 0.03974,
+        "sys_s": 0.014654,
+        "max_rss_kb": 104432,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12525114,
+        "wall_s": 0.027186758,
+        "user_s": 0.010897,
+        "sys_s": 0.020912,
+        "max_rss_kb": 188012,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "corner-cases/proof-param-swap",
+      "mode": "kernel",
+      "reference": null,
+      "slean": null,
+      "notes": [
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_proof-param-swap-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_proof-param-swap-slean-1.log"
+      ]
+    },
+    {
+      "corpus": "arena",
+      "id": "corner-cases/subject-reduction-redex",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 214134702,
+        "wall_s": 0.062730831,
+        "user_s": 0.038324,
+        "sys_s": 0.015832,
+        "max_rss_kb": 104520,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 18822940,
+        "wall_s": 0.027729116,
+        "user_s": 0.010208,
+        "sys_s": 0.023151,
+        "max_rss_kb": 219048,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "corner-cases/subject-reduction-reduct",
+      "mode": "kernel",
+      "reference": null,
+      "slean": null,
+      "notes": [
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_subject-reduction-reduct-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_subject-reduction-reduct-slean-1.log"
+      ]
+    },
+    {
+      "corpus": "arena",
+      "id": "corner-cases/vanishing-occurrence",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 180501602,
+        "wall_s": 0.058118703,
+        "user_s": 0.040059,
+        "sys_s": 0.013901,
+        "max_rss_kb": 104780,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12856193,
+        "wall_s": 0.028823746,
+        "user_s": 0.01191,
+        "sys_s": 0.023942,
+        "max_rss_kb": 198324,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "init",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 398327034194,
+        "wall_s": 60.851395572,
+        "user_s": 60.162666,
+        "sys_s": 0.101501,
+        "max_rss_kb": 614304,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 48845345143,
+        "wall_s": 2.955619658,
+        "user_s": 10.844705,
+        "sys_s": 0.143346,
+        "max_rss_kb": 1396920,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "init-prelude",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 2216627741,
+        "wall_s": 0.297544362,
+        "user_s": 0.269645,
+        "sys_s": 0.01616,
+        "max_rss_kb": 112980,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 314216703,
+        "wall_s": 0.063156094,
+        "user_s": 0.075597,
+        "sys_s": 0.025641,
+        "max_rss_kb": 297248,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "other/extra-rec",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178017955,
+        "wall_s": 0.057595875,
+        "user_s": 0.035519,
+        "sys_s": 0.014884,
+        "max_rss_kb": 105068,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12617641,
+        "wall_s": 0.02774024,
+        "user_s": 0.011108,
+        "sys_s": 0.018078,
+        "max_rss_kb": 190132,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "other/inductive-undeclared-universe",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178499932,
+        "wall_s": 0.055196773,
+        "user_s": 0.036178,
+        "sys_s": 0.016486,
+        "max_rss_kb": 105092,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12681179,
+        "wall_s": 0.02743995,
+        "user_s": 0.009575,
+        "sys_s": 0.021157,
+        "max_rss_kb": 188636,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "other/level-index-out-of-order",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177370705,
+        "wall_s": 0.059243259,
+        "user_s": 0.038311,
+        "sys_s": 0.014665,
+        "max_rss_kb": 104448,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12205005,
+        "wall_s": 0.028485351,
+        "user_s": 0.010344,
+        "sys_s": 0.019153,
+        "max_rss_kb": 190052,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "other/nat-lit-add",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 189726394,
+        "wall_s": 0.06064993,
+        "user_s": 0.03886,
+        "sys_s": 0.016588,
+        "max_rss_kb": 104780,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 14517515,
+        "wall_s": 0.029232497,
+        "user_s": 0.012121,
+        "sys_s": 0.021042,
+        "max_rss_kb": 198156,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "other/nat-lit-add-bad",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 191435810,
+        "wall_s": 0.060607097,
+        "user_s": 0.038132,
+        "sys_s": 0.019241,
+        "max_rss_kb": 106360,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 14800232,
+        "wall_s": 0.028083145,
+        "user_s": 0.009926,
+        "sys_s": 0.020581,
+        "max_rss_kb": 200184,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "other/nat-lit-ble",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 191045589,
+        "wall_s": 0.05864849,
+        "user_s": 0.041486,
+        "sys_s": 0.013632,
+        "max_rss_kb": 104780,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 14728394,
+        "wall_s": 0.029108318,
+        "user_s": 0.01236,
+        "sys_s": 0.019255,
+        "max_rss_kb": 206752,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "other/nat-lit-sub",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 191644080,
+        "wall_s": 0.058781649,
+        "user_s": 0.037236,
+        "sys_s": 0.016857,
+        "max_rss_kb": 104756,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 14795278,
+        "wall_s": 0.028108504,
+        "user_s": 0.011025,
+        "sys_s": 0.019887,
+        "max_rss_kb": 202400,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "other/orphan-ctor",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178018339,
+        "wall_s": 0.057404184,
+        "user_s": 0.036955,
+        "sys_s": 0.015894,
+        "max_rss_kb": 105096,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12585004,
+        "wall_s": 0.027133618,
+        "user_s": 0.011102,
+        "sys_s": 0.019956,
+        "max_rss_kb": 188268,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "other/proj-of-prop",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 180084091,
+        "wall_s": 0.059658565,
+        "user_s": 0.036465,
+        "sys_s": 0.016773,
+        "max_rss_kb": 106360,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12853343,
+        "wall_s": 0.027525116,
+        "user_s": 0.011445,
+        "sys_s": 0.017444,
+        "max_rss_kb": 194432,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "other/sparse-name-index",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177354506,
+        "wall_s": 0.059314506,
+        "user_s": 0.034154,
+        "sys_s": 0.014941,
+        "max_rss_kb": 104424,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 14031126,
+        "wall_s": 0.026616307,
+        "user_s": 0.011939,
+        "sys_s": 0.016359,
+        "max_rss_kb": 190132,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/app-lam",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 29175680114,
+        "wall_s": 3.6241586420000003,
+        "user_s": 3.508656,
+        "sys_s": 0.087293,
+        "max_rss_kb": 1495308,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 228645010,
+        "wall_s": 0.047813771,
+        "user_s": 0.023128,
+        "sys_s": 0.021057,
+        "max_rss_kb": 225024,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/args-before-unfold",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 227969330,
+        "wall_s": 0.060400134,
+        "user_s": 0.040567,
+        "sys_s": 0.017316,
+        "max_rss_kb": 105068,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 22561320,
+        "wall_s": 0.028062002,
+        "user_s": 0.008958,
+        "sys_s": 0.019082,
+        "max_rss_kb": 200676,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/beta-ladder",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 10017668908,
+        "wall_s": 1.187997508,
+        "user_s": 1.133858,
+        "sys_s": 0.037893,
+        "max_rss_kb": 549332,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 17413970316,
+        "wall_s": 2.698585245,
+        "user_s": 2.488991,
+        "sys_s": 0.200669,
+        "max_rss_kb": 2760916,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/church-numerals",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 294264498,
+        "wall_s": 0.072698842,
+        "user_s": 0.048945,
+        "sys_s": 0.015884,
+        "max_rss_kb": 117692,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 30988210,
+        "wall_s": 0.047959911,
+        "user_s": 0.011929,
+        "sys_s": 0.019554,
+        "max_rss_kb": 196332,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/discarded-argument",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 1004143310,
+        "wall_s": 0.131268142,
+        "user_s": 0.109294,
+        "sys_s": 0.010974,
+        "max_rss_kb": 104780,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 51647489,
+        "wall_s": 0.047928754,
+        "user_s": 0.019481,
+        "sys_s": 0.019647,
+        "max_rss_kb": 198528,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/discarded-argument-match",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 862635577,
+        "wall_s": 0.116638897,
+        "user_s": 0.093485,
+        "sys_s": 0.015663,
+        "max_rss_kb": 106920,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 167585465,
+        "wall_s": 0.065981506,
+        "user_s": 0.030551,
+        "sys_s": 0.019074,
+        "max_rss_kb": 208872,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/folded-constant-first",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 256039905,
+        "wall_s": 0.06561664,
+        "user_s": 0.041671,
+        "sys_s": 0.019,
+        "max_rss_kb": 107740,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 23704125,
+        "wall_s": 0.046753584,
+        "user_s": 0.0119,
+        "sys_s": 0.023338,
+        "max_rss_kb": 198584,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/folded-constant-last",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 256005884,
+        "wall_s": 0.065401006,
+        "user_s": 0.040021,
+        "sys_s": 0.015264,
+        "max_rss_kb": 107744,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 23688688,
+        "wall_s": 0.029788688,
+        "user_s": 0.009962,
+        "sys_s": 0.018673,
+        "max_rss_kb": 193264,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/fueled-chain",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 777662282,
+        "wall_s": 0.122997973,
+        "user_s": 0.101853,
+        "sys_s": 0.016811,
+        "max_rss_kb": 115032,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 4309843377,
+        "wall_s": 0.572616973,
+        "user_s": 0.54965,
+        "sys_s": 0.026627,
+        "max_rss_kb": 284324,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/gf3-matrix-product",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 10887020650,
+        "wall_s": 2.270566221,
+        "user_s": 1.53316,
+        "sys_s": 0.717621,
+        "max_rss_kb": 3730652,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 16597504810,
+        "wall_s": 2.6571822259999998,
+        "user_s": 2.458648,
+        "sys_s": 0.20322,
+        "max_rss_kb": 3593140,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/grind-field-kernel-cancel",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 154553876544,
+        "wall_s": 28.474363235,
+        "user_s": 28.099128,
+        "sys_s": 0.151919,
+        "max_rss_kb": 389312,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 4804920528,
+        "wall_s": 0.574144881,
+        "user_s": 0.906363,
+        "sys_s": 0.032913,
+        "max_rss_kb": 450592,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/grind-ring-5",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 12970054725,
+        "wall_s": 1.907220358,
+        "user_s": 1.8494329999999999,
+        "sys_s": 0.029119,
+        "max_rss_kb": 270888,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 2054860977,
+        "wall_s": 0.253795377,
+        "user_s": 0.367841,
+        "sys_s": 0.033521,
+        "max_rss_kb": 366660,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/identical-nesting",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 181309301,
+        "wall_s": 0.070154604,
+        "user_s": 0.038441,
+        "sys_s": 0.016621,
+        "max_rss_kb": 104780,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13076586,
+        "wall_s": 0.026819338,
+        "user_s": 0.010906,
+        "sys_s": 0.019991,
+        "max_rss_kb": 194376,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/irrelevance-before-evaluation",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 185326298,
+        "wall_s": 0.0577647,
+        "user_s": 0.036869,
+        "sys_s": 0.016369,
+        "max_rss_kb": 104760,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13720520,
+        "wall_s": 0.029280392,
+        "user_s": 0.008613,
+        "sys_s": 0.0219,
+        "max_rss_kb": 198316,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/irrelevance-refutes",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 183457577,
+        "wall_s": 0.060005501,
+        "user_s": 0.041647,
+        "sys_s": 0.015678,
+        "max_rss_kb": 104752,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13463103,
+        "wall_s": 0.027701779,
+        "user_s": 0.014945,
+        "sys_s": 0.017062,
+        "max_rss_kb": 197892,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/ite-taken-branch",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 116919203315,
+        "wall_s": 19.955278433,
+        "user_s": 19.584555,
+        "sys_s": 0.238684,
+        "max_rss_kb": 1745148,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 31576991353,
+        "wall_s": 2.6663740430000002,
+        "user_s": 3.9545820000000003,
+        "sys_s": 0.049776,
+        "max_rss_kb": 332016,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/ite-taken-branch-bad",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 40609994097,
+        "wall_s": 6.894964997,
+        "user_s": 6.746933,
+        "sys_s": 0.103612,
+        "max_rss_kb": 1741004,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 2256676444,
+        "wall_s": 0.357409634,
+        "user_s": 0.409092,
+        "sys_s": 0.03374,
+        "max_rss_kb": 364652,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/let-fold",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 358600399,
+        "wall_s": 0.09501424,
+        "user_s": 0.059668,
+        "sys_s": 0.01595,
+        "max_rss_kb": 106816,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 2291994667,
+        "wall_s": 0.412476937,
+        "user_s": 0.389659,
+        "sys_s": 0.035429,
+        "max_rss_kb": 354268,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/let-ladder",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 6040856145,
+        "wall_s": 0.720888196,
+        "user_s": 0.664102,
+        "sys_s": 0.02612,
+        "max_rss_kb": 348336,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 40872550,
+        "wall_s": 0.031809705,
+        "user_s": 0.01524,
+        "sys_s": 0.021433,
+        "max_rss_kb": 206536,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/loop-unfolded-once",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 3077399209,
+        "wall_s": 0.405797716,
+        "user_s": 0.382134,
+        "sys_s": 0.012285,
+        "max_rss_kb": 115012,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 442762979,
+        "wall_s": 0.062595707,
+        "user_s": 0.105713,
+        "sys_s": 0.033482,
+        "max_rss_kb": 296536,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/loop-unfolded-once-bad",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 85321231390,
+        "wall_s": 10.203683299,
+        "user_s": 10.128502,
+        "sys_s": 0.014432,
+        "max_rss_kb": 114704,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 499413595,
+        "wall_s": 0.061479812,
+        "user_s": 0.103232,
+        "sys_s": 0.028932,
+        "max_rss_kb": 294552,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/magma-list-deep-n21",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 16119733646,
+        "wall_s": 2.8042925629999997,
+        "user_s": 2.714889,
+        "sys_s": 0.040444,
+        "max_rss_kb": 717356,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 755299535,
+        "wall_s": 0.123287517,
+        "user_s": 0.114417,
+        "sys_s": 0.032724,
+        "max_rss_kb": 274348,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/magma-list-deep-n36",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 212248847970,
+        "wall_s": 45.362689927,
+        "user_s": 44.228299,
+        "sys_s": 0.82326,
+        "max_rss_kb": 8177700,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 10197865377,
+        "wall_s": 1.748064415,
+        "user_s": 1.6862249999999999,
+        "sys_s": 0.036066,
+        "max_rss_kb": 387008,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/magma-list-pair-n21",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 111031614794,
+        "wall_s": 21.356676665,
+        "user_s": 20.96972,
+        "sys_s": 0.244678,
+        "max_rss_kb": 4170336,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13335842915,
+        "wall_s": 2.907826172,
+        "user_s": 2.823643,
+        "sys_s": 0.083521,
+        "max_rss_kb": 822188,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/magma-list-pair-n7",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 10257599516,
+        "wall_s": 1.823083164,
+        "user_s": 1.760505,
+        "sys_s": 0.03641,
+        "max_rss_kb": 475548,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 1086164434,
+        "wall_s": 0.198450698,
+        "user_s": 0.186783,
+        "sys_s": 0.029105,
+        "max_rss_kb": 280544,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/magma-string-n4",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 21293010184,
+        "wall_s": 3.16261264,
+        "user_s": 3.068648,
+        "sys_s": 0.02257,
+        "max_rss_kb": 162756,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 2677365609,
+        "wall_s": 0.181960254,
+        "user_s": 0.545299,
+        "sys_s": 0.035302,
+        "max_rss_kb": 384684,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/magma-string-pair-n9",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 49206607772,
+        "wall_s": 7.765651653,
+        "user_s": 7.620547,
+        "sys_s": 0.065061,
+        "max_rss_kb": 1042720,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 4325276184,
+        "wall_s": 0.42370171,
+        "user_s": 0.783951,
+        "sys_s": 0.038935,
+        "max_rss_kb": 459056,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/proj-app-lazy-delta",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 12451480275,
+        "wall_s": 2.711635208,
+        "user_s": 2.636096,
+        "sys_s": 0.042571,
+        "max_rss_kb": 637108,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 22161636,
+        "wall_s": 0.029684178,
+        "user_s": 0.014931,
+        "sys_s": 0.020833,
+        "max_rss_kb": 233372,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/proj-applied-struct",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 83932967836,
+        "wall_s": 21.033778094,
+        "user_s": 20.623852,
+        "sys_s": 0.23116,
+        "max_rss_kb": 1497256,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 21352055,
+        "wall_s": 0.029609506,
+        "user_s": 0.016531,
+        "sys_s": 0.020492,
+        "max_rss_kb": 229344,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/proj-applied-struct-arg-bad",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 28168984703,
+        "wall_s": 7.213152477,
+        "user_s": 7.026801,
+        "sys_s": 0.12932,
+        "max_rss_kb": 1497864,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13886220915,
+        "wall_s": 1.463511585,
+        "user_s": 2.659913,
+        "sys_s": 0.157259,
+        "max_rss_kb": 1272428,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/proj-applied-struct-bad",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 29281481416,
+        "wall_s": 7.474023278,
+        "user_s": 7.282123,
+        "sys_s": 0.115188,
+        "max_rss_kb": 1497876,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 6953095727,
+        "wall_s": 1.4514770719999999,
+        "user_s": 1.3495300000000001,
+        "sys_s": 0.103966,
+        "max_rss_kb": 785252,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/proj-cheap-struct",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 219393161,
+        "wall_s": 0.061501991,
+        "user_s": 0.039626,
+        "sys_s": 0.01871,
+        "max_rss_kb": 104744,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 19558571,
+        "wall_s": 0.030085159,
+        "user_s": 0.012238,
+        "sys_s": 0.023835,
+        "max_rss_kb": 228892,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/proj-lazy-struct",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 199113682,
+        "wall_s": 0.058400295,
+        "user_s": 0.040434,
+        "sys_s": 0.011962,
+        "max_rss_kb": 104524,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 18656017,
+        "wall_s": 0.030919955,
+        "user_s": 0.013771,
+        "sys_s": 0.021494,
+        "max_rss_kb": 208416,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/proj-stuck-struct",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 202031199,
+        "wall_s": 0.061955403,
+        "user_s": 0.041814,
+        "sys_s": 0.015151,
+        "max_rss_kb": 104748,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 16500168,
+        "wall_s": 0.029881152,
+        "user_s": 0.011884,
+        "sys_s": 0.020667,
+        "max_rss_kb": 217060,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/prop-struct-projections",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 605641120,
+        "wall_s": 0.099663879,
+        "user_s": 0.078785,
+        "sys_s": 0.01827,
+        "max_rss_kb": 110952,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 77147544,
+        "wall_s": 0.034157264,
+        "user_s": 0.020898,
+        "sys_s": 0.023045,
+        "max_rss_kb": 237084,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/refute-cheap-first",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 233947743,
+        "wall_s": 0.065594216,
+        "user_s": 0.04585,
+        "sys_s": 0.014038,
+        "max_rss_kb": 106368,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 14364628,
+        "wall_s": 0.029926218,
+        "user_s": 0.014382,
+        "sys_s": 0.019759,
+        "max_rss_kb": 198556,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/refute-cheap-last",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 1068676461,
+        "wall_s": 0.138429535,
+        "user_s": 0.117507,
+        "sys_s": 0.017013,
+        "max_rss_kb": 106368,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 52396153,
+        "wall_s": 0.033015957,
+        "user_s": 0.016574,
+        "sys_s": 0.020334,
+        "max_rss_kb": 194248,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/repeated-subproblem",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 183497648,
+        "wall_s": 0.059211064,
+        "user_s": 0.03699,
+        "sys_s": 0.016463,
+        "max_rss_kb": 104752,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13571035,
+        "wall_s": 0.028661616,
+        "user_s": 0.013958,
+        "sys_s": 0.018253,
+        "max_rss_kb": 198880,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/shared-subterm",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 358545457,
+        "wall_s": 0.075396851,
+        "user_s": 0.054852,
+        "sys_s": 0.015964,
+        "max_rss_kb": 111868,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 43696520,
+        "wall_s": 0.033595434,
+        "user_s": 0.016933,
+        "sys_s": 0.018028,
+        "max_rss_kb": 198848,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/shift-cascade",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 287405599,
+        "wall_s": 0.065996802,
+        "user_s": 0.049735,
+        "sys_s": 0.014245,
+        "max_rss_kb": 106636,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 29092516,
+        "wall_s": 0.030346912,
+        "user_s": 0.015395,
+        "sys_s": 0.021453,
+        "max_rss_kb": 204632,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/short-circuit-and",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 105255771269,
+        "wall_s": 19.257483656,
+        "user_s": 18.902542,
+        "sys_s": 0.236682,
+        "max_rss_kb": 1600716,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 15794611424,
+        "wall_s": 3.160336257,
+        "user_s": 3.146098,
+        "sys_s": 0.047111,
+        "max_rss_kb": 588012,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/short-circuit-and-bad",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 37034259637,
+        "wall_s": 6.668289807,
+        "user_s": 6.519572,
+        "sys_s": 0.096134,
+        "max_rss_kb": 1614732,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 4307052383,
+        "wall_s": 0.794673106,
+        "user_s": 0.81194,
+        "sys_s": 0.041531,
+        "max_rss_kb": 567596,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/unfold-before-literal",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 87163985675,
+        "wall_s": 21.661849011,
+        "user_s": 21.288614,
+        "sys_s": 0.236829,
+        "max_rss_kb": 1497256,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 20109317406,
+        "wall_s": 4.10064932,
+        "user_s": 3.9855679999999998,
+        "sys_s": 0.097976,
+        "max_rss_kb": 775484,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/unfold-before-literal-bad",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 29170394009,
+        "wall_s": 7.501026389,
+        "user_s": 7.318539,
+        "sys_s": 0.127219,
+        "max_rss_kb": 1497872,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 6955711455,
+        "wall_s": 1.323885881,
+        "user_s": 1.226445,
+        "sys_s": 0.088589,
+        "max_rss_kb": 825472,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/unfold-before-literal-fallback",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 87168230231,
+        "wall_s": 21.770368769,
+        "user_s": 21.402197,
+        "sys_s": 0.215639,
+        "max_rss_kb": 1497256,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 20111804344,
+        "wall_s": 4.29132962,
+        "user_s": 4.173009,
+        "sys_s": 0.100808,
+        "max_rss_kb": 782332,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "perf/unroll-versus-evaluate",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 198168932,
+        "wall_s": 0.05902792,
+        "user_s": 0.036915,
+        "sys_s": 0.016723,
+        "max_rss_kb": 104836,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 15596485,
+        "wall_s": 0.044955504,
+        "user_s": 0.011018,
+        "sys_s": 0.017069,
+        "max_rss_kb": 197104,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "std",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 660345803136,
+        "wall_s": 106.609806089,
+        "user_s": 105.258396,
+        "sys_s": 0.199207,
+        "max_rss_kb": 970696,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 86507044381,
+        "wall_s": 5.529184674,
+        "user_s": 20.53609,
+        "sys_s": 0.211777,
+        "max_rss_kb": 1717360,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/001_basicDef",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177387388,
+        "wall_s": 0.058170861,
+        "user_s": 0.036386,
+        "sys_s": 0.014306,
+        "max_rss_kb": 104460,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12210331,
+        "wall_s": 0.029229164,
+        "user_s": 0.007641,
+        "sys_s": 0.023248,
+        "max_rss_kb": 190080,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/002_badDef",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177728502,
+        "wall_s": 0.061010361,
+        "user_s": 0.038249,
+        "sys_s": 0.015744,
+        "max_rss_kb": 105388,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12511185,
+        "wall_s": 0.028647309,
+        "user_s": 0.01114,
+        "sys_s": 0.021433,
+        "max_rss_kb": 188308,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/003_arrowType",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177482008,
+        "wall_s": 0.057361528,
+        "user_s": 0.037121,
+        "sys_s": 0.016343,
+        "max_rss_kb": 104448,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12220264,
+        "wall_s": 0.028405207,
+        "user_s": 0.011877,
+        "sys_s": 0.021624,
+        "max_rss_kb": 179748,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/004_dependentType",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177419981,
+        "wall_s": 0.056410197,
+        "user_s": 0.03808,
+        "sys_s": 0.01587,
+        "max_rss_kb": 104440,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12222005,
+        "wall_s": 0.027616731,
+        "user_s": 0.01116,
+        "sys_s": 0.019701,
+        "max_rss_kb": 185960,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/005_constType",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177577858,
+        "wall_s": 0.058001511,
+        "user_s": 0.037291,
+        "sys_s": 0.012891,
+        "max_rss_kb": 104444,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12257260,
+        "wall_s": 0.02634584,
+        "user_s": 0.012584,
+        "sys_s": 0.019189,
+        "max_rss_kb": 188280,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/006_betaReduction",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177773930,
+        "wall_s": 0.056247006,
+        "user_s": 0.029409,
+        "sys_s": 0.017453,
+        "max_rss_kb": 104460,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12301308,
+        "wall_s": 0.043874695,
+        "user_s": 0.011378,
+        "sys_s": 0.020306,
+        "max_rss_kb": 192044,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/007_betaReduction2",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177800194,
+        "wall_s": 0.059018077,
+        "user_s": 0.036264,
+        "sys_s": 0.017762,
+        "max_rss_kb": 104424,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12306322,
+        "wall_s": 0.048939411,
+        "user_s": 0.012057,
+        "sys_s": 0.020321,
+        "max_rss_kb": 192436,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/008_forallSortWhnf",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177738095,
+        "wall_s": 0.056310312,
+        "user_s": 0.036135,
+        "sys_s": 0.016827,
+        "max_rss_kb": 104440,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12318382,
+        "wall_s": 0.028030883,
+        "user_s": 0.009372,
+        "sys_s": 0.021023,
+        "max_rss_kb": 186164,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/009_forallSortBad",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178107492,
+        "wall_s": 0.058269164,
+        "user_s": 0.03442,
+        "sys_s": 0.015886,
+        "max_rss_kb": 105796,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12645843,
+        "wall_s": 0.028473908,
+        "user_s": 0.008679,
+        "sys_s": 0.023508,
+        "max_rss_kb": 188664,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/010_nonTypeType",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178018936,
+        "wall_s": 0.055188425,
+        "user_s": 0.035876,
+        "sys_s": 0.015499,
+        "max_rss_kb": 106060,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12604363,
+        "wall_s": 0.026724377,
+        "user_s": 0.012088,
+        "sys_s": 0.018808,
+        "max_rss_kb": 186304,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/011_nonTypeAxiom",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177990755,
+        "wall_s": 0.054870291,
+        "user_s": 0.039163,
+        "sys_s": 0.012825,
+        "max_rss_kb": 106032,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12598489,
+        "wall_s": 0.027916189,
+        "user_s": 0.014498,
+        "sys_s": 0.01863,
+        "max_rss_kb": 188300,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/012_nonPropThm",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177662128,
+        "wall_s": 0.055713949,
+        "user_s": 0.035793,
+        "sys_s": 0.012718,
+        "max_rss_kb": 105480,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12525981,
+        "wall_s": 0.027112111,
+        "user_s": 0.012202,
+        "sys_s": 0.019588,
+        "max_rss_kb": 188556,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/013_thmProof",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177852665,
+        "wall_s": 0.055487835,
+        "user_s": 0.032945,
+        "sys_s": 0.015854,
+        "max_rss_kb": 104452,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12297290,
+        "wall_s": 0.027304942,
+        "user_s": 0.010959,
+        "sys_s": 0.022801,
+        "max_rss_kb": 198196,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/014_selfProof",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177664645,
+        "wall_s": 0.057746357,
+        "user_s": 0.039374,
+        "sys_s": 0.01587,
+        "max_rss_kb": 105084,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12573903,
+        "wall_s": 0.028459186,
+        "user_s": 0.01582,
+        "sys_s": 0.019224,
+        "max_rss_kb": 192404,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/015_levelComp1",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177395924,
+        "wall_s": 0.056352796,
+        "user_s": 0.036507,
+        "sys_s": 0.014984,
+        "max_rss_kb": 104424,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12221912,
+        "wall_s": 0.028131392,
+        "user_s": 0.008467,
+        "sys_s": 0.02349,
+        "max_rss_kb": 189756,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/016_levelComp2",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177403810,
+        "wall_s": 0.056251258,
+        "user_s": 0.038055,
+        "sys_s": 0.015527,
+        "max_rss_kb": 104440,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12223519,
+        "wall_s": 0.027105743,
+        "user_s": 0.011299,
+        "sys_s": 0.020645,
+        "max_rss_kb": 188084,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/017_levelComp3",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177412683,
+        "wall_s": 0.058554593,
+        "user_s": 0.032685,
+        "sys_s": 0.01444,
+        "max_rss_kb": 104428,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12213676,
+        "wall_s": 0.026981506,
+        "user_s": 0.009414,
+        "sys_s": 0.017673,
+        "max_rss_kb": 189952,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/018_levelParams",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177811918,
+        "wall_s": 0.058281728,
+        "user_s": 0.035282,
+        "sys_s": 0.016551,
+        "max_rss_kb": 104460,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12319299,
+        "wall_s": 0.027327313,
+        "user_s": 0.009212,
+        "sys_s": 0.022617,
+        "max_rss_kb": 190076,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/019_tut06_bad01",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177605039,
+        "wall_s": 0.056876645,
+        "user_s": 0.035196,
+        "sys_s": 0.015869,
+        "max_rss_kb": 104732,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12514015,
+        "wall_s": 0.027584679,
+        "user_s": 0.011313,
+        "sys_s": 0.021683,
+        "max_rss_kb": 179808,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/020_levelComp4",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177410796,
+        "wall_s": 0.059684572,
+        "user_s": 0.03643,
+        "sys_s": 0.016645,
+        "max_rss_kb": 104460,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12214653,
+        "wall_s": 0.025872755,
+        "user_s": 0.010215,
+        "sys_s": 0.018285,
+        "max_rss_kb": 184192,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/021_levelComp5",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177408124,
+        "wall_s": 0.05753861,
+        "user_s": 0.039375,
+        "sys_s": 0.015987,
+        "max_rss_kb": 104424,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12225261,
+        "wall_s": 0.027361354,
+        "user_s": 0.009938,
+        "sys_s": 0.020341,
+        "max_rss_kb": 190044,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/022_imax1",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177555695,
+        "wall_s": 0.059236686,
+        "user_s": 0.036997,
+        "sys_s": 0.015682,
+        "max_rss_kb": 104460,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12252035,
+        "wall_s": 0.030486967,
+        "user_s": 0.011412,
+        "sys_s": 0.021141,
+        "max_rss_kb": 186304,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/023_imax2",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177562572,
+        "wall_s": 0.056267402,
+        "user_s": 0.039336,
+        "sys_s": 0.01079,
+        "max_rss_kb": 104460,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12246330,
+        "wall_s": 0.027450977,
+        "user_s": 0.011379,
+        "sys_s": 0.020739,
+        "max_rss_kb": 180424,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/024_levelMaxComm",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177453238,
+        "wall_s": 0.058182272,
+        "user_s": 0.039612,
+        "sys_s": 0.015041,
+        "max_rss_kb": 104424,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12234706,
+        "wall_s": 0.028151765,
+        "user_s": 0.01128,
+        "sys_s": 0.021842,
+        "max_rss_kb": 190336,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/025_levelMaxAssoc",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177496633,
+        "wall_s": 0.057656247,
+        "user_s": 0.040329,
+        "sys_s": 0.013907,
+        "max_rss_kb": 104432,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12242034,
+        "wall_s": 0.028493657,
+        "user_s": 0.01274,
+        "sys_s": 0.018341,
+        "max_rss_kb": 188228,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/026_levelMaxIdem",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177419346,
+        "wall_s": 0.05703951,
+        "user_s": 0.034652,
+        "sys_s": 0.015998,
+        "max_rss_kb": 104424,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12215970,
+        "wall_s": 0.027414924,
+        "user_s": 0.005864,
+        "sys_s": 0.021796,
+        "max_rss_kb": 184512,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/027_levelMaxAbsorb",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177457113,
+        "wall_s": 0.057461899,
+        "user_s": 0.034819,
+        "sys_s": 0.014638,
+        "max_rss_kb": 104436,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12232580,
+        "wall_s": 0.026969323,
+        "user_s": 0.007649,
+        "sys_s": 0.021452,
+        "max_rss_kb": 186180,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/028_inferVar",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177520806,
+        "wall_s": 0.057735116,
+        "user_s": 0.036984,
+        "sys_s": 0.015896,
+        "max_rss_kb": 104424,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12259197,
+        "wall_s": 0.027870421,
+        "user_s": 0.008959,
+        "sys_s": 0.018557,
+        "max_rss_kb": 194024,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/029_defEqLambda",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177805479,
+        "wall_s": 0.057577879,
+        "user_s": 0.036065,
+        "sys_s": 0.014743,
+        "max_rss_kb": 104460,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12304318,
+        "wall_s": 0.027508776,
+        "user_s": 0.012303,
+        "sys_s": 0.019579,
+        "max_rss_kb": 196480,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/030_peano1",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178888299,
+        "wall_s": 0.056626753,
+        "user_s": 0.035033,
+        "sys_s": 0.016307,
+        "max_rss_kb": 104432,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12505973,
+        "wall_s": 0.029605417,
+        "user_s": 0.011949,
+        "sys_s": 0.022475,
+        "max_rss_kb": 204704,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/031_peano2",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 179462379,
+        "wall_s": 0.058012136,
+        "user_s": 0.038528,
+        "sys_s": 0.017094,
+        "max_rss_kb": 104460,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12638302,
+        "wall_s": 0.043311586,
+        "user_s": 0.012477,
+        "sys_s": 0.020937,
+        "max_rss_kb": 202348,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/032_peano3",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 179789147,
+        "wall_s": 0.058554232,
+        "user_s": 0.03794,
+        "sys_s": 0.016578,
+        "max_rss_kb": 104460,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12727266,
+        "wall_s": 0.027267844,
+        "user_s": 0.011635,
+        "sys_s": 0.022049,
+        "max_rss_kb": 202664,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/033_letType",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177439295,
+        "wall_s": 0.05791734,
+        "user_s": 0.038331,
+        "sys_s": 0.016843,
+        "max_rss_kb": 104432,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12228638,
+        "wall_s": 0.027950951,
+        "user_s": 0.012382,
+        "sys_s": 0.015449,
+        "max_rss_kb": 192168,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/034_letTypeDep",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177741475,
+        "wall_s": 0.057658956,
+        "user_s": 0.037916,
+        "sys_s": 0.013917,
+        "max_rss_kb": 104440,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12294950,
+        "wall_s": 0.029716957,
+        "user_s": 0.008573,
+        "sys_s": 0.02482,
+        "max_rss_kb": 188012,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/035_letRed",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177494896,
+        "wall_s": 0.057381544,
+        "user_s": 0.03709,
+        "sys_s": 0.013604,
+        "max_rss_kb": 104428,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12236481,
+        "wall_s": 0.028201588,
+        "user_s": 0.009146,
+        "sys_s": 0.019438,
+        "max_rss_kb": 192448,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/036_empty",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177741521,
+        "wall_s": 0.057290421,
+        "user_s": 0.036429,
+        "sys_s": 0.017054,
+        "max_rss_kb": 104432,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12313869,
+        "wall_s": 0.027780846,
+        "user_s": 0.011304,
+        "sys_s": 0.020911,
+        "max_rss_kb": 184132,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/037_boolType",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178242299,
+        "wall_s": 0.057171559,
+        "user_s": 0.034354,
+        "sys_s": 0.015738,
+        "max_rss_kb": 104432,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12423967,
+        "wall_s": 0.02808434,
+        "user_s": 0.012181,
+        "sys_s": 0.019802,
+        "max_rss_kb": 192400,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/038_twoBool",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 179061612,
+        "wall_s": 0.056212946,
+        "user_s": 0.038082,
+        "sys_s": 0.015551,
+        "max_rss_kb": 104772,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12569833,
+        "wall_s": 0.045901388,
+        "user_s": 0.010457,
+        "sys_s": 0.020882,
+        "max_rss_kb": 190400,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/039_andType",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178765645,
+        "wall_s": 0.057010877,
+        "user_s": 0.033269,
+        "sys_s": 0.016367,
+        "max_rss_kb": 104452,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12570438,
+        "wall_s": 0.027612212,
+        "user_s": 0.012303,
+        "sys_s": 0.020865,
+        "max_rss_kb": 200196,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/040_prodType",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 179052688,
+        "wall_s": 0.055015205,
+        "user_s": 0.038222,
+        "sys_s": 0.014668,
+        "max_rss_kb": 104428,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12661862,
+        "wall_s": 0.028783523,
+        "user_s": 0.009948,
+        "sys_s": 0.018386,
+        "max_rss_kb": 183996,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/041_pprodType",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 179051061,
+        "wall_s": 0.061273129,
+        "user_s": 0.038674,
+        "sys_s": 0.019382,
+        "max_rss_kb": 104428,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12672847,
+        "wall_s": 0.026419838,
+        "user_s": 0.012522,
+        "sys_s": 0.018787,
+        "max_rss_kb": 196292,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/042_pUnitType",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178031166,
+        "wall_s": 0.056605593,
+        "user_s": 0.036883,
+        "sys_s": 0.017225,
+        "max_rss_kb": 104752,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12423846,
+        "wall_s": 0.029867103,
+        "user_s": 0.011832,
+        "sys_s": 0.014982,
+        "max_rss_kb": 188324,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/043_eqType",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178807226,
+        "wall_s": 0.05800055,
+        "user_s": 0.037894,
+        "sys_s": 0.016641,
+        "max_rss_kb": 104760,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12609535,
+        "wall_s": 0.048556632,
+        "user_s": 0.011619,
+        "sys_s": 0.019648,
+        "max_rss_kb": 192348,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/044_natDef",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178700424,
+        "wall_s": 0.055850354,
+        "user_s": 0.036443,
+        "sys_s": 0.014866,
+        "max_rss_kb": 104456,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12535719,
+        "wall_s": 0.030556559,
+        "user_s": 0.009512,
+        "sys_s": 0.023803,
+        "max_rss_kb": 183864,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/045_rbTreeDef",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 185802828,
+        "wall_s": 0.058183594,
+        "user_s": 0.035497,
+        "sys_s": 0.015617,
+        "max_rss_kb": 104780,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 14294856,
+        "wall_s": 0.028293547,
+        "user_s": 0.014871,
+        "sys_s": 0.018881,
+        "max_rss_kb": 190040,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/046_inductBadNonSort",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178360012,
+        "wall_s": 0.059123345,
+        "user_s": 0.036744,
+        "sys_s": 0.017752,
+        "max_rss_kb": 106060,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12611795,
+        "wall_s": 0.028021966,
+        "user_s": 0.012445,
+        "sys_s": 0.016114,
+        "max_rss_kb": 187900,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/047_inductBadNonSort2",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177917341,
+        "wall_s": 0.056310948,
+        "user_s": 0.035691,
+        "sys_s": 0.013617,
+        "max_rss_kb": 106044,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12541943,
+        "wall_s": 0.028187757,
+        "user_s": 0.011781,
+        "sys_s": 0.020273,
+        "max_rss_kb": 188352,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/048_inductLevelParam",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177704723,
+        "wall_s": 0.058248903,
+        "user_s": 0.036418,
+        "sys_s": 0.018855,
+        "max_rss_kb": 104752,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12509233,
+        "wall_s": 0.027515406,
+        "user_s": 0.011041,
+        "sys_s": 0.019191,
+        "max_rss_kb": 179900,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/049_inductTooFewParams",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177680434,
+        "wall_s": 0.055725344,
+        "user_s": 0.038558,
+        "sys_s": 0.01542,
+        "max_rss_kb": 105100,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12524628,
+        "wall_s": 0.028153466,
+        "user_s": 0.010345,
+        "sys_s": 0.018658,
+        "max_rss_kb": 188360,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/050_inductWrongCtorParams",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177962344,
+        "wall_s": 0.067539056,
+        "user_s": 0.044798,
+        "sys_s": 0.012127,
+        "max_rss_kb": 105100,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12587365,
+        "wall_s": 0.028227286,
+        "user_s": 0.011125,
+        "sys_s": 0.020271,
+        "max_rss_kb": 190108,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/051_inductWrongCtorResParams",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178013157,
+        "wall_s": 0.058118714,
+        "user_s": 0.036085,
+        "sys_s": 0.015804,
+        "max_rss_kb": 104748,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12576984,
+        "wall_s": 0.030933835,
+        "user_s": 0.012787,
+        "sys_s": 0.021026,
+        "max_rss_kb": 184192,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/052_inductWrongCtorResLevel",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178057148,
+        "wall_s": 0.056081038,
+        "user_s": 0.037708,
+        "sys_s": 0.014703,
+        "max_rss_kb": 104744,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12612284,
+        "wall_s": 0.031165414,
+        "user_s": 0.011849,
+        "sys_s": 0.01811,
+        "max_rss_kb": 196144,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/053_inductInIndex",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177929753,
+        "wall_s": 0.056543187,
+        "user_s": 0.036909,
+        "sys_s": 0.010664,
+        "max_rss_kb": 105104,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12588654,
+        "wall_s": 0.028025621,
+        "user_s": 0.011517,
+        "sys_s": 0.01765,
+        "max_rss_kb": 188288,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/054_indNeg",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177918700,
+        "wall_s": 0.056243493,
+        "user_s": 0.035587,
+        "sys_s": 0.014678,
+        "max_rss_kb": 105076,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12580013,
+        "wall_s": 0.026614049,
+        "user_s": 0.010692,
+        "sys_s": 0.021849,
+        "max_rss_kb": 188284,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/055_reduceCtorParam.mk",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 179208064,
+        "wall_s": 0.057258072,
+        "user_s": 0.035954,
+        "sys_s": 0.015496,
+        "max_rss_kb": 104448,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12668460,
+        "wall_s": 0.028536903,
+        "user_s": 0.008649,
+        "sys_s": 0.021198,
+        "max_rss_kb": 190752,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/056_reduceCtorType.mk",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178117495,
+        "wall_s": 0.056845439,
+        "user_s": 0.035364,
+        "sys_s": 0.018605,
+        "max_rss_kb": 105068,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12669941,
+        "wall_s": 0.026538745,
+        "user_s": 0.011716,
+        "sys_s": 0.020113,
+        "max_rss_kb": 184532,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/057_indNegReducible",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178272403,
+        "wall_s": 0.056728206,
+        "user_s": 0.037151,
+        "sys_s": 0.01653,
+        "max_rss_kb": 105080,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12697564,
+        "wall_s": 0.02798306,
+        "user_s": 0.01298,
+        "sys_s": 0.021653,
+        "max_rss_kb": 188012,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/058_predWithTypeField",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178100099,
+        "wall_s": 0.057114764,
+        "user_s": 0.037591,
+        "sys_s": 0.015659,
+        "max_rss_kb": 104444,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12403156,
+        "wall_s": 0.026393316,
+        "user_s": 0.013576,
+        "sys_s": 0.018803,
+        "max_rss_kb": 179840,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/059_typeWithTypeField",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178146377,
+        "wall_s": 0.056282882,
+        "user_s": 0.035232,
+        "sys_s": 0.017586,
+        "max_rss_kb": 104460,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12411348,
+        "wall_s": 0.028342842,
+        "user_s": 0.011126,
+        "sys_s": 0.021082,
+        "max_rss_kb": 190116,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/060_typeWithTypeFieldPoly",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178200662,
+        "wall_s": 0.056557434,
+        "user_s": 0.035277,
+        "sys_s": 0.017017,
+        "max_rss_kb": 104460,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12457697,
+        "wall_s": 0.02757763,
+        "user_s": 0.00932,
+        "sys_s": 0.021902,
+        "max_rss_kb": 196280,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/061_typeWithTooHighTypeField.mk",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177874048,
+        "wall_s": 0.058412886,
+        "user_s": 0.037407,
+        "sys_s": 0.016804,
+        "max_rss_kb": 105096,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12578275,
+        "wall_s": 0.027437227,
+        "user_s": 0.011165,
+        "sys_s": 0.019255,
+        "max_rss_kb": 188100,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/062_emptyRec",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177780415,
+        "wall_s": 0.059075896,
+        "user_s": 0.034583,
+        "sys_s": 0.016782,
+        "max_rss_kb": 104460,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12341269,
+        "wall_s": 0.026963013,
+        "user_s": 0.010548,
+        "sys_s": 0.018742,
+        "max_rss_kb": 190280,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/063_boolRec",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178588141,
+        "wall_s": 0.057176865,
+        "user_s": 0.035361,
+        "sys_s": 0.01453,
+        "max_rss_kb": 104432,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12493718,
+        "wall_s": 0.027070768,
+        "user_s": 0.010326,
+        "sys_s": 0.021206,
+        "max_rss_kb": 198528,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/064_twoBoolRec",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 179381564,
+        "wall_s": 0.057356861,
+        "user_s": 0.037206,
+        "sys_s": 0.017681,
+        "max_rss_kb": 104780,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12636993,
+        "wall_s": 0.028367526,
+        "user_s": 0.013019,
+        "sys_s": 0.01813,
+        "max_rss_kb": 198528,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/065_andRec",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178857629,
+        "wall_s": 0.05655182,
+        "user_s": 0.038997,
+        "sys_s": 0.013036,
+        "max_rss_kb": 104464,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12615115,
+        "wall_s": 0.027828367,
+        "user_s": 0.010372,
+        "sys_s": 0.021503,
+        "max_rss_kb": 200696,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/066_prodRec",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 179220196,
+        "wall_s": 0.057774158,
+        "user_s": 0.038926,
+        "sys_s": 0.013256,
+        "max_rss_kb": 104428,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12718239,
+        "wall_s": 0.0270937,
+        "user_s": 0.011044,
+        "sys_s": 0.015757,
+        "max_rss_kb": 200572,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/067_pprodRec",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 179207416,
+        "wall_s": 0.060122592,
+        "user_s": 0.035695,
+        "sys_s": 0.014905,
+        "max_rss_kb": 104456,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12704233,
+        "wall_s": 0.027148423,
+        "user_s": 0.011107,
+        "sys_s": 0.019333,
+        "max_rss_kb": 200244,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/068_punitRec",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178196766,
+        "wall_s": 0.057168364,
+        "user_s": 0.034575,
+        "sys_s": 0.01616,
+        "max_rss_kb": 104780,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12463451,
+        "wall_s": 0.028432556,
+        "user_s": 0.010574,
+        "sys_s": 0.020704,
+        "max_rss_kb": 198776,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/069_eqRec",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178915780,
+        "wall_s": 0.058662316,
+        "user_s": 0.03822,
+        "sys_s": 0.016908,
+        "max_rss_kb": 104780,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12659534,
+        "wall_s": 0.033173667,
+        "user_s": 0.014282,
+        "sys_s": 0.018411,
+        "max_rss_kb": 196420,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/070_nRec",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178757743,
+        "wall_s": 0.057309916,
+        "user_s": 0.037622,
+        "sys_s": 0.014347,
+        "max_rss_kb": 104444,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12560874,
+        "wall_s": 0.027805222,
+        "user_s": 0.011409,
+        "sys_s": 0.021497,
+        "max_rss_kb": 194460,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/071_rbTreeRef",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 186412647,
+        "wall_s": 0.060088667,
+        "user_s": 0.039039,
+        "sys_s": 0.018199,
+        "max_rss_kb": 104772,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 14500478,
+        "wall_s": 0.031337445,
+        "user_s": 0.011468,
+        "sys_s": 0.023152,
+        "max_rss_kb": 194380,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/072_boolPropRec",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178245134,
+        "wall_s": 0.058510337,
+        "user_s": 0.032726,
+        "sys_s": 0.018622,
+        "max_rss_kb": 104456,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12428817,
+        "wall_s": 0.029241382,
+        "user_s": 0.009874,
+        "sys_s": 0.022756,
+        "max_rss_kb": 196448,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/073_BogusRecursor",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178301655,
+        "wall_s": 0.058311417,
+        "user_s": 0.035229,
+        "sys_s": 0.01958,
+        "max_rss_kb": 105096,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12699471,
+        "wall_s": 0.029065618,
+        "user_s": 0.009942,
+        "sys_s": 0.021268,
+        "max_rss_kb": 181952,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/074_existsRec",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 179127075,
+        "wall_s": 0.057179467,
+        "user_s": 0.037694,
+        "sys_s": 0.013848,
+        "max_rss_kb": 104780,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12717499,
+        "wall_s": 0.027221432,
+        "user_s": 0.012033,
+        "sys_s": 0.021458,
+        "max_rss_kb": 204664,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/075_typeSingletonRecReduction",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 180849201,
+        "wall_s": 0.056843339,
+        "user_s": 0.032559,
+        "sys_s": 0.013627,
+        "max_rss_kb": 104516,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12984439,
+        "wall_s": 0.027652952,
+        "user_s": 0.009549,
+        "sys_s": 0.021365,
+        "max_rss_kb": 196516,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/076_sortElimPropRec",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 179979290,
+        "wall_s": 0.056757159,
+        "user_s": 0.036768,
+        "sys_s": 0.016923,
+        "max_rss_kb": 104760,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12821604,
+        "wall_s": 0.028159643,
+        "user_s": 0.009569,
+        "sys_s": 0.023369,
+        "max_rss_kb": 194504,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/077_sortElimProp2Rec",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 180451735,
+        "wall_s": 0.05905419,
+        "user_s": 0.035347,
+        "sys_s": 0.020129,
+        "max_rss_kb": 104524,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12921907,
+        "wall_s": 0.027300092,
+        "user_s": 0.00913,
+        "sys_s": 0.020187,
+        "max_rss_kb": 196520,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/078_boolRecEqns",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 182515956,
+        "wall_s": 0.057322059,
+        "user_s": 0.032724,
+        "sys_s": 0.019635,
+        "max_rss_kb": 104520,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13236903,
+        "wall_s": 0.027972725,
+        "user_s": 0.009775,
+        "sys_s": 0.022173,
+        "max_rss_kb": 206404,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/079_prodRecEqns",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 182315896,
+        "wall_s": 0.057647178,
+        "user_s": 0.036013,
+        "sys_s": 0.018363,
+        "max_rss_kb": 104760,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13193922,
+        "wall_s": 0.028420036,
+        "user_s": 0.009387,
+        "sys_s": 0.019667,
+        "max_rss_kb": 194164,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/080_nRecReduction",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 183484614,
+        "wall_s": 0.058960433,
+        "user_s": 0.035098,
+        "sys_s": 0.015419,
+        "max_rss_kb": 104756,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13442591,
+        "wall_s": 0.028344061,
+        "user_s": 0.008117,
+        "sys_s": 0.02462,
+        "max_rss_kb": 194464,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/081_listRecReduction",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 186541396,
+        "wall_s": 0.059319599,
+        "user_s": 0.034496,
+        "sys_s": 0.01465,
+        "max_rss_kb": 104584,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13981954,
+        "wall_s": 0.027196575,
+        "user_s": 0.010392,
+        "sys_s": 0.019409,
+        "max_rss_kb": 192420,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/082_RBTree.id_spec",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 203796312,
+        "wall_s": 0.060687186,
+        "user_s": 0.040784,
+        "sys_s": 0.016608,
+        "max_rss_kb": 104780,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 17391098,
+        "wall_s": 0.028039693,
+        "user_s": 0.012289,
+        "sys_s": 0.019552,
+        "max_rss_kb": 194200,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/083_And.right",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 179295231,
+        "wall_s": 0.057751936,
+        "user_s": 0.035694,
+        "sys_s": 0.016868,
+        "max_rss_kb": 104460,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12630464,
+        "wall_s": 0.028174966,
+        "user_s": 0.010699,
+        "sys_s": 0.023682,
+        "max_rss_kb": 202560,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/084_Prod.snd",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 179423781,
+        "wall_s": 0.056403463,
+        "user_s": 0.035158,
+        "sys_s": 0.015602,
+        "max_rss_kb": 104460,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12695382,
+        "wall_s": 0.028262378,
+        "user_s": 0.008881,
+        "sys_s": 0.018606,
+        "max_rss_kb": 198572,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/085_PProd.snd",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 179428677,
+        "wall_s": 0.058260037,
+        "user_s": 0.03673,
+        "sys_s": 0.018235,
+        "max_rss_kb": 104780,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12704597,
+        "wall_s": 0.042576628,
+        "user_s": 0.013362,
+        "sys_s": 0.020093,
+        "max_rss_kb": 196500,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/086_PSigma.snd",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 179833426,
+        "wall_s": 0.057926715,
+        "user_s": 0.035401,
+        "sys_s": 0.013805,
+        "max_rss_kb": 104432,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12798735,
+        "wall_s": 0.028060173,
+        "user_s": 0.013127,
+        "sys_s": 0.019005,
+        "max_rss_kb": 196476,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/087_projOutOfRange",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 179532724,
+        "wall_s": 0.059838606,
+        "user_s": 0.037608,
+        "sys_s": 0.014716,
+        "max_rss_kb": 105960,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12927548,
+        "wall_s": 0.029641212,
+        "user_s": 0.011554,
+        "sys_s": 0.019745,
+        "max_rss_kb": 205000,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/088_projNotStruct",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 179201806,
+        "wall_s": 0.055845008,
+        "user_s": 0.034734,
+        "sys_s": 0.013901,
+        "max_rss_kb": 105796,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12870086,
+        "wall_s": 0.027646603,
+        "user_s": 0.010643,
+        "sys_s": 0.021834,
+        "max_rss_kb": 186044,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/089_projProp1",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 181168100,
+        "wall_s": 0.057819543,
+        "user_s": 0.035539,
+        "sys_s": 0.014701,
+        "max_rss_kb": 104760,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13105259,
+        "wall_s": 0.026936446,
+        "user_s": 0.009522,
+        "sys_s": 0.02219,
+        "max_rss_kb": 186196,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/090_projProp2",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 181583527,
+        "wall_s": 0.057922138,
+        "user_s": 0.035763,
+        "sys_s": 0.015621,
+        "max_rss_kb": 106032,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13432607,
+        "wall_s": 0.028270389,
+        "user_s": 0.010264,
+        "sys_s": 0.023607,
+        "max_rss_kb": 187900,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/091_projProp3",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 181168855,
+        "wall_s": 0.059144721,
+        "user_s": 0.037509,
+        "sys_s": 0.013825,
+        "max_rss_kb": 104780,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13110923,
+        "wall_s": 0.028444815,
+        "user_s": 0.010681,
+        "sys_s": 0.019841,
+        "max_rss_kb": 185860,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/092_projProp4",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 181642668,
+        "wall_s": 0.059559385,
+        "user_s": 0.037039,
+        "sys_s": 0.017531,
+        "max_rss_kb": 106036,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13436435,
+        "wall_s": 0.029633662,
+        "user_s": 0.011253,
+        "sys_s": 0.020903,
+        "max_rss_kb": 186300,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/093_projProp5",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 181873784,
+        "wall_s": 0.056563959,
+        "user_s": 0.035132,
+        "sys_s": 0.012913,
+        "max_rss_kb": 106060,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13450977,
+        "wall_s": 0.026392036,
+        "user_s": 0.01212,
+        "sys_s": 0.017706,
+        "max_rss_kb": 189992,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/094_projProp6",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 181634514,
+        "wall_s": 0.062403789,
+        "user_s": 0.04244,
+        "sys_s": 0.013996,
+        "max_rss_kb": 106052,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13440072,
+        "wall_s": 0.027815207,
+        "user_s": 0.00913,
+        "sys_s": 0.018954,
+        "max_rss_kb": 183976,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/095_projDataIndexRec",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 180284395,
+        "wall_s": 0.057722137,
+        "user_s": 0.037818,
+        "sys_s": 0.013973,
+        "max_rss_kb": 104748,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12859087,
+        "wall_s": 0.028063862,
+        "user_s": 0.012646,
+        "sys_s": 0.019723,
+        "max_rss_kb": 198244,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/096_projIndexData",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 184145714,
+        "wall_s": 0.056894436,
+        "user_s": 0.036278,
+        "sys_s": 0.0187,
+        "max_rss_kb": 106044,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13919590,
+        "wall_s": 0.028201397,
+        "user_s": 0.013846,
+        "sys_s": 0.022634,
+        "max_rss_kb": 188104,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/097_projIndexData2",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 184193967,
+        "wall_s": 0.057433767,
+        "user_s": 0.038217,
+        "sys_s": 0.015489,
+        "max_rss_kb": 106024,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13919533,
+        "wall_s": 0.028251153,
+        "user_s": 0.012818,
+        "sys_s": 0.018469,
+        "max_rss_kb": 188292,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/098_projRed",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 181970766,
+        "wall_s": 0.057674075,
+        "user_s": 0.035565,
+        "sys_s": 0.013596,
+        "max_rss_kb": 104780,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13243114,
+        "wall_s": 0.027047522,
+        "user_s": 0.013864,
+        "sys_s": 0.016724,
+        "max_rss_kb": 194452,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/099_ruleK",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 180348746,
+        "wall_s": 0.057365503,
+        "user_s": 0.036781,
+        "sys_s": 0.018776,
+        "max_rss_kb": 104756,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12885394,
+        "wall_s": 0.027236475,
+        "user_s": 0.009956,
+        "sys_s": 0.020148,
+        "max_rss_kb": 194452,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/100_ruleKbad",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 183743674,
+        "wall_s": 0.060278672,
+        "user_s": 0.040932,
+        "sys_s": 0.015763,
+        "max_rss_kb": 106344,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13219495,
+        "wall_s": 0.026709234,
+        "user_s": 0.012185,
+        "sys_s": 0.01811,
+        "max_rss_kb": 192448,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/101_ruleKAcc",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 189492845,
+        "wall_s": 0.05808121,
+        "user_s": 0.038456,
+        "sys_s": 0.013884,
+        "max_rss_kb": 106372,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 14034971,
+        "wall_s": 0.029657488,
+        "user_s": 0.013672,
+        "sys_s": 0.021239,
+        "max_rss_kb": 206728,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/102_aNatLit",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178602513,
+        "wall_s": 0.056227971,
+        "user_s": 0.035526,
+        "sys_s": 0.015753,
+        "max_rss_kb": 104444,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12510535,
+        "wall_s": 0.027474603,
+        "user_s": 0.010251,
+        "sys_s": 0.019149,
+        "max_rss_kb": 200292,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/103_natLitEq",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 180156994,
+        "wall_s": 0.055121098,
+        "user_s": 0.03776,
+        "sys_s": 0.012667,
+        "max_rss_kb": 104516,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12867872,
+        "wall_s": 0.02763071,
+        "user_s": 0.012212,
+        "sys_s": 0.020809,
+        "max_rss_kb": 190316,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/104_proofIrrelevance",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 179572577,
+        "wall_s": 0.05819049,
+        "user_s": 0.03394,
+        "sys_s": 0.013972,
+        "max_rss_kb": 104780,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12753144,
+        "wall_s": 0.027238357,
+        "user_s": 0.010619,
+        "sys_s": 0.0216,
+        "max_rss_kb": 200284,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/105_proofIrrelevanceBad",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 181447663,
+        "wall_s": 0.058046919,
+        "user_s": 0.037385,
+        "sys_s": 0.016838,
+        "max_rss_kb": 106040,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13077739,
+        "wall_s": 0.049077935,
+        "user_s": 0.007837,
+        "sys_s": 0.021893,
+        "max_rss_kb": 200276,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/106_proofIrrelevanceWhnf",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 179836640,
+        "wall_s": 0.056521254,
+        "user_s": 0.036579,
+        "sys_s": 0.015547,
+        "max_rss_kb": 104744,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12794296,
+        "wall_s": 0.026882694,
+        "user_s": 0.009306,
+        "sys_s": 0.022279,
+        "max_rss_kb": 198084,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/107_proofIrrelevanceUnderBinder",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178025850,
+        "wall_s": 0.058911558,
+        "user_s": 0.03943,
+        "sys_s": 0.013764,
+        "max_rss_kb": 104460,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12354310,
+        "wall_s": 0.02666164,
+        "user_s": 0.010593,
+        "sys_s": 0.018326,
+        "max_rss_kb": 188008,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/108_unitEta1",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 180109470,
+        "wall_s": 0.058232003,
+        "user_s": 0.038022,
+        "sys_s": 0.013563,
+        "max_rss_kb": 104780,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12857202,
+        "wall_s": 0.027021643,
+        "user_s": 0.010839,
+        "sys_s": 0.015277,
+        "max_rss_kb": 200576,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/109_unitEta2",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 179989115,
+        "wall_s": 0.06274029,
+        "user_s": 0.037272,
+        "sys_s": 0.014656,
+        "max_rss_kb": 104520,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12830318,
+        "wall_s": 0.027204437,
+        "user_s": 0.010429,
+        "sys_s": 0.019637,
+        "max_rss_kb": 196524,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/110_unitEta3",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 180013535,
+        "wall_s": 0.058736867,
+        "user_s": 0.035656,
+        "sys_s": 0.019538,
+        "max_rss_kb": 104744,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12843896,
+        "wall_s": 0.028076419,
+        "user_s": 0.01031,
+        "sys_s": 0.023561,
+        "max_rss_kb": 196412,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/111_indexedUnitEta",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 182591073,
+        "wall_s": 0.057674005,
+        "user_s": 0.040906,
+        "sys_s": 0.014308,
+        "max_rss_kb": 106380,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13251145,
+        "wall_s": 0.029177588,
+        "user_s": 0.013066,
+        "sys_s": 0.02143,
+        "max_rss_kb": 200368,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/112_structEta",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 183441719,
+        "wall_s": 0.058120116,
+        "user_s": 0.038011,
+        "sys_s": 0.015251,
+        "max_rss_kb": 104220,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13497847,
+        "wall_s": 0.027247691,
+        "user_s": 0.011137,
+        "sys_s": 0.019934,
+        "max_rss_kb": 200664,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/113_indexedStructEta",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 183521095,
+        "wall_s": 0.060034167,
+        "user_s": 0.037862,
+        "sys_s": 0.014657,
+        "max_rss_kb": 106060,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13375706,
+        "wall_s": 0.028113785,
+        "user_s": 0.01042,
+        "sys_s": 0.019852,
+        "max_rss_kb": 198316,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/114_funEta",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 179766702,
+        "wall_s": 0.056355584,
+        "user_s": 0.037462,
+        "sys_s": 0.016072,
+        "max_rss_kb": 104516,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12765671,
+        "wall_s": 0.029755714,
+        "user_s": 0.012167,
+        "sys_s": 0.026003,
+        "max_rss_kb": 202412,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/115_funEtaDep",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 179852851,
+        "wall_s": 0.060375291,
+        "user_s": 0.038285,
+        "sys_s": 0.018771,
+        "max_rss_kb": 104780,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12777907,
+        "wall_s": 0.029335001,
+        "user_s": 0.010822,
+        "sys_s": 0.017138,
+        "max_rss_kb": 200348,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/116_funEtaBad",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 183149162,
+        "wall_s": 0.061266732,
+        "user_s": 0.041713,
+        "sys_s": 0.016636,
+        "max_rss_kb": 106056,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13067837,
+        "wall_s": 0.028353525,
+        "user_s": 0.008609,
+        "sys_s": 0.020369,
+        "max_rss_kb": 200584,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/117_reflOccLeft",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 179179062,
+        "wall_s": 0.058417196,
+        "user_s": 0.039907,
+        "sys_s": 0.015356,
+        "max_rss_kb": 105100,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12856313,
+        "wall_s": 0.028222719,
+        "user_s": 0.012052,
+        "sys_s": 0.020425,
+        "max_rss_kb": 198572,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/118_reflOccInIndex",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 180160446,
+        "wall_s": 0.061063523,
+        "user_s": 0.038313,
+        "sys_s": 0.017914,
+        "max_rss_kb": 106028,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12872075,
+        "wall_s": 0.028353585,
+        "user_s": 0.01091,
+        "sys_s": 0.017299,
+        "max_rss_kb": 198572,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/119_reduceCtorParamRefl.mk",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 179413518,
+        "wall_s": 0.058402871,
+        "user_s": 0.035211,
+        "sys_s": 0.015679,
+        "max_rss_kb": 104776,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12714959,
+        "wall_s": 0.028607458,
+        "user_s": 0.009695,
+        "sys_s": 0.021831,
+        "max_rss_kb": 192080,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/120_reduceCtorParamRefl2.mk",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 179414041,
+        "wall_s": 0.057662409,
+        "user_s": 0.036074,
+        "sys_s": 0.016456,
+        "max_rss_kb": 104424,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12716256,
+        "wall_s": 0.029222682,
+        "user_s": 0.013978,
+        "sys_s": 0.020245,
+        "max_rss_kb": 189948,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/121_rTreeRec",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 179740936,
+        "wall_s": 0.060730454,
+        "user_s": 0.03343,
+        "sys_s": 0.019869,
+        "max_rss_kb": 104780,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12756128,
+        "wall_s": 0.028306564,
+        "user_s": 0.012199,
+        "sys_s": 0.021378,
+        "max_rss_kb": 200220,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/122_rtreeRecReduction",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 182283891,
+        "wall_s": 0.058355583,
+        "user_s": 0.037499,
+        "sys_s": 0.016743,
+        "max_rss_kb": 104756,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13227023,
+        "wall_s": 0.027818933,
+        "user_s": 0.012455,
+        "sys_s": 0.023157,
+        "max_rss_kb": 198264,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/123_accRecType",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 181162983,
+        "wall_s": 0.057536247,
+        "user_s": 0.040375,
+        "sys_s": 0.009799,
+        "max_rss_kb": 104432,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13238565,
+        "wall_s": 0.029687593,
+        "user_s": 0.010338,
+        "sys_s": 0.020748,
+        "max_rss_kb": 200616,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/124_accRecReduction",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 184425370,
+        "wall_s": 0.05941742,
+        "user_s": 0.034059,
+        "sys_s": 0.020996,
+        "max_rss_kb": 104516,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13759781,
+        "wall_s": 0.041862463,
+        "user_s": 0.012142,
+        "sys_s": 0.022714,
+        "max_rss_kb": 200388,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/125_accRecNoEta",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 189459250,
+        "wall_s": 0.060077091,
+        "user_s": 0.040985,
+        "sys_s": 0.013582,
+        "max_rss_kb": 106368,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 14049171,
+        "wall_s": 0.027790309,
+        "user_s": 0.00888,
+        "sys_s": 0.023527,
+        "max_rss_kb": 206444,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/126_quotMkType",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 179997388,
+        "wall_s": 0.061030003,
+        "user_s": 0.038168,
+        "sys_s": 0.014911,
+        "max_rss_kb": 104760,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12767224,
+        "wall_s": 0.028061206,
+        "user_s": 0.01073,
+        "sys_s": 0.022262,
+        "max_rss_kb": 196528,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/127_quotIndType",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 180074814,
+        "wall_s": 0.058563626,
+        "user_s": 0.036161,
+        "sys_s": 0.01905,
+        "max_rss_kb": 104756,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12790457,
+        "wall_s": 0.028486917,
+        "user_s": 0.013476,
+        "sys_s": 0.019725,
+        "max_rss_kb": 200628,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/128_quotLiftType",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 180090031,
+        "wall_s": 0.059686451,
+        "user_s": 0.037732,
+        "sys_s": 0.015928,
+        "max_rss_kb": 104776,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12806484,
+        "wall_s": 0.029368633,
+        "user_s": 0.011468,
+        "sys_s": 0.022568,
+        "max_rss_kb": 198252,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/129_quotSoundType",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 180466042,
+        "wall_s": 0.058526386,
+        "user_s": 0.041788,
+        "sys_s": 0.011647,
+        "max_rss_kb": 104780,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12837266,
+        "wall_s": 0.028261199,
+        "user_s": 0.01283,
+        "sys_s": 0.021451,
+        "max_rss_kb": 200384,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/130_quotLiftReduction",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 181065623,
+        "wall_s": 0.060887933,
+        "user_s": 0.035158,
+        "sys_s": 0.015746,
+        "max_rss_kb": 104780,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12913581,
+        "wall_s": 0.046256375,
+        "user_s": 0.011912,
+        "sys_s": 0.021357,
+        "max_rss_kb": 200344,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/131_quotIndReduction",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 180964712,
+        "wall_s": 0.058144361,
+        "user_s": 0.03806,
+        "sys_s": 0.017331,
+        "max_rss_kb": 104772,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12901021,
+        "wall_s": 0.028726106,
+        "user_s": 0.011478,
+        "sys_s": 0.022365,
+        "max_rss_kb": 196500,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/132_dup_defs",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 175980449,
+        "wall_s": 0.055282377,
+        "user_s": 0.032388,
+        "sys_s": 0.020855,
+        "max_rss_kb": 104112,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 8919478,
+        "wall_s": 0.024298298,
+        "user_s": 0.010998,
+        "sys_s": 0.012708,
+        "max_rss_kb": 45284,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/133_dup_ind_def",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 176376058,
+        "wall_s": 0.055954699,
+        "user_s": 0.032889,
+        "sys_s": 0.017834,
+        "max_rss_kb": 104140,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 9012628,
+        "wall_s": 0.024066488,
+        "user_s": 0.009093,
+        "sys_s": 0.014068,
+        "max_rss_kb": 45164,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/134_dup_ctor_def",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 176380116,
+        "wall_s": 0.056271808,
+        "user_s": 0.035279,
+        "sys_s": 0.014645,
+        "max_rss_kb": 104108,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 9016307,
+        "wall_s": 0.024696356,
+        "user_s": 0.010729,
+        "sys_s": 0.011727,
+        "max_rss_kb": 45332,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/135_dup_rec_def",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 176387686,
+        "wall_s": 0.055782479,
+        "user_s": 0.036314,
+        "sys_s": 0.015701,
+        "max_rss_kb": 104116,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 9014948,
+        "wall_s": 0.024412999,
+        "user_s": 0.008518,
+        "sys_s": 0.010321,
+        "max_rss_kb": 45168,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/136_misnamed_rec_user",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178302161,
+        "wall_s": 0.056963168,
+        "user_s": 0.037424,
+        "sys_s": 0.015003,
+        "max_rss_kb": 105064,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12686620,
+        "wall_s": 0.027871451,
+        "user_s": 0.01055,
+        "sys_s": 0.01848,
+        "max_rss_kb": 181820,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/137_dup_rec_def2",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178224304,
+        "wall_s": 0.056793853,
+        "user_s": 0.034137,
+        "sys_s": 0.016032,
+        "max_rss_kb": 105732,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12602734,
+        "wall_s": 0.026236192,
+        "user_s": 0.01211,
+        "sys_s": 0.017825,
+        "max_rss_kb": 184212,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/138_dup_ctor_rec",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 176336319,
+        "wall_s": 0.060061695,
+        "user_s": 0.037808,
+        "sys_s": 0.011908,
+        "max_rss_kb": 104144,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 9004455,
+        "wall_s": 0.022735716,
+        "user_s": 0.009901,
+        "sys_s": 0.012881,
+        "max_rss_kb": 45236,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/139_DupConCon",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 176537560,
+        "wall_s": 0.057797259,
+        "user_s": 0.036059,
+        "sys_s": 0.01571,
+        "max_rss_kb": 104116,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 9027841,
+        "wall_s": 0.02450671,
+        "user_s": 0.007822,
+        "sys_s": 0.012548,
+        "max_rss_kb": 45188,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/140_falseFromUnsafe",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 177998923,
+        "wall_s": 0.055556039,
+        "user_s": 0.03907,
+        "sys_s": 0.011677,
+        "max_rss_kb": 105100,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12627453,
+        "wall_s": 0.02670645,
+        "user_s": 0.008019,
+        "sys_s": 0.025238,
+        "max_rss_kb": 190332,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "arena",
+      "id": "tutorial/141_falseFromPartial",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 178008906,
+        "wall_s": 0.056333962,
+        "user_s": 0.037796,
+        "sys_s": 0.012913,
+        "max_rss_kb": 105104,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 12625204,
+        "wall_s": 0.027632253,
+        "user_s": 0.008769,
+        "sys_s": 0.021722,
+        "max_rss_kb": 190340,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/simp",
+      "mode": "elab",
+      "reference": {
+        "instructions": 89374692660,
+        "wall_s": 16.291318029,
+        "user_s": 16.034588,
+        "sys_s": 0.153612,
+        "max_rss_kb": 812892,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 89721592733,
+        "wall_s": 15.087555919,
+        "user_s": 14.785386,
+        "sys_s": 0.160794,
+        "max_rss_kb": 688752,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/grind",
+      "mode": "elab",
+      "reference": {
+        "instructions": 42295267257,
+        "wall_s": 9.932009637,
+        "user_s": 9.716862,
+        "sys_s": 0.220225,
+        "max_rss_kb": 742404,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 39136903385,
+        "wall_s": 9.107792928,
+        "user_s": 8.911383,
+        "sys_s": 0.22589,
+        "max_rss_kb": 746528,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/omega",
+      "mode": "elab",
+      "reference": {
+        "instructions": 97038599409,
+        "wall_s": 15.591270889,
+        "user_s": 15.278823,
+        "sys_s": 0.174965,
+        "max_rss_kb": 1522104,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 82442357899,
+        "wall_s": 12.887111558,
+        "user_s": 12.636378,
+        "sys_s": 0.166997,
+        "max_rss_kb": 1314304,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/decide",
+      "mode": "elab",
+      "reference": {
+        "instructions": 86869912045,
+        "wall_s": 17.615319078,
+        "user_s": 17.304826,
+        "sys_s": 0.209658,
+        "max_rss_kb": 1609156,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 78139279128,
+        "wall_s": 14.207013342,
+        "user_s": 13.866479,
+        "sys_s": 0.248615,
+        "max_rss_kb": 1647164,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/bv-decide",
+      "mode": "elab",
+      "reference": {
+        "instructions": 98961626041,
+        "wall_s": 15.03486507,
+        "user_s": 14.379429,
+        "sys_s": 0.356924,
+        "max_rss_kb": 936536,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 98413807480,
+        "wall_s": 14.7413399,
+        "user_s": 14.071701,
+        "sys_s": 0.378761,
+        "max_rss_kb": 585636,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/interpreter",
+      "mode": "elab",
+      "reference": {
+        "instructions": 203413366449,
+        "wall_s": 16.779877387,
+        "user_s": 16.298997,
+        "sys_s": 0.589564,
+        "max_rss_kb": 1785220,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 101329814991,
+        "wall_s": 8.530988742,
+        "user_s": 8.420607,
+        "sys_s": 0.246384,
+        "max_rss_kb": 1573972,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/compiled",
+      "mode": "elab",
+      "reference": {
+        "instructions": 121672372913,
+        "wall_s": 12.579005019,
+        "user_s": 12.422572,
+        "sys_s": 0.062339,
+        "max_rss_kb": 438644,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 121672032792,
+        "wall_s": 12.611561966,
+        "user_s": 12.450872,
+        "sys_s": 0.079494,
+        "max_rss_kb": 442788,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/codegen",
+      "mode": "elab",
+      "reference": {
+        "instructions": 95655892941,
+        "wall_s": 15.694268816,
+        "user_s": 15.48448,
+        "sys_s": 0.160269,
+        "max_rss_kb": 789504,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 94346404930,
+        "wall_s": 16.226907863,
+        "user_s": 15.985975,
+        "sys_s": 0.153077,
+        "max_rss_kb": 575264,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/wf-recursion",
+      "mode": "elab",
+      "reference": {
+        "instructions": 70804967211,
+        "wall_s": 10.788244882,
+        "user_s": 11.769846,
+        "sys_s": 0.454813,
+        "max_rss_kb": 1826404,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 59401594103,
+        "wall_s": 9.392663545,
+        "user_s": 10.135933,
+        "sys_s": 0.448235,
+        "max_rss_kb": 1022532,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/structural",
+      "mode": "elab",
+      "reference": {
+        "instructions": 101419049444,
+        "wall_s": 13.848648762,
+        "user_s": 13.707278,
+        "sys_s": 0.399523,
+        "max_rss_kb": 1910924,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 91750165710,
+        "wall_s": 12.281204401,
+        "user_s": 12.098256,
+        "sys_s": 0.382698,
+        "max_rss_kb": 1035080,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/deriving",
+      "mode": "elab",
+      "reference": {
+        "instructions": 90131127411,
+        "wall_s": 14.284186646,
+        "user_s": 13.819853,
+        "sys_s": 0.447859,
+        "max_rss_kb": 1907560,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 83189568525,
+        "wall_s": 13.28726366,
+        "user_s": 12.877009,
+        "sys_s": 0.403689,
+        "max_rss_kb": 1059444,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/parser-macro",
+      "mode": "elab",
+      "reference": {
+        "instructions": 104628694894,
+        "wall_s": 19.19504995,
+        "user_s": 19.084575,
+        "sys_s": 0.411356,
+        "max_rss_kb": 1214220,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 106081209988,
+        "wall_s": 19.941223836,
+        "user_s": 19.816983,
+        "sys_s": 0.439698,
+        "max_rss_kb": 988876,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/structures",
+      "mode": "elab",
+      "reference": {
+        "instructions": 80086550315,
+        "wall_s": 11.955190271,
+        "user_s": 11.737463,
+        "sys_s": 0.157225,
+        "max_rss_kb": 541468,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 83002154179,
+        "wall_s": 12.144589251,
+        "user_s": 11.95114,
+        "sys_s": 0.139848,
+        "max_rss_kb": 338936,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/lake-parallel",
+      "mode": "elab",
+      "reference": {
+        "instructions": 1038945385370,
+        "wall_s": 8.693103131,
+        "user_s": 194.183518,
+        "sys_s": 18.914802,
+        "max_rss_kb": 653612,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 950565022050,
+        "wall_s": 8.697108791,
+        "user_s": 189.19412,
+        "sys_s": 20.818644,
+        "max_rss_kb": 693620,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "mathlib/startup",
+      "mode": "elab",
+      "reference": {
+        "instructions": 8032185308,
+        "wall_s": 9.783285277,
+        "user_s": 2.067418,
+        "sys_s": 1.861742,
+        "max_rss_kb": 6873936,
+        "major_faults": 1432
+      },
+      "slean": {
+        "instructions": 4494847249,
+        "wall_s": 2.208026539,
+        "user_s": 0.73931,
+        "sys_s": 1.41941,
+        "max_rss_kb": 2652624,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "mathlib/typeclass-grh",
+      "mode": "elab",
+      "reference": {
+        "instructions": 367828852568,
+        "wall_s": 55.991327792,
+        "user_s": 56.181401,
+        "sys_s": 1.7553459999999999,
+        "max_rss_kb": 7029800,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 336686277371,
+        "wall_s": 50.725516219,
+        "user_s": 50.756611,
+        "sys_s": 1.5925820000000002,
+        "max_rss_kb": 3126612,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "mathlib/kernel-grh",
+      "mode": "elab",
+      "reference": null,
+      "slean": null,
+      "notes": [
+        "reference not measured: it does not meet the item's expectation: the reference fails (exit code 1): <dir>/bench/KernelCheck.lean:1:0: error: object file '<dir>/.lake/build/lib/lean/Lib/PadicComparison/Crystalline/CrystallineClasses.olean' of module Lib.PadicComparison.Crystalline.CrystallineClasses does not exist",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/lean-bench-mathlib_kernel-grh-slean-1.log"
+      ]
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "mathlib/linter-grh",
+      "mode": "elab",
+      "reference": null,
+      "slean": null,
+      "notes": [
+        "reference not measured: it does not meet the item's expectation: the reference fails (exit code 1): <dir>/bench/grh/EigenQuotient.lean:1:0: error: object file '<dir>/.lake/build/lib/lean/Lib/PadicHodge/Comparison/CrystallineLimit.olean' of module Lib.PadicHodge.Comparison.CrystallineLimit does not exist",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/lean-bench-mathlib_linter-grh-slean-1.log"
+      ]
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "mathlib/aesop",
+      "mode": "elab",
+      "reference": {
+        "instructions": 121316348340,
+        "wall_s": 19.0153173,
+        "user_s": 17.252636,
+        "sys_s": 1.694294,
+        "max_rss_kb": 7121528,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 98863562876,
+        "wall_s": 15.974812423,
+        "user_s": 14.421804999999999,
+        "sys_s": 1.518644,
+        "max_rss_kb": 3007772,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "mathlib/tactics",
+      "mode": "elab",
+      "reference": {
+        "instructions": 54864768224,
+        "wall_s": 10.525937359,
+        "user_s": 8.814847,
+        "sys_s": 1.637009,
+        "max_rss_kb": 7223532,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 39700111659,
+        "wall_s": 7.606100115,
+        "user_s": 6.121321,
+        "sys_s": 1.445991,
+        "max_rss_kb": 2999448,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/simp",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 27618950309,
+        "wall_s": 4.579611693,
+        "user_s": 4.480414,
+        "sys_s": 0.043581,
+        "max_rss_kb": 364784,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 4175189620,
+        "wall_s": 0.451345481,
+        "user_s": 0.713166,
+        "sys_s": 0.033606,
+        "max_rss_kb": 477240,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/grind",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 27982088394,
+        "wall_s": 4.277328117,
+        "user_s": 4.187209,
+        "sys_s": 0.030947,
+        "max_rss_kb": 281064,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 3924963185,
+        "wall_s": 0.363693135,
+        "user_s": 0.797965,
+        "sys_s": 0.038588,
+        "max_rss_kb": 458660,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/omega",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 21426519293,
+        "wall_s": 3.263988077,
+        "user_s": 3.189717,
+        "sys_s": 0.0366,
+        "max_rss_kb": 393320,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 4373594285,
+        "wall_s": 0.583398047,
+        "user_s": 0.76606,
+        "sys_s": 0.039705,
+        "max_rss_kb": 387224,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/decide",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 71334039909,
+        "wall_s": 14.504883096,
+        "user_s": 14.310868,
+        "sys_s": 0.115142,
+        "max_rss_kb": 1238020,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 13735548178,
+        "wall_s": 1.8137886939999999,
+        "user_s": 2.509824,
+        "sys_s": 0.052858,
+        "max_rss_kb": 675940,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/bv-decide",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 117852215180,
+        "wall_s": 17.849684297,
+        "user_s": 17.664672,
+        "sys_s": 0.081366,
+        "max_rss_kb": 470480,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 17426732793,
+        "wall_s": 1.200817878,
+        "user_s": 3.160884,
+        "sys_s": 0.087281,
+        "max_rss_kb": 911140,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/interpreter",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 3841726189,
+        "wall_s": 0.503440023,
+        "user_s": 0.476392,
+        "sys_s": 0.019052,
+        "max_rss_kb": 117068,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 560571089,
+        "wall_s": 0.080503928,
+        "user_s": 0.124811,
+        "sys_s": 0.030623,
+        "max_rss_kb": 305096,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/compiled",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 29865548900,
+        "wall_s": 4.421448219,
+        "user_s": 4.3453669999999995,
+        "sys_s": 0.025931,
+        "max_rss_kb": 159176,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 3880298623,
+        "wall_s": 0.288169613,
+        "user_s": 0.767332,
+        "sys_s": 0.033594,
+        "max_rss_kb": 434020,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/codegen",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 21456752896,
+        "wall_s": 3.087613347,
+        "user_s": 3.028832,
+        "sys_s": 0.019718,
+        "max_rss_kb": 144288,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 2736047300,
+        "wall_s": 0.193811383,
+        "user_s": 0.510068,
+        "sys_s": 0.035032,
+        "max_rss_kb": 395572,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/wf-recursion",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 53065590819,
+        "wall_s": 7.470030811,
+        "user_s": 7.378721,
+        "sys_s": 0.029533,
+        "max_rss_kb": 191688,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 9584454962,
+        "wall_s": 0.512145164,
+        "user_s": 1.8313380000000001,
+        "sys_s": 0.053408,
+        "max_rss_kb": 731256,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/structural",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 37494908874,
+        "wall_s": 5.568001594,
+        "user_s": 5.484249,
+        "sys_s": 0.026328,
+        "max_rss_kb": 163724,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 5061043204,
+        "wall_s": 0.293397998,
+        "user_s": 0.968781,
+        "sys_s": 0.050683,
+        "max_rss_kb": 481808,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/deriving",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 77816902648,
+        "wall_s": 11.277286518,
+        "user_s": 11.141359,
+        "sys_s": 0.04312,
+        "max_rss_kb": 236056,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 10566225369,
+        "wall_s": 0.67932526,
+        "user_s": 2.214677,
+        "sys_s": 0.066422,
+        "max_rss_kb": 771044,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/parser-macro",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 4141260081,
+        "wall_s": 0.462439302,
+        "user_s": 0.42967,
+        "sys_s": 0.017675,
+        "max_rss_kb": 119128,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 622056229,
+        "wall_s": 0.091663328,
+        "user_s": 0.126974,
+        "sys_s": 0.034589,
+        "max_rss_kb": 313392,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/structures",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 2276695494,
+        "wall_s": 0.305151428,
+        "user_s": 0.284888,
+        "sys_s": 0.01676,
+        "max_rss_kb": 110908,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 303647784,
+        "wall_s": 0.065171677,
+        "user_s": 0.077095,
+        "sys_s": 0.025384,
+        "max_rss_kb": 286804,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "core/lake-parallel",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 453747220817,
+        "wall_s": 102.550492293,
+        "user_s": 101.562556,
+        "sys_s": 0.091897,
+        "max_rss_kb": 161820,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 6503631234,
+        "wall_s": 0.402492147,
+        "user_s": 1.411768,
+        "sys_s": 0.049336,
+        "max_rss_kb": 543076,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "mathlib/startup",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 49738221769,
+        "wall_s": 7.021798107,
+        "user_s": 6.9224879999999995,
+        "sys_s": 0.027858,
+        "max_rss_kb": 202220,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 6291980889,
+        "wall_s": 0.411558822,
+        "user_s": 1.383202,
+        "sys_s": 0.051244,
+        "max_rss_kb": 618252,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "mathlib/typeclass-grh",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 571835430850,
+        "wall_s": 97.031898547,
+        "user_s": 95.539868,
+        "sys_s": 0.186748,
+        "max_rss_kb": 870220,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 66359198803,
+        "wall_s": 4.238846328,
+        "user_s": 15.507127,
+        "sys_s": 0.19192,
+        "max_rss_kb": 1543112,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "mathlib/aesop",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 61109541890,
+        "wall_s": 8.739395117,
+        "user_s": 8.623043,
+        "sys_s": 0.038882,
+        "max_rss_kb": 221156,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 8559799591,
+        "wall_s": 0.580793108,
+        "user_s": 1.782184,
+        "sys_s": 0.060325,
+        "max_rss_kb": 682104,
+        "major_faults": 0
+      }
+    },
+    {
+      "corpus": "lean-bench",
+      "id": "mathlib/tactics",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 68782748684,
+        "wall_s": 10.031946567,
+        "user_s": 9.928908,
+        "sys_s": 0.036668,
+        "max_rss_kb": 276444,
+        "major_faults": 0
+      },
+      "slean": {
+        "instructions": 10593129246,
+        "wall_s": 0.969037446,
+        "user_s": 2.09153,
+        "sys_s": 0.058705,
+        "max_rss_kb": 702844,
+        "major_faults": 0
+      }
+    }
+  ],
+  "port": {
+    "modules": 1424,
+    "ported_modules": 24,
+    "lines": 210446,
+    "ported_lines": 1079,
+    "areas": [
+      [
+        "Lake",
+        165,
+        3,
+        20692,
+        275
+      ],
+      [
+        "LakeMain",
+        1,
+        0,
+        7,
+        0
+      ],
+      [
+        "Lean",
+        51,
+        10,
+        11228,
+        385
+      ],
+      [
+        "Lean.Cadical",
+        3,
+        0,
+        281,
+        0
+      ],
+      [
+        "Lean.Compiler",
+        119,
+        0,
+        18527,
+        0
+      ],
+      [
+        "Lean.Data",
+        67,
+        0,
+        7388,
+        0
+      ],
+      [
+        "Lean.DocString",
+        11,
+        0,
+        4492,
+        0
+      ],
+      [
+        "Lean.Elab",
+        323,
+        1,
+        52131,
+        37
+      ],
+      [
+        "Lean.Language",
+        5,
+        0,
+        934,
+        0
+      ],
+      [
+        "Lean.LibrarySuggestions",
+        6,
+        0,
+        560,
+        0
+      ],
+      [
+        "Lean.Linter",
+        34,
+        0,
+        2434,
+        0
+      ],
+      [
+        "Lean.Meta",
+        494,
+        10,
+        68274,
+        382
+      ],
+      [
+        "Lean.Parser",
+        18,
+        0,
+        4774,
+        0
+      ],
+      [
+        "Lean.ParserCompiler",
+        2,
+        0,
+        166,
+        0
+      ],
+      [
+        "Lean.PostprocessTraces",
+        5,
+        0,
+        316,
+        0
+      ],
+      [
+        "Lean.PrettyPrinter",
+        14,
+        0,
+        3548,
+        0
+      ],
+      [
+        "Lean.Server",
+        45,
+        0,
+        9985,
+        0
+      ],
+      [
+        "Lean.Util",
+        45,
+        0,
+        2622,
+        0
+      ],
+      [
+        "Lean.Widget",
+        10,
+        0,
+        962,
+        0
+      ],
+      [
+        "LeanChecker",
+        1,
+        0,
+        114,
+        0
+      ],
+      [
+        "LeanExport",
+        3,
+        0,
+        835,
+        0
+      ],
+      [
+        "LeanIR",
+        1,
+        0,
+        130,
+        0
+      ],
+      [
+        "Leanc",
+        1,
+        0,
+        46,
+        0
+      ]
+    ],
+    "partial": [
+      [
+        "Lean.Environment",
+        186,
+        392
+      ]
+    ]
+  }
+}
