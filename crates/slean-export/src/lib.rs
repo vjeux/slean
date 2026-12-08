@@ -522,7 +522,8 @@ fn fix_up(store: &Store, load: &Load<'_>, chunks: &[Chunk], start: u32, stop: u3
                 r.b = 0;
                 r.c = 0;
             }
-            _ => {}
+            // Applications, variables and small literals refer to nothing chunk-local.
+            _ => continue,
         }
         // SAFETY: as above.
         unsafe { store.bulk_write_expr(id, r) };

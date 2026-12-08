@@ -16,9 +16,10 @@ struct C<'a> {
 
 impl C<'_> {
     #[inline(always)]
-    fn lit(&mut self, l: &[u8]) -> Option<()> {
-        let end = self.i + l.len();
-        if self.s.get(self.i..end)? == l {
+    fn lit<const N: usize>(&mut self, l: &[u8; N]) -> Option<()> {
+        let end = self.i + N;
+        let b: &[u8; N] = self.s.get(self.i..end)?.try_into().ok()?;
+        if b == l {
             self.i = end;
             Some(())
         } else {
@@ -27,10 +28,47 @@ impl C<'_> {
     }
 
     /// A JSON number of at most 19 digits (so it fits a `u64`) with no leading zero.
+    /// Eight digits at a time from one unaligned load when the buffer has room (SWAR:
+    /// the first non-digit byte is found with a carry-free per-byte test, and the
+    /// digits are combined pairwise with three multiplications).
     #[inline(always)]
     fn num(&mut self) -> Option<u64> {
         let s = self.s;
         let start = self.i;
+        if let Some(b) = s.get(start..start + 8) {
+            let w = u64::from_le_bytes(b.try_into().expect("8 bytes"));
+            let x = w ^ 0x3030_3030_3030_3030;
+            // The high bit of each byte that is not a digit (`x >= 10`); a carry out of a
+            // non-digit byte only reaches later bytes, so the first such bit is exact.
+            let t = (x.wrapping_add(0x7676_7676_7676_7676) | x) & 0x8080_8080_8080_8080;
+            let n = (t.trailing_zeros() / 8) as usize;
+            if n == 0 || (n > 1 && b[0] == b'0') {
+                return None;
+            }
+            let mut v = x << (8 * (8 - n));
+            v = (v.wrapping_mul(10).wrapping_add(v >> 8)) & 0x00ff_00ff_00ff_00ff;
+            v = (v.wrapping_mul(100).wrapping_add(v >> 16)) & 0x0000_ffff_0000_ffff;
+            v = (v.wrapping_mul(10000).wrapping_add(v >> 32)) & 0x0000_0000_ffff_ffff;
+            if n < 8 {
+                self.i = start + n;
+                return Some(v);
+            }
+            // Eight digits so far: the rest one at a time (at most 19 in all).
+            let mut i = start + 8;
+            while let Some(&c) = s.get(i) {
+                let d = c.wrapping_sub(b'0');
+                if d > 9 {
+                    break;
+                }
+                v = v.wrapping_mul(10).wrapping_add(u64::from(d));
+                i += 1;
+            }
+            if i - start > 19 {
+                return None;
+            }
+            self.i = i;
+            return Some(v);
+        }
         let mut i = start;
         let mut v: u64 = 0;
         while let Some(&c) = s.get(i) {
