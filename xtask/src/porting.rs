@@ -8,8 +8,8 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 pub const USAGE: &str = "  porting [--lean-src DIR] [--out FILE] [--check] [--owner NAME]
-      Regenerate PORTING.md from Lean's sources (default target/lean4/src, as checked out by
-      `cargo xtask lean-build`): modules and lines of the Lean-written implementation per area,
+      Regenerate PORTING.md from Lean's sources (default: v4.36.0 as released, from a git worktree
+      target/lean4-pristine of the target/lean4 checkout, whatever patches that carries): modules and lines of the Lean-written implementation per area,
       the import layers between areas, and Lean's C++ for comparison. --check fails if the file
       is out of date. --owner prints that owner's modules in import order (layer, code lines,
       module, ported or not per target/slean/ported.txt) instead.
@@ -52,10 +52,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(args, &["lean-src", "out", "owner"])?;
     args.check(&["lean-src", "out", "check", "owner"])?;
     let root = util::repo_root();
-    let src = args
-        .value("lean-src")
-        .map(PathBuf::from)
-        .unwrap_or(root.join("target/lean4/src"));
+    let src = match args.value("lean-src") {
+        Some(s) => PathBuf::from(s),
+        None => pristine_sources(&root)?,
+    };
     let out = args
         .value("out")
         .map(PathBuf::from)
@@ -827,4 +827,28 @@ fn list_owner(src: &Path, who: &str) -> Result<(), String> {
         println!("{d:4} {:6} {} {status}", m.code, m.name);
     }
     Ok(())
+}
+
+/// Lean v4.36.0's sources as released (target/lean4-pristine/src, a git worktree of the
+/// target/lean4 checkout at the tag, made on first use), so that PORTING.md does not depend on
+/// the lean-patches the local target/lean4 carries.
+fn pristine_sources(root: &Path) -> Result<PathBuf, String> {
+    let dir = root.join("target/lean4-pristine");
+    if !dir.join("src").is_dir() {
+        let status = std::process::Command::new("git")
+            .arg("-C")
+            .arg(root.join("target/lean4"))
+            .args(["worktree", "add", "--detach"])
+            .arg(&dir)
+            .arg("v4.36.0")
+            .status()
+            .map_err(|e| format!("git worktree add: {e}"))?;
+        if !status.success() {
+            return Err(format!(
+                "git worktree add {} v4.36.0 failed (is target/lean4 a checkout of Lean? run `cargo xtask lean-build`)",
+                dir.display()
+            ));
+        }
+    }
+    Ok(dir.join("src"))
 }
