@@ -18,6 +18,7 @@ mod oracle;
 mod perf;
 mod port_skeleton;
 mod porting;
+mod prepush;
 mod rt;
 mod stdlib;
 mod symbols;
@@ -45,6 +46,7 @@ fn usage() -> String {
         oracle::USAGE,
         perf::USAGE,
         porting::USAGE,
+        prepush::USAGE,
         downstream::USAGE,
         interfaces::USAGE,
         abi_gen::USAGE,
@@ -88,6 +90,7 @@ fn main() {
         Some("oracle") => oracle::run(args),
         Some("perf") => perf::run(args),
         Some("porting") => porting::run(args),
+        Some("pre-push") => prepush::run(args),
         Some("downstream-api") => downstream::run(args),
         Some("interfaces") => interfaces::run(args),
         Some("abi-gen") => abi_gen::run(args),

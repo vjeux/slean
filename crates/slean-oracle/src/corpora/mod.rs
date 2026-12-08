@@ -1,6 +1,7 @@
 //! The corpora the oracle knows.
 
 pub mod arena;
+pub mod derived;
 pub mod edits;
 pub mod grh;
 pub mod heartbeats;
@@ -69,6 +70,8 @@ pub fn all() -> Vec<Box<dyn Corpus>> {
         Box::new(lean_core::LeanCore),
         Box::new(lean_tests::LeanTests),
         Box::new(lean_tests::LeanTestsSmoke),
+        Box::new(derived::SleanTests),
+        Box::new(derived::TcUnifierTraces),
         Box::new(mathlib::Mathlib),
         Box::new(mathlib_slice::MathlibSlice { whole: false }),
         Box::new(mathlib_slice::MathlibSlice { whole: true }),

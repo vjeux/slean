@@ -15,7 +15,7 @@ use crate::process::{self, Exit, Spec, Usage};
 use crate::slean::{self, Slean};
 use crate::toolchain::{self, Reference};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -775,6 +775,87 @@ struct ScriptRun {
     /// The reason of a `slean: unsupported:` line anywhere in the output or the whole log.
     #[serde(default)]
     declined: Option<String>,
+    /// The build outputs the test wrote (`.olean`, `.olean.server`, `.olean.private`, `.ilean`,
+    /// `.ir`): path relative to the test's directory → SHA-256.
+    #[serde(default)]
+    artifacts: BTreeMap<String, String>,
+}
+
+/// The extensions of the build outputs compared byte for byte (PORT-DESIGN.md: the .olean bytes
+/// the writer produces are part of the results bar).
+const ARTIFACT_EXTENSIONS: &[&str] =
+    &[".olean", ".olean.server", ".olean.private", ".ilean", ".ir"];
+
+/// The build outputs under `dir` modified at or after `since` whose file name starts with
+/// `stem` (all of them when `stem` is empty): relative path → SHA-256. Directories named `.git`
+/// are skipped.
+pub fn collect_artifacts(
+    dir: &Path,
+    since: std::time::SystemTime,
+    stem: &str,
+) -> BTreeMap<String, String> {
+    fn walk(
+        root: &Path,
+        d: &Path,
+        since: std::time::SystemTime,
+        stem: &str,
+        out: &mut BTreeMap<String, String>,
+    ) {
+        let Ok(entries) = std::fs::read_dir(d) else {
+            return;
+        };
+        for e in entries.flatten() {
+            let p = e.path();
+            let Ok(ft) = e.file_type() else { continue };
+            if ft.is_dir() {
+                if e.file_name() != ".git" {
+                    walk(root, &p, since, stem, out);
+                }
+                continue;
+            }
+            let name = e.file_name().to_string_lossy().to_string();
+            if !ARTIFACT_EXTENSIONS.iter().any(|x| name.ends_with(x)) || !name.starts_with(stem) {
+                continue;
+            }
+            let fresh = e
+                .metadata()
+                .and_then(|m| m.modified())
+                .is_ok_and(|t| t >= since);
+            if !fresh {
+                continue;
+            }
+            if let Ok(h) = crate::hash::file(&p) {
+                let rel = p
+                    .strip_prefix(root)
+                    .unwrap_or(&p)
+                    .to_string_lossy()
+                    .to_string();
+                out.insert(rel, h.hex());
+            }
+        }
+    }
+    let mut out = BTreeMap::new();
+    walk(dir, dir, since, stem, &mut out);
+    out
+}
+
+/// The differences between two sides' build outputs, one line per file (none: identical).
+pub fn artifact_differences(
+    reference: &BTreeMap<String, String>,
+    slean: &BTreeMap<String, String>,
+) -> Vec<String> {
+    let mut out = vec![];
+    for (p, h) in reference {
+        match slean.get(p) {
+            None => out.push(format!("{p}: written by the reference only")),
+            Some(s) if s != h => out.push(format!("{p}: bytes differ")),
+            _ => {}
+        }
+    }
+    for p in slean.keys().filter(|p| !reference.contains_key(*p)) {
+        out.push(format!("{p}: written by slean only"));
+    }
+    out
 }
 
 /// The reason given on the first line that holds `slean: unsupported:` (anywhere in the line:
@@ -866,8 +947,8 @@ fn script_key(
     src_tree: &Path,
 ) -> Result<String, String> {
     let mut k = KeyBuilder::new("script");
-    // Bump when the way scripts run changes (tree layout, variables).
-    k.u64(7);
+    // Bump when the way scripts run changes (tree layout, variables, what a run records).
+    k.u64(8);
     k.hash(side.id);
     if !side.is_slean {
         // The reference side's padding variables (see `reference_padding`).
@@ -1029,7 +1110,21 @@ fn run_script(
     }
     let log = ctx.log(ns, &item.id);
     std::fs::create_dir_all(log.parent().unwrap()).map_err(|e| e.to_string())?;
+    // Build outputs written from now on, in the test's directory (for a test of a pile, only
+    // the files named after it: the pile's other tests share the directory).
+    let started = std::time::SystemTime::now() - std::time::Duration::from_secs(1);
+    let (out_dir, out_stem) = match &t.kind {
+        ScriptKind::Pile { pile, file } => (
+            side.tree.join(pile),
+            Path::new(file)
+                .file_stem()
+                .map(|s| s.to_string_lossy().to_string())
+                .unwrap_or_default(),
+        ),
+        ScriptKind::Dir { dir } | ScriptKind::Lake { dir } => (side.tree.join(dir), String::new()),
+    };
     let o = process::run(&spec, &log)?;
+    let artifacts = collect_artifacts(&out_dir, started, &out_stem);
     let produced = t
         .produced
         .as_ref()
@@ -1052,6 +1147,7 @@ fn run_script(
         log: read_tail(&log, 6000),
         exercised,
         declined,
+        artifacts,
     };
     if r.exit != Exit::Timeout {
         ctx.cache.put(ns, &key, &r)?;
@@ -1122,7 +1218,18 @@ fn check_script(
             Status::Fail
         }
     } else if s.exit == Exit::Code(0) {
-        Status::Pass
+        // The test passes; the build outputs it wrote must be the reference's, byte for byte.
+        let diffs = artifact_differences(&r.artifacts, &s.artifacts);
+        if diffs.is_empty() {
+            Status::Pass
+        } else {
+            let n = diffs.len();
+            res.detail = format!(
+                "the test passes, but its build outputs differ from the reference's ({n} file(s)):\n{}",
+                diffs.into_iter().take(20).collect::<Vec<_>>().join("\n")
+            );
+            Status::Fail
+        }
     } else {
         res.detail = match (&r.produced, &s.produced) {
             (Some(a), Some(b)) if a != b => format!(
@@ -1345,6 +1452,10 @@ struct CmdRun {
     output: String,
     /// slean ran (always true on the reference side).
     exercised: bool,
+    /// Build outputs the command wrote in its fresh copy (relative path → hash); empty for a
+    /// command run in place.
+    #[serde(default)]
+    artifacts: BTreeMap<String, String>,
 }
 
 /// Lake's output with build times removed and its lines sorted: jobs finish in any order.
@@ -1476,7 +1587,8 @@ pub fn cmd_step_spec(t: &CmdTask, s: &Step, bin: &Path, dir: &Path) -> Result<Sp
 fn run_cmd_side(ctx: &Ctx, item: &Item, t: &CmdTask, slean_side: bool) -> Result<CmdRun, String> {
     let (bin, side_id) = cmd_side(ctx, slean_side)?;
     let mut k = KeyBuilder::new("cmd");
-    k.u64(2)
+    // 3: build outputs of commands run in a copy are recorded.
+    k.u64(3)
         .u64(if slean_side {
             0
         } else {
@@ -1560,6 +1672,7 @@ fn run_cmd_side(ctx: &Ctx, item: &Item, t: &CmdTask, slean_side: bool) -> Result
                 usage: o.usage,
                 output,
                 exercised: exercised(()),
+                artifacts: BTreeMap::new(),
             });
             break;
         }
@@ -1567,6 +1680,7 @@ fn run_cmd_side(ctx: &Ctx, item: &Item, t: &CmdTask, slean_side: bool) -> Result
     let run = match run {
         Some(r) => r,
         None => {
+            let started = std::time::SystemTime::now() - std::time::Duration::from_secs(1);
             let o = process::run(&mk(&t.step)?, &log)?;
             let raw = read(&log);
             CmdRun {
@@ -1578,6 +1692,11 @@ fn run_cmd_side(ctx: &Ctx, item: &Item, t: &CmdTask, slean_side: bool) -> Result
                     OutputMode::Lake => normalize_lake(&raw),
                 },
                 exercised: exercised(()),
+                artifacts: if t.copy {
+                    collect_artifacts(&dir, started, "")
+                } else {
+                    BTreeMap::new()
+                },
             }
         }
     };
@@ -1642,7 +1761,17 @@ fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> 
         && s.exit == r.exit
         && crate::normalize::same_output(&s.output, &r.output)
     {
-        Status::Pass
+        let diffs = artifact_differences(&r.artifacts, &s.artifacts);
+        if diffs.is_empty() {
+            Status::Pass
+        } else {
+            let n = diffs.len();
+            res.detail = format!(
+                "same output, but the build outputs differ from the reference's ({n} file(s)):\n{}",
+                diffs.into_iter().take(20).collect::<Vec<_>>().join("\n")
+            );
+            Status::Fail
+        }
     } else {
         res.detail = if let Some(e) = &s.setup_error {
             format!("a setup step fails: {e}")
@@ -1816,6 +1945,42 @@ pub fn check(ctx: &Ctx, item: &Item, sides: Option<&ScriptSides>) -> ItemResult 
 mod tests {
     use super::*;
 
+    #[test]
+    fn build_outputs_are_collected_and_compared() {
+        let dir =
+            std::env::temp_dir().join(format!("slean-oracle-artifacts-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("sub")).unwrap();
+        std::fs::write(dir.join("old.olean"), b"old").unwrap();
+        let since = std::time::SystemTime::now();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::write(dir.join("Foo.olean"), b"a").unwrap();
+        std::fs::write(dir.join("sub").join("Foo.ilean"), b"b").unwrap();
+        std::fs::write(dir.join("Bar.olean"), b"c").unwrap();
+        std::fs::write(dir.join("notes.txt"), b"d").unwrap();
+        // Only fresh build outputs, and with a stem only those named after it.
+        let all = collect_artifacts(&dir, since, "");
+        assert_eq!(
+            all.keys().collect::<Vec<_>>(),
+            vec!["Bar.olean", "Foo.olean", "sub/Foo.ilean"]
+        );
+        let foo = collect_artifacts(&dir, since, "Foo");
+        assert_eq!(foo.len(), 2);
+        let mut other = all.clone();
+        other.insert("Foo.olean".into(), "changed".into());
+        other.remove("Bar.olean");
+        other.insert("Baz.olean".into(), "x".into());
+        assert_eq!(
+            artifact_differences(&all, &other),
+            vec![
+                "Bar.olean: written by the reference only".to_string(),
+                "Foo.olean: bytes differ".to_string(),
+                "Baz.olean: written by slean only".to_string()
+            ]
+        );
+        assert!(artifact_differences(&all, &all).is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
     #[test]
     fn lake_output_is_order_and_time_independent() {
         let a = "✔ [2/3] Built B (1.2s)\n✔ [1/3] Built A (310ms)\nBuild completed successfully (3 jobs).\n";
