@@ -1,97 +1,88 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Offset.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0): `Nat` expressions as a base plus a constant offset.
+//!
+//! On lean-types' handles (SAFETY.md), calling compiled Lean through lean-calls; the entry points
+//! below still take raw pointers until IR's `export!`.
 
-use crate::expr_match::{app_of, is_const_of, spine};
+use crate::expr_match::safe::{app_of, is_const_of, spine};
 use crate::lit_values::{get_nat_value, lit_nat};
-use crate::num::{nat_add, nat_of};
-use lean_abi::lean::expr::Expr as AExpr;
-use lean_abi::lean::meta::sym::offset::{Offset, OffsetView};
-use lean_abi::{Handle, Nat};
+use crate::name;
+use lean_calls::lean::expr::has_loose_b_vars;
+use lean_obj::Nat;
+use lean_obj::ffi::{borrow, from_raw, into_raw};
+use lean_types::Option as LOption;
+use lean_types::init::prelude::Name;
+use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::lean::meta::sym::offset::{Offset, OffsetView};
+use lean_types::prelude::*;
 use slean_leanobj::compiled::O;
-use slean_leanobj::obj::ObjRef;
 use slean_rt::lean::*;
 
 const MODULE: &str = "Lean.Meta.Sym.Offset";
 
-unsafe extern "C" {
-    fn l_Lean_Expr_hasLooseBVars(e: O) -> u8;
-}
-
-slean_leanobj::static_name!(OF_NAT = "OfNat.ofNat");
-slean_leanobj::static_name!(NAT = "Nat");
-slean_leanobj::static_name!(NAT_ZERO = "Nat.zero");
-slean_leanobj::static_name!(NAT_SUCC = "Nat.succ");
-slean_leanobj::static_name!(HADD = "HAdd.hAdd");
-slean_leanobj::static_name!(HSUB = "HSub.hSub");
-slean_leanobj::static_name!(HMUL = "HMul.hMul");
-slean_leanobj::static_name!(HDIV = "HDiv.hDiv");
-slean_leanobj::static_name!(HMOD = "HMod.hMod");
-
-fn nat(o: O) -> Nat {
-    unsafe { Nat::from_raw(o) }
-}
-
-fn as_expr(e: &ObjRef) -> AExpr {
-    unsafe { AExpr::from_raw(e.clone().into_raw()) }
+name! {
+    OF_NAT = "OfNat.ofNat",
+    NAT = "Nat",
+    NAT_ZERO = "Nat.zero",
+    NAT_SUCC = "Nat.succ",
+    HADD = "HAdd.hAdd",
+    HSUB = "HSub.hSub",
+    HMUL = "HMul.hMul",
+    HDIV = "HDiv.hDiv",
+    HMOD = "HMod.hMod",
 }
 
 /// `Offset.inc o k'`.
 pub fn inc(o: &Offset, k: &Nat) -> Offset {
     match o.view() {
-        OffsetView::Num { k: k0 } => Offset::num(nat_add(k0, k)),
-        OffsetView::Add { e, k: k0 } => Offset::add(e.clone(), nat_add(k0, k)),
+        OffsetView::Num { k: k0 } => Offset::num(k0.add(k)),
+        OffsetView::Add { e, k: k0 } => Offset::add(e.clone(), k0.add(k)),
     }
 }
 
 /// `evalNat? e`: the value of a closed `Nat` term built from literals, `Nat.zero`, `Nat.succ`
 /// and `+ - * / %` (assuming the standard instances).
-fn eval_nat(e: &ObjRef) -> Option<Nat> {
-    unsafe {
-        match lean_obj_tag(e.raw()) {
-            // `.lit (.natVal n)`
-            9 => lit_nat(e),
-            // `.mdata _ e`
-            10 => eval_nat(e.field(1)),
-            // `.const Nat.zero ..`
-            4 => is_const_of(e, NAT_ZERO.get()).then(|| nat_of(0)),
-            // `.app ..` and `.mvar ..`
-            5 | 2 => eval_nat_visit(e),
-            _ => None,
-        }
+fn eval_nat(e: &Expr) -> Option<Nat> {
+    match e.view() {
+        ExprView::Lit { .. } => lit_nat(e),
+        ExprView::Mdata { expr, .. } => eval_nat(expr),
+        ExprView::Const { .. } => is_const_of(e, NAT_ZERO.get()).then(|| Nat::small(0)),
+        ExprView::App { .. } | ExprView::Mvar { .. } => eval_nat_visit(e),
+        _ => None,
     }
 }
 
 /// `evalNat?.visit e`.
-fn eval_nat_visit(e: &ObjRef) -> Option<Nat> {
+fn eval_nat_visit(e: &Expr) -> Option<Nat> {
     let (head, args) = spine(e);
     if let Some([_, n, _]) = app_of(&head, &args, OF_NAT.get(), 3) {
         return eval_nat(n);
     }
     if let Some([a]) = app_of(&head, &args, NAT_SUCC.get(), 1) {
-        return Some(nat_add(&eval_nat(a)?, &nat_of(1)));
+        return Some(eval_nat(a)?.add(&Nat::small(1)));
     }
-    let ops: [(O, unsafe fn(O, O) -> O); 5] = [
-        (HADD.get(), lean_nat_add),
-        (HSUB.get(), lean_nat_sub),
-        (HMUL.get(), lean_nat_mul),
-        (HDIV.get(), lean_nat_div),
-        (HMOD.get(), lean_nat_mod),
+    let ops: [(&Name, fn(&Nat, &Nat) -> Nat); 5] = [
+        (HADD.get(), |a, b| a.add(b)),
+        (HSUB.get(), |a, b| a.sub(b)),
+        (HMUL.get(), |a, b| a.mul(b)),
+        (HDIV.get(), |a, b| a.div(b)),
+        (HMOD.get(), |a, b| a.modulo(b)),
     ];
     for (c, op) in ops {
         if let Some([_, _, _, _, a, b]) = app_of(&head, &args, c, 6) {
             let a = eval_nat(a)?;
             let b = eval_nat(b)?;
-            return Some(nat(unsafe { op(a.as_raw(), b.as_raw()) }));
+            return Some(op(&a, &b));
         }
     }
     None
 }
 
 /// `isOffset? e`: `Nat.succ a` or `a + k` over `Nat` with `k` a numeral.
-pub fn is_offset_opt(e: &ObjRef) -> Option<Offset> {
+pub fn is_offset_opt(e: &Expr) -> Option<Offset> {
     let (head, args) = spine(e);
     if let Some([a]) = app_of(&head, &args, NAT_SUCC.get(), 1) {
-        return Some(inc(&is_offset_get(a), &nat_of(1)));
+        return Some(inc(&is_offset_get(a), &Nat::small(1)));
     }
     let [ty, _, _, _, a, b] = app_of(&head, &args, HADD.get(), 6)? else {
         unreachable!()
@@ -104,30 +95,28 @@ pub fn is_offset_opt(e: &ObjRef) -> Option<Offset> {
 }
 
 /// `isOffset?.get e`: `isOffset? e |>.getD (.add e 0)`.
-fn is_offset_get(e: &ObjRef) -> Offset {
-    is_offset_opt(e).unwrap_or_else(|| Offset::add(as_expr(e), nat_of(0)))
+fn is_offset_get(e: &Expr) -> Offset {
+    is_offset_opt(e).unwrap_or_else(|| Offset::add(e.clone(), Nat::small(0)))
 }
 
-fn is_succ_or_add(decl_name: O) -> bool {
-    unsafe {
-        lean_name_eq(decl_name, NAT_SUCC.get()) != 0 || lean_name_eq(decl_name, HADD.get()) != 0
-    }
+fn is_succ_or_add(decl_name: &Name) -> bool {
+    decl_name == NAT_SUCC.get() || decl_name == HADD.get()
 }
 
 /// `isOffset?' declName p`.
-pub fn is_offset_opt2(decl_name: O, p: &ObjRef) -> Option<Offset> {
+pub fn is_offset_opt2(decl_name: &Name, p: &Expr) -> Option<Offset> {
     if !is_succ_or_add(decl_name) {
         return None;
     }
     is_offset_opt(p)
 }
 
-fn is_nat_type(e: &ObjRef) -> bool {
+fn is_nat_type(e: &Expr) -> bool {
     is_const_of(e, NAT.get())
 }
 
 /// `isOffset e`.
-pub fn is_offset(e: &ObjRef) -> bool {
+pub fn is_offset(e: &Expr) -> bool {
     let (head, args) = spine(e);
     if app_of(&head, &args, NAT_SUCC.get(), 1).is_some() {
         return true;
@@ -139,44 +128,42 @@ pub fn is_offset(e: &ObjRef) -> bool {
 }
 
 /// `isQuasiOffset p`: `a + k` over `Nat` with loose bound variables in `k`.
-pub fn is_quasi_offset(p: &ObjRef) -> bool {
+pub fn is_quasi_offset(p: &Expr) -> bool {
     let (head, args) = spine(p);
     match app_of(&head, &args, HADD.get(), 6) {
-        Some([ty, _, _, _, _, k]) => {
-            is_nat_type(ty) && unsafe { l_Lean_Expr_hasLooseBVars(k.raw()) != 0 }
-        }
+        Some([ty, _, _, _, _, k]) => is_nat_type(ty) && has_loose_b_vars(k),
         _ => false,
     }
 }
 
 /// `isOffset' declName p`.
-pub fn is_offset2(decl_name: O, p: &ObjRef) -> bool {
+pub fn is_offset2(decl_name: &Name, p: &Expr) -> bool {
     is_succ_or_add(decl_name) && is_offset(p)
 }
 
 /// `toOffset e`.
-pub fn to_offset(e: &ObjRef) -> Offset {
+pub fn to_offset(e: &Expr) -> Offset {
     let (head, args) = spine(e);
     if let Some([a]) = app_of(&head, &args, NAT_SUCC.get(), 1) {
-        return inc(&to_offset(a), &nat_of(1));
+        return inc(&to_offset(a), &Nat::small(1));
     }
     if let Some([_, _, _, _, a, b]) = app_of(&head, &args, HADD.get(), 6) {
         return match get_nat_value(b) {
             Some(n) => inc(&to_offset(a), &n),
-            None => Offset::add(as_expr(e), nat_of(0)),
+            None => Offset::add(e.clone(), Nat::small(0)),
         };
     }
     if let Some([_, n, _]) = app_of(&head, &args, OF_NAT.get(), 3) {
         return match lit_nat(n) {
             Some(n) => Offset::num(n),
-            None => Offset::add(as_expr(e), nat_of(0)),
+            None => Offset::add(e.clone(), Nat::small(0)),
         };
     }
-    Offset::add(as_expr(e), nat_of(0))
+    Offset::add(e.clone(), Nat::small(0))
 }
 
 /// `isNatExpr e`: a numeral, `Nat.succ`, or an arithmetic operation whose result type is `Nat`.
-fn is_nat_expr(e: &ObjRef) -> bool {
+fn is_nat_expr(e: &Expr) -> bool {
     let (head, args) = spine(e);
     if let Some([ty, _, _]) = app_of(&head, &args, OF_NAT.get(), 3) {
         return is_nat_type(ty);
@@ -193,46 +180,31 @@ fn is_nat_expr(e: &ObjRef) -> bool {
 }
 
 /// `isNatValue? e`.
-pub fn is_nat_value(e: &ObjRef) -> Option<Nat> {
+pub fn is_nat_value(e: &Expr) -> Option<Nat> {
     if is_nat_expr(e) { eval_nat(e) } else { None }
-}
-
-fn own(o: O) -> ObjRef {
-    unsafe { ObjRef::from_owned(o) }
-}
-
-/// An `Option` (owned), the value owned.
-fn option(v: Option<O>) -> O {
-    unsafe {
-        match v {
-            Some(v) => {
-                let o = lean_alloc_ctor(1, 1, 0);
-                lean_ctor_set(o, 0, v);
-                o
-            }
-            None => lean_box(0),
-        }
-    }
 }
 
 slean_leanobj::entry!(MODULE, "Lean.Meta.Sym.Offset.inc",
     fn l_Lean_Meta_Sym_Offset_inc(o: O, k: O) -> O, owned [o],
-    inc(&Offset::from_raw(o), &*(&k as *const O as *const Nat)).into_raw());
+    into_raw(inc(&from_raw(o), borrow(&k))));
 slean_leanobj::entry!(MODULE, "Lean.Meta.Sym.isOffset?",
-    fn l_Lean_Meta_Sym_isOffset_x3f(e: O) -> O, owned [e], option(is_offset_opt(&own(e)).map(Offset::into_raw)));
+    fn l_Lean_Meta_Sym_isOffset_x3f(e: O) -> O, owned [e],
+    into_raw(LOption::from_option(is_offset_opt(&from_raw(e)))));
 slean_leanobj::entry!(MODULE, "Lean.Meta.Sym.isOffset?'",
     fn l_Lean_Meta_Sym_isOffset_x3f_x27(d: O, p: O) -> O, owned [p],
-    option(is_offset_opt2(d, &own(p)).map(Offset::into_raw)));
+    into_raw(LOption::from_option(is_offset_opt2(borrow(&d), &from_raw(p)))));
 slean_leanobj::entry!(MODULE, "Lean.Meta.Sym.isOffset",
-    fn l_Lean_Meta_Sym_isOffset(e: O) -> u8, owned [e], u8::from(is_offset(&own(e))));
+    fn l_Lean_Meta_Sym_isOffset(e: O) -> u8, owned [e], u8::from(is_offset(&from_raw(e))));
 slean_leanobj::entry!(MODULE, "Lean.Meta.Sym.isQuasiOffset",
-    fn l_Lean_Meta_Sym_isQuasiOffset(e: O) -> u8, owned [e], u8::from(is_quasi_offset(&own(e))));
+    fn l_Lean_Meta_Sym_isQuasiOffset(e: O) -> u8, owned [e], u8::from(is_quasi_offset(&from_raw(e))));
 slean_leanobj::entry!(MODULE, "Lean.Meta.Sym.isOffset'",
-    fn l_Lean_Meta_Sym_isOffset_x27(d: O, p: O) -> u8, owned [p], u8::from(is_offset2(d, &own(p))));
+    fn l_Lean_Meta_Sym_isOffset_x27(d: O, p: O) -> u8, owned [p],
+    u8::from(is_offset2(borrow(&d), &from_raw(p))));
 slean_leanobj::entry!(MODULE, "Lean.Meta.Sym.toOffset",
-    fn l_Lean_Meta_Sym_toOffset(e: O) -> O, owned [e], to_offset(&own(e)).into_raw());
+    fn l_Lean_Meta_Sym_toOffset(e: O) -> O, owned [e], into_raw(to_offset(&from_raw(e))));
 slean_leanobj::entry!(MODULE, "Lean.Meta.Sym.isNatValue?",
-    fn l_Lean_Meta_Sym_isNatValue_x3f(e: O) -> O, owned [e], option(is_nat_value(&own(e)).map(Nat::into_raw)));
+    fn l_Lean_Meta_Sym_isNatValue_x3f(e: O) -> O, owned [e],
+    into_raw(LOption::from_option(is_nat_value(&from_raw(e)))));
 
 macro_rules! boxed {
     ($boxed:ident, $name:ident, ($($a:ident),*), dec: [$($d:ident),*], $wrap:expr) => {
@@ -278,7 +250,7 @@ slean_leanobj::module_init! {
     aliases: [];
     runtime: |_| {
         unsafe {
-            let d = Offset::num(nat_of(0)).into_raw();
+            let d = into_raw(Offset::num(Nat::small(0)));
             lean_mark_persistent(d);
             l_Lean_Meta_Sym_instInhabitedOffset_default = d;
             l_Lean_Meta_Sym_instInhabitedOffset = d;

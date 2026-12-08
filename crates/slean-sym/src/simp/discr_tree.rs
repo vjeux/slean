@@ -186,8 +186,12 @@ fn push_args(root: bool, fn_infos: O, todo: &mut Vec<ObjRef>, e: O) -> Key {
         }
         4 => {
             let decl_name = field(f, 0);
-            let er = unsafe { ObjRef::from_borrowed(e) };
-            if !root && (is_offset2(decl_name, &er) || is_quasi_offset(&er)) {
+            // SAFETY: `e` and its head's name are borrowed for the call.
+            let (dn, ex): (
+                &lean_types::init::prelude::Name,
+                &lean_types::lean::expr::Expr,
+            ) = unsafe { (lean_obj::ffi::borrow(&decl_name), lean_obj::ffi::borrow(&e)) };
+            if !root && (is_offset2(dn, ex) || is_quasi_offset(ex)) {
                 return Key::star();
             }
             let num_args = get_app_num_args(e);

@@ -258,7 +258,7 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
     ("slean-lake", 362),
     ("slean-meta", 324),
     ("slean-parser", 328),
-    ("slean-sym", 187),
+    ("slean-sym", 150),
     ("slean-tactic", 11),
 ];
 

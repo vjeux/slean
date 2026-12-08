@@ -1,38 +1,34 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Sym/IsClass.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0): `isClass?` without reduction or metavariable instantiation.
+//!
+//! On lean-types' handles (SAFETY.md), calling compiled Lean through lean-calls; the entry points
+//! below still take raw pointers until IR's `export!`.
 
+use lean_calls::lean::class::is_class as env_is_class;
+use lean_obj::ffi::{borrow, from_raw, into_raw};
+use lean_types::Option as LOption;
+use lean_types::init::prelude::Name;
+use lean_types::lean::environment::LeanEnvironment;
+use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::prelude::*;
 use slean_leanobj::compiled::O;
-use slean_leanobj::obj::ObjRef;
 use slean_rt::lean::*;
 
 const MODULE: &str = "Lean.Meta.Sym.IsClass";
 
-unsafe extern "C" {
-    fn l_Lean_isClass(env: O, n: O) -> u8;
-}
-
 /// `isClass? env type`: the class at the head of `type`, under binders, `let`s and annotations.
-pub fn is_class(env: &ObjRef, ty: &ObjRef) -> Option<ObjRef> {
+pub fn is_class(env: &LeanEnvironment, ty: &Expr) -> Option<Name> {
     let mut e = ty;
-    unsafe {
-        loop {
-            match lean_obj_tag(e.raw()) {
-                // `.letE _ _ _ b _`
-                8 => e = e.field(3),
-                // `.forallE _ _ b _`
-                7 => e = e.field(2),
-                // `.mdata _ b`
-                10 => e = e.field(1),
-                // `.app f _`
-                5 => e = e.field(0),
-                // `.const n _`
-                4 => {
-                    let n = e.field(0);
-                    return (l_Lean_isClass(env.clone().into_raw(), n.raw()) != 0)
-                        .then(|| n.clone());
-                }
-                _ => return None,
+    loop {
+        match e.view() {
+            ExprView::LetE { body, .. } => e = body,
+            ExprView::ForallE { body, .. } => e = body,
+            ExprView::Mdata { expr, .. } => e = expr,
+            ExprView::App { r#fn, .. } => e = r#fn,
+            ExprView::Const { decl_name, .. } => {
+                return env_is_class(env.clone(), decl_name).then(|| decl_name.clone());
             }
+            _ => return None,
         }
     }
 }
@@ -40,15 +36,8 @@ pub fn is_class(env: &ObjRef, ty: &ObjRef) -> Option<ObjRef> {
 slean_leanobj::entry!(MODULE, "Lean.Meta.Sym.isClass?",
 fn l_Lean_Meta_Sym_isClass_x3f(env: O, ty: O) -> O, owned [env],
 {
-    let env = ObjRef::from_owned(env);
-    match is_class(&env, &ObjRef::from_borrowed(ty)) {
-        Some(n) => {
-            let o = lean_alloc_ctor(1, 1, 0);
-            lean_ctor_set(o, 0, n.into_raw());
-            o
-        }
-        None => lean_box(0),
-    }
+    let env: LeanEnvironment = from_raw(env);
+    into_raw(LOption::from_option(is_class(&env, borrow(&ty))))
 });
 
 #[unsafe(no_mangle)]
