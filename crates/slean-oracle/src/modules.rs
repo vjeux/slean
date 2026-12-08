@@ -115,47 +115,18 @@ struct Compiled {
     usage: Usage,
 }
 
-fn compile(ctx: &Ctx, t: &ModuleTask, slean_side: bool) -> Result<Compiled, String> {
-    let (lean, side_id) = match (&ctx.slean, slean_side) {
-        (Some(sl), true) => (
-            ctx.slean_toolchain()?.join("bin").join("lean"),
-            KeyBuilder::new("slean-side")
-                .hash(sl.id)
-                .hash(ctx.reference_id)
-                .finish(),
-        ),
-        _ => (ctx.reference.bin("lean"), ctx.reference_id),
+/// The command that compiles `t` on one side with every output redirected into `dir`, and the
+/// outputs it writes (name, path). Used by the comparison and by `xtask perf`.
+pub fn compile_spec(
+    ctx: &Ctx,
+    t: &ModuleTask,
+    slean_side: bool,
+    dir: &Path,
+) -> Result<(Spec, Vec<(String, PathBuf)>), String> {
+    let lean = match (&ctx.slean, slean_side) {
+        (Some(_), true) => ctx.slean_toolchain()?.join("bin").join("lean"),
+        _ => ctx.reference.bin("lean"),
     };
-    let mut k = KeyBuilder::new("module");
-    k.u64(2)
-        .u64(if slean_side {
-            0
-        } else {
-            crate::corpus::reference_padding_count(ctx)
-        })
-        .hash(side_id)
-        .str(&t.lean_path);
-    for a in &t.args {
-        k.str(a);
-    }
-    for (key, v) in &t.env {
-        k.str(key).str(v);
-    }
-    for i in &t.inputs {
-        k.str(&i.to_string_lossy()).hash(ctx.file_hash(i)?);
-    }
-    let key = k.finish().hex();
-    let ns = if slean_side {
-        "slean-module"
-    } else {
-        "reference-module"
-    };
-    if let Some(c) = ctx.cache.get::<Compiled>(ns, &key) {
-        return Ok(c);
-    }
-    let dir = ctx.work.join("tmp").join("modules").join(&key[..16]);
-    crate::fetch::remove_tree(&dir)?;
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     // The arguments with every output redirected into `dir`.
     let mut args = t.args.clone();
     let mut outs: Vec<(String, PathBuf)> = vec![];
@@ -200,6 +171,48 @@ fn compile(ctx: &Ctx, t: &ModuleTask, slean_side: bool) -> Result<Compiled, Stri
             spec = spec.env(k, v);
         }
     }
+    Ok((spec, outs))
+}
+
+fn compile(ctx: &Ctx, t: &ModuleTask, slean_side: bool) -> Result<Compiled, String> {
+    let side_id = match (&ctx.slean, slean_side) {
+        (Some(sl), true) => KeyBuilder::new("slean-side")
+            .hash(sl.id)
+            .hash(ctx.reference_id)
+            .finish(),
+        _ => ctx.reference_id,
+    };
+    let mut k = KeyBuilder::new("module");
+    k.u64(2)
+        .u64(if slean_side {
+            0
+        } else {
+            crate::corpus::reference_padding_count(ctx)
+        })
+        .hash(side_id)
+        .str(&t.lean_path);
+    for a in &t.args {
+        k.str(a);
+    }
+    for (key, v) in &t.env {
+        k.str(key).str(v);
+    }
+    for i in &t.inputs {
+        k.str(&i.to_string_lossy()).hash(ctx.file_hash(i)?);
+    }
+    let key = k.finish().hex();
+    let ns = if slean_side {
+        "slean-module"
+    } else {
+        "reference-module"
+    };
+    if let Some(c) = ctx.cache.get::<Compiled>(ns, &key) {
+        return Ok(c);
+    }
+    let dir = ctx.work.join("tmp").join("modules").join(&key[..16]);
+    crate::fetch::remove_tree(&dir)?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let (spec, outs) = compile_spec(ctx, t, slean_side, &dir)?;
     let out = dir.join("stdout.txt");
     let err = dir.join("stderr.txt");
     let o = process::run_split(&spec, &out, &err)?;

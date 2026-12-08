@@ -269,14 +269,27 @@ fn run_specs(ctx: &Ctx, item: &Item, slean_side: bool) -> Result<(Vec<Spec>, Spe
                 .collect::<Result<Vec<_>, _>>()?;
             Ok((setup, corpus::cmd_step_spec(t, &t.step, &bin, &dir)?, 0))
         }
-        _ => Err(format!("{}: not a kernel or command item", item.id)),
+        Task::Module(t) => {
+            // A fresh output directory per side; the module's inputs are already built.
+            let dir = ctx
+                .work
+                .join("tmp")
+                .join("perf-modules")
+                .join(if slean_side { "slean" } else { "reference" })
+                .join(crate::coverage::item_key(&item.id));
+            crate::fetch::remove_tree(&dir)?;
+            std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+            let (spec, _) = crate::modules::compile_spec(ctx, t, slean_side, &dir)?;
+            Ok((vec![], spec, 0))
+        }
+        _ => Err(format!("{}: not a kernel, command or module item", item.id)),
     }
 }
 
 fn measurable(item: &Item) -> bool {
     matches!(
         item.task,
-        Task::Kernel(_) | Task::Cmd(_) | Task::OleanCheck(_)
+        Task::Kernel(_) | Task::Cmd(_) | Task::OleanCheck(_) | Task::Module(_)
     )
 }
 

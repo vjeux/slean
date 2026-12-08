@@ -39,6 +39,9 @@ struct PerfArgs {
     /// Rounds: each side runs this many times per item, alternating; the best is kept.
     #[arg(long, default_value_t = 3)]
     runs: u32,
+    /// Extra environment of slean's measured runs, `KEY=VALUE` (repeatable), e.g. `SLEAN_RUST=none`.
+    #[arg(long)]
+    slean_env: Vec<String>,
     /// The slean binary (default: build `slean` in release mode).
     #[arg(long)]
     slean: Option<PathBuf>,
@@ -100,10 +103,21 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let slean = if a.reference_only {
         None
     } else {
-        Some(Slean::new(&match a.slean {
+        let bin = match a.slean {
             Some(p) => p,
             None => build_slean()?,
-        })?)
+        };
+        // `--slean-env KEY=VALUE`: measured with that environment (e.g. SLEAN_RUST=none).
+        let env = a
+            .slean_env
+            .iter()
+            .map(|kv| {
+                kv.split_once('=')
+                    .map(|(k, v)| (k.to_string(), v.to_string()))
+                    .ok_or_else(|| format!("--slean-env {kv}: expected KEY=VALUE"))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        Some(Slean::with_env(&bin, env)?)
     };
     let jobs = a.jobs.unwrap_or_else(|| {
         std::thread::available_parallelism()
