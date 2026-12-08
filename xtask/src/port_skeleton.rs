@@ -193,11 +193,25 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 own.insert(n.to_string());
             }
         }
-        ported = crate_defined_symbols(&krate)?
-            .into_iter()
-            .filter(|s| !own.contains(s))
-            .collect();
-        // Files the skeleton does not declare yet are not in the rlib: their `fn` definitions.
+        // A crate that does not build (a file defines what the skeleton still forwards) leaves the
+        // text scan below alone.
+        ported = match crate_defined_symbols(&krate) {
+            Ok(defined) => defined.into_iter().filter(|s| !own.contains(s)).collect(),
+            Err(e) => {
+                // What the current skeleton does not define was ported before.
+                eprintln!(
+                    "port-skeleton: {e}; keeping what {} does not forward",
+                    out_file.display()
+                );
+                required_names
+                    .iter()
+                    .filter(|s| !own.contains(*s))
+                    .cloned()
+                    .collect()
+            }
+        };
+        // `fn` definitions in the port's files (those the rlib lacks: files not declared yet, or a
+        // crate that does not build); macro-generated ones come from the rlib.
         for f in files
             .iter()
             .filter(|f| f.extension().is_some_and(|e| e == "rs") && **f != out_file)

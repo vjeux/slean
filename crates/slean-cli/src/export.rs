@@ -1,7 +1,7 @@
 //! `slean export <modules…> [-- <constants…>]`: like the toolchain's `leanexport` (lean4
 //! `src/LeanExport.lean`): the lean4export NDJSON of those constants (every non-internal
 //! constant of the environment if none are given) and their dependencies, read from the
-//! `.olean` files found through `LEAN_PATH` (then `$LEAN_SYSROOT/lib/lean`).
+//! `.olean` files found through `LEAN_PATH`, then the toolchain's `lib/lean`.
 
 use slean_olean::closure::{ModName, SearchPath};
 use slean_olean::export::{Options, export, load};
@@ -25,12 +25,37 @@ fn name_components(s: &str) -> Vec<String> {
     out
 }
 
+/// The toolchain's root, as Lean's `findSysroot` (Lean/Util/Path.lean) finds it: `LEAN_SYSROOT`,
+/// else `lean --print-prefix`; failing both, the toolchain this binary is in (`<root>/bin/`).
+fn sysroot() -> Option<PathBuf> {
+    if let Some(root) = std::env::var_os("LEAN_SYSROOT") {
+        return Some(PathBuf::from(root));
+    }
+    if let Ok(out) = std::process::Command::new("lean")
+        .arg("--print-prefix")
+        .output()
+        && out.status.success()
+    {
+        let root = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        if !root.is_empty() {
+            return Some(PathBuf::from(root));
+        }
+    }
+    let exe = std::env::current_exe().ok()?;
+    let root = exe.parent()?.parent()?;
+    root.join("lib")
+        .join("lean")
+        .is_dir()
+        .then(|| root.to_path_buf())
+}
+
+/// `initSearchPath`: `LEAN_PATH`, then the sysroot's `lib/lean`.
 fn search_path() -> SearchPath {
     let mut dirs: Vec<PathBuf> = std::env::var_os("LEAN_PATH")
         .map(|p| std::env::split_paths(&p).collect())
         .unwrap_or_default();
-    if let Some(root) = std::env::var_os("LEAN_SYSROOT") {
-        dirs.push(PathBuf::from(root).join("lib").join("lean"));
+    if let Some(root) = sysroot() {
+        dirs.push(root.join("lib").join("lean"));
     }
     SearchPath::new(dirs)
 }

@@ -111,6 +111,18 @@ unsafe fn modify_state_core(
         if let Some(g) = bump {
             // `{ env with base.private.extGens := extGens.modify g (· + 1),
             //   base.private.trackedGen := trackedGen + 1 }`
+            // Lean's compiled update allocates a new environment cell and holds a second reference
+            // to `base` and `private` while it checks them, so it copies all three even when they
+            // are exclusive (`extGens` only when shared, as Rust): charge the copies Rust skips.
+            let base = lean_ctor_get(env, 0);
+            let private = lean_ctor_get(base, 0);
+            let env_excl = lean_is_exclusive(env);
+            let base_excl = env_excl && lean_is_exclusive(base);
+            let private_excl = base_excl && lean_is_exclusive(private);
+            let skipped = u64::from(env_excl) + u64::from(base_excl) + u64::from(private_excl);
+            if skipped > 0 {
+                slean_leanobj::abi::add_heartbeats(skipped);
+            }
             env = update_private(env, |private| {
                 let private = update_field(private, 8, 1, 5, |gens| {
                     array_modify(gens, g, |n| {

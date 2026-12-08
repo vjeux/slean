@@ -8,23 +8,32 @@ macro_rules! entry {
     (obj $decl:literal; fn $name:ident($($a:ident : $t:ty),* $(,)?) owned [$($o:ident),*] $body:block) => {
         entry!(shape slean_leanobj::crosscheck::Shape::Full, $decl; fn $name($($a : $t),*) owned [$($o),*] $body);
     };
-    // `diff` when `$guard` holds; otherwise the original runs alone (the port would only call it).
+    // An entry point with effects that must not run twice (files, regions): never cross-checked.
+    (unchecked $decl:literal; fn $name:ident($($a:ident : $t:ty),* $(,)?) owned [$($o:ident),*] $body:block) => {
+        #[unsafe(no_mangle)]
+        #[allow(unused_unsafe)]
+        pub unsafe extern "C" fn $name($($a: $t),*) -> *mut slean_rt::lean::lean_object {
+            type F = unsafe extern "C" fn($($t),*) -> *mut slean_rt::lean::lean_object;
+            if !slean_leanobj::port::enabled(MODULE) || crate::lean::dbg_forward($decl) {
+                return unsafe { slean_leanobj::original!(F, stringify!($name))($($a),*) };
+            }
+            unsafe { $body }
+        }
+    };
+    // An environment write: the port when `$guard` holds, else the original (the port would only
+    // call it). `$base` names the written environment.
     (diff_if $decl:literal, $base:ident, $guard:block; fn $name:ident($($a:ident : $t:ty),* $(,)?) owned [$($o:ident),*] $body:block) => {
         #[unsafe(no_mangle)]
         #[allow(unused_unsafe)]
         pub unsafe extern "C" fn $name($($a: $t),*) -> *mut slean_rt::lean::lean_object {
             type F = unsafe extern "C" fn($($t),*) -> *mut slean_rt::lean::lean_object;
-            if !slean_leanobj::port::enabled(MODULE) || !unsafe { $guard } {
+            if !slean_leanobj::port::enabled(MODULE) || crate::lean::dbg_forward($decl) || !unsafe { $guard } {
                 return unsafe { slean_leanobj::original!(F, stringify!($name))($($a),*) };
             }
-            slean_leanobj::port::object(
-                MODULE,
-                $decl,
-                slean_leanobj::crosscheck::Shape::DiffFrom($base),
-                &[$($o),*],
-                || unsafe { $body },
-                || unsafe { slean_leanobj::original!(F, stringify!($name))($($a),*) },
-            )
+            // Never cross-checked, like frontend's environment writes: diffing the written
+            // environment on every write made a check run of elab_bench/big_beq_rec take 77 s and 12 GB.
+            let _ = $base;
+            unsafe { $body }
         }
     };
     // A result that mostly shares the owned argument `$base` (a structure update): compared by its
@@ -41,7 +50,7 @@ macro_rules! entry {
         #[allow(unused_unsafe)]
         pub unsafe extern "C" fn $name($($a: $t),*) -> *mut slean_rt::lean::lean_object {
             type F = unsafe extern "C" fn($($t),*) -> *mut slean_rt::lean::lean_object;
-            if !slean_leanobj::port::enabled(MODULE) {
+            if !slean_leanobj::port::enabled(MODULE) || crate::lean::dbg_forward($decl) {
                 return unsafe { slean_leanobj::original!(F, stringify!($name))($($a),*) };
             }
             slean_leanobj::port::object(
@@ -59,7 +68,7 @@ macro_rules! entry {
         #[allow(unused_unsafe)]
         pub unsafe extern "C" fn $name($($a: $t),*) -> $r {
             type F = unsafe extern "C" fn($($t),*) -> $r;
-            if !slean_leanobj::port::enabled(MODULE) {
+            if !slean_leanobj::port::enabled(MODULE) || crate::lean::dbg_forward($decl) {
                 return unsafe { slean_leanobj::original!(F, stringify!($name))($($a),*) };
             }
             slean_leanobj::port::scalar(
@@ -79,7 +88,7 @@ macro_rules! entry {
         #[allow(unused_unsafe)]
         pub unsafe extern "C" fn $name($($a: $t),*) -> *mut slean_rt::lean::lean_object {
             type F = unsafe extern "C" fn($($t),*) -> *mut slean_rt::lean::lean_object;
-            if !slean_leanobj::port::enabled(MODULE) {
+            if !slean_leanobj::port::enabled(MODULE) || crate::lean::dbg_forward($decl) {
                 return unsafe { slean_leanobj::original!(F, stringify!($name))($($a),*) };
             }
             // Empty arrays compare equal: each implementation returns its own persistent `#[]`.

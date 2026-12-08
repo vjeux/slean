@@ -8,13 +8,9 @@
 //! moduleNames (4).
 
 use super::MODULE;
+use super::scope::lean_elab_environment_to_kernel_env;
 use crate::lean::data::Obj;
 use slean_rt::lean::*;
-
-unsafe extern "C" {
-    // `Lean.Environment.toKernelEnv` (`@[export]`, in this module).
-    fn lean_elab_environment_to_kernel_env(env: Obj) -> Obj;
-}
 
 /// Field 4: `asyncCtx? : Option AsyncContext`.
 const ASYNC_CTX: u32 = 4;

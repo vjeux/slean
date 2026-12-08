@@ -6,9 +6,8 @@
 //! statsFn. `PersistentEnvExtensionState`: importedEntries (per imported module), state.
 
 use super::MODULE;
-use crate::lean::data::Obj;
+use crate::lean::data::{Obj, empty_array};
 use slean_rt::lean::*;
-use std::sync::OnceLock;
 
 unsafe extern "C" {
     // Still Lean's: `EnvExtension.getStateImpl` (its panic names the source position).
@@ -17,16 +16,6 @@ unsafe extern "C" {
         ext: Obj,
         exts: Obj,
     ) -> Obj;
-}
-
-/// A persistent `#[]`, as Lean's closed term.
-fn empty_array() -> Obj {
-    static EMPTY: OnceLock<usize> = OnceLock::new();
-    *EMPTY.get_or_init(|| unsafe {
-        let a = lean_alloc_array(0, 0);
-        lean_mark_persistent(a);
-        a as usize
-    }) as Obj
 }
 
 entry!(obj "Lean.instInhabitedPersistentEnvExtensionState"; fn l_Lean_instInhabitedPersistentEnvExtensionState___redArg(inst: Obj) owned [inst] {

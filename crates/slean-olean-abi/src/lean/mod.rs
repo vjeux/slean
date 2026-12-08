@@ -19,3 +19,21 @@ pub fn entry_points() -> Vec<*const ()> {
     v.shrink_to_fit();
     v
 }
+
+/// Debugging: entry points whose Lean name contains one of `SLEAN_ENV_FORWARD`'s comma-separated
+/// substrings run the original.
+pub(crate) fn dbg_forward(decl: &str) -> bool {
+    static PATS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    PATS.get_or_init(|| {
+        std::env::var("SLEAN_ENV_FORWARD")
+            .map(|s| {
+                s.split(',')
+                    .filter(|p| !p.is_empty())
+                    .map(String::from)
+                    .collect()
+            })
+            .unwrap_or_default()
+    })
+    .iter()
+    .any(|p| decl.contains(p.as_str()))
+}

@@ -3,7 +3,7 @@
 //! header; `quotInit` scalar) and its exports to the C++ kernel.
 
 use super::MODULE;
-use crate::lean::data::{Obj, smap_find, some};
+use crate::lean::data::{Obj, phashmap_find, phashmap_insert, smap_find, smap_insert, some};
 use slean_rt::lean::*;
 
 /// `Kernel.Environment` has 8 object fields, then the `quotInit` byte; `Kernel.Diagnostics` has
@@ -196,5 +196,69 @@ pub fn entry_points() -> Vec<*const ()> {
         lean_environment_mark_quot_init as *const (),
         l_Lean_Kernel_Environment_enableDiag as *const (),
         l_Lean_Kernel_getDiagnostics as *const (),
+        lean_environment_add as *const (),
+        lean_kernel_record_unfold as *const (),
     ]
 }
+
+unsafe extern "C" {
+    // `Lean.Declaration`.
+    fn l_Lean_ConstantInfo_name(c: Obj) -> Obj;
+}
+
+entry!(diff_if "Lean.Kernel.Environment.add", env, {
+    // Stage 1 (the imported constants' hash map) inserts with Lean's code.
+    *lean_ctor_scalar_cptr(lean_ctor_get(env, 0)) == 0
+}; fn lean_environment_add(env: Obj, cinfo: Obj) owned [env, cinfo] {
+    // `{ env with constants := env.constants.insert cinfo.name cinfo }`
+    let (cell, fields, quot_init) = if lean_is_exclusive(env) {
+        (Some(env), None, 0)
+    } else {
+        let q = *lean_ctor_scalar_cptr(env);
+        (None, Some(copy_fields(env, None)), q)
+    };
+    let constants = match &fields {
+        Some(f) => f[0],
+        None => lean_ctor_get(env, 0),
+    };
+    let name = l_Lean_ConstantInfo_name(cinfo);
+    let Some(constants) = smap_insert(constants, name, cinfo) else {
+        unreachable!("stage 1 is Lean's");
+    };
+    match (cell, fields) {
+        (Some(e), _) => {
+            lean_ctor_set(e, 0, constants);
+            e
+        }
+        (None, Some(mut f)) => {
+            f[0] = constants;
+            alloc_env(&f, quot_init)
+        }
+        (None, None) => unreachable!(),
+    }
+});
+
+entry!(obj "Lean.Kernel.Diagnostics.recordUnfold"; fn lean_kernel_record_unfold(d: Obj, decl_name: Obj) owned [d, decl_name] {
+    // `if d.enabled then { d with unfoldCounter := d.unfoldCounter.insert declName (count + 1) }`
+    let enabled = *lean_ctor_scalar_cptr(d);
+    if enabled == 0 {
+        lean_dec(decl_name);
+        return d;
+    }
+    let counter = lean_ctor_get(d, 0);
+    lean_inc_ref(counter);
+    lean_dec_ref(d);
+    let n = match phashmap_find(counter, decl_name) {
+        Some(c) => {
+            // The lookup's `some`, built and dropped by Lean.
+            slean_leanobj::abi::add_heartbeats(1);
+            lean_nat_add(c, lean_unsigned_to_nat(1))
+        }
+        None => lean_unsigned_to_nat(1),
+    };
+    let counter = phashmap_insert(counter, decl_name, n);
+    let r = lean_alloc_ctor(0, 1, 1);
+    lean_ctor_set(r, 0, counter);
+    *lean_ctor_scalar_cptr(r) = enabled;
+    r
+});

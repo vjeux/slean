@@ -304,5 +304,31 @@ pub fn entry_points() -> Vec<*const ()> {
         l_Lean_Environment_isConstructor as *const (),
         l_Lean_Environment_isSafeDefinition as *const (),
         l_Lean_Environment_getModuleIdx_x3f as *const (),
+        l_Lean_Environment_hasExposedBody___boxed as *const (),
     ]
+}
+
+unsafe extern "C" {
+    // `Lean.Declaration` (`c` borrowed).
+    fn l_Lean_ConstantInfo_hasValue(c: Obj, allow_opaque: u8) -> u8;
+}
+
+entry!(scalar "Lean.Environment.hasExposedBody"; fn l_Lean_Environment_hasExposedBody(env: Obj, n: Obj) -> u8; owned [env, n] {
+    // `env.setExporting true |>.find? n |>.any (·.hasValue)`
+    let env = super::scope::l_Lean_Environment_setExporting(env, 1);
+    let r = l_Lean_Environment_find_x3f(env, n, 0);
+    if lean_is_scalar(r) {
+        return 0;
+    }
+    let c = lean_ctor_get(r, 0);
+    lean_inc(c);
+    lean_dec_ref(r);
+    let b = l_Lean_ConstantInfo_hasValue(c, 0);
+    lean_dec(c);
+    b
+});
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_Lean_Environment_hasExposedBody___boxed(env: Obj, n: Obj) -> Obj {
+    unsafe { lean_box(l_Lean_Environment_hasExposedBody(env, n) as usize) }
 }

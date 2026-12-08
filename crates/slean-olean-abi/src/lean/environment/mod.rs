@@ -7,11 +7,18 @@ mod elim;
 mod ext;
 mod getstate;
 mod getters;
+mod imports;
+mod instantiate;
+mod io;
 mod kernel;
 mod lookup;
 mod modify;
 mod persistent;
 mod recording;
+mod register;
+mod scope;
+mod small;
+mod wrappers;
 
 pub(crate) const MODULE: &str = "Lean.Environment";
 
@@ -19,11 +26,6 @@ pub(crate) const MODULE: &str = "Lean.Environment";
 pub const REQUIRED: usize = 392;
 
 slean_leanobj::forward! {
-    fn l_Lean_ConstantInfo_instantiateTypeLevelParams(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_ConstantInfo_instantiateTypeLevelParams___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_ConstantInfo_instantiateValueLevelParams_x21(a0: *mut lean_object, a1: *mut lean_object, a2: u8) -> *mut lean_object;
-    fn l_Lean_ConstantInfo_instantiateValueLevelParams_x21___boxed(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_ConstantVal_instantiateTypeLevelParams(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
     fn l_Lean_EnvExtension_asyncMayModify(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object, a4: *mut lean_object) -> u8;
     fn l_Lean_EnvExtension_asyncMayModify___boxed(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object, a4: *mut lean_object) -> *mut lean_object;
     fn l_Lean_EnvExtension_asyncMayModify___redArg(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object) -> u8;
@@ -59,11 +61,8 @@ slean_leanobj::forward! {
     fn l_Lean_Environment_evalConst___redArg(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: u8) -> *mut lean_object;
     fn l_Lean_Environment_findTask(a0: *mut lean_object, a1: *mut lean_object, a2: u8) -> *mut lean_object;
     fn l_Lean_Environment_findTask___boxed(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_Environment_freeRegions___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
     fn l_Lean_Environment_getLocalConstantInfos(a0: *mut lean_object, a1: u8) -> *mut lean_object;
     fn l_Lean_Environment_getLocalConstantInfos___boxed(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_Environment_hasExposedBody(a0: *mut lean_object, a1: *mut lean_object) -> u8;
-    fn l_Lean_Environment_hasExposedBody___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
     fn l_Lean_Environment_hasUnsafe(a0: *mut lean_object, a1: *mut lean_object) -> u8;
     fn l_Lean_Environment_hasUnsafe___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
     fn l_Lean_Environment_importEnv_x3f(a0: *mut lean_object) -> *mut lean_object;
@@ -80,40 +79,24 @@ slean_leanobj::forward! {
     fn l_Lean_Environment_registerConstAdded(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
     fn l_Lean_Environment_replayConsts(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: u8) -> *mut lean_object;
     fn l_Lean_Environment_replayConsts___boxed(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object, a4: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_Environment_setExporting(a0: *mut lean_object, a1: u8) -> *mut lean_object;
-    fn l_Lean_Environment_setExporting___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
     fn l_Lean_Environment_setMainModule(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_Environment_unlockAsync(a0: *mut lean_object) -> *mut lean_object;
     fn l_Lean_ImportStateM_run(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object) -> *mut lean_object;
     fn l_Lean_ImportStateM_run___boxed(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object) -> *mut lean_object;
     fn l_Lean_ImportState_imageKey(a0: *mut lean_object) -> *mut lean_object;
     fn l_Lean_ImportState_imageKey___boxed(a0: *mut lean_object) -> *mut lean_object;
     fn l_Lean_ImportState_markAllExported(a0: *mut lean_object) -> *mut lean_object;
     fn l_Lean_Kernel_Environment_addDeclCore___boxed(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object, a4: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_Kernel_Environment_addDeclWithoutChecking___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
     fn l_Lean_Kernel_Environment_resetDiag(a0: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_Kernel_check___boxed(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object) -> *mut lean_object;
     fn l_Lean_Kernel_enableDiag(a0: *mut lean_object, a1: u8) -> *mut lean_object;
     fn l_Lean_Kernel_enableDiag___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_Kernel_isDefEqGuarded(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object) -> u8;
-    fn l_Lean_Kernel_isDefEqGuarded___boxed(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_Kernel_isDefEq___boxed(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object) -> *mut lean_object;
     fn l_Lean_Kernel_resetDiag(a0: *mut lean_object) -> *mut lean_object;
     fn l_Lean_Kernel_setDiagnostics(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_Kernel_whnf___boxed(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_OLeanEntries_get(a0: *mut lean_object, a1: *mut lean_object, a2: u8) -> *mut lean_object;
-    fn l_Lean_OLeanEntries_get___boxed(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_OLeanEntries_uniform(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_OLeanLevel_adjustFileName(a0: *mut lean_object, a1: u8) -> *mut lean_object;
-    fn l_Lean_OLeanLevel_adjustFileName___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
     fn l_Lean_finalizeImport(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: u32, a4: u8, a5: u8, a6: u8, a7: u8, a8: u8) -> *mut lean_object;
     fn l_Lean_finalizeImport___boxed(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object, a4: *mut lean_object, a5: *mut lean_object, a6: *mut lean_object, a7: *mut lean_object, a8: *mut lean_object, a9: *mut lean_object) -> *mut lean_object;
     fn l_Lean_getMainModule(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object) -> *mut lean_object;
     fn l_Lean_getMainModule___redArg(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
     fn l_Lean_getMaxHeight(a0: *mut lean_object, a1: *mut lean_object) -> u32;
     fn l_Lean_getMaxHeight___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_getNumBuiltinAttributes___boxed(a0: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_importConstMaps___boxed(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object) -> *mut lean_object;
     fn l_Lean_importImageLoad___boxed(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object, a4: *mut lean_object, a5: *mut lean_object, a6: *mut lean_object) -> *mut lean_object;
     fn l_Lean_importImageSave___boxed(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object, a4: *mut lean_object, a5: *mut lean_object, a6: *mut lean_object, a7: *mut lean_object) -> *mut lean_object;
     fn l_Lean_importModules(a0: *mut lean_object, a1: *mut lean_object, a2: u32, a3: *mut lean_object, a4: u8, a5: u8, a6: u8, a7: *mut lean_object) -> *mut lean_object;
@@ -125,12 +108,9 @@ slean_leanobj::forward! {
     fn l_Lean_instInhabitedEnvExtension(a0: *mut lean_object) -> *mut lean_object;
     fn l_Lean_instInhabitedEnvExtension_default(a0: *mut lean_object) -> *mut lean_object;
     fn l_Lean_instInhabitedEnvExtension_default___redArg() -> *mut lean_object;
-    fn l_Lean_instInhabitedOLeanEntries(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_instInhabitedOLeanEntries_default(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
     fn l_Lean_instInhabitedPersistentEnvExtension(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object) -> *mut lean_object;
     fn l_Lean_instInhabitedPersistentEnvExtension___boxed(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object) -> *mut lean_object;
     fn l_Lean_instInhabitedPersistentEnvExtension___redArg() -> *mut lean_object;
-    fn l_Lean_instInhabitedVisibilityMap_default(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
     fn l_Lean_instMonadEnvOfMonadLift(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object) -> *mut lean_object;
     fn l_Lean_instMonadEnvOfMonadLift___redArg___lam__0(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object) -> *mut lean_object;
     fn l_Lean_instReprConstantKind_repr(a0: u8, a1: *mut lean_object) -> *mut lean_object;
@@ -140,25 +120,12 @@ slean_leanobj::forward! {
     fn l_Lean_mkDefinitionValInferringUnsafe(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object, a4: *mut lean_object, a5: *mut lean_object, a6: *mut lean_object, a7: *mut lean_object) -> *mut lean_object;
     fn l_Lean_mkEmptyEnvironment(a0: u32) -> *mut lean_object;
     fn l_Lean_mkEmptyEnvironment___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_mkExtNameMap(a0: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_mkExtNameMap___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
     fn l_Lean_mkModuleData(a0: *mut lean_object, a1: u8, a2: *mut lean_object) -> *mut lean_object;
     fn l_Lean_mkModuleData___boxed(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object) -> *mut lean_object;
     fn l_Lean_mkThmOrUnsafeDef(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_readModuleData(a0: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_readModuleDataParts(a0: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_readModuleDataParts___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_readModuleData___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_registerEnvExtension(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object, a4: *mut lean_object, a5: u8, a6: u8) -> *mut lean_object;
-    fn l_Lean_registerEnvExtension___boxed(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object, a4: *mut lean_object, a5: *mut lean_object, a6: *mut lean_object, a7: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_registerEnvExtension___redArg(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object, a4: u8, a5: u8) -> *mut lean_object;
     fn l_Lean_registerPersistentEnvExtensionUnsafe(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object, a4: *mut lean_object) -> *mut lean_object;
     fn l_Lean_registerPersistentEnvExtensionUnsafe___boxed(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object, a4: *mut lean_object, a5: *mut lean_object) -> *mut lean_object;
     fn l_Lean_registerPersistentEnvExtensionUnsafe___redArg(a0: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_saveModuleData(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_saveModuleDataParts(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_saveModuleDataParts___boxed(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_saveModuleData___boxed(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object) -> *mut lean_object;
     fn l_Lean_setDefHeightOverride(a0: *mut lean_object, a1: *mut lean_object, a2: u32) -> *mut lean_object;
     fn l_Lean_setDefHeightOverride___boxed(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object) -> *mut lean_object;
     fn l_Lean_takeNewEntries(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object) -> *mut lean_object;
@@ -166,9 +133,6 @@ slean_leanobj::forward! {
     fn l_Lean_takeNewEntries___redArg(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
     fn l_Lean_throwAlreadyImported(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object, a4: *mut lean_object) -> *mut lean_object;
     fn l_Lean_throwAlreadyImported___boxed(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object, a4: *mut lean_object, a5: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_updateEnvAttributes___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_useDefaultIfOtherFieldGiven(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object) -> *mut lean_object;
-    fn l_Lean_useDefaultIfOtherFieldGiven___boxed(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object) -> *mut lean_object;
     fn l_Lean_withExporting(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object, a4: *mut lean_object, a5: *mut lean_object, a6: *mut lean_object, a7: u8) -> *mut lean_object;
     fn l_Lean_withExporting___boxed(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object, a4: *mut lean_object, a5: *mut lean_object, a6: *mut lean_object, a7: *mut lean_object) -> *mut lean_object;
     fn l_Lean_withImportModules(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object, a3: *mut lean_object, a4: u32) -> *mut lean_object;
@@ -181,10 +145,6 @@ slean_leanobj::forward! {
     fn l___private_Lean_Environment_0__Lean_EnvExtension_panicUnloggedWrite(a0: *mut lean_object, a1: *mut lean_object, a2: *mut lean_object) -> *mut lean_object;
     fn l___private_Lean_Environment_0__Lean_takeNewEntriesRevUnsafe___redArg(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
     fn lake_environment_add(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-    fn lean_elab_environment_to_kernel_env(a0: *mut lean_object) -> *mut lean_object;
-    fn lean_elab_environment_update_base_after_kernel_add(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-    fn lean_environment_add(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-    fn lean_kernel_record_unfold(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
 }
 
 #[unsafe(no_mangle)]
@@ -466,11 +426,18 @@ pub fn entry_points() -> Vec<*const ()> {
     v.extend(ext::entry_points());
     v.extend(getstate::entry_points());
     v.extend(getters::entry_points());
+    v.extend(imports::entry_points());
+    v.extend(instantiate::entry_points());
+    v.extend(io::entry_points());
     v.extend(kernel::entry_points());
     v.extend(lookup::entry_points());
     v.extend(modify::entry_points());
     v.extend(persistent::entry_points());
     v.extend(recording::entry_points());
+    v.extend(register::entry_points());
+    v.extend(scope::entry_points());
+    v.extend(small::entry_points());
+    v.extend(wrappers::entry_points());
     v.extend([
         &raw const l_Lean_EnvExtensionEntrySpec as *const (),
         &raw const l_Lean_EnvExtensionStateSpec as *const (),
