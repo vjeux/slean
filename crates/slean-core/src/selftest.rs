@@ -46,6 +46,10 @@ pub fn entry_points() -> Vec<*const ()> {
         l_SleanCore_nameSMapFindPrime as *const (),
         l_SleanCore_nameSMapContains as *const (),
         l_SleanCore_nameSMapContains___boxed as *const (),
+        l_SleanCore_pArrayPush as *const (),
+        l_SleanCore_pArraySet as *const (),
+        l_SleanCore_pArrayPop as *const (),
+        l_SleanCore_pArrayGet as *const (),
     ]
 }
 
@@ -150,5 +154,33 @@ pub unsafe extern "C" fn l_SleanCore_nameSMapContains___boxed(alpha: Obj, m: Obj
         lean_dec(m);
         lean_dec(k);
         lean_box(r as usize)
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanCore_pArrayPush(_alpha: Obj, t: Obj, a: Obj) -> Obj {
+    unsafe { crate::data::persistent_array::push(t, a) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanCore_pArraySet(_alpha: Obj, t: Obj, i: Obj, a: Obj) -> Obj {
+    unsafe { crate::data::persistent_array::set(t, lean_unbox(i), a) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanCore_pArrayPop(_alpha: Obj, t: Obj) -> Obj {
+    unsafe { crate::data::persistent_array::pop(t) }
+}
+
+/// `t[i]?` (`t`, `i` borrowed).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn l_SleanCore_pArrayGet(_alpha: Obj, t: Obj, i: Obj) -> Obj {
+    unsafe {
+        option(
+            crate::data::persistent_array::get(t, lean_unbox(i)).map(|v| {
+                lean_inc(v);
+                v
+            }),
+        )
     }
 }
