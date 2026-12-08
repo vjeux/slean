@@ -24,28 +24,28 @@ fn fixture() -> PathBuf {
         "name = \"bar\"\nversion = \"0.2.0\"\n\n[[lean_lib]]\nname = \"Bar\"\n",
     );
     write(&bar.join("Bar.lean"), "module\n\npublic def x := 1\n");
-    let foo = root.join("foo");
+    let ws = root.join("foo");
     write(
-        &foo.join("lakefile.toml"),
+        &ws.join("lakefile.toml"),
         "name = \"foo\"\nversion = \"0.1.0\"\ndefaultTargets = [\"Foo\"]\n\n[leanOptions]\nautoImplicit = false\n\n[[require]]\nname = \"bar\"\npath = \"../bar\"\n\n[[lean_lib]]\nname = \"Foo\"\nglobs = [\"Foo.*\"]\n",
     );
     write(
-        &foo.join("Foo.lean"),
+        &ws.join("Foo.lean"),
         "module\n\npublic import Foo.Basic\npublic import Bar\n",
     );
     write(
-        &foo.join("Foo/Basic.lean"),
+        &ws.join("Foo/Basic.lean"),
         "module\n\npublic def hello := \"world\"\ntheorem t : 1 + 1 = 2 := rfl\n",
     );
     write(
-        &foo.join("Foo/Legacy.lean"),
+        &ws.join("Foo/Legacy.lean"),
         "import Foo.Basic\n\ndef legacy := hello\n",
     );
     write(
-        &foo.join("Foo/Meta.lean"),
+        &ws.join("Foo/Meta.lean"),
         "module\n\nmeta import Foo.Basic\nimport all Foo.Basic\n\ndef y := 2\n",
     );
-    foo
+    ws
 }
 
 fn toolchain(dir: &Path) -> Toolchain {
@@ -87,41 +87,41 @@ fn slean(tc: &Toolchain, dir: &Path, dry_run: bool) -> (usize, usize, Vec<String
 
 #[test]
 fn lake_and_slean_agree() {
-    let foo = fixture();
-    let tc = toolchain(&foo);
+    let ws = fixture();
+    let tc = toolchain(&ws);
 
     // Lake builds; slean computes the same depHash for every module.
-    let (ok, out) = lake(&tc, &foo, &["build"]);
+    let (ok, out) = lake(&tc, &ws, &["build"]);
     assert!(ok, "lake build failed:\n{out}");
-    assert_eq!(slean(&tc, &foo, true), (5, 0, vec![]));
+    assert_eq!(slean(&tc, &ws, true), (5, 0, vec![]));
 
     // A public edit: slean rebuilds the module and everything importing it; Lake agrees.
     write(
-        &foo.join("Foo/Basic.lean"),
+        &ws.join("Foo/Basic.lean"),
         "module\n\npublic def hello := \"world\"\npublic def two := 2\ntheorem t : 1 + 1 = 2 := rfl\n",
     );
-    assert_eq!(slean(&tc, &foo, false), (1, 4, vec![]));
-    let (ok, out) = lake(&tc, &foo, &["build", "--no-build"]);
+    assert_eq!(slean(&tc, &ws, false), (1, 4, vec![]));
+    let (ok, out) = lake(&tc, &ws, &["build", "--no-build"]);
     assert!(ok, "lake considers slean's build out of date:\n{out}");
 
     // A proof-only edit: the public `.olean` is unchanged, so `Foo` (a public importer) is not
     // rebuilt, while `Foo.Meta` (`import all`) and `Foo.Legacy` (non-module) are.
     write(
-        &foo.join("Foo/Basic.lean"),
+        &ws.join("Foo/Basic.lean"),
         "module\n\npublic def hello := \"world\"\npublic def two := 2\ntheorem t : 1 + 1 = 2 := by decide\n",
     );
-    assert_eq!(slean(&tc, &foo, false), (2, 3, vec![]));
-    let (ok, out) = lake(&tc, &foo, &["build", "--no-build"]);
+    assert_eq!(slean(&tc, &ws, false), (2, 3, vec![]));
+    let (ok, out) = lake(&tc, &ws, &["build", "--no-build"]);
     assert!(ok, "lake considers slean's build out of date:\n{out}");
 
     // And the other way: Lake builds an edit, slean has nothing to do.
     write(
-        &foo.join("Foo/Basic.lean"),
+        &ws.join("Foo/Basic.lean"),
         "module\n\npublic def hello := \"world!\"\npublic def two := 2\ntheorem t : 1 + 1 = 2 := by decide\n",
     );
-    let (ok, out) = lake(&tc, &foo, &["build"]);
+    let (ok, out) = lake(&tc, &ws, &["build"]);
     assert!(ok, "lake build failed:\n{out}");
-    assert_eq!(slean(&tc, &foo, false), (5, 0, vec![]));
+    assert_eq!(slean(&tc, &ws, false), (5, 0, vec![]));
 
-    let _ = std::fs::remove_dir_all(foo.parent().unwrap());
+    let _ = std::fs::remove_dir_all(ws.parent().unwrap());
 }

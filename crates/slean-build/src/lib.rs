@@ -8,3 +8,4 @@
 pub mod cli;
 pub mod dag;
 pub mod lake;
+pub mod record;

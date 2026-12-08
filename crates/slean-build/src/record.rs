@@ -1,0 +1,448 @@
+//! Read recording (INCREMENTAL.md, sections 2 and 3): every query runs in a frame, every read of
+//! shared state made while a frame is current is recorded with a fingerprint of what it saw, and
+//! a cached result is valid when every recorded read still has its recorded fingerprint
+//! (a verifying trace).
+//!
+//! Recording is per thread: a frame is current on the thread that runs its query, and runtime
+//! tasks install their spawning frame (or a frame of their own) with [`with_frame`]. When no frame
+//! is current, [`record`] is one thread-local load and a branch.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
+/// A 128-bit fingerprint (BLAKE3-128 for anything persisted or shared; see INCREMENTAL.md 6).
+pub type Fp = u128;
+
+/// The fingerprint recorded for something that does not exist (a negative lookup).
+pub const ABSENT: Fp = 0;
+
+/// Which part of a constant a read looked at.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[repr(u8)]
+pub enum ConstPart {
+    Exists = 0,
+    Kind = 1,
+    Interface = 2,
+    Body = 3,
+}
+
+/// What a read looked at. Keys are content fingerprints (of names, key sequences, paths), never
+/// process-local ids, so that a recording can be validated in another process or machine.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Read {
+    /// A constant, by name.
+    Const { name: Fp, part: ConstPart },
+    /// Iteration over a set of constants (`scope` fingerprints which set: imported, local, a prefix).
+    ConstSet { scope: Fp },
+    /// A whole environment extension's state.
+    Ext { ext: Fp },
+    /// One key of an extension with keyed access.
+    ExtKey { ext: Fp, key: Fp },
+    /// One step of a discrimination-tree lookup: the child `key` of the node at `path`.
+    Index { index: Fp, path: Fp, key: Fp },
+    /// A wildcard step that visits every child of the node at `path`.
+    IndexAll { index: Fp, path: Fp },
+    /// An option, by name.
+    Option { name: Fp },
+    /// A constant realized on demand (`realizeConst`).
+    Realized { for_const: Fp, name: Fp },
+    /// A lookup in a cache that outlives a command (hit or miss).
+    TcCache { key: Fp },
+    /// The source text outside the command's own text.
+    Source,
+    /// The command's absolute position.
+    Position,
+    /// The fresh-name counter at the command start.
+    FreshIdBase,
+    /// A file read through I/O.
+    IoFile { path: Fp },
+    /// An environment variable.
+    IoEnv { name: Fp },
+    /// A global mutable reference written by another frame.
+    Global { ref_id: u64 },
+    /// Time, randomness, processes, network: never matches, so the result is never reused.
+    Volatile,
+}
+
+/// The reads of one query, in the order they happened, deduplicated by key (the first
+/// fingerprint wins, as in Lean's `recordExtGenAccess`), without the reads of state the query
+/// wrote itself.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Recording {
+    pub reads: Vec<(Read, Fp)>,
+}
+
+impl Recording {
+    /// Whether the recording forbids reuse.
+    pub fn is_volatile(&self) -> bool {
+        self.reads.iter().any(|(r, _)| *r == Read::Volatile)
+    }
+
+    /// Validates the recording against the current state: the first read whose fingerprint
+    /// differs, if any. Reads are checked in order, so the check stops early, and a read is
+    /// only evaluated if every read before it matched (later reads may only make sense then).
+    pub fn first_mismatch(&self, source: &dyn ReadSource) -> Option<(Read, Fp, Option<Fp>)> {
+        for &(r, fp) in &self.reads {
+            if r == Read::Volatile {
+                return Some((r, fp, None));
+            }
+            let now = source.fingerprint(&r);
+            if now != Some(fp) {
+                return Some((r, fp, now));
+            }
+        }
+        None
+    }
+
+    pub fn is_valid(&self, source: &dyn ReadSource) -> bool {
+        self.first_mismatch(source).is_none()
+    }
+}
+
+/// Whoever owns the data answers reads during validation (the frontend for local state,
+/// slean-db for imported state, the kernel for check results). `None` means the read cannot be
+/// evaluated, which never matches.
+pub trait ReadSource {
+    fn fingerprint(&self, read: &Read) -> Option<Fp>;
+}
+
+struct FrameState {
+    reads: Vec<(Read, Fp)>,
+    seen: HashMap<Read, ()>,
+    written: HashMap<Read, ()>,
+}
+
+/// A recording frame. Cloning shares the frame, also across threads (for tasks spawned inside
+/// the query, which the runtime makes current on their worker thread).
+#[derive(Clone)]
+pub struct Frame(Arc<Mutex<FrameState>>);
+
+thread_local! {
+    static CURRENT: RefCell<Vec<Frame>> = const { RefCell::new(Vec::new()) };
+}
+
+impl Frame {
+    fn new() -> Frame {
+        Frame(Arc::new(Mutex::new(FrameState {
+            reads: Vec::new(),
+            seen: HashMap::new(),
+            written: HashMap::new(),
+        })))
+    }
+
+    fn into_recording(self) -> Recording {
+        let st = self.0.lock().unwrap();
+        Recording {
+            reads: st.reads.clone(),
+        }
+    }
+}
+
+/// Runs `f` in a new frame and returns its result with what it read. Frames nest: the reads of
+/// an inner query belong to the inner frame only; the outer query records the inner query's
+/// result instead (as a read of that query's output, by the engine).
+pub fn recording<T>(f: impl FnOnce() -> T) -> (T, Recording) {
+    let frame = Frame::new();
+    let r = with_frame(frame.clone(), f);
+    (r, frame.into_recording())
+}
+
+/// Makes `frame` current on this thread while `f` runs (for runtime tasks).
+pub fn with_frame<T>(frame: Frame, f: impl FnOnce() -> T) -> T {
+    CURRENT.with(|c| c.borrow_mut().push(frame));
+    struct Pop;
+    impl Drop for Pop {
+        fn drop(&mut self) {
+            CURRENT.with(|c| {
+                c.borrow_mut().pop();
+            });
+        }
+    }
+    let _pop = Pop;
+    f()
+}
+
+/// The frame current on this thread, if any (for runtime tasks to inherit).
+pub fn current_frame() -> Option<Frame> {
+    CURRENT.with(|c| c.borrow().last().cloned())
+}
+
+/// Records a read in the current frame; a no-op when no frame is current. Reads of state the
+/// frame wrote itself, and repeated reads of the same key, are not recorded.
+#[inline]
+pub fn record(read: Read, fp: Fp) {
+    CURRENT.with(|c| {
+        let c = c.borrow();
+        let Some(frame) = c.last() else { return };
+        let mut st = frame.0.lock().unwrap();
+        if st.written.contains_key(&read) || st.seen.contains_key(&read) {
+            return;
+        }
+        st.seen.insert(read, ());
+        st.reads.push((read, fp));
+    });
+}
+
+/// Records that the current frame wrote the state a read of `read` would see: later reads of it
+/// in the same frame were served by the frame itself and are not dependencies.
+pub fn wrote(read: Read) {
+    CURRENT.with(|c| {
+        let c = c.borrow();
+        if let Some(frame) = c.last() {
+            frame.0.lock().unwrap().written.insert(read, ());
+        }
+    });
+}
+
+/// One cached result: what its query read, and the fingerprint of its output.
+#[derive(Clone, Debug)]
+pub struct Entry<O> {
+    pub recording: Recording,
+    pub output: O,
+}
+
+/// An in-memory action cache with verifying traces: each query key maps to a few entries (for
+/// different environments: two branches, two import orders), and a lookup returns the first
+/// entry whose reads all still hold. The persistent and shared store (section 8) has the same
+/// shape on disk.
+pub struct ActionCache<K, O> {
+    entries: HashMap<K, Vec<Entry<O>>>,
+    pub max_entries_per_key: usize,
+}
+
+impl<K: std::hash::Hash + Eq + Clone, O: Clone> Default for ActionCache<K, O> {
+    fn default() -> Self {
+        ActionCache {
+            entries: HashMap::new(),
+            max_entries_per_key: 4,
+        }
+    }
+}
+
+/// How a cached query was answered.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    Hit,
+    Miss,
+}
+
+impl<K: std::hash::Hash + Eq + Clone, O: Clone> ActionCache<K, O> {
+    pub fn lookup(&self, key: &K, source: &dyn ReadSource) -> Option<&Entry<O>> {
+        self.entries
+            .get(key)?
+            .iter()
+            .find(|e| e.recording.is_valid(source))
+    }
+
+    /// Answers `key` from the cache if a valid entry exists, else runs `compute` in a frame and
+    /// stores its result (unless it read something volatile). The most recently used entry
+    /// moves first.
+    pub fn query(
+        &mut self,
+        key: K,
+        source: &dyn ReadSource,
+        compute: impl FnOnce() -> O,
+    ) -> (O, Outcome) {
+        if let Some(list) = self.entries.get_mut(&key)
+            && let Some(i) = list.iter().position(|e| e.recording.is_valid(source))
+        {
+            let e = list.remove(i);
+            let out = e.output.clone();
+            list.insert(0, e);
+            return (out, Outcome::Hit);
+        }
+        let (out, recording) = recording(compute);
+        if !recording.is_volatile() {
+            let list = self.entries.entry(key).or_default();
+            list.insert(
+                0,
+                Entry {
+                    recording,
+                    output: out.clone(),
+                },
+            );
+            list.truncate(self.max_entries_per_key);
+        }
+        (out, Outcome::Miss)
+    }
+
+    pub fn len(&self) -> usize {
+        self.entries.values().map(Vec::len).sum()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::RefCell;
+    use std::collections::HashMap;
+
+    /// A toy environment: constants with interface and body fingerprints, read through a
+    /// recording accessor as the frontend's choke points will.
+    #[derive(Default)]
+    struct Env {
+        consts: RefCell<HashMap<Fp, (Fp, Fp)>>,
+    }
+
+    impl Env {
+        fn find(&self, name: Fp, part: ConstPart) -> Option<Fp> {
+            let r = self.consts.borrow().get(&name).map(|&(i, b)| match part {
+                ConstPart::Body => b,
+                _ => i,
+            });
+            record(Read::Const { name, part }, r.unwrap_or(ABSENT));
+            r
+        }
+
+        fn add(&self, name: Fp, iface: Fp, body: Fp) {
+            self.consts.borrow_mut().insert(name, (iface, body));
+            wrote(Read::Const {
+                name,
+                part: ConstPart::Interface,
+            });
+            wrote(Read::Const {
+                name,
+                part: ConstPart::Body,
+            });
+            wrote(Read::Const {
+                name,
+                part: ConstPart::Exists,
+            });
+        }
+    }
+
+    impl ReadSource for Env {
+        fn fingerprint(&self, read: &Read) -> Option<Fp> {
+            match *read {
+                Read::Const { name, part } => Some(
+                    self.consts
+                        .borrow()
+                        .get(&name)
+                        .map(|&(i, b)| if part == ConstPart::Body { b } else { i })
+                        .unwrap_or(ABSENT),
+                ),
+                _ => None,
+            }
+        }
+    }
+
+    #[test]
+    fn records_in_order_without_duplicates_or_own_writes() {
+        let env = Env::default();
+        env.add(1, 10, 100);
+        let ((), rec) = recording(|| {
+            env.find(1, ConstPart::Interface);
+            env.find(2, ConstPart::Interface); // absent
+            env.find(1, ConstPart::Interface); // repeated
+            env.add(3, 30, 300);
+            env.find(3, ConstPart::Interface); // written by this frame
+            env.find(1, ConstPart::Body);
+        });
+        assert_eq!(
+            rec.reads,
+            vec![
+                (
+                    Read::Const {
+                        name: 1,
+                        part: ConstPart::Interface
+                    },
+                    10
+                ),
+                (
+                    Read::Const {
+                        name: 2,
+                        part: ConstPart::Interface
+                    },
+                    ABSENT
+                ),
+                (
+                    Read::Const {
+                        name: 1,
+                        part: ConstPart::Body
+                    },
+                    100
+                ),
+            ]
+        );
+        // Outside a frame nothing is recorded.
+        env.find(1, ConstPart::Interface);
+    }
+
+    #[test]
+    fn verifying_traces_cut_off_on_unread_changes() {
+        let env = Env::default();
+        env.add(1, 10, 100);
+        env.add(2, 20, 200);
+        let mut cache: ActionCache<&str, Fp> = ActionCache::default();
+        let mut runs = 0;
+        let mut q = |env: &Env, cache: &mut ActionCache<&str, Fp>| {
+            cache.query("decl", env, || {
+                runs += 1;
+                env.find(1, ConstPart::Interface).unwrap()
+                    + env.find(5, ConstPart::Exists).unwrap_or(0)
+            })
+        };
+        assert_eq!(q(&env, &mut cache), (10, Outcome::Miss));
+        assert_eq!(q(&env, &mut cache), (10, Outcome::Hit));
+        // A proof (body) edit of a read constant, and any edit of an unread one: still valid.
+        env.add(1, 10, 101);
+        env.add(2, 21, 201);
+        assert_eq!(q(&env, &mut cache), (10, Outcome::Hit));
+        // A negative lookup that now succeeds invalidates.
+        env.add(5, 50, 500);
+        assert_eq!(q(&env, &mut cache), (60, Outcome::Miss));
+        // An interface edit invalidates; going back reuses the older entry.
+        env.add(1, 11, 100);
+        assert_eq!(q(&env, &mut cache), (61, Outcome::Miss));
+        env.add(1, 10, 100);
+        assert_eq!(q(&env, &mut cache), (60, Outcome::Hit));
+        assert_eq!(runs, 3);
+    }
+
+    #[test]
+    fn volatile_results_are_not_cached() {
+        let env = Env::default();
+        let mut cache: ActionCache<u8, u8> = ActionCache::default();
+        let (_, o) = cache.query(0, &env, || {
+            record(Read::Volatile, 0);
+            1
+        });
+        assert_eq!(o, Outcome::Miss);
+        assert!(cache.is_empty());
+    }
+
+    #[test]
+    fn tasks_record_into_the_spawning_frame() {
+        let ((), rec) = recording(|| {
+            record(Read::Option { name: 1 }, 7);
+            let frame = current_frame().expect("inside a frame");
+            std::thread::spawn(move || with_frame(frame, || record(Read::Option { name: 2 }, 8)))
+                .join()
+                .unwrap();
+        });
+        assert_eq!(
+            rec.reads,
+            vec![(Read::Option { name: 1 }, 7), (Read::Option { name: 2 }, 8)]
+        );
+    }
+
+    #[test]
+    fn nested_frames_record_separately() {
+        let env = Env::default();
+        env.add(1, 10, 100);
+        env.add(2, 20, 200);
+        let ((), outer) = recording(|| {
+            env.find(1, ConstPart::Interface);
+            let ((), inner) = recording(|| {
+                env.find(2, ConstPart::Interface);
+            });
+            assert_eq!(inner.reads.len(), 1);
+        });
+        assert_eq!(outer.reads.len(), 1);
+    }
+}
