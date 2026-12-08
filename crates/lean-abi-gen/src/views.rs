@@ -22,28 +22,28 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 /// One field of a constructor, as the view sees it.
-struct FieldView {
+pub(crate) struct FieldView {
     /// Rust identifier of the getter.
-    ident: String,
-    lean_name: String,
-    ty: RustTy,
-    place: Field,
+    pub(crate) ident: String,
+    pub(crate) lean_name: String,
+    pub(crate) ty: RustTy,
+    pub(crate) place: Field,
 }
 
 /// One constructor.
-struct CtorView {
-    lean_name: String,
+pub(crate) struct CtorView {
+    pub(crate) lean_name: String,
     /// Rust identifier of the constructor function and enum variant base.
-    ident: String,
-    variant: String,
-    cidx: u32,
-    num_objs: u32,
-    scalar_sz: u32,
-    fields: Vec<FieldView>,
+    pub(crate) ident: String,
+    pub(crate) variant: String,
+    pub(crate) cidx: u32,
+    pub(crate) num_objs: u32,
+    pub(crate) scalar_sz: u32,
+    pub(crate) fields: Vec<FieldView>,
     /// Computed fields (first in the runtime layout), as (getter, place).
-    computed: Vec<(String, Field)>,
+    pub(crate) computed: Vec<(String, Field)>,
     /// `<ctor>._override`'s C symbol for computed-field types.
-    override_sym: Option<String>,
+    pub(crate) override_sym: Option<String>,
 }
 
 /// Why a type got no view.
@@ -60,7 +60,11 @@ pub struct Views {
     pub skipped: Skipped,
 }
 
-const RESERVED_METHODS: [&str; 8] = [
+const RESERVED_METHODS: [&str; 12] = [
+    "obj",
+    "into_obj",
+    "from_obj",
+    "ptr_eq",
     "view",
     "mk",
     "clone",
@@ -71,7 +75,7 @@ const RESERVED_METHODS: [&str; 8] = [
     "from_repr",
 ];
 
-fn upper_camel(s: &str) -> String {
+pub(crate) fn upper_camel(s: &str) -> String {
     let mut out = String::new();
     let mut up = true;
     for c in s.chars() {
@@ -91,7 +95,7 @@ fn upper_camel(s: &str) -> String {
 }
 
 /// A field name as a Rust identifier: `defEqCtx?` -> `def_eq_ctx_q`, hygienic names by position.
-fn field_ident(name: &str, pos: usize) -> String {
+pub(crate) fn field_ident(name: &str, pos: usize) -> String {
     if name.contains("_@") || name.contains("_hyg") || name.is_empty() {
         return format!("a{pos}");
     }
@@ -143,7 +147,7 @@ impl TypeDb {
     }
 
     /// The fields of constructor `ctor` of `ind`: (name, Rust type) in declaration order.
-    fn ctor_fields(&self, ind: &Inductive, ctor: &str) -> Vec<(String, RustTy)> {
+    pub(crate) fn ctor_fields(&self, ind: &Inductive, ctor: &str) -> Vec<(String, RustTy)> {
         let Some(rec) = self.record(ctor) else {
             return Vec::new();
         };
@@ -280,7 +284,7 @@ impl TypeDb {
         }
     }
 
-    fn ctor_view(&self, ind: &Inductive, ctor: &str, generics: &[u32]) -> CtorView {
+    pub(crate) fn ctor_view(&self, ind: &Inductive, ctor: &str, generics: &[u32]) -> CtorView {
         // A computed-field type's constructors are `<ctor>._impl` (computed fields first); the
         // logical constructor `<ctor>` is then a definition, `<ctor>._override` its code.
         let logical_name = ctor.strip_suffix("._impl").unwrap_or(ctor);
@@ -762,7 +766,7 @@ impl TypeDb {
 }
 
 /// `T<i>` for generic parameters, `Obj` for parameters that are not.
-fn generic_or_obj(ty: RustTy, generics: &[u32]) -> RustTy {
+pub(crate) fn generic_or_obj(ty: RustTy, generics: &[u32]) -> RustTy {
     match ty {
         RustTy::Param(i) if !generics.contains(&i) => RustTy::Obj,
         RustTy::Array(t) => RustTy::Array(Box::new(generic_or_obj(*t, generics))),
@@ -788,7 +792,7 @@ fn generic_or_obj(ty: RustTy, generics: &[u32]) -> RustTy {
     }
 }
 
-fn generic_decl(generics: &[u32]) -> String {
+pub(crate) fn generic_decl(generics: &[u32]) -> String {
     if generics.is_empty() {
         String::new()
     } else {
@@ -1051,7 +1055,7 @@ fn is_scalar_like(ty: &RustTy) -> bool {
 
 /// Types the runtime represents its own way (scalar arrays, strings, big numbers, thunks, tasks):
 /// their logical layouts are not their objects', and lean-abi's containers stand for them.
-const BUILTIN_REPR: [&str; 9] = [
+pub(crate) const BUILTIN_REPR: [&str; 9] = [
     "Nat",
     "Int",
     "String",

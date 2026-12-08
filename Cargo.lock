@@ -584,6 +584,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "lean-types"
+version = "0.0.0"
+dependencies = [
+ "lean-obj",
+ "slean-rt",
+]
+
+[[package]]
 name = "libc"
 version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -921,6 +929,7 @@ name = "slean-elab"
 version = "0.0.0"
 dependencies = [
  "lean-abi",
+ "slean-core",
  "slean-leanobj",
  "slean-rt",
 ]

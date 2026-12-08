@@ -377,8 +377,20 @@ impl CtorMut<'_> {
     pub fn set_u8(&mut self, off: usize, v: u8) {
         self.put(off, &[v]);
     }
+    pub fn set_u16(&mut self, off: usize, v: u16) {
+        self.put(off, &v.to_ne_bytes());
+    }
+    pub fn set_u32(&mut self, off: usize, v: u32) {
+        self.put(off, &v.to_ne_bytes());
+    }
     pub fn set_u64(&mut self, off: usize, v: u64) {
         self.put(off, &v.to_ne_bytes());
+    }
+    pub fn set_f64(&mut self, off: usize, v: f64) {
+        self.set_u64(off, v.to_bits());
+    }
+    pub fn set_f32(&mut self, off: usize, v: f32) {
+        self.set_u32(off, v.to_bits());
     }
 
     fn put(&mut self, off: usize, bytes: &[u8]) {
@@ -410,7 +422,7 @@ pub trait Kind: 'static {
 
 /// An owned value of Lean type `K` (`&Lean<K>` is borrowed).
 #[repr(transparent)]
-pub struct Lean<K: Kind> {
+pub struct Lean<K> {
     obj: Obj,
     _kind: PhantomData<fn() -> K>,
 }
@@ -455,7 +467,7 @@ impl<K: Kind> std::fmt::Debug for Lean<K> {
 
 /// The values a field, container element or call argument can hold: every handle type of this
 /// crate (sealed: all are `repr(transparent)` over [`Obj`], which makes the borrowed casts sound).
-pub trait Value: Sized + Clone + sealed::Sealed {
+pub trait Value: Sized + Clone + 'static + sealed::Sealed {
     fn from_obj(o: Obj) -> Self;
     fn as_obj(&self) -> &Obj;
     fn into_obj(self) -> Obj;

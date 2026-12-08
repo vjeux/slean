@@ -8,5 +8,6 @@
 pub mod builtins;
 pub mod calls;
 pub mod parsers;
+pub mod safe_views;
 pub mod types;
 pub mod views;

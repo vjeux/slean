@@ -9,7 +9,7 @@ use std::marker::PhantomData;
 
 /// A Lean `Array T` (a runtime array object of `T`s).
 #[repr(transparent)]
-pub struct LArray<T: Value> {
+pub struct LArray<T> {
     obj: Obj,
     _t: PhantomData<fn() -> T>,
 }

@@ -1,0 +1,802 @@
+//! Safe views (SAFETY.md, tier 3): the code of the `lean-types` crate, generated over lean-obj's
+//! checked core, with no `unsafe` anywhere (`#![forbid(unsafe_code)]`).
+//!
+//! Per Lean type `T` of a module (same selection, names and layouts as [`crate::views`]):
+//! - a marker `kinds::T` implementing `lean_obj::Kind`: `view()` checks the object's shape
+//!   (boxed scalar or constructor, tag, field count, scalar size) and hands out the fields
+//!   borrowed; `matches()` checks a shape without destructuring;
+//! - the handle `pub type T = lean_obj::Lean<kinds::T>`;
+//! - a trait `TApi` with the constructors (owned arguments only), the field getters (borrowed
+//!   objects, scalars by value) and the functional updates `with_<field>` (in place when the
+//!   object is exclusive, through `make_mut`). `lean_types::prelude::*` brings every trait into
+//!   scope.
+//! - Enumerations are Rust enums; single-field structures the compiler represents by their field
+//!   are a kind over that field's type.
+//!
+//! Not yet generated: constructors of computed-field types (`Expr`, `Level`, `Name`, ...), which
+//! call Lean's `<ctor>._override` (a call into compiled code: tier-2 glue), and `Hash`/`Eq` from
+//! Lean's own instances (also through the glue).
+
+use crate::types::{Field, Inductive, RustTy, Scalar, TypeDb};
+use crate::views::{
+    BUILTIN_REPR, CtorView, Skipped, Views, field_ident, generic_decl, generic_or_obj, upper_camel,
+};
+use rustc_hash::{FxHashMap, FxHashSet};
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+
+/// A type in an object position (a container element, a generic argument): scalars boxed.
+fn sty(ty: &RustTy, g: &[u32]) -> String {
+    match ty {
+        RustTy::Bool | RustTy::Scalar(_) | RustTy::Char | RustTy::Enum { .. } => {
+            format!("crate::Boxed<{}>", fty(ty, g))
+        }
+        RustTy::Erased | RustTy::Unit | RustTy::Obj | RustTy::Int | RustTy::Closure { .. } => {
+            "lean_obj::Obj".into()
+        }
+        RustTy::Nat => "lean_obj::Nat".into(),
+        RustTy::Str => "lean_obj::LString".into(),
+        RustTy::Array(t) => format!("lean_obj::LArray<{}>", sty(t, g)),
+        RustTy::List(t) => format!("crate::List<{}>", sty(t, g)),
+        RustTy::Option(t) => format!("crate::Option<{}>", sty(t, g)),
+        RustTy::Prod(a, b) => format!("crate::Prod<{}, {}>", sty(a, g), sty(b, g)),
+        RustTy::View { path, args, .. } => {
+            if args.is_empty() {
+                format!("crate::{path}")
+            } else {
+                format!(
+                    "crate::{path}<{}>",
+                    args.iter()
+                        .map(|a| sty(a, g))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )
+            }
+        }
+        RustTy::Param(i) => format!("T{i}"),
+    }
+}
+
+/// A field's type in constructors and getters: scalars unboxed, the rest handles.
+fn fty(ty: &RustTy, g: &[u32]) -> String {
+    match ty {
+        RustTy::Bool => "bool".into(),
+        RustTy::Scalar(s) => s.rust().into(),
+        RustTy::Char => "u32".into(),
+        RustTy::Enum { path, .. } => format!("crate::{path}"),
+        t => sty(t, g),
+    }
+}
+
+fn is_scalar(ty: &RustTy) -> bool {
+    matches!(
+        ty,
+        RustTy::Bool | RustTy::Scalar(_) | RustTy::Char | RustTy::Enum { .. }
+    )
+}
+
+/// The lean-obj accessor suffix of a stored scalar.
+fn scalar_access(size: u32, ty: &RustTy) -> &'static str {
+    match (size, ty) {
+        (8, RustTy::Scalar(Scalar::F64)) => "f64",
+        (4, RustTy::Scalar(Scalar::F32)) => "f32",
+        (1, _) => "u8",
+        (2, _) => "u16",
+        (4, _) => "u32",
+        _ => "u64",
+    }
+}
+
+/// The stored bits of a scalar value `x` (for the constructor and the updates).
+fn to_stored(ty: &RustTy, x: &str) -> String {
+    match ty {
+        RustTy::Bool => format!("{x} as u8"),
+        RustTy::Enum { repr, .. } => format!("{x} as {}", repr.rust()),
+        _ => x.into(),
+    }
+}
+
+/// A stored scalar read `raw` as the field's type.
+fn from_stored(ty: &RustTy, raw: &str) -> String {
+    match ty {
+        RustTy::Bool => format!("{raw} != 0"),
+        RustTy::Enum { .. } => format!("{}::from_repr({raw})", fty(ty, &[])),
+        _ => raw.into(),
+    }
+}
+
+/// Reading field `f` from a checked constructor `c` (an expression borrowing `c`'s object).
+fn read(ty: &RustTy, place: &Field, num_objs: u32, g: &[u32]) -> Option<String> {
+    Some(match place {
+        Field::Object { idx, .. } => {
+            if is_scalar(ty) {
+                format!(
+                    "<{} as lean_obj::Value>::cast_ref(c.field({idx})).view()",
+                    sty(ty, g)
+                )
+            } else {
+                format!(
+                    "<{} as lean_obj::Value>::cast_ref(c.field({idx}))",
+                    sty(ty, g)
+                )
+            }
+        }
+        Field::Scalar { size, offset, .. } => {
+            from_stored(ty, &format!("c.{}({offset})", scalar_access(*size, ty)))
+        }
+        Field::USize { idx } => format!("c.usize({})", idx.saturating_sub(num_objs)),
+        _ => return None,
+    })
+}
+
+/// A field's type in a view (objects borrowed, scalars by value).
+fn view_ty(ty: &RustTy, g: &[u32]) -> String {
+    if is_scalar(ty) {
+        fty(ty, g)
+    } else {
+        format!("&'a {}", sty(ty, g))
+    }
+}
+
+fn gen_list(g: &[u32]) -> String {
+    g.iter()
+        .map(|i| format!("T{i}"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// The generic parameters as a tuple type (`()`, `(T0,)`, `(T0, T1)`).
+fn gen_tuple(g: &[u32]) -> String {
+    match g.len() {
+        0 => "()".into(),
+        1 => format!("(T{},)", g[0]),
+        _ => format!("({})", gen_list(g)),
+    }
+}
+
+fn gen_bounds(g: &[u32]) -> String {
+    if g.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "<{}>",
+            g.iter()
+                .map(|i| format!("T{i}: lean_obj::Value"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
+    }
+}
+
+/// `<'a, T0, ...>` for a view type.
+fn lt_gen(g: &[u32]) -> String {
+    if g.is_empty() {
+        "<'a>".into()
+    } else {
+        format!("<'a, {}>", gen_list(g))
+    }
+}
+
+/// The marker struct of a kind (generic markers hold a phantom of their parameters).
+fn marker(rust_name: &str, g: &[u32]) -> String {
+    if g.is_empty() {
+        format!("    pub struct {rust_name};\n")
+    } else {
+        format!(
+            "    pub struct {rust_name}<{}>(core::marker::PhantomData<fn() -> {}>);\n",
+            gen_list(g),
+            gen_tuple(g)
+        )
+    }
+}
+
+impl TypeDb {
+    /// The safe views of the types of modules `select` accepts, one string per module: the
+    /// module's code, and its markers (to go in the module's `kinds` submodule).
+    pub fn emit_safe_views(
+        &mut self,
+        select: &dyn Fn(&str) -> bool,
+    ) -> (Views, BTreeMap<String, String>) {
+        let mut skipped = Skipped::default();
+        let mut chosen: Vec<Inductive> = Vec::new();
+        let mut names: Vec<String> = self.impure.keys().cloned().collect();
+        names.sort();
+        for name in names {
+            let Some(ind) = self.inductive(&name) else {
+                continue;
+            };
+            if !select(&ind.module)
+                || ind.ctors.is_empty()
+                || name.ends_with("._impl")
+                || BUILTIN_REPR.contains(&name.as_str())
+            {
+                continue;
+            }
+            // Lean's own containers are hand-written in lean-types.
+            if ["List", "Option", "Prod"].contains(&name.as_str()) {
+                continue;
+            }
+            if self.impure.get(&name).copied() == Some(crate::types::Impure::Erased) {
+                continue;
+            }
+            let layout = |c: &str| {
+                self.layouts
+                    .get(c)
+                    .or_else(|| self.layouts.get(&format!("{c}._impl")))
+            };
+            if ind.ctors.iter().any(|c| layout(c).is_none()) {
+                skipped.no_layout.push(name.clone());
+                continue;
+            }
+            if ind.ctors.iter().any(|c| {
+                layout(c)
+                    .unwrap()
+                    .fields
+                    .iter()
+                    .any(|f| matches!(f, Field::Spilled { .. }))
+            }) {
+                skipped.spilled.push(name.clone());
+                continue;
+            }
+            chosen.push(ind);
+        }
+        let named: Vec<(String, String)> = chosen
+            .iter()
+            .map(|i| (i.name.clone(), i.module.clone()))
+            .collect();
+        self.assign_rust_names(&named);
+        self.emitted = Some(chosen.iter().map(|i| i.name.clone()).collect());
+        let mut code: BTreeMap<String, String> = BTreeMap::new();
+        let mut markers: BTreeMap<String, String> = BTreeMap::new();
+        let mut used: FxHashMap<String, FxHashSet<String>> = FxHashMap::default();
+        for ind in &chosen {
+            let path = self.view_path(&ind.name).unwrap_or_default();
+            let rust_name = path.rsplit("::").next().unwrap_or_default().to_string();
+            if !used
+                .entry(ind.module.clone())
+                .or_default()
+                .insert(rust_name.clone())
+            {
+                continue;
+            }
+            let (c, m) = self.emit_safe_type(ind, &rust_name);
+            code.entry(ind.module.clone()).or_default().push_str(&c);
+            markers.entry(ind.module.clone()).or_default().push_str(&m);
+        }
+        let types = chosen.len();
+        (
+            Views {
+                files: code,
+                types,
+                skipped,
+            },
+            markers,
+        )
+    }
+
+    /// One type's code and marker.
+    fn emit_safe_type(&self, ind: &Inductive, rust_name: &str) -> (String, String) {
+        if let Some(repr) = self.impure.get(&ind.name).copied().and_then(|i| i.scalar()) {
+            return (self.safe_enum(ind, rust_name, repr), String::new());
+        }
+        let g = self.type_params(ind);
+        if self.trivial.contains_key(&ind.name) {
+            return self.safe_trivial(ind, rust_name, &g);
+        }
+        let runtime_ctors = self
+            .inductive(&format!("{}._impl", ind.name))
+            .map_or_else(|| ind.ctors.clone(), |i| i.ctors);
+        let mut ctors: Vec<CtorView> = runtime_ctors
+            .iter()
+            .map(|c| self.ctor_view(ind, c, &g))
+            .collect();
+        let (mut variants, mut fns) = (FxHashSet::default(), FxHashSet::default());
+        for (i, c) in ctors.iter_mut().enumerate() {
+            if !variants.insert(c.variant.clone()) {
+                c.variant = format!("{}{i}", c.variant);
+                variants.insert(c.variant.clone());
+            }
+            if !fns.insert(c.ident.clone()) {
+                c.ident = format!("{}_{i}", c.ident.trim_start_matches("r#"));
+                fns.insert(c.ident.clone());
+            }
+        }
+        let structure = ctors.len() == 1 && (!ctors[0].fields.is_empty() || ctors[0].num_objs > 0);
+        let code = if structure {
+            self.safe_structure(ind, rust_name, &g, &ctors[0])
+        } else {
+            self.safe_inductive(ind, rust_name, &g, &ctors)
+        };
+        (code, marker(rust_name, &g))
+    }
+
+    fn safe_enum(&self, ind: &Inductive, rust_name: &str, repr: Scalar) -> String {
+        let r = repr.rust();
+        let mut s = format!(
+            "/// `{}` (an enumeration, passed unboxed as `{r}`).\n#[repr({r})]\n#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]\npub enum {rust_name} {{\n",
+            ind.name
+        );
+        let mut variants = Vec::new();
+        let mut seen = FxHashSet::default();
+        for (i, c) in ind.ctors.iter().enumerate() {
+            let mut v = upper_camel(c.rsplit('.').next().unwrap_or(c));
+            if !seen.insert(v.clone()) {
+                v = format!("{v}{i}");
+            }
+            let _ = writeln!(s, "    /// `{c}`\n    {v} = {i},");
+            variants.push(v);
+        }
+        let _ = writeln!(
+            s,
+            "}}\n\nimpl {rust_name} {{\n    pub fn from_repr(v: {r}) -> {rust_name} {{\n        match v {{"
+        );
+        for (i, v) in variants.iter().enumerate() {
+            let _ = writeln!(s, "            {i} => {rust_name}::{v},");
+        }
+        let _ = writeln!(
+            s,
+            "            _ => panic!(\"{rust_name}: invalid constructor index {{v}}\"),\n        }}\n    }}\n}}\n"
+        );
+        let _ = writeln!(
+            s,
+            "impl crate::BoxedScalar for {rust_name} {{\n    const BIG: bool = false;\n    fn to_bits(self) -> u64 {{\n        self as u64\n    }}\n    fn from_bits(b: u64) -> Self {{\n        {rust_name}::from_repr(b as {r})\n    }}\n}}\n"
+        );
+        s
+    }
+
+    fn safe_trivial(&self, ind: &Inductive, rust_name: &str, g: &[u32]) -> (String, String) {
+        let tr = &self.trivial[&ind.name];
+        let fields = self.ctor_fields(ind, &tr.ctor);
+        let (fname, ty) = fields
+            .get(tr.field_idx as usize)
+            .cloned()
+            .unwrap_or(("val".into(), RustTy::Obj));
+        let mut ty = generic_or_obj(ty, g);
+        if matches!(&ty, RustTy::View { path, .. } if Some(path.as_str()) == self.view_path(&ind.name).as_deref())
+        {
+            ty = RustTy::Obj;
+        }
+        let mut s = format!("/// `{}`, represented by its field `{fname}`.\n", ind.name);
+        if is_scalar(&ty) || matches!(ty, RustTy::Erased) {
+            let _ = writeln!(
+                s,
+                "pub type {rust_name} = {};\n",
+                if is_scalar(&ty) {
+                    fty(&ty, g)
+                } else {
+                    "lean_obj::Obj".into()
+                }
+            );
+            return (s, String::new());
+        }
+        let inner = sty(&ty, g);
+        let gd = generic_decl(g);
+        let gb = gen_bounds(g);
+        let fident = field_ident(&fname, 0);
+        let _ = writeln!(
+            s,
+            "impl{gb} lean_obj::Kind for kinds::{rust_name}{gd} {{\n    type View<'a> = &'a {inner};\n    fn view(o: &lean_obj::Obj) -> &{inner} {{\n        <{inner} as lean_obj::Value>::cast_ref(o)\n    }}\n    fn matches(_: &lean_obj::Obj) -> bool {{\n        true\n    }}\n}}\n"
+        );
+        let _ = writeln!(
+            s,
+            "pub type {rust_name}{gd} = lean_obj::Lean<kinds::{rust_name}{gd}>;\n"
+        );
+        let _ = writeln!(
+            s,
+            "/// Constructor and field of [`{rust_name}`].\npub trait {rust_name}Api{gd}: Sized {{\n    /// `{}`\n    fn mk({fident}: {inner}) -> Self;\n    fn {fident}(&self) -> &{inner};\n}}\n",
+            tr.ctor
+        );
+        let _ = writeln!(
+            s,
+            "impl{gb} {rust_name}Api{gd} for {rust_name}{gd} {{\n    fn mk({fident}: {inner}) -> Self {{\n        lean_obj::Lean::from_obj(lean_obj::Value::into_obj({fident}))\n    }}\n    fn {fident}(&self) -> &{inner} {{\n        self.view()\n    }}\n}}\n"
+        );
+        (s, marker(rust_name, g))
+    }
+
+    /// The checked destructuring of one constructor `c` of type `rust_name` (for a match arm).
+    fn ctor_arm(rust_name: &str, view: &str, c: &CtorView, g: &[u32]) -> String {
+        let fs: Vec<String> = c
+            .fields
+            .iter()
+            .filter_map(|f| {
+                read(&f.ty, &f.place, c.num_objs, g).map(|r| format!("{}: {r}", f.ident))
+            })
+            .collect();
+        let _ = rust_name;
+        if fs.is_empty() {
+            format!("{view}::{}", c.variant)
+        } else {
+            format!("{view}::{} {{ {} }}", c.variant, fs.join(", "))
+        }
+    }
+
+    fn safe_structure(&self, ind: &Inductive, rust_name: &str, g: &[u32], c: &CtorView) -> String {
+        let mut s = String::new();
+        let gd = generic_decl(g);
+        let gb = gen_bounds(g);
+        let lt = lt_gen(g);
+        let vgen = if g.is_empty() {
+            "<'_>".to_string()
+        } else {
+            format!("<'_, {}>", gen_list(g))
+        };
+        // The view: a struct of the fields.
+        let _ = writeln!(
+            s,
+            "/// The fields of [`{rust_name}`] (`{}`), borrowed.\npub struct {rust_name}View{lt} {{",
+            ind.name
+        );
+        for (ident, place) in &c.computed {
+            if let Some(t) = computed_fty(place) {
+                let _ = writeln!(
+                    s,
+                    "    pub {ident}: {},",
+                    t.replace("&lean_obj", "&'a lean_obj")
+                );
+            }
+        }
+        for f in c
+            .fields
+            .iter()
+            .filter(|f| !matches!(f.place, Field::Erased | Field::Void))
+        {
+            let _ = writeln!(
+                s,
+                "    /// `{}`\n    pub {}: {},",
+                f.lean_name,
+                f.ident,
+                view_ty(&f.ty, g)
+            );
+        }
+        let _ = writeln!(
+            s,
+            "    #[doc(hidden)]\n    pub _p: core::marker::PhantomData<&'a {}>,\n}}\n",
+            gen_tuple(g)
+        );
+        let mut fs: Vec<String> = Vec::new();
+        for (ident, place) in &c.computed {
+            if let Some(r) = read(&computed_ty(place), place, c.num_objs, g) {
+                fs.push(format!("{ident}: {r}"));
+            }
+        }
+        for f in &c.fields {
+            if let Some(r) = read(&f.ty, &f.place, c.num_objs, g) {
+                fs.push(format!("{}: {r}", f.ident));
+            }
+        }
+        if fs.is_empty() {
+            fs.push("_p: { let _ = c; core::marker::PhantomData }".into());
+        } else {
+            fs.push("_p: core::marker::PhantomData".into());
+        }
+        let check = format!(
+            "let c = o.ctor().filter(|c| c.tag() == {} && c.has_shape({}, {})).unwrap_or_else(|| panic!(\"{rust_name}: not a {rust_name}: {{o:?}}\"));",
+            c.cidx, c.num_objs, c.scalar_sz
+        );
+        let _ = writeln!(
+            s,
+            "impl{gb} lean_obj::Kind for kinds::{rust_name}{gd} {{\n    type View<'a> = {rust_name}View{lt};\n    fn view(o: &lean_obj::Obj) -> {rust_name}View{vgen} {{\n        {check}\n        {rust_name}View {{ {} }}\n    }}\n    fn matches(o: &lean_obj::Obj) -> bool {{\n        o.ctor().is_some_and(|c| c.tag() == {} && c.has_shape({}, {}))\n    }}\n}}\n",
+            fs.join(", "),
+            c.cidx,
+            c.num_objs,
+            c.scalar_sz
+        );
+        let _ = writeln!(
+            s,
+            "/// `{}`\npub type {rust_name}{gd} = lean_obj::Lean<kinds::{rust_name}{gd}>;\n",
+            ind.name
+        );
+        // The API: constructor, getters, updates.
+        let mut decls = String::new();
+        let mut impls = String::new();
+        if c.override_sym.is_none() {
+            let (d, i) = ctor_fn("mk", c, g);
+            decls.push_str(&d);
+            impls.push_str(&i);
+        }
+        for f in &c.fields {
+            let Some(r) = read(&f.ty, &f.place, c.num_objs, g) else {
+                continue;
+            };
+            let ret = if is_scalar(&f.ty)
+                || matches!(f.place, Field::Scalar { .. } | Field::USize { .. })
+            {
+                fty(&f.ty, g)
+            } else {
+                format!("&{}", sty(&f.ty, g))
+            };
+            let _ = writeln!(
+                decls,
+                "    /// `{}`\n    fn {}(&self) -> {ret};",
+                f.lean_name, f.ident
+            );
+            let _ = writeln!(
+                impls,
+                "    fn {}(&self) -> {ret} {{\n        let c = self.obj().ctor().filter(|c| c.tag() == {} && c.has_shape({}, {})).unwrap_or_else(|| panic!(\"{rust_name}: not a {rust_name}: {{:?}}\", self.obj()));\n        {r}\n    }}",
+                f.ident, c.cidx, c.num_objs, c.scalar_sz
+            );
+            if c.override_sym.is_none() {
+                if let Some((d, i)) = updater(f, c, g) {
+                    decls.push_str(&d);
+                    impls.push_str(&i);
+                }
+            }
+        }
+        let _ = writeln!(
+            s,
+            "/// Constructor, fields and updates of [`{rust_name}`].\npub trait {rust_name}Api{gd}: Sized {{\n{decls}}}\n"
+        );
+        let _ = writeln!(
+            s,
+            "impl{gb} {rust_name}Api{gd} for {rust_name}{gd} {{\n{impls}}}\n"
+        );
+        s
+    }
+
+    fn safe_inductive(
+        &self,
+        ind: &Inductive,
+        rust_name: &str,
+        g: &[u32],
+        ctors: &[CtorView],
+    ) -> String {
+        let mut s = String::new();
+        let gd = generic_decl(g);
+        let gb = gen_bounds(g);
+        let lt = lt_gen(g);
+        let vgen = if g.is_empty() {
+            "<'_>".to_string()
+        } else {
+            format!("<'_, {}>", gen_list(g))
+        };
+        let view = format!("{rust_name}View");
+        let _ = writeln!(
+            s,
+            "/// The constructors of [`{rust_name}`] (`{}`), fields borrowed.\npub enum {view}{lt} {{",
+            ind.name
+        );
+        for c in ctors {
+            let fs: Vec<String> = c
+                .fields
+                .iter()
+                .filter(|f| !matches!(f.place, Field::Erased | Field::Void))
+                .map(|f| format!("{}: {}", f.ident, view_ty(&f.ty, g)))
+                .collect();
+            if fs.is_empty() {
+                let _ = writeln!(s, "    /// `{}`\n    {},", c.lean_name, c.variant);
+            } else {
+                let _ = writeln!(
+                    s,
+                    "    /// `{}`\n    {} {{ {} }},",
+                    c.lean_name,
+                    c.variant,
+                    fs.join(", ")
+                );
+            }
+        }
+        let _ = writeln!(
+            s,
+            "    #[doc(hidden)]\n    _Phantom(core::marker::PhantomData<&'a {}>),\n}}\n",
+            gen_tuple(g)
+        );
+        // Boxed constructors (no stored field) and constructor objects.
+        let boxed: Vec<&CtorView> = ctors
+            .iter()
+            .filter(|c| c.num_objs == 0 && c.scalar_sz == 0)
+            .collect();
+        let objs: Vec<&CtorView> = ctors
+            .iter()
+            .filter(|c| !(c.num_objs == 0 && c.scalar_sz == 0))
+            .collect();
+        let mut body = String::new();
+        let _ = writeln!(
+            body,
+            "        if let Some(i) = o.unbox() {{\n            return match i {{"
+        );
+        for c in &boxed {
+            let _ = writeln!(body, "                {} => {view}::{},", c.cidx, c.variant);
+        }
+        let _ = writeln!(
+            body,
+            "                _ => panic!(\"{rust_name}: invalid boxed constructor {{i}}\"),\n            }};\n        }}"
+        );
+        let _ = writeln!(
+            body,
+            "        let c = o.ctor().unwrap_or_else(|| panic!(\"{rust_name}: not a constructor: {{o:?}}\"));\n        match c.tag() {{"
+        );
+        for c in &objs {
+            let _ = writeln!(
+                body,
+                "            {} if c.has_shape({}, {}) => {},",
+                c.cidx,
+                c.num_objs,
+                c.scalar_sz,
+                Self::ctor_arm(rust_name, &view, c, g)
+            );
+        }
+        let _ = writeln!(
+            body,
+            "            t => panic!(\"{rust_name}: constructor {{t}} with {{}} fields\", c.num_objs()),\n        }}"
+        );
+        let boxed_idx: Vec<String> = boxed.iter().map(|c| c.cidx.to_string()).collect();
+        let obj_checks: Vec<String> = objs
+            .iter()
+            .map(|c| format!("{} => c.has_shape({}, {})", c.cidx, c.num_objs, c.scalar_sz))
+            .collect();
+        let matches = format!(
+            "match o.unbox() {{\n            Some(i) => [{}].contains(&i),\n            None => o.ctor().is_some_and(|c| match c.tag() {{ {}{}_ => false }}),\n        }}",
+            boxed_idx
+                .iter()
+                .map(|i| format!("{i}usize"))
+                .collect::<Vec<_>>()
+                .join(", "),
+            obj_checks.join(", "),
+            if obj_checks.is_empty() { "" } else { ", " }
+        );
+        let _ = writeln!(
+            s,
+            "impl{gb} lean_obj::Kind for kinds::{rust_name}{gd} {{\n    type View<'a> = {view}{lt};\n    #[allow(unreachable_code)]\n    fn view(o: &lean_obj::Obj) -> {view}{vgen} {{\n{body}    }}\n    fn matches(o: &lean_obj::Obj) -> bool {{\n        {matches}\n    }}\n}}\n"
+        );
+        let _ = writeln!(
+            s,
+            "/// `{}`\npub type {rust_name}{gd} = lean_obj::Lean<kinds::{rust_name}{gd}>;\n",
+            ind.name
+        );
+        let mut decls = String::new();
+        let mut impls = String::new();
+        for c in ctors {
+            if c.override_sym.is_some() {
+                continue;
+            }
+            let (d, i) = ctor_fn(&c.ident, c, g);
+            decls.push_str(&d);
+            impls.push_str(&i);
+        }
+        if let Some(c) = ctors.iter().find(|c| !c.computed.is_empty()) {
+            for (ident, place) in &c.computed {
+                if let (Some(t), Some(r)) = (
+                    computed_fty(place),
+                    read(&computed_ty(place), place, c.num_objs, g),
+                ) {
+                    let _ = writeln!(decls, "    fn {ident}(&self) -> {t};");
+                    let _ = writeln!(
+                        impls,
+                        "    fn {ident}(&self) -> {t} {{\n        let c = self.obj().ctor().expect(\"{rust_name}: a constructor\");\n        {r}\n    }}"
+                    );
+                }
+            }
+        }
+        let _ = writeln!(
+            s,
+            "/// Constructors of [`{rust_name}`].\npub trait {rust_name}Api{gd}: Sized {{\n{decls}}}\n"
+        );
+        let _ = writeln!(
+            s,
+            "impl{gb} {rust_name}Api{gd} for {rust_name}{gd} {{\n{impls}}}\n"
+        );
+        s
+    }
+}
+
+/// A constructor function `name` of `c` (declaration and implementation): owned arguments only.
+fn ctor_fn(name: &str, c: &CtorView, g: &[u32]) -> (String, String) {
+    let params: Vec<String> = c
+        .fields
+        .iter()
+        .filter(|f| !matches!(f.place, Field::Erased | Field::Void))
+        .map(|f| format!("{}: {}", f.ident, fty(&f.ty, g)))
+        .collect();
+    let decl = format!(
+        "    /// `{}`\n    fn {name}({}) -> Self;\n",
+        c.lean_name,
+        params.join(", ")
+    );
+    let body = if c.num_objs == 0 && c.scalar_sz == 0 {
+        format!("lean_obj::Lean::from_obj(lean_obj::Obj::boxed({}))", c.cidx)
+    } else {
+        let mut objs: Vec<(u32, String)> = c
+            .fields
+            .iter()
+            .filter_map(|f| match f.place {
+                Field::Object { idx, .. } => Some((
+                    idx,
+                    if is_scalar(&f.ty) {
+                        format!(
+                            "lean_obj::Value::into_obj(<{} as crate::BoxedApi<_>>::new({}))",
+                            sty(&f.ty, g),
+                            f.ident
+                        )
+                    } else {
+                        format!("lean_obj::Value::into_obj({})", f.ident)
+                    },
+                )),
+                _ => None,
+            })
+            .collect();
+        objs.sort_by_key(|o| o.0);
+        let mut b = format!(
+            "lean_obj::Obj::new_ctor({}, [{}], {})",
+            c.cidx,
+            objs.iter()
+                .map(|o| o.1.clone())
+                .collect::<Vec<_>>()
+                .join(", "),
+            c.scalar_sz
+        );
+        for f in &c.fields {
+            match f.place {
+                Field::Scalar { offset, size, .. } => {
+                    let _ = write!(
+                        b,
+                        ".{}({offset}, {})",
+                        scalar_access(size, &f.ty),
+                        to_stored(&f.ty, &f.ident)
+                    );
+                }
+                Field::USize { idx } => {
+                    let _ = write!(b, ".usize({}, {})", idx.saturating_sub(c.num_objs), f.ident);
+                }
+                _ => {}
+            }
+        }
+        format!("lean_obj::Lean::from_obj({b}.finish())")
+    };
+    let imp = format!(
+        "    fn {name}({}) -> Self {{\n        {body}\n    }}\n",
+        params.join(", ")
+    );
+    (decl, imp)
+}
+
+/// The functional update `with_<field>` (declaration and implementation).
+fn updater(f: &crate::views::FieldView, c: &CtorView, g: &[u32]) -> Option<(String, String)> {
+    let name = format!("with_{}", f.ident.trim_start_matches("r#"));
+    let ty = fty(&f.ty, g);
+    let set = match f.place {
+        Field::Object { idx, .. } => {
+            if is_scalar(&f.ty) {
+                format!(
+                    "m.set({idx}, lean_obj::Value::into_obj(<{} as crate::BoxedApi<_>>::new(v)))",
+                    sty(&f.ty, g)
+                )
+            } else {
+                format!("m.set({idx}, lean_obj::Value::into_obj(v))")
+            }
+        }
+        Field::Scalar { offset, size, .. } => format!(
+            "m.set_{}({offset}, {})",
+            scalar_access(size, &f.ty),
+            to_stored(&f.ty, "v")
+        ),
+        Field::USize { idx } => format!(
+            "m.set_u64({}, v as u64)",
+            idx.saturating_sub(c.num_objs) * 8
+        ),
+        _ => return None,
+    };
+    let decl = format!(
+        "    /// `{{ self with {} := v }}`\n    fn {name}(self, v: {ty}) -> Self;\n",
+        f.lean_name
+    );
+    let imp = format!(
+        "    fn {name}(self, v: {ty}) -> Self {{\n        let mut o = self.into_obj();\n        {{\n            let mut m = o.make_mut().expect(\"a constructor\");\n            {set};\n        }}\n        lean_obj::Lean::from_obj(o)\n    }}\n"
+    );
+    Some((decl, imp))
+}
+
+/// The type of a computed field, from where it is stored.
+fn computed_ty(place: &Field) -> RustTy {
+    match place {
+        Field::Scalar { ty, .. } => RustTy::Scalar(ty.scalar().unwrap_or(Scalar::U64)),
+        Field::USize { .. } => RustTy::Scalar(Scalar::USize),
+        _ => RustTy::Obj,
+    }
+}
+
+fn computed_fty(place: &Field) -> Option<String> {
+    match place {
+        Field::Scalar { .. } | Field::USize { .. } => Some(fty(&computed_ty(place), &[])),
+        Field::Object { .. } => Some("&lean_obj::Obj".into()),
+        _ => None,
+    }
+}
