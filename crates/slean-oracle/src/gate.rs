@@ -205,7 +205,7 @@ mod tests {
         assert!(landing_gate_verdict(&run(ok.clone(), ok)[..1]).is_err());
     }
 
-    /// spec 022 FR11 and spec 004 FR11: in check mode, a ported call charging more heartbeats
+    /// spec 004 FR11: in check mode, a ported call charging more heartbeats
     /// than the original is reported, naming the function, the call and both counts, but does
     /// not fail the item while heartbeat parity is deferred; fewer are counted; a differing
     /// result fails.

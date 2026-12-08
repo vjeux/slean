@@ -30,7 +30,7 @@ A tactic proof elaborated by slean behaves exactly as under Lean v4.36.0: the sa
 - **FR8 — Error recovery.** With `recover` on, `closeUsingOrAdmit` (`·`, `case`, `{ }`) MUST log a failing tactic's exception, runtime exceptions included, admit the main goal and go on with the remaining goals. With `recover` off (`withoutRecover`, and every alternative of `first`/`<|>` but the last) it MUST rethrow.
 - **FR9 — Messages, info trees and snapshots.** Tactic blocks MUST produce the same messages in the same order, the same info trees and the same incremental snapshot tree as Lean, including the messages the framework moves into snapshot diagnostics (`evalSepTactics`, macro unfoldings recorded in `tacSnap?`).
 - **FR10 — Generic code through dictionaries.** A generic export MUST return, for every monad and instances (user-defined ones included), a computation that yields the same results and exceptions, leaves the same goals and assignments, and calls its function arguments the same number of times as Lean's compiled generic code. It MUST perform the same binds in the same order, since a user monad can tell them apart.
-- **FR11 — Heartbeats.** Ported tactic-framework code MUST NOT charge more heartbeats per call than Lean's compiled code, measured call by call under `SLEAN_CHECK_HEARTBEATS`, and MUST charge exactly as Lean where Lean's tests assert a heartbeat timeout.
+- **FR11 — Retired (2026-12-08).** Per-call heartbeat parity. Heartbeat parity is deferred until after the port (spec 001 FR5, DEC-6): allocations through Lean's allocator charge as in Lean, and Rust loops that allocate no Lean objects charge per step, as spec 001 FR5 requires of all ported code.
 - **FR12 — Registration.** Built-in tactic elaborators, macros, doc strings and declaration ranges MUST be registered in Lean's order with Lean's keys and declaration names, so that `getEntries` order and the `elaborator` names that `[no_fallback]`, incrementality and error messages see are Lean's.
 
 ## Verification plan
@@ -42,12 +42,11 @@ A tactic proof elaborated by slean behaves exactly as under Lean v4.36.0: the sa
 | FR3 | `oracle slean-tests` (fallback.lean: the last tried failure is reported, its state restored); `oracle lean-tests` | integration |
 | FR4 | `oracle lean-tests` | integration |
 | FR5 | `oracle lean-tests`; `oracle heartbeats` | integration |
-| FR6 | `oracle slean-tests` (tests/lean/tactic/catch_flavours.lean: restoring and non-restoring catches, runtime exceptions passing `try … catch`, `tryCatchRuntimeEx`; tests/lean/tactic/interrupts.lean: no catch flavour, `observing?` or `first` catches an interrupt) | integration |
-| FR7 | `oracle slean-tests` (catch_flavours.lean: messages restored, traces kept; tactic_api.lean: saveState/restore) | integration |
+| FR6 | `oracle slean-tests` (tests/lean/tactic/catch_flavours.lean: restoring and non-restoring catches, runtime exceptions passing `try … catch`, `tryCatchRuntimeEx`; tests/lean/tactic/interrupts.lean: no catch flavour, `observing?` or `first` catches an interrupt); `xtask tactic-selftest` (crates/slean-tactic/tests/lean/tactic_ops.lean: slean's TacticOps catch flavours, `orElse` and `observing` side by side with Lean's on actions that succeed, fail, abort and hit the recursion limit) | integration |
+| FR7 | `oracle slean-tests` (catch_flavours.lean: messages restored, traces kept; tactic_api.lean: saveState/restore); `xtask tactic-selftest` (tactic_ops.lean: TacticOps save_state/restore with and without info, messages, goals, assignments, traces and info trees against Lean's) | integration |
 | FR8 | `oracle slean-tests` (tests/lean/tactic/recovery.lean: `·`, `case`, `{ }`, `all_goals`, `any_goals`, `first` and orelse without recovery) | integration |
 | FR9 | `oracle slean-tests` (tests/lean/tactic/messages_and_traces.lean: message order across snapshots, `Elab.step` traces, info trees); `oracle lean-tests` (server and interactive tests); TODO: `oracle edits` on tactic proofs | integration |
 | FR10 | `xtask tactic-selftest` (crates/slean-tactic/tests/lean/repeat.lean: `repeat'Core`, `repeat'`, `repeat1'` in `MetaM`, `TacticM` and `StateT Nat MetaM` with a user `MonadBacktrack`, side by side with the compiled originals) | integration |
-| FR11 | TODO: a gate that runs Lean's tests of each ported module under `SLEAN_RUST_CHECK` and `SLEAN_CHECK_HEARTBEATS` and fails on any call over Lean; `oracle heartbeats` | integration |
 | FR12 | TODO: a test comparing the registration order of ported modules with Lean's | unit |
 
 ## Decision log
@@ -60,6 +59,6 @@ Lean code never reaches a generic export: the specializer copies any callee give
 
 A port may allocate fewer Lean objects than Lean (Rust-native state, no closures for continuations), so per-call heartbeats are often lower; that is allowed, and the totals of a port must stay at or below Lean's. A single call over Lean is a defect even if the totals are lower, because the default `maxHeartbeats` binds declarations individually. Rejected: comparing totals only. Dec 8, 2026.
 
-## Open questions
+### DEC-3 — Heartbeat parity deferred (supersedes DEC-2)
 
-- **OQ1 — Heartbeats at Rust↔Lean boundaries.** Each boundary decodes a compiled callee's `EST.Out` and allocates a fresh one for the port's own result, where Lean's reset/reuse recycles the cell inside one compiled body. Thin wrappers (`MVarId.letToHave`) measured +1 or +2 heartbeats per call over Lean. Does the core API reuse consumed result cells, or do such wrappers stay compiled until their callers are ported?
+Following spec 001 DEC-6 (vjeux, Dec 8: heartbeat parity is its own phase after the port), FR11 is retired and DEC-2's per-call rule no longer applies; ported tactic code follows spec 001 FR5's heuristic. What the per-call measurements on the Lets port found stays recorded for that phase: Lean builds its closed terms (`` `lift_lets ``, constant `MessageData`) at module initialization, so a port builds them in its module's `init` (agreed with IR: a `ports.txt` `init` line), never per call or on first use; and each Rust↔Lean boundary decoding an `EST.Out` and encoding a fresh one cost +1 or +2 heartbeats per thin wrapper, which lean_obj now avoids by reusing the decoded cell (ae8717a, `est_out_reuses_the_decoded_cell`). Dec 8, 2026.
