@@ -1,0 +1,149 @@
+diff --git a/src/Lean/Environment.lean b/src/Lean/Environment.lean
+index 1128c6b..67fbe21 100644
+--- a/src/Lean/Environment.lean
++++ b/src/Lean/Environment.lean
+@@ -2734,6 +2734,38 @@ where
+       p := body
+     p.isProp
+ 
++/--
++slean (lean-patches/0002): builds `finalizeImport`'s constant maps (`const2ModIdx`, the private and
++the public constant map) from the imported modules' data in Rust. `none` makes `finalizeImport`
++build them itself: the default implementation, and Rust's answer when a constant is imported twice
++incompatibly, which Lean's code then reports.
++-/
++@[extern "slean_import_const_maps"]
++opaque importConstMaps (moduleData : @& Array ModuleData) (extraConstNames : @& Array (Array Name))
++    (publicData : @& Array ModuleData) :
++    Option (Std.HashMap Name ModuleIdx × Std.HashMap Name ConstantInfo × Std.HashMap Name ConstantInfo)
++
++private unsafe def checkImportConstMapsUnsafe
++    (rust lean : Std.HashMap Name ModuleIdx × Std.HashMap Name ConstantInfo × Std.HashMap Name ConstantInfo) :
++    IO Unit := do
++  -- The same names in the same order means the same bucket layout; values must be the same objects.
++  let same {α : Type} (a b : Std.HashMap Name α) : Bool :=
++    a.size == b.size && a.toList.length == b.toList.length &&
++      (a.toList.zip b.toList).all fun (p₁, p₂) =>
++        p₁.1 == p₂.1 && ptrAddrUnsafe p₁.2 == ptrAddrUnsafe p₂.2
++  unless same rust.1 lean.1 do
++    panic! "slean_import_const_maps: const2ModIdx differs from Lean's"
++  unless same rust.2.1 lean.2.1 do
++    panic! "slean_import_const_maps: the private constant map differs from Lean's"
++  unless same rust.2.2 lean.2.2 do
++    panic! "slean_import_const_maps: the public constant map differs from Lean's"
++
++/-- slean (lean-patches/0002): panics unless the maps built in Rust equal Lean's. -/
++@[implemented_by checkImportConstMapsUnsafe]
++private opaque checkImportConstMaps
++    (rust lean : Std.HashMap Name ModuleIdx × Std.HashMap Name ConstantInfo × Std.HashMap Name ConstantInfo) :
++    IO Unit
++
+ /--
+ Constructs environment from `importModulesCore` results.
+ 
+@@ -2761,37 +2793,50 @@ def finalizeImport (s : ImportState) (imports : Array Import) (opts : Options) (
+     if !mod.isExported then numPublicConsts else
+       let some data := mod.publicModule? | numPublicConsts
+       numPublicConsts + data.constants.size
+-  let mut const2ModIdx : Std.HashMap Name ModuleIdx := Std.HashMap.emptyWithCapacity (capacity := numPrivateConsts + numExtraConsts)
+-  let mut privateConstantMap : Std.HashMap Name ConstantInfo := Std.HashMap.emptyWithCapacity (capacity := numPrivateConsts)
+-  let mut publicConstantMap : Std.HashMap Name ConstantInfo := Std.HashMap.emptyWithCapacity (capacity := numPublicConsts)
+-  for h : modIdx in *...moduleData.size do
+-    let data := moduleData[modIdx]
+-    for cname in data.constNames, cinfo in data.constants do
+-      match privateConstantMap.getThenInsertIfNew? cname cinfo with
+-      | (cinfoPrev?, constantMap') =>
+-        privateConstantMap := constantMap'
+-        if let some cinfoPrev := cinfoPrev? then
+-          -- Recall that the map has not been modified when `cinfoPrev? = some _`.
+-          if subsumesInfo privateConstantMap cinfo cinfoPrev then
+-            privateConstantMap := privateConstantMap.insert cname cinfo
+-          else if !subsumesInfo privateConstantMap cinfoPrev cinfo then
+-            throwAlreadyImported s const2ModIdx modIdx cname
+-      const2ModIdx := const2ModIdx.insertIfNew cname modIdx
+-    if let some data := irData[modIdx]? then
+-      for cname in data.extraConstNames do
+-        const2ModIdx := const2ModIdx.insertIfNew cname modIdx
+-
+-  if isModule then
+-    for mod in modules.filter (·.isExported) do
+-      let some data := mod.publicModule? | continue
++  let buildConstMaps : IO (Std.HashMap Name ModuleIdx × Std.HashMap Name ConstantInfo ×
++      Std.HashMap Name ConstantInfo) := do
++    let mut const2ModIdx : Std.HashMap Name ModuleIdx := Std.HashMap.emptyWithCapacity (capacity := numPrivateConsts + numExtraConsts)
++    let mut privateConstantMap : Std.HashMap Name ConstantInfo := Std.HashMap.emptyWithCapacity (capacity := numPrivateConsts)
++    let mut publicConstantMap : Std.HashMap Name ConstantInfo := Std.HashMap.emptyWithCapacity (capacity := numPublicConsts)
++    for h : modIdx in *...moduleData.size do
++      let data := moduleData[modIdx]
+       for cname in data.constNames, cinfo in data.constants do
+-        match publicConstantMap.getThenInsertIfNew? cname cinfo with
++        match privateConstantMap.getThenInsertIfNew? cname cinfo with
+         | (cinfoPrev?, constantMap') =>
+-          publicConstantMap := constantMap'
++          privateConstantMap := constantMap'
+           if let some cinfoPrev := cinfoPrev? then
+-            if subsumesInfo publicConstantMap cinfo cinfoPrev then
+-              publicConstantMap := publicConstantMap.insert cname cinfo
+-            -- no need to check for duplicates again, `privateConstMap` should be a superset
++            -- Recall that the map has not been modified when `cinfoPrev? = some _`.
++            if subsumesInfo privateConstantMap cinfo cinfoPrev then
++              privateConstantMap := privateConstantMap.insert cname cinfo
++            else if !subsumesInfo privateConstantMap cinfoPrev cinfo then
++              throwAlreadyImported s const2ModIdx modIdx cname
++        const2ModIdx := const2ModIdx.insertIfNew cname modIdx
++      if let some data := irData[modIdx]? then
++        for cname in data.extraConstNames do
++          const2ModIdx := const2ModIdx.insertIfNew cname modIdx
++
++    if isModule then
++      for mod in modules.filter (·.isExported) do
++        let some data := mod.publicModule? | continue
++        for cname in data.constNames, cinfo in data.constants do
++          match publicConstantMap.getThenInsertIfNew? cname cinfo with
++          | (cinfoPrev?, constantMap') =>
++            publicConstantMap := constantMap'
++            if let some cinfoPrev := cinfoPrev? then
++              if subsumesInfo publicConstantMap cinfo cinfoPrev then
++                publicConstantMap := publicConstantMap.insert cname cinfo
++              -- no need to check for duplicates again, `privateConstMap` should be a superset
++    return (const2ModIdx, privateConstantMap, publicConstantMap)
++  let publicData := if isModule then
++      (modules.filter (·.isExported)).filterMap (·.publicModule?)
++    else #[]
++  let (const2ModIdx, privateConstantMap, publicConstantMap) ←
++    match importConstMaps moduleData (irData.map (·.extraConstNames)) publicData with
++    | none => buildConstMaps
++    | some maps => do
++      if (← IO.getEnv "SLEAN_IMPORT_CHECK") == some "1" then
++        checkImportConstMaps maps (← buildConstMaps)
++      pure maps
+ 
+   let exts ← mkInitialExtensionStates
+   let privateConstants : ConstMap := SMap.fromHashMap privateConstantMap false
+diff --git a/src/runtime/object.cpp b/src/runtime/object.cpp
+index 9bff77d..87a79dd 100644
+--- a/src/runtime/object.cpp
++++ b/src/runtime/object.cpp
+@@ -3082,4 +3082,10 @@ extern "C" LEAN_EXPORT obj_res slean_hook_command_output(b_obj_arg consts, b_obj
+     return g_slean_hooks.command_output ? g_slean_hooks.command_output(consts, msgs, s) : s;
+ }
+ 
++// slean's lean-patches/0002 (`Lean.importConstMaps` in `Lean/Environment.lean`): `none`, so that
++// `finalizeImport` builds the constant maps itself. slean's own link replaces this definition.
++extern "C" LEAN_EXPORT obj_res slean_import_const_maps(b_obj_arg, b_obj_arg, b_obj_arg) {
++    return lean_box(0);
++}
++
+ }
+diff --git a/stage0/src/runtime/object.cpp b/stage0/src/runtime/object.cpp
+index 2dbcb52..b91387b 100644
+--- a/stage0/src/runtime/object.cpp
++++ b/stage0/src/runtime/object.cpp
+@@ -3025,5 +3025,7 @@ extern "C" LEAN_EXPORT obj_res l_Lean_Elab_Command_sleanHookLintEnd___boxed(obj_
+ extern "C" LEAN_EXPORT obj_res l_Lean_Environment_sleanHookKeyedEndExpr___boxed(obj_arg, obj_arg, obj_arg ext, obj_arg key, obj_arg, obj_arg r) { lean_dec(ext); lean_dec(key); return r; }
+ extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanHooksWantOutputs___boxed(obj_arg) { return lean_box(0); }
+ extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanHookCommandOutput___boxed(obj_arg consts, obj_arg msgs, obj_arg s) { lean_dec(consts); lean_dec(msgs); return s; }
++// lean-patches/0002: `Lean.importConstMaps`, `none` (Lean builds the maps itself).
++extern "C" LEAN_EXPORT obj_res l_Lean_importConstMaps___boxed(obj_arg md, obj_arg extra, obj_arg pub) { lean_dec(md); lean_dec(extra); lean_dec(pub); return lean_box(0); }
+ 
+ }

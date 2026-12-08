@@ -184,23 +184,38 @@ pub fn build(args: impl Iterator<Item = String>) -> Result<(), String> {
         util::walk(Path::new(dir), &mut patches);
         patches.retain(|p| p.extension().is_some_and(|e| e == "patch"));
         patches.sort();
-        for p in patches {
-            let p = std::fs::canonicalize(&p).map_err(|e| format!("{}: {e}", p.display()))?;
-            let applied = Command::new("git")
+        let patches = patches
+            .iter()
+            .map(|p| std::fs::canonicalize(p).map_err(|e| format!("{}: {e}", p.display())))
+            .collect::<Result<Vec<_>, _>>()?;
+        let reverts = |p: &Path| -> Result<bool, String> {
+            Ok(Command::new("git")
                 .current_dir(&src)
                 .args(["apply", "--reverse", "--check"])
-                .arg(&p)
+                .arg(p)
                 .output()
                 .map_err(|e| e.to_string())?
                 .status
-                .success();
-            if applied {
+                .success())
+        };
+        // The patches form a stack, each made on top of the previous ones, so a patch that
+        // touches the same lines as a later one only reverts once the later one is gone: the
+        // applied prefix ends at the last patch that reverts.
+        let mut applied = 0;
+        for (i, p) in patches.iter().enumerate().rev() {
+            if reverts(p)? {
+                applied = i + 1;
+                break;
+            }
+        }
+        for (i, p) in patches.iter().enumerate() {
+            if i < applied {
                 eprintln!("lean-build: {} already applied", p.display());
             } else {
                 // Applied to the working tree only: Lean embeds `git rev-parse HEAD` as its
                 // githash, and keeping the tag's hash lets the build load Mathlib's prebuilt
                 // .olean files.
-                run_cmd(Command::new("git").current_dir(&src).arg("apply").arg(&p))?;
+                run_cmd(Command::new("git").current_dir(&src).arg("apply").arg(p))?;
             }
         }
     }

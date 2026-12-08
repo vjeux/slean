@@ -43,3 +43,20 @@ target/release/slean-hooks-report reads.jsonl
 ```
 
 `Elab.async=false` keeps proofs on the command's thread, inside its frame.
+
+## 0002-slean-import-const-maps.patch
+
+For the olean/db track: `finalizeImport` (`Lean/Environment.lean`) first asks
+`Lean.importConstMaps` (`@[extern "slean_import_const_maps"]`) for its three constant maps
+(`const2ModIdx`, private and public constants), built in Rust from the imported modules' data;
+`none` (the C default in `runtime/object.cpp`, and Rust's answer when a constant is imported twice
+incompatibly) runs Lean's own code, unchanged. With `SLEAN_IMPORT_CHECK=1`, both run and any
+difference panics: names in `toList` order, values by pointer, sizes.
+
+## Stacking
+
+Each patch is made on top of the ones before it (`lean-build` applies them in name order and
+detects the applied prefix by reverting from the last one). To make patch N+1 in a tree with
+patches 1..N applied: snapshot the tree with `git stash create` (a commit that leaves `HEAD` and
+the working tree alone, so the githash stays the tag's), edit, and `git diff --text <snapshot>`.
+`--text` is needed because `.gitattributes` marks `stage0/**` binary.
