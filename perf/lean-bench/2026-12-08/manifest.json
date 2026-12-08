@@ -1,0 +1,77 @@
+{
+  "about": {
+    "date": "2026-12-08",
+    "suite": "lean-bench at 05164e8, run by its own runner (lean-bench run): configurations interleaved per program, best of 3 runs, libraries and Mathlib copies warmed once (--no-warm), major page faults recorded per run",
+    "machine": "AMD EPYC-Genoa, 40 logical CPUs, 98.1 GiB, CentOS Stream 9, Linux 6.16.1",
+    "excluded": {
+      "mathlib/kernel-grh": "the Riemann programs do not build on Lean 4.36",
+      "mathlib/linter-grh": "the Riemann programs do not build on Lean 4.36"
+    },
+    "configurations": {
+      "v4.36.0": "Lean v4.36.0 (611c117), the reference",
+      "v4.37.0-rc2": "Lean v4.37.0-rc2 (97c12b4); core programs only (there is no Mathlib for it)",
+      "slean-default": "slean a92eef2 (slean-rt, NbE kernel), import images off (SLEAN_IMAGES=0), no AOT, no JIT; its AOT, JIT and image logs stayed empty",
+      "slean-fast": "EXPERIMENTAL (spec 001 FR8 not yet passed by the JIT and AOT): SLEAN_JIT=1, SLEAN_AOT=1 with a `slean build --aot` library in its own Mathlib copy, import images saved in an untimed warm-up round; core programs at slean a92eef2 (run B), Mathlib programs at b39e59c (run B2, after the image fixes 26cb839 and b39e59c)"
+    },
+    "runs": {
+      "A": "v4.36.0, v4.37.0-rc2 and slean-default interleaved (core); v4.36.0 and slean-default interleaved (Mathlib)",
+      "B": "v4.36.0 and slean-fast interleaved, core programs, slean a92eef2",
+      "B2": "v4.36.0 and slean-fast interleaved, Mathlib programs, slean b39e59c",
+      "B-superseded": "the Mathlib programs at slean a92eef2, where import images never hit (the key bug fixed in 26cb839): kept for the record"
+    },
+    "instructions": "perf stat -e instructions:u around one run of each program per configuration (raw/instructions): every process of the run in user space, including the runner's untimed steps",
+    "outcomes": "every program succeeds in every configuration; `cargo xtask oracle lean-bench` with the same binaries and environments passes slean-default and slean-fast item by item (kernel 18/18, elab 20/20, declarations 18/18, .olean 18/18); v4.37.0-rc2 is checked by exit status (a newer Lean's messages can differ)"
+  },
+  "runs": [
+    {
+      "name": "A",
+      "files": [
+        "raw/A/v4.36.0.json",
+        "raw/A/v4.37.0-rc2.json",
+        "raw/A/slean-default.json",
+        "raw/A-mathlib/v4.36.0.json",
+        "raw/A-mathlib/slean-default.json"
+      ]
+    },
+    {
+      "name": "B",
+      "files": ["raw/B/*/v4.36.0.json", "raw/B/*/slean-fast.json"],
+      "engagement": {
+        "config": "slean-fast",
+        "logs": "raw/engagement/t-{program}-{log}.log",
+        "require": {
+          "images": [
+            "core/simp", "core/grind", "core/omega", "core/decide", "core/bv-decide",
+            "core/interpreter", "core/codegen", "core/wf-recursion", "core/structural",
+            "core/deriving", "core/parser-macro", "core/structures", "core/lake-parallel"
+          ],
+          "jit": ["core/interpreter"]
+        }
+      }
+    },
+    {
+      "name": "B2",
+      "files": ["raw/B2-mathlib/*/v4.36.0.json", "raw/B2-mathlib/*/slean-fast.json"],
+      "engagement": {
+        "config": "slean-fast",
+        "logs": "raw/engagement/b39e59c-t-{program}-{log}.log",
+        "require": {"images": ["mathlib/"], "aot": ["mathlib/"]}
+      }
+    },
+    {
+      "name": "B-superseded",
+      "files": ["raw/B-superseded/*/v4.36.0.json", "raw/B-superseded/*/slean-fast.json"],
+      "engagement": {
+        "config": "slean-fast",
+        "logs": "raw/engagement/t-{program}-{log}.log",
+        "require": {"images": ["mathlib/"], "aot": ["mathlib/"]}
+      }
+    }
+  ],
+  "groups": {
+    "versions_13": ["core/", "!core/compiled"],
+    "core_14": ["core/"],
+    "mathlib_4": ["mathlib/"],
+    "all_18": [""]
+  }
+}

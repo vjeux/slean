@@ -308,47 +308,47 @@ Geometric mean of the ratios over the 251 items both sides were measured on: ins
 
 <details><summary>Notes (41)</summary>
 
-- corner-cases/alg-conv-trans-acc: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_alg-conv-trans-acc-reference-1.log
-- corner-cases/alg-conv-trans-acc: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_alg-conv-trans-acc-slean-1.log
-- corner-cases/alg-conv-trans-quot: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_alg-conv-trans-quot-reference-1.log
-- corner-cases/alg-conv-trans-quot: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_alg-conv-trans-quot-slean-1.log
-- corner-cases/alg-conv-trans-quot-left: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_alg-conv-trans-quot-left-reference-1.log
-- corner-cases/alg-conv-trans-quot-left: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_alg-conv-trans-quot-left-slean-1.log
-- corner-cases/eta-ctor: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-ctor-reference-1.log
-- corner-cases/eta-ctor: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-ctor-slean-1.log
-- corner-cases/eta-rec-struct: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-rec-struct-reference-1.log
-- corner-cases/eta-rec-struct: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-rec-struct-slean-1.log
-- corner-cases/eta-rule-k: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-rule-k-reference-1.log
-- corner-cases/eta-rule-k: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-rule-k-slean-1.log
-- corner-cases/eta-struct-major-and: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-struct-major-and-reference-1.log
-- corner-cases/eta-struct-major-and: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-struct-major-and-slean-1.log
+- corner-cases/alg-conv-trans-acc: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_alg-conv-trans-acc-reference-1.log
+- corner-cases/alg-conv-trans-acc: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_alg-conv-trans-acc-slean-1.log
+- corner-cases/alg-conv-trans-quot: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_alg-conv-trans-quot-reference-1.log
+- corner-cases/alg-conv-trans-quot: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_alg-conv-trans-quot-slean-1.log
+- corner-cases/alg-conv-trans-quot-left: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_alg-conv-trans-quot-left-reference-1.log
+- corner-cases/alg-conv-trans-quot-left: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_alg-conv-trans-quot-left-slean-1.log
+- corner-cases/eta-ctor: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-ctor-reference-1.log
+- corner-cases/eta-ctor: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-ctor-slean-1.log
+- corner-cases/eta-rec-struct: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-rec-struct-reference-1.log
+- corner-cases/eta-rec-struct: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-rec-struct-slean-1.log
+- corner-cases/eta-rule-k: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-rule-k-reference-1.log
+- corner-cases/eta-rule-k: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-rule-k-slean-1.log
+- corner-cases/eta-struct-major-and: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-struct-major-and-reference-1.log
+- corner-cases/eta-struct-major-and: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-struct-major-and-slean-1.log
 - corner-cases/eta-struct-major-and-no-whnf: reference not measured: it does not meet the item's expectation: the reference kernel: status timeout (timed out), correctness `error` in the arena's scoring; either verdict would be correct
 - corner-cases/eta-struct-major-and-no-whnf: slean not measured: timeout
 - corner-cases/eta-struct-major-no-whnf: reference not measured: it does not meet the item's expectation: the reference kernel: status timeout (timed out), correctness `error` in the arena's scoring; either verdict would be correct
-- corner-cases/eta-unit-like-nested: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-nested-reference-1.log
-- corner-cases/eta-unit-like-nested: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-nested-slean-1.log
-- corner-cases/eta-unit-like-pi: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-pi-reference-1.log
-- corner-cases/eta-unit-like-pi: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-pi-slean-1.log
-- corner-cases/eta-unit-like-proof-field: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-proof-field-reference-1.log
-- corner-cases/eta-unit-like-proof-field: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-proof-field-slean-1.log
-- corner-cases/eta-unit-like-struct: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-struct-reference-1.log
-- corner-cases/eta-unit-like-struct: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-struct-slean-1.log
-- corner-cases/imax-nested-absorption: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_imax-nested-absorption-reference-1.log
-- corner-cases/imax-nested-absorption: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_imax-nested-absorption-slean-1.log
-- corner-cases/imax-right-successor: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_imax-right-successor-reference-1.log
-- corner-cases/imax-right-successor: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_imax-right-successor-slean-1.log
-- corner-cases/large-elim-maybe-prop: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_large-elim-maybe-prop-reference-1.log
-- corner-cases/large-elim-maybe-prop: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_large-elim-maybe-prop-slean-1.log
-- corner-cases/let-value-type-mismatch: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_let-value-type-mismatch-reference-1.log
-- corner-cases/let-value-type-mismatch: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_let-value-type-mismatch-slean-1.log
-- corner-cases/nested-nonuniform-param: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_nested-nonuniform-param-reference-1.log
-- corner-cases/nested-nonuniform-param: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_nested-nonuniform-param-slean-1.log
-- corner-cases/positivity-whnf: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_positivity-whnf-reference-1.log
-- corner-cases/positivity-whnf: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_positivity-whnf-slean-1.log
-- corner-cases/proof-param-swap: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_proof-param-swap-reference-1.log
-- corner-cases/proof-param-swap: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_proof-param-swap-slean-1.log
-- corner-cases/subject-reduction-reduct: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_subject-reduction-reduct-reference-1.log
-- corner-cases/subject-reduction-reduct: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_subject-reduction-reduct-slean-1.log
+- corner-cases/eta-unit-like-nested: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-nested-reference-1.log
+- corner-cases/eta-unit-like-nested: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-nested-slean-1.log
+- corner-cases/eta-unit-like-pi: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-pi-reference-1.log
+- corner-cases/eta-unit-like-pi: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-pi-slean-1.log
+- corner-cases/eta-unit-like-proof-field: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-proof-field-reference-1.log
+- corner-cases/eta-unit-like-proof-field: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-proof-field-slean-1.log
+- corner-cases/eta-unit-like-struct: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-struct-reference-1.log
+- corner-cases/eta-unit-like-struct: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-struct-slean-1.log
+- corner-cases/imax-nested-absorption: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_imax-nested-absorption-reference-1.log
+- corner-cases/imax-nested-absorption: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_imax-nested-absorption-slean-1.log
+- corner-cases/imax-right-successor: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_imax-right-successor-reference-1.log
+- corner-cases/imax-right-successor: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_imax-right-successor-slean-1.log
+- corner-cases/large-elim-maybe-prop: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_large-elim-maybe-prop-reference-1.log
+- corner-cases/large-elim-maybe-prop: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_large-elim-maybe-prop-slean-1.log
+- corner-cases/let-value-type-mismatch: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_let-value-type-mismatch-reference-1.log
+- corner-cases/let-value-type-mismatch: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_let-value-type-mismatch-slean-1.log
+- corner-cases/nested-nonuniform-param: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_nested-nonuniform-param-reference-1.log
+- corner-cases/nested-nonuniform-param: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_nested-nonuniform-param-slean-1.log
+- corner-cases/positivity-whnf: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_positivity-whnf-reference-1.log
+- corner-cases/positivity-whnf: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_positivity-whnf-slean-1.log
+- corner-cases/proof-param-swap: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_proof-param-swap-reference-1.log
+- corner-cases/proof-param-swap: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_proof-param-swap-slean-1.log
+- corner-cases/subject-reduction-reduct: reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_subject-reduction-reduct-reference-1.log
+- corner-cases/subject-reduction-reduct: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_subject-reduction-reduct-slean-1.log
 
 </details>
 
@@ -384,9 +384,9 @@ Geometric mean of the ratios over the 18 items both sides were measured on: inst
 <details><summary>Notes (4)</summary>
 
 - mathlib/kernel-grh: reference not measured: it does not meet the item's expectation: the reference fails (exit code 1): <dir>/bench/KernelCheck.lean:1:0: error: object file '<dir>/.lake/build/lib/lean/Lib/PadicComparison/Crystalline/CrystallineClasses.olean' of module Lib.PadicComparison.Crystalline.CrystallineClasses does not exist
-- mathlib/kernel-grh: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/lean-bench-mathlib_kernel-grh-slean-1.log
+- mathlib/kernel-grh: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/lean-bench-mathlib_kernel-grh-slean-1.log
 - mathlib/linter-grh: reference not measured: it does not meet the item's expectation: the reference fails (exit code 1): <dir>/bench/grh/EigenQuotient.lean:1:0: error: object file '<dir>/.lake/build/lib/lean/Lib/PadicHodge/Comparison/CrystallineLimit.olean' of module Lib.PadicHodge.Comparison.CrystallineLimit does not exist
-- mathlib/linter-grh: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/lean-bench-mathlib_linter-grh-slean-1.log
+- mathlib/linter-grh: slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/lean-bench-mathlib_linter-grh-slean-1.log
 
 </details>
 

@@ -198,12 +198,24 @@ fn tally(values: &[i64]) -> String {
     out.join(", ")
 }
 
-/// The comparison of slean's runs with the reference's: problems, one per command (none:
-/// parity), and how many commands vary in the reference, with their largest spread.
-fn compare(reference: &[Run], slean: &[Run]) -> (Vec<String>, usize, i64) {
+/// The comparison of slean's runs with the reference's.
+#[derive(Debug, Default)]
+struct Comparison {
+    /// What fails the item: a stable command's heartbeats differing, commands or messages that
+    /// differ (spec 004 FR11).
+    problems: Vec<String>,
+    /// Commands that vary in the reference and whose slean range lies apart from it: reported.
+    notes: Vec<String>,
+    /// Commands whose heartbeats vary from run to run on either side, and the largest spread.
+    varying: usize,
+    spread: i64,
+}
+
+fn compare(reference: &[Run], slean: &[Run]) -> Comparison {
     let refs: Vec<(String, Vec<Command>)> = reference.iter().map(|r| parse(&r.output)).collect();
     let sls: Vec<(String, Vec<Command>)> = slean.iter().map(|r| parse(&r.output)).collect();
     let mut problems = vec![];
+    let mut notes = vec![];
     let base = &refs[0].1;
     let mut varying = 0;
     let mut spread = 0;
@@ -224,7 +236,12 @@ fn compare(reference: &[Run], slean: &[Run]) -> (Vec<String>, usize, i64) {
                     c.line,
                     c.kind
                 ));
-                return (problems, varying, spread);
+                return Comparison {
+                    problems,
+                    notes,
+                    varying,
+                    spread,
+                };
             };
             if (&sc.line, &sc.kind) != (&c.line, &c.kind) {
                 problems.push(format!(
@@ -235,7 +252,12 @@ fn compare(reference: &[Run], slean: &[Run]) -> (Vec<String>, usize, i64) {
                     c.line,
                     c.kind
                 ));
-                return (problems, varying, spread);
+                return Comparison {
+                    problems,
+                    notes,
+                    varying,
+                    spread,
+                };
             }
             if !column.iter().any(|x| x.messages == sc.messages) {
                 message_runs += 1;
@@ -245,23 +267,24 @@ fn compare(reference: &[Run], slean: &[Run]) -> (Vec<String>, usize, i64) {
             }
             values.push(sc.heartbeats);
         }
-        // The rule, checked on the release against itself (5 runs each): heartbeats that never
-        // vary on either side must be equal; otherwise (run-to-run noise: a command stable over
-        // five runs can still vary in the next five) the ranges the two sides were seen in must
-        // overlap or lie within the larger of the two spreads of each other.
+        // The rule (spec 004 FR11): a command whose heartbeats are the same in every reference
+        // run must have exactly those heartbeats in every slean run, or the item fails. A
+        // command that varies in the reference (task work charged to the main thread depending
+        // on timing) is only reported when slean's range neither overlaps the reference's nor
+        // lies within the larger of the two spreads.
         let (slo, shi) = values
             .iter()
             .fold((i64::MAX, i64::MIN), |(a, b), x| (a.min(*x), b.max(*x)));
         let ref_values: Vec<i64> = column.iter().map(|x| x.heartbeats).collect();
-        let constant = hi == lo && shi == slo;
+        let stable = hi == lo;
         let gap = (lo - shi).max(slo - hi).max(0);
-        let agree = if constant {
-            lo == slo
+        let agree = if stable {
+            slo == lo && shi == lo
         } else {
             gap <= (hi - lo).max(shi - slo)
         };
         if !agree {
-            let reference = if hi == lo {
+            let reference = if stable {
                 format!("reference {lo} in all {} runs", column.len())
             } else {
                 format!(
@@ -270,17 +293,22 @@ fn compare(reference: &[Run], slean: &[Run]) -> (Vec<String>, usize, i64) {
                     tally(&ref_values)
                 )
             };
-            let delta = if constant {
+            let delta = if stable && slo == shi {
                 format!(" ({:+})", values[0] - lo)
             } else {
                 String::new()
             };
-            problems.push(format!(
+            let line = format!(
                 "line {} `{}`: {reference}; slean {}{delta}",
                 c.line,
                 c.kind,
                 tally(&values)
-            ));
+            );
+            if stable {
+                problems.push(line);
+            } else {
+                notes.push(line);
+            }
         }
         if hi > lo || shi > slo {
             varying += 1;
@@ -311,7 +339,12 @@ fn compare(reference: &[Run], slean: &[Run]) -> (Vec<String>, usize, i64) {
             ));
         }
     }
-    (problems, varying, spread)
+    Comparison {
+        problems,
+        notes,
+        varying,
+        spread,
+    }
 }
 
 /// Runs the file [`RUNS`] times on each side and compares.
@@ -363,7 +396,12 @@ pub fn check(ctx: &Ctx, item: &Item, t: &HeartbeatsTask) -> Result<ItemResult, S
         slean.push(s);
     }
     res.slean_usage = Some(slean[0].usage);
-    let (mut problems, varying, spread) = compare(&reference, &slean);
+    let Comparison {
+        mut problems,
+        notes,
+        varying,
+        spread,
+    } = compare(&reference, &slean);
     if slean.iter().any(|s| s.exit != exits[0]) {
         problems.insert(
             0,
@@ -385,23 +423,29 @@ pub fn check(ctx: &Ctx, item: &Item, t: &HeartbeatsTask) -> Result<ItemResult, S
             rcmds.len()
         )
     };
-    // Informational (the porting method's bar is outcomes, not heartbeats): the ratio of
-    // slean's heartbeats to Lean's per command (medians over the runs), never a failure.
+    // spec 004 FR11: a stable command's heartbeats must be exact, and commands and messages the
+    // same; the ratios per command and the exact share are reported either way.
     let ratios = Ratios::of(&reference, &slean);
-    res.status = Status::Pass;
+    res.status = if problems.is_empty() {
+        Status::Pass
+    } else {
+        Status::Fail
+    };
     let n = problems.len();
     problems.truncate(4);
-    res.detail = format!(
-        "{}\n{variation}{}{}",
-        ratios.line(),
-        if problems.is_empty() { "" } else { "\n" },
-        problems.join("\n")
-            + &if n > 4 {
-                format!("\n… {} more", n - 4)
-            } else {
-                String::new()
-            }
-    );
+    let mut lines = vec![ratios.line(), variation];
+    lines.extend(problems);
+    if n > 4 {
+        lines.push(format!("… {} more failing command(s)", n - 4));
+    }
+    if !notes.is_empty() {
+        lines.push(format!(
+            "{} command(s) varying in the reference with slean's range apart from it (reported, not failing): {}",
+            notes.len(),
+            notes.iter().take(2).cloned().collect::<Vec<_>>().join("; ")
+        ));
+    }
+    res.detail = lines.join("\n");
     Ok(res)
 }
 
@@ -736,48 +780,51 @@ mod tests {
         }
     }
 
+    /// spec 001 FR9: a varying command is compared with the reference's observed range, a
+    /// stable one exactly.
     #[test]
     fn stable_commands_exact_varying_within_range() {
         let r1 = run_of("1 decl 100\n2 eval 50\n4\n3 eoi 5\n");
         let r2 = run_of("1 decl 100\n2 eval 52\n4\n3 eoi 5\n");
         // Within the reference's range on the varying command: parity.
-        let (p, varying, spread) = compare(
+        let c = compare(
             &[r1.clone(), r2.clone()],
             &[run_of("1 decl 100\n2 eval 51\n4\n3 eoi 5\n")],
         );
-        assert!(p.is_empty(), "{p:?}");
-        assert_eq!((varying, spread), (1, 2));
-        // A stable command off by 4.
-        let (p, _, _) = compare(
+        assert!(c.problems.is_empty() && c.notes.is_empty(), "{c:?}");
+        assert_eq!((c.varying, c.spread), (1, 2));
+        // A stable command off by 4 fails.
+        let c = compare(
             &[r1.clone(), r2.clone()],
             &[run_of("1 decl 104\n2 eval 51\n4\n3 eoi 5\n")],
         );
         assert_eq!(
-            p,
+            c.problems,
             vec!["line 1 `decl`: reference 100 in all 2 runs; slean 104 (+4)".to_string()]
         );
-        // Run-to-run noise: within the spread of a varying command (no common value) is parity,
-        // far outside is not; a message must match some reference run's.
-        let (p, _, _) = compare(
+        // Run-to-run noise: within the spread of a varying command (no common value) is parity;
+        // far outside is reported, not failed; a message must match some reference run's.
+        let c = compare(
             &[r1.clone(), r2.clone()],
             &[run_of("1 decl 100\n2 eval 53\n4\n3 eoi 5\n")],
         );
-        assert!(p.is_empty(), "{p:?}");
-        let (p, _, _) = compare(
+        assert!(c.problems.is_empty() && c.notes.is_empty(), "{c:?}");
+        let c = compare(
             &[r1.clone(), r2.clone()],
             &[run_of("1 decl 100\n2 eval 80\n4\n3 eoi 5\n")],
         );
+        assert!(c.problems.is_empty(), "{c:?}");
         assert_eq!(
-            p,
+            c.notes,
             vec![
                 "line 2 `eval`: varies in the reference over 2 runs: 50, 52; slean 80".to_string()
             ]
         );
-        let (p, _, _) = compare(&[r1, r2], &[run_of("1 decl 100\n2 eval 52\n5\n3 eoi 5\n")]);
-        assert_eq!(p.len(), 1, "{p:?}");
+        let c = compare(&[r1, r2], &[run_of("1 decl 100\n2 eval 52\n5\n3 eoi 5\n")]);
+        assert_eq!(c.problems.len(), 1, "{c:?}");
         assert!(
-            p[0].contains("messages differ in all 1 slean runs"),
-            "{p:?}"
+            c.problems[0].contains("messages differ in all 1 slean runs"),
+            "{c:?}"
         );
         assert_eq!(tally(&[3, 1, 3]), "1, 3 ×2");
         // The probe's lines.
@@ -804,6 +851,36 @@ mod tests {
                 .ends_with("largest deviation +4.0% (line 1 `decl`)"),
             "{}",
             r.line()
+        );
+    }
+
+    /// spec 004 FR11, the negative control: one heartbeat more on a command that is stable over
+    /// the reference's runs fails the item, in every slean run or in one of them; the exact value
+    /// passes.
+    #[test]
+    fn a_one_heartbeat_drift_on_a_stable_command_fails() {
+        let reference: Vec<Run> = (0..5)
+            .map(|_| run_of("1 decl 6218\n2 decl 5987\n"))
+            .collect();
+        let same: Vec<Run> = (0..5)
+            .map(|_| run_of("1 decl 6218\n2 decl 5987\n"))
+            .collect();
+        assert!(compare(&reference, &same).problems.is_empty());
+        let plus_one: Vec<Run> = (0..5)
+            .map(|_| run_of("1 decl 6218\n2 decl 5988\n"))
+            .collect();
+        let c = compare(&reference, &plus_one);
+        assert_eq!(
+            c.problems,
+            vec!["line 2 `decl`: reference 5987 in all 5 runs; slean 5988 ×5 (+1)".to_string()]
+        );
+        let mut once = same.clone();
+        once[3] = run_of("1 decl 6217\n2 decl 5987\n");
+        let c = compare(&reference, &once);
+        assert_eq!(c.problems.len(), 1, "{c:?}");
+        assert!(
+            c.problems[0].starts_with("line 1 `decl`: reference 6218 in all 5 runs"),
+            "{c:?}"
         );
     }
 }

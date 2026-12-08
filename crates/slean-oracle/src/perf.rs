@@ -383,10 +383,15 @@ pub fn measure(
             spec.perf = true;
             let o = process::run(&spec, &log)?;
             if o.exit != Exit::Code(expected) {
+                // The log's path inside the oracle's work directory: results are committed, and
+                // carry no home path (spec 005 FR7).
+                let shown = log
+                    .strip_prefix(&ctx.work)
+                    .map(|p| format!("<oracle work dir>/{}", p.display()))
+                    .unwrap_or_else(|_| log.display().to_string());
                 failed = Some(format!(
-                    "{} where the oracle saw exit code {expected}; log {}",
-                    o.exit,
-                    log.display()
+                    "{} where the oracle saw exit code {expected}; log {shown}",
+                    o.exit
                 ));
             } else {
                 usages[k][s].push(o.usage);

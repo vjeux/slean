@@ -1,4 +1,4 @@
-**ID**: `005-benchmarks` · **Created**: 2026-12-08 · **Status**: Draft · **Decider**: vjeux · **Owner**: oracle · **Builds on**: spec 001, spec 004
+**ID**: `005-benchmarks` · **Created**: 2026-12-08 · **Status**: Active · **Decider**: vjeux · **Owner**: oracle · **Builds on**: spec 001, spec 004
 
 # Benchmark methodology
 
@@ -15,21 +15,21 @@ Published numbers comparing slean with Lean must be reproducible and must not fl
 - **FR3 — Proven engagement.** A configuration that relies on a fast path (native code, import snapshots, the JIT) MUST show from its logs that the path engaged in every timed run. A program where it didn't MUST be reported as such, not counted.
 - **FR4 — Outputs checked.** Every benchmarked configuration of slean MUST pass the oracle's item-by-item comparison on the same programs, with the same binary and environment.
 - **FR5 — Totals from data.** Totals and ratios MUST be computed from the result files, never by hand.
-- **FR6 — Exclusions named.** A program left out MUST be named, with the reason, wherever the results appear.
+- **FR6 — Exclusions named.** *(review)* A program left out MUST be named, with the reason, wherever the results appear.
 - **FR7 — Results committed.** Results MUST be committed under `perf/` with the raw data (runner output, counts, logs), the binary's commit and the machine's description, without hostnames or home paths.
-- **FR8 — Experimental modes labelled.** A configuration whose fast modes haven't passed spec 001 FR8 MUST be labelled experimental.
+- **FR8 — Experimental modes labelled.** *(review)* A configuration whose fast modes haven't passed spec 001 FR8 MUST be labelled experimental.
 
 ## Verification plan
 
 | Req | Verification | Level |
 |---|---|---|
-| FR1 | `xtask perf`; TODO: a test of the interleaving and best-of selection | unit |
-| FR2 | TODO: a test that runs with major faults are not selected | unit |
-| FR3 | TODO: a test that a missing engagement log marks the program as not counting | unit |
+| FR1 | `xtask perf`; `rounds_interleave_the_sides_and_keep_the_best` | unit |
+| FR2 | `runs_with_major_faults_are_not_selected`; `summary_totals_equal_the_sum_of_the_selected_runs` | unit |
+| FR3 | `a_missing_engagement_log_marks_the_program_as_not_counting`; `xtask bench-summary` | unit |
 | FR4 | `oracle lean-bench` | integration |
-| FR5 | TODO: a test that summary totals equal the sum of the selected runs | unit |
+| FR5 | `summary_totals_equal_the_sum_of_the_selected_runs`; `xtask bench-summary` | unit |
 | FR6 | `review: published tables and images name excluded programs` | review |
-| FR7 | `review: perf/ results carry raw data and no hostnames` | review |
+| FR7 | `perf_results_carry_raw_data_and_no_hostnames` | unit |
 | FR8 | `review: published results label experimental configurations` | review |
 
 ## Decision log
@@ -37,3 +37,7 @@ Published numbers comparing slean with Lean must be reproducible and must not fl
 ### DEC-1 — Best of N, faults excluded
 
 Lean's first Mathlib startup run read 16,365 pages from disk and took 57 s against 3.6 s warm. Best-of-N on a warmed, quiet machine with faults recorded measures the software, not the disk. Dec 8, 2026.
+
+### DEC-2 — Active; what counts as a run with major faults
+
+The TODO verifications became tests and `cargo xtask bench-summary`, which writes a results directory's summary.json from its runner files, logs and manifest: best runs among those without disk reads, a fast configuration's programs counted only where each fast path they rely on logged its success in every timed run, and totals per group computed from the data, also over the programs every configuration counts. A run "with major faults" is one with more than 100 (`MAJOR_FAULTS_LIMIT`, 400 KiB read from disk): a few faults on freshly written build outputs cost microseconds and occur in most runs of lake-parallel, while the warm-up runs this rule exists for had thousands. FR6 and FR8 are marked *(review)*, their checks being reviews already; FR7 is checked by a test over perf/. Asked by the coordinator on vjeux's spec rule. Dec 8, 2026.

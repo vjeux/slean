@@ -1,6 +1,7 @@
 //! Development tasks: `cargo xtask <task>`. All slean tooling lives here, in Rust.
 
 mod abi_gen;
+mod bench_summary;
 mod c_scan;
 mod callgrind;
 mod core_selftest;
@@ -53,6 +54,7 @@ fn usage() -> String {
         perf::USAGE,
         porting::USAGE,
         prepush::USAGE,
+        bench_summary::USAGE,
         specs::USAGE,
         downstream::USAGE,
         interfaces::USAGE,
@@ -103,6 +105,7 @@ fn main() {
         Some("perf") => perf::run(args),
         Some("porting") => porting::run(args),
         Some("pre-push") => prepush::run(args),
+        Some("bench-summary") => bench_summary::run(args),
         Some("spec-check") => specs::run(args),
         Some("lint-exceptions") => lint_exceptions::run(args),
         Some("downstream-api") => downstream::run(args),

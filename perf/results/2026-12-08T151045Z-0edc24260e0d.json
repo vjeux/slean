@@ -1034,8 +1034,8 @@
       "reference": null,
       "slean": null,
       "notes": [
-        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_alg-conv-trans-acc-reference-1.log",
-        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_alg-conv-trans-acc-slean-1.log"
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_alg-conv-trans-acc-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_alg-conv-trans-acc-slean-1.log"
       ]
     },
     {
@@ -1087,8 +1087,8 @@
       "reference": null,
       "slean": null,
       "notes": [
-        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_alg-conv-trans-quot-reference-1.log",
-        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_alg-conv-trans-quot-slean-1.log"
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_alg-conv-trans-quot-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_alg-conv-trans-quot-slean-1.log"
       ]
     },
     {
@@ -1098,8 +1098,8 @@
       "reference": null,
       "slean": null,
       "notes": [
-        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_alg-conv-trans-quot-left-reference-1.log",
-        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_alg-conv-trans-quot-left-slean-1.log"
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_alg-conv-trans-quot-left-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_alg-conv-trans-quot-left-slean-1.log"
       ]
     },
     {
@@ -1151,8 +1151,8 @@
       "reference": null,
       "slean": null,
       "notes": [
-        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-ctor-reference-1.log",
-        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-ctor-slean-1.log"
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-ctor-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-ctor-slean-1.log"
       ]
     },
     {
@@ -1162,8 +1162,8 @@
       "reference": null,
       "slean": null,
       "notes": [
-        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-rec-struct-reference-1.log",
-        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-rec-struct-slean-1.log"
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-rec-struct-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-rec-struct-slean-1.log"
       ]
     },
     {
@@ -1173,8 +1173,8 @@
       "reference": null,
       "slean": null,
       "notes": [
-        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-rule-k-reference-1.log",
-        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-rule-k-slean-1.log"
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-rule-k-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-rule-k-slean-1.log"
       ]
     },
     {
@@ -1184,8 +1184,8 @@
       "reference": null,
       "slean": null,
       "notes": [
-        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-struct-major-and-reference-1.log",
-        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-struct-major-and-slean-1.log"
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-struct-major-and-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-struct-major-and-slean-1.log"
       ]
     },
     {
@@ -1223,8 +1223,8 @@
       "reference": null,
       "slean": null,
       "notes": [
-        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-nested-reference-1.log",
-        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-nested-slean-1.log"
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-nested-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-nested-slean-1.log"
       ]
     },
     {
@@ -1234,8 +1234,8 @@
       "reference": null,
       "slean": null,
       "notes": [
-        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-pi-reference-1.log",
-        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-pi-slean-1.log"
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-pi-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-pi-slean-1.log"
       ]
     },
     {
@@ -1245,8 +1245,8 @@
       "reference": null,
       "slean": null,
       "notes": [
-        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-proof-field-reference-1.log",
-        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-proof-field-slean-1.log"
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-proof-field-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-proof-field-slean-1.log"
       ]
     },
     {
@@ -1256,8 +1256,8 @@
       "reference": null,
       "slean": null,
       "notes": [
-        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-struct-reference-1.log",
-        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-struct-slean-1.log"
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-struct-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_eta-unit-like-struct-slean-1.log"
       ]
     },
     {
@@ -1267,8 +1267,8 @@
       "reference": null,
       "slean": null,
       "notes": [
-        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_imax-nested-absorption-reference-1.log",
-        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_imax-nested-absorption-slean-1.log"
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_imax-nested-absorption-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_imax-nested-absorption-slean-1.log"
       ]
     },
     {
@@ -1278,8 +1278,8 @@
       "reference": null,
       "slean": null,
       "notes": [
-        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_imax-right-successor-reference-1.log",
-        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_imax-right-successor-slean-1.log"
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_imax-right-successor-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_imax-right-successor-slean-1.log"
       ]
     },
     {
@@ -1289,8 +1289,8 @@
       "reference": null,
       "slean": null,
       "notes": [
-        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_large-elim-maybe-prop-reference-1.log",
-        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_large-elim-maybe-prop-slean-1.log"
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_large-elim-maybe-prop-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_large-elim-maybe-prop-slean-1.log"
       ]
     },
     {
@@ -1300,8 +1300,8 @@
       "reference": null,
       "slean": null,
       "notes": [
-        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_let-value-type-mismatch-reference-1.log",
-        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_let-value-type-mismatch-slean-1.log"
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_let-value-type-mismatch-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_let-value-type-mismatch-slean-1.log"
       ]
     },
     {
@@ -1311,8 +1311,8 @@
       "reference": null,
       "slean": null,
       "notes": [
-        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_nested-nonuniform-param-reference-1.log",
-        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_nested-nonuniform-param-slean-1.log"
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_nested-nonuniform-param-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_nested-nonuniform-param-slean-1.log"
       ]
     },
     {
@@ -1343,8 +1343,8 @@
       "reference": null,
       "slean": null,
       "notes": [
-        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_positivity-whnf-reference-1.log",
-        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_positivity-whnf-slean-1.log"
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_positivity-whnf-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_positivity-whnf-slean-1.log"
       ]
     },
     {
@@ -1417,8 +1417,8 @@
       "reference": null,
       "slean": null,
       "notes": [
-        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_proof-param-swap-reference-1.log",
-        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_proof-param-swap-slean-1.log"
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_proof-param-swap-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_proof-param-swap-slean-1.log"
       ]
     },
     {
@@ -1449,8 +1449,8 @@
       "reference": null,
       "slean": null,
       "notes": [
-        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_subject-reduction-reduct-reference-1.log",
-        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/arena-corner-cases_subject-reduction-reduct-slean-1.log"
+        "reference run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_subject-reduction-reduct-reference-1.log",
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/arena-corner-cases_subject-reduction-reduct-slean-1.log"
       ]
     },
     {
@@ -6018,7 +6018,7 @@
       "slean": null,
       "notes": [
         "reference not measured: it does not meet the item's expectation: the reference fails (exit code 1): <dir>/bench/KernelCheck.lean:1:0: error: object file '<dir>/.lake/build/lib/lean/Lib/PadicComparison/Crystalline/CrystallineClasses.olean' of module Lib.PadicComparison.Crystalline.CrystallineClasses does not exist",
-        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/lean-bench-mathlib_kernel-grh-slean-1.log"
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/lean-bench-mathlib_kernel-grh-slean-1.log"
       ]
     },
     {
@@ -6029,7 +6029,7 @@
       "slean": null,
       "notes": [
         "reference not measured: it does not meet the item's expectation: the reference fails (exit code 1): <dir>/bench/grh/EigenQuotient.lean:1:0: error: object file '<dir>/.lake/build/lib/lean/Lib/PadicHodge/Comparison/CrystallineLimit.olean' of module Lib.PadicHodge.Comparison.CrystallineLimit does not exist",
-        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log /home/vjeux/.cache/slean-oracle/logs/perf/lean-bench-mathlib_linter-grh-slean-1.log"
+        "slean run 1 dropped: exit code 1 where the oracle saw exit code 0; log ~/.cache/slean-oracle/logs/perf/lean-bench-mathlib_linter-grh-slean-1.log"
       ]
     },
     {

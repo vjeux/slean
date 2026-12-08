@@ -20,6 +20,7 @@ Ten agents push to one branch. These gates keep `main` building and compatible, 
 - **FR8 — Claims need evidence.** *(review)* A compatibility claim MUST cite an oracle run. A performance claim MUST cite same-machine before/after numbers in its commit message.
 - **FR9 — Regressions get tests.** *(review)* A bug fix MUST land with a test cited from a spec's Verification plan.
 - **FR10 — Specs are checked.** CI MUST run `cargo xtask spec-check`.
+- **FR11 — Heartbeat parity is enforced.** A command whose heartbeats are the same in every reference run MUST have exactly those heartbeats in every slean run, or the item fails. Commands that vary in the reference are compared with its observed range and reported. The share of exact commands MUST be reported per file and in aggregate.
 
 ## Verification plan
 
@@ -35,6 +36,7 @@ Ten agents push to one branch. These gates keep `main` building and compatible, 
 | FR8 | `review: commit messages of performance changes carry same-machine numbers` | review |
 | FR9 | `review: each fix's commit names the spec requirement its test protects` | review |
 | FR10 | `ci cargo xtask spec-check`; `spec_check_parses_a_spec`; `spec_check_rejects_what_the_rules_forbid` | CI, unit |
+| FR11 | `a_one_heartbeat_drift_on_a_stable_command_fails`; `stable_commands_exact_varying_within_range`; `oracle heartbeats` | unit, integration |
 
 ## Decision log
 
@@ -45,3 +47,7 @@ Main broke for four minutes on a commit made over a staged index; a module swap 
 ### DEC-2 — Active, every requirement tested
 
 The TODO verifications became tests: the landing gate (`oracle <corpus> --landing-gate` runs plain and check mode and fails unless both pass with no check-mode mismatch), cache keys over the environment and a harness version per item kind, path-substituted byte comparison, and the busy check, which `xtask perf` now applies too. Asked by the coordinator on vjeux's spec rule. Dec 8, 2026.
+
+### DEC-3 — Heartbeats decide pass or fail again
+
+The heartbeats corpus had been made informational when the port moved to outcome parity; olean/db then found it passing 189 of 189 files while all ports together drifted +16 to +24 heartbeats per declaration and Lean.Environment alone -19 to -25, all stable over runs. A stable command now must match exactly, with a negative-control test (one heartbeat more fails). Asked by the coordinator. Dec 8, 2026.
