@@ -1,0 +1,53 @@
+**ID**: `002-port-structure` · **Created**: 2026-12-08 · **Status**: Active · **Decider**: vjeux · **Owner**: coordinator, frontend, IR · **Builds on**: spec 001, spec 003
+
+# Structure of the Rust port
+
+> The key words **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY** are to be interpreted as described in RFC 2119 and RFC 8174 when, and only when, they appear in capitals.
+
+## Intent
+
+Lean's implementation (about 210k lines of Lean: elaborator, Meta, tactics, compiler, Lake, server) moves to Rust as a faithful port that mirrors Lean's modules, so it can be reviewed against Lean line by line and kept up to date release by release. Compiled Lean code (Mathlib, `Init`/`Std`, packages, Lean's own unported modules) keeps working unchanged throughout. The design record is [PORT-DESIGN.md](../../PORT-DESIGN.md).
+
+## Terms
+
+- **Fixed data**: a type whose fields or constructors any remaining compiled Lean code builds, reads or matches on.
+- **Fixed symbol**: a symbol any remaining compiled Lean code references, including `___boxed`, `_redArg` forms, private helpers reached through specializations, and the globals holding constants.
+- **Engine state**: data that never escapes to Lean code.
+
+## Requirements
+
+- **FR1 — Mirrored modules.** Each ported module MUST be one Rust file for one Lean file, naming its source file in a comment, with one Rust function per Lean definition under the same name (in snake case).
+- **FR2 — Fixed data keeps Lean's layout.** Fixed data MUST keep Lean's memory layout, found by scanning all compiled IR, not by judgment. Rust code MUST reach it only through the generated views.
+- **FR3 — Fixed symbols stay defined.** Every fixed symbol MUST stay defined with its ABI (owned or borrowed arguments, unboxed scalars) while any compiled code references it.
+- **FR4 — Whole-module swaps.** A compiled module MUST leave the binary only when Rust defines all of its required symbols. A partial swap MUST fail the build.
+- **FR5 — Lean's initialization order.** Built-in registrations, constants and initializers MUST run in the reference's order, since extension indices and the entry order written to .olean files depend on it.
+- **FR6 — Engines in plain Rust.** Engine state SHOULD be plain Rust data. It MUST charge heartbeats as spec 001 FR5 requires and take part in save/restore with the rules of the layer it lives in.
+- **FR7 — Ported from source.** Ports MUST be written from the Lean source. No port or generator may transliterate Lean's compiled C or IR into Rust logic.
+- **FR8 — Order and optimization.** *(review)* Subsystems SHOULD be ported in order of profile share (type classes and the unifier first, then `simp`, then the elaborator and tactics), each getting an optimization pass, measured on Mathlib, right after it passes the results bar.
+
+## Verification plan
+
+| Req | Verification | Level |
+|---|---|---|
+| FR1 | `xtask porting` | CI |
+| FR2 | `xtask abi-gen`; `xtask abi-selftest`; `xtask layout-fields` | unit |
+| FR3 | `xtask abi-gen`; `xtask abi-selftest` | unit |
+| FR4 | `xtask slean` | integration |
+| FR5 | `xtask abi-gen`; `oracle lean-tests` | unit, integration |
+| FR6 | `oracle heartbeats`; `oracle lean-tests` | integration |
+| FR7 | `xtask parsers-gen`; `review: no generated file contains raw reference counting or closure construction outside spec 003's glue` | review |
+| FR8 | `review: each subsystem's optimization pass lands with same-machine Mathlib numbers` | review |
+
+## Decision log
+
+### DEC-1 — Faithful port, mirrored modules
+
+The surest way to identical results is to translate the same algorithms, as TypeScript's port to Go did. Rejected: a module-swap approach that matched Lean's compiled C (agents spent 5–15% of their time on logic); machine translation (keeps the compiled form, isn't maintainable). Dec 8, 2026.
+
+### DEC-2 — Lean's layout where Lean code can see the data
+
+User code builds, reads and receives Lean's data at every layer (2,951 quotations in Mathlib, its own `Meta.State` cells, 2,079 compiled call sites into Lean's implementation), so converting at a boundary would cost more than it saves and break object identity. Representations change later, once slean compiles all Lean code itself. Dec 8, 2026.
+
+### DEC-3 — Port by profile share, optimize right after
+
+The port by itself is performance-neutral (measured on type classes: the same instruction count). The speed comes from the optimization pass on each subsystem, so ordering by profile share brings the gains earliest. Dec 8, 2026.

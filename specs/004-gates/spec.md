@@ -1,0 +1,43 @@
+**ID**: `004-gates` · **Created**: 2026-12-08 · **Status**: Draft · **Decider**: vjeux · **Owner**: oracle · **Builds on**: spec 001, spec 003
+
+# Landing gates and CI
+
+> The key words **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY** are to be interpreted as described in RFC 2119 and RFC 8174 when, and only when, they appear in capitals.
+
+## Intent
+
+Ten agents push to one branch. These gates keep `main` building and compatible, and make the checks themselves trustworthy. Each requirement here comes from a failure that happened on Dec 8: a broken workspace build, a regression hidden by the check mode, results reused from a stale cache, false .olean differences from paths.
+
+## Requirements
+
+- **FR1 — Main always builds.** Before every push, the author MUST rebase on `main` and pass formatting and a full workspace build of all targets. CI MUST run the same checks plus the tests on every push.
+- **FR2 — Ports land on both modes.** A port MUST land only after Lean's tests and lean-bench pass with the port switched on (plain mode) and in check mode. Check mode keeps the original's results, so it alone can hide a crash.
+- **FR3 — Smoke while writing, full before landing.** Porters SHOULD run the smoke corpus, or the tests coverage selects for the changed modules, while writing. Before landing they MUST run the full gate of FR2.
+- **FR4 — Cache keys cover every input.** A cached oracle result MUST be reused only when the key covers the binary, every `SLEAN_*`, `LEAN_*` and `LAKE_*` environment variable, the harness version and the normalization version. Changing how items run MUST change the key.
+- **FR5 — Same paths on both sides.** The oracle MUST run the reference and slean at equal-length paths and substitute them before comparing bytes, since .olean files embed absolute paths.
+- **FR6 — Mathlib regularly.** The full Mathlib comparison MUST run at least daily, and after each landed batch once it fits in about an hour.
+- **FR7 — Timing on a quiet machine.** Timing measurements MUST refuse to start above a load threshold, and MUST record the load and major page faults of every run.
+- **FR8 — Claims need evidence.** *(review)* A compatibility claim MUST cite an oracle run. A performance claim MUST cite same-machine before/after numbers in its commit message.
+- **FR9 — Regressions get tests.** *(review)* A bug fix MUST land with a test cited from a spec's Verification plan.
+- **FR10 — Specs are checked.** CI MUST run `cargo xtask spec-check`.
+
+## Verification plan
+
+| Req | Verification | Level |
+|---|---|---|
+| FR1 | `xtask pre-push`; `ci cargo build --workspace --all-targets`; `ci cargo fmt --all --check`; `ci cargo test --workspace` | CI |
+| FR2 | TODO: the oracle's landing gate runs plain and check mode and reports both | integration |
+| FR3 | `oracle lean-tests-smoke`; `oracle coverage` | integration |
+| FR4 | `key_parts_are_length_prefixed`; TODO: a test that changing an environment variable or the harness version changes the key | unit |
+| FR5 | TODO: a test that byte comparison is path-independent | unit |
+| FR6 | `oracle mathlib-modules` | corpus |
+| FR7 | TODO: a test of the busy check | unit |
+| FR8 | `review: commit messages of performance changes carry same-machine numbers` | review |
+| FR9 | `review: each fix's commit names the spec requirement its test protects` | review |
+| FR10 | TODO: `ci cargo xtask spec-check` | CI |
+
+## Decision log
+
+### DEC-1 — Gates from today's failures
+
+Main broke for four minutes on a commit made over a staged index; a module swap segfaulted on `#eval 1 + 1` because only check mode had run; reference results cached before a harness change made eight tests fail falsely; .olean comparisons failed on embedded paths. Each became a requirement here. Dec 8, 2026.

@@ -1,0 +1,61 @@
+**ID**: `001-compatibility` · **Created**: 2026-12-08 · **Status**: Active · **Decider**: vjeux · **Owner**: coordinator, oracle · **Builds on**: —
+
+# Compatibility with Lean
+
+> The key words **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY** are to be interpreted as described in RFC 2119 and RFC 8174 when, and only when, they appear in capitals.
+
+## Intent
+
+slean is a drop-in replacement for Lean v4.36.0: any project that builds with Lean builds with slean, with the same messages, the same declarations and the same files. Speed comes from how slean does the work, never from changing the results. Anything that would change results is an opt-in mode, off by default, until the oracle shows identical outcomes.
+
+## Terms
+
+- **Reference**: the release `lean` and `lake` of Lean v4.36.0 (lean4 tag `v4.36.0`), with Mathlib tag `v4.36.0`. The reference moves to v4.37.0 when that is released.
+- **Outcome**: a command's messages (text, severity, position), whether a file is accepted, and the declarations added to the environment, values included. Proofs of theorems are exempt (FR2).
+- **Fast mode**: any slean behavior that can change an outcome or a heartbeat count compared with the reference: native code (JIT, AOT), alternative kernels in the elaborator, language changes, reordered or cached lookups.
+
+## Requirements
+
+- **FR1 — Same messages.** For every command of every file, slean MUST produce the reference's messages: same text, severity, position and order.
+- **FR2 — Same declarations.** The declarations slean adds MUST equal the reference's, by name, kind, type and value. Theorem proofs MAY differ only in a fast mode that has passed FR8.
+- **FR3 — Same files.** The .olean, .olean.server, .olean.private, .ilean and .ir files slean writes MUST be byte-identical to the reference's for the same sources at the same paths.
+- **FR4 — Same verdicts.** Every kernel check slean performs MUST accept and reject exactly what the reference kernel accepts and rejects, including deterministic timeouts and recursion limits at the same settings.
+- **FR5 — Heartbeats.** On any command whose heartbeat count is stable across runs of the reference, slean MUST NOT charge more heartbeats than the reference. Wherever a test or Mathlib file's outcome depends on a heartbeat limit, slean's outcome MUST be the reference's. Rust-native state that allocates no Lean objects MUST charge explicitly where the Lean source allocates.
+- **FR6 — Same traces.** Trace output (`set_option trace.… true`) MUST be identical to the reference's, node for node, wherever Lean's tests check it.
+- **FR7 — Same order.** Import order (each file's depth-first post-order of its imports), tie-breaks among equal-priority instances and simp lemmas, iteration orders of shared hash maps and the order in which type class resolution produces answers MUST be the reference's.
+- **FR8 — Fast modes are opt-in.** A fast mode MUST be off by default. It MAY become the default only after the oracle shows identical outcomes (FR1, FR2, FR4) with it on, over Lean's tests, lean-bench and Mathlib. Heartbeat counts are reported but are not part of that bar.
+- **FR9 — Lean's own nondeterminism.** Where the reference itself varies between runs (heartbeats charged by timing-dependent task work), slean MUST stay within the reference's observed range, and checks MUST compare against that range, not against one run.
+- **FR10 — Same tools.** `slean`'s `lake` MUST accept the reference's command lines and produce the reference's output text, exit codes and build outputs.
+
+## Verification plan
+
+| Req | Verification | Level |
+|---|---|---|
+| FR1 | `oracle lean-tests`; `oracle lean-bench`; `oracle mathlib-modules`; `oracle edits` | integration, corpus |
+| FR2 | `oracle lean-bench`; `oracle mathlib`; `outputs_compare_by_name_and_hash` | integration, corpus |
+| FR3 | `oracle lean-tests`; `oracle lean-bench`; `oracle slean-tests` | integration |
+| FR4 | `oracle arena`; `oracle lean-core`; `oracle mathlib` | corpus |
+| FR5 | `oracle heartbeats`; `oracle lean-tests` | integration |
+| FR6 | `oracle tc-unifier-traces`; `oracle lean-tests` | integration |
+| FR7 | `oracle lean-tests`; `oracle mathlib-modules`; `import_keys_ignore_library_order` | integration, corpus |
+| FR8 | `oracle lean-bench`; `oracle mathlib-modules` | integration, corpus |
+| FR9 | `stable_commands_exact_varying_within_range`; `oracle heartbeats` | unit, integration |
+| FR10 | `oracle lean-tests`; `oracle lean-bench` | integration |
+
+## Decision log
+
+### DEC-1 — Lean v4.36.0 is the reference
+
+slean targets the latest release, not master, so the reference is stable and users can compare against a toolchain they have. It moves to v4.37.0 at its release. Rejected: tracking master (a moving target that no project builds against). Dec 7, 2026.
+
+### DEC-2 — Results first, speed through how the work is done
+
+Language changes that would allow faster designs (a canonical module order, step-counted limits, a mandatory module system, pure elaboration) are possible opt-in modes, never defaults, until FR8 holds. Reversing tie-breaks breaks 86% of the files of a 794-file project, so order is part of compatibility. Dec 7, 2026.
+
+### DEC-3 — Heartbeats: never more than Lean, exact where outcomes depend on it
+
+Exact heartbeat parity everywhere forced porters to mirror Lean's compiled C, at 18–100 lines an hour. Charging no more than Lean on stable commands, and matching outcomes wherever a limit decides them, keeps every timeout behaving the same without that cost. Lean's own counts vary between runs, so checks use the reference's observed range (FR9). Dec 8, 2026.
+
+### DEC-4 — Proofs may differ only in a fast mode
+
+A theorem's proof doesn't change what depends on it, so a fast mode may produce different proofs once outcomes match. Definitions' values must always match, because later files compute with them. Dec 7, 2026.
