@@ -131,6 +131,69 @@ pub fn note_import(olean: &Path) {
     aot::note_import(olean);
 }
 
+/// The link trace: the compiler, then one line `<object>\t<IR file>\t<IR hash>` per object,
+/// sorted.
+fn link_trace_contents(
+    compiler: &str,
+    members: impl Iterator<Item = (PathBuf, PathBuf, String)>,
+) -> String {
+    let mut lines: Vec<String> = members
+        .map(|(obj, ir, h)| format!("{}\t{}\t{h}", obj.display(), ir.display()))
+        .collect();
+    lines.sort();
+    format!("compiler {compiler}\n{}\n", lines.join("\n"))
+}
+
+/// Whether everything is up to date without loading any IR: the library, its link trace and the
+/// loading files exist, the compiler is the same, every plan module is a member with an
+/// unchanged IR hash and no other member (Lake's) changed. Then every signature an object read
+/// is unchanged too, since signatures come from the IR.
+fn up_to_date(
+    plan: &Plan,
+    by_name: &HashMap<Name, (usize, PathBuf)>,
+    lib: &Path,
+    compiler: &str,
+) -> Option<AotReport> {
+    let trace = std::fs::read_to_string(with_suffix(lib, ".trace")).ok()?;
+    let mut lines = trace.lines();
+    if lines.next()? != format!("compiler {compiler}") || !lib.is_file() {
+        return None;
+    }
+    let mut members: HashMap<PathBuf, (PathBuf, String)> = HashMap::new();
+    for l in lines {
+        let mut parts = l.split('\t');
+        let (obj, ir, h) = (parts.next()?, parts.next()?, parts.next()?);
+        members.insert(PathBuf::from(obj), (PathBuf::from(ir), h.to_string()));
+    }
+    let mut dirs = HashSet::new();
+    for (name, (i, ir)) in by_name {
+        let m = &plan.modules[*i];
+        let dir = plan.ws.packages[m.pkg].build_dir().join("slean");
+        let obj = dir.join(format!("{name}.o"));
+        let (recorded_ir, h) = members.remove(&obj)?;
+        if recorded_ir != *ir || aot::ir_hash(ir).ok()? != h || !obj.is_file() {
+            return None;
+        }
+        dirs.insert(dir);
+    }
+    // The rest are Lake's modules, hashed by contents.
+    let n = by_name.len() + members.len();
+    for (obj, (ir, h)) in members {
+        if aot::ir_hash(&ir).ok()? != h || !obj.is_file() {
+            return None;
+        }
+    }
+    if dirs.iter().any(|d| !d.join(aot::LIBRARY_FILE).is_file()) {
+        return None;
+    }
+    Some(AotReport {
+        modules: n,
+        compiled: 0,
+        lib: lib.to_path_buf(),
+        linked: false,
+    })
+}
+
 /// Compiles the package modules of `plan` that are out of date and links the library.
 pub fn build(plan: &Plan, jobs: usize) -> Result<AotReport, String> {
     slean_ir::abi::load_process()?;
@@ -161,11 +224,16 @@ pub fn build(plan: &Plan, jobs: usize) -> Result<AotReport, String> {
     if by_name.is_empty() {
         return Err("no package module with IR to compile".to_string());
     }
+    let root_dir = ws.root().build_dir().join("slean");
+    let root_name = ws.root().pretty_name().replace(['/', '\\'], "_");
+    let lib = root_dir.join(format!("lib{root_name}.slean.so"));
+    if let Some(report) = up_to_date(plan, &by_name, &lib, &compiler) {
+        return Ok(report);
+    }
     let mut roots: Vec<Name> = by_name.keys().cloned().collect();
     roots.sort();
     let env = Arc::new(FileEnv::open_modules(&roots, &search)?);
     let jit_env: Arc<dyn JitEnv> = env.clone();
-    let root_dir = ws.root().build_dir().join("slean");
     let lake = Name::from_dotted("Lake");
     let mut units = Vec::new();
     let mut pkg_dirs: Vec<PathBuf> = vec![root_dir.clone()];
@@ -276,16 +344,14 @@ pub fn build(plan: &Plan, jobs: usize) -> Result<AotReport, String> {
         ));
     }
     // The library: relinked when an object changed or the set of objects did.
-    let root_name = ws.root().pretty_name().replace(['/', '\\'], "_");
-    let lib = root_dir.join(format!("lib{root_name}.slean.so"));
     let link_trace = with_suffix(&lib, ".trace");
-    let mut members: Vec<String> = units
-        .iter()
-        .zip(&ir_hashes)
-        .map(|(u, h)| format!("{} {h}", u.obj.display()))
-        .collect();
-    members.sort();
-    let members = members.join("\n");
+    let members = link_trace_contents(
+        &compiler,
+        units
+            .iter()
+            .zip(&ir_hashes)
+            .map(|(u, h)| (u.obj.clone(), u.ir.clone(), h.clone())),
+    );
     let linked = !stale.is_empty()
         || !lib.is_file()
         || std::fs::read_to_string(&link_trace).ok().as_deref() != Some(members.as_str());
