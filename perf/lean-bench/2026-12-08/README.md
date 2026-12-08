@@ -4,7 +4,7 @@ Measured on one quiet machine (AMD EPYC-Genoa, 40 logical CPUs, 98 GiB, CentOS S
 lean-bench's own runner (lean-bench at 05164e8, `lean-bench run`): the configurations of a run
 alternate program by program, each program's best of 3 runs counts, the toolchains' libraries and
 Mathlib copies were read once before the timed runs (`--no-warm`), and every run's major page
-faults are recorded (the best runs have at most 14). `summary.json` has every number below plus
+faults are recorded (the best runs have at most 19: v4.36.0's typeclass-grh in run A; 14 for its lake-parallel in run B; every other best run 8 or fewer). `summary.json` has every number below plus
 each run's times, faults and outcome; `raw/` has the runner's JSON files, the perf counts and the
 fast configuration's JIT, AOT and image logs.
 
