@@ -711,11 +711,13 @@ impl TypeDb {
         match t.expr_view(e) {
             ExprView::Sort(_) => RustTy::Erased,
             ExprView::Pi(..) => {
-                // A function value, unless it is a type former or a proposition (erased).
-                if self.is_type_former(t, ty) {
+                // A function value, unless it is a type former or a proposition (erased). `e`, not
+                // `ty`: a borrowed closure parameter (`@& (α → β)`) is a Pi under metadata, and
+                // `closure_type` reads binders from the Pi itself (spec 016 FR11).
+                if self.is_type_former(t, e) {
                     RustTy::Erased
                 } else {
-                    self.closure_type(t, ty, depth, num_params)
+                    self.closure_type(t, e, depth, num_params)
                 }
             }
             ExprView::BVar(i) => {
