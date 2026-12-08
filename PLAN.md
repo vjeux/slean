@@ -72,30 +72,28 @@ Milestones:
 
 The whole implementation moves to Rust, not just Lean's C++ half: parser, elaborator (`Lean.Elab`), `Lean.Meta`, tactics, compiler (LCNF, IR, code generation), Lake, server, pretty printer. `Init` and `Std`, the library people import, stay Lean, as does user and Mathlib code (tactics, macros, elaborators, `#eval`, `lakefile.lean`), compiled and run by slean and calling the Rust implementation through Lean's API. The declarations of `Init` and `Std` stay Lean (the library everything is proved against); the executable code of their hot functions moves to Rust by symbol replacement (runtime track, after R3, profiled on Mathlib's metaprograms once native compilation works), keeping observable behavior and outcome parity with the oracle. [PORTING.md](PORTING.md) has the inventory, the order and how a port plugs in.
 
-Method:
-- One Rust module per Lean module, with a comment naming the source file, and the same functions and C symbols, on Lean objects wherever Lean code can see the data.
-- Switched in per module (`SLEAN_RUST`), cross-checked call by call against the compiled Lean (`SLEAN_RUST_CHECK`), and checked by the oracle's per-module parity (`--rust`).
-- A port lands when parity holds on Lean's tests and lean-bench; Mathlib is checked at milestones.
-- Hand ports by agents, in idiomatic Rust; no shared Lean-to-Rust translator for now.
-- Faithful first. Rust-native representations and algorithmic changes come after, as fast-mode switches that graduate on outcome parity.
+How: [PORT-DESIGN.md](PORT-DESIGN.md), agreed with vjeux on Dec 8; it supersedes the module-swap method used on Dec 8 morning. In short:
+- Faithful port on Lean's object model. Layouts and symbols that remaining compiled Lean code touches stay fixed, found by IR scans. Messages, traces, answer order and heartbeat limits stay observable. Rust-native data only where it never escapes to Lean code.
+- One crate per subsystem, one Rust file per Lean file, one function per definition. Generated views, module skeletons, symbol forms and registration data. A hand-written monad runtime.
+- Results-only checks: smoke runs while writing; Lean's tests and lean-bench before landing; Mathlib nightly.
+- Order by profile share (type classes and the unifier, then `simp`, then the elaborator and tactics), each subsystem optimized right after it's ported.
 
 Milestones:
-- **P0.** The porting framework (switches, symbol replacement for compiled Lean modules, cross-checks, oracle parity, progress tracking) and a first validated port.
-- **P1.** Foundations: Lean's core types, `Lean.Data`, `Lean.Util`, environment, extensions and import, the Meta core, the compiler's IR.
-- **P2.** The elaborator core, `PreDefinition`, `do` notation, the parser, the pretty printer, `simp`, LCNF, Lake.
-- **P3.** Tactics (framework, built-ins, `omega`, `bv_decide`, `grind`, `Sym`), the server, linters, doc strings.
-- **P4.** No compiled Lean implementation code left: slean builds without Lean's C++ and without Lean's generated C; `Init`, `Std` and user code are compiled and run by slean itself.
+- **Weeks 1–2.** Generator, monad runtime, IR scans. Pilots on `SynthInstance`, a monad-generic module, an extension-table module, `Parser.Term` and a `grind` solver file, then a re-estimate from their measured rates.
+- **Week 4.** Core vocabulary, Meta and type classes in Rust; Lean's type class and unifier trace tests green.
+- **Week 6.** Every subsystem ported except stragglers (the exact compiler takes 3–4 weeks after the generator).
+- **About week 8.** Lean's compiled implementation leaves the binary; Mathlib builds identically on the all-Rust slean. The honest range is 7–10 weeks until the pilots measure it.
 
-Owners (code lines of Lean source):
-- frontend: the porting framework and `slean-leanobj`; Lean's core files (`Expr`, `CoreM`, `Syntax`, ...), the elaborator core, `PreDefinition`, `do`, the language driver.
-- elaborator core: the Meta core (`whnf`, `isDefEq`, `inferType`, instantiation, type classes, `DiscrTree`, `Match`, constructions), `simp`, MetaM cross-checks, fast mode (~24.5k).
-- olean/db: environment, extensions, import, module data, `Lean.Data`, `Lean.Util`, the pretty printer, and `Lean.Level`, `Lean.Declaration`, `Lean.Message`, `Lean.Exception`, `Lean.Log`; the API surface downstream libraries use.
-- build: Lake, the server, widgets (~31k); slean's own `lake`.
-- IR: the compiler (LCNF, IR, code generation to native code) (~18.5k).
-- runtime: the parser, the parser compiler, linters, doc strings (~14.5k).
-- kernel: `grind` (~23.5k). Kernel performance: `Meta/Sym`, `bv_decide` (~15k).
-- tactics: the tactic framework and the built-in tactics (~22k).
-- oracle: per-module parity, progress tracking, CI; `Lean.Elab.Deriving`.
+Owners:
+- IR + frontend: the generator and module skeletons. IR: the compiler, exact.
+- elaborator core: the monad runtime, messages, traces; Meta, type classes, `simp` (critical path).
+- olean/db: core vocabulary, `Lean.Data` containers, environment, extensions, import path, .olean writer.
+- frontend: the elaborator, info trees, snapshots, command driver.
+- tactics (new agent): the tactic framework and built-in tactics, `bv_decide`'s frontend.
+- kernel + kernel performance: `grind`, `sym`.
+- runtime: the parser, the parser compiler, the pretty printer, linters.
+- build: Lake on `slean-build`, then the server.
+- oracle: test infrastructure and measurement.
 
 ## Rough timeline
 
