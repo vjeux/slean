@@ -144,20 +144,6 @@ pub mod init {
             a1: *mut lean_object,
             a2: *mut lean_object,
         ) -> *mut lean_object;
-        fn l_Bool_toNat___boxed(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Bool_toUInt16___boxed(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Bool_toUInt32___boxed(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Bool_toUInt64___boxed(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Bool_toUInt8___boxed(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_charOfNat___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_divShiftUSize___boxed(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -176,15 +162,6 @@ pub mod init {
             a5: *mut lean_object,
             a6: *mut lean_object,
             a7: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_getObjTagNat___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
         ) -> *mut lean_object;
         fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_idempotent___boxed(
             a0: *mut lean_object,
@@ -235,39 +212,6 @@ pub mod init {
             a7: *mut lean_object,
             a8: *mut lean_object,
         ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryUSizeDecisionProcedure___at___00Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders_spec__18___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryUSizeDecisionProcedure___at___00Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders_spec__19___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryUSizeDecisionProcedure___at___00Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders_spec__20___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryUSize___boxed(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -298,35 +242,6 @@ pub mod init {
             a4: *mut lean_object,
             a5: *mut lean_object,
             a6: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_natCtorIdx___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNatLT___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNat___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
         ) -> *mut lean_object;
         fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightAnnihilatorUSize___boxed(
             a0: *mut lean_object,
@@ -362,15 +277,6 @@ pub mod init {
             a6: *mut lean_object,
             a7: *mut lean_object,
             a8: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_toNat___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
         ) -> *mut lean_object;
         static l_Lean_Compiler_LCNF_Simp_ConstantFold_arithmeticFolders: *mut lean_object;
         fn l_Lean_Compiler_LCNF_Simp_ConstantFold_arithmeticFolders___lam__0___boxed(
@@ -1046,361 +952,7 @@ pub mod init {
             a8: *mut lean_object,
         ) -> *mut lean_object;
         static l_Lean_Compiler_LCNF_Simp_ConstantFold_charFolders: *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_charFolders___lam__0___boxed(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_charFolders___lam__1___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-        ) -> *mut lean_object;
         static l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders: *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__0___boxed(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__10___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__11___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__12___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__13___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__14___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__15___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__16___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__17___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__18___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__19___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__1___boxed(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__20___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__21___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__22___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__23___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__24___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__25___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__26___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__27___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__28___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__29___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__2___boxed(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__30___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__31___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__32___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__33___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__34___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__35___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__36___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__37___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__3___boxed(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__4___boxed(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__5___boxed(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__6___boxed(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__7___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__8___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__9___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_Lean_Compiler_LCNF_Simp_ConstantFold_foldArrayLiteral___boxed(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -1418,47 +970,6 @@ pub mod init {
             a4: *mut lean_object,
             a5: *mut lean_object,
             a6: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_foldTaskGet___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_getBoolLit___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_getCharLit___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_getNatLit___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_getStringLit___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
         ) -> *mut lean_object;
         static l_Lean_Compiler_LCNF_Simp_ConstantFold_hashFolders: *mut lean_object;
         static l_Lean_Compiler_LCNF_Simp_ConstantFold_higherOrderLiteralFolders: *mut lean_object;
@@ -1486,294 +997,12 @@ pub mod init {
         fn l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt8___lam__1___boxed(
             a0: *mut lean_object,
         ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_mkBoolLit___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_mkCharLit___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_mkNatLit___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_mkStringLit___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_Lean_Compiler_LCNF_Simp_ConstantFold_mkUIntInstance___redArg(
             a0: *mut lean_object,
             a1: *mut lean_object,
         ) -> *mut lean_object;
         static l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders: *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__10___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__11___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__12___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__13___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__14___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__15___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__16___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__17___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__18___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__19___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__1___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__20___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__2___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__3___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__4___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__5___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__6___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__7___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__8___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__9___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
         static l_Lean_Compiler_LCNF_Simp_ConstantFold_stringFolders: *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_stringFolders___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_stringFolders___lam__1___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_stringFolders___lam__2___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_stringFolders___lam__3___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_ConstantFold_stringFolders___lam__4___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-        ) -> *mut lean_object;
         static l_Lean_Compiler_LCNF_Simp_ConstantFold_taskFolders: *mut lean_object;
         fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
         fn l_Lean_Name_mkStr2(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
@@ -1792,9 +1021,6 @@ pub mod init {
             a1: *mut lean_object,
         ) -> *mut lean_object;
         fn l_Nat_add___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-        fn l_Nat_beq___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-        fn l_Nat_ble___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-        fn l_Nat_blt___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
         fn l_Nat_div___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
         fn l_Nat_land___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
         fn l_Nat_log2___boxed(a0: *mut lean_object) -> *mut lean_object;
@@ -1808,13 +1034,7 @@ pub mod init {
         fn l_Nat_shiftRight___boxed(a0: *mut lean_object, a1: *mut lean_object)
         -> *mut lean_object;
         fn l_Nat_sub___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-        fn l_Nat_testBit___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
         fn l_Nat_xor___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-        fn l_String_append___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-        fn l_String_hash___boxed(a0: *mut lean_object) -> *mut lean_object;
-        fn l_String_length___boxed(a0: *mut lean_object) -> *mut lean_object;
-        fn l_String_push___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-        fn l_String_utf8ByteSize___boxed(a0: *mut lean_object) -> *mut lean_object;
         fn l_UInt16_add___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
         fn l_UInt16_complement___boxed(a0: *mut lean_object) -> *mut lean_object;
         fn l_UInt16_div___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
@@ -1824,7 +1044,6 @@ pub mod init {
         fn l_UInt16_mod___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
         fn l_UInt16_mul___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
         fn l_UInt16_neg___boxed(a0: *mut lean_object) -> *mut lean_object;
-        fn l_UInt16_ofNatClamp___boxed(a0: *mut lean_object) -> *mut lean_object;
         fn l_UInt16_shiftLeft___boxed(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -1834,9 +1053,6 @@ pub mod init {
             a1: *mut lean_object,
         ) -> *mut lean_object;
         fn l_UInt16_sub___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-        fn l_UInt16_toUInt32___boxed(a0: *mut lean_object) -> *mut lean_object;
-        fn l_UInt16_toUInt64___boxed(a0: *mut lean_object) -> *mut lean_object;
-        fn l_UInt16_toUInt8___boxed(a0: *mut lean_object) -> *mut lean_object;
         fn l_UInt16_xor___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
         fn l_UInt32_add___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
         fn l_UInt32_complement___boxed(a0: *mut lean_object) -> *mut lean_object;
@@ -1847,7 +1063,6 @@ pub mod init {
         fn l_UInt32_mod___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
         fn l_UInt32_mul___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
         fn l_UInt32_neg___boxed(a0: *mut lean_object) -> *mut lean_object;
-        fn l_UInt32_ofNatClamp___boxed(a0: *mut lean_object) -> *mut lean_object;
         fn l_UInt32_shiftLeft___boxed(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -1857,9 +1072,6 @@ pub mod init {
             a1: *mut lean_object,
         ) -> *mut lean_object;
         fn l_UInt32_sub___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-        fn l_UInt32_toUInt16___boxed(a0: *mut lean_object) -> *mut lean_object;
-        fn l_UInt32_toUInt64___boxed(a0: *mut lean_object) -> *mut lean_object;
-        fn l_UInt32_toUInt8___boxed(a0: *mut lean_object) -> *mut lean_object;
         fn l_UInt32_xor___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
         fn l_UInt64_add___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
         fn l_UInt64_complement___boxed(a0: *mut lean_object) -> *mut lean_object;
@@ -1870,7 +1082,6 @@ pub mod init {
         fn l_UInt64_mod___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
         fn l_UInt64_mul___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
         fn l_UInt64_neg___boxed(a0: *mut lean_object) -> *mut lean_object;
-        fn l_UInt64_ofNatClamp___boxed(a0: *mut lean_object) -> *mut lean_object;
         fn l_UInt64_shiftLeft___boxed(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -1880,9 +1091,6 @@ pub mod init {
             a1: *mut lean_object,
         ) -> *mut lean_object;
         fn l_UInt64_sub___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-        fn l_UInt64_toUInt16___boxed(a0: *mut lean_object) -> *mut lean_object;
-        fn l_UInt64_toUInt32___boxed(a0: *mut lean_object) -> *mut lean_object;
-        fn l_UInt64_toUInt8___boxed(a0: *mut lean_object) -> *mut lean_object;
         fn l_UInt64_xor___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
         fn l_UInt8_add___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
         fn l_UInt8_complement___boxed(a0: *mut lean_object) -> *mut lean_object;
@@ -1893,7 +1101,6 @@ pub mod init {
         fn l_UInt8_mod___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
         fn l_UInt8_mul___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
         fn l_UInt8_neg___boxed(a0: *mut lean_object) -> *mut lean_object;
-        fn l_UInt8_ofNatClamp___boxed(a0: *mut lean_object) -> *mut lean_object;
         fn l_UInt8_shiftLeft___boxed(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -1903,184 +1110,13 @@ pub mod init {
             a1: *mut lean_object,
         ) -> *mut lean_object;
         fn l_UInt8_sub___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-        fn l_UInt8_toUInt16___boxed(a0: *mut lean_object) -> *mut lean_object;
-        fn l_UInt8_toUInt32___boxed(a0: *mut lean_object) -> *mut lean_object;
-        fn l_UInt8_toUInt64___boxed(a0: *mut lean_object) -> *mut lean_object;
         fn l_UInt8_xor___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
         fn l_USize_land___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
         fn l_USize_lor___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-        fn l_mixHash___boxed(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.builtinFolders._closed_4`
-    unsafe fn closed_7() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders;
-            let x_2: *mut lean_object = l_Lean_Compiler_LCNF_Simp_ConstantFold_arithmeticFolders;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_List_appendTR___redArg(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.builtinFolders._closed_5`
-    unsafe fn closed_6() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders;
-            let x_2: *mut lean_object = closed_7();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_List_appendTR___redArg(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.builtinFolders._closed_6`
-    unsafe fn closed_5() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                l_Lean_Compiler_LCNF_Simp_ConstantFold_higherOrderLiteralFolders;
-            let x_2: *mut lean_object = closed_6();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_List_appendTR___redArg(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.builtinFolders._closed_7`
-    unsafe fn closed_4() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_Simp_ConstantFold_stringFolders;
-            let x_2: *mut lean_object = closed_5();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_List_appendTR___redArg(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.builtinFolders._closed_8`
-    unsafe fn closed_3() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_Simp_ConstantFold_hashFolders;
-            let x_2: *mut lean_object = closed_4();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_List_appendTR___redArg(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.builtinFolders._closed_9`
-    unsafe fn closed_2() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_Simp_ConstantFold_charFolders;
-            let x_2: *mut lean_object = closed_3();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_List_appendTR___redArg(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.builtinFolders._closed_10`
-    unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_Simp_ConstantFold_taskFolders;
-            let x_2: *mut lean_object = closed_2();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_List_appendTR___redArg(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.addMessageContextPartial._at_.Lean.throwError._at_.Lean.ofExcept._at_._private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.getFolder.spec_0.spec_0.spec_1._closed_0`
-    unsafe fn closed_10() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg();
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.builtinFolders._closed_2`
-    unsafe fn closed_9() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_10();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 1, 0);
-                lean_ctor_set(o, 0, x_1);
-                o
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.builtinFolders._closed_0`
-    unsafe fn closed_12() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = lean_box(16);
-            let x_3: *mut lean_object = l_Array_replicate(lean_box(0), x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.builtinFolders._closed_1`
-    unsafe fn closed_11() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_12();
-            let x_2: *mut lean_object = lean_box(0);
-            lean_inc_n(x_1, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.builtinFolders._closed_3`
-    unsafe fn closed_8() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_9();
-            let x_2: *mut lean_object = closed_11();
-            let x_3: u8 = 1u8;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_4: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 1);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            lean_ctor_set_uint8(x_4, 2 * 8 + 0, x_3);
-            x_4
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.builtinFolders._closed_11`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_1();
-            let x_2: *mut lean_object = closed_8();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object =
-                l_List_foldl___at___00Lean_Compiler_LCNF_Simp_ConstantFold_builtinFolders_spec__1(
-                    x_2, x_1,
-                );
-            x_3
-        }
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt8._closed_1`
-    unsafe fn closed_14() -> *mut lean_object {
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -2096,7 +1132,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt8._closed_0`
-    unsafe fn closed_15() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -2112,6831 +1148,20 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt8._closed_2`
-    unsafe fn closed_13() -> *mut lean_object {
+    unsafe fn closed_0() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_14();
-            let x_2: *mut lean_object = closed_15();
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object =
                 l_Lean_Compiler_LCNF_Simp_ConstantFold_mkUIntInstance___redArg(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt32._closed_1`
-    unsafe fn closed_17() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt32___lam__1___boxed
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt32._closed_0`
-    unsafe fn closed_18() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt32___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt32._closed_2`
-    unsafe fn closed_16() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_17();
-            let x_2: *mut lean_object = closed_18();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object =
-                l_Lean_Compiler_LCNF_Simp_ConstantFold_mkUIntInstance___redArg(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_16`
-    unsafe fn closed_44() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__16___boxed
-                        as *mut core::ffi::c_void,
-                    7,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_17`
-    unsafe fn closed_46() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("decEq".as_ptr() as *const core::ffi::c_char, 5);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_90`
-    unsafe fn closed_47() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("String".as_ptr() as *const core::ffi::c_char, 6);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_91`
-    unsafe fn closed_45() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_46();
-            let x_2: *mut lean_object = closed_47();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_92`
-    unsafe fn closed_43() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_44();
-            let x_2: *mut lean_object = closed_45();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_93`
-    unsafe fn closed_42() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_43();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_15`
-    unsafe fn closed_49() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__15___boxed
-                        as *mut core::ffi::c_void,
-                    7,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.getBoolLit._redArg._closed_0`
-    unsafe fn closed_51() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Bool".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_88`
-    unsafe fn closed_50() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_46();
-            let x_2: *mut lean_object = closed_51();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_89`
-    unsafe fn closed_48() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_49();
-            let x_2: *mut lean_object = closed_50();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_94`
-    unsafe fn closed_41() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_42();
-            let x_2: *mut lean_object = closed_48();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_86`
-    unsafe fn closed_53() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryUSizeDecisionProcedure___at___00Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders_spec__20___boxed as *mut core::ffi::c_void, 9, 2);
-                lean_closure_set(c, 0, lean_box(0));
-                lean_closure_set(c, 1, lean_box(0));
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_23`
-    unsafe fn closed_55() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("decLe".as_ptr() as *const core::ffi::c_char, 5);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.divShiftUSize._closed_0`
-    unsafe fn closed_56() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("USize".as_ptr() as *const core::ffi::c_char, 5);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_85`
-    unsafe fn closed_54() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_55();
-            let x_2: *mut lean_object = closed_56();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_87`
-    unsafe fn closed_52() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_53();
-            let x_2: *mut lean_object = closed_54();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_95`
-    unsafe fn closed_40() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_41();
-            let x_2: *mut lean_object = closed_52();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_83`
-    unsafe fn closed_58() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryUSizeDecisionProcedure___at___00Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders_spec__19___boxed as *mut core::ffi::c_void, 9, 2);
-                lean_closure_set(c, 0, lean_box(0));
-                lean_closure_set(c, 1, lean_box(0));
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_20`
-    unsafe fn closed_60() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("decLt".as_ptr() as *const core::ffi::c_char, 5);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_82`
-    unsafe fn closed_59() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_60();
-            let x_2: *mut lean_object = closed_56();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_84`
-    unsafe fn closed_57() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_58();
-            let x_2: *mut lean_object = closed_59();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_96`
-    unsafe fn closed_39() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_40();
-            let x_2: *mut lean_object = closed_57();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_80`
-    unsafe fn closed_62() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_mkBinaryUSizeDecisionProcedure___at___00Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders_spec__18___boxed as *mut core::ffi::c_void, 9, 2);
-                lean_closure_set(c, 0, lean_box(0));
-                lean_closure_set(c, 1, lean_box(0));
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_79`
-    unsafe fn closed_63() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_46();
-            let x_2: *mut lean_object = closed_56();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_81`
-    unsafe fn closed_61() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_62();
-            let x_2: *mut lean_object = closed_63();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_97`
-    unsafe fn closed_38() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_39();
-            let x_2: *mut lean_object = closed_61();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_14`
-    unsafe fn closed_65() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__14___boxed
-                        as *mut core::ffi::c_void,
-                    7,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_18`
-    unsafe fn closed_67() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("UInt64".as_ptr() as *const core::ffi::c_char, 6);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_77`
-    unsafe fn closed_66() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_55();
-            let x_2: *mut lean_object = closed_67();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_78`
-    unsafe fn closed_64() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_65();
-            let x_2: *mut lean_object = closed_66();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_98`
-    unsafe fn closed_37() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_38();
-            let x_2: *mut lean_object = closed_64();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_13`
-    unsafe fn closed_69() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__13___boxed
-                        as *mut core::ffi::c_void,
-                    7,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_75`
-    unsafe fn closed_70() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_60();
-            let x_2: *mut lean_object = closed_67();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_76`
-    unsafe fn closed_68() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_69();
-            let x_2: *mut lean_object = closed_70();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_99`
-    unsafe fn closed_36() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_37();
-            let x_2: *mut lean_object = closed_68();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_12`
-    unsafe fn closed_72() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__12___boxed
-                        as *mut core::ffi::c_void,
-                    7,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_73`
-    unsafe fn closed_73() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_46();
-            let x_2: *mut lean_object = closed_67();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_74`
-    unsafe fn closed_71() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_72();
-            let x_2: *mut lean_object = closed_73();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_100`
-    unsafe fn closed_35() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_36();
-            let x_2: *mut lean_object = closed_71();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_11`
-    unsafe fn closed_75() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__11___boxed
-                        as *mut core::ffi::c_void,
-                    7,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_12`
-    unsafe fn closed_77() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("UInt32".as_ptr() as *const core::ffi::c_char, 6);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_71`
-    unsafe fn closed_76() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_55();
-            let x_2: *mut lean_object = closed_77();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_72`
-    unsafe fn closed_74() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_75();
-            let x_2: *mut lean_object = closed_76();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_101`
-    unsafe fn closed_34() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_35();
-            let x_2: *mut lean_object = closed_74();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_10`
-    unsafe fn closed_79() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__10___boxed
-                        as *mut core::ffi::c_void,
-                    7,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_69`
-    unsafe fn closed_80() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_60();
-            let x_2: *mut lean_object = closed_77();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_70`
-    unsafe fn closed_78() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_79();
-            let x_2: *mut lean_object = closed_80();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_102`
-    unsafe fn closed_33() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_34();
-            let x_2: *mut lean_object = closed_78();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_9`
-    unsafe fn closed_82() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__9___boxed
-                        as *mut core::ffi::c_void,
-                    7,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_67`
-    unsafe fn closed_83() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_46();
-            let x_2: *mut lean_object = closed_77();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_68`
-    unsafe fn closed_81() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_82();
-            let x_2: *mut lean_object = closed_83();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_103`
-    unsafe fn closed_32() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_33();
-            let x_2: *mut lean_object = closed_81();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_8`
-    unsafe fn closed_85() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__8___boxed
-                        as *mut core::ffi::c_void,
-                    7,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_53`
-    unsafe fn closed_87() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("UInt16".as_ptr() as *const core::ffi::c_char, 6);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_65`
-    unsafe fn closed_86() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_55();
-            let x_2: *mut lean_object = closed_87();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_66`
-    unsafe fn closed_84() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_85();
-            let x_2: *mut lean_object = closed_86();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_104`
-    unsafe fn closed_31() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_32();
-            let x_2: *mut lean_object = closed_84();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_7`
-    unsafe fn closed_89() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__7___boxed
-                        as *mut core::ffi::c_void,
-                    7,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_63`
-    unsafe fn closed_90() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_60();
-            let x_2: *mut lean_object = closed_87();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_64`
-    unsafe fn closed_88() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_89();
-            let x_2: *mut lean_object = closed_90();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_105`
-    unsafe fn closed_30() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_31();
-            let x_2: *mut lean_object = closed_88();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_6`
-    unsafe fn closed_92() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__6___boxed
-                        as *mut core::ffi::c_void,
-                    7,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_61`
-    unsafe fn closed_93() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_46();
-            let x_2: *mut lean_object = closed_87();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_62`
-    unsafe fn closed_91() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_92();
-            let x_2: *mut lean_object = closed_93();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_106`
-    unsafe fn closed_29() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_30();
-            let x_2: *mut lean_object = closed_91();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_5`
-    unsafe fn closed_95() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__5___boxed
-                        as *mut core::ffi::c_void,
-                    7,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_67`
-    unsafe fn closed_97() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("UInt8".as_ptr() as *const core::ffi::c_char, 5);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_59`
-    unsafe fn closed_96() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_55();
-            let x_2: *mut lean_object = closed_97();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_60`
-    unsafe fn closed_94() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_95();
-            let x_2: *mut lean_object = closed_96();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_107`
-    unsafe fn closed_28() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_29();
-            let x_2: *mut lean_object = closed_94();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_4`
-    unsafe fn closed_99() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__4___boxed
-                        as *mut core::ffi::c_void,
-                    7,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_57`
-    unsafe fn closed_100() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_60();
-            let x_2: *mut lean_object = closed_97();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_58`
-    unsafe fn closed_98() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_99();
-            let x_2: *mut lean_object = closed_100();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_108`
-    unsafe fn closed_27() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_28();
-            let x_2: *mut lean_object = closed_98();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_3`
-    unsafe fn closed_102() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__3___boxed
-                        as *mut core::ffi::c_void,
-                    7,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_55`
-    unsafe fn closed_103() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_46();
-            let x_2: *mut lean_object = closed_97();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_56`
-    unsafe fn closed_101() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_102();
-            let x_2: *mut lean_object = closed_103();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_109`
-    unsafe fn closed_26() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_27();
-            let x_2: *mut lean_object = closed_101();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_50`
-    unsafe fn closed_107() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: *mut lean_object = lean_box(0);
-            let x_3: *mut lean_object = lean_box(x_1 as usize);
-            let x_4: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__19___boxed
-                        as *mut core::ffi::c_void,
-                    9,
-                    2,
-                );
-                lean_closure_set(c, 0, x_2);
-                lean_closure_set(c, 1, x_3);
-                c
-            };
-            x_4
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_49`
-    unsafe fn closed_109() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_Nat_testBit___boxed as *mut core::ffi::c_void, 2, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_51`
-    unsafe fn closed_108() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_109();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__18___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_52`
-    unsafe fn closed_106() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_107();
-            let x_2: *mut lean_object = closed_108();
-            let x_3: *mut lean_object = lean_box(2);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
-            lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            lean_inc_n(x_1, 1);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            x_6
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_53`
-    unsafe fn closed_105() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_106();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_first___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_47`
-    unsafe fn closed_111() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("testBit".as_ptr() as *const core::ffi::c_char, 7);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_26`
-    unsafe fn closed_112() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Nat".as_ptr() as *const core::ffi::c_char, 3);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_48`
-    unsafe fn closed_110() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_111();
-            let x_2: *mut lean_object = closed_112();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_54`
-    unsafe fn closed_104() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_105();
-            let x_2: *mut lean_object = closed_110();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_110`
-    unsafe fn closed_25() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_26();
-            let x_2: *mut lean_object = closed_104();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_43`
-    unsafe fn closed_116() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: *mut lean_object = lean_box(0);
-            let x_3: *mut lean_object = lean_box(x_1 as usize);
-            let x_4: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__20___boxed
-                        as *mut core::ffi::c_void,
-                    9,
-                    2,
-                );
-                lean_closure_set(c, 0, x_2);
-                lean_closure_set(c, 1, x_3);
-                c
-            };
-            x_4
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_41`
-    unsafe fn closed_118() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_Nat_blt___boxed as *mut core::ffi::c_void, 2, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_42`
-    unsafe fn closed_117() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_118();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__18___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_44`
-    unsafe fn closed_115() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_116();
-            let x_2: *mut lean_object = closed_117();
-            let x_3: *mut lean_object = lean_box(2);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
-            lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            lean_inc_n(x_1, 1);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            x_6
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_45`
-    unsafe fn closed_114() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_115();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_first___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_39`
-    unsafe fn closed_120() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("blt".as_ptr() as *const core::ffi::c_char, 3);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_40`
-    unsafe fn closed_119() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_120();
-            let x_2: *mut lean_object = closed_112();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_46`
-    unsafe fn closed_113() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_114();
-            let x_2: *mut lean_object = closed_119();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_111`
-    unsafe fn closed_24() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_25();
-            let x_2: *mut lean_object = closed_113();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_35`
-    unsafe fn closed_124() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 1u8;
-            let x_2: *mut lean_object = lean_box(0);
-            let x_3: *mut lean_object = lean_box(x_1 as usize);
-            let x_4: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__19___boxed
-                        as *mut core::ffi::c_void,
-                    9,
-                    2,
-                );
-                lean_closure_set(c, 0, x_2);
-                lean_closure_set(c, 1, x_3);
-                c
-            };
-            x_4
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_33`
-    unsafe fn closed_126() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_Nat_ble___boxed as *mut core::ffi::c_void, 2, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_34`
-    unsafe fn closed_125() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_126();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__17___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_36`
-    unsafe fn closed_123() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_124();
-            let x_2: *mut lean_object = closed_125();
-            let x_3: *mut lean_object = lean_box(2);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
-            lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            lean_inc_n(x_1, 1);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            x_6
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_37`
-    unsafe fn closed_122() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_123();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_first___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_31`
-    unsafe fn closed_128() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("ble".as_ptr() as *const core::ffi::c_char, 3);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_32`
-    unsafe fn closed_127() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_128();
-            let x_2: *mut lean_object = closed_112();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_38`
-    unsafe fn closed_121() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_122();
-            let x_2: *mut lean_object = closed_127();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_112`
-    unsafe fn closed_23() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_24();
-            let x_2: *mut lean_object = closed_121();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_28`
-    unsafe fn closed_131() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_Nat_beq___boxed as *mut core::ffi::c_void, 2, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_29`
-    unsafe fn closed_130() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_131();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__17___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_26`
-    unsafe fn closed_133() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("beq".as_ptr() as *const core::ffi::c_char, 3);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_27`
-    unsafe fn closed_132() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_133();
-            let x_2: *mut lean_object = closed_112();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_30`
-    unsafe fn closed_129() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_130();
-            let x_2: *mut lean_object = closed_132();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_113`
-    unsafe fn closed_22() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_23();
-            let x_2: *mut lean_object = closed_129();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_2`
-    unsafe fn closed_135() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__2___boxed
-                        as *mut core::ffi::c_void,
-                    7,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_24`
-    unsafe fn closed_136() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_55();
-            let x_2: *mut lean_object = closed_112();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_25`
-    unsafe fn closed_134() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_135();
-            let x_2: *mut lean_object = closed_136();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_114`
-    unsafe fn closed_21() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_22();
-            let x_2: *mut lean_object = closed_134();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_1`
-    unsafe fn closed_138() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__1___boxed
-                        as *mut core::ffi::c_void,
-                    7,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_21`
-    unsafe fn closed_139() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_60();
-            let x_2: *mut lean_object = closed_112();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_22`
-    unsafe fn closed_137() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_138();
-            let x_2: *mut lean_object = closed_139();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_115`
-    unsafe fn closed_20() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_21();
-            let x_2: *mut lean_object = closed_137();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_0`
-    unsafe fn closed_141() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    7,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_18`
-    unsafe fn closed_142() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_46();
-            let x_2: *mut lean_object = closed_112();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_19`
-    unsafe fn closed_140() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_141();
-            let x_2: *mut lean_object = closed_142();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders._closed_116`
-    unsafe fn closed_19() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_20();
-            let x_2: *mut lean_object = closed_140();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralNat._closed_1`
-    unsafe fn closed_144() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_mkNatLit___boxed
-                        as *mut core::ffi::c_void,
-                    7,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralNat._closed_0`
-    unsafe fn closed_145() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_getNatLit___boxed
-                        as *mut core::ffi::c_void,
-                    6,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralNat._closed_2`
-    unsafe fn closed_143() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_144();
-            let x_2: *mut lean_object = closed_145();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders._closed_25`
-    unsafe fn closed_153() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_String_utf8ByteSize___boxed as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders._closed_26`
-    unsafe fn closed_152() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_153();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_stringFolders___lam__2___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders._closed_23`
-    unsafe fn closed_155() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("utf8ByteSize".as_ptr() as *const core::ffi::c_char, 12);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders._closed_24`
-    unsafe fn closed_154() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_155();
-            let x_2: *mut lean_object = closed_47();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders._closed_27`
-    unsafe fn closed_151() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_152();
-            let x_2: *mut lean_object = closed_154();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders._closed_28`
-    unsafe fn closed_150() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_151();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders._closed_20`
-    unsafe fn closed_158() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_String_hash___boxed as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders._closed_21`
-    unsafe fn closed_157() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_158();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_stringFolders___lam__4___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders._closed_18`
-    unsafe fn closed_160() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("hash".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders._closed_19`
-    unsafe fn closed_159() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_160();
-            let x_2: *mut lean_object = closed_47();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders._closed_22`
-    unsafe fn closed_156() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_157();
-            let x_2: *mut lean_object = closed_159();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders._closed_29`
-    unsafe fn closed_149() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_150();
-            let x_2: *mut lean_object = closed_156();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders._closed_15`
-    unsafe fn closed_163() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_String_push___boxed as *mut core::ffi::c_void, 2, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders._closed_16`
-    unsafe fn closed_162() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_163();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_stringFolders___lam__3___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `_private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_.Lean.Compiler.LCNF.Simp.ConstantFold.mkPseudoArrayLiteral.spec_0._closed_1`
-    unsafe fn closed_165() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("push".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders._closed_14`
-    unsafe fn closed_164() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_165();
-            let x_2: *mut lean_object = closed_47();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders._closed_17`
-    unsafe fn closed_161() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_162();
-            let x_2: *mut lean_object = closed_164();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders._closed_30`
-    unsafe fn closed_148() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_149();
-            let x_2: *mut lean_object = closed_161();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders._closed_11`
-    unsafe fn closed_168() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_String_length___boxed as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders._closed_12`
-    unsafe fn closed_167() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_168();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_stringFolders___lam__2___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders._closed_9`
-    unsafe fn closed_170() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("length".as_ptr() as *const core::ffi::c_char, 6);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders._closed_10`
-    unsafe fn closed_169() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_170();
-            let x_2: *mut lean_object = closed_47();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders._closed_13`
-    unsafe fn closed_166() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_167();
-            let x_2: *mut lean_object = closed_169();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders._closed_31`
-    unsafe fn closed_147() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_148();
-            let x_2: *mut lean_object = closed_166();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders._closed_0`
-    unsafe fn closed_175() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_String_append___boxed as *mut core::ffi::c_void, 2, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders._closed_4`
-    unsafe fn closed_176() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("".as_ptr() as *const core::ffi::c_char, 0);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders._closed_5`
-    unsafe fn closed_174() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_175();
-            let x_2: *mut lean_object = closed_176();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_stringFolders___lam__1___boxed
-                        as *mut core::ffi::c_void,
-                    9,
-                    2,
-                );
-                lean_closure_set(c, 0, x_2);
-                lean_closure_set(c, 1, x_1);
-                c
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders._closed_3`
-    unsafe fn closed_177() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_175();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_stringFolders___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders._closed_6`
-    unsafe fn closed_173() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_174();
-            let x_2: *mut lean_object = closed_177();
-            let x_3: *mut lean_object = lean_box(2);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
-            lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = l_Array_push(lean_box(0), x_4, x_2);
-            lean_inc_n(x_1, 1);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_1);
-            x_6
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders._closed_7`
-    unsafe fn closed_172() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_173();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_first___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders._closed_1`
-    unsafe fn closed_179() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("append".as_ptr() as *const core::ffi::c_char, 6);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders._closed_2`
-    unsafe fn closed_178() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_179();
-            let x_2: *mut lean_object = closed_47();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders._closed_8`
-    unsafe fn closed_171() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_172();
-            let x_2: *mut lean_object = closed_178();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders._closed_32`
-    unsafe fn closed_146() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_147();
-            let x_2: *mut lean_object = closed_171();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_5`
-    unsafe fn closed_189() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_8`
-    unsafe fn closed_191() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("null".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_9`
-    unsafe fn closed_190() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_191();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_16`
-    unsafe fn closed_188() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_189();
-            let x_2: *mut lean_object = closed_190();
-            let x_3: *mut lean_object = lean_box(2);
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_4: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 3, 0);
-                lean_ctor_set(o, 0, x_3);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_1);
-                o
-            };
-            x_4
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_17`
-    unsafe fn closed_197() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_188();
-            let x_2: *mut lean_object = closed_189();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Array_push(lean_box(0), x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_14`
-    unsafe fn closed_199() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("optConfig".as_ptr() as *const core::ffi::c_char, 9);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_2`
-    unsafe fn closed_200() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Tactic".as_ptr() as *const core::ffi::c_char, 6);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_1`
-    unsafe fn closed_201() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Parser".as_ptr() as *const core::ffi::c_char, 6);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_0`
-    unsafe fn closed_202() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_15`
-    unsafe fn closed_198() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_199();
-            let x_2: *mut lean_object = closed_200();
-            let x_3: *mut lean_object = closed_201();
-            let x_4: *mut lean_object = closed_202();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_18`
-    unsafe fn closed_196() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_197();
-            let x_2: *mut lean_object = closed_198();
-            let x_3: *mut lean_object = lean_box(2);
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_4: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 3, 0);
-                lean_ctor_set(o, 0, x_3);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_1);
-                o
-            };
-            x_4
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_10`
-    unsafe fn closed_205() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("simp".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_12`
-    unsafe fn closed_204() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_205();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_mkAtom(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_13`
-    unsafe fn closed_203() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_204();
-            let x_2: *mut lean_object = closed_189();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Array_push(lean_box(0), x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_19`
-    unsafe fn closed_195() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_196();
-            let x_2: *mut lean_object = closed_203();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Array_push(lean_box(0), x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_20`
-    unsafe fn closed_194() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_188();
-            let x_2: *mut lean_object = closed_195();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Array_push(lean_box(0), x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_21`
-    unsafe fn closed_193() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_188();
-            let x_2: *mut lean_object = closed_194();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Array_push(lean_box(0), x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_22`
-    unsafe fn closed_192() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_188();
-            let x_2: *mut lean_object = closed_193();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Array_push(lean_box(0), x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_23`
-    unsafe fn closed_187() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_188();
-            let x_2: *mut lean_object = closed_192();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Array_push(lean_box(0), x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_11`
-    unsafe fn closed_206() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_205();
-            let x_2: *mut lean_object = closed_200();
-            let x_3: *mut lean_object = closed_201();
-            let x_4: *mut lean_object = closed_202();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_24`
-    unsafe fn closed_186() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_187();
-            let x_2: *mut lean_object = closed_206();
-            let x_3: *mut lean_object = lean_box(2);
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_4: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 3, 0);
-                lean_ctor_set(o, 0, x_3);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_1);
-                o
-            };
-            x_4
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_25`
-    unsafe fn closed_185() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_186();
-            let x_2: *mut lean_object = closed_189();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Array_push(lean_box(0), x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_26`
-    unsafe fn closed_184() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_185();
-            let x_2: *mut lean_object = closed_190();
-            let x_3: *mut lean_object = lean_box(2);
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_4: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 3, 0);
-                lean_ctor_set(o, 0, x_3);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_1);
-                o
-            };
-            x_4
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_27`
-    unsafe fn closed_183() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_184();
-            let x_2: *mut lean_object = closed_189();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Array_push(lean_box(0), x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_6`
-    unsafe fn closed_208() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_mk_string_from_bytes(
-                "tacticSeq1Indented".as_ptr() as *const core::ffi::c_char,
-                18,
-            );
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_7`
-    unsafe fn closed_207() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_208();
-            let x_2: *mut lean_object = closed_200();
-            let x_3: *mut lean_object = closed_201();
-            let x_4: *mut lean_object = closed_202();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_28`
-    unsafe fn closed_182() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_183();
-            let x_2: *mut lean_object = closed_207();
-            let x_3: *mut lean_object = lean_box(2);
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_4: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 3, 0);
-                lean_ctor_set(o, 0, x_3);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_1);
-                o
-            };
-            x_4
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_29`
-    unsafe fn closed_181() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_182();
-            let x_2: *mut lean_object = closed_189();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Array_push(lean_box(0), x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_3`
-    unsafe fn closed_210() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("tacticSeq".as_ptr() as *const core::ffi::c_char, 9);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_4`
-    unsafe fn closed_209() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_210();
-            let x_2: *mut lean_object = closed_200();
-            let x_3: *mut lean_object = closed_201();
-            let x_4: *mut lean_object = closed_202();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_30`
-    unsafe fn closed_180() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_181();
-            let x_2: *mut lean_object = closed_209();
-            let x_3: *mut lean_object = lean_box(2);
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_4: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 3, 0);
-                lean_ctor_set(o, 0, x_3);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_1);
-                o
-            };
-            x_4
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.higherOrderLiteralFolders._closed_0`
-    unsafe fn closed_214() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("toArray".as_ptr() as *const core::ffi::c_char, 7);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.getPseudoListLiteral.go._redArg._closed_0`
-    unsafe fn closed_215() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("List".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.higherOrderLiteralFolders._closed_1`
-    unsafe fn closed_213() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_214();
-            let x_2: *mut lean_object = closed_215();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.higherOrderLiteralFolders._closed_2`
-    unsafe fn closed_212() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_foldArrayLiteral___boxed
-                        as *mut core::ffi::c_void,
-                    7,
-                    0,
-                );
-                c
-            };
-            let x_2: *mut lean_object = closed_213();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.higherOrderLiteralFolders._closed_3`
-    unsafe fn closed_211() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_212();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralBool._closed_1`
-    unsafe fn closed_217() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_mkBoolLit___boxed
-                        as *mut core::ffi::c_void,
-                    7,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralBool._closed_0`
-    unsafe fn closed_218() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_getBoolLit___boxed
-                        as *mut core::ffi::c_void,
-                    6,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralBool._closed_2`
-    unsafe fn closed_216() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_217();
-            let x_2: *mut lean_object = closed_218();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.taskFolders._closed_2`
-    unsafe fn closed_221() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_foldTaskGet___boxed
-                        as *mut core::ffi::c_void,
-                    7,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.taskFolders._closed_0`
-    unsafe fn closed_223() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("get".as_ptr() as *const core::ffi::c_char, 3);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.foldTaskGet._redArg._closed_0`
-    unsafe fn closed_224() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Task".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.taskFolders._closed_1`
-    unsafe fn closed_222() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_223();
-            let x_2: *mut lean_object = closed_224();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.taskFolders._closed_3`
-    unsafe fn closed_220() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_221();
-            let x_2: *mut lean_object = closed_222();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.taskFolders._closed_4`
-    unsafe fn closed_219() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_220();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt64._closed_1`
-    unsafe fn closed_226() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt64___lam__1___boxed
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt64._closed_0`
-    unsafe fn closed_227() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt64___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt64._closed_2`
-    unsafe fn closed_225() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_226();
-            let x_2: *mut lean_object = closed_227();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object =
-                l_Lean_Compiler_LCNF_Simp_ConstantFold_mkUIntInstance___redArg(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.hashFolders._closed_2`
-    unsafe fn closed_231() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_mixHash___boxed as *mut core::ffi::c_void, 2, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.hashFolders._closed_3`
-    unsafe fn closed_230() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_231();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_arithmeticFolders___lam__25___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.hashFolders._closed_0`
-    unsafe fn closed_233() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("mixHash".as_ptr() as *const core::ffi::c_char, 7);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.hashFolders._closed_1`
-    unsafe fn closed_232() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_233();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.hashFolders._closed_4`
-    unsafe fn closed_229() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_230();
-            let x_2: *mut lean_object = closed_232();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.hashFolders._closed_5`
-    unsafe fn closed_228() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_229();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.charFolders._closed_0`
-    unsafe fn closed_237() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_charFolders___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.charFolders._closed_1`
-    unsafe fn closed_236() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_237();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_charFolders___lam__1___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.charFolders._closed_2`
-    unsafe fn closed_239() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("utf8Size".as_ptr() as *const core::ffi::c_char, 8);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.getCharLit._redArg._closed_0`
-    unsafe fn closed_240() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Char".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.charFolders._closed_3`
-    unsafe fn closed_238() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_239();
-            let x_2: *mut lean_object = closed_240();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.charFolders._closed_4`
-    unsafe fn closed_235() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_236();
-            let x_2: *mut lean_object = closed_238();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.charFolders._closed_5`
-    unsafe fn closed_234() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_235();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralChar._closed_1`
-    unsafe fn closed_242() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_mkCharLit___boxed
-                        as *mut core::ffi::c_void,
-                    7,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralChar._closed_0`
-    unsafe fn closed_243() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_getCharLit___boxed
-                        as *mut core::ffi::c_void,
-                    6,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralChar._closed_2`
-    unsafe fn closed_241() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_242();
-            let x_2: *mut lean_object = closed_243();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_32`
-    unsafe fn closed_293() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_natCtorIdx___boxed
-                        as *mut core::ffi::c_void,
-                    7,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_30`
-    unsafe fn closed_295() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("ctorIdx".as_ptr() as *const core::ffi::c_char, 7);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_31`
-    unsafe fn closed_294() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_295();
-            let x_2: *mut lean_object = closed_112();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_33`
-    unsafe fn closed_292() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_293();
-            let x_2: *mut lean_object = closed_294();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_34`
-    unsafe fn closed_291() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_292();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_28`
-    unsafe fn closed_297() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_getObjTagNat___boxed
-                        as *mut core::ffi::c_void,
-                    7,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_26`
-    unsafe fn closed_299() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("getObjTagNat".as_ptr() as *const core::ffi::c_char, 12);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_27`
-    unsafe fn closed_298() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_299();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_29`
-    unsafe fn closed_296() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_297();
-            let x_2: *mut lean_object = closed_298();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_35`
-    unsafe fn closed_290() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_291();
-            let x_2: *mut lean_object = closed_296();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_14`
-    unsafe fn closed_302() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_Bool_toUInt32___boxed as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_19`
-    unsafe fn closed_303() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_Bool_toUInt64___boxed as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_20`
-    unsafe fn closed_301() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_302();
-            let x_2: *mut lean_object = closed_303();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__9___boxed
-                        as *mut core::ffi::c_void,
-                    9,
-                    2,
-                );
-                lean_closure_set(c, 0, x_2);
-                lean_closure_set(c, 1, x_1);
-                c
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_23`
-    unsafe fn closed_305() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("toUSize".as_ptr() as *const core::ffi::c_char, 7);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_24`
-    unsafe fn closed_304() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_305();
-            let x_2: *mut lean_object = closed_51();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_25`
-    unsafe fn closed_300() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_301();
-            let x_2: *mut lean_object = closed_304();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_36`
-    unsafe fn closed_289() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_290();
-            let x_2: *mut lean_object = closed_300();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_21`
-    unsafe fn closed_307() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_303();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__10___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_17`
-    unsafe fn closed_309() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("toUInt64".as_ptr() as *const core::ffi::c_char, 8);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_18`
-    unsafe fn closed_308() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_309();
-            let x_2: *mut lean_object = closed_51();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_22`
-    unsafe fn closed_306() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_307();
-            let x_2: *mut lean_object = closed_308();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_37`
-    unsafe fn closed_288() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_289();
-            let x_2: *mut lean_object = closed_306();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_15`
-    unsafe fn closed_311() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_302();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__8___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_12`
-    unsafe fn closed_313() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("toUInt32".as_ptr() as *const core::ffi::c_char, 8);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_13`
-    unsafe fn closed_312() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_313();
-            let x_2: *mut lean_object = closed_51();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_16`
-    unsafe fn closed_310() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_311();
-            let x_2: *mut lean_object = closed_312();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_38`
-    unsafe fn closed_287() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_288();
-            let x_2: *mut lean_object = closed_310();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_9`
-    unsafe fn closed_316() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_Bool_toUInt16___boxed as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_10`
-    unsafe fn closed_315() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_316();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__7___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_7`
-    unsafe fn closed_318() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("toUInt16".as_ptr() as *const core::ffi::c_char, 8);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_8`
-    unsafe fn closed_317() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_318();
-            let x_2: *mut lean_object = closed_51();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_11`
-    unsafe fn closed_314() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_315();
-            let x_2: *mut lean_object = closed_317();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_39`
-    unsafe fn closed_286() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_287();
-            let x_2: *mut lean_object = closed_314();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_73`
-    unsafe fn closed_321() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_Bool_toUInt8___boxed as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_74`
-    unsafe fn closed_320() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_321();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__24___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_40`
-    unsafe fn closed_323() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("toUInt8".as_ptr() as *const core::ffi::c_char, 7);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_72`
-    unsafe fn closed_322() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_323();
-            let x_2: *mut lean_object = closed_51();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_75`
-    unsafe fn closed_319() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_320();
-            let x_2: *mut lean_object = closed_322();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_76`
-    unsafe fn closed_285() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_286();
-            let x_2: *mut lean_object = closed_319();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_69`
-    unsafe fn closed_326() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_Bool_toNat___boxed as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_70`
-    unsafe fn closed_325() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_326();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__23___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_67`
-    unsafe fn closed_328() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("toNat".as_ptr() as *const core::ffi::c_char, 5);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_68`
-    unsafe fn closed_327() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_328();
-            let x_2: *mut lean_object = closed_51();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_71`
-    unsafe fn closed_324() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_325();
-            let x_2: *mut lean_object = closed_327();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_77`
-    unsafe fn closed_284() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_285();
-            let x_2: *mut lean_object = closed_324();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_62`
-    unsafe fn closed_331() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c =
-                    lean_alloc_closure(l_UInt32_toUInt64___boxed as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_0`
-    unsafe fn closed_332() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_65`
-    unsafe fn closed_330() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_331();
-            let x_2: *mut lean_object = closed_332();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__22___boxed
-                        as *mut core::ffi::c_void,
-                    9,
-                    2,
-                );
-                lean_closure_set(c, 0, x_2);
-                lean_closure_set(c, 1, x_1);
-                c
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_61`
-    unsafe fn closed_333() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_309();
-            let x_2: *mut lean_object = closed_56();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_66`
-    unsafe fn closed_329() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_330();
-            let x_2: *mut lean_object = closed_333();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_78`
-    unsafe fn closed_283() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_284();
-            let x_2: *mut lean_object = closed_329();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_1`
-    unsafe fn closed_336() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__1___boxed
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_56`
-    unsafe fn closed_337() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c =
-                    lean_alloc_closure(l_UInt64_toUInt32___boxed as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_57`
-    unsafe fn closed_335() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_336();
-            let x_2: *mut lean_object = closed_337();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__17___boxed
-                        as *mut core::ffi::c_void,
-                    9,
-                    2,
-                );
-                lean_closure_set(c, 0, x_2);
-                lean_closure_set(c, 1, x_1);
-                c
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_55`
-    unsafe fn closed_338() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_313();
-            let x_2: *mut lean_object = closed_56();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_60`
-    unsafe fn closed_334() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_335();
-            let x_2: *mut lean_object = closed_338();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_79`
-    unsafe fn closed_282() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_283();
-            let x_2: *mut lean_object = closed_334();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_51`
-    unsafe fn closed_341() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c =
-                    lean_alloc_closure(l_UInt32_toUInt16___boxed as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_49`
-    unsafe fn closed_342() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c =
-                    lean_alloc_closure(l_UInt64_toUInt16___boxed as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_53`
-    unsafe fn closed_340() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_341();
-            let x_2: *mut lean_object = closed_342();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__16___boxed
-                        as *mut core::ffi::c_void,
-                    9,
-                    2,
-                );
-                lean_closure_set(c, 0, x_2);
-                lean_closure_set(c, 1, x_1);
-                c
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_48`
-    unsafe fn closed_343() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_318();
-            let x_2: *mut lean_object = closed_56();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_54`
-    unsafe fn closed_339() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_340();
-            let x_2: *mut lean_object = closed_343();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_80`
-    unsafe fn closed_281() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_282();
-            let x_2: *mut lean_object = closed_339();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_44`
-    unsafe fn closed_346() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c =
-                    lean_alloc_closure(l_UInt32_toUInt8___boxed as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_42`
-    unsafe fn closed_347() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c =
-                    lean_alloc_closure(l_UInt64_toUInt8___boxed as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_46`
-    unsafe fn closed_345() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_346();
-            let x_2: *mut lean_object = closed_347();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__13___boxed
-                        as *mut core::ffi::c_void,
-                    9,
-                    2,
-                );
-                lean_closure_set(c, 0, x_2);
-                lean_closure_set(c, 1, x_1);
-                c
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_41`
-    unsafe fn closed_348() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_323();
-            let x_2: *mut lean_object = closed_56();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_47`
-    unsafe fn closed_344() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_345();
-            let x_2: *mut lean_object = closed_348();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_81`
-    unsafe fn closed_280() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_281();
-            let x_2: *mut lean_object = closed_344();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_59`
-    unsafe fn closed_350() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_337();
-            let x_2: *mut lean_object = closed_332();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__19___boxed
-                        as *mut core::ffi::c_void,
-                    9,
-                    2,
-                );
-                lean_closure_set(c, 0, x_2);
-                lean_closure_set(c, 1, x_1);
-                c
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_92`
-    unsafe fn closed_351() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_305();
-            let x_2: *mut lean_object = closed_67();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_93`
-    unsafe fn closed_349() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_350();
-            let x_2: *mut lean_object = closed_351();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_94`
-    unsafe fn closed_279() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_280();
-            let x_2: *mut lean_object = closed_349();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_58`
-    unsafe fn closed_353() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_337();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__18___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_90`
-    unsafe fn closed_354() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_313();
-            let x_2: *mut lean_object = closed_67();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_91`
-    unsafe fn closed_352() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_353();
-            let x_2: *mut lean_object = closed_354();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_95`
-    unsafe fn closed_278() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_279();
-            let x_2: *mut lean_object = closed_352();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_50`
-    unsafe fn closed_356() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_342();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__14___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_88`
-    unsafe fn closed_357() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_318();
-            let x_2: *mut lean_object = closed_67();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_89`
-    unsafe fn closed_355() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_356();
-            let x_2: *mut lean_object = closed_357();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_96`
-    unsafe fn closed_277() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_278();
-            let x_2: *mut lean_object = closed_355();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_43`
-    unsafe fn closed_359() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_347();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__11___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_86`
-    unsafe fn closed_360() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_323();
-            let x_2: *mut lean_object = closed_67();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_87`
-    unsafe fn closed_358() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_359();
-            let x_2: *mut lean_object = closed_360();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_97`
-    unsafe fn closed_276() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_277();
-            let x_2: *mut lean_object = closed_358();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_63`
-    unsafe fn closed_362() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_336();
-            let x_2: *mut lean_object = closed_331();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__20___boxed
-                        as *mut core::ffi::c_void,
-                    9,
-                    2,
-                );
-                lean_closure_set(c, 0, x_2);
-                lean_closure_set(c, 1, x_1);
-                c
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_84`
-    unsafe fn closed_363() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_305();
-            let x_2: *mut lean_object = closed_77();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_85`
-    unsafe fn closed_361() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_362();
-            let x_2: *mut lean_object = closed_363();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_98`
-    unsafe fn closed_275() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_276();
-            let x_2: *mut lean_object = closed_361();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_64`
-    unsafe fn closed_365() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_331();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__21___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_82`
-    unsafe fn closed_366() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_309();
-            let x_2: *mut lean_object = closed_77();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_83`
-    unsafe fn closed_364() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_365();
-            let x_2: *mut lean_object = closed_366();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_99`
-    unsafe fn closed_274() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_275();
-            let x_2: *mut lean_object = closed_364();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_52`
-    unsafe fn closed_368() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_341();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__15___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_117`
-    unsafe fn closed_369() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_318();
-            let x_2: *mut lean_object = closed_77();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_118`
-    unsafe fn closed_367() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_368();
-            let x_2: *mut lean_object = closed_369();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_119`
-    unsafe fn closed_273() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_274();
-            let x_2: *mut lean_object = closed_367();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_45`
-    unsafe fn closed_371() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_346();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__12___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_115`
-    unsafe fn closed_372() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_323();
-            let x_2: *mut lean_object = closed_77();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_116`
-    unsafe fn closed_370() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_371();
-            let x_2: *mut lean_object = closed_372();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_120`
-    unsafe fn closed_272() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_273();
-            let x_2: *mut lean_object = closed_370();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_105`
-    unsafe fn closed_375() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c =
-                    lean_alloc_closure(l_UInt16_toUInt32___boxed as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_109`
-    unsafe fn closed_376() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c =
-                    lean_alloc_closure(l_UInt16_toUInt64___boxed as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_111`
-    unsafe fn closed_374() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_375();
-            let x_2: *mut lean_object = closed_376();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__28___boxed
-                        as *mut core::ffi::c_void,
-                    9,
-                    2,
-                );
-                lean_closure_set(c, 0, x_2);
-                lean_closure_set(c, 1, x_1);
-                c
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_113`
-    unsafe fn closed_377() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_305();
-            let x_2: *mut lean_object = closed_87();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_114`
-    unsafe fn closed_373() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_374();
-            let x_2: *mut lean_object = closed_377();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_121`
-    unsafe fn closed_271() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_272();
-            let x_2: *mut lean_object = closed_373();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_110`
-    unsafe fn closed_379() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_376();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__27___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_108`
-    unsafe fn closed_380() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_309();
-            let x_2: *mut lean_object = closed_87();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_112`
-    unsafe fn closed_378() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_379();
-            let x_2: *mut lean_object = closed_380();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_122`
-    unsafe fn closed_270() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_271();
-            let x_2: *mut lean_object = closed_378();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_106`
-    unsafe fn closed_382() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_375();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__26___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_104`
-    unsafe fn closed_383() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_313();
-            let x_2: *mut lean_object = closed_87();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_107`
-    unsafe fn closed_381() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_382();
-            let x_2: *mut lean_object = closed_383();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_123`
-    unsafe fn closed_269() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_270();
-            let x_2: *mut lean_object = closed_381();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_101`
-    unsafe fn closed_386() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c =
-                    lean_alloc_closure(l_UInt16_toUInt8___boxed as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_102`
-    unsafe fn closed_385() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_386();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__25___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_100`
-    unsafe fn closed_387() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_323();
-            let x_2: *mut lean_object = closed_87();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_103`
-    unsafe fn closed_384() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_385();
-            let x_2: *mut lean_object = closed_387();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_124`
-    unsafe fn closed_268() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_269();
-            let x_2: *mut lean_object = closed_384();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_140`
-    unsafe fn closed_390() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c =
-                    lean_alloc_closure(l_UInt8_toUInt32___boxed as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_144`
-    unsafe fn closed_391() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c =
-                    lean_alloc_closure(l_UInt8_toUInt64___boxed as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_145`
-    unsafe fn closed_389() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_390();
-            let x_2: *mut lean_object = closed_391();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__34___boxed
-                        as *mut core::ffi::c_void,
-                    9,
-                    2,
-                );
-                lean_closure_set(c, 0, x_2);
-                lean_closure_set(c, 1, x_1);
-                c
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_148`
-    unsafe fn closed_392() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_305();
-            let x_2: *mut lean_object = closed_97();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_149`
-    unsafe fn closed_388() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_389();
-            let x_2: *mut lean_object = closed_392();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_150`
-    unsafe fn closed_267() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_268();
-            let x_2: *mut lean_object = closed_388();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_146`
-    unsafe fn closed_394() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_391();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__35___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_143`
-    unsafe fn closed_395() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_309();
-            let x_2: *mut lean_object = closed_97();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_147`
-    unsafe fn closed_393() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_394();
-            let x_2: *mut lean_object = closed_395();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_151`
-    unsafe fn closed_266() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_267();
-            let x_2: *mut lean_object = closed_393();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_141`
-    unsafe fn closed_397() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_390();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__33___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_139`
-    unsafe fn closed_398() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_313();
-            let x_2: *mut lean_object = closed_97();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_142`
-    unsafe fn closed_396() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_397();
-            let x_2: *mut lean_object = closed_398();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_152`
-    unsafe fn closed_265() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_266();
-            let x_2: *mut lean_object = closed_396();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_136`
-    unsafe fn closed_401() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c =
-                    lean_alloc_closure(l_UInt8_toUInt16___boxed as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_137`
-    unsafe fn closed_400() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_401();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__32___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_135`
-    unsafe fn closed_402() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_318();
-            let x_2: *mut lean_object = closed_97();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_138`
-    unsafe fn closed_399() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_400();
-            let x_2: *mut lean_object = closed_402();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_153`
-    unsafe fn closed_264() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_265();
-            let x_2: *mut lean_object = closed_399();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_131`
-    unsafe fn closed_405() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c =
-                    lean_alloc_closure(l_UInt32_ofNatClamp___boxed as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_127`
-    unsafe fn closed_406() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c =
-                    lean_alloc_closure(l_UInt64_ofNatClamp___boxed as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_132`
-    unsafe fn closed_404() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_405();
-            let x_2: *mut lean_object = closed_406();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__30___boxed
-                        as *mut core::ffi::c_void,
-                    9,
-                    2,
-                );
-                lean_closure_set(c, 0, x_2);
-                lean_closure_set(c, 1, x_1);
-                c
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_125`
-    unsafe fn closed_408() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("ofNatClamp".as_ptr() as *const core::ffi::c_char, 10);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_130`
-    unsafe fn closed_407() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_408();
-            let x_2: *mut lean_object = closed_56();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_134`
-    unsafe fn closed_403() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_404();
-            let x_2: *mut lean_object = closed_407();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_154`
-    unsafe fn closed_263() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_264();
-            let x_2: *mut lean_object = closed_403();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_128`
-    unsafe fn closed_410() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_406();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__29___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_126`
-    unsafe fn closed_411() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_408();
-            let x_2: *mut lean_object = closed_67();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_129`
-    unsafe fn closed_409() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_410();
-            let x_2: *mut lean_object = closed_411();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_155`
-    unsafe fn closed_262() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_263();
-            let x_2: *mut lean_object = closed_409();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_133`
-    unsafe fn closed_413() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_405();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__31___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_171`
-    unsafe fn closed_414() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_408();
-            let x_2: *mut lean_object = closed_77();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_172`
-    unsafe fn closed_412() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_413();
-            let x_2: *mut lean_object = closed_414();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_173`
-    unsafe fn closed_261() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_262();
-            let x_2: *mut lean_object = closed_412();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_168`
-    unsafe fn closed_417() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c =
-                    lean_alloc_closure(l_UInt16_ofNatClamp___boxed as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_169`
-    unsafe fn closed_416() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_417();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__37___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_167`
-    unsafe fn closed_418() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_408();
-            let x_2: *mut lean_object = closed_87();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_170`
-    unsafe fn closed_415() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_416();
-            let x_2: *mut lean_object = closed_418();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_174`
-    unsafe fn closed_260() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_261();
-            let x_2: *mut lean_object = closed_415();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_164`
-    unsafe fn closed_421() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c =
-                    lean_alloc_closure(l_UInt8_ofNatClamp___boxed as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_165`
-    unsafe fn closed_420() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_421();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__36___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_163`
-    unsafe fn closed_422() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_408();
-            let x_2: *mut lean_object = closed_97();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_166`
-    unsafe fn closed_419() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_420();
-            let x_2: *mut lean_object = closed_422();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_175`
-    unsafe fn closed_259() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_260();
-            let x_2: *mut lean_object = closed_419();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_157`
-    unsafe fn closed_424() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_toNat___boxed
-                        as *mut core::ffi::c_void,
-                    7,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_161`
-    unsafe fn closed_425() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_328();
-            let x_2: *mut lean_object = closed_56();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_162`
-    unsafe fn closed_423() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_424();
-            let x_2: *mut lean_object = closed_425();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_176`
-    unsafe fn closed_258() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_259();
-            let x_2: *mut lean_object = closed_423();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_159`
-    unsafe fn closed_427() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_328();
-            let x_2: *mut lean_object = closed_67();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_160`
-    unsafe fn closed_426() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_424();
-            let x_2: *mut lean_object = closed_427();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_177`
-    unsafe fn closed_257() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_258();
-            let x_2: *mut lean_object = closed_426();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_156`
-    unsafe fn closed_429() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_328();
-            let x_2: *mut lean_object = closed_77();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_158`
-    unsafe fn closed_428() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_424();
-            let x_2: *mut lean_object = closed_429();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_178`
-    unsafe fn closed_256() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_257();
-            let x_2: *mut lean_object = closed_428();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_194`
-    unsafe fn closed_431() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_328();
-            let x_2: *mut lean_object = closed_87();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_195`
-    unsafe fn closed_430() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_424();
-            let x_2: *mut lean_object = closed_431();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_196`
-    unsafe fn closed_255() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_256();
-            let x_2: *mut lean_object = closed_430();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_192`
-    unsafe fn closed_433() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_328();
-            let x_2: *mut lean_object = closed_97();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_193`
-    unsafe fn closed_432() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_424();
-            let x_2: *mut lean_object = closed_433();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_197`
-    unsafe fn closed_254() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_255();
-            let x_2: *mut lean_object = closed_432();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_3`
-    unsafe fn closed_436() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__3___boxed
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_190`
-    unsafe fn closed_435() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_436();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNatLT___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_179`
-    unsafe fn closed_438() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("ofNatLT".as_ptr() as *const core::ffi::c_char, 7);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_189`
-    unsafe fn closed_437() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_438();
-            let x_2: *mut lean_object = closed_67();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_191`
-    unsafe fn closed_434() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_435();
-            let x_2: *mut lean_object = closed_437();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_198`
-    unsafe fn closed_253() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_254();
-            let x_2: *mut lean_object = closed_434();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_4`
-    unsafe fn closed_441() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__4___boxed
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_187`
-    unsafe fn closed_440() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_441();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNatLT___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_186`
-    unsafe fn closed_442() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_438();
-            let x_2: *mut lean_object = closed_77();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_188`
-    unsafe fn closed_439() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_440();
-            let x_2: *mut lean_object = closed_442();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_199`
-    unsafe fn closed_252() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_253();
-            let x_2: *mut lean_object = closed_439();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_5`
-    unsafe fn closed_445() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__5___boxed
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_184`
-    unsafe fn closed_444() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_445();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNatLT___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_183`
-    unsafe fn closed_446() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_438();
-            let x_2: *mut lean_object = closed_87();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_185`
-    unsafe fn closed_443() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_444();
-            let x_2: *mut lean_object = closed_446();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_200`
-    unsafe fn closed_251() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_252();
-            let x_2: *mut lean_object = closed_443();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_6`
-    unsafe fn closed_449() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__6___boxed
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_181`
-    unsafe fn closed_448() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_449();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNatLT___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_180`
-    unsafe fn closed_450() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_438();
-            let x_2: *mut lean_object = closed_97();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_182`
-    unsafe fn closed_447() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_448();
-            let x_2: *mut lean_object = closed_450();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_201`
-    unsafe fn closed_250() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_251();
-            let x_2: *mut lean_object = closed_447();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_217`
-    unsafe fn closed_452() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_charOfNat___boxed
-                        as *mut core::ffi::c_void,
-                    7,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.getCharLit._redArg._closed_1`
-    unsafe fn closed_454() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("ofNat".as_ptr() as *const core::ffi::c_char, 5);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.mkCharLit._closed_2`
-    unsafe fn closed_453() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_454();
-            let x_2: *mut lean_object = closed_240();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_218`
-    unsafe fn closed_451() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_452();
-            let x_2: *mut lean_object = closed_453();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_219`
-    unsafe fn closed_249() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_250();
-            let x_2: *mut lean_object = closed_451();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_2`
-    unsafe fn closed_457() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__2___boxed
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_215`
-    unsafe fn closed_456() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_457();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNat___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_214`
-    unsafe fn closed_458() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_454();
-            let x_2: *mut lean_object = closed_56();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_216`
-    unsafe fn closed_455() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_456();
-            let x_2: *mut lean_object = closed_458();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_220`
-    unsafe fn closed_248() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_249();
-            let x_2: *mut lean_object = closed_455();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_212`
-    unsafe fn closed_460() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_436();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNat___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_211`
-    unsafe fn closed_461() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_454();
-            let x_2: *mut lean_object = closed_67();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_213`
-    unsafe fn closed_459() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_460();
-            let x_2: *mut lean_object = closed_461();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_221`
-    unsafe fn closed_247() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_248();
-            let x_2: *mut lean_object = closed_459();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_209`
-    unsafe fn closed_463() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_441();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNat___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_208`
-    unsafe fn closed_464() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_454();
-            let x_2: *mut lean_object = closed_77();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_210`
-    unsafe fn closed_462() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_463();
-            let x_2: *mut lean_object = closed_464();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_222`
-    unsafe fn closed_246() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_247();
-            let x_2: *mut lean_object = closed_462();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_206`
-    unsafe fn closed_466() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_445();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNat___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_205`
-    unsafe fn closed_467() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_454();
-            let x_2: *mut lean_object = closed_87();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_207`
-    unsafe fn closed_465() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_466();
-            let x_2: *mut lean_object = closed_467();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_223`
-    unsafe fn closed_245() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_246();
-            let x_2: *mut lean_object = closed_465();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_203`
-    unsafe fn closed_469() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_449();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNat___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_202`
-    unsafe fn closed_470() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_454();
-            let x_2: *mut lean_object = closed_97();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_204`
-    unsafe fn closed_468() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_469();
-            let x_2: *mut lean_object = closed_470();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._closed_224`
-    unsafe fn closed_244() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_245();
-            let x_2: *mut lean_object = closed_468();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
             x_3
         }
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt16._closed_1`
-    unsafe fn closed_472() -> *mut lean_object {
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -8952,7 +1177,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt16._closed_0`
-    unsafe fn closed_473() -> *mut lean_object {
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -8968,10 +1193,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt16._closed_2`
-    unsafe fn closed_471() -> *mut lean_object {
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_472();
-            let x_2: *mut lean_object = closed_473();
+            let x_1: *mut lean_object = closed_4();
+            let x_2: *mut lean_object = closed_5();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object =
@@ -8980,8 +1205,569 @@ pub mod init {
         }
     }
 
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt32._closed_1`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt32___lam__1___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt32._closed_0`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt32___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt32._closed_2`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            let x_2: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object =
+                l_Lean_Compiler_LCNF_Simp_ConstantFold_mkUIntInstance___redArg(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt64._closed_1`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt64___lam__1___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt64._closed_0`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt64___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt64._closed_2`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            let x_2: *mut lean_object = closed_11();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object =
+                l_Lean_Compiler_LCNF_Simp_ConstantFold_mkUIntInstance___redArg(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_5`
+    unsafe fn closed_21() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_8`
+    unsafe fn closed_23() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("null".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_9`
+    unsafe fn closed_22() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_23();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_16`
+    unsafe fn closed_20() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_21();
+            let x_2: *mut lean_object = closed_22();
+            let x_3: *mut lean_object = lean_box(2);
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_17`
+    unsafe fn closed_29() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_21();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Array_push(lean_box(0), x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_14`
+    unsafe fn closed_31() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("optConfig".as_ptr() as *const core::ffi::c_char, 9);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_2`
+    unsafe fn closed_32() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Tactic".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_1`
+    unsafe fn closed_33() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Parser".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_0`
+    unsafe fn closed_34() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_15`
+    unsafe fn closed_30() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_31();
+            let x_2: *mut lean_object = closed_32();
+            let x_3: *mut lean_object = closed_33();
+            let x_4: *mut lean_object = closed_34();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_18`
+    unsafe fn closed_28() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_29();
+            let x_2: *mut lean_object = closed_30();
+            let x_3: *mut lean_object = lean_box(2);
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_10`
+    unsafe fn closed_37() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("simp".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_12`
+    unsafe fn closed_36() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_37();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_mkAtom(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_13`
+    unsafe fn closed_35() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_36();
+            let x_2: *mut lean_object = closed_21();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Array_push(lean_box(0), x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_19`
+    unsafe fn closed_27() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_28();
+            let x_2: *mut lean_object = closed_35();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Array_push(lean_box(0), x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_20`
+    unsafe fn closed_26() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_27();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Array_push(lean_box(0), x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_21`
+    unsafe fn closed_25() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_26();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Array_push(lean_box(0), x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_22`
+    unsafe fn closed_24() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_25();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Array_push(lean_box(0), x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_23`
+    unsafe fn closed_19() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_24();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Array_push(lean_box(0), x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_11`
+    unsafe fn closed_38() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_37();
+            let x_2: *mut lean_object = closed_32();
+            let x_3: *mut lean_object = closed_33();
+            let x_4: *mut lean_object = closed_34();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_24`
+    unsafe fn closed_18() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_19();
+            let x_2: *mut lean_object = closed_38();
+            let x_3: *mut lean_object = lean_box(2);
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_25`
+    unsafe fn closed_17() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_18();
+            let x_2: *mut lean_object = closed_21();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Array_push(lean_box(0), x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_26`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_17();
+            let x_2: *mut lean_object = closed_22();
+            let x_3: *mut lean_object = lean_box(2);
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_27`
+    unsafe fn closed_15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_16();
+            let x_2: *mut lean_object = closed_21();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Array_push(lean_box(0), x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_6`
+    unsafe fn closed_40() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "tacticSeq1Indented".as_ptr() as *const core::ffi::c_char,
+                18,
+            );
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_7`
+    unsafe fn closed_39() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_40();
+            let x_2: *mut lean_object = closed_32();
+            let x_3: *mut lean_object = closed_33();
+            let x_4: *mut lean_object = closed_34();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_28`
+    unsafe fn closed_14() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_15();
+            let x_2: *mut lean_object = closed_39();
+            let x_3: *mut lean_object = lean_box(2);
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_29`
+    unsafe fn closed_13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_14();
+            let x_2: *mut lean_object = closed_21();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Array_push(lean_box(0), x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_3`
+    unsafe fn closed_42() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("tacticSeq".as_ptr() as *const core::ffi::c_char, 9);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_4`
+    unsafe fn closed_41() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_42();
+            let x_2: *mut lean_object = closed_32();
+            let x_3: *mut lean_object = closed_33();
+            let x_4: *mut lean_object = closed_34();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1._closed_30`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_13();
+            let x_2: *mut lean_object = closed_41();
+            let x_3: *mut lean_object = lean_box(2);
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.higherOrderLiteralFolders._closed_0`
+    unsafe fn closed_46() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("toArray".as_ptr() as *const core::ffi::c_char, 7);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.getPseudoListLiteral.go._redArg._closed_0`
+    unsafe fn closed_47() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("List".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.higherOrderLiteralFolders._closed_1`
+    unsafe fn closed_45() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_46();
+            let x_2: *mut lean_object = closed_47();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.higherOrderLiteralFolders._closed_2`
+    unsafe fn closed_44() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Compiler_LCNF_Simp_ConstantFold_foldArrayLiteral___boxed
+                        as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            let x_2: *mut lean_object = closed_45();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.higherOrderLiteralFolders._closed_3`
+    unsafe fn closed_43() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_44();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_45`
-    unsafe fn closed_549() -> *mut lean_object {
+    unsafe fn closed_123() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -8996,9 +1782,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_46`
-    unsafe fn closed_548() -> *mut lean_object {
+    unsafe fn closed_122() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_549();
+            let x_1: *mut lean_object = closed_123();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -9015,7 +1801,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_43`
-    unsafe fn closed_551() -> *mut lean_object {
+    unsafe fn closed_125() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "nextPowerOfTwo".as_ptr() as *const core::ffi::c_char,
@@ -9025,11 +1811,20 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_44`
-    unsafe fn closed_550() -> *mut lean_object {
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_26`
+    unsafe fn closed_126() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_551();
-            let x_2: *mut lean_object = closed_112();
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Nat".as_ptr() as *const core::ffi::c_char, 3);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_44`
+    unsafe fn closed_124() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_125();
+            let x_2: *mut lean_object = closed_126();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -9038,10 +1833,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_47`
-    unsafe fn closed_547() -> *mut lean_object {
+    unsafe fn closed_121() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_548();
-            let x_2: *mut lean_object = closed_550();
+            let x_1: *mut lean_object = closed_122();
+            let x_2: *mut lean_object = closed_124();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -9055,10 +1850,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_48`
-    unsafe fn closed_546() -> *mut lean_object {
+    unsafe fn closed_120() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_547();
+            let x_2: *mut lean_object = closed_121();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(1, 2, 0);
@@ -9071,7 +1866,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_32`
-    unsafe fn closed_555() -> *mut lean_object {
+    unsafe fn closed_130() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(1);
             let x_2: *mut lean_object = {
@@ -9089,7 +1884,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_33`
-    unsafe fn closed_556() -> *mut lean_object {
+    unsafe fn closed_131() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(1);
             let x_2: *mut lean_object = lean_box(0);
@@ -9109,7 +1904,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_31`
-    unsafe fn closed_557() -> *mut lean_object {
+    unsafe fn closed_132() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(1);
             let x_2: *mut lean_object = {
@@ -9127,7 +1922,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_29`
-    unsafe fn closed_558() -> *mut lean_object {
+    unsafe fn closed_133() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -9143,12 +1938,12 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_40`
-    unsafe fn closed_554() -> *mut lean_object {
+    unsafe fn closed_129() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_555();
-            let x_2: *mut lean_object = closed_556();
-            let x_3: *mut lean_object = closed_557();
-            let x_4: *mut lean_object = closed_558();
+            let x_1: *mut lean_object = closed_130();
+            let x_2: *mut lean_object = closed_131();
+            let x_3: *mut lean_object = closed_132();
+            let x_4: *mut lean_object = closed_133();
             let x_5: *mut lean_object = lean_box(4);
             let x_6: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_5);
             lean_inc_n(x_4, 1);
@@ -9164,9 +1959,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_41`
-    unsafe fn closed_553() -> *mut lean_object {
+    unsafe fn closed_128() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_554();
+            let x_1: *mut lean_object = closed_129();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -9183,7 +1978,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_27`
-    unsafe fn closed_560() -> *mut lean_object {
+    unsafe fn closed_135() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("pow".as_ptr() as *const core::ffi::c_char, 3);
@@ -9192,10 +1987,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_28`
-    unsafe fn closed_559() -> *mut lean_object {
+    unsafe fn closed_134() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_560();
-            let x_2: *mut lean_object = closed_112();
+            let x_1: *mut lean_object = closed_135();
+            let x_2: *mut lean_object = closed_126();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -9204,10 +1999,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_42`
-    unsafe fn closed_552() -> *mut lean_object {
+    unsafe fn closed_127() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_553();
-            let x_2: *mut lean_object = closed_559();
+            let x_1: *mut lean_object = closed_128();
+            let x_2: *mut lean_object = closed_134();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -9221,10 +2016,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_49`
-    unsafe fn closed_545() -> *mut lean_object {
+    unsafe fn closed_119() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_546();
-            let x_2: *mut lean_object = closed_552();
+            let x_1: *mut lean_object = closed_120();
+            let x_2: *mut lean_object = closed_127();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -9238,7 +2033,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_15`
-    unsafe fn closed_563() -> *mut lean_object {
+    unsafe fn closed_138() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt32_neg___boxed as *mut core::ffi::c_void, 1, 0);
@@ -9249,7 +2044,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_20`
-    unsafe fn closed_564() -> *mut lean_object {
+    unsafe fn closed_139() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt64_neg___boxed as *mut core::ffi::c_void, 1, 0);
@@ -9260,10 +2055,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_24`
-    unsafe fn closed_562() -> *mut lean_object {
+    unsafe fn closed_137() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_563();
-            let x_2: *mut lean_object = closed_564();
+            let x_1: *mut lean_object = closed_138();
+            let x_2: *mut lean_object = closed_139();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -9282,7 +2077,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_13`
-    unsafe fn closed_566() -> *mut lean_object {
+    unsafe fn closed_141() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("neg".as_ptr() as *const core::ffi::c_char, 3);
@@ -9290,11 +2085,20 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_23`
-    unsafe fn closed_565() -> *mut lean_object {
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.divShiftUSize._closed_0`
+    unsafe fn closed_142() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_566();
-            let x_2: *mut lean_object = closed_56();
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("USize".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_23`
+    unsafe fn closed_140() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_141();
+            let x_2: *mut lean_object = closed_142();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -9303,10 +2107,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_25`
-    unsafe fn closed_561() -> *mut lean_object {
+    unsafe fn closed_136() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_562();
-            let x_2: *mut lean_object = closed_565();
+            let x_1: *mut lean_object = closed_137();
+            let x_2: *mut lean_object = closed_140();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -9320,10 +2124,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_50`
-    unsafe fn closed_544() -> *mut lean_object {
+    unsafe fn closed_118() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_545();
-            let x_2: *mut lean_object = closed_561();
+            let x_1: *mut lean_object = closed_119();
+            let x_2: *mut lean_object = closed_136();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -9337,9 +2141,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_21`
-    unsafe fn closed_568() -> *mut lean_object {
+    unsafe fn closed_144() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_564();
+            let x_1: *mut lean_object = closed_139();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -9355,11 +2159,20 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_19`
-    unsafe fn closed_569() -> *mut lean_object {
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_18`
+    unsafe fn closed_146() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_566();
-            let x_2: *mut lean_object = closed_67();
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("UInt64".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_19`
+    unsafe fn closed_145() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_141();
+            let x_2: *mut lean_object = closed_146();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -9368,10 +2181,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_22`
-    unsafe fn closed_567() -> *mut lean_object {
+    unsafe fn closed_143() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_568();
-            let x_2: *mut lean_object = closed_569();
+            let x_1: *mut lean_object = closed_144();
+            let x_2: *mut lean_object = closed_145();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -9385,10 +2198,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_51`
-    unsafe fn closed_543() -> *mut lean_object {
+    unsafe fn closed_117() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_544();
-            let x_2: *mut lean_object = closed_567();
+            let x_1: *mut lean_object = closed_118();
+            let x_2: *mut lean_object = closed_143();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -9402,9 +2215,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_16`
-    unsafe fn closed_571() -> *mut lean_object {
+    unsafe fn closed_148() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_563();
+            let x_1: *mut lean_object = closed_138();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -9420,11 +2233,20 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_14`
-    unsafe fn closed_572() -> *mut lean_object {
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_12`
+    unsafe fn closed_150() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_566();
-            let x_2: *mut lean_object = closed_77();
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("UInt32".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_14`
+    unsafe fn closed_149() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_141();
+            let x_2: *mut lean_object = closed_150();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -9433,10 +2255,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_17`
-    unsafe fn closed_570() -> *mut lean_object {
+    unsafe fn closed_147() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_571();
-            let x_2: *mut lean_object = closed_572();
+            let x_1: *mut lean_object = closed_148();
+            let x_2: *mut lean_object = closed_149();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -9450,10 +2272,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_52`
-    unsafe fn closed_542() -> *mut lean_object {
+    unsafe fn closed_116() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_543();
-            let x_2: *mut lean_object = closed_570();
+            let x_1: *mut lean_object = closed_117();
+            let x_2: *mut lean_object = closed_147();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -9467,7 +2289,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_73`
-    unsafe fn closed_575() -> *mut lean_object {
+    unsafe fn closed_153() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt16_neg___boxed as *mut core::ffi::c_void, 1, 0);
@@ -9478,9 +2300,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_74`
-    unsafe fn closed_574() -> *mut lean_object {
+    unsafe fn closed_152() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_575();
+            let x_1: *mut lean_object = closed_153();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -9496,11 +2318,20 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_72`
-    unsafe fn closed_576() -> *mut lean_object {
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_53`
+    unsafe fn closed_155() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_566();
-            let x_2: *mut lean_object = closed_87();
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("UInt16".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_72`
+    unsafe fn closed_154() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_141();
+            let x_2: *mut lean_object = closed_155();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -9509,10 +2340,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_75`
-    unsafe fn closed_573() -> *mut lean_object {
+    unsafe fn closed_151() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_574();
-            let x_2: *mut lean_object = closed_576();
+            let x_1: *mut lean_object = closed_152();
+            let x_2: *mut lean_object = closed_154();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -9526,10 +2357,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_76`
-    unsafe fn closed_541() -> *mut lean_object {
+    unsafe fn closed_115() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_542();
-            let x_2: *mut lean_object = closed_573();
+            let x_1: *mut lean_object = closed_116();
+            let x_2: *mut lean_object = closed_151();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -9543,7 +2374,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_69`
-    unsafe fn closed_579() -> *mut lean_object {
+    unsafe fn closed_158() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt8_neg___boxed as *mut core::ffi::c_void, 1, 0);
@@ -9554,9 +2385,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_70`
-    unsafe fn closed_578() -> *mut lean_object {
+    unsafe fn closed_157() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_579();
+            let x_1: *mut lean_object = closed_158();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -9572,11 +2403,20 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_68`
-    unsafe fn closed_580() -> *mut lean_object {
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_67`
+    unsafe fn closed_160() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_566();
-            let x_2: *mut lean_object = closed_97();
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("UInt8".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_68`
+    unsafe fn closed_159() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_141();
+            let x_2: *mut lean_object = closed_160();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -9585,10 +2425,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_71`
-    unsafe fn closed_577() -> *mut lean_object {
+    unsafe fn closed_156() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_578();
-            let x_2: *mut lean_object = closed_580();
+            let x_1: *mut lean_object = closed_157();
+            let x_2: *mut lean_object = closed_159();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -9602,10 +2442,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_77`
-    unsafe fn closed_540() -> *mut lean_object {
+    unsafe fn closed_114() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_541();
-            let x_2: *mut lean_object = closed_577();
+            let x_1: *mut lean_object = closed_115();
+            let x_2: *mut lean_object = closed_156();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -9619,7 +2459,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_64`
-    unsafe fn closed_583() -> *mut lean_object {
+    unsafe fn closed_163() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c =
@@ -9631,9 +2471,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_65`
-    unsafe fn closed_582() -> *mut lean_object {
+    unsafe fn closed_162() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_583();
+            let x_1: *mut lean_object = closed_163();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -9650,7 +2490,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_54`
-    unsafe fn closed_585() -> *mut lean_object {
+    unsafe fn closed_165() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("complement".as_ptr() as *const core::ffi::c_char, 10);
@@ -9659,10 +2499,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_63`
-    unsafe fn closed_584() -> *mut lean_object {
+    unsafe fn closed_164() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_585();
-            let x_2: *mut lean_object = closed_67();
+            let x_1: *mut lean_object = closed_165();
+            let x_2: *mut lean_object = closed_146();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -9671,10 +2511,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_66`
-    unsafe fn closed_581() -> *mut lean_object {
+    unsafe fn closed_161() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_582();
-            let x_2: *mut lean_object = closed_584();
+            let x_1: *mut lean_object = closed_162();
+            let x_2: *mut lean_object = closed_164();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -9688,10 +2528,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_78`
-    unsafe fn closed_539() -> *mut lean_object {
+    unsafe fn closed_113() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_540();
-            let x_2: *mut lean_object = closed_581();
+            let x_1: *mut lean_object = closed_114();
+            let x_2: *mut lean_object = closed_161();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -9705,7 +2545,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_60`
-    unsafe fn closed_588() -> *mut lean_object {
+    unsafe fn closed_168() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c =
@@ -9717,9 +2557,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_61`
-    unsafe fn closed_587() -> *mut lean_object {
+    unsafe fn closed_167() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_588();
+            let x_1: *mut lean_object = closed_168();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -9736,10 +2576,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_59`
-    unsafe fn closed_589() -> *mut lean_object {
+    unsafe fn closed_169() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_585();
-            let x_2: *mut lean_object = closed_77();
+            let x_1: *mut lean_object = closed_165();
+            let x_2: *mut lean_object = closed_150();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -9748,10 +2588,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_62`
-    unsafe fn closed_586() -> *mut lean_object {
+    unsafe fn closed_166() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_587();
-            let x_2: *mut lean_object = closed_589();
+            let x_1: *mut lean_object = closed_167();
+            let x_2: *mut lean_object = closed_169();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -9765,10 +2605,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_79`
-    unsafe fn closed_538() -> *mut lean_object {
+    unsafe fn closed_112() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_539();
-            let x_2: *mut lean_object = closed_586();
+            let x_1: *mut lean_object = closed_113();
+            let x_2: *mut lean_object = closed_166();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -9782,7 +2622,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_56`
-    unsafe fn closed_592() -> *mut lean_object {
+    unsafe fn closed_172() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c =
@@ -9794,9 +2634,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_57`
-    unsafe fn closed_591() -> *mut lean_object {
+    unsafe fn closed_171() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_592();
+            let x_1: *mut lean_object = closed_172();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -9813,10 +2653,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_55`
-    unsafe fn closed_593() -> *mut lean_object {
+    unsafe fn closed_173() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_585();
-            let x_2: *mut lean_object = closed_87();
+            let x_1: *mut lean_object = closed_165();
+            let x_2: *mut lean_object = closed_155();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -9825,10 +2665,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_58`
-    unsafe fn closed_590() -> *mut lean_object {
+    unsafe fn closed_170() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_591();
-            let x_2: *mut lean_object = closed_593();
+            let x_1: *mut lean_object = closed_171();
+            let x_2: *mut lean_object = closed_173();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -9842,10 +2682,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_80`
-    unsafe fn closed_537() -> *mut lean_object {
+    unsafe fn closed_111() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_538();
-            let x_2: *mut lean_object = closed_590();
+            let x_1: *mut lean_object = closed_112();
+            let x_2: *mut lean_object = closed_170();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -9859,7 +2699,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_126`
-    unsafe fn closed_596() -> *mut lean_object {
+    unsafe fn closed_176() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c =
@@ -9871,9 +2711,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_127`
-    unsafe fn closed_595() -> *mut lean_object {
+    unsafe fn closed_175() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_596();
+            let x_1: *mut lean_object = closed_176();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -9890,10 +2730,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_125`
-    unsafe fn closed_597() -> *mut lean_object {
+    unsafe fn closed_177() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_585();
-            let x_2: *mut lean_object = closed_97();
+            let x_1: *mut lean_object = closed_165();
+            let x_2: *mut lean_object = closed_160();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -9902,10 +2742,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_128`
-    unsafe fn closed_594() -> *mut lean_object {
+    unsafe fn closed_174() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_595();
-            let x_2: *mut lean_object = closed_597();
+            let x_1: *mut lean_object = closed_175();
+            let x_2: *mut lean_object = closed_177();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -9919,10 +2759,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_129`
-    unsafe fn closed_536() -> *mut lean_object {
+    unsafe fn closed_110() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_537();
-            let x_2: *mut lean_object = closed_594();
+            let x_1: *mut lean_object = closed_111();
+            let x_2: *mut lean_object = closed_174();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -9936,7 +2776,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_109._boxed_const_1`
-    unsafe fn closed_602() -> *mut lean_object {
+    unsafe fn closed_182() -> *mut lean_object {
         unsafe {
             let x_1: u64 = 0u64;
             let x_2: *mut lean_object = lean_box_uint64(x_1);
@@ -9945,7 +2785,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_97._boxed_const_1`
-    unsafe fn closed_603() -> *mut lean_object {
+    unsafe fn closed_183() -> *mut lean_object {
         unsafe {
             let x_1: u32 = 0u32;
             let x_2: *mut lean_object = lean_box(x_1 as usize);
@@ -9954,10 +2794,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_121`
-    unsafe fn closed_601() -> *mut lean_object {
+    unsafe fn closed_181() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_602();
-            let x_2: *mut lean_object = closed_603();
+            let x_1: *mut lean_object = closed_182();
+            let x_2: *mut lean_object = closed_183();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_1, 1);
             let x_3: *mut lean_object = {
@@ -9976,10 +2816,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_120`
-    unsafe fn closed_604() -> *mut lean_object {
+    unsafe fn closed_184() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_602();
-            let x_2: *mut lean_object = closed_603();
+            let x_1: *mut lean_object = closed_182();
+            let x_2: *mut lean_object = closed_183();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_1, 1);
             let x_3: *mut lean_object = {
@@ -9998,7 +2838,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_95`
-    unsafe fn closed_606() -> *mut lean_object {
+    unsafe fn closed_186() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt32_xor___boxed as *mut core::ffi::c_void, 2, 0);
@@ -10009,7 +2849,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_107`
-    unsafe fn closed_607() -> *mut lean_object {
+    unsafe fn closed_187() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt64_xor___boxed as *mut core::ffi::c_void, 2, 0);
@@ -10020,10 +2860,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_119`
-    unsafe fn closed_605() -> *mut lean_object {
+    unsafe fn closed_185() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_606();
-            let x_2: *mut lean_object = closed_607();
+            let x_1: *mut lean_object = closed_186();
+            let x_2: *mut lean_object = closed_187();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -10042,11 +2882,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_122`
-    unsafe fn closed_600() -> *mut lean_object {
+    unsafe fn closed_180() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_601();
-            let x_2: *mut lean_object = closed_604();
-            let x_3: *mut lean_object = closed_605();
+            let x_1: *mut lean_object = closed_181();
+            let x_2: *mut lean_object = closed_184();
+            let x_3: *mut lean_object = closed_185();
             let x_4: *mut lean_object = lean_box(3);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -10060,9 +2900,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_123`
-    unsafe fn closed_599() -> *mut lean_object {
+    unsafe fn closed_179() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_600();
+            let x_1: *mut lean_object = closed_180();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10079,7 +2919,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_81`
-    unsafe fn closed_609() -> *mut lean_object {
+    unsafe fn closed_189() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("xor".as_ptr() as *const core::ffi::c_char, 3);
@@ -10088,10 +2928,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_118`
-    unsafe fn closed_608() -> *mut lean_object {
+    unsafe fn closed_188() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_609();
-            let x_2: *mut lean_object = closed_56();
+            let x_1: *mut lean_object = closed_189();
+            let x_2: *mut lean_object = closed_142();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -10100,10 +2940,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_124`
-    unsafe fn closed_598() -> *mut lean_object {
+    unsafe fn closed_178() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_599();
-            let x_2: *mut lean_object = closed_608();
+            let x_1: *mut lean_object = closed_179();
+            let x_2: *mut lean_object = closed_188();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -10117,10 +2957,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_130`
-    unsafe fn closed_535() -> *mut lean_object {
+    unsafe fn closed_109() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_536();
-            let x_2: *mut lean_object = closed_598();
+            let x_1: *mut lean_object = closed_110();
+            let x_2: *mut lean_object = closed_178();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -10134,9 +2974,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_110`
-    unsafe fn closed_613() -> *mut lean_object {
+    unsafe fn closed_193() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_602();
+            let x_1: *mut lean_object = closed_182();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10153,10 +2993,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_109`
-    unsafe fn closed_614() -> *mut lean_object {
+    unsafe fn closed_194() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_607();
-            let x_2: *mut lean_object = closed_602();
+            let x_1: *mut lean_object = closed_187();
+            let x_2: *mut lean_object = closed_182();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -10175,9 +3015,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_108`
-    unsafe fn closed_615() -> *mut lean_object {
+    unsafe fn closed_195() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_607();
+            let x_1: *mut lean_object = closed_187();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10194,11 +3034,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_115`
-    unsafe fn closed_612() -> *mut lean_object {
+    unsafe fn closed_192() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_613();
-            let x_2: *mut lean_object = closed_614();
-            let x_3: *mut lean_object = closed_615();
+            let x_1: *mut lean_object = closed_193();
+            let x_2: *mut lean_object = closed_194();
+            let x_3: *mut lean_object = closed_195();
             let x_4: *mut lean_object = lean_box(3);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -10212,9 +3052,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_116`
-    unsafe fn closed_611() -> *mut lean_object {
+    unsafe fn closed_191() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_612();
+            let x_1: *mut lean_object = closed_192();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10231,10 +3071,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_106`
-    unsafe fn closed_616() -> *mut lean_object {
+    unsafe fn closed_196() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_609();
-            let x_2: *mut lean_object = closed_67();
+            let x_1: *mut lean_object = closed_189();
+            let x_2: *mut lean_object = closed_146();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -10243,10 +3083,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_117`
-    unsafe fn closed_610() -> *mut lean_object {
+    unsafe fn closed_190() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_611();
-            let x_2: *mut lean_object = closed_616();
+            let x_1: *mut lean_object = closed_191();
+            let x_2: *mut lean_object = closed_196();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -10260,10 +3100,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_131`
-    unsafe fn closed_534() -> *mut lean_object {
+    unsafe fn closed_108() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_535();
-            let x_2: *mut lean_object = closed_610();
+            let x_1: *mut lean_object = closed_109();
+            let x_2: *mut lean_object = closed_190();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -10277,9 +3117,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_98`
-    unsafe fn closed_620() -> *mut lean_object {
+    unsafe fn closed_200() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_603();
+            let x_1: *mut lean_object = closed_183();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10296,10 +3136,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_97`
-    unsafe fn closed_621() -> *mut lean_object {
+    unsafe fn closed_201() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_606();
-            let x_2: *mut lean_object = closed_603();
+            let x_1: *mut lean_object = closed_186();
+            let x_2: *mut lean_object = closed_183();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -10318,9 +3158,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_96`
-    unsafe fn closed_622() -> *mut lean_object {
+    unsafe fn closed_202() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_606();
+            let x_1: *mut lean_object = closed_186();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10337,11 +3177,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_103`
-    unsafe fn closed_619() -> *mut lean_object {
+    unsafe fn closed_199() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_620();
-            let x_2: *mut lean_object = closed_621();
-            let x_3: *mut lean_object = closed_622();
+            let x_1: *mut lean_object = closed_200();
+            let x_2: *mut lean_object = closed_201();
+            let x_3: *mut lean_object = closed_202();
             let x_4: *mut lean_object = lean_box(3);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -10355,9 +3195,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_104`
-    unsafe fn closed_618() -> *mut lean_object {
+    unsafe fn closed_198() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_619();
+            let x_1: *mut lean_object = closed_199();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10374,10 +3214,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_94`
-    unsafe fn closed_623() -> *mut lean_object {
+    unsafe fn closed_203() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_609();
-            let x_2: *mut lean_object = closed_77();
+            let x_1: *mut lean_object = closed_189();
+            let x_2: *mut lean_object = closed_150();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -10386,10 +3226,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_105`
-    unsafe fn closed_617() -> *mut lean_object {
+    unsafe fn closed_197() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_618();
-            let x_2: *mut lean_object = closed_623();
+            let x_1: *mut lean_object = closed_198();
+            let x_2: *mut lean_object = closed_203();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -10403,10 +3243,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_132`
-    unsafe fn closed_533() -> *mut lean_object {
+    unsafe fn closed_107() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_534();
-            let x_2: *mut lean_object = closed_617();
+            let x_1: *mut lean_object = closed_108();
+            let x_2: *mut lean_object = closed_197();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -10420,7 +3260,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_86`
-    unsafe fn closed_627() -> *mut lean_object {
+    unsafe fn closed_207() -> *mut lean_object {
         unsafe {
             let x_1: u16 = 0u16;
             let x_2: *mut lean_object = lean_box(x_1 as usize);
@@ -10439,7 +3279,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_83`
-    unsafe fn closed_629() -> *mut lean_object {
+    unsafe fn closed_209() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt16_xor___boxed as *mut core::ffi::c_void, 2, 0);
@@ -10450,9 +3290,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_85`
-    unsafe fn closed_628() -> *mut lean_object {
+    unsafe fn closed_208() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_629();
+            let x_1: *mut lean_object = closed_209();
             let x_2: u16 = 0u16;
             let x_3: *mut lean_object = lean_box(x_2 as usize);
             lean_inc_n(x_1, 1);
@@ -10472,9 +3312,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_84`
-    unsafe fn closed_630() -> *mut lean_object {
+    unsafe fn closed_210() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_629();
+            let x_1: *mut lean_object = closed_209();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10491,11 +3331,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_91`
-    unsafe fn closed_626() -> *mut lean_object {
+    unsafe fn closed_206() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_627();
-            let x_2: *mut lean_object = closed_628();
-            let x_3: *mut lean_object = closed_630();
+            let x_1: *mut lean_object = closed_207();
+            let x_2: *mut lean_object = closed_208();
+            let x_3: *mut lean_object = closed_210();
             let x_4: *mut lean_object = lean_box(3);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -10509,9 +3349,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_92`
-    unsafe fn closed_625() -> *mut lean_object {
+    unsafe fn closed_205() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_626();
+            let x_1: *mut lean_object = closed_206();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10528,10 +3368,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_82`
-    unsafe fn closed_631() -> *mut lean_object {
+    unsafe fn closed_211() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_609();
-            let x_2: *mut lean_object = closed_87();
+            let x_1: *mut lean_object = closed_189();
+            let x_2: *mut lean_object = closed_155();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -10540,10 +3380,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_93`
-    unsafe fn closed_624() -> *mut lean_object {
+    unsafe fn closed_204() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_625();
-            let x_2: *mut lean_object = closed_631();
+            let x_1: *mut lean_object = closed_205();
+            let x_2: *mut lean_object = closed_211();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -10557,10 +3397,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_133`
-    unsafe fn closed_532() -> *mut lean_object {
+    unsafe fn closed_106() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_533();
-            let x_2: *mut lean_object = closed_624();
+            let x_1: *mut lean_object = closed_107();
+            let x_2: *mut lean_object = closed_204();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -10574,7 +3414,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_175`
-    unsafe fn closed_635() -> *mut lean_object {
+    unsafe fn closed_215() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 0u8;
             let x_2: *mut lean_object = lean_box(x_1 as usize);
@@ -10593,7 +3433,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_172`
-    unsafe fn closed_637() -> *mut lean_object {
+    unsafe fn closed_217() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt8_xor___boxed as *mut core::ffi::c_void, 2, 0);
@@ -10604,9 +3444,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_174`
-    unsafe fn closed_636() -> *mut lean_object {
+    unsafe fn closed_216() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_637();
+            let x_1: *mut lean_object = closed_217();
             let x_2: u8 = 0u8;
             let x_3: *mut lean_object = lean_box(x_2 as usize);
             lean_inc_n(x_1, 1);
@@ -10626,9 +3466,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_173`
-    unsafe fn closed_638() -> *mut lean_object {
+    unsafe fn closed_218() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_637();
+            let x_1: *mut lean_object = closed_217();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10645,11 +3485,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_180`
-    unsafe fn closed_634() -> *mut lean_object {
+    unsafe fn closed_214() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_635();
-            let x_2: *mut lean_object = closed_636();
-            let x_3: *mut lean_object = closed_638();
+            let x_1: *mut lean_object = closed_215();
+            let x_2: *mut lean_object = closed_216();
+            let x_3: *mut lean_object = closed_218();
             let x_4: *mut lean_object = lean_box(3);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -10663,9 +3503,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_181`
-    unsafe fn closed_633() -> *mut lean_object {
+    unsafe fn closed_213() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_634();
+            let x_1: *mut lean_object = closed_214();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10682,10 +3522,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_171`
-    unsafe fn closed_639() -> *mut lean_object {
+    unsafe fn closed_219() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_609();
-            let x_2: *mut lean_object = closed_97();
+            let x_1: *mut lean_object = closed_189();
+            let x_2: *mut lean_object = closed_160();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -10694,10 +3534,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_182`
-    unsafe fn closed_632() -> *mut lean_object {
+    unsafe fn closed_212() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_633();
-            let x_2: *mut lean_object = closed_639();
+            let x_1: *mut lean_object = closed_213();
+            let x_2: *mut lean_object = closed_219();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -10711,10 +3551,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_183`
-    unsafe fn closed_531() -> *mut lean_object {
+    unsafe fn closed_105() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_532();
-            let x_2: *mut lean_object = closed_632();
+            let x_1: *mut lean_object = closed_106();
+            let x_2: *mut lean_object = closed_212();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -10728,7 +3568,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_37`
-    unsafe fn closed_643() -> *mut lean_object {
+    unsafe fn closed_223() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = {
@@ -10746,7 +3586,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_165`
-    unsafe fn closed_645() -> *mut lean_object {
+    unsafe fn closed_225() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_Nat_xor___boxed as *mut core::ffi::c_void, 2, 0);
@@ -10757,9 +3597,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_167`
-    unsafe fn closed_644() -> *mut lean_object {
+    unsafe fn closed_224() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_645();
+            let x_1: *mut lean_object = closed_225();
             let x_2: *mut lean_object = lean_box(0);
             lean_inc_n(x_1, 1);
             let x_3: *mut lean_object = {
@@ -10778,9 +3618,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_166`
-    unsafe fn closed_646() -> *mut lean_object {
+    unsafe fn closed_226() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_645();
+            let x_1: *mut lean_object = closed_225();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10797,11 +3637,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_168`
-    unsafe fn closed_642() -> *mut lean_object {
+    unsafe fn closed_222() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_643();
-            let x_2: *mut lean_object = closed_644();
-            let x_3: *mut lean_object = closed_646();
+            let x_1: *mut lean_object = closed_223();
+            let x_2: *mut lean_object = closed_224();
+            let x_3: *mut lean_object = closed_226();
             let x_4: *mut lean_object = lean_box(3);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -10815,9 +3655,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_169`
-    unsafe fn closed_641() -> *mut lean_object {
+    unsafe fn closed_221() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_642();
+            let x_1: *mut lean_object = closed_222();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10834,10 +3674,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_164`
-    unsafe fn closed_647() -> *mut lean_object {
+    unsafe fn closed_227() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_609();
-            let x_2: *mut lean_object = closed_112();
+            let x_1: *mut lean_object = closed_189();
+            let x_2: *mut lean_object = closed_126();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -10846,10 +3686,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_170`
-    unsafe fn closed_640() -> *mut lean_object {
+    unsafe fn closed_220() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_641();
-            let x_2: *mut lean_object = closed_647();
+            let x_1: *mut lean_object = closed_221();
+            let x_2: *mut lean_object = closed_227();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -10863,10 +3703,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_184`
-    unsafe fn closed_530() -> *mut lean_object {
+    unsafe fn closed_104() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_531();
-            let x_2: *mut lean_object = closed_640();
+            let x_1: *mut lean_object = closed_105();
+            let x_2: *mut lean_object = closed_220();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -10880,7 +3720,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_159`
-    unsafe fn closed_652() -> *mut lean_object {
+    unsafe fn closed_232() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_USize_lor___boxed as *mut core::ffi::c_void, 2, 0);
@@ -10891,9 +3731,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_160`
-    unsafe fn closed_651() -> *mut lean_object {
+    unsafe fn closed_231() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_652();
+            let x_1: *mut lean_object = closed_232();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10912,7 +3752,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_143._boxed_const_1`
-    unsafe fn closed_654() -> *mut lean_object {
+    unsafe fn closed_234() -> *mut lean_object {
         unsafe {
             let x_1: u64 = 18446744073709551615u64;
             let x_2: *mut lean_object = lean_box_uint64(x_1);
@@ -10921,7 +3761,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_157._boxed_const_1`
-    unsafe fn closed_655() -> *mut lean_object {
+    unsafe fn closed_235() -> *mut lean_object {
         unsafe {
             let x_1: u32 = 4294967295u32;
             let x_2: *mut lean_object = lean_box(x_1 as usize);
@@ -10930,12 +3770,12 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_158`
-    unsafe fn closed_653() -> *mut lean_object {
+    unsafe fn closed_233() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_654();
-            let x_2: *mut lean_object = closed_655();
-            let x_3: *mut lean_object = closed_654();
-            let x_4: *mut lean_object = closed_655();
+            let x_1: *mut lean_object = closed_234();
+            let x_2: *mut lean_object = closed_235();
+            let x_3: *mut lean_object = closed_234();
+            let x_4: *mut lean_object = closed_235();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
@@ -10958,7 +3798,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_149`
-    unsafe fn closed_657() -> *mut lean_object {
+    unsafe fn closed_237() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt32_lor___boxed as *mut core::ffi::c_void, 2, 0);
@@ -10969,7 +3809,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_136`
-    unsafe fn closed_658() -> *mut lean_object {
+    unsafe fn closed_238() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt64_lor___boxed as *mut core::ffi::c_void, 2, 0);
@@ -10980,10 +3820,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_152`
-    unsafe fn closed_656() -> *mut lean_object {
+    unsafe fn closed_236() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_657();
-            let x_2: *mut lean_object = closed_658();
+            let x_1: *mut lean_object = closed_237();
+            let x_2: *mut lean_object = closed_238();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -11002,12 +3842,12 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_161`
-    unsafe fn closed_650() -> *mut lean_object {
+    unsafe fn closed_230() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_651();
-            let x_2: *mut lean_object = closed_653();
-            let x_3: *mut lean_object = closed_604();
-            let x_4: *mut lean_object = closed_656();
+            let x_1: *mut lean_object = closed_231();
+            let x_2: *mut lean_object = closed_233();
+            let x_3: *mut lean_object = closed_184();
+            let x_4: *mut lean_object = closed_236();
             let x_5: *mut lean_object = lean_box(4);
             let x_6: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_5);
             lean_inc_n(x_4, 1);
@@ -11023,9 +3863,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_162`
-    unsafe fn closed_649() -> *mut lean_object {
+    unsafe fn closed_229() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_650();
+            let x_1: *mut lean_object = closed_230();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11042,7 +3882,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_134`
-    unsafe fn closed_660() -> *mut lean_object {
+    unsafe fn closed_240() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("lor".as_ptr() as *const core::ffi::c_char, 3);
@@ -11051,10 +3891,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_148`
-    unsafe fn closed_659() -> *mut lean_object {
+    unsafe fn closed_239() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_660();
-            let x_2: *mut lean_object = closed_56();
+            let x_1: *mut lean_object = closed_240();
+            let x_2: *mut lean_object = closed_142();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -11063,10 +3903,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_163`
-    unsafe fn closed_648() -> *mut lean_object {
+    unsafe fn closed_228() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_649();
-            let x_2: *mut lean_object = closed_659();
+            let x_1: *mut lean_object = closed_229();
+            let x_2: *mut lean_object = closed_239();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -11080,10 +3920,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_185`
-    unsafe fn closed_529() -> *mut lean_object {
+    unsafe fn closed_103() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_530();
-            let x_2: *mut lean_object = closed_648();
+            let x_1: *mut lean_object = closed_104();
+            let x_2: *mut lean_object = closed_228();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -11097,9 +3937,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_144`
-    unsafe fn closed_664() -> *mut lean_object {
+    unsafe fn closed_244() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_658();
+            let x_1: *mut lean_object = closed_238();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11118,10 +3958,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_143`
-    unsafe fn closed_665() -> *mut lean_object {
+    unsafe fn closed_245() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_658();
-            let x_2: *mut lean_object = closed_654();
+            let x_1: *mut lean_object = closed_238();
+            let x_2: *mut lean_object = closed_234();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -11140,10 +3980,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_138`
-    unsafe fn closed_666() -> *mut lean_object {
+    unsafe fn closed_246() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_658();
-            let x_2: *mut lean_object = closed_602();
+            let x_1: *mut lean_object = closed_238();
+            let x_2: *mut lean_object = closed_182();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -11162,9 +4002,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_137`
-    unsafe fn closed_667() -> *mut lean_object {
+    unsafe fn closed_247() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_658();
+            let x_1: *mut lean_object = closed_238();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11181,12 +4021,12 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_145`
-    unsafe fn closed_663() -> *mut lean_object {
+    unsafe fn closed_243() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_664();
-            let x_2: *mut lean_object = closed_665();
-            let x_3: *mut lean_object = closed_666();
-            let x_4: *mut lean_object = closed_667();
+            let x_1: *mut lean_object = closed_244();
+            let x_2: *mut lean_object = closed_245();
+            let x_3: *mut lean_object = closed_246();
+            let x_4: *mut lean_object = closed_247();
             let x_5: *mut lean_object = lean_box(4);
             let x_6: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_5);
             lean_inc_n(x_4, 1);
@@ -11202,9 +4042,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_146`
-    unsafe fn closed_662() -> *mut lean_object {
+    unsafe fn closed_242() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_663();
+            let x_1: *mut lean_object = closed_243();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11221,10 +4061,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_135`
-    unsafe fn closed_668() -> *mut lean_object {
+    unsafe fn closed_248() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_660();
-            let x_2: *mut lean_object = closed_67();
+            let x_1: *mut lean_object = closed_240();
+            let x_2: *mut lean_object = closed_146();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -11233,10 +4073,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_147`
-    unsafe fn closed_661() -> *mut lean_object {
+    unsafe fn closed_241() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_662();
-            let x_2: *mut lean_object = closed_668();
+            let x_1: *mut lean_object = closed_242();
+            let x_2: *mut lean_object = closed_248();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -11250,10 +4090,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_186`
-    unsafe fn closed_528() -> *mut lean_object {
+    unsafe fn closed_102() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_529();
-            let x_2: *mut lean_object = closed_661();
+            let x_1: *mut lean_object = closed_103();
+            let x_2: *mut lean_object = closed_241();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -11267,9 +4107,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_240`
-    unsafe fn closed_672() -> *mut lean_object {
+    unsafe fn closed_252() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_657();
+            let x_1: *mut lean_object = closed_237();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11288,10 +4128,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_157`
-    unsafe fn closed_673() -> *mut lean_object {
+    unsafe fn closed_253() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_657();
-            let x_2: *mut lean_object = closed_655();
+            let x_1: *mut lean_object = closed_237();
+            let x_2: *mut lean_object = closed_235();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -11310,10 +4150,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_150`
-    unsafe fn closed_674() -> *mut lean_object {
+    unsafe fn closed_254() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_657();
-            let x_2: *mut lean_object = closed_603();
+            let x_1: *mut lean_object = closed_237();
+            let x_2: *mut lean_object = closed_183();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -11332,9 +4172,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_151`
-    unsafe fn closed_675() -> *mut lean_object {
+    unsafe fn closed_255() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_657();
+            let x_1: *mut lean_object = closed_237();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11351,12 +4191,12 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_241`
-    unsafe fn closed_671() -> *mut lean_object {
+    unsafe fn closed_251() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_672();
-            let x_2: *mut lean_object = closed_673();
-            let x_3: *mut lean_object = closed_674();
-            let x_4: *mut lean_object = closed_675();
+            let x_1: *mut lean_object = closed_252();
+            let x_2: *mut lean_object = closed_253();
+            let x_3: *mut lean_object = closed_254();
+            let x_4: *mut lean_object = closed_255();
             let x_5: *mut lean_object = lean_box(4);
             let x_6: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_5);
             lean_inc_n(x_4, 1);
@@ -11372,9 +4212,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_242`
-    unsafe fn closed_670() -> *mut lean_object {
+    unsafe fn closed_250() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_671();
+            let x_1: *mut lean_object = closed_251();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11391,10 +4231,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_239`
-    unsafe fn closed_676() -> *mut lean_object {
+    unsafe fn closed_256() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_660();
-            let x_2: *mut lean_object = closed_77();
+            let x_1: *mut lean_object = closed_240();
+            let x_2: *mut lean_object = closed_150();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -11403,10 +4243,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_243`
-    unsafe fn closed_669() -> *mut lean_object {
+    unsafe fn closed_249() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_670();
-            let x_2: *mut lean_object = closed_676();
+            let x_1: *mut lean_object = closed_250();
+            let x_2: *mut lean_object = closed_256();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -11420,10 +4260,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_244`
-    unsafe fn closed_527() -> *mut lean_object {
+    unsafe fn closed_101() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_528();
-            let x_2: *mut lean_object = closed_669();
+            let x_1: *mut lean_object = closed_102();
+            let x_2: *mut lean_object = closed_249();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -11437,7 +4277,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_227`
-    unsafe fn closed_681() -> *mut lean_object {
+    unsafe fn closed_261() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt16_lor___boxed as *mut core::ffi::c_void, 2, 0);
@@ -11448,9 +4288,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_235`
-    unsafe fn closed_680() -> *mut lean_object {
+    unsafe fn closed_260() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_681();
+            let x_1: *mut lean_object = closed_261();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11469,9 +4309,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_234`
-    unsafe fn closed_682() -> *mut lean_object {
+    unsafe fn closed_262() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_681();
+            let x_1: *mut lean_object = closed_261();
             let x_2: u16 = 65535u16;
             let x_3: *mut lean_object = lean_box(x_2 as usize);
             lean_inc_n(x_1, 1);
@@ -11491,9 +4331,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_228`
-    unsafe fn closed_683() -> *mut lean_object {
+    unsafe fn closed_263() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_681();
+            let x_1: *mut lean_object = closed_261();
             let x_2: u16 = 0u16;
             let x_3: *mut lean_object = lean_box(x_2 as usize);
             lean_inc_n(x_1, 1);
@@ -11513,9 +4353,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_229`
-    unsafe fn closed_684() -> *mut lean_object {
+    unsafe fn closed_264() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_681();
+            let x_1: *mut lean_object = closed_261();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11532,12 +4372,12 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_236`
-    unsafe fn closed_679() -> *mut lean_object {
+    unsafe fn closed_259() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_680();
-            let x_2: *mut lean_object = closed_682();
-            let x_3: *mut lean_object = closed_683();
-            let x_4: *mut lean_object = closed_684();
+            let x_1: *mut lean_object = closed_260();
+            let x_2: *mut lean_object = closed_262();
+            let x_3: *mut lean_object = closed_263();
+            let x_4: *mut lean_object = closed_264();
             let x_5: *mut lean_object = lean_box(4);
             let x_6: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_5);
             lean_inc_n(x_4, 1);
@@ -11553,9 +4393,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_237`
-    unsafe fn closed_678() -> *mut lean_object {
+    unsafe fn closed_258() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_679();
+            let x_1: *mut lean_object = closed_259();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11572,10 +4412,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_226`
-    unsafe fn closed_685() -> *mut lean_object {
+    unsafe fn closed_265() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_660();
-            let x_2: *mut lean_object = closed_87();
+            let x_1: *mut lean_object = closed_240();
+            let x_2: *mut lean_object = closed_155();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -11584,10 +4424,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_238`
-    unsafe fn closed_677() -> *mut lean_object {
+    unsafe fn closed_257() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_678();
-            let x_2: *mut lean_object = closed_685();
+            let x_1: *mut lean_object = closed_258();
+            let x_2: *mut lean_object = closed_265();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -11601,10 +4441,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_245`
-    unsafe fn closed_526() -> *mut lean_object {
+    unsafe fn closed_100() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_527();
-            let x_2: *mut lean_object = closed_677();
+            let x_1: *mut lean_object = closed_101();
+            let x_2: *mut lean_object = closed_257();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -11618,7 +4458,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_214`
-    unsafe fn closed_690() -> *mut lean_object {
+    unsafe fn closed_270() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt8_lor___boxed as *mut core::ffi::c_void, 2, 0);
@@ -11629,9 +4469,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_222`
-    unsafe fn closed_689() -> *mut lean_object {
+    unsafe fn closed_269() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_690();
+            let x_1: *mut lean_object = closed_270();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11650,9 +4490,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_221`
-    unsafe fn closed_691() -> *mut lean_object {
+    unsafe fn closed_271() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_690();
+            let x_1: *mut lean_object = closed_270();
             let x_2: u8 = 255u8;
             let x_3: *mut lean_object = lean_box(x_2 as usize);
             lean_inc_n(x_1, 1);
@@ -11672,9 +4512,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_216`
-    unsafe fn closed_692() -> *mut lean_object {
+    unsafe fn closed_272() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_690();
+            let x_1: *mut lean_object = closed_270();
             let x_2: u8 = 0u8;
             let x_3: *mut lean_object = lean_box(x_2 as usize);
             lean_inc_n(x_1, 1);
@@ -11694,9 +4534,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_215`
-    unsafe fn closed_693() -> *mut lean_object {
+    unsafe fn closed_273() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_690();
+            let x_1: *mut lean_object = closed_270();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11713,12 +4553,12 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_223`
-    unsafe fn closed_688() -> *mut lean_object {
+    unsafe fn closed_268() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_689();
-            let x_2: *mut lean_object = closed_691();
-            let x_3: *mut lean_object = closed_692();
-            let x_4: *mut lean_object = closed_693();
+            let x_1: *mut lean_object = closed_269();
+            let x_2: *mut lean_object = closed_271();
+            let x_3: *mut lean_object = closed_272();
+            let x_4: *mut lean_object = closed_273();
             let x_5: *mut lean_object = lean_box(4);
             let x_6: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_5);
             lean_inc_n(x_4, 1);
@@ -11734,9 +4574,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_224`
-    unsafe fn closed_687() -> *mut lean_object {
+    unsafe fn closed_267() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_688();
+            let x_1: *mut lean_object = closed_268();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11753,10 +4593,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_213`
-    unsafe fn closed_694() -> *mut lean_object {
+    unsafe fn closed_274() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_660();
-            let x_2: *mut lean_object = closed_97();
+            let x_1: *mut lean_object = closed_240();
+            let x_2: *mut lean_object = closed_160();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -11765,10 +4605,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_225`
-    unsafe fn closed_686() -> *mut lean_object {
+    unsafe fn closed_266() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_687();
-            let x_2: *mut lean_object = closed_694();
+            let x_1: *mut lean_object = closed_267();
+            let x_2: *mut lean_object = closed_274();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -11782,10 +4622,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_246`
-    unsafe fn closed_525() -> *mut lean_object {
+    unsafe fn closed_99() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_526();
-            let x_2: *mut lean_object = closed_686();
+            let x_1: *mut lean_object = closed_100();
+            let x_2: *mut lean_object = closed_266();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -11799,7 +4639,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_206`
-    unsafe fn closed_699() -> *mut lean_object {
+    unsafe fn closed_279() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_Nat_lor___boxed as *mut core::ffi::c_void, 2, 0);
@@ -11810,9 +4650,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_209`
-    unsafe fn closed_698() -> *mut lean_object {
+    unsafe fn closed_278() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_699();
+            let x_1: *mut lean_object = closed_279();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11831,9 +4671,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_207`
-    unsafe fn closed_700() -> *mut lean_object {
+    unsafe fn closed_280() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_699();
+            let x_1: *mut lean_object = closed_279();
             let x_2: *mut lean_object = lean_box(0);
             lean_inc_n(x_1, 1);
             let x_3: *mut lean_object = {
@@ -11852,9 +4692,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_208`
-    unsafe fn closed_701() -> *mut lean_object {
+    unsafe fn closed_281() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_699();
+            let x_1: *mut lean_object = closed_279();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11871,11 +4711,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_210`
-    unsafe fn closed_697() -> *mut lean_object {
+    unsafe fn closed_277() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_698();
-            let x_2: *mut lean_object = closed_700();
-            let x_3: *mut lean_object = closed_701();
+            let x_1: *mut lean_object = closed_278();
+            let x_2: *mut lean_object = closed_280();
+            let x_3: *mut lean_object = closed_281();
             let x_4: *mut lean_object = lean_box(3);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -11889,9 +4729,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_211`
-    unsafe fn closed_696() -> *mut lean_object {
+    unsafe fn closed_276() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_697();
+            let x_1: *mut lean_object = closed_277();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11908,10 +4748,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_205`
-    unsafe fn closed_702() -> *mut lean_object {
+    unsafe fn closed_282() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_660();
-            let x_2: *mut lean_object = closed_112();
+            let x_1: *mut lean_object = closed_240();
+            let x_2: *mut lean_object = closed_126();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -11920,10 +4760,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_212`
-    unsafe fn closed_695() -> *mut lean_object {
+    unsafe fn closed_275() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_696();
-            let x_2: *mut lean_object = closed_702();
+            let x_1: *mut lean_object = closed_276();
+            let x_2: *mut lean_object = closed_282();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -11937,10 +4777,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_247`
-    unsafe fn closed_524() -> *mut lean_object {
+    unsafe fn closed_98() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_525();
-            let x_2: *mut lean_object = closed_695();
+            let x_1: *mut lean_object = closed_99();
+            let x_2: *mut lean_object = closed_275();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -11954,7 +4794,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_200`
-    unsafe fn closed_707() -> *mut lean_object {
+    unsafe fn closed_287() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_USize_land___boxed as *mut core::ffi::c_void, 2, 0);
@@ -11965,9 +4805,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_201`
-    unsafe fn closed_706() -> *mut lean_object {
+    unsafe fn closed_286() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_707();
+            let x_1: *mut lean_object = closed_287();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11986,10 +4826,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_199`
-    unsafe fn closed_708() -> *mut lean_object {
+    unsafe fn closed_288() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_654();
-            let x_2: *mut lean_object = closed_655();
+            let x_1: *mut lean_object = closed_234();
+            let x_2: *mut lean_object = closed_235();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_1, 1);
             let x_3: *mut lean_object = {
@@ -12008,12 +4848,12 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_198`
-    unsafe fn closed_709() -> *mut lean_object {
+    unsafe fn closed_289() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_602();
-            let x_2: *mut lean_object = closed_603();
-            let x_3: *mut lean_object = closed_602();
-            let x_4: *mut lean_object = closed_603();
+            let x_1: *mut lean_object = closed_182();
+            let x_2: *mut lean_object = closed_183();
+            let x_3: *mut lean_object = closed_182();
+            let x_4: *mut lean_object = closed_183();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
@@ -12036,7 +4876,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_193`
-    unsafe fn closed_711() -> *mut lean_object {
+    unsafe fn closed_291() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt32_land___boxed as *mut core::ffi::c_void, 2, 0);
@@ -12047,7 +4887,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_189`
-    unsafe fn closed_712() -> *mut lean_object {
+    unsafe fn closed_292() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt64_land___boxed as *mut core::ffi::c_void, 2, 0);
@@ -12058,10 +4898,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_197`
-    unsafe fn closed_710() -> *mut lean_object {
+    unsafe fn closed_290() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_711();
-            let x_2: *mut lean_object = closed_712();
+            let x_1: *mut lean_object = closed_291();
+            let x_2: *mut lean_object = closed_292();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -12080,12 +4920,12 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_202`
-    unsafe fn closed_705() -> *mut lean_object {
+    unsafe fn closed_285() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_706();
-            let x_2: *mut lean_object = closed_708();
-            let x_3: *mut lean_object = closed_709();
-            let x_4: *mut lean_object = closed_710();
+            let x_1: *mut lean_object = closed_286();
+            let x_2: *mut lean_object = closed_288();
+            let x_3: *mut lean_object = closed_289();
+            let x_4: *mut lean_object = closed_290();
             let x_5: *mut lean_object = lean_box(4);
             let x_6: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_5);
             lean_inc_n(x_4, 1);
@@ -12101,9 +4941,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_203`
-    unsafe fn closed_704() -> *mut lean_object {
+    unsafe fn closed_284() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_705();
+            let x_1: *mut lean_object = closed_285();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -12120,7 +4960,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_187`
-    unsafe fn closed_714() -> *mut lean_object {
+    unsafe fn closed_294() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("land".as_ptr() as *const core::ffi::c_char, 4);
@@ -12129,10 +4969,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_188`
-    unsafe fn closed_713() -> *mut lean_object {
+    unsafe fn closed_293() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_714();
-            let x_2: *mut lean_object = closed_56();
+            let x_1: *mut lean_object = closed_294();
+            let x_2: *mut lean_object = closed_142();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -12141,10 +4981,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_204`
-    unsafe fn closed_703() -> *mut lean_object {
+    unsafe fn closed_283() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_704();
-            let x_2: *mut lean_object = closed_713();
+            let x_1: *mut lean_object = closed_284();
+            let x_2: *mut lean_object = closed_293();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -12158,10 +4998,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_248`
-    unsafe fn closed_523() -> *mut lean_object {
+    unsafe fn closed_97() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_524();
-            let x_2: *mut lean_object = closed_703();
+            let x_1: *mut lean_object = closed_98();
+            let x_2: *mut lean_object = closed_283();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -12175,9 +5015,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_273`
-    unsafe fn closed_718() -> *mut lean_object {
+    unsafe fn closed_298() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_712();
+            let x_1: *mut lean_object = closed_292();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -12196,10 +5036,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_190`
-    unsafe fn closed_719() -> *mut lean_object {
+    unsafe fn closed_299() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_712();
-            let x_2: *mut lean_object = closed_654();
+            let x_1: *mut lean_object = closed_292();
+            let x_2: *mut lean_object = closed_234();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -12218,10 +5058,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_191`
-    unsafe fn closed_720() -> *mut lean_object {
+    unsafe fn closed_300() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_712();
-            let x_2: *mut lean_object = closed_602();
+            let x_1: *mut lean_object = closed_292();
+            let x_2: *mut lean_object = closed_182();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -12240,9 +5080,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_192`
-    unsafe fn closed_721() -> *mut lean_object {
+    unsafe fn closed_301() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_712();
+            let x_1: *mut lean_object = closed_292();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -12259,12 +5099,12 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_274`
-    unsafe fn closed_717() -> *mut lean_object {
+    unsafe fn closed_297() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_718();
-            let x_2: *mut lean_object = closed_719();
-            let x_3: *mut lean_object = closed_720();
-            let x_4: *mut lean_object = closed_721();
+            let x_1: *mut lean_object = closed_298();
+            let x_2: *mut lean_object = closed_299();
+            let x_3: *mut lean_object = closed_300();
+            let x_4: *mut lean_object = closed_301();
             let x_5: *mut lean_object = lean_box(4);
             let x_6: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_5);
             lean_inc_n(x_4, 1);
@@ -12280,9 +5120,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_275`
-    unsafe fn closed_716() -> *mut lean_object {
+    unsafe fn closed_296() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_717();
+            let x_1: *mut lean_object = closed_297();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -12299,10 +5139,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_272`
-    unsafe fn closed_722() -> *mut lean_object {
+    unsafe fn closed_302() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_714();
-            let x_2: *mut lean_object = closed_67();
+            let x_1: *mut lean_object = closed_294();
+            let x_2: *mut lean_object = closed_146();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -12311,10 +5151,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_276`
-    unsafe fn closed_715() -> *mut lean_object {
+    unsafe fn closed_295() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_716();
-            let x_2: *mut lean_object = closed_722();
+            let x_1: *mut lean_object = closed_296();
+            let x_2: *mut lean_object = closed_302();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -12328,10 +5168,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_277`
-    unsafe fn closed_522() -> *mut lean_object {
+    unsafe fn closed_96() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_523();
-            let x_2: *mut lean_object = closed_715();
+            let x_1: *mut lean_object = closed_97();
+            let x_2: *mut lean_object = closed_295();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -12345,9 +5185,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_268`
-    unsafe fn closed_726() -> *mut lean_object {
+    unsafe fn closed_306() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_711();
+            let x_1: *mut lean_object = closed_291();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -12366,10 +5206,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_196`
-    unsafe fn closed_727() -> *mut lean_object {
+    unsafe fn closed_307() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_711();
-            let x_2: *mut lean_object = closed_655();
+            let x_1: *mut lean_object = closed_291();
+            let x_2: *mut lean_object = closed_235();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -12388,10 +5228,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_195`
-    unsafe fn closed_728() -> *mut lean_object {
+    unsafe fn closed_308() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_711();
-            let x_2: *mut lean_object = closed_603();
+            let x_1: *mut lean_object = closed_291();
+            let x_2: *mut lean_object = closed_183();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -12410,9 +5250,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_194`
-    unsafe fn closed_729() -> *mut lean_object {
+    unsafe fn closed_309() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_711();
+            let x_1: *mut lean_object = closed_291();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -12429,12 +5269,12 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_269`
-    unsafe fn closed_725() -> *mut lean_object {
+    unsafe fn closed_305() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_726();
-            let x_2: *mut lean_object = closed_727();
-            let x_3: *mut lean_object = closed_728();
-            let x_4: *mut lean_object = closed_729();
+            let x_1: *mut lean_object = closed_306();
+            let x_2: *mut lean_object = closed_307();
+            let x_3: *mut lean_object = closed_308();
+            let x_4: *mut lean_object = closed_309();
             let x_5: *mut lean_object = lean_box(4);
             let x_6: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_5);
             lean_inc_n(x_4, 1);
@@ -12450,9 +5290,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_270`
-    unsafe fn closed_724() -> *mut lean_object {
+    unsafe fn closed_304() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_725();
+            let x_1: *mut lean_object = closed_305();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -12469,10 +5309,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_267`
-    unsafe fn closed_730() -> *mut lean_object {
+    unsafe fn closed_310() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_714();
-            let x_2: *mut lean_object = closed_77();
+            let x_1: *mut lean_object = closed_294();
+            let x_2: *mut lean_object = closed_150();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -12481,10 +5321,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_271`
-    unsafe fn closed_723() -> *mut lean_object {
+    unsafe fn closed_303() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_724();
-            let x_2: *mut lean_object = closed_730();
+            let x_1: *mut lean_object = closed_304();
+            let x_2: *mut lean_object = closed_310();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -12498,10 +5338,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_278`
-    unsafe fn closed_521() -> *mut lean_object {
+    unsafe fn closed_95() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_522();
-            let x_2: *mut lean_object = closed_723();
+            let x_1: *mut lean_object = closed_96();
+            let x_2: *mut lean_object = closed_303();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -12515,7 +5355,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_259`
-    unsafe fn closed_735() -> *mut lean_object {
+    unsafe fn closed_315() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt16_land___boxed as *mut core::ffi::c_void, 2, 0);
@@ -12526,9 +5366,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_263`
-    unsafe fn closed_734() -> *mut lean_object {
+    unsafe fn closed_314() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_735();
+            let x_1: *mut lean_object = closed_315();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -12547,9 +5387,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_260`
-    unsafe fn closed_736() -> *mut lean_object {
+    unsafe fn closed_316() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_735();
+            let x_1: *mut lean_object = closed_315();
             let x_2: u16 = 65535u16;
             let x_3: *mut lean_object = lean_box(x_2 as usize);
             lean_inc_n(x_1, 1);
@@ -12569,9 +5409,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_261`
-    unsafe fn closed_737() -> *mut lean_object {
+    unsafe fn closed_317() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_735();
+            let x_1: *mut lean_object = closed_315();
             let x_2: u16 = 0u16;
             let x_3: *mut lean_object = lean_box(x_2 as usize);
             lean_inc_n(x_1, 1);
@@ -12591,9 +5431,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_262`
-    unsafe fn closed_738() -> *mut lean_object {
+    unsafe fn closed_318() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_735();
+            let x_1: *mut lean_object = closed_315();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -12610,12 +5450,12 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_264`
-    unsafe fn closed_733() -> *mut lean_object {
+    unsafe fn closed_313() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_734();
-            let x_2: *mut lean_object = closed_736();
-            let x_3: *mut lean_object = closed_737();
-            let x_4: *mut lean_object = closed_738();
+            let x_1: *mut lean_object = closed_314();
+            let x_2: *mut lean_object = closed_316();
+            let x_3: *mut lean_object = closed_317();
+            let x_4: *mut lean_object = closed_318();
             let x_5: *mut lean_object = lean_box(4);
             let x_6: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_5);
             lean_inc_n(x_4, 1);
@@ -12631,9 +5471,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_265`
-    unsafe fn closed_732() -> *mut lean_object {
+    unsafe fn closed_312() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_733();
+            let x_1: *mut lean_object = closed_313();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -12650,10 +5490,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_258`
-    unsafe fn closed_739() -> *mut lean_object {
+    unsafe fn closed_319() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_714();
-            let x_2: *mut lean_object = closed_87();
+            let x_1: *mut lean_object = closed_294();
+            let x_2: *mut lean_object = closed_155();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -12662,10 +5502,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_266`
-    unsafe fn closed_731() -> *mut lean_object {
+    unsafe fn closed_311() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_732();
-            let x_2: *mut lean_object = closed_739();
+            let x_1: *mut lean_object = closed_312();
+            let x_2: *mut lean_object = closed_319();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -12679,10 +5519,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_279`
-    unsafe fn closed_520() -> *mut lean_object {
+    unsafe fn closed_94() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_521();
-            let x_2: *mut lean_object = closed_731();
+            let x_1: *mut lean_object = closed_95();
+            let x_2: *mut lean_object = closed_311();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -12696,7 +5536,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_250`
-    unsafe fn closed_744() -> *mut lean_object {
+    unsafe fn closed_324() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt8_land___boxed as *mut core::ffi::c_void, 2, 0);
@@ -12707,9 +5547,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_254`
-    unsafe fn closed_743() -> *mut lean_object {
+    unsafe fn closed_323() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_744();
+            let x_1: *mut lean_object = closed_324();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -12728,9 +5568,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_253`
-    unsafe fn closed_745() -> *mut lean_object {
+    unsafe fn closed_325() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_744();
+            let x_1: *mut lean_object = closed_324();
             let x_2: u8 = 255u8;
             let x_3: *mut lean_object = lean_box(x_2 as usize);
             lean_inc_n(x_1, 1);
@@ -12750,9 +5590,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_252`
-    unsafe fn closed_746() -> *mut lean_object {
+    unsafe fn closed_326() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_744();
+            let x_1: *mut lean_object = closed_324();
             let x_2: u8 = 0u8;
             let x_3: *mut lean_object = lean_box(x_2 as usize);
             lean_inc_n(x_1, 1);
@@ -12772,9 +5612,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_251`
-    unsafe fn closed_747() -> *mut lean_object {
+    unsafe fn closed_327() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_744();
+            let x_1: *mut lean_object = closed_324();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -12791,12 +5631,12 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_255`
-    unsafe fn closed_742() -> *mut lean_object {
+    unsafe fn closed_322() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_743();
-            let x_2: *mut lean_object = closed_745();
-            let x_3: *mut lean_object = closed_746();
-            let x_4: *mut lean_object = closed_747();
+            let x_1: *mut lean_object = closed_323();
+            let x_2: *mut lean_object = closed_325();
+            let x_3: *mut lean_object = closed_326();
+            let x_4: *mut lean_object = closed_327();
             let x_5: *mut lean_object = lean_box(4);
             let x_6: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_5);
             lean_inc_n(x_4, 1);
@@ -12812,9 +5652,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_256`
-    unsafe fn closed_741() -> *mut lean_object {
+    unsafe fn closed_321() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_742();
+            let x_1: *mut lean_object = closed_322();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -12831,10 +5671,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_249`
-    unsafe fn closed_748() -> *mut lean_object {
+    unsafe fn closed_328() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_714();
-            let x_2: *mut lean_object = closed_97();
+            let x_1: *mut lean_object = closed_294();
+            let x_2: *mut lean_object = closed_160();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -12843,10 +5683,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_257`
-    unsafe fn closed_740() -> *mut lean_object {
+    unsafe fn closed_320() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_741();
-            let x_2: *mut lean_object = closed_748();
+            let x_1: *mut lean_object = closed_321();
+            let x_2: *mut lean_object = closed_328();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -12860,10 +5700,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_280`
-    unsafe fn closed_519() -> *mut lean_object {
+    unsafe fn closed_93() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_520();
-            let x_2: *mut lean_object = closed_740();
+            let x_1: *mut lean_object = closed_94();
+            let x_2: *mut lean_object = closed_320();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -12877,7 +5717,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_306`
-    unsafe fn closed_753() -> *mut lean_object {
+    unsafe fn closed_333() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_Nat_land___boxed as *mut core::ffi::c_void, 2, 0);
@@ -12888,9 +5728,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_309`
-    unsafe fn closed_752() -> *mut lean_object {
+    unsafe fn closed_332() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_753();
+            let x_1: *mut lean_object = closed_333();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -12909,9 +5749,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_307`
-    unsafe fn closed_754() -> *mut lean_object {
+    unsafe fn closed_334() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_753();
+            let x_1: *mut lean_object = closed_333();
             let x_2: *mut lean_object = lean_box(0);
             lean_inc_n(x_1, 1);
             let x_3: *mut lean_object = {
@@ -12930,9 +5770,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_308`
-    unsafe fn closed_755() -> *mut lean_object {
+    unsafe fn closed_335() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_753();
+            let x_1: *mut lean_object = closed_333();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -12949,11 +5789,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_310`
-    unsafe fn closed_751() -> *mut lean_object {
+    unsafe fn closed_331() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_752();
-            let x_2: *mut lean_object = closed_754();
-            let x_3: *mut lean_object = closed_755();
+            let x_1: *mut lean_object = closed_332();
+            let x_2: *mut lean_object = closed_334();
+            let x_3: *mut lean_object = closed_335();
             let x_4: *mut lean_object = lean_box(3);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -12967,9 +5807,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_311`
-    unsafe fn closed_750() -> *mut lean_object {
+    unsafe fn closed_330() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_751();
+            let x_1: *mut lean_object = closed_331();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -12986,10 +5826,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_305`
-    unsafe fn closed_756() -> *mut lean_object {
+    unsafe fn closed_336() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_714();
-            let x_2: *mut lean_object = closed_112();
+            let x_1: *mut lean_object = closed_294();
+            let x_2: *mut lean_object = closed_126();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -12998,10 +5838,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_312`
-    unsafe fn closed_749() -> *mut lean_object {
+    unsafe fn closed_329() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_750();
-            let x_2: *mut lean_object = closed_756();
+            let x_1: *mut lean_object = closed_330();
+            let x_2: *mut lean_object = closed_336();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -13015,10 +5855,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_313`
-    unsafe fn closed_518() -> *mut lean_object {
+    unsafe fn closed_92() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_519();
-            let x_2: *mut lean_object = closed_749();
+            let x_1: *mut lean_object = closed_93();
+            let x_2: *mut lean_object = closed_329();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -13032,12 +5872,12 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_301`
-    unsafe fn closed_760() -> *mut lean_object {
+    unsafe fn closed_340() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_602();
-            let x_2: *mut lean_object = closed_603();
-            let x_3: *mut lean_object = closed_602();
-            let x_4: *mut lean_object = closed_603();
+            let x_1: *mut lean_object = closed_182();
+            let x_2: *mut lean_object = closed_183();
+            let x_3: *mut lean_object = closed_182();
+            let x_4: *mut lean_object = closed_183();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
@@ -13060,10 +5900,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_300`
-    unsafe fn closed_761() -> *mut lean_object {
+    unsafe fn closed_341() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_602();
-            let x_2: *mut lean_object = closed_603();
+            let x_1: *mut lean_object = closed_182();
+            let x_2: *mut lean_object = closed_183();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_1, 1);
             let x_3: *mut lean_object = {
@@ -13082,7 +5922,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_288`
-    unsafe fn closed_763() -> *mut lean_object {
+    unsafe fn closed_343() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c =
@@ -13094,7 +5934,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_294`
-    unsafe fn closed_764() -> *mut lean_object {
+    unsafe fn closed_344() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c =
@@ -13106,10 +5946,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_299`
-    unsafe fn closed_762() -> *mut lean_object {
+    unsafe fn closed_342() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_763();
-            let x_2: *mut lean_object = closed_764();
+            let x_1: *mut lean_object = closed_343();
+            let x_2: *mut lean_object = closed_344();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -13128,11 +5968,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_302`
-    unsafe fn closed_759() -> *mut lean_object {
+    unsafe fn closed_339() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_760();
-            let x_2: *mut lean_object = closed_761();
-            let x_3: *mut lean_object = closed_762();
+            let x_1: *mut lean_object = closed_340();
+            let x_2: *mut lean_object = closed_341();
+            let x_3: *mut lean_object = closed_342();
             let x_4: *mut lean_object = lean_box(3);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -13146,9 +5986,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_303`
-    unsafe fn closed_758() -> *mut lean_object {
+    unsafe fn closed_338() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_759();
+            let x_1: *mut lean_object = closed_339();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -13165,7 +6005,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.divShiftUSize._closed_1`
-    unsafe fn closed_766() -> *mut lean_object {
+    unsafe fn closed_346() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("shiftRight".as_ptr() as *const core::ffi::c_char, 10);
@@ -13174,10 +6014,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.divShiftUSize._closed_2`
-    unsafe fn closed_765() -> *mut lean_object {
+    unsafe fn closed_345() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_766();
-            let x_2: *mut lean_object = closed_56();
+            let x_1: *mut lean_object = closed_346();
+            let x_2: *mut lean_object = closed_142();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -13186,10 +6026,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_304`
-    unsafe fn closed_757() -> *mut lean_object {
+    unsafe fn closed_337() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_758();
-            let x_2: *mut lean_object = closed_765();
+            let x_1: *mut lean_object = closed_338();
+            let x_2: *mut lean_object = closed_345();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -13203,10 +6043,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_314`
-    unsafe fn closed_517() -> *mut lean_object {
+    unsafe fn closed_91() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_518();
-            let x_2: *mut lean_object = closed_757();
+            let x_1: *mut lean_object = closed_92();
+            let x_2: *mut lean_object = closed_337();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -13220,9 +6060,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_112`
-    unsafe fn closed_770() -> *mut lean_object {
+    unsafe fn closed_350() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_602();
+            let x_1: *mut lean_object = closed_182();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -13239,9 +6079,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_111`
-    unsafe fn closed_771() -> *mut lean_object {
+    unsafe fn closed_351() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_602();
+            let x_1: *mut lean_object = closed_182();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -13258,9 +6098,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_295`
-    unsafe fn closed_772() -> *mut lean_object {
+    unsafe fn closed_352() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_764();
+            let x_1: *mut lean_object = closed_344();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -13277,11 +6117,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_296`
-    unsafe fn closed_769() -> *mut lean_object {
+    unsafe fn closed_349() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_770();
-            let x_2: *mut lean_object = closed_771();
-            let x_3: *mut lean_object = closed_772();
+            let x_1: *mut lean_object = closed_350();
+            let x_2: *mut lean_object = closed_351();
+            let x_3: *mut lean_object = closed_352();
             let x_4: *mut lean_object = lean_box(3);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -13295,9 +6135,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_297`
-    unsafe fn closed_768() -> *mut lean_object {
+    unsafe fn closed_348() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_769();
+            let x_1: *mut lean_object = closed_349();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -13314,10 +6154,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_293`
-    unsafe fn closed_773() -> *mut lean_object {
+    unsafe fn closed_353() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_766();
-            let x_2: *mut lean_object = closed_67();
+            let x_1: *mut lean_object = closed_346();
+            let x_2: *mut lean_object = closed_146();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -13326,10 +6166,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_298`
-    unsafe fn closed_767() -> *mut lean_object {
+    unsafe fn closed_347() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_768();
-            let x_2: *mut lean_object = closed_773();
+            let x_1: *mut lean_object = closed_348();
+            let x_2: *mut lean_object = closed_353();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -13343,10 +6183,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_315`
-    unsafe fn closed_516() -> *mut lean_object {
+    unsafe fn closed_90() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_517();
-            let x_2: *mut lean_object = closed_767();
+            let x_1: *mut lean_object = closed_91();
+            let x_2: *mut lean_object = closed_347();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -13360,9 +6200,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_100`
-    unsafe fn closed_777() -> *mut lean_object {
+    unsafe fn closed_357() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_603();
+            let x_1: *mut lean_object = closed_183();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -13379,9 +6219,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_99`
-    unsafe fn closed_778() -> *mut lean_object {
+    unsafe fn closed_358() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_603();
+            let x_1: *mut lean_object = closed_183();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -13398,9 +6238,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_289`
-    unsafe fn closed_779() -> *mut lean_object {
+    unsafe fn closed_359() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_763();
+            let x_1: *mut lean_object = closed_343();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -13417,11 +6257,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_290`
-    unsafe fn closed_776() -> *mut lean_object {
+    unsafe fn closed_356() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_777();
-            let x_2: *mut lean_object = closed_778();
-            let x_3: *mut lean_object = closed_779();
+            let x_1: *mut lean_object = closed_357();
+            let x_2: *mut lean_object = closed_358();
+            let x_3: *mut lean_object = closed_359();
             let x_4: *mut lean_object = lean_box(3);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -13435,9 +6275,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_291`
-    unsafe fn closed_775() -> *mut lean_object {
+    unsafe fn closed_355() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_776();
+            let x_1: *mut lean_object = closed_356();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -13454,10 +6294,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_287`
-    unsafe fn closed_780() -> *mut lean_object {
+    unsafe fn closed_360() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_766();
-            let x_2: *mut lean_object = closed_77();
+            let x_1: *mut lean_object = closed_346();
+            let x_2: *mut lean_object = closed_150();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -13466,10 +6306,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_292`
-    unsafe fn closed_774() -> *mut lean_object {
+    unsafe fn closed_354() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_775();
-            let x_2: *mut lean_object = closed_780();
+            let x_1: *mut lean_object = closed_355();
+            let x_2: *mut lean_object = closed_360();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -13483,10 +6323,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_316`
-    unsafe fn closed_515() -> *mut lean_object {
+    unsafe fn closed_89() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_516();
-            let x_2: *mut lean_object = closed_774();
+            let x_1: *mut lean_object = closed_90();
+            let x_2: *mut lean_object = closed_354();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -13500,7 +6340,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_88`
-    unsafe fn closed_784() -> *mut lean_object {
+    unsafe fn closed_364() -> *mut lean_object {
         unsafe {
             let x_1: u16 = 0u16;
             let x_2: *mut lean_object = lean_box(x_1 as usize);
@@ -13519,7 +6359,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_87`
-    unsafe fn closed_785() -> *mut lean_object {
+    unsafe fn closed_365() -> *mut lean_object {
         unsafe {
             let x_1: u16 = 0u16;
             let x_2: *mut lean_object = lean_box(x_1 as usize);
@@ -13538,7 +6378,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_282`
-    unsafe fn closed_787() -> *mut lean_object {
+    unsafe fn closed_367() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c =
@@ -13550,9 +6390,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_283`
-    unsafe fn closed_786() -> *mut lean_object {
+    unsafe fn closed_366() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_787();
+            let x_1: *mut lean_object = closed_367();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -13569,11 +6409,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_284`
-    unsafe fn closed_783() -> *mut lean_object {
+    unsafe fn closed_363() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_784();
-            let x_2: *mut lean_object = closed_785();
-            let x_3: *mut lean_object = closed_786();
+            let x_1: *mut lean_object = closed_364();
+            let x_2: *mut lean_object = closed_365();
+            let x_3: *mut lean_object = closed_366();
             let x_4: *mut lean_object = lean_box(3);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -13587,9 +6427,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_285`
-    unsafe fn closed_782() -> *mut lean_object {
+    unsafe fn closed_362() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_783();
+            let x_1: *mut lean_object = closed_363();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -13606,10 +6446,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_281`
-    unsafe fn closed_788() -> *mut lean_object {
+    unsafe fn closed_368() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_766();
-            let x_2: *mut lean_object = closed_87();
+            let x_1: *mut lean_object = closed_346();
+            let x_2: *mut lean_object = closed_155();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -13618,10 +6458,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_286`
-    unsafe fn closed_781() -> *mut lean_object {
+    unsafe fn closed_361() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_782();
-            let x_2: *mut lean_object = closed_788();
+            let x_1: *mut lean_object = closed_362();
+            let x_2: *mut lean_object = closed_368();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -13635,10 +6475,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_317`
-    unsafe fn closed_514() -> *mut lean_object {
+    unsafe fn closed_88() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_515();
-            let x_2: *mut lean_object = closed_781();
+            let x_1: *mut lean_object = closed_89();
+            let x_2: *mut lean_object = closed_361();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -13652,7 +6492,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_177`
-    unsafe fn closed_792() -> *mut lean_object {
+    unsafe fn closed_372() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 0u8;
             let x_2: *mut lean_object = lean_box(x_1 as usize);
@@ -13671,7 +6511,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_176`
-    unsafe fn closed_793() -> *mut lean_object {
+    unsafe fn closed_373() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 0u8;
             let x_2: *mut lean_object = lean_box(x_1 as usize);
@@ -13690,7 +6530,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_337`
-    unsafe fn closed_795() -> *mut lean_object {
+    unsafe fn closed_375() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c =
@@ -13702,9 +6542,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_338`
-    unsafe fn closed_794() -> *mut lean_object {
+    unsafe fn closed_374() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_795();
+            let x_1: *mut lean_object = closed_375();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -13721,11 +6561,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_339`
-    unsafe fn closed_791() -> *mut lean_object {
+    unsafe fn closed_371() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_792();
-            let x_2: *mut lean_object = closed_793();
-            let x_3: *mut lean_object = closed_794();
+            let x_1: *mut lean_object = closed_372();
+            let x_2: *mut lean_object = closed_373();
+            let x_3: *mut lean_object = closed_374();
             let x_4: *mut lean_object = lean_box(3);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -13739,9 +6579,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_340`
-    unsafe fn closed_790() -> *mut lean_object {
+    unsafe fn closed_370() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_791();
+            let x_1: *mut lean_object = closed_371();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -13758,10 +6598,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_336`
-    unsafe fn closed_796() -> *mut lean_object {
+    unsafe fn closed_376() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_766();
-            let x_2: *mut lean_object = closed_97();
+            let x_1: *mut lean_object = closed_346();
+            let x_2: *mut lean_object = closed_160();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -13770,10 +6610,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_341`
-    unsafe fn closed_789() -> *mut lean_object {
+    unsafe fn closed_369() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_790();
-            let x_2: *mut lean_object = closed_796();
+            let x_1: *mut lean_object = closed_370();
+            let x_2: *mut lean_object = closed_376();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -13787,10 +6627,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_342`
-    unsafe fn closed_513() -> *mut lean_object {
+    unsafe fn closed_87() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_514();
-            let x_2: *mut lean_object = closed_789();
+            let x_1: *mut lean_object = closed_88();
+            let x_2: *mut lean_object = closed_369();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -13804,7 +6644,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_35`
-    unsafe fn closed_800() -> *mut lean_object {
+    unsafe fn closed_380() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = {
@@ -13822,7 +6662,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_34`
-    unsafe fn closed_801() -> *mut lean_object {
+    unsafe fn closed_381() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = {
@@ -13840,7 +6680,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_331`
-    unsafe fn closed_803() -> *mut lean_object {
+    unsafe fn closed_383() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c =
@@ -13852,9 +6692,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_332`
-    unsafe fn closed_802() -> *mut lean_object {
+    unsafe fn closed_382() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_803();
+            let x_1: *mut lean_object = closed_383();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -13871,11 +6711,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_333`
-    unsafe fn closed_799() -> *mut lean_object {
+    unsafe fn closed_379() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_800();
-            let x_2: *mut lean_object = closed_801();
-            let x_3: *mut lean_object = closed_802();
+            let x_1: *mut lean_object = closed_380();
+            let x_2: *mut lean_object = closed_381();
+            let x_3: *mut lean_object = closed_382();
             let x_4: *mut lean_object = lean_box(3);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -13889,9 +6729,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_334`
-    unsafe fn closed_798() -> *mut lean_object {
+    unsafe fn closed_378() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_799();
+            let x_1: *mut lean_object = closed_379();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -13908,10 +6748,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_330`
-    unsafe fn closed_804() -> *mut lean_object {
+    unsafe fn closed_384() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_766();
-            let x_2: *mut lean_object = closed_112();
+            let x_1: *mut lean_object = closed_346();
+            let x_2: *mut lean_object = closed_126();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -13920,10 +6760,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_335`
-    unsafe fn closed_797() -> *mut lean_object {
+    unsafe fn closed_377() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_798();
-            let x_2: *mut lean_object = closed_804();
+            let x_1: *mut lean_object = closed_378();
+            let x_2: *mut lean_object = closed_384();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -13937,10 +6777,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_343`
-    unsafe fn closed_512() -> *mut lean_object {
+    unsafe fn closed_86() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_513();
-            let x_2: *mut lean_object = closed_797();
+            let x_1: *mut lean_object = closed_87();
+            let x_2: *mut lean_object = closed_377();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -13954,7 +6794,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_324`
-    unsafe fn closed_809() -> *mut lean_object {
+    unsafe fn closed_389() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c =
@@ -13966,7 +6806,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_319`
-    unsafe fn closed_810() -> *mut lean_object {
+    unsafe fn closed_390() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c =
@@ -13978,10 +6818,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_326`
-    unsafe fn closed_808() -> *mut lean_object {
+    unsafe fn closed_388() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_809();
-            let x_2: *mut lean_object = closed_810();
+            let x_1: *mut lean_object = closed_389();
+            let x_2: *mut lean_object = closed_390();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -14000,11 +6840,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_327`
-    unsafe fn closed_807() -> *mut lean_object {
+    unsafe fn closed_387() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_760();
-            let x_2: *mut lean_object = closed_761();
-            let x_3: *mut lean_object = closed_808();
+            let x_1: *mut lean_object = closed_340();
+            let x_2: *mut lean_object = closed_341();
+            let x_3: *mut lean_object = closed_388();
             let x_4: *mut lean_object = lean_box(3);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -14018,9 +6858,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_328`
-    unsafe fn closed_806() -> *mut lean_object {
+    unsafe fn closed_386() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_807();
+            let x_1: *mut lean_object = closed_387();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -14037,7 +6877,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulRhsShiftUSize._closed_0`
-    unsafe fn closed_812() -> *mut lean_object {
+    unsafe fn closed_392() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("shiftLeft".as_ptr() as *const core::ffi::c_char, 9);
@@ -14046,10 +6886,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mulRhsShiftUSize._closed_1`
-    unsafe fn closed_811() -> *mut lean_object {
+    unsafe fn closed_391() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_812();
-            let x_2: *mut lean_object = closed_56();
+            let x_1: *mut lean_object = closed_392();
+            let x_2: *mut lean_object = closed_142();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -14058,10 +6898,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_329`
-    unsafe fn closed_805() -> *mut lean_object {
+    unsafe fn closed_385() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_806();
-            let x_2: *mut lean_object = closed_811();
+            let x_1: *mut lean_object = closed_386();
+            let x_2: *mut lean_object = closed_391();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -14075,10 +6915,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_344`
-    unsafe fn closed_511() -> *mut lean_object {
+    unsafe fn closed_85() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_512();
-            let x_2: *mut lean_object = closed_805();
+            let x_1: *mut lean_object = closed_86();
+            let x_2: *mut lean_object = closed_385();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -14092,9 +6932,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_320`
-    unsafe fn closed_816() -> *mut lean_object {
+    unsafe fn closed_396() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_810();
+            let x_1: *mut lean_object = closed_390();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -14111,11 +6951,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_321`
-    unsafe fn closed_815() -> *mut lean_object {
+    unsafe fn closed_395() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_770();
-            let x_2: *mut lean_object = closed_771();
-            let x_3: *mut lean_object = closed_816();
+            let x_1: *mut lean_object = closed_350();
+            let x_2: *mut lean_object = closed_351();
+            let x_3: *mut lean_object = closed_396();
             let x_4: *mut lean_object = lean_box(3);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -14129,9 +6969,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_322`
-    unsafe fn closed_814() -> *mut lean_object {
+    unsafe fn closed_394() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_815();
+            let x_1: *mut lean_object = closed_395();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -14148,10 +6988,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_318`
-    unsafe fn closed_817() -> *mut lean_object {
+    unsafe fn closed_397() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_812();
-            let x_2: *mut lean_object = closed_67();
+            let x_1: *mut lean_object = closed_392();
+            let x_2: *mut lean_object = closed_146();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -14160,10 +7000,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_323`
-    unsafe fn closed_813() -> *mut lean_object {
+    unsafe fn closed_393() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_814();
-            let x_2: *mut lean_object = closed_817();
+            let x_1: *mut lean_object = closed_394();
+            let x_2: *mut lean_object = closed_397();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -14177,10 +7017,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_345`
-    unsafe fn closed_510() -> *mut lean_object {
+    unsafe fn closed_84() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_511();
-            let x_2: *mut lean_object = closed_813();
+            let x_1: *mut lean_object = closed_85();
+            let x_2: *mut lean_object = closed_393();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -14194,9 +7034,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_325`
-    unsafe fn closed_821() -> *mut lean_object {
+    unsafe fn closed_401() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_809();
+            let x_1: *mut lean_object = closed_389();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -14213,11 +7053,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_376`
-    unsafe fn closed_820() -> *mut lean_object {
+    unsafe fn closed_400() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_777();
-            let x_2: *mut lean_object = closed_778();
-            let x_3: *mut lean_object = closed_821();
+            let x_1: *mut lean_object = closed_357();
+            let x_2: *mut lean_object = closed_358();
+            let x_3: *mut lean_object = closed_401();
             let x_4: *mut lean_object = lean_box(3);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -14231,9 +7071,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_377`
-    unsafe fn closed_819() -> *mut lean_object {
+    unsafe fn closed_399() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_820();
+            let x_1: *mut lean_object = closed_400();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -14250,10 +7090,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_375`
-    unsafe fn closed_822() -> *mut lean_object {
+    unsafe fn closed_402() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_812();
-            let x_2: *mut lean_object = closed_77();
+            let x_1: *mut lean_object = closed_392();
+            let x_2: *mut lean_object = closed_150();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -14262,10 +7102,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_378`
-    unsafe fn closed_818() -> *mut lean_object {
+    unsafe fn closed_398() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_819();
-            let x_2: *mut lean_object = closed_822();
+            let x_1: *mut lean_object = closed_399();
+            let x_2: *mut lean_object = closed_402();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -14279,10 +7119,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_379`
-    unsafe fn closed_509() -> *mut lean_object {
+    unsafe fn closed_83() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_510();
-            let x_2: *mut lean_object = closed_818();
+            let x_1: *mut lean_object = closed_84();
+            let x_2: *mut lean_object = closed_398();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -14296,7 +7136,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_370`
-    unsafe fn closed_827() -> *mut lean_object {
+    unsafe fn closed_407() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c =
@@ -14308,9 +7148,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_371`
-    unsafe fn closed_826() -> *mut lean_object {
+    unsafe fn closed_406() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_827();
+            let x_1: *mut lean_object = closed_407();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -14327,11 +7167,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_372`
-    unsafe fn closed_825() -> *mut lean_object {
+    unsafe fn closed_405() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_784();
-            let x_2: *mut lean_object = closed_785();
-            let x_3: *mut lean_object = closed_826();
+            let x_1: *mut lean_object = closed_364();
+            let x_2: *mut lean_object = closed_365();
+            let x_3: *mut lean_object = closed_406();
             let x_4: *mut lean_object = lean_box(3);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -14345,9 +7185,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_373`
-    unsafe fn closed_824() -> *mut lean_object {
+    unsafe fn closed_404() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_825();
+            let x_1: *mut lean_object = closed_405();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -14364,10 +7204,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_369`
-    unsafe fn closed_828() -> *mut lean_object {
+    unsafe fn closed_408() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_812();
-            let x_2: *mut lean_object = closed_87();
+            let x_1: *mut lean_object = closed_392();
+            let x_2: *mut lean_object = closed_155();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -14376,10 +7216,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_374`
-    unsafe fn closed_823() -> *mut lean_object {
+    unsafe fn closed_403() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_824();
-            let x_2: *mut lean_object = closed_828();
+            let x_1: *mut lean_object = closed_404();
+            let x_2: *mut lean_object = closed_408();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -14393,10 +7233,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_380`
-    unsafe fn closed_508() -> *mut lean_object {
+    unsafe fn closed_82() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_509();
-            let x_2: *mut lean_object = closed_823();
+            let x_1: *mut lean_object = closed_83();
+            let x_2: *mut lean_object = closed_403();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -14410,7 +7250,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_364`
-    unsafe fn closed_833() -> *mut lean_object {
+    unsafe fn closed_413() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c =
@@ -14422,9 +7262,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_365`
-    unsafe fn closed_832() -> *mut lean_object {
+    unsafe fn closed_412() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_833();
+            let x_1: *mut lean_object = closed_413();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -14441,11 +7281,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_366`
-    unsafe fn closed_831() -> *mut lean_object {
+    unsafe fn closed_411() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_792();
-            let x_2: *mut lean_object = closed_793();
-            let x_3: *mut lean_object = closed_832();
+            let x_1: *mut lean_object = closed_372();
+            let x_2: *mut lean_object = closed_373();
+            let x_3: *mut lean_object = closed_412();
             let x_4: *mut lean_object = lean_box(3);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -14459,9 +7299,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_367`
-    unsafe fn closed_830() -> *mut lean_object {
+    unsafe fn closed_410() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_831();
+            let x_1: *mut lean_object = closed_411();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -14478,10 +7318,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_363`
-    unsafe fn closed_834() -> *mut lean_object {
+    unsafe fn closed_414() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_812();
-            let x_2: *mut lean_object = closed_97();
+            let x_1: *mut lean_object = closed_392();
+            let x_2: *mut lean_object = closed_160();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -14490,10 +7330,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_368`
-    unsafe fn closed_829() -> *mut lean_object {
+    unsafe fn closed_409() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_830();
-            let x_2: *mut lean_object = closed_834();
+            let x_1: *mut lean_object = closed_410();
+            let x_2: *mut lean_object = closed_414();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -14507,10 +7347,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_381`
-    unsafe fn closed_507() -> *mut lean_object {
+    unsafe fn closed_81() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_508();
-            let x_2: *mut lean_object = closed_829();
+            let x_1: *mut lean_object = closed_82();
+            let x_2: *mut lean_object = closed_409();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -14524,7 +7364,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_358`
-    unsafe fn closed_839() -> *mut lean_object {
+    unsafe fn closed_419() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_Nat_shiftLeft___boxed as *mut core::ffi::c_void, 2, 0);
@@ -14535,9 +7375,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_359`
-    unsafe fn closed_838() -> *mut lean_object {
+    unsafe fn closed_418() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_839();
+            let x_1: *mut lean_object = closed_419();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -14554,11 +7394,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_360`
-    unsafe fn closed_837() -> *mut lean_object {
+    unsafe fn closed_417() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_800();
-            let x_2: *mut lean_object = closed_801();
-            let x_3: *mut lean_object = closed_838();
+            let x_1: *mut lean_object = closed_380();
+            let x_2: *mut lean_object = closed_381();
+            let x_3: *mut lean_object = closed_418();
             let x_4: *mut lean_object = lean_box(3);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -14572,9 +7412,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_361`
-    unsafe fn closed_836() -> *mut lean_object {
+    unsafe fn closed_416() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_837();
+            let x_1: *mut lean_object = closed_417();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -14591,10 +7431,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_357`
-    unsafe fn closed_840() -> *mut lean_object {
+    unsafe fn closed_420() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_812();
-            let x_2: *mut lean_object = closed_112();
+            let x_1: *mut lean_object = closed_392();
+            let x_2: *mut lean_object = closed_126();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -14603,10 +7443,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_362`
-    unsafe fn closed_835() -> *mut lean_object {
+    unsafe fn closed_415() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_836();
-            let x_2: *mut lean_object = closed_840();
+            let x_1: *mut lean_object = closed_416();
+            let x_2: *mut lean_object = closed_420();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -14620,10 +7460,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_382`
-    unsafe fn closed_506() -> *mut lean_object {
+    unsafe fn closed_80() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_507();
-            let x_2: *mut lean_object = closed_835();
+            let x_1: *mut lean_object = closed_81();
+            let x_2: *mut lean_object = closed_415();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -14637,7 +7477,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_139._boxed_const_1`
-    unsafe fn closed_845() -> *mut lean_object {
+    unsafe fn closed_425() -> *mut lean_object {
         unsafe {
             let x_1: u64 = 1u64;
             let x_2: *mut lean_object = lean_box_uint64(x_1);
@@ -14646,7 +7486,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_153._boxed_const_1`
-    unsafe fn closed_846() -> *mut lean_object {
+    unsafe fn closed_426() -> *mut lean_object {
         unsafe {
             let x_1: u32 = 1u32;
             let x_2: *mut lean_object = lean_box(x_1 as usize);
@@ -14655,12 +7495,12 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_353`
-    unsafe fn closed_844() -> *mut lean_object {
+    unsafe fn closed_424() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_845();
-            let x_2: *mut lean_object = closed_846();
-            let x_3: *mut lean_object = closed_602();
-            let x_4: *mut lean_object = closed_603();
+            let x_1: *mut lean_object = closed_425();
+            let x_2: *mut lean_object = closed_426();
+            let x_3: *mut lean_object = closed_182();
+            let x_4: *mut lean_object = closed_183();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
@@ -14683,7 +7523,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_350`
-    unsafe fn closed_848() -> *mut lean_object {
+    unsafe fn closed_428() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt32_mod___boxed as *mut core::ffi::c_void, 2, 0);
@@ -14694,7 +7534,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_348`
-    unsafe fn closed_849() -> *mut lean_object {
+    unsafe fn closed_429() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt64_mod___boxed as *mut core::ffi::c_void, 2, 0);
@@ -14705,10 +7545,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_352`
-    unsafe fn closed_847() -> *mut lean_object {
+    unsafe fn closed_427() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_848();
-            let x_2: *mut lean_object = closed_849();
+            let x_1: *mut lean_object = closed_428();
+            let x_2: *mut lean_object = closed_429();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -14727,13 +7567,13 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_354`
-    unsafe fn closed_843() -> *mut lean_object {
+    unsafe fn closed_423() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_601();
-            let x_2: *mut lean_object = closed_844();
-            let x_3: *mut lean_object = closed_760();
-            let x_4: *mut lean_object = closed_761();
-            let x_5: *mut lean_object = closed_847();
+            let x_1: *mut lean_object = closed_181();
+            let x_2: *mut lean_object = closed_424();
+            let x_3: *mut lean_object = closed_340();
+            let x_4: *mut lean_object = closed_341();
+            let x_5: *mut lean_object = closed_427();
             let x_6: *mut lean_object = lean_box(5);
             let x_7: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_6);
             lean_inc_n(x_5, 1);
@@ -14751,9 +7591,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_355`
-    unsafe fn closed_842() -> *mut lean_object {
+    unsafe fn closed_422() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_843();
+            let x_1: *mut lean_object = closed_423();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -14770,7 +7610,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_346`
-    unsafe fn closed_851() -> *mut lean_object {
+    unsafe fn closed_431() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("mod".as_ptr() as *const core::ffi::c_char, 3);
@@ -14779,10 +7619,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_347`
-    unsafe fn closed_850() -> *mut lean_object {
+    unsafe fn closed_430() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_851();
-            let x_2: *mut lean_object = closed_56();
+            let x_1: *mut lean_object = closed_431();
+            let x_2: *mut lean_object = closed_142();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -14791,10 +7631,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_356`
-    unsafe fn closed_841() -> *mut lean_object {
+    unsafe fn closed_421() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_842();
-            let x_2: *mut lean_object = closed_850();
+            let x_1: *mut lean_object = closed_422();
+            let x_2: *mut lean_object = closed_430();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -14808,10 +7648,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_383`
-    unsafe fn closed_505() -> *mut lean_object {
+    unsafe fn closed_79() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_506();
-            let x_2: *mut lean_object = closed_841();
+            let x_1: *mut lean_object = closed_80();
+            let x_2: *mut lean_object = closed_421();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -14825,10 +7665,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_141`
-    unsafe fn closed_855() -> *mut lean_object {
+    unsafe fn closed_435() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_845();
-            let x_2: *mut lean_object = closed_602();
+            let x_1: *mut lean_object = closed_425();
+            let x_2: *mut lean_object = closed_182();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_1, 1);
             let x_3: *mut lean_object = {
@@ -14847,9 +7687,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_349`
-    unsafe fn closed_856() -> *mut lean_object {
+    unsafe fn closed_436() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_849();
+            let x_1: *mut lean_object = closed_429();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -14866,13 +7706,13 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_401`
-    unsafe fn closed_854() -> *mut lean_object {
+    unsafe fn closed_434() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_613();
-            let x_2: *mut lean_object = closed_855();
-            let x_3: *mut lean_object = closed_770();
-            let x_4: *mut lean_object = closed_771();
-            let x_5: *mut lean_object = closed_856();
+            let x_1: *mut lean_object = closed_193();
+            let x_2: *mut lean_object = closed_435();
+            let x_3: *mut lean_object = closed_350();
+            let x_4: *mut lean_object = closed_351();
+            let x_5: *mut lean_object = closed_436();
             let x_6: *mut lean_object = lean_box(5);
             let x_7: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_6);
             lean_inc_n(x_5, 1);
@@ -14890,9 +7730,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_402`
-    unsafe fn closed_853() -> *mut lean_object {
+    unsafe fn closed_433() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_854();
+            let x_1: *mut lean_object = closed_434();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -14909,10 +7749,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_400`
-    unsafe fn closed_857() -> *mut lean_object {
+    unsafe fn closed_437() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_851();
-            let x_2: *mut lean_object = closed_67();
+            let x_1: *mut lean_object = closed_431();
+            let x_2: *mut lean_object = closed_146();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -14921,10 +7761,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_403`
-    unsafe fn closed_852() -> *mut lean_object {
+    unsafe fn closed_432() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_853();
-            let x_2: *mut lean_object = closed_857();
+            let x_1: *mut lean_object = closed_433();
+            let x_2: *mut lean_object = closed_437();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -14938,10 +7778,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_404`
-    unsafe fn closed_504() -> *mut lean_object {
+    unsafe fn closed_78() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_505();
-            let x_2: *mut lean_object = closed_852();
+            let x_1: *mut lean_object = closed_79();
+            let x_2: *mut lean_object = closed_432();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -14955,10 +7795,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_154`
-    unsafe fn closed_861() -> *mut lean_object {
+    unsafe fn closed_441() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_846();
-            let x_2: *mut lean_object = closed_603();
+            let x_1: *mut lean_object = closed_426();
+            let x_2: *mut lean_object = closed_183();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_1, 1);
             let x_3: *mut lean_object = {
@@ -14977,9 +7817,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_351`
-    unsafe fn closed_862() -> *mut lean_object {
+    unsafe fn closed_442() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_848();
+            let x_1: *mut lean_object = closed_428();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -14996,13 +7836,13 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_397`
-    unsafe fn closed_860() -> *mut lean_object {
+    unsafe fn closed_440() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_620();
-            let x_2: *mut lean_object = closed_861();
-            let x_3: *mut lean_object = closed_777();
-            let x_4: *mut lean_object = closed_778();
-            let x_5: *mut lean_object = closed_862();
+            let x_1: *mut lean_object = closed_200();
+            let x_2: *mut lean_object = closed_441();
+            let x_3: *mut lean_object = closed_357();
+            let x_4: *mut lean_object = closed_358();
+            let x_5: *mut lean_object = closed_442();
             let x_6: *mut lean_object = lean_box(5);
             let x_7: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_6);
             lean_inc_n(x_5, 1);
@@ -15020,9 +7860,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_398`
-    unsafe fn closed_859() -> *mut lean_object {
+    unsafe fn closed_439() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_860();
+            let x_1: *mut lean_object = closed_440();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -15039,10 +7879,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_396`
-    unsafe fn closed_863() -> *mut lean_object {
+    unsafe fn closed_443() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_851();
-            let x_2: *mut lean_object = closed_77();
+            let x_1: *mut lean_object = closed_431();
+            let x_2: *mut lean_object = closed_150();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -15051,10 +7891,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_399`
-    unsafe fn closed_858() -> *mut lean_object {
+    unsafe fn closed_438() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_859();
-            let x_2: *mut lean_object = closed_863();
+            let x_1: *mut lean_object = closed_439();
+            let x_2: *mut lean_object = closed_443();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -15068,10 +7908,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_405`
-    unsafe fn closed_503() -> *mut lean_object {
+    unsafe fn closed_77() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_504();
-            let x_2: *mut lean_object = closed_858();
+            let x_1: *mut lean_object = closed_78();
+            let x_2: *mut lean_object = closed_438();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -15085,7 +7925,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_231`
-    unsafe fn closed_867() -> *mut lean_object {
+    unsafe fn closed_447() -> *mut lean_object {
         unsafe {
             let x_1: u16 = 0u16;
             let x_2: u16 = 1u16;
@@ -15107,7 +7947,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_391`
-    unsafe fn closed_869() -> *mut lean_object {
+    unsafe fn closed_449() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt16_mod___boxed as *mut core::ffi::c_void, 2, 0);
@@ -15118,9 +7958,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_392`
-    unsafe fn closed_868() -> *mut lean_object {
+    unsafe fn closed_448() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_869();
+            let x_1: *mut lean_object = closed_449();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -15137,13 +7977,13 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_393`
-    unsafe fn closed_866() -> *mut lean_object {
+    unsafe fn closed_446() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_627();
-            let x_2: *mut lean_object = closed_867();
-            let x_3: *mut lean_object = closed_784();
-            let x_4: *mut lean_object = closed_785();
-            let x_5: *mut lean_object = closed_868();
+            let x_1: *mut lean_object = closed_207();
+            let x_2: *mut lean_object = closed_447();
+            let x_3: *mut lean_object = closed_364();
+            let x_4: *mut lean_object = closed_365();
+            let x_5: *mut lean_object = closed_448();
             let x_6: *mut lean_object = lean_box(5);
             let x_7: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_6);
             lean_inc_n(x_5, 1);
@@ -15161,9 +8001,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_394`
-    unsafe fn closed_865() -> *mut lean_object {
+    unsafe fn closed_445() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_866();
+            let x_1: *mut lean_object = closed_446();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -15180,10 +8020,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_390`
-    unsafe fn closed_870() -> *mut lean_object {
+    unsafe fn closed_450() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_851();
-            let x_2: *mut lean_object = closed_87();
+            let x_1: *mut lean_object = closed_431();
+            let x_2: *mut lean_object = closed_155();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -15192,10 +8032,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_395`
-    unsafe fn closed_864() -> *mut lean_object {
+    unsafe fn closed_444() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_865();
-            let x_2: *mut lean_object = closed_870();
+            let x_1: *mut lean_object = closed_445();
+            let x_2: *mut lean_object = closed_450();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -15209,10 +8049,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_406`
-    unsafe fn closed_502() -> *mut lean_object {
+    unsafe fn closed_76() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_503();
-            let x_2: *mut lean_object = closed_864();
+            let x_1: *mut lean_object = closed_77();
+            let x_2: *mut lean_object = closed_444();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -15226,7 +8066,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_219`
-    unsafe fn closed_874() -> *mut lean_object {
+    unsafe fn closed_454() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 0u8;
             let x_2: u8 = 1u8;
@@ -15248,7 +8088,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_385`
-    unsafe fn closed_876() -> *mut lean_object {
+    unsafe fn closed_456() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt8_mod___boxed as *mut core::ffi::c_void, 2, 0);
@@ -15259,9 +8099,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_386`
-    unsafe fn closed_875() -> *mut lean_object {
+    unsafe fn closed_455() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_876();
+            let x_1: *mut lean_object = closed_456();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -15278,13 +8118,13 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_387`
-    unsafe fn closed_873() -> *mut lean_object {
+    unsafe fn closed_453() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_635();
-            let x_2: *mut lean_object = closed_874();
-            let x_3: *mut lean_object = closed_792();
-            let x_4: *mut lean_object = closed_793();
-            let x_5: *mut lean_object = closed_875();
+            let x_1: *mut lean_object = closed_215();
+            let x_2: *mut lean_object = closed_454();
+            let x_3: *mut lean_object = closed_372();
+            let x_4: *mut lean_object = closed_373();
+            let x_5: *mut lean_object = closed_455();
             let x_6: *mut lean_object = lean_box(5);
             let x_7: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_6);
             lean_inc_n(x_5, 1);
@@ -15302,9 +8142,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_388`
-    unsafe fn closed_872() -> *mut lean_object {
+    unsafe fn closed_452() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_873();
+            let x_1: *mut lean_object = closed_453();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -15321,10 +8161,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_384`
-    unsafe fn closed_877() -> *mut lean_object {
+    unsafe fn closed_457() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_851();
-            let x_2: *mut lean_object = closed_97();
+            let x_1: *mut lean_object = closed_431();
+            let x_2: *mut lean_object = closed_160();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -15333,10 +8173,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_389`
-    unsafe fn closed_871() -> *mut lean_object {
+    unsafe fn closed_451() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_872();
-            let x_2: *mut lean_object = closed_877();
+            let x_1: *mut lean_object = closed_452();
+            let x_2: *mut lean_object = closed_457();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -15350,10 +8190,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_407`
-    unsafe fn closed_501() -> *mut lean_object {
+    unsafe fn closed_75() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_502();
-            let x_2: *mut lean_object = closed_871();
+            let x_1: *mut lean_object = closed_76();
+            let x_2: *mut lean_object = closed_451();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -15367,7 +8207,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_36`
-    unsafe fn closed_881() -> *mut lean_object {
+    unsafe fn closed_461() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(1);
@@ -15387,7 +8227,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_443`
-    unsafe fn closed_883() -> *mut lean_object {
+    unsafe fn closed_463() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_Nat_mod___boxed as *mut core::ffi::c_void, 2, 0);
@@ -15398,9 +8238,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_444`
-    unsafe fn closed_882() -> *mut lean_object {
+    unsafe fn closed_462() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_883();
+            let x_1: *mut lean_object = closed_463();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -15417,13 +8257,13 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_445`
-    unsafe fn closed_880() -> *mut lean_object {
+    unsafe fn closed_460() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_643();
-            let x_2: *mut lean_object = closed_881();
-            let x_3: *mut lean_object = closed_800();
-            let x_4: *mut lean_object = closed_801();
-            let x_5: *mut lean_object = closed_882();
+            let x_1: *mut lean_object = closed_223();
+            let x_2: *mut lean_object = closed_461();
+            let x_3: *mut lean_object = closed_380();
+            let x_4: *mut lean_object = closed_381();
+            let x_5: *mut lean_object = closed_462();
             let x_6: *mut lean_object = lean_box(5);
             let x_7: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_6);
             lean_inc_n(x_5, 1);
@@ -15441,9 +8281,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_446`
-    unsafe fn closed_879() -> *mut lean_object {
+    unsafe fn closed_459() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_880();
+            let x_1: *mut lean_object = closed_460();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -15460,10 +8300,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_442`
-    unsafe fn closed_884() -> *mut lean_object {
+    unsafe fn closed_464() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_851();
-            let x_2: *mut lean_object = closed_112();
+            let x_1: *mut lean_object = closed_431();
+            let x_2: *mut lean_object = closed_126();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -15472,10 +8312,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_447`
-    unsafe fn closed_878() -> *mut lean_object {
+    unsafe fn closed_458() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_879();
-            let x_2: *mut lean_object = closed_884();
+            let x_1: *mut lean_object = closed_459();
+            let x_2: *mut lean_object = closed_464();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -15489,10 +8329,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_448`
-    unsafe fn closed_500() -> *mut lean_object {
+    unsafe fn closed_74() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_501();
-            let x_2: *mut lean_object = closed_878();
+            let x_1: *mut lean_object = closed_75();
+            let x_2: *mut lean_object = closed_458();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -15506,10 +8346,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_438`
-    unsafe fn closed_888() -> *mut lean_object {
+    unsafe fn closed_468() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_845();
-            let x_2: *mut lean_object = closed_846();
+            let x_1: *mut lean_object = closed_425();
+            let x_2: *mut lean_object = closed_426();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_1, 1);
             let x_3: *mut lean_object = {
@@ -15528,7 +8368,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_419`
-    unsafe fn closed_890() -> *mut lean_object {
+    unsafe fn closed_470() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt32_div___boxed as *mut core::ffi::c_void, 2, 0);
@@ -15539,7 +8379,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_428`
-    unsafe fn closed_891() -> *mut lean_object {
+    unsafe fn closed_471() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt64_div___boxed as *mut core::ffi::c_void, 2, 0);
@@ -15550,10 +8390,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_437`
-    unsafe fn closed_889() -> *mut lean_object {
+    unsafe fn closed_469() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_890();
-            let x_2: *mut lean_object = closed_891();
+            let x_1: *mut lean_object = closed_470();
+            let x_2: *mut lean_object = closed_471();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -15572,7 +8412,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_439`
-    unsafe fn closed_887() -> *mut lean_object {
+    unsafe fn closed_467() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -15583,9 +8423,9 @@ pub mod init {
                 );
                 c
             };
-            let x_2: *mut lean_object = closed_760();
-            let x_3: *mut lean_object = closed_888();
-            let x_4: *mut lean_object = closed_889();
+            let x_2: *mut lean_object = closed_340();
+            let x_3: *mut lean_object = closed_468();
+            let x_4: *mut lean_object = closed_469();
             let x_5: *mut lean_object = lean_box(4);
             let x_6: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_5);
             lean_inc_n(x_4, 1);
@@ -15600,9 +8440,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_440`
-    unsafe fn closed_886() -> *mut lean_object {
+    unsafe fn closed_466() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_887();
+            let x_1: *mut lean_object = closed_467();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -15619,7 +8459,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_408`
-    unsafe fn closed_893() -> *mut lean_object {
+    unsafe fn closed_473() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("div".as_ptr() as *const core::ffi::c_char, 3);
@@ -15628,10 +8468,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_436`
-    unsafe fn closed_892() -> *mut lean_object {
+    unsafe fn closed_472() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_893();
-            let x_2: *mut lean_object = closed_56();
+            let x_1: *mut lean_object = closed_473();
+            let x_2: *mut lean_object = closed_142();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -15640,10 +8480,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_441`
-    unsafe fn closed_885() -> *mut lean_object {
+    unsafe fn closed_465() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_886();
-            let x_2: *mut lean_object = closed_892();
+            let x_1: *mut lean_object = closed_466();
+            let x_2: *mut lean_object = closed_472();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -15657,10 +8497,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_449`
-    unsafe fn closed_499() -> *mut lean_object {
+    unsafe fn closed_73() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_500();
-            let x_2: *mut lean_object = closed_885();
+            let x_1: *mut lean_object = closed_74();
+            let x_2: *mut lean_object = closed_465();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -15674,7 +8514,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_430`
-    unsafe fn closed_898() -> *mut lean_object {
+    unsafe fn closed_478() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt64_log2___boxed as *mut core::ffi::c_void, 1, 0);
@@ -15685,9 +8525,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_142`
-    unsafe fn closed_899() -> *mut lean_object {
+    unsafe fn closed_479() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_845();
+            let x_1: *mut lean_object = closed_425();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -15704,11 +8544,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_431`
-    unsafe fn closed_897() -> *mut lean_object {
+    unsafe fn closed_477() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_898();
-            let x_2: *mut lean_object = closed_899();
-            let x_3: *mut lean_object = closed_773();
+            let x_1: *mut lean_object = closed_478();
+            let x_2: *mut lean_object = closed_479();
+            let x_3: *mut lean_object = closed_353();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -15729,9 +8569,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_140`
-    unsafe fn closed_900() -> *mut lean_object {
+    unsafe fn closed_480() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_845();
+            let x_1: *mut lean_object = closed_425();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -15748,9 +8588,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_429`
-    unsafe fn closed_901() -> *mut lean_object {
+    unsafe fn closed_481() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_891();
+            let x_1: *mut lean_object = closed_471();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -15767,12 +8607,12 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_433`
-    unsafe fn closed_896() -> *mut lean_object {
+    unsafe fn closed_476() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_897();
-            let x_2: *mut lean_object = closed_770();
-            let x_3: *mut lean_object = closed_900();
-            let x_4: *mut lean_object = closed_901();
+            let x_1: *mut lean_object = closed_477();
+            let x_2: *mut lean_object = closed_350();
+            let x_3: *mut lean_object = closed_480();
+            let x_4: *mut lean_object = closed_481();
             let x_5: *mut lean_object = lean_box(4);
             let x_6: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_5);
             lean_inc_n(x_4, 1);
@@ -15788,9 +8628,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_434`
-    unsafe fn closed_895() -> *mut lean_object {
+    unsafe fn closed_475() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_896();
+            let x_1: *mut lean_object = closed_476();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -15807,10 +8647,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_427`
-    unsafe fn closed_902() -> *mut lean_object {
+    unsafe fn closed_482() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_893();
-            let x_2: *mut lean_object = closed_67();
+            let x_1: *mut lean_object = closed_473();
+            let x_2: *mut lean_object = closed_146();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -15819,10 +8659,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_435`
-    unsafe fn closed_894() -> *mut lean_object {
+    unsafe fn closed_474() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_895();
-            let x_2: *mut lean_object = closed_902();
+            let x_1: *mut lean_object = closed_475();
+            let x_2: *mut lean_object = closed_482();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -15836,10 +8676,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_450`
-    unsafe fn closed_498() -> *mut lean_object {
+    unsafe fn closed_72() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_499();
-            let x_2: *mut lean_object = closed_894();
+            let x_1: *mut lean_object = closed_73();
+            let x_2: *mut lean_object = closed_474();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -15853,7 +8693,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_421`
-    unsafe fn closed_907() -> *mut lean_object {
+    unsafe fn closed_487() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt32_log2___boxed as *mut core::ffi::c_void, 1, 0);
@@ -15864,9 +8704,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_153`
-    unsafe fn closed_908() -> *mut lean_object {
+    unsafe fn closed_488() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_846();
+            let x_1: *mut lean_object = closed_426();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -15883,11 +8723,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_422`
-    unsafe fn closed_906() -> *mut lean_object {
+    unsafe fn closed_486() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_907();
-            let x_2: *mut lean_object = closed_908();
-            let x_3: *mut lean_object = closed_780();
+            let x_1: *mut lean_object = closed_487();
+            let x_2: *mut lean_object = closed_488();
+            let x_3: *mut lean_object = closed_360();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -15908,9 +8748,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_155`
-    unsafe fn closed_909() -> *mut lean_object {
+    unsafe fn closed_489() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_846();
+            let x_1: *mut lean_object = closed_426();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -15927,9 +8767,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_420`
-    unsafe fn closed_910() -> *mut lean_object {
+    unsafe fn closed_490() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_890();
+            let x_1: *mut lean_object = closed_470();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -15946,12 +8786,12 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_424`
-    unsafe fn closed_905() -> *mut lean_object {
+    unsafe fn closed_485() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_906();
-            let x_2: *mut lean_object = closed_777();
-            let x_3: *mut lean_object = closed_909();
-            let x_4: *mut lean_object = closed_910();
+            let x_1: *mut lean_object = closed_486();
+            let x_2: *mut lean_object = closed_357();
+            let x_3: *mut lean_object = closed_489();
+            let x_4: *mut lean_object = closed_490();
             let x_5: *mut lean_object = lean_box(4);
             let x_6: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_5);
             lean_inc_n(x_4, 1);
@@ -15967,9 +8807,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_425`
-    unsafe fn closed_904() -> *mut lean_object {
+    unsafe fn closed_484() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_905();
+            let x_1: *mut lean_object = closed_485();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -15986,10 +8826,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_418`
-    unsafe fn closed_911() -> *mut lean_object {
+    unsafe fn closed_491() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_893();
-            let x_2: *mut lean_object = closed_77();
+            let x_1: *mut lean_object = closed_473();
+            let x_2: *mut lean_object = closed_150();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -15998,10 +8838,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_426`
-    unsafe fn closed_903() -> *mut lean_object {
+    unsafe fn closed_483() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_904();
-            let x_2: *mut lean_object = closed_911();
+            let x_1: *mut lean_object = closed_484();
+            let x_2: *mut lean_object = closed_491();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -16015,10 +8855,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_451`
-    unsafe fn closed_497() -> *mut lean_object {
+    unsafe fn closed_71() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_498();
-            let x_2: *mut lean_object = closed_903();
+            let x_1: *mut lean_object = closed_72();
+            let x_2: *mut lean_object = closed_483();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -16032,7 +8872,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_412`
-    unsafe fn closed_916() -> *mut lean_object {
+    unsafe fn closed_496() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt16_log2___boxed as *mut core::ffi::c_void, 1, 0);
@@ -16043,7 +8883,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_230`
-    unsafe fn closed_917() -> *mut lean_object {
+    unsafe fn closed_497() -> *mut lean_object {
         unsafe {
             let x_1: u16 = 1u16;
             let x_2: *mut lean_object = lean_box(x_1 as usize);
@@ -16062,11 +8902,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_413`
-    unsafe fn closed_915() -> *mut lean_object {
+    unsafe fn closed_495() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_916();
-            let x_2: *mut lean_object = closed_917();
-            let x_3: *mut lean_object = closed_788();
+            let x_1: *mut lean_object = closed_496();
+            let x_2: *mut lean_object = closed_497();
+            let x_3: *mut lean_object = closed_368();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -16087,7 +8927,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_232`
-    unsafe fn closed_918() -> *mut lean_object {
+    unsafe fn closed_498() -> *mut lean_object {
         unsafe {
             let x_1: u16 = 1u16;
             let x_2: *mut lean_object = lean_box(x_1 as usize);
@@ -16106,7 +8946,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_410`
-    unsafe fn closed_920() -> *mut lean_object {
+    unsafe fn closed_500() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt16_div___boxed as *mut core::ffi::c_void, 2, 0);
@@ -16117,9 +8957,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_411`
-    unsafe fn closed_919() -> *mut lean_object {
+    unsafe fn closed_499() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_920();
+            let x_1: *mut lean_object = closed_500();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -16136,12 +8976,12 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_415`
-    unsafe fn closed_914() -> *mut lean_object {
+    unsafe fn closed_494() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_915();
-            let x_2: *mut lean_object = closed_784();
-            let x_3: *mut lean_object = closed_918();
-            let x_4: *mut lean_object = closed_919();
+            let x_1: *mut lean_object = closed_495();
+            let x_2: *mut lean_object = closed_364();
+            let x_3: *mut lean_object = closed_498();
+            let x_4: *mut lean_object = closed_499();
             let x_5: *mut lean_object = lean_box(4);
             let x_6: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_5);
             lean_inc_n(x_4, 1);
@@ -16157,9 +8997,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_416`
-    unsafe fn closed_913() -> *mut lean_object {
+    unsafe fn closed_493() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_914();
+            let x_1: *mut lean_object = closed_494();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -16176,10 +9016,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_409`
-    unsafe fn closed_921() -> *mut lean_object {
+    unsafe fn closed_501() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_893();
-            let x_2: *mut lean_object = closed_87();
+            let x_1: *mut lean_object = closed_473();
+            let x_2: *mut lean_object = closed_155();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -16188,10 +9028,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_417`
-    unsafe fn closed_912() -> *mut lean_object {
+    unsafe fn closed_492() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_913();
-            let x_2: *mut lean_object = closed_921();
+            let x_1: *mut lean_object = closed_493();
+            let x_2: *mut lean_object = closed_501();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -16205,10 +9045,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_452`
-    unsafe fn closed_496() -> *mut lean_object {
+    unsafe fn closed_70() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_497();
-            let x_2: *mut lean_object = closed_912();
+            let x_1: *mut lean_object = closed_71();
+            let x_2: *mut lean_object = closed_492();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -16222,7 +9062,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_478`
-    unsafe fn closed_926() -> *mut lean_object {
+    unsafe fn closed_506() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt8_log2___boxed as *mut core::ffi::c_void, 1, 0);
@@ -16233,7 +9073,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_220`
-    unsafe fn closed_927() -> *mut lean_object {
+    unsafe fn closed_507() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 1u8;
             let x_2: *mut lean_object = lean_box(x_1 as usize);
@@ -16252,11 +9092,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_480`
-    unsafe fn closed_925() -> *mut lean_object {
+    unsafe fn closed_505() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_926();
-            let x_2: *mut lean_object = closed_927();
-            let x_3: *mut lean_object = closed_796();
+            let x_1: *mut lean_object = closed_506();
+            let x_2: *mut lean_object = closed_507();
+            let x_3: *mut lean_object = closed_376();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -16277,7 +9117,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_218`
-    unsafe fn closed_928() -> *mut lean_object {
+    unsafe fn closed_508() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 1u8;
             let x_2: *mut lean_object = lean_box(x_1 as usize);
@@ -16296,7 +9136,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_476`
-    unsafe fn closed_930() -> *mut lean_object {
+    unsafe fn closed_510() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt8_div___boxed as *mut core::ffi::c_void, 2, 0);
@@ -16307,9 +9147,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_477`
-    unsafe fn closed_929() -> *mut lean_object {
+    unsafe fn closed_509() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_930();
+            let x_1: *mut lean_object = closed_510();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -16326,12 +9166,12 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_481`
-    unsafe fn closed_924() -> *mut lean_object {
+    unsafe fn closed_504() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_925();
-            let x_2: *mut lean_object = closed_792();
-            let x_3: *mut lean_object = closed_928();
-            let x_4: *mut lean_object = closed_929();
+            let x_1: *mut lean_object = closed_505();
+            let x_2: *mut lean_object = closed_372();
+            let x_3: *mut lean_object = closed_508();
+            let x_4: *mut lean_object = closed_509();
             let x_5: *mut lean_object = lean_box(4);
             let x_6: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_5);
             lean_inc_n(x_4, 1);
@@ -16347,9 +9187,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_482`
-    unsafe fn closed_923() -> *mut lean_object {
+    unsafe fn closed_503() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_924();
+            let x_1: *mut lean_object = closed_504();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -16366,10 +9206,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_475`
-    unsafe fn closed_931() -> *mut lean_object {
+    unsafe fn closed_511() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_893();
-            let x_2: *mut lean_object = closed_97();
+            let x_1: *mut lean_object = closed_473();
+            let x_2: *mut lean_object = closed_160();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -16378,10 +9218,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_483`
-    unsafe fn closed_922() -> *mut lean_object {
+    unsafe fn closed_502() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_923();
-            let x_2: *mut lean_object = closed_931();
+            let x_1: *mut lean_object = closed_503();
+            let x_2: *mut lean_object = closed_511();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -16395,10 +9235,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_484`
-    unsafe fn closed_495() -> *mut lean_object {
+    unsafe fn closed_69() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_496();
-            let x_2: *mut lean_object = closed_922();
+            let x_1: *mut lean_object = closed_70();
+            let x_2: *mut lean_object = closed_502();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -16412,7 +9252,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_470`
-    unsafe fn closed_936() -> *mut lean_object {
+    unsafe fn closed_516() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_Nat_log2___boxed as *mut core::ffi::c_void, 1, 0);
@@ -16423,7 +9263,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_469`
-    unsafe fn closed_937() -> *mut lean_object {
+    unsafe fn closed_517() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(2);
             let x_2: *mut lean_object = {
@@ -16436,11 +9276,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_471`
-    unsafe fn closed_935() -> *mut lean_object {
+    unsafe fn closed_515() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_936();
-            let x_2: *mut lean_object = closed_937();
-            let x_3: *mut lean_object = closed_804();
+            let x_1: *mut lean_object = closed_516();
+            let x_2: *mut lean_object = closed_517();
+            let x_3: *mut lean_object = closed_384();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -16461,7 +9301,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_467`
-    unsafe fn closed_939() -> *mut lean_object {
+    unsafe fn closed_519() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_Nat_div___boxed as *mut core::ffi::c_void, 2, 0);
@@ -16472,9 +9312,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_468`
-    unsafe fn closed_938() -> *mut lean_object {
+    unsafe fn closed_518() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_939();
+            let x_1: *mut lean_object = closed_519();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -16491,12 +9331,12 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_472`
-    unsafe fn closed_934() -> *mut lean_object {
+    unsafe fn closed_514() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_935();
-            let x_2: *mut lean_object = closed_800();
-            let x_3: *mut lean_object = closed_557();
-            let x_4: *mut lean_object = closed_938();
+            let x_1: *mut lean_object = closed_515();
+            let x_2: *mut lean_object = closed_380();
+            let x_3: *mut lean_object = closed_132();
+            let x_4: *mut lean_object = closed_518();
             let x_5: *mut lean_object = lean_box(4);
             let x_6: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_5);
             lean_inc_n(x_4, 1);
@@ -16512,9 +9352,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_473`
-    unsafe fn closed_933() -> *mut lean_object {
+    unsafe fn closed_513() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_934();
+            let x_1: *mut lean_object = closed_514();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -16531,10 +9371,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_466`
-    unsafe fn closed_940() -> *mut lean_object {
+    unsafe fn closed_520() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_893();
-            let x_2: *mut lean_object = closed_112();
+            let x_1: *mut lean_object = closed_473();
+            let x_2: *mut lean_object = closed_126();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -16543,10 +9383,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_474`
-    unsafe fn closed_932() -> *mut lean_object {
+    unsafe fn closed_512() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_933();
-            let x_2: *mut lean_object = closed_940();
+            let x_1: *mut lean_object = closed_513();
+            let x_2: *mut lean_object = closed_520();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -16560,10 +9400,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_485`
-    unsafe fn closed_494() -> *mut lean_object {
+    unsafe fn closed_68() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_495();
-            let x_2: *mut lean_object = closed_932();
+            let x_1: *mut lean_object = closed_69();
+            let x_2: *mut lean_object = closed_512();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -16577,10 +9417,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_462`
-    unsafe fn closed_944() -> *mut lean_object {
+    unsafe fn closed_524() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_845();
-            let x_2: *mut lean_object = closed_846();
+            let x_1: *mut lean_object = closed_425();
+            let x_2: *mut lean_object = closed_426();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_1, 1);
             let x_3: *mut lean_object = {
@@ -16599,7 +9439,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_7`
-    unsafe fn closed_946() -> *mut lean_object {
+    unsafe fn closed_526() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt32_mul___boxed as *mut core::ffi::c_void, 2, 0);
@@ -16610,7 +9450,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_11`
-    unsafe fn closed_947() -> *mut lean_object {
+    unsafe fn closed_527() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt64_mul___boxed as *mut core::ffi::c_void, 2, 0);
@@ -16621,10 +9461,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_461`
-    unsafe fn closed_945() -> *mut lean_object {
+    unsafe fn closed_525() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_946();
-            let x_2: *mut lean_object = closed_947();
+            let x_1: *mut lean_object = closed_526();
+            let x_2: *mut lean_object = closed_527();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -16643,7 +9483,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_463`
-    unsafe fn closed_943() -> *mut lean_object {
+    unsafe fn closed_523() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -16654,9 +9494,9 @@ pub mod init {
                 );
                 c
             };
-            let x_2: *mut lean_object = closed_709();
-            let x_3: *mut lean_object = closed_944();
-            let x_4: *mut lean_object = closed_945();
+            let x_2: *mut lean_object = closed_289();
+            let x_3: *mut lean_object = closed_524();
+            let x_4: *mut lean_object = closed_525();
             let x_5: *mut lean_object = lean_box(4);
             let x_6: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_5);
             lean_inc_n(x_4, 1);
@@ -16671,9 +9511,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_464`
-    unsafe fn closed_942() -> *mut lean_object {
+    unsafe fn closed_522() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_943();
+            let x_1: *mut lean_object = closed_523();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -16690,7 +9530,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_453`
-    unsafe fn closed_949() -> *mut lean_object {
+    unsafe fn closed_529() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("mul".as_ptr() as *const core::ffi::c_char, 3);
@@ -16699,10 +9539,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_459`
-    unsafe fn closed_948() -> *mut lean_object {
+    unsafe fn closed_528() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_949();
-            let x_2: *mut lean_object = closed_56();
+            let x_1: *mut lean_object = closed_529();
+            let x_2: *mut lean_object = closed_142();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -16711,10 +9551,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_465`
-    unsafe fn closed_941() -> *mut lean_object {
+    unsafe fn closed_521() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_942();
-            let x_2: *mut lean_object = closed_948();
+            let x_1: *mut lean_object = closed_522();
+            let x_2: *mut lean_object = closed_528();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -16728,10 +9568,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_486`
-    unsafe fn closed_493() -> *mut lean_object {
+    unsafe fn closed_67() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_494();
-            let x_2: *mut lean_object = closed_941();
+            let x_1: *mut lean_object = closed_68();
+            let x_2: *mut lean_object = closed_521();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -16745,11 +9585,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_432`
-    unsafe fn closed_953() -> *mut lean_object {
+    unsafe fn closed_533() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_898();
-            let x_2: *mut lean_object = closed_899();
-            let x_3: *mut lean_object = closed_817();
+            let x_1: *mut lean_object = closed_478();
+            let x_2: *mut lean_object = closed_479();
+            let x_3: *mut lean_object = closed_397();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -16770,10 +9610,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_113`
-    unsafe fn closed_954() -> *mut lean_object {
+    unsafe fn closed_534() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_947();
-            let x_2: *mut lean_object = closed_602();
+            let x_1: *mut lean_object = closed_527();
+            let x_2: *mut lean_object = closed_182();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -16792,10 +9632,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_139`
-    unsafe fn closed_955() -> *mut lean_object {
+    unsafe fn closed_535() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_947();
-            let x_2: *mut lean_object = closed_845();
+            let x_1: *mut lean_object = closed_527();
+            let x_2: *mut lean_object = closed_425();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -16814,9 +9654,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_455`
-    unsafe fn closed_956() -> *mut lean_object {
+    unsafe fn closed_536() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_947();
+            let x_1: *mut lean_object = closed_527();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -16833,12 +9673,12 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_456`
-    unsafe fn closed_952() -> *mut lean_object {
+    unsafe fn closed_532() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_953();
-            let x_2: *mut lean_object = closed_954();
-            let x_3: *mut lean_object = closed_955();
-            let x_4: *mut lean_object = closed_956();
+            let x_1: *mut lean_object = closed_533();
+            let x_2: *mut lean_object = closed_534();
+            let x_3: *mut lean_object = closed_535();
+            let x_4: *mut lean_object = closed_536();
             let x_5: *mut lean_object = lean_box(4);
             let x_6: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_5);
             lean_inc_n(x_4, 1);
@@ -16854,9 +9694,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_457`
-    unsafe fn closed_951() -> *mut lean_object {
+    unsafe fn closed_531() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_952();
+            let x_1: *mut lean_object = closed_532();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -16873,10 +9713,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_454`
-    unsafe fn closed_957() -> *mut lean_object {
+    unsafe fn closed_537() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_949();
-            let x_2: *mut lean_object = closed_67();
+            let x_1: *mut lean_object = closed_529();
+            let x_2: *mut lean_object = closed_146();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -16885,10 +9725,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_458`
-    unsafe fn closed_950() -> *mut lean_object {
+    unsafe fn closed_530() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_951();
-            let x_2: *mut lean_object = closed_957();
+            let x_1: *mut lean_object = closed_531();
+            let x_2: *mut lean_object = closed_537();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -16902,10 +9742,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_487`
-    unsafe fn closed_492() -> *mut lean_object {
+    unsafe fn closed_66() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_493();
-            let x_2: *mut lean_object = closed_950();
+            let x_1: *mut lean_object = closed_67();
+            let x_2: *mut lean_object = closed_530();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -16919,11 +9759,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_423`
-    unsafe fn closed_961() -> *mut lean_object {
+    unsafe fn closed_541() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_907();
-            let x_2: *mut lean_object = closed_908();
-            let x_3: *mut lean_object = closed_822();
+            let x_1: *mut lean_object = closed_487();
+            let x_2: *mut lean_object = closed_488();
+            let x_3: *mut lean_object = closed_402();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -16944,10 +9784,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_101`
-    unsafe fn closed_962() -> *mut lean_object {
+    unsafe fn closed_542() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_946();
-            let x_2: *mut lean_object = closed_603();
+            let x_1: *mut lean_object = closed_526();
+            let x_2: *mut lean_object = closed_183();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -16966,10 +9806,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_156`
-    unsafe fn closed_963() -> *mut lean_object {
+    unsafe fn closed_543() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_946();
-            let x_2: *mut lean_object = closed_846();
+            let x_1: *mut lean_object = closed_526();
+            let x_2: *mut lean_object = closed_426();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -16988,9 +9828,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_460`
-    unsafe fn closed_964() -> *mut lean_object {
+    unsafe fn closed_544() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_946();
+            let x_1: *mut lean_object = closed_526();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -17007,12 +9847,12 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_514`
-    unsafe fn closed_960() -> *mut lean_object {
+    unsafe fn closed_540() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_961();
-            let x_2: *mut lean_object = closed_962();
-            let x_3: *mut lean_object = closed_963();
-            let x_4: *mut lean_object = closed_964();
+            let x_1: *mut lean_object = closed_541();
+            let x_2: *mut lean_object = closed_542();
+            let x_3: *mut lean_object = closed_543();
+            let x_4: *mut lean_object = closed_544();
             let x_5: *mut lean_object = lean_box(4);
             let x_6: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_5);
             lean_inc_n(x_4, 1);
@@ -17028,9 +9868,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_515`
-    unsafe fn closed_959() -> *mut lean_object {
+    unsafe fn closed_539() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_960();
+            let x_1: *mut lean_object = closed_540();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -17047,10 +9887,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_513`
-    unsafe fn closed_965() -> *mut lean_object {
+    unsafe fn closed_545() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_949();
-            let x_2: *mut lean_object = closed_77();
+            let x_1: *mut lean_object = closed_529();
+            let x_2: *mut lean_object = closed_150();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -17059,10 +9899,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_516`
-    unsafe fn closed_958() -> *mut lean_object {
+    unsafe fn closed_538() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_959();
-            let x_2: *mut lean_object = closed_965();
+            let x_1: *mut lean_object = closed_539();
+            let x_2: *mut lean_object = closed_545();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -17076,10 +9916,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_517`
-    unsafe fn closed_491() -> *mut lean_object {
+    unsafe fn closed_65() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_492();
-            let x_2: *mut lean_object = closed_958();
+            let x_1: *mut lean_object = closed_66();
+            let x_2: *mut lean_object = closed_538();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -17093,11 +9933,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_414`
-    unsafe fn closed_969() -> *mut lean_object {
+    unsafe fn closed_549() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_916();
-            let x_2: *mut lean_object = closed_917();
-            let x_3: *mut lean_object = closed_828();
+            let x_1: *mut lean_object = closed_496();
+            let x_2: *mut lean_object = closed_497();
+            let x_3: *mut lean_object = closed_408();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -17118,7 +9958,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_8`
-    unsafe fn closed_971() -> *mut lean_object {
+    unsafe fn closed_551() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt16_mul___boxed as *mut core::ffi::c_void, 2, 0);
@@ -17129,9 +9969,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_89`
-    unsafe fn closed_970() -> *mut lean_object {
+    unsafe fn closed_550() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_971();
+            let x_1: *mut lean_object = closed_551();
             let x_2: u16 = 0u16;
             let x_3: *mut lean_object = lean_box(x_2 as usize);
             lean_inc_n(x_1, 1);
@@ -17151,9 +9991,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_233`
-    unsafe fn closed_972() -> *mut lean_object {
+    unsafe fn closed_552() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_971();
+            let x_1: *mut lean_object = closed_551();
             let x_2: u16 = 1u16;
             let x_3: *mut lean_object = lean_box(x_2 as usize);
             lean_inc_n(x_1, 1);
@@ -17173,9 +10013,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_509`
-    unsafe fn closed_973() -> *mut lean_object {
+    unsafe fn closed_553() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_971();
+            let x_1: *mut lean_object = closed_551();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -17192,12 +10032,12 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_510`
-    unsafe fn closed_968() -> *mut lean_object {
+    unsafe fn closed_548() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_969();
-            let x_2: *mut lean_object = closed_970();
-            let x_3: *mut lean_object = closed_972();
-            let x_4: *mut lean_object = closed_973();
+            let x_1: *mut lean_object = closed_549();
+            let x_2: *mut lean_object = closed_550();
+            let x_3: *mut lean_object = closed_552();
+            let x_4: *mut lean_object = closed_553();
             let x_5: *mut lean_object = lean_box(4);
             let x_6: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_5);
             lean_inc_n(x_4, 1);
@@ -17213,9 +10053,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_511`
-    unsafe fn closed_967() -> *mut lean_object {
+    unsafe fn closed_547() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_968();
+            let x_1: *mut lean_object = closed_548();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -17232,10 +10072,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_508`
-    unsafe fn closed_974() -> *mut lean_object {
+    unsafe fn closed_554() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_949();
-            let x_2: *mut lean_object = closed_87();
+            let x_1: *mut lean_object = closed_529();
+            let x_2: *mut lean_object = closed_155();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -17244,10 +10084,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_512`
-    unsafe fn closed_966() -> *mut lean_object {
+    unsafe fn closed_546() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_967();
-            let x_2: *mut lean_object = closed_974();
+            let x_1: *mut lean_object = closed_547();
+            let x_2: *mut lean_object = closed_554();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -17261,10 +10101,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_518`
-    unsafe fn closed_490() -> *mut lean_object {
+    unsafe fn closed_64() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_491();
-            let x_2: *mut lean_object = closed_966();
+            let x_1: *mut lean_object = closed_65();
+            let x_2: *mut lean_object = closed_546();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -17278,11 +10118,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_479`
-    unsafe fn closed_978() -> *mut lean_object {
+    unsafe fn closed_558() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_926();
-            let x_2: *mut lean_object = closed_927();
-            let x_3: *mut lean_object = closed_834();
+            let x_1: *mut lean_object = closed_506();
+            let x_2: *mut lean_object = closed_507();
+            let x_3: *mut lean_object = closed_414();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -17303,7 +10143,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_9`
-    unsafe fn closed_980() -> *mut lean_object {
+    unsafe fn closed_560() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt8_mul___boxed as *mut core::ffi::c_void, 2, 0);
@@ -17314,9 +10154,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_178`
-    unsafe fn closed_979() -> *mut lean_object {
+    unsafe fn closed_559() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_980();
+            let x_1: *mut lean_object = closed_560();
             let x_2: u8 = 0u8;
             let x_3: *mut lean_object = lean_box(x_2 as usize);
             lean_inc_n(x_1, 1);
@@ -17336,9 +10176,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_217`
-    unsafe fn closed_981() -> *mut lean_object {
+    unsafe fn closed_561() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_980();
+            let x_1: *mut lean_object = closed_560();
             let x_2: u8 = 1u8;
             let x_3: *mut lean_object = lean_box(x_2 as usize);
             lean_inc_n(x_1, 1);
@@ -17358,9 +10198,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_504`
-    unsafe fn closed_982() -> *mut lean_object {
+    unsafe fn closed_562() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_980();
+            let x_1: *mut lean_object = closed_560();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -17377,12 +10217,12 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_505`
-    unsafe fn closed_977() -> *mut lean_object {
+    unsafe fn closed_557() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_978();
-            let x_2: *mut lean_object = closed_979();
-            let x_3: *mut lean_object = closed_981();
-            let x_4: *mut lean_object = closed_982();
+            let x_1: *mut lean_object = closed_558();
+            let x_2: *mut lean_object = closed_559();
+            let x_3: *mut lean_object = closed_561();
+            let x_4: *mut lean_object = closed_562();
             let x_5: *mut lean_object = lean_box(4);
             let x_6: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_5);
             lean_inc_n(x_4, 1);
@@ -17398,9 +10238,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_506`
-    unsafe fn closed_976() -> *mut lean_object {
+    unsafe fn closed_556() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_977();
+            let x_1: *mut lean_object = closed_557();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -17417,10 +10257,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_503`
-    unsafe fn closed_983() -> *mut lean_object {
+    unsafe fn closed_563() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_949();
-            let x_2: *mut lean_object = closed_97();
+            let x_1: *mut lean_object = closed_529();
+            let x_2: *mut lean_object = closed_160();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -17429,10 +10269,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_507`
-    unsafe fn closed_975() -> *mut lean_object {
+    unsafe fn closed_555() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_976();
-            let x_2: *mut lean_object = closed_983();
+            let x_1: *mut lean_object = closed_556();
+            let x_2: *mut lean_object = closed_563();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -17446,10 +10286,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_519`
-    unsafe fn closed_489() -> *mut lean_object {
+    unsafe fn closed_63() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_490();
-            let x_2: *mut lean_object = closed_975();
+            let x_1: *mut lean_object = closed_64();
+            let x_2: *mut lean_object = closed_555();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -17463,7 +10303,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_10`
-    unsafe fn closed_988() -> *mut lean_object {
+    unsafe fn closed_568() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_Nat_mul___boxed as *mut core::ffi::c_void, 2, 0);
@@ -17474,9 +10314,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_38`
-    unsafe fn closed_987() -> *mut lean_object {
+    unsafe fn closed_567() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_988();
+            let x_1: *mut lean_object = closed_568();
             let x_2: *mut lean_object = lean_box(0);
             lean_inc_n(x_1, 1);
             let x_3: *mut lean_object = {
@@ -17495,9 +10335,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_30`
-    unsafe fn closed_989() -> *mut lean_object {
+    unsafe fn closed_569() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_988();
+            let x_1: *mut lean_object = closed_568();
             let x_2: *mut lean_object = lean_box(1);
             lean_inc_n(x_1, 1);
             let x_3: *mut lean_object = {
@@ -17516,9 +10356,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_499`
-    unsafe fn closed_990() -> *mut lean_object {
+    unsafe fn closed_570() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_988();
+            let x_1: *mut lean_object = closed_568();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -17535,11 +10375,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_500`
-    unsafe fn closed_986() -> *mut lean_object {
+    unsafe fn closed_566() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_987();
-            let x_2: *mut lean_object = closed_989();
-            let x_3: *mut lean_object = closed_990();
+            let x_1: *mut lean_object = closed_567();
+            let x_2: *mut lean_object = closed_569();
+            let x_3: *mut lean_object = closed_570();
             let x_4: *mut lean_object = lean_box(3);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -17553,9 +10393,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_501`
-    unsafe fn closed_985() -> *mut lean_object {
+    unsafe fn closed_565() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_986();
+            let x_1: *mut lean_object = closed_566();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -17572,10 +10412,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_498`
-    unsafe fn closed_991() -> *mut lean_object {
+    unsafe fn closed_571() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_949();
-            let x_2: *mut lean_object = closed_112();
+            let x_1: *mut lean_object = closed_529();
+            let x_2: *mut lean_object = closed_126();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -17584,10 +10424,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_502`
-    unsafe fn closed_984() -> *mut lean_object {
+    unsafe fn closed_564() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_985();
-            let x_2: *mut lean_object = closed_991();
+            let x_1: *mut lean_object = closed_565();
+            let x_2: *mut lean_object = closed_571();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -17601,10 +10441,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_520`
-    unsafe fn closed_488() -> *mut lean_object {
+    unsafe fn closed_62() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_489();
-            let x_2: *mut lean_object = closed_984();
+            let x_1: *mut lean_object = closed_63();
+            let x_2: *mut lean_object = closed_564();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -17618,7 +10458,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_492`
-    unsafe fn closed_996() -> *mut lean_object {
+    unsafe fn closed_576() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt32_sub___boxed as *mut core::ffi::c_void, 2, 0);
@@ -17629,7 +10469,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_490`
-    unsafe fn closed_997() -> *mut lean_object {
+    unsafe fn closed_577() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt64_sub___boxed as *mut core::ffi::c_void, 2, 0);
@@ -17640,10 +10480,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_494`
-    unsafe fn closed_995() -> *mut lean_object {
+    unsafe fn closed_575() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_996();
-            let x_2: *mut lean_object = closed_997();
+            let x_1: *mut lean_object = closed_576();
+            let x_2: *mut lean_object = closed_577();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -17662,11 +10502,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_495`
-    unsafe fn closed_994() -> *mut lean_object {
+    unsafe fn closed_574() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_601();
-            let x_2: *mut lean_object = closed_761();
-            let x_3: *mut lean_object = closed_995();
+            let x_1: *mut lean_object = closed_181();
+            let x_2: *mut lean_object = closed_341();
+            let x_3: *mut lean_object = closed_575();
             let x_4: *mut lean_object = lean_box(3);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -17680,9 +10520,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_496`
-    unsafe fn closed_993() -> *mut lean_object {
+    unsafe fn closed_573() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_994();
+            let x_1: *mut lean_object = closed_574();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -17699,7 +10539,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_488`
-    unsafe fn closed_999() -> *mut lean_object {
+    unsafe fn closed_579() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("sub".as_ptr() as *const core::ffi::c_char, 3);
@@ -17708,10 +10548,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_489`
-    unsafe fn closed_998() -> *mut lean_object {
+    unsafe fn closed_578() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_999();
-            let x_2: *mut lean_object = closed_56();
+            let x_1: *mut lean_object = closed_579();
+            let x_2: *mut lean_object = closed_142();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -17720,10 +10560,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_497`
-    unsafe fn closed_992() -> *mut lean_object {
+    unsafe fn closed_572() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_993();
-            let x_2: *mut lean_object = closed_998();
+            let x_1: *mut lean_object = closed_573();
+            let x_2: *mut lean_object = closed_578();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -17737,10 +10577,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_521`
-    unsafe fn closed_487() -> *mut lean_object {
+    unsafe fn closed_61() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_488();
-            let x_2: *mut lean_object = closed_992();
+            let x_1: *mut lean_object = closed_62();
+            let x_2: *mut lean_object = closed_572();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -17754,9 +10594,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_491`
-    unsafe fn closed_1003() -> *mut lean_object {
+    unsafe fn closed_583() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_997();
+            let x_1: *mut lean_object = closed_577();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -17773,11 +10613,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_539`
-    unsafe fn closed_1002() -> *mut lean_object {
+    unsafe fn closed_582() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_613();
-            let x_2: *mut lean_object = closed_771();
-            let x_3: *mut lean_object = closed_1003();
+            let x_1: *mut lean_object = closed_193();
+            let x_2: *mut lean_object = closed_351();
+            let x_3: *mut lean_object = closed_583();
             let x_4: *mut lean_object = lean_box(3);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -17791,9 +10631,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_540`
-    unsafe fn closed_1001() -> *mut lean_object {
+    unsafe fn closed_581() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1002();
+            let x_1: *mut lean_object = closed_582();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -17810,10 +10650,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_538`
-    unsafe fn closed_1004() -> *mut lean_object {
+    unsafe fn closed_584() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_999();
-            let x_2: *mut lean_object = closed_67();
+            let x_1: *mut lean_object = closed_579();
+            let x_2: *mut lean_object = closed_146();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -17822,10 +10662,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_541`
-    unsafe fn closed_1000() -> *mut lean_object {
+    unsafe fn closed_580() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1001();
-            let x_2: *mut lean_object = closed_1004();
+            let x_1: *mut lean_object = closed_581();
+            let x_2: *mut lean_object = closed_584();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -17839,10 +10679,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_542`
-    unsafe fn closed_486() -> *mut lean_object {
+    unsafe fn closed_60() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_487();
-            let x_2: *mut lean_object = closed_1000();
+            let x_1: *mut lean_object = closed_61();
+            let x_2: *mut lean_object = closed_580();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -17856,9 +10696,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_493`
-    unsafe fn closed_1008() -> *mut lean_object {
+    unsafe fn closed_588() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_996();
+            let x_1: *mut lean_object = closed_576();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -17875,11 +10715,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_535`
-    unsafe fn closed_1007() -> *mut lean_object {
+    unsafe fn closed_587() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_620();
-            let x_2: *mut lean_object = closed_778();
-            let x_3: *mut lean_object = closed_1008();
+            let x_1: *mut lean_object = closed_200();
+            let x_2: *mut lean_object = closed_358();
+            let x_3: *mut lean_object = closed_588();
             let x_4: *mut lean_object = lean_box(3);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -17893,9 +10733,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_536`
-    unsafe fn closed_1006() -> *mut lean_object {
+    unsafe fn closed_586() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1007();
+            let x_1: *mut lean_object = closed_587();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -17912,10 +10752,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_534`
-    unsafe fn closed_1009() -> *mut lean_object {
+    unsafe fn closed_589() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_999();
-            let x_2: *mut lean_object = closed_77();
+            let x_1: *mut lean_object = closed_579();
+            let x_2: *mut lean_object = closed_150();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -17924,10 +10764,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_537`
-    unsafe fn closed_1005() -> *mut lean_object {
+    unsafe fn closed_585() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1006();
-            let x_2: *mut lean_object = closed_1009();
+            let x_1: *mut lean_object = closed_586();
+            let x_2: *mut lean_object = closed_589();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -17941,10 +10781,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_543`
-    unsafe fn closed_485() -> *mut lean_object {
+    unsafe fn closed_59() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_486();
-            let x_2: *mut lean_object = closed_1005();
+            let x_1: *mut lean_object = closed_60();
+            let x_2: *mut lean_object = closed_585();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -17958,7 +10798,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_529`
-    unsafe fn closed_1014() -> *mut lean_object {
+    unsafe fn closed_594() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt16_sub___boxed as *mut core::ffi::c_void, 2, 0);
@@ -17969,9 +10809,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_530`
-    unsafe fn closed_1013() -> *mut lean_object {
+    unsafe fn closed_593() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1014();
+            let x_1: *mut lean_object = closed_594();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -17988,11 +10828,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_531`
-    unsafe fn closed_1012() -> *mut lean_object {
+    unsafe fn closed_592() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_627();
-            let x_2: *mut lean_object = closed_785();
-            let x_3: *mut lean_object = closed_1013();
+            let x_1: *mut lean_object = closed_207();
+            let x_2: *mut lean_object = closed_365();
+            let x_3: *mut lean_object = closed_593();
             let x_4: *mut lean_object = lean_box(3);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -18006,9 +10846,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_532`
-    unsafe fn closed_1011() -> *mut lean_object {
+    unsafe fn closed_591() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1012();
+            let x_1: *mut lean_object = closed_592();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -18025,10 +10865,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_528`
-    unsafe fn closed_1015() -> *mut lean_object {
+    unsafe fn closed_595() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_999();
-            let x_2: *mut lean_object = closed_87();
+            let x_1: *mut lean_object = closed_579();
+            let x_2: *mut lean_object = closed_155();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -18037,10 +10877,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_533`
-    unsafe fn closed_1010() -> *mut lean_object {
+    unsafe fn closed_590() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1011();
-            let x_2: *mut lean_object = closed_1015();
+            let x_1: *mut lean_object = closed_591();
+            let x_2: *mut lean_object = closed_595();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -18054,10 +10894,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_544`
-    unsafe fn closed_484() -> *mut lean_object {
+    unsafe fn closed_58() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_485();
-            let x_2: *mut lean_object = closed_1010();
+            let x_1: *mut lean_object = closed_59();
+            let x_2: *mut lean_object = closed_590();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -18071,7 +10911,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_523`
-    unsafe fn closed_1020() -> *mut lean_object {
+    unsafe fn closed_600() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt8_sub___boxed as *mut core::ffi::c_void, 2, 0);
@@ -18082,9 +10922,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_524`
-    unsafe fn closed_1019() -> *mut lean_object {
+    unsafe fn closed_599() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1020();
+            let x_1: *mut lean_object = closed_600();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -18101,11 +10941,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_525`
-    unsafe fn closed_1018() -> *mut lean_object {
+    unsafe fn closed_598() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_635();
-            let x_2: *mut lean_object = closed_793();
-            let x_3: *mut lean_object = closed_1019();
+            let x_1: *mut lean_object = closed_215();
+            let x_2: *mut lean_object = closed_373();
+            let x_3: *mut lean_object = closed_599();
             let x_4: *mut lean_object = lean_box(3);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -18119,9 +10959,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_526`
-    unsafe fn closed_1017() -> *mut lean_object {
+    unsafe fn closed_597() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1018();
+            let x_1: *mut lean_object = closed_598();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -18138,10 +10978,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_522`
-    unsafe fn closed_1021() -> *mut lean_object {
+    unsafe fn closed_601() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_999();
-            let x_2: *mut lean_object = closed_97();
+            let x_1: *mut lean_object = closed_579();
+            let x_2: *mut lean_object = closed_160();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -18150,10 +10990,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_527`
-    unsafe fn closed_1016() -> *mut lean_object {
+    unsafe fn closed_596() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1017();
-            let x_2: *mut lean_object = closed_1021();
+            let x_1: *mut lean_object = closed_597();
+            let x_2: *mut lean_object = closed_601();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -18167,10 +11007,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_545`
-    unsafe fn closed_483() -> *mut lean_object {
+    unsafe fn closed_57() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_484();
-            let x_2: *mut lean_object = closed_1016();
+            let x_1: *mut lean_object = closed_58();
+            let x_2: *mut lean_object = closed_596();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -18184,7 +11024,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_568`
-    unsafe fn closed_1026() -> *mut lean_object {
+    unsafe fn closed_606() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_Nat_sub___boxed as *mut core::ffi::c_void, 2, 0);
@@ -18195,9 +11035,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_569`
-    unsafe fn closed_1025() -> *mut lean_object {
+    unsafe fn closed_605() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1026();
+            let x_1: *mut lean_object = closed_606();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -18214,12 +11054,12 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_570`
-    unsafe fn closed_1024() -> *mut lean_object {
+    unsafe fn closed_604() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_643();
-            let x_2: *mut lean_object = closed_801();
-            let x_3: *mut lean_object = closed_800();
-            let x_4: *mut lean_object = closed_1025();
+            let x_1: *mut lean_object = closed_223();
+            let x_2: *mut lean_object = closed_381();
+            let x_3: *mut lean_object = closed_380();
+            let x_4: *mut lean_object = closed_605();
             let x_5: *mut lean_object = lean_box(4);
             let x_6: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_5);
             lean_inc_n(x_4, 1);
@@ -18235,9 +11075,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_571`
-    unsafe fn closed_1023() -> *mut lean_object {
+    unsafe fn closed_603() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1024();
+            let x_1: *mut lean_object = closed_604();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -18254,10 +11094,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_567`
-    unsafe fn closed_1027() -> *mut lean_object {
+    unsafe fn closed_607() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_999();
-            let x_2: *mut lean_object = closed_112();
+            let x_1: *mut lean_object = closed_579();
+            let x_2: *mut lean_object = closed_126();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -18266,10 +11106,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_572`
-    unsafe fn closed_1022() -> *mut lean_object {
+    unsafe fn closed_602() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1023();
-            let x_2: *mut lean_object = closed_1027();
+            let x_1: *mut lean_object = closed_603();
+            let x_2: *mut lean_object = closed_607();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -18283,10 +11123,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_573`
-    unsafe fn closed_482() -> *mut lean_object {
+    unsafe fn closed_56() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_483();
-            let x_2: *mut lean_object = closed_1022();
+            let x_1: *mut lean_object = closed_57();
+            let x_2: *mut lean_object = closed_602();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -18300,7 +11140,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_5`
-    unsafe fn closed_1032() -> *mut lean_object {
+    unsafe fn closed_612() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt32_add___boxed as *mut core::ffi::c_void, 2, 0);
@@ -18311,7 +11151,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_4`
-    unsafe fn closed_1033() -> *mut lean_object {
+    unsafe fn closed_613() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt64_add___boxed as *mut core::ffi::c_void, 2, 0);
@@ -18322,10 +11162,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_563`
-    unsafe fn closed_1031() -> *mut lean_object {
+    unsafe fn closed_611() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1032();
-            let x_2: *mut lean_object = closed_1033();
+            let x_1: *mut lean_object = closed_612();
+            let x_2: *mut lean_object = closed_613();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -18344,10 +11184,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_564`
-    unsafe fn closed_1030() -> *mut lean_object {
+    unsafe fn closed_610() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_604();
-            let x_2: *mut lean_object = closed_1031();
+            let x_1: *mut lean_object = closed_184();
+            let x_2: *mut lean_object = closed_611();
             let x_3: *mut lean_object = lean_box(2);
             let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
             lean_inc_n(x_2, 1);
@@ -18359,9 +11199,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_565`
-    unsafe fn closed_1029() -> *mut lean_object {
+    unsafe fn closed_609() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1030();
+            let x_1: *mut lean_object = closed_610();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -18378,7 +11218,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_546`
-    unsafe fn closed_1035() -> *mut lean_object {
+    unsafe fn closed_615() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("add".as_ptr() as *const core::ffi::c_char, 3);
@@ -18387,10 +11227,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_562`
-    unsafe fn closed_1034() -> *mut lean_object {
+    unsafe fn closed_614() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1035();
-            let x_2: *mut lean_object = closed_56();
+            let x_1: *mut lean_object = closed_615();
+            let x_2: *mut lean_object = closed_142();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -18399,10 +11239,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_566`
-    unsafe fn closed_1028() -> *mut lean_object {
+    unsafe fn closed_608() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1029();
-            let x_2: *mut lean_object = closed_1034();
+            let x_1: *mut lean_object = closed_609();
+            let x_2: *mut lean_object = closed_614();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -18416,10 +11256,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_574`
-    unsafe fn closed_481() -> *mut lean_object {
+    unsafe fn closed_55() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_482();
-            let x_2: *mut lean_object = closed_1028();
+            let x_1: *mut lean_object = closed_56();
+            let x_2: *mut lean_object = closed_608();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -18433,10 +11273,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_114`
-    unsafe fn closed_1039() -> *mut lean_object {
+    unsafe fn closed_619() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1033();
-            let x_2: *mut lean_object = closed_602();
+            let x_1: *mut lean_object = closed_613();
+            let x_2: *mut lean_object = closed_182();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -18455,9 +11295,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_558`
-    unsafe fn closed_1040() -> *mut lean_object {
+    unsafe fn closed_620() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1033();
+            let x_1: *mut lean_object = closed_613();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -18474,10 +11314,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_559`
-    unsafe fn closed_1038() -> *mut lean_object {
+    unsafe fn closed_618() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1039();
-            let x_2: *mut lean_object = closed_1040();
+            let x_1: *mut lean_object = closed_619();
+            let x_2: *mut lean_object = closed_620();
             let x_3: *mut lean_object = lean_box(2);
             let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
             lean_inc_n(x_2, 1);
@@ -18489,9 +11329,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_560`
-    unsafe fn closed_1037() -> *mut lean_object {
+    unsafe fn closed_617() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1038();
+            let x_1: *mut lean_object = closed_618();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -18508,10 +11348,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_557`
-    unsafe fn closed_1041() -> *mut lean_object {
+    unsafe fn closed_621() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1035();
-            let x_2: *mut lean_object = closed_67();
+            let x_1: *mut lean_object = closed_615();
+            let x_2: *mut lean_object = closed_146();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -18520,10 +11360,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_561`
-    unsafe fn closed_1036() -> *mut lean_object {
+    unsafe fn closed_616() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1037();
-            let x_2: *mut lean_object = closed_1041();
+            let x_1: *mut lean_object = closed_617();
+            let x_2: *mut lean_object = closed_621();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -18537,10 +11377,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_575`
-    unsafe fn closed_480() -> *mut lean_object {
+    unsafe fn closed_54() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_481();
-            let x_2: *mut lean_object = closed_1036();
+            let x_1: *mut lean_object = closed_55();
+            let x_2: *mut lean_object = closed_616();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -18554,10 +11394,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_102`
-    unsafe fn closed_1045() -> *mut lean_object {
+    unsafe fn closed_625() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1032();
-            let x_2: *mut lean_object = closed_603();
+            let x_1: *mut lean_object = closed_612();
+            let x_2: *mut lean_object = closed_183();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -18576,9 +11416,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_553`
-    unsafe fn closed_1046() -> *mut lean_object {
+    unsafe fn closed_626() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1032();
+            let x_1: *mut lean_object = closed_612();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -18595,10 +11435,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_554`
-    unsafe fn closed_1044() -> *mut lean_object {
+    unsafe fn closed_624() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1045();
-            let x_2: *mut lean_object = closed_1046();
+            let x_1: *mut lean_object = closed_625();
+            let x_2: *mut lean_object = closed_626();
             let x_3: *mut lean_object = lean_box(2);
             let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
             lean_inc_n(x_2, 1);
@@ -18610,9 +11450,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_555`
-    unsafe fn closed_1043() -> *mut lean_object {
+    unsafe fn closed_623() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1044();
+            let x_1: *mut lean_object = closed_624();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -18629,10 +11469,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_552`
-    unsafe fn closed_1047() -> *mut lean_object {
+    unsafe fn closed_627() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1035();
-            let x_2: *mut lean_object = closed_77();
+            let x_1: *mut lean_object = closed_615();
+            let x_2: *mut lean_object = closed_150();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -18641,10 +11481,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_556`
-    unsafe fn closed_1042() -> *mut lean_object {
+    unsafe fn closed_622() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1043();
-            let x_2: *mut lean_object = closed_1047();
+            let x_1: *mut lean_object = closed_623();
+            let x_2: *mut lean_object = closed_627();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -18658,10 +11498,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_576`
-    unsafe fn closed_479() -> *mut lean_object {
+    unsafe fn closed_53() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_480();
-            let x_2: *mut lean_object = closed_1042();
+            let x_1: *mut lean_object = closed_54();
+            let x_2: *mut lean_object = closed_622();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -18675,7 +11515,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_6`
-    unsafe fn closed_1052() -> *mut lean_object {
+    unsafe fn closed_632() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt16_add___boxed as *mut core::ffi::c_void, 2, 0);
@@ -18686,9 +11526,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_90`
-    unsafe fn closed_1051() -> *mut lean_object {
+    unsafe fn closed_631() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1052();
+            let x_1: *mut lean_object = closed_632();
             let x_2: u16 = 0u16;
             let x_3: *mut lean_object = lean_box(x_2 as usize);
             lean_inc_n(x_1, 1);
@@ -18708,9 +11548,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_548`
-    unsafe fn closed_1053() -> *mut lean_object {
+    unsafe fn closed_633() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1052();
+            let x_1: *mut lean_object = closed_632();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -18727,10 +11567,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_549`
-    unsafe fn closed_1050() -> *mut lean_object {
+    unsafe fn closed_630() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1051();
-            let x_2: *mut lean_object = closed_1053();
+            let x_1: *mut lean_object = closed_631();
+            let x_2: *mut lean_object = closed_633();
             let x_3: *mut lean_object = lean_box(2);
             let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
             lean_inc_n(x_2, 1);
@@ -18742,9 +11582,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_550`
-    unsafe fn closed_1049() -> *mut lean_object {
+    unsafe fn closed_629() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1050();
+            let x_1: *mut lean_object = closed_630();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -18761,10 +11601,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_547`
-    unsafe fn closed_1054() -> *mut lean_object {
+    unsafe fn closed_634() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1035();
-            let x_2: *mut lean_object = closed_87();
+            let x_1: *mut lean_object = closed_615();
+            let x_2: *mut lean_object = closed_155();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -18773,10 +11613,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_551`
-    unsafe fn closed_1048() -> *mut lean_object {
+    unsafe fn closed_628() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1049();
-            let x_2: *mut lean_object = closed_1054();
+            let x_1: *mut lean_object = closed_629();
+            let x_2: *mut lean_object = closed_634();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -18790,10 +11630,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_577`
-    unsafe fn closed_478() -> *mut lean_object {
+    unsafe fn closed_52() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_479();
-            let x_2: *mut lean_object = closed_1048();
+            let x_1: *mut lean_object = closed_53();
+            let x_2: *mut lean_object = closed_628();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -18807,7 +11647,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_0`
-    unsafe fn closed_1059() -> *mut lean_object {
+    unsafe fn closed_639() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_UInt8_add___boxed as *mut core::ffi::c_void, 2, 0);
@@ -18818,9 +11658,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_179`
-    unsafe fn closed_1058() -> *mut lean_object {
+    unsafe fn closed_638() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1059();
+            let x_1: *mut lean_object = closed_639();
             let x_2: u8 = 0u8;
             let x_3: *mut lean_object = lean_box(x_2 as usize);
             lean_inc_n(x_1, 1);
@@ -18840,9 +11680,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_592`
-    unsafe fn closed_1060() -> *mut lean_object {
+    unsafe fn closed_640() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1059();
+            let x_1: *mut lean_object = closed_639();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -18859,10 +11699,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_593`
-    unsafe fn closed_1057() -> *mut lean_object {
+    unsafe fn closed_637() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1058();
-            let x_2: *mut lean_object = closed_1060();
+            let x_1: *mut lean_object = closed_638();
+            let x_2: *mut lean_object = closed_640();
             let x_3: *mut lean_object = lean_box(2);
             let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
             lean_inc_n(x_2, 1);
@@ -18874,9 +11714,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_594`
-    unsafe fn closed_1056() -> *mut lean_object {
+    unsafe fn closed_636() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1057();
+            let x_1: *mut lean_object = closed_637();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -18893,10 +11733,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_591`
-    unsafe fn closed_1061() -> *mut lean_object {
+    unsafe fn closed_641() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1035();
-            let x_2: *mut lean_object = closed_97();
+            let x_1: *mut lean_object = closed_615();
+            let x_2: *mut lean_object = closed_160();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -18905,10 +11745,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_595`
-    unsafe fn closed_1055() -> *mut lean_object {
+    unsafe fn closed_635() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1056();
-            let x_2: *mut lean_object = closed_1061();
+            let x_1: *mut lean_object = closed_636();
+            let x_2: *mut lean_object = closed_641();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -18922,10 +11762,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_596`
-    unsafe fn closed_477() -> *mut lean_object {
+    unsafe fn closed_51() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_478();
-            let x_2: *mut lean_object = closed_1055();
+            let x_1: *mut lean_object = closed_52();
+            let x_2: *mut lean_object = closed_635();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -18939,7 +11779,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_1`
-    unsafe fn closed_1066() -> *mut lean_object {
+    unsafe fn closed_646() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_Nat_add___boxed as *mut core::ffi::c_void, 2, 0);
@@ -18950,9 +11790,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_39`
-    unsafe fn closed_1065() -> *mut lean_object {
+    unsafe fn closed_645() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1066();
+            let x_1: *mut lean_object = closed_646();
             let x_2: *mut lean_object = lean_box(0);
             lean_inc_n(x_1, 1);
             let x_3: *mut lean_object = {
@@ -18971,9 +11811,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_587`
-    unsafe fn closed_1067() -> *mut lean_object {
+    unsafe fn closed_647() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1066();
+            let x_1: *mut lean_object = closed_646();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -18990,10 +11830,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_588`
-    unsafe fn closed_1064() -> *mut lean_object {
+    unsafe fn closed_644() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1065();
-            let x_2: *mut lean_object = closed_1067();
+            let x_1: *mut lean_object = closed_645();
+            let x_2: *mut lean_object = closed_647();
             let x_3: *mut lean_object = lean_box(2);
             let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
             lean_inc_n(x_2, 1);
@@ -19005,9 +11845,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_589`
-    unsafe fn closed_1063() -> *mut lean_object {
+    unsafe fn closed_643() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1064();
+            let x_1: *mut lean_object = closed_644();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -19024,10 +11864,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_586`
-    unsafe fn closed_1068() -> *mut lean_object {
+    unsafe fn closed_648() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1035();
-            let x_2: *mut lean_object = closed_112();
+            let x_1: *mut lean_object = closed_615();
+            let x_2: *mut lean_object = closed_126();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -19036,10 +11876,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_590`
-    unsafe fn closed_1062() -> *mut lean_object {
+    unsafe fn closed_642() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1063();
-            let x_2: *mut lean_object = closed_1068();
+            let x_1: *mut lean_object = closed_643();
+            let x_2: *mut lean_object = closed_648();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -19053,10 +11893,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_597`
-    unsafe fn closed_476() -> *mut lean_object {
+    unsafe fn closed_50() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_477();
-            let x_2: *mut lean_object = closed_1062();
+            let x_1: *mut lean_object = closed_51();
+            let x_2: *mut lean_object = closed_642();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -19070,7 +11910,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_583`
-    unsafe fn closed_1071() -> *mut lean_object {
+    unsafe fn closed_651() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_Nat_reprFast as *mut core::ffi::c_void, 1, 0);
@@ -19081,9 +11921,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_584`
-    unsafe fn closed_1070() -> *mut lean_object {
+    unsafe fn closed_650() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1071();
+            let x_1: *mut lean_object = closed_651();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -19100,7 +11940,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_581`
-    unsafe fn closed_1073() -> *mut lean_object {
+    unsafe fn closed_653() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("reprFast".as_ptr() as *const core::ffi::c_char, 8);
@@ -19109,10 +11949,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_582`
-    unsafe fn closed_1072() -> *mut lean_object {
+    unsafe fn closed_652() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1073();
-            let x_2: *mut lean_object = closed_112();
+            let x_1: *mut lean_object = closed_653();
+            let x_2: *mut lean_object = closed_126();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -19121,10 +11961,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_585`
-    unsafe fn closed_1069() -> *mut lean_object {
+    unsafe fn closed_649() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1070();
-            let x_2: *mut lean_object = closed_1072();
+            let x_1: *mut lean_object = closed_650();
+            let x_2: *mut lean_object = closed_652();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -19138,10 +11978,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_598`
-    unsafe fn closed_475() -> *mut lean_object {
+    unsafe fn closed_49() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_476();
-            let x_2: *mut lean_object = closed_1069();
+            let x_1: *mut lean_object = closed_50();
+            let x_2: *mut lean_object = closed_649();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -19155,7 +11995,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_2`
-    unsafe fn closed_1076() -> *mut lean_object {
+    unsafe fn closed_656() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -19171,9 +12011,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_3`
-    unsafe fn closed_1075() -> *mut lean_object {
+    unsafe fn closed_655() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1076();
+            let x_1: *mut lean_object = closed_656();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -19190,7 +12030,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_578`
-    unsafe fn closed_1078() -> *mut lean_object {
+    unsafe fn closed_658() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("succ".as_ptr() as *const core::ffi::c_char, 4);
@@ -19199,10 +12039,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_579`
-    unsafe fn closed_1077() -> *mut lean_object {
+    unsafe fn closed_657() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1078();
-            let x_2: *mut lean_object = closed_112();
+            let x_1: *mut lean_object = closed_658();
+            let x_2: *mut lean_object = closed_126();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -19211,10 +12051,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_580`
-    unsafe fn closed_1074() -> *mut lean_object {
+    unsafe fn closed_654() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1075();
-            let x_2: *mut lean_object = closed_1077();
+            let x_1: *mut lean_object = closed_655();
+            let x_2: *mut lean_object = closed_657();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -19228,10 +12068,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_599`
-    unsafe fn closed_474() -> *mut lean_object {
+    unsafe fn closed_48() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_475();
-            let x_2: *mut lean_object = closed_1074();
+            let x_1: *mut lean_object = closed_49();
+            let x_2: *mut lean_object = closed_654();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -19244,45 +12084,129 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralString._closed_1`
-    unsafe fn closed_1080() -> *mut lean_object {
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.builtinFolders._closed_4`
+    unsafe fn closed_666() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_mkStringLit___boxed
-                        as *mut core::ffi::c_void,
-                    7,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralString._closed_0`
-    unsafe fn closed_1081() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_ConstantFold_getStringLit___boxed
-                        as *mut core::ffi::c_void,
-                    6,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralString._closed_2`
-    unsafe fn closed_1079() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_1080();
-            let x_2: *mut lean_object = closed_1081();
+            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders;
+            let x_2: *mut lean_object = l_Lean_Compiler_LCNF_Simp_ConstantFold_arithmeticFolders;
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_List_appendTR___redArg(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.builtinFolders._closed_5`
+    unsafe fn closed_665() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders;
+            let x_2: *mut lean_object = closed_666();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_List_appendTR___redArg(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.builtinFolders._closed_6`
+    unsafe fn closed_664() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                l_Lean_Compiler_LCNF_Simp_ConstantFold_higherOrderLiteralFolders;
+            let x_2: *mut lean_object = closed_665();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_List_appendTR___redArg(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.builtinFolders._closed_7`
+    unsafe fn closed_663() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_Simp_ConstantFold_stringFolders;
+            let x_2: *mut lean_object = closed_664();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_List_appendTR___redArg(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.builtinFolders._closed_8`
+    unsafe fn closed_662() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_Simp_ConstantFold_hashFolders;
+            let x_2: *mut lean_object = closed_663();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_List_appendTR___redArg(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.builtinFolders._closed_9`
+    unsafe fn closed_661() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_Simp_ConstantFold_charFolders;
+            let x_2: *mut lean_object = closed_662();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_List_appendTR___redArg(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.builtinFolders._closed_10`
+    unsafe fn closed_660() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_Simp_ConstantFold_taskFolders;
+            let x_2: *mut lean_object = closed_661();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_List_appendTR___redArg(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.addMessageContextPartial._at_.Lean.throwError._at_.Lean.ofExcept._at_._private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.getFolder.spec_0.spec_0.spec_1._closed_0`
+    unsafe fn closed_669() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg();
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.builtinFolders._closed_2`
+    unsafe fn closed_668() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_669();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.builtinFolders._closed_0`
+    unsafe fn closed_671() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = lean_box(16);
+            let x_3: *mut lean_object = l_Array_replicate(lean_box(0), x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.builtinFolders._closed_1`
+    unsafe fn closed_670() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_671();
+            let x_2: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(0, 2, 0);
                 lean_ctor_set(o, 0, x_2);
@@ -19293,12 +12217,37 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.builtinFolders`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_builtinFolders() -> *mut lean_object {
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.builtinFolders._closed_3`
+    unsafe fn closed_667() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_0();
+            let x_1: *mut lean_object = closed_668();
+            let x_2: *mut lean_object = closed_670();
+            let x_3: u8 = 1u8;
             lean_inc_n(x_1, 1);
-            x_1
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 1);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_4, 2 * 8 + 0, x_3);
+            x_4
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.builtinFolders._closed_11`
+    unsafe fn closed_659() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_660();
+            let x_2: *mut lean_object = closed_667();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object =
+                l_List_foldl___at___00Lean_Compiler_LCNF_Simp_ConstantFold_builtinFolders_spec__1(
+                    x_2, x_1,
+                );
+            x_3
         }
     }
 
@@ -19306,7 +12255,17 @@ pub mod init {
     pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt8() -> *mut lean_object
     {
         unsafe {
-            let x_1: *mut lean_object = closed_13();
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt16`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt16() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -19316,65 +12275,57 @@ pub mod init {
     pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt32() -> *mut lean_object
     {
         unsafe {
-            let x_1: *mut lean_object = closed_16();
+            let x_1: *mut lean_object = closed_6();
             lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_relationFolders() -> *mut lean_object
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt64`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt64() -> *mut lean_object
     {
         unsafe {
-            let x_1: *mut lean_object = closed_19();
+            let x_1: *mut lean_object = closed_9();
             lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralNat`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralNat() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_143();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_stringFolders() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_146();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightNeutral._auto_3`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightNeutral___auto__3()
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftNeutral___auto__1()
     -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_180();
+            let x_1: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.higherOrderLiteralFolders`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_higherOrderLiteralFolders()
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightNeutral._auto_1`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightNeutral___auto__1()
     -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_211();
+            let x_1: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralBool`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralBool() -> *mut lean_object
-    {
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftAnnihilator._auto_1`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftAnnihilator___auto__1()
+    -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_216();
+            let x_1: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightAnnihilator._auto_1`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightAnnihilator___auto__1()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -19384,16 +12335,67 @@ pub mod init {
     pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_sameArg___auto__1()
     -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_180();
+            let x_1: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.taskFolders`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_taskFolders() -> *mut lean_object {
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.idempotent._auto_1`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_idempotent___auto__1()
+    -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_219();
+            let x_1: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightNeutral._auto_1`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightNeutral___auto__1()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightNeutral._auto_3`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightNeutral___auto__3()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightAnnihilator._auto_1`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightAnnihilator___auto__1()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightAnnihilator._auto_3`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightAnnihilator___auto__3()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.higherOrderLiteralFolders`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_higherOrderLiteralFolders()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_43();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -19408,131 +12410,33 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt64`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt64() -> *mut lean_object
-    {
-        unsafe {
-            let x_1: *mut lean_object = closed_225();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.hashFolders`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_hashFolders() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_228();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightAnnihilator._auto_1`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightAnnihilator___auto__1()
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_97._boxed_const_1`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_arithmeticFolders___closed__97___boxed__const__1()
     -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_180();
-            lean_inc_n(x_1, 1);
-            x_1
+            let x_1: u32 = 0u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
         }
     }
 
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightAnnihilator._auto_1`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightAnnihilator___auto__1()
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_153._boxed_const_1`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_arithmeticFolders___closed__153___boxed__const__1()
     -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_180();
-            lean_inc_n(x_1, 1);
-            x_1
+            let x_1: u32 = 1u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
         }
     }
 
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftNeutral___auto__1()
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_157._boxed_const_1`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_arithmeticFolders___closed__157___boxed__const__1()
     -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_180();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.charFolders`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_charFolders() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_234();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralChar`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralChar() -> *mut lean_object
-    {
-        unsafe {
-            let x_1: *mut lean_object = closed_241();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.idempotent._auto_1`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_idempotent___auto__1()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_180();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders() -> *mut lean_object
-    {
-        unsafe {
-            let x_1: *mut lean_object = closed_244();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightAnnihilator._auto_3`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightAnnihilator___auto__3()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_180();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightNeutral._auto_1`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightNeutral___auto__1()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_180();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightNeutral._auto_1`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightNeutral___auto__1()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_180();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt16`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt16() -> *mut lean_object
-    {
-        unsafe {
-            let x_1: *mut lean_object = closed_471();
-            lean_inc_n(x_1, 1);
-            x_1
+            let x_1: u32 = 4294967295u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
         }
     }
 
@@ -19540,27 +12444,16 @@ pub mod init {
     pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_arithmeticFolders() -> *mut lean_object
     {
         unsafe {
-            let x_1: *mut lean_object = closed_474();
+            let x_1: *mut lean_object = closed_48();
             lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralString`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralString() -> *mut lean_object
-    {
+    /// `Lean.Compiler.LCNF.Simp.ConstantFold.builtinFolders`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_builtinFolders() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1079();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftAnnihilator._auto_1`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftAnnihilator___auto__1()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_180();
+            let x_1: *mut lean_object = closed_659();
             lean_inc_n(x_1, 1);
             x_1
         }

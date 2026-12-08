@@ -106,81 +106,6 @@ pub mod init {
     #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
     use slean_rt::lean::*;
 
-    unsafe extern "C" {
-        fn l_Lean_Diff_instBEqAction_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Diff_instHashableAction_hash___boxed(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_Diff_instReprAction_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Diff_instToStringAction___lam__0___boxed(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-    }
-
-    /// `Lean.Diff.instHashableAction._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Diff_instHashableAction_hash___boxed as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Diff.instToStringAction._closed_0`
-    unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Diff_instToStringAction___lam__0___boxed as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Diff.instReprAction._closed_0`
-    unsafe fn closed_2() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Diff_instReprAction_repr___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Diff.instBEqAction._closed_0`
-    unsafe fn closed_3() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Diff_instBEqAction_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
     /// `Lean.Diff.instInhabitedAction.default`
     pub unsafe fn init_l_Lean_Diff_instInhabitedAction_default() -> u8 {
         unsafe {
@@ -189,46 +114,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Diff.instHashableAction`
-    pub unsafe fn init_l_Lean_Diff_instHashableAction() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `Lean.Diff.instInhabitedAction`
     pub unsafe fn init_l_Lean_Diff_instInhabitedAction() -> u8 {
         unsafe {
             let x_1: u8 = 0u8;
-            x_1
-        }
-    }
-
-    /// `Lean.Diff.instToStringAction`
-    pub unsafe fn init_l_Lean_Diff_instToStringAction() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_1();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Diff.instReprAction`
-    pub unsafe fn init_l_Lean_Diff_instReprAction() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_2();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Diff.instBEqAction`
-    pub unsafe fn init_l_Lean_Diff_instBEqAction() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_3();
-            lean_inc_n(x_1, 1);
             x_1
         }
     }

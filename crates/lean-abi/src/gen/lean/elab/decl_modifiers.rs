@@ -261,207 +261,16 @@ pub mod init {
     #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
     use slean_rt::lean::*;
 
-    unsafe extern "C" {
-        fn l_Array_mkEmpty(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-        fn l_Function_comp(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Elab_instBEqComputeKind_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        static l_Lean_Elab_instInhabitedModifiers_default: *mut lean_object;
-        fn l_Lean_Elab_instReprComputeKind_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Elab_instToFormatModifiers___lam__0(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_Elab_instToFormatModifiers___lam__1(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Elab_instToStringModifiers___lam__0(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_Elab_instToStringVisibility___lam__0___boxed(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Std_instToFormatFormat___lam__0___boxed(a0: *mut lean_object) -> *mut lean_object;
-    }
-
-    /// `Lean.Elab.instToFormatModifiers._closed_1`
-    unsafe fn closed_2() -> *mut lean_object {
+    /// `Lean.Elab.instInhabitedVisibility.default`
+    pub unsafe fn init_l_Lean_Elab_instInhabitedVisibility_default() -> u8 {
         unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Std_instToFormatFormat___lam__0___boxed as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
+            let x_1: u8 = 0u8;
             x_1
         }
     }
 
-    /// `Lean.Elab.instToFormatModifiers._closed_0`
-    unsafe fn closed_3() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_instToFormatModifiers___lam__0 as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.instToFormatModifiers._closed_2`
-    unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_2();
-            let x_2: *mut lean_object = closed_3();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_instToFormatModifiers___lam__1 as *mut core::ffi::c_void,
-                    3,
-                    2,
-                );
-                lean_closure_set(c, 0, x_2);
-                lean_closure_set(c, 1, x_1);
-                c
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Elab.instToStringModifiers._closed_0`
-    unsafe fn closed_4() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_instToStringModifiers___lam__0 as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.instToStringModifiers._closed_1`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_1();
-            let x_2: *mut lean_object = closed_4();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let c = lean_alloc_closure(l_Function_comp as *mut core::ffi::c_void, 6, 5);
-                lean_closure_set(c, 0, lean_box(0));
-                lean_closure_set(c, 1, lean_box(0));
-                lean_closure_set(c, 2, lean_box(0));
-                lean_closure_set(c, 3, x_2);
-                lean_closure_set(c, 4, x_1);
-                c
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Elab.instReprComputeKind._closed_0`
-    unsafe fn closed_5() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_instReprComputeKind_repr___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.instBEqComputeKind._closed_0`
-    unsafe fn closed_6() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_instBEqComputeKind_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.instInhabitedModifiers.default._closed_0`
-    unsafe fn closed_8() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Elab.instInhabitedModifiers.default._closed_1`
-    unsafe fn closed_7() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_8();
-            let x_2: u8 = 2u8;
-            let x_3: u8 = 0u8;
-            let x_4: u8 = 0u8;
-            let x_5: u8 = 0u8;
-            let x_6: *mut lean_object = lean_box(0);
-            let x_7: *mut lean_object = lean_box(0);
-            lean_inc_n(x_1, 1);
-            let x_8: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 3, 5);
-                lean_ctor_set(o, 0, x_7);
-                lean_ctor_set(o, 1, x_6);
-                lean_ctor_set(o, 2, x_1);
-                o
-            };
-            lean_ctor_set_uint8(x_8, 3 * 8 + 0, x_5);
-            lean_ctor_set_uint8(x_8, 3 * 8 + 1, x_4);
-            lean_ctor_set_uint8(x_8, 3 * 8 + 2, x_3);
-            lean_ctor_set_uint8(x_8, 3 * 8 + 3, x_2);
-            lean_ctor_set_uint8(x_8, 3 * 8 + 4, x_4);
-            x_8
-        }
-    }
-
-    /// `Lean.Elab.instToStringVisibility._closed_0`
-    unsafe fn closed_9() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_instToStringVisibility___lam__0___boxed as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.instInhabitedComputeKind`
-    pub unsafe fn init_l_Lean_Elab_instInhabitedComputeKind() -> u8 {
+    /// `Lean.Elab.instInhabitedVisibility`
+    pub unsafe fn init_l_Lean_Elab_instInhabitedVisibility() -> u8 {
         unsafe {
             let x_1: u8 = 0u8;
             x_1
@@ -476,80 +285,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Elab.instToStringModifiers`
-    pub unsafe fn init_l_Lean_Elab_instToStringModifiers() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `Lean.Elab.instInhabitedRecKind`
     pub unsafe fn init_l_Lean_Elab_instInhabitedRecKind() -> u8 {
         unsafe {
             let x_1: u8 = 0u8;
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.instReprComputeKind`
-    pub unsafe fn init_l_Lean_Elab_instReprComputeKind() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_5();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.instInhabitedVisibility`
-    pub unsafe fn init_l_Lean_Elab_instInhabitedVisibility() -> u8 {
-        unsafe {
-            let x_1: u8 = 0u8;
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.instBEqComputeKind`
-    pub unsafe fn init_l_Lean_Elab_instBEqComputeKind() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_6();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.instInhabitedModifiers.default`
-    pub unsafe fn init_l_Lean_Elab_instInhabitedModifiers_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_7();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.instInhabitedVisibility.default`
-    pub unsafe fn init_l_Lean_Elab_instInhabitedVisibility_default() -> u8 {
-        unsafe {
-            let x_1: u8 = 0u8;
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.instToFormatModifiers`
-    pub unsafe fn init_l_Lean_Elab_instToFormatModifiers() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_1();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.instToStringVisibility`
-    pub unsafe fn init_l_Lean_Elab_instToStringVisibility() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_9();
-            lean_inc_n(x_1, 1);
             x_1
         }
     }
@@ -562,11 +301,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Elab.instInhabitedModifiers`
-    pub unsafe fn init_l_Lean_Elab_instInhabitedModifiers() -> *mut lean_object {
+    /// `Lean.Elab.instInhabitedComputeKind`
+    pub unsafe fn init_l_Lean_Elab_instInhabitedComputeKind() -> u8 {
         unsafe {
-            let x_1: *mut lean_object = l_Lean_Elab_instInhabitedModifiers_default;
-            lean_inc_n(x_1, 1);
+            let x_1: u8 = 0u8;
             x_1
         }
     }

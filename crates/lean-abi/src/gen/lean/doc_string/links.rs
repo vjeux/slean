@@ -28,30 +28,8 @@ pub mod init {
         static l___private_Lean_DocString_Links_0__Lean_domainMap: *mut lean_object;
     }
 
-    /// `_private.Lean.DocString.Links.0.Lean.fallbackManualRoot._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_mk_string_from_bytes(
-                "https://lean-lang.org/doc/reference/latest/".as_ptr() as *const core::ffi::c_char,
-                43,
-            );
-            x_1
-        }
-    }
-
-    /// `Lean.errorExplanationManualDomain._closed_0`
-    unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_mk_string_from_bytes(
-                "Manual.errorExplanation".as_ptr() as *const core::ffi::c_char,
-                23,
-            );
-            x_1
-        }
-    }
-
     /// `_private.Lean.DocString.Links.0.Lean.domainMap._closed_7`
-    unsafe fn closed_4() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(16);
@@ -61,9 +39,9 @@ pub mod init {
     }
 
     /// `_private.Lean.DocString.Links.0.Lean.domainMap._closed_8`
-    unsafe fn closed_3() -> *mut lean_object {
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_4();
+            let x_1: *mut lean_object = closed_2();
             let x_2: *mut lean_object = lean_box(0);
             lean_inc_n(x_1, 1);
             let x_3: *mut lean_object = {
@@ -76,8 +54,19 @@ pub mod init {
         }
     }
 
+    /// `Lean.errorExplanationManualDomain._closed_0`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "Manual.errorExplanation".as_ptr() as *const core::ffi::c_char,
+                23,
+            );
+            x_1
+        }
+    }
+
     /// `_private.Lean.DocString.Links.0.Lean.domainMap._closed_3`
-    unsafe fn closed_8() -> *mut lean_object {
+    unsafe fn closed_7() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "errorExplanation".as_ptr() as *const core::ffi::c_char,
@@ -88,10 +77,10 @@ pub mod init {
     }
 
     /// `_private.Lean.DocString.Links.0.Lean.domainMap._closed_4`
-    unsafe fn closed_7() -> *mut lean_object {
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1();
-            let x_2: *mut lean_object = closed_8();
+            let x_1: *mut lean_object = closed_6();
+            let x_2: *mut lean_object = closed_7();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -105,10 +94,10 @@ pub mod init {
     }
 
     /// `_private.Lean.DocString.Links.0.Lean.domainMap._closed_5`
-    unsafe fn closed_6() -> *mut lean_object {
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_7();
+            let x_2: *mut lean_object = closed_5();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(1, 2, 0);
@@ -121,7 +110,7 @@ pub mod init {
     }
 
     /// `_private.Lean.DocString.Links.0.Lean.domainMap._closed_1`
-    unsafe fn closed_10() -> *mut lean_object {
+    unsafe fn closed_9() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "Verso.Genre.Manual.section".as_ptr() as *const core::ffi::c_char,
@@ -132,7 +121,7 @@ pub mod init {
     }
 
     /// `_private.Lean.DocString.Links.0.Lean.domainMap._closed_0`
-    unsafe fn closed_11() -> *mut lean_object {
+    unsafe fn closed_10() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("section".as_ptr() as *const core::ffi::c_char, 7);
@@ -141,10 +130,10 @@ pub mod init {
     }
 
     /// `_private.Lean.DocString.Links.0.Lean.domainMap._closed_2`
-    unsafe fn closed_9() -> *mut lean_object {
+    unsafe fn closed_8() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_10();
-            let x_2: *mut lean_object = closed_11();
+            let x_1: *mut lean_object = closed_9();
+            let x_2: *mut lean_object = closed_10();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -158,10 +147,10 @@ pub mod init {
     }
 
     /// `_private.Lean.DocString.Links.0.Lean.domainMap._closed_6`
-    unsafe fn closed_5() -> *mut lean_object {
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_6();
-            let x_2: *mut lean_object = closed_9();
+            let x_1: *mut lean_object = closed_4();
+            let x_2: *mut lean_object = closed_8();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -175,19 +164,18 @@ pub mod init {
     }
 
     /// `_private.Lean.DocString.Links.0.Lean.domainMap._closed_9`
-    unsafe fn closed_2() -> *mut lean_object {
+    unsafe fn closed_0() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_3();
-            let x_2: *mut lean_object = closed_5();
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_3();
             lean_inc_n(x_1, 1);
             let x_3: *mut lean_object = l_List_forIn_x27_loop___at___00Std_DHashMap_Internal_Raw_u2080_Const_insertMany___at___00__private_Lean_DocString_Links_0__Lean_domainMap_spec__0_spec__1___redArg(x_2, x_1);
             x_3
         }
     }
 
-    /// `_private.Lean.DocString.Links.0.Lean.fallbackManualRoot`
-    pub unsafe fn init_l___private_Lean_DocString_Links_0__Lean_fallbackManualRoot()
-    -> *mut lean_object {
+    /// `_private.Lean.DocString.Links.0.Lean.domainMap`
+    pub unsafe fn init_l___private_Lean_DocString_Links_0__Lean_domainMap() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
@@ -214,24 +202,6 @@ pub mod init {
                 }
                 _ => lean_internal_panic_unreachable(),
             }
-        }
-    }
-
-    /// `Lean.errorExplanationManualDomain`
-    pub unsafe fn init_l_Lean_errorExplanationManualDomain() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_1();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.DocString.Links.0.Lean.domainMap`
-    pub unsafe fn init_l___private_Lean_DocString_Links_0__Lean_domainMap() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_2();
-            lean_inc_n(x_1, 1);
-            x_1
         }
     }
 }

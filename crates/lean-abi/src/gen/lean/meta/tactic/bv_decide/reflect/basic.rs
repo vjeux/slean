@@ -791,11 +791,11 @@ pub mod init {
         fn l_Lean_mkConst(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
     }
 
-    /// `Lean.Meta.Tactic.BVDecide.instToExprBVUnOp._lam_0._closed_0`
+    /// `Lean.Meta.Tactic.BVDecide.instToExprBVBinOp._lam_0._closed_3`
     unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("BVUnOp".as_ptr() as *const core::ffi::c_char, 6);
+                lean_mk_string_from_bytes("BVBinOp".as_ptr() as *const core::ffi::c_char, 7);
             x_1
         }
     }
@@ -827,7 +827,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Tactic.BVDecide.instToExprBVUnOp._closed_1`
+    /// `Lean.Meta.Tactic.BVDecide.instToExprBVBinOp._closed_1`
     unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_3();
@@ -843,7 +843,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Tactic.BVDecide.instToExprBVUnOp._closed_2`
+    /// `Lean.Meta.Tactic.BVDecide.instToExprBVBinOp._closed_2`
     unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
@@ -854,12 +854,13 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Tactic.BVDecide.instToExprBVUnOp._closed_0`
+    /// `Lean.Meta.Tactic.BVDecide.instToExprBVBinOp._closed_0`
     unsafe fn closed_7() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
-                    l_Lean_Meta_Tactic_BVDecide_instToExprBVUnOp___lam__0 as *mut core::ffi::c_void,
+                    l_Lean_Meta_Tactic_BVDecide_instToExprBVBinOp___lam__0___boxed
+                        as *mut core::ffi::c_void,
                     1,
                     0,
                 );
@@ -869,7 +870,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Tactic.BVDecide.instToExprBVUnOp._closed_3`
+    /// `Lean.Meta.Tactic.BVDecide.instToExprBVBinOp._closed_3`
     unsafe fn closed_0() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_1();
@@ -886,16 +887,16 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Tactic.BVDecide.instToExprBVBinOp._lam_0._closed_3`
+    /// `Lean.Meta.Tactic.BVDecide.instToExprBVUnOp._lam_0._closed_0`
     unsafe fn closed_11() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("BVBinOp".as_ptr() as *const core::ffi::c_char, 7);
+                lean_mk_string_from_bytes("BVUnOp".as_ptr() as *const core::ffi::c_char, 6);
             x_1
         }
     }
 
-    /// `Lean.Meta.Tactic.BVDecide.instToExprBVBinOp._closed_1`
+    /// `Lean.Meta.Tactic.BVDecide.instToExprBVUnOp._closed_1`
     unsafe fn closed_10() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_11();
@@ -911,7 +912,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Tactic.BVDecide.instToExprBVBinOp._closed_2`
+    /// `Lean.Meta.Tactic.BVDecide.instToExprBVUnOp._closed_2`
     unsafe fn closed_9() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
@@ -922,13 +923,12 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Tactic.BVDecide.instToExprBVBinOp._closed_0`
+    /// `Lean.Meta.Tactic.BVDecide.instToExprBVUnOp._closed_0`
     unsafe fn closed_12() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
-                    l_Lean_Meta_Tactic_BVDecide_instToExprBVBinOp___lam__0___boxed
-                        as *mut core::ffi::c_void,
+                    l_Lean_Meta_Tactic_BVDecide_instToExprBVUnOp___lam__0 as *mut core::ffi::c_void,
                     1,
                     0,
                 );
@@ -938,7 +938,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Tactic.BVDecide.instToExprBVBinOp._closed_3`
+    /// `Lean.Meta.Tactic.BVDecide.instToExprBVUnOp._closed_3`
     unsafe fn closed_8() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_9();
@@ -955,16 +955,16 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Tactic.BVDecide.instToExprBVPred.go._closed_0`
+    /// `Lean.Meta.Tactic.BVDecide.instToExprBVBinPred._lam_0._closed_0`
     unsafe fn closed_16() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("BVPred".as_ptr() as *const core::ffi::c_char, 6);
+                lean_mk_string_from_bytes("BVBinPred".as_ptr() as *const core::ffi::c_char, 9);
             x_1
         }
     }
 
-    /// `Lean.Meta.Tactic.BVDecide.instToExprBVPred._closed_1`
+    /// `Lean.Meta.Tactic.BVDecide.instToExprBVBinPred._closed_1`
     unsafe fn closed_15() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_16();
@@ -980,7 +980,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Tactic.BVDecide.instToExprBVPred._closed_2`
+    /// `Lean.Meta.Tactic.BVDecide.instToExprBVBinPred._closed_2`
     unsafe fn closed_14() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
@@ -991,12 +991,13 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Tactic.BVDecide.instToExprBVPred._closed_0`
+    /// `Lean.Meta.Tactic.BVDecide.instToExprBVBinPred._closed_0`
     unsafe fn closed_17() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
-                    l_Lean_Meta_Tactic_BVDecide_instToExprBVPred_go as *mut core::ffi::c_void,
+                    l_Lean_Meta_Tactic_BVDecide_instToExprBVBinPred___lam__0___boxed
+                        as *mut core::ffi::c_void,
                     1,
                     0,
                 );
@@ -1006,7 +1007,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Tactic.BVDecide.instToExprBVPred._closed_3`
+    /// `Lean.Meta.Tactic.BVDecide.instToExprBVBinPred._closed_3`
     unsafe fn closed_13() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_14();
@@ -1092,16 +1093,16 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Tactic.BVDecide.instToExprBVBinPred._lam_0._closed_0`
+    /// `Lean.Meta.Tactic.BVDecide.instToExprBVPred.go._closed_0`
     unsafe fn closed_26() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("BVBinPred".as_ptr() as *const core::ffi::c_char, 9);
+                lean_mk_string_from_bytes("BVPred".as_ptr() as *const core::ffi::c_char, 6);
             x_1
         }
     }
 
-    /// `Lean.Meta.Tactic.BVDecide.instToExprBVBinPred._closed_1`
+    /// `Lean.Meta.Tactic.BVDecide.instToExprBVPred._closed_1`
     unsafe fn closed_25() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_26();
@@ -1117,7 +1118,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Tactic.BVDecide.instToExprBVBinPred._closed_2`
+    /// `Lean.Meta.Tactic.BVDecide.instToExprBVPred._closed_2`
     unsafe fn closed_24() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
@@ -1128,13 +1129,12 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Tactic.BVDecide.instToExprBVBinPred._closed_0`
+    /// `Lean.Meta.Tactic.BVDecide.instToExprBVPred._closed_0`
     unsafe fn closed_27() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
-                    l_Lean_Meta_Tactic_BVDecide_instToExprBVBinPred___lam__0___boxed
-                        as *mut core::ffi::c_void,
+                    l_Lean_Meta_Tactic_BVDecide_instToExprBVPred_go as *mut core::ffi::c_void,
                     1,
                     0,
                 );
@@ -1144,7 +1144,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Tactic.BVDecide.instToExprBVBinPred._closed_3`
+    /// `Lean.Meta.Tactic.BVDecide.instToExprBVPred._closed_3`
     unsafe fn closed_23() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_24();
@@ -1161,8 +1161,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Tactic.BVDecide.instToExprBVUnOp`
-    pub unsafe fn init_l_Lean_Meta_Tactic_BVDecide_instToExprBVUnOp() -> *mut lean_object {
+    /// `Lean.Meta.Tactic.BVDecide.instToExprBVBinOp`
+    pub unsafe fn init_l_Lean_Meta_Tactic_BVDecide_instToExprBVBinOp() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
@@ -1170,8 +1170,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Tactic.BVDecide.instToExprBVBinOp`
-    pub unsafe fn init_l_Lean_Meta_Tactic_BVDecide_instToExprBVBinOp() -> *mut lean_object {
+    /// `Lean.Meta.Tactic.BVDecide.instToExprBVUnOp`
+    pub unsafe fn init_l_Lean_Meta_Tactic_BVDecide_instToExprBVUnOp() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_8();
             lean_inc_n(x_1, 1);
@@ -1179,8 +1179,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Tactic.BVDecide.instToExprBVPred`
-    pub unsafe fn init_l_Lean_Meta_Tactic_BVDecide_instToExprBVPred() -> *mut lean_object {
+    /// `Lean.Meta.Tactic.BVDecide.instToExprBVBinPred`
+    pub unsafe fn init_l_Lean_Meta_Tactic_BVDecide_instToExprBVBinPred() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_13();
             lean_inc_n(x_1, 1);
@@ -1197,8 +1197,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Tactic.BVDecide.instToExprBVBinPred`
-    pub unsafe fn init_l_Lean_Meta_Tactic_BVDecide_instToExprBVBinPred() -> *mut lean_object {
+    /// `Lean.Meta.Tactic.BVDecide.instToExprBVPred`
+    pub unsafe fn init_l_Lean_Meta_Tactic_BVDecide_instToExprBVPred() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_23();
             lean_inc_n(x_1, 1);

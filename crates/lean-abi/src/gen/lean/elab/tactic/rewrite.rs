@@ -40,17 +40,6 @@ pub mod init {
             a0: *mut lean_object,
             a1: *mut lean_object,
         ) -> *mut lean_object;
-        fn l___private_Lean_Elab_Tactic_Rewrite_0__Lean_Elab_Tactic_elabRewriteConfig_evalConfigItem___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-        ) -> *mut lean_object;
         fn l___private_Lean_Elab_Tactic_Rewrite_0__Lean_Elab_Tactic_instEvalExprConfig_evalExpr___boxed(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -166,19 +155,8 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.elabRewriteConfig.evalConfigItem._closed_0`
-    unsafe fn closed_9() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l___private_Lean_Elab_Tactic_Rewrite_0__Lean_Elab_Tactic_elabRewriteConfig_evalConfigItem___lam__0___boxed as *mut core::ffi::c_void, 9, 0);
-                c
-            };
-            x_1
-        }
-    }
-
     /// `_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.evalRewriteSeq._regBuiltin.Lean.Elab.Tactic.evalRewriteSeq_1._closed_1`
-    unsafe fn closed_11() -> *mut lean_object {
+    unsafe fn closed_10() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("rewriteSeq".as_ptr() as *const core::ffi::c_char, 10);
@@ -187,7 +165,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.evalRewriteSeq._regBuiltin.Lean.Elab.Tactic.evalRewriteSeq_1._closed_0`
-    unsafe fn closed_12() -> *mut lean_object {
+    unsafe fn closed_11() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Tactic".as_ptr() as *const core::ffi::c_char, 6);
@@ -196,7 +174,7 @@ pub mod init {
     }
 
     /// `WellFounded.opaqueFix₃._at_.Lean.Elab.Tactic.foldRWRulesSeq.spec_1._redArg._lam_2._closed_1`
-    unsafe fn closed_13() -> *mut lean_object {
+    unsafe fn closed_12() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Parser".as_ptr() as *const core::ffi::c_char, 6);
@@ -205,11 +183,11 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.evalRewriteSeq._regBuiltin.Lean.Elab.Tactic.evalRewriteSeq_1._closed_2`
-    unsafe fn closed_10() -> *mut lean_object {
+    unsafe fn closed_9() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_11();
-            let x_2: *mut lean_object = closed_12();
-            let x_3: *mut lean_object = closed_13();
+            let x_1: *mut lean_object = closed_10();
+            let x_2: *mut lean_object = closed_11();
+            let x_3: *mut lean_object = closed_12();
             let x_4: *mut lean_object = closed_7();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -221,7 +199,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.evalRewriteSeq._regBuiltin.Lean.Elab.Tactic.evalRewriteSeq_1._closed_4`
-    unsafe fn closed_15() -> *mut lean_object {
+    unsafe fn closed_14() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "evalRewriteSeq".as_ptr() as *const core::ffi::c_char,
@@ -232,7 +210,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.evalRewriteSeq._regBuiltin.Lean.Elab.Tactic.evalRewriteSeq_1._closed_3`
-    unsafe fn closed_16() -> *mut lean_object {
+    unsafe fn closed_15() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Elab".as_ptr() as *const core::ffi::c_char, 4);
@@ -241,11 +219,11 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.evalRewriteSeq._regBuiltin.Lean.Elab.Tactic.evalRewriteSeq_1._closed_5`
-    unsafe fn closed_14() -> *mut lean_object {
+    unsafe fn closed_13() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_15();
-            let x_2: *mut lean_object = closed_12();
-            let x_3: *mut lean_object = closed_16();
+            let x_1: *mut lean_object = closed_14();
+            let x_2: *mut lean_object = closed_11();
+            let x_3: *mut lean_object = closed_15();
             let x_4: *mut lean_object = closed_7();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -257,7 +235,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.evalRewriteSeq._regBuiltin.Lean.Elab.Tactic.evalRewriteSeq.declRange_3._closed_4`
-    unsafe fn closed_19() -> *mut lean_object {
+    unsafe fn closed_18() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(66);
             let x_2: *mut lean_object = lean_box(71);
@@ -272,7 +250,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.evalRewriteSeq._regBuiltin.Lean.Elab.Tactic.evalRewriteSeq.declRange_3._closed_3`
-    unsafe fn closed_20() -> *mut lean_object {
+    unsafe fn closed_19() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(52);
             let x_2: *mut lean_object = lean_box(71);
@@ -287,12 +265,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.evalRewriteSeq._regBuiltin.Lean.Elab.Tactic.evalRewriteSeq.declRange_3._closed_5`
-    unsafe fn closed_18() -> *mut lean_object {
+    unsafe fn closed_17() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(66);
-            let x_2: *mut lean_object = closed_19();
+            let x_2: *mut lean_object = closed_18();
             let x_3: *mut lean_object = lean_box(52);
-            let x_4: *mut lean_object = closed_20();
+            let x_4: *mut lean_object = closed_19();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -308,7 +286,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.evalRewriteSeq._regBuiltin.Lean.Elab.Tactic.evalRewriteSeq.declRange_3._closed_1`
-    unsafe fn closed_22() -> *mut lean_object {
+    unsafe fn closed_21() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(91);
             let x_2: *mut lean_object = lean_box(78);
@@ -323,7 +301,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.evalRewriteSeq._regBuiltin.Lean.Elab.Tactic.evalRewriteSeq.declRange_3._closed_0`
-    unsafe fn closed_23() -> *mut lean_object {
+    unsafe fn closed_22() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(48);
             let x_2: *mut lean_object = lean_box(71);
@@ -338,12 +316,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.evalRewriteSeq._regBuiltin.Lean.Elab.Tactic.evalRewriteSeq.declRange_3._closed_2`
-    unsafe fn closed_21() -> *mut lean_object {
+    unsafe fn closed_20() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(91);
-            let x_2: *mut lean_object = closed_22();
+            let x_2: *mut lean_object = closed_21();
             let x_3: *mut lean_object = lean_box(48);
-            let x_4: *mut lean_object = closed_23();
+            let x_4: *mut lean_object = closed_22();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -359,10 +337,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.evalRewriteSeq._regBuiltin.Lean.Elab.Tactic.evalRewriteSeq.declRange_3._closed_6`
-    unsafe fn closed_17() -> *mut lean_object {
+    unsafe fn closed_16() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_18();
-            let x_2: *mut lean_object = closed_21();
+            let x_1: *mut lean_object = closed_17();
+            let x_2: *mut lean_object = closed_20();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -385,23 +363,13 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.elabRewriteConfig.evalConfigItem`
-    pub unsafe fn init_l___private_Lean_Elab_Tactic_Rewrite_0__Lean_Elab_Tactic_elabRewriteConfig_evalConfigItem()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_9();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.evalRewriteSeq._regBuiltin.Lean.Elab.Tactic.evalRewriteSeq_1`
     pub unsafe fn reg_l___private_Lean_Elab_Tactic_Rewrite_0__Lean_Elab_Tactic_evalRewriteSeq___regBuiltin_Lean_Elab_Tactic_evalRewriteSeq__1()
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Tactic_tacticElabAttribute;
-            let x_3: *mut lean_object = closed_10();
-            let x_4: *mut lean_object = closed_14();
+            let x_3: *mut lean_object = closed_9();
+            let x_4: *mut lean_object = closed_13();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
                     l_Lean_Elab_Tactic_evalRewriteSeq___boxed as *mut core::ffi::c_void,
@@ -422,8 +390,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Elab_Tactic_Rewrite_0__Lean_Elab_Tactic_evalRewriteSeq___regBuiltin_Lean_Elab_Tactic_evalRewriteSeq_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_14();
-            let x_3: *mut lean_object = closed_17();
+            let x_2: *mut lean_object = closed_13();
+            let x_3: *mut lean_object = closed_16();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);

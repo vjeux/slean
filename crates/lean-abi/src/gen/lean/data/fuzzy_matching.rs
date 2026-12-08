@@ -74,13 +74,23 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
+        fn l_Float_ofNat(a0: *mut lean_object) -> f64;
         fn l_Int16_neg(a0: u16) -> u16;
         fn l_Int16_ofNat(a0: *mut lean_object) -> u16;
         static l_Lean_FuzzyMatching_instInhabitedScore_default: u16;
     }
 
+    /// `Lean.FuzzyMatching.instInhabitedScore.default._closed_0`
+    unsafe fn closed_0() -> u16 {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: u16 = l_Int16_ofNat(x_1);
+            x_2
+        }
+    }
+
     /// `_private.Lean.Data.FuzzyMatching.0.Lean.FuzzyMatching.Score.awful._closed_0`
-    unsafe fn closed_1() -> u16 {
+    unsafe fn closed_2() -> u16 {
         unsafe {
             let x_1: *mut lean_object = lean_box(32768);
             let x_2: u16 = l_Int16_ofNat(x_1);
@@ -89,20 +99,44 @@ pub mod init {
     }
 
     /// `_private.Lean.Data.FuzzyMatching.0.Lean.FuzzyMatching.Score.awful._closed_1`
-    unsafe fn closed_0() -> u16 {
+    unsafe fn closed_1() -> u16 {
         unsafe {
-            let x_1: u16 = closed_1();
+            let x_1: u16 = closed_2();
             let x_2: u16 = l_Int16_neg(x_1);
             x_2
         }
     }
 
-    /// `Lean.FuzzyMatching.instInhabitedScore.default._closed_0`
-    unsafe fn closed_2() -> u16 {
+    /// `Lean.FuzzyMatching.fuzzyMatchScore?._closed_0`
+    unsafe fn closed_3() -> f64 {
         unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: u16 = l_Int16_ofNat(x_1);
+            let x_1: *mut lean_object = lean_box(1);
+            let x_2: f64 = l_Float_ofNat(x_1);
             x_2
+        }
+    }
+
+    /// `Lean.FuzzyMatching.instInhabitedCharRole.default`
+    pub unsafe fn init_l_Lean_FuzzyMatching_instInhabitedCharRole_default() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.FuzzyMatching.instInhabitedCharRole`
+    pub unsafe fn init_l_Lean_FuzzyMatching_instInhabitedCharRole() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.FuzzyMatching.instInhabitedScore.default`
+    pub unsafe fn init_l_Lean_FuzzyMatching_instInhabitedScore_default() -> u16 {
+        unsafe {
+            let x_1: u16 = closed_0();
+            x_1
         }
     }
 
@@ -119,32 +153,18 @@ pub mod init {
     pub unsafe fn init_l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_Score_awful() -> u16
     {
         unsafe {
-            let x_1: u16 = closed_0();
+            let x_1: u16 = closed_1();
             x_1
         }
     }
 
-    /// `Lean.FuzzyMatching.instInhabitedScore.default`
-    pub unsafe fn init_l_Lean_FuzzyMatching_instInhabitedScore_default() -> u16 {
+    /// `Lean.FuzzyMatching.fuzzyMatchScore?._closed_3._boxed_const_1`
+    pub unsafe fn init_l_Lean_FuzzyMatching_fuzzyMatchScore_x3f___closed__3___boxed__const__1()
+    -> *mut lean_object {
         unsafe {
-            let x_1: u16 = closed_2();
-            x_1
-        }
-    }
-
-    /// `Lean.FuzzyMatching.instInhabitedCharRole`
-    pub unsafe fn init_l_Lean_FuzzyMatching_instInhabitedCharRole() -> u8 {
-        unsafe {
-            let x_1: u8 = 0u8;
-            x_1
-        }
-    }
-
-    /// `Lean.FuzzyMatching.instInhabitedCharRole.default`
-    pub unsafe fn init_l_Lean_FuzzyMatching_instInhabitedCharRole_default() -> u8 {
-        unsafe {
-            let x_1: u8 = 0u8;
-            x_1
+            let x_1: f64 = closed_3();
+            let x_2: *mut lean_object = lean_box_float(x_1);
+            x_2
         }
     }
 }

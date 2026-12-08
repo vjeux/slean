@@ -271,109 +271,12 @@ pub mod init {
         ) -> *mut lean_object;
         fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
         fn l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg() -> *mut lean_object;
-        fn l_Lean_instHashableLocalDeclKind_hash___boxed(a0: *mut lean_object) -> *mut lean_object;
         static l_Lean_instInhabitedLocalContext_default: *mut lean_object;
         static l_Lean_instInhabitedLocalDecl_default: *mut lean_object;
-        fn l_Lean_instReprLocalDeclKind_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-    }
-
-    /// `Lean.instReprLocalDeclKind._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instReprLocalDeclKind_repr___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedLocalContext.default._closed_2`
-    unsafe fn closed_3() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(32);
-            let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 1, 0);
-                lean_ctor_set(o, 0, x_2);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.instInhabitedLocalContext.default._closed_3`
-    unsafe fn closed_2() -> *mut lean_object {
-        unsafe {
-            let x_1: usize = 5usize;
-            let x_2: *mut lean_object = lean_box(0);
-            let x_3: *mut lean_object = lean_box(32);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
-            let x_5: *mut lean_object = closed_3();
-            lean_inc_n(x_5, 1);
-            let x_6: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 4, 8);
-                lean_ctor_set(o, 0, x_5);
-                lean_ctor_set(o, 1, x_4);
-                lean_ctor_set(o, 2, x_2);
-                lean_ctor_set(o, 3, x_2);
-                o
-            };
-            lean_ctor_set_usize(x_6, 4, x_1);
-            x_6
-        }
-    }
-
-    /// `Lean.instInhabitedLocalContext.default._closed_0`
-    unsafe fn closed_5() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg();
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedLocalContext.default._closed_1`
-    unsafe fn closed_4() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_5();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 1, 0);
-                lean_ctor_set(o, 0, x_1);
-                o
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.instInhabitedLocalContext.default._closed_4`
-    unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(1);
-            let x_2: *mut lean_object = closed_2();
-            let x_3: *mut lean_object = closed_4();
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 3, 0);
-                lean_ctor_set(o, 0, x_3);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_1);
-                o
-            };
-            x_4
-        }
     }
 
     /// `Lean.instInhabitedLocalDecl.default._closed_0`
-    unsafe fn closed_9() -> *mut lean_object {
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "_inhabitedExprDummy".as_ptr() as *const core::ffi::c_char,
@@ -384,9 +287,9 @@ pub mod init {
     }
 
     /// `Lean.instInhabitedLocalDecl.default._closed_1`
-    unsafe fn closed_8() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_9();
+            let x_1: *mut lean_object = closed_3();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
             x_2
@@ -394,10 +297,10 @@ pub mod init {
     }
 
     /// `Lean.instInhabitedLocalDecl.default._closed_2`
-    unsafe fn closed_7() -> *mut lean_object {
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_8();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
             x_3
@@ -405,11 +308,11 @@ pub mod init {
     }
 
     /// `Lean.instInhabitedLocalDecl.default._closed_3`
-    unsafe fn closed_6() -> *mut lean_object {
+    unsafe fn closed_0() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 0u8;
             let x_2: u8 = 0u8;
-            let x_3: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_1();
             let x_4: *mut lean_object = lean_box(0);
             let x_5: *mut lean_object = lean_box(0);
             lean_inc_n(x_3, 1);
@@ -427,65 +330,87 @@ pub mod init {
         }
     }
 
-    /// `Lean.instHashableLocalDeclKind._closed_0`
-    unsafe fn closed_10() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instHashableLocalDeclKind_hash___boxed as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instReprLocalDeclKind`
-    pub unsafe fn init_l_Lean_instReprLocalDeclKind() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.LocalContext.empty`
-    pub unsafe fn init_l_Lean_LocalContext_empty() -> *mut lean_object {
+    /// `Lean.instInhabitedLocalContext.default._closed_2`
+    unsafe fn closed_6() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(32);
             let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
-            lean_dec(x_2);
-            let x_3: *mut lean_object = closed_1();
-            lean_inc_n(x_3, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_2);
+                o
+            };
             x_3
         }
     }
 
-    /// `Lean.instInhabitedLocalContext`
-    pub unsafe fn init_l_Lean_instInhabitedLocalContext() -> *mut lean_object {
+    /// `Lean.instInhabitedLocalContext.default._closed_3`
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = l_Lean_instInhabitedLocalContext_default;
-            lean_inc_n(x_1, 1);
+            let x_1: usize = 5usize;
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object = lean_box(32);
+            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_5: *mut lean_object = closed_6();
+            lean_inc_n(x_5, 1);
+            let x_6: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 4, 8);
+                lean_ctor_set(o, 0, x_5);
+                lean_ctor_set(o, 1, x_4);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_2);
+                o
+            };
+            lean_ctor_set_usize(x_6, 4, x_1);
+            x_6
+        }
+    }
+
+    /// `Lean.instInhabitedLocalContext.default._closed_0`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg();
             x_1
         }
     }
 
-    /// `Lean.instInhabitedLocalDecl.default`
-    pub unsafe fn init_l_Lean_instInhabitedLocalDecl_default() -> *mut lean_object {
+    /// `Lean.instInhabitedLocalContext.default._closed_1`
+    unsafe fn closed_7() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_6();
+            let x_1: *mut lean_object = closed_8();
             lean_inc_n(x_1, 1);
-            x_1
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
         }
     }
 
-    /// `Lean.instHashableLocalDeclKind`
-    pub unsafe fn init_l_Lean_instHashableLocalDeclKind() -> *mut lean_object {
+    /// `Lean.instInhabitedLocalContext.default._closed_4`
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_10();
-            lean_inc_n(x_1, 1);
+            let x_1: *mut lean_object = lean_box(1);
+            let x_2: *mut lean_object = closed_5();
+            let x_3: *mut lean_object = closed_7();
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.instInhabitedLocalDeclKind.default`
+    pub unsafe fn init_l_Lean_instInhabitedLocalDeclKind_default() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
             x_1
         }
     }
@@ -494,6 +419,15 @@ pub mod init {
     pub unsafe fn init_l_Lean_instInhabitedLocalDeclKind() -> u8 {
         unsafe {
             let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedLocalDecl.default`
+    pub unsafe fn init_l_Lean_instInhabitedLocalDecl_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
             x_1
         }
     }
@@ -507,20 +441,33 @@ pub mod init {
         }
     }
 
-    /// `Lean.instInhabitedLocalDeclKind.default`
-    pub unsafe fn init_l_Lean_instInhabitedLocalDeclKind_default() -> u8 {
+    /// `Lean.instInhabitedLocalContext.default`
+    pub unsafe fn init_l_Lean_instInhabitedLocalContext_default() -> *mut lean_object {
         unsafe {
-            let x_1: u8 = 0u8;
+            let x_1: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `Lean.instInhabitedLocalContext.default`
-    pub unsafe fn init_l_Lean_instInhabitedLocalContext_default() -> *mut lean_object {
+    /// `Lean.instInhabitedLocalContext`
+    pub unsafe fn init_l_Lean_instInhabitedLocalContext() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1();
+            let x_1: *mut lean_object = l_Lean_instInhabitedLocalContext_default;
             lean_inc_n(x_1, 1);
             x_1
+        }
+    }
+
+    /// `Lean.LocalContext.empty`
+    pub unsafe fn init_l_Lean_LocalContext_empty() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(32);
+            let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
+            lean_dec(x_2);
+            let x_3: *mut lean_object = closed_4();
+            lean_inc_n(x_3, 1);
+            x_3
         }
     }
 }

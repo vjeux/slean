@@ -130,17 +130,8 @@ pub mod init {
         static l_Lean_Parser_Term_instBinder: *mut lean_object;
     }
 
-    /// `Lean.Elab.Deriving.explicitBinderF._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: *mut lean_object = l_Lean_Parser_Term_explicitBinder(x_1);
-            x_2
-        }
-    }
-
     /// `Lean.Elab.Deriving.implicitBinderF._closed_0`
-    unsafe fn closed_1() -> *mut lean_object {
+    unsafe fn closed_0() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 0u8;
             let x_2: *mut lean_object = l_Lean_Parser_Term_implicitBinder(x_1);
@@ -148,19 +139,19 @@ pub mod init {
         }
     }
 
-    /// `Lean.Elab.Deriving.explicitBinderF`
-    pub unsafe fn init_l_Lean_Elab_Deriving_explicitBinderF() -> *mut lean_object {
+    /// `Lean.Elab.Deriving.explicitBinderF._closed_0`
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
+            let x_1: u8 = 0u8;
+            let x_2: *mut lean_object = l_Lean_Parser_Term_explicitBinder(x_1);
+            x_2
         }
     }
 
     /// `Lean.Elab.Deriving.implicitBinderF`
     pub unsafe fn init_l_Lean_Elab_Deriving_implicitBinderF() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1();
+            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -170,6 +161,15 @@ pub mod init {
     pub unsafe fn init_l_Lean_Elab_Deriving_instBinderF() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_Parser_Term_instBinder;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Deriving.explicitBinderF`
+    pub unsafe fn init_l_Lean_Elab_Deriving_explicitBinderF() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
             lean_inc_n(x_1, 1);
             x_1
         }

@@ -220,21 +220,10 @@ pub mod init {
     #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
     use slean_rt::lean::*;
 
-    unsafe extern "C" {
-        fn l_Lean_PersistentHashMap_Stats_toString(a0: *mut lean_object) -> *mut lean_object;
-    }
-
-    /// `Lean.PersistentHashMap.instToStringStats._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
+    /// `Lean.PersistentHashMap.shift`
+    pub unsafe fn init_l_Lean_PersistentHashMap_shift() -> usize {
         unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_PersistentHashMap_Stats_toString as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
+            let x_1: usize = 5usize;
             x_1
         }
     }
@@ -255,27 +244,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.PersistentHashMap.instToStringStats`
-    pub unsafe fn init_l_Lean_PersistentHashMap_instToStringStats() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `Lean.PersistentHashMap.maxCollisions`
     pub unsafe fn init_l_Lean_PersistentHashMap_maxCollisions() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(4);
-            x_1
-        }
-    }
-
-    /// `Lean.PersistentHashMap.shift`
-    pub unsafe fn init_l_Lean_PersistentHashMap_shift() -> usize {
-        unsafe {
-            let x_1: usize = 5usize;
             x_1
         }
     }

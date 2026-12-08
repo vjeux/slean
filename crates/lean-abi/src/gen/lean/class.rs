@@ -267,19 +267,19 @@ pub mod init {
         }
     }
 
-    /// `Lean.instInhabitedClassState`
-    pub unsafe fn init_l_Lean_instInhabitedClassState() -> *mut lean_object {
+    /// `Lean.instInhabitedClassState.default`
+    pub unsafe fn init_l_Lean_instInhabitedClassState_default() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = l_Lean_instInhabitedClassState_default;
+            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `Lean.instInhabitedClassState.default`
-    pub unsafe fn init_l_Lean_instInhabitedClassState_default() -> *mut lean_object {
+    /// `Lean.instInhabitedClassState`
+    pub unsafe fn init_l_Lean_instInhabitedClassState() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_0();
+            let x_1: *mut lean_object = l_Lean_instInhabitedClassState_default;
             lean_inc_n(x_1, 1);
             x_1
         }

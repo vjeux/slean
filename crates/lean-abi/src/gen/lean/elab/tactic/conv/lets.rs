@@ -268,16 +268,6 @@ pub mod init {
         }
     }
 
-    /// `Lean.Elab.Tactic.Conv.evalExtractLets._boxed_const_1`
-    pub unsafe fn init_l_Lean_Elab_Tactic_Conv_evalExtractLets___boxed__const__1()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: usize = 0usize;
-            let x_2: *mut lean_object = lean_box_usize(x_1);
-            x_2
-        }
-    }
-
     /// `_private.Lean.Elab.Tactic.Conv.Lets.0.Lean.Elab.Tactic.Conv.evalExtractLets._regBuiltin.Lean.Elab.Tactic.Conv.evalExtractLets_1`
     pub unsafe fn reg_l___private_Lean_Elab_Tactic_Conv_Lets_0__Lean_Elab_Tactic_Conv_evalExtractLets___regBuiltin_Lean_Elab_Tactic_Conv_evalExtractLets__1()
     -> *mut lean_object {

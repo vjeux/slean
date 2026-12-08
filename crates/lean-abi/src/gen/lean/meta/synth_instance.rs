@@ -852,55 +852,7 @@ pub mod init {
             a0: *mut lean_object,
             a1: *mut lean_object,
         ) -> *mut lean_object;
-        fn l_Id_instMonad___lam__0(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Id_instMonad___lam__1___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Id_instMonad___lam__2___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Id_instMonad___lam__3(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Id_instMonad___lam__4___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Id_instMonad___lam__5___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Id_instMonad___lam__6(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_Lean_Expr_const___override(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Meta_SynthInstance_MkTableKey_instMonadMCtxM___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Meta_SynthInstance_MkTableKey_instMonadMCtxM___lam__1(
             a0: *mut lean_object,
             a1: *mut lean_object,
         ) -> *mut lean_object;
@@ -912,290 +864,54 @@ pub mod init {
         fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
         fn l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg() -> *mut lean_object;
         static l_Lean_instInhabitedSynthNormMemoSlot_default: *mut lean_object;
-        fn l_StateT_bind(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_StateT_get(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-        ) -> *mut lean_object;
     }
 
-    /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.synthInstanceConfig._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
+    /// `Lean.Meta.SynthInstance.instInhabitedInstance.default._closed_3`
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
-            let x_1: u8 = 2u8;
-            let x_2: u8 = 0u8;
-            let x_3: u8 = 3u8;
-            let x_4: u8 = 0u8;
-            let x_5: u8 = 1u8;
-            let x_6: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 0, 20);
-                o
-            };
-            lean_ctor_set_uint8(x_6, 0 * 8 + 0, x_5);
-            lean_ctor_set_uint8(x_6, 0 * 8 + 1, x_5);
-            lean_ctor_set_uint8(x_6, 0 * 8 + 2, x_4);
-            lean_ctor_set_uint8(x_6, 0 * 8 + 3, x_4);
-            lean_ctor_set_uint8(x_6, 0 * 8 + 4, x_5);
-            lean_ctor_set_uint8(x_6, 0 * 8 + 5, x_5);
-            lean_ctor_set_uint8(x_6, 0 * 8 + 6, x_5);
-            lean_ctor_set_uint8(x_6, 0 * 8 + 7, x_4);
-            lean_ctor_set_uint8(x_6, 0 * 8 + 8, x_5);
-            lean_ctor_set_uint8(x_6, 0 * 8 + 9, x_3);
-            lean_ctor_set_uint8(x_6, 0 * 8 + 10, x_2);
-            lean_ctor_set_uint8(x_6, 0 * 8 + 11, x_4);
-            lean_ctor_set_uint8(x_6, 0 * 8 + 12, x_5);
-            lean_ctor_set_uint8(x_6, 0 * 8 + 13, x_5);
-            lean_ctor_set_uint8(x_6, 0 * 8 + 14, x_1);
-            lean_ctor_set_uint8(x_6, 0 * 8 + 15, x_5);
-            lean_ctor_set_uint8(x_6, 0 * 8 + 16, x_5);
-            lean_ctor_set_uint8(x_6, 0 * 8 + 17, x_5);
-            lean_ctor_set_uint8(x_6, 0 * 8 + 18, x_5);
-            lean_ctor_set_uint8(x_6, 0 * 8 + 19, x_4);
-            x_6
-        }
-    }
-
-    /// `Lean.Meta.SynthInstance.MkTableKey.instMonadMCtxM._closed_1`
-    unsafe fn closed_2() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_SynthInstance_MkTableKey_instMonadMCtxM___lam__1
-                        as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.SynthInstance.MkTableKey.instMonadMCtxM._closed_0`
-    unsafe fn closed_4() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_SynthInstance_MkTableKey_instMonadMCtxM___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.SynthInstance.MkTableKey.instMonadMCtxM._closed_8`
-    unsafe fn closed_7() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_Id_instMonad___lam__6 as *mut core::ffi::c_void, 4, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.SynthInstance.MkTableKey.instMonadMCtxM._closed_7`
-    unsafe fn closed_9() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Id_instMonad___lam__5___boxed as *mut core::ffi::c_void,
-                    4,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.SynthInstance.MkTableKey.instMonadMCtxM._closed_6`
-    unsafe fn closed_10() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Id_instMonad___lam__4___boxed as *mut core::ffi::c_void,
-                    4,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.SynthInstance.MkTableKey.instMonadMCtxM._closed_5`
-    unsafe fn closed_11() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_Id_instMonad___lam__3 as *mut core::ffi::c_void, 4, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.SynthInstance.MkTableKey.instMonadMCtxM._closed_4`
-    unsafe fn closed_12() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Id_instMonad___lam__2___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.SynthInstance.MkTableKey.instMonadMCtxM._closed_3`
-    unsafe fn closed_14() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Id_instMonad___lam__1___boxed as *mut core::ffi::c_void,
-                    4,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.SynthInstance.MkTableKey.instMonadMCtxM._closed_2`
-    unsafe fn closed_15() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_Id_instMonad___lam__0 as *mut core::ffi::c_void, 4, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.SynthInstance.MkTableKey.instMonadMCtxM._closed_9`
-    unsafe fn closed_13() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_14();
-            let x_2: *mut lean_object = closed_15();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.SynthInstance.MkTableKey.instMonadMCtxM._closed_10`
-    unsafe fn closed_8() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_9();
-            let x_2: *mut lean_object = closed_10();
-            let x_3: *mut lean_object = closed_11();
-            let x_4: *mut lean_object = closed_12();
-            let x_5: *mut lean_object = closed_13();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            lean_inc_n(x_5, 1);
-            let x_6: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 5, 0);
-                lean_ctor_set(o, 0, x_5);
-                lean_ctor_set(o, 1, x_4);
-                lean_ctor_set(o, 2, x_3);
-                lean_ctor_set(o, 3, x_2);
-                lean_ctor_set(o, 4, x_1);
-                o
-            };
-            x_6
-        }
-    }
-
-    /// `Lean.Meta.SynthInstance.MkTableKey.instMonadMCtxM._closed_11`
-    unsafe fn closed_6() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_7();
-            let x_2: *mut lean_object = closed_8();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.SynthInstance.MkTableKey.instMonadMCtxM._closed_12`
-    unsafe fn closed_5() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_6();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(l_StateT_get as *mut core::ffi::c_void, 4, 3);
-                lean_closure_set(c, 0, lean_box(0));
-                lean_closure_set(c, 1, lean_box(0));
-                lean_closure_set(c, 2, x_1);
-                c
-            };
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
             x_2
         }
     }
 
-    /// `Lean.Meta.SynthInstance.MkTableKey.instMonadMCtxM._closed_13`
-    unsafe fn closed_3() -> *mut lean_object {
+    /// `Lean.Meta.SynthInstance.instInhabitedInstance.default._closed_0`
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_4();
-            let x_2: *mut lean_object = closed_5();
-            let x_3: *mut lean_object = closed_6();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = {
-                let c = lean_alloc_closure(l_StateT_bind as *mut core::ffi::c_void, 8, 7);
-                lean_closure_set(c, 0, lean_box(0));
-                lean_closure_set(c, 1, lean_box(0));
-                lean_closure_set(c, 2, x_3);
-                lean_closure_set(c, 3, lean_box(0));
-                lean_closure_set(c, 4, lean_box(0));
-                lean_closure_set(c, 5, x_2);
-                lean_closure_set(c, 6, x_1);
-                c
-            };
-            x_4
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "_inhabitedExprDummy".as_ptr() as *const core::ffi::c_char,
+                19,
+            );
+            x_1
         }
     }
 
-    /// `Lean.Meta.SynthInstance.MkTableKey.instMonadMCtxM._closed_14`
-    unsafe fn closed_1() -> *mut lean_object {
+    /// `Lean.Meta.SynthInstance.instInhabitedInstance.default._closed_1`
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_2();
+            let x_1: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.SynthInstance.instInhabitedInstance.default._closed_2`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_3();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.SynthInstance.instInhabitedInstance.default._closed_4`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -1208,8 +924,17 @@ pub mod init {
         }
     }
 
+    /// `Lean.Meta.SynthInstance.instInhabitedGeneratorNode.default._closed_3`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
+            x_2
+        }
+    }
+
     /// `Lean.Meta.SynthInstance.instInhabitedGeneratorNode.default._closed_0`
-    unsafe fn closed_19() -> *mut lean_object {
+    unsafe fn closed_9() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg();
             x_1
@@ -1217,9 +942,9 @@ pub mod init {
     }
 
     /// `Lean.Meta.SynthInstance.instInhabitedGeneratorNode.default._closed_1`
-    unsafe fn closed_18() -> *mut lean_object {
+    unsafe fn closed_8() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_19();
+            let x_1: *mut lean_object = closed_9();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let o = lean_alloc_ctor(0, 1, 0);
@@ -1231,10 +956,10 @@ pub mod init {
     }
 
     /// `Lean.Meta.SynthInstance.instInhabitedGeneratorNode.default._closed_2`
-    unsafe fn closed_17() -> *mut lean_object {
+    unsafe fn closed_7() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_instInhabitedSynthNormMemoSlot_default;
-            let x_2: *mut lean_object = closed_18();
+            let x_2: *mut lean_object = closed_8();
             let x_3: *mut lean_object = lean_box(0);
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 7);
@@ -1258,77 +983,14 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.SynthInstance.instInhabitedInstance.default._closed_0`
-    unsafe fn closed_22() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_mk_string_from_bytes(
-                "_inhabitedExprDummy".as_ptr() as *const core::ffi::c_char,
-                19,
-            );
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.SynthInstance.instInhabitedInstance.default._closed_1`
-    unsafe fn closed_21() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_22();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.SynthInstance.instInhabitedInstance.default._closed_2`
-    unsafe fn closed_20() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_21();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.SynthInstance.instInhabitedConsumerNode.default._closed_0`
-    unsafe fn closed_16() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = lean_box(0);
-            let x_3: *mut lean_object = closed_17();
-            let x_4: *mut lean_object = closed_20();
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 2);
-            let x_5: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 5, 0);
-                lean_ctor_set(o, 0, x_4);
-                lean_ctor_set(o, 1, x_4);
-                lean_ctor_set(o, 2, x_3);
-                lean_ctor_set(o, 3, x_2);
-                lean_ctor_set(o, 4, x_1);
-                o
-            };
-            x_5
-        }
-    }
-
-    /// `Lean.Meta.SynthInstance.instInhabitedGeneratorNode.default._closed_3`
-    unsafe fn closed_24() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
-            x_2
-        }
-    }
-
     /// `Lean.Meta.SynthInstance.instInhabitedGeneratorNode.default._closed_4`
-    unsafe fn closed_23() -> *mut lean_object {
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 0u8;
             let x_2: *mut lean_object = lean_box(0);
-            let x_3: *mut lean_object = closed_24();
-            let x_4: *mut lean_object = closed_17();
-            let x_5: *mut lean_object = closed_20();
+            let x_3: *mut lean_object = closed_6();
+            let x_4: *mut lean_object = closed_7();
+            let x_5: *mut lean_object = closed_2();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_4, 1);
             lean_inc_n(x_5, 2);
@@ -1346,37 +1008,33 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.SynthInstance.instInhabitedInstance.default._closed_3`
-    unsafe fn closed_26() -> *mut lean_object {
+    /// `Lean.Meta.SynthInstance.instInhabitedConsumerNode.default._closed_0`
+    unsafe fn closed_10() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.SynthInstance.instInhabitedInstance.default._closed_4`
-    unsafe fn closed_25() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_26();
-            let x_2: *mut lean_object = closed_20();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object = closed_7();
+            let x_4: *mut lean_object = closed_2();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 2);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 5, 0);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_4);
+                lean_ctor_set(o, 2, x_3);
+                lean_ctor_set(o, 3, x_2);
+                lean_ctor_set(o, 4, x_1);
                 o
             };
-            x_3
+            x_5
         }
     }
 
     /// `Lean.Meta.SynthInstance.instInhabitedAnswer.default._closed_0`
-    unsafe fn closed_27() -> *mut lean_object {
+    unsafe fn closed_11() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_2();
             let x_3: *mut lean_object = l_Lean_Meta_instInhabitedAbstractMVarsResult_default;
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -1391,10 +1049,11 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.SynthInstance.instInhabitedConsumerNode`
-    pub unsafe fn init_l_Lean_Meta_SynthInstance_instInhabitedConsumerNode() -> *mut lean_object {
+    /// `Lean.Meta.SynthInstance.instInhabitedInstance.default`
+    pub unsafe fn init_l_Lean_Meta_SynthInstance_instInhabitedInstance_default() -> *mut lean_object
+    {
         unsafe {
-            let x_1: *mut lean_object = l_Lean_Meta_SynthInstance_instInhabitedConsumerNode_default;
+            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -1409,59 +1068,11 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Meta.SynthInstance.0.Lean.Meta.synthInstanceConfig`
-    pub unsafe fn init_l___private_Lean_Meta_SynthInstance_0__Lean_Meta_synthInstanceConfig()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.SynthInstance.MkTableKey.instMonadMCtxM`
-    pub unsafe fn init_l_Lean_Meta_SynthInstance_MkTableKey_instMonadMCtxM() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_1();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.SynthInstance.instInhabitedConsumerNode.default`
-    pub unsafe fn init_l_Lean_Meta_SynthInstance_instInhabitedConsumerNode_default()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_16();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `Lean.Meta.SynthInstance.instInhabitedGeneratorNode.default`
     pub unsafe fn init_l_Lean_Meta_SynthInstance_instInhabitedGeneratorNode_default()
     -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_23();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.SynthInstance.instInhabitedAnswer`
-    pub unsafe fn init_l_Lean_Meta_SynthInstance_instInhabitedAnswer() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Meta_SynthInstance_instInhabitedAnswer_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.SynthInstance.instInhabitedInstance.default`
-    pub unsafe fn init_l_Lean_Meta_SynthInstance_instInhabitedInstance_default() -> *mut lean_object
-    {
-        unsafe {
-            let x_1: *mut lean_object = closed_25();
+            let x_1: *mut lean_object = closed_5();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -1477,10 +1088,38 @@ pub mod init {
         }
     }
 
+    /// `Lean.Meta.SynthInstance.instInhabitedConsumerNode.default`
+    pub unsafe fn init_l_Lean_Meta_SynthInstance_instInhabitedConsumerNode_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.SynthInstance.instInhabitedConsumerNode`
+    pub unsafe fn init_l_Lean_Meta_SynthInstance_instInhabitedConsumerNode() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_SynthInstance_instInhabitedConsumerNode_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
     /// `Lean.Meta.SynthInstance.instInhabitedAnswer.default`
     pub unsafe fn init_l_Lean_Meta_SynthInstance_instInhabitedAnswer_default() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_27();
+            let x_1: *mut lean_object = closed_11();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.SynthInstance.instInhabitedAnswer`
+    pub unsafe fn init_l_Lean_Meta_SynthInstance_instInhabitedAnswer() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_SynthInstance_instInhabitedAnswer_default;
             lean_inc_n(x_1, 1);
             x_1
         }

@@ -47,18 +47,6 @@ pub mod init {
     unsafe extern "C" {
         fn l_Lean_Meta_Simp_Arith_Nat_LinearCnstr_toExpr(a0: *mut lean_object) -> *mut lean_object;
         fn l_Lean_Meta_Simp_Arith_Nat_LinearExpr_toExpr(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_Meta_Simp_Arith_Nat_instReprExprCnstr__lean_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Meta_Simp_Arith_Nat_instReprExpr__lean_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Meta_Simp_Arith_Nat_instReprPolyCnstr__lean_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_Lean_Name_mkStr4(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -68,11 +56,11 @@ pub mod init {
         fn l_Lean_mkConst(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
     }
 
-    /// `Lean.Meta.Simp.Arith.Nat.LinearCnstr.toExpr._closed_0`
+    /// `Lean.Meta.Simp.Arith.Nat.LinearExpr.toExpr._closed_3`
     unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("ExprCnstr".as_ptr() as *const core::ffi::c_char, 9);
+                lean_mk_string_from_bytes("Expr".as_ptr() as *const core::ffi::c_char, 4);
             x_1
         }
     }
@@ -104,7 +92,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Simp.Arith.Nat.instToExprLinearCnstr._closed_1`
+    /// `Lean.Meta.Simp.Arith.Nat.instToExprLinearExpr._closed_1`
     unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_3();
@@ -120,7 +108,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Simp.Arith.Nat.instToExprLinearCnstr._closed_2`
+    /// `Lean.Meta.Simp.Arith.Nat.instToExprLinearExpr._closed_2`
     unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
@@ -131,12 +119,12 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Simp.Arith.Nat.instToExprLinearCnstr._closed_0`
+    /// `Lean.Meta.Simp.Arith.Nat.instToExprLinearExpr._closed_0`
     unsafe fn closed_7() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
-                    l_Lean_Meta_Simp_Arith_Nat_LinearCnstr_toExpr as *mut core::ffi::c_void,
+                    l_Lean_Meta_Simp_Arith_Nat_LinearExpr_toExpr as *mut core::ffi::c_void,
                     1,
                     0,
                 );
@@ -146,7 +134,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Simp.Arith.Nat.instToExprLinearCnstr._closed_3`
+    /// `Lean.Meta.Simp.Arith.Nat.instToExprLinearExpr._closed_3`
     unsafe fn closed_0() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_1();
@@ -163,35 +151,19 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Simp.Arith.Nat.instReprExpr_lean._closed_0`
-    unsafe fn closed_8() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Simp_Arith_Nat_instReprExpr__lean_repr___boxed
-                        as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Simp.Arith.Nat.LinearExpr.toExpr._closed_3`
-    unsafe fn closed_12() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Expr".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Simp.Arith.Nat.instToExprLinearExpr._closed_1`
+    /// `Lean.Meta.Simp.Arith.Nat.LinearCnstr.toExpr._closed_0`
     unsafe fn closed_11() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_12();
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("ExprCnstr".as_ptr() as *const core::ffi::c_char, 9);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Simp.Arith.Nat.instToExprLinearCnstr._closed_1`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_11();
             let x_2: *mut lean_object = closed_4();
             let x_3: *mut lean_object = closed_5();
             let x_4: *mut lean_object = closed_6();
@@ -204,23 +176,23 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Simp.Arith.Nat.instToExprLinearExpr._closed_2`
-    unsafe fn closed_10() -> *mut lean_object {
+    /// `Lean.Meta.Simp.Arith.Nat.instToExprLinearCnstr._closed_2`
+    unsafe fn closed_9() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_11();
+            let x_2: *mut lean_object = closed_10();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
             x_3
         }
     }
 
-    /// `Lean.Meta.Simp.Arith.Nat.instToExprLinearExpr._closed_0`
-    unsafe fn closed_13() -> *mut lean_object {
+    /// `Lean.Meta.Simp.Arith.Nat.instToExprLinearCnstr._closed_0`
+    unsafe fn closed_12() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
-                    l_Lean_Meta_Simp_Arith_Nat_LinearExpr_toExpr as *mut core::ffi::c_void,
+                    l_Lean_Meta_Simp_Arith_Nat_LinearCnstr_toExpr as *mut core::ffi::c_void,
                     1,
                     0,
                 );
@@ -230,11 +202,11 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Simp.Arith.Nat.instToExprLinearExpr._closed_3`
-    unsafe fn closed_9() -> *mut lean_object {
+    /// `Lean.Meta.Simp.Arith.Nat.instToExprLinearCnstr._closed_3`
+    unsafe fn closed_8() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_10();
-            let x_2: *mut lean_object = closed_13();
+            let x_1: *mut lean_object = closed_9();
+            let x_2: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -247,40 +219,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean._closed_0`
-    unsafe fn closed_14() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Simp_Arith_Nat_instReprPolyCnstr__lean_repr___boxed
-                        as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean._closed_0`
-    unsafe fn closed_15() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Simp_Arith_Nat_instReprExprCnstr__lean_repr___boxed
-                        as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Simp.Arith.Nat.instToExprLinearCnstr`
-    pub unsafe fn init_l_Lean_Meta_Simp_Arith_Nat_instToExprLinearCnstr() -> *mut lean_object {
+    /// `Lean.Meta.Simp.Arith.Nat.instToExprLinearExpr`
+    pub unsafe fn init_l_Lean_Meta_Simp_Arith_Nat_instToExprLinearExpr() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
@@ -288,37 +228,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Simp.Arith.Nat.instReprExpr_lean`
-    pub unsafe fn init_l_Lean_Meta_Simp_Arith_Nat_instReprExpr__lean() -> *mut lean_object {
+    /// `Lean.Meta.Simp.Arith.Nat.instToExprLinearCnstr`
+    pub unsafe fn init_l_Lean_Meta_Simp_Arith_Nat_instToExprLinearCnstr() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_8();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Simp.Arith.Nat.instToExprLinearExpr`
-    pub unsafe fn init_l_Lean_Meta_Simp_Arith_Nat_instToExprLinearExpr() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_9();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean`
-    pub unsafe fn init_l_Lean_Meta_Simp_Arith_Nat_instReprPolyCnstr__lean() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_14();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean`
-    pub unsafe fn init_l_Lean_Meta_Simp_Arith_Nat_instReprExprCnstr__lean() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_15();
             lean_inc_n(x_1, 1);
             x_1
         }

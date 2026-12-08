@@ -531,10 +531,6 @@ pub mod init {
             a8: *mut lean_object,
         ) -> *mut lean_object;
         static l_Lean_Elab_Term_instInhabitedElabElimInfo_default: *mut lean_object;
-        fn l_Lean_Elab_Term_instReprElabElimInfo_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
         static l_Lean_Elab_Term_termElabAttribute: *mut lean_object;
         fn l_Lean_Expr_const___override(
             a0: *mut lean_object,
@@ -574,23 +570,8 @@ pub mod init {
         ) -> *mut lean_object;
     }
 
-    /// `Lean.Elab.Term.instReprElabElimInfo._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_Term_instReprElabElimInfo_repr___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
     /// `Lean.Elab.Term.instInhabitedElabElimInfo.default._closed_3`
-    unsafe fn closed_2() -> *mut lean_object {
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
@@ -599,7 +580,7 @@ pub mod init {
     }
 
     /// `Lean.Elab.Term.instInhabitedElabElimInfo.default._closed_0`
-    unsafe fn closed_5() -> *mut lean_object {
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "_inhabitedExprDummy".as_ptr() as *const core::ffi::c_char,
@@ -610,9 +591,9 @@ pub mod init {
     }
 
     /// `Lean.Elab.Term.instInhabitedElabElimInfo.default._closed_1`
-    unsafe fn closed_4() -> *mut lean_object {
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_5();
+            let x_1: *mut lean_object = closed_4();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
             x_2
@@ -620,10 +601,10 @@ pub mod init {
     }
 
     /// `Lean.Elab.Term.instInhabitedElabElimInfo.default._closed_2`
-    unsafe fn closed_3() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_4();
+            let x_2: *mut lean_object = closed_3();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
             x_3
@@ -631,11 +612,11 @@ pub mod init {
     }
 
     /// `Lean.Elab.Term.instInhabitedElabElimInfo.default._closed_4`
-    unsafe fn closed_1() -> *mut lean_object {
+    unsafe fn closed_0() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_2();
+            let x_1: *mut lean_object = closed_1();
             let x_2: *mut lean_object = lean_box(0);
-            let x_3: *mut lean_object = closed_3();
+            let x_3: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_3, 2);
             let x_4: *mut lean_object = {
@@ -651,7 +632,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.initFn._closed_7._@.Lean.Elab.App.3067922437._hygCtx._hyg.2`
-    unsafe fn closed_7() -> *mut lean_object {
+    unsafe fn closed_6() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "elabWithoutExpectedTypeAttr".as_ptr() as *const core::ffi::c_char,
@@ -662,7 +643,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.initFn._closed_6._@.Lean.Elab.App.3067922437._hygCtx._hyg.2`
-    unsafe fn closed_8() -> *mut lean_object {
+    unsafe fn closed_7() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Term".as_ptr() as *const core::ffi::c_char, 4);
@@ -671,7 +652,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.initFn._closed_5._@.Lean.Elab.App.3067922437._hygCtx._hyg.2`
-    unsafe fn closed_9() -> *mut lean_object {
+    unsafe fn closed_8() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Elab".as_ptr() as *const core::ffi::c_char, 4);
@@ -680,7 +661,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.initFn._closed_4._@.Lean.Elab.App.3067922437._hygCtx._hyg.2`
-    unsafe fn closed_10() -> *mut lean_object {
+    unsafe fn closed_9() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
@@ -689,12 +670,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.initFn._closed_8._@.Lean.Elab.App.3067922437._hygCtx._hyg.2`
-    unsafe fn closed_6() -> *mut lean_object {
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_7();
-            let x_2: *mut lean_object = closed_8();
-            let x_3: *mut lean_object = closed_9();
-            let x_4: *mut lean_object = closed_10();
+            let x_1: *mut lean_object = closed_6();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_8();
+            let x_4: *mut lean_object = closed_9();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -705,7 +686,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabWithoutExpectedTypeAttr._regBuiltin.Lean.Elab.Term.elabWithoutExpectedTypeAttr.docString_1._closed_0`
-    unsafe fn closed_11() -> *mut lean_object {
+    unsafe fn closed_10() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes("Instructs the elaborator to elaborate applications of the given declaration without an expected\ntype. This may prevent the elaborator from incorrectly inferring implicit arguments.".as_ptr() as *const core::ffi::c_char, 180);
             x_1
@@ -713,7 +694,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabWithoutExpectedTypeAttr._regBuiltin.Lean.Elab.Term.elabWithoutExpectedTypeAttr.declRange_3._closed_4`
-    unsafe fn closed_14() -> *mut lean_object {
+    unsafe fn closed_13() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(46);
             let x_2: *mut lean_object = lean_box(28);
@@ -728,7 +709,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabWithoutExpectedTypeAttr._regBuiltin.Lean.Elab.Term.elabWithoutExpectedTypeAttr.declRange_3._closed_3`
-    unsafe fn closed_15() -> *mut lean_object {
+    unsafe fn closed_14() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(19);
             let x_2: *mut lean_object = lean_box(28);
@@ -743,12 +724,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabWithoutExpectedTypeAttr._regBuiltin.Lean.Elab.Term.elabWithoutExpectedTypeAttr.declRange_3._closed_5`
-    unsafe fn closed_13() -> *mut lean_object {
+    unsafe fn closed_12() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(46);
-            let x_2: *mut lean_object = closed_14();
+            let x_2: *mut lean_object = closed_13();
             let x_3: *mut lean_object = lean_box(19);
-            let x_4: *mut lean_object = closed_15();
+            let x_4: *mut lean_object = closed_14();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -764,7 +745,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabWithoutExpectedTypeAttr._regBuiltin.Lean.Elab.Term.elabWithoutExpectedTypeAttr.declRange_3._closed_1`
-    unsafe fn closed_17() -> *mut lean_object {
+    unsafe fn closed_16() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(147);
             let x_2: *mut lean_object = lean_box(29);
@@ -779,7 +760,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabWithoutExpectedTypeAttr._regBuiltin.Lean.Elab.Term.elabWithoutExpectedTypeAttr.declRange_3._closed_0`
-    unsafe fn closed_18() -> *mut lean_object {
+    unsafe fn closed_17() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(23);
@@ -794,12 +775,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabWithoutExpectedTypeAttr._regBuiltin.Lean.Elab.Term.elabWithoutExpectedTypeAttr.declRange_3._closed_2`
-    unsafe fn closed_16() -> *mut lean_object {
+    unsafe fn closed_15() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(147);
-            let x_2: *mut lean_object = closed_17();
+            let x_2: *mut lean_object = closed_16();
             let x_3: *mut lean_object = lean_box(0);
-            let x_4: *mut lean_object = closed_18();
+            let x_4: *mut lean_object = closed_17();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -815,10 +796,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabWithoutExpectedTypeAttr._regBuiltin.Lean.Elab.Term.elabWithoutExpectedTypeAttr.declRange_3._closed_6`
-    unsafe fn closed_12() -> *mut lean_object {
+    unsafe fn closed_11() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_13();
-            let x_2: *mut lean_object = closed_16();
+            let x_1: *mut lean_object = closed_12();
+            let x_2: *mut lean_object = closed_15();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -832,7 +813,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.initFn._closed_3._@.Lean.Elab.App.3092713055._hygCtx._hyg.2`
-    unsafe fn closed_20() -> *mut lean_object {
+    unsafe fn closed_19() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("elabAsElim".as_ptr() as *const core::ffi::c_char, 10);
@@ -841,12 +822,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.initFn._closed_4._@.Lean.Elab.App.3092713055._hygCtx._hyg.2`
-    unsafe fn closed_19() -> *mut lean_object {
+    unsafe fn closed_18() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_20();
-            let x_2: *mut lean_object = closed_8();
-            let x_3: *mut lean_object = closed_9();
-            let x_4: *mut lean_object = closed_10();
+            let x_1: *mut lean_object = closed_19();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_8();
+            let x_4: *mut lean_object = closed_9();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -857,7 +838,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabAsElim._regBuiltin.Lean.Elab.Term.elabAsElim.docString_1._closed_0`
-    unsafe fn closed_21() -> *mut lean_object {
+    unsafe fn closed_20() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes("Instructs the elaborator that applications of this function should be elaborated like an eliminator.\n\nAn eliminator is a function that returns an application of a \"motive.\" A motive is a parameter `p`\nwhose type is of the form `(x₁ : _) → … → (xₙ : _) → Sort _`, i.e., a function that takes in some\nnumber of arguments (referred to as \"major premises\") and returns a type. The arguments `x₁`\nthrough `xₙ` of the motive can be arbitrary expressions. When elaborating an eliminator application,\nLean first solves for `p` by matching `p x₁ … xₙ` against the expected type, then replacing `xₙ`\nthrough `x₁` (in that order) with variables to obtain the body of `p`. The elaborator will throw an\nerror if this process fails (i.e., the resulting motive is not type-correct) or if the expected type\ncannot be determined.\n\nEliminator elaboration can be compared to the `induction` tactic: The expected type is used as the\nreturn value of the motive, with occurrences of the major premises replaced with the arguments.\nWhen more arguments are specified than necessary, the remaining arguments are reverted into the\nexpected type.\n\nThe automatically-generated `rec` and `casesOn` functions of inductive types are always elaborated\nas eliminators. Any other functions must be tagged with this attribute in order to be elaborated in\nthis fashion.\n\nExamples:\n```lean example\n@[elab_as_elim]\ndef evenOddRec {motive : Nat → Sort u}\n    (even : ∀ n, motive (n * 2)) (odd : ∀ n, motive (n * 2 + 1))\n    (n : Nat) : motive n := sorry\n\n-- simple usage\nexample (a : Nat) : (a * a) % 2 = a % 2 :=\n  evenOddRec _ _ a\n  /-\n  1. basic motive is `fun n => (a + 2) % 2 = a % 2`\n  2. major premise `a` substituted: `fun n => (n + 2) % 2 = n % 2`\n  3. now elaborate the other parameters as usual:\n    \"even\" (first hole): expected type `∀ n, ((n * 2) * (n * 2)) % 2 = (n * 2) % 2`,\n    \"odd\" (second hole): expected type `∀ n, ((n * 2 + 1) * (n * 2 + 1)) % 2 = (n * 2 + 1) % 2`\n  -/\n\n-- complex substitution\nexample (a : Nat) (f : Nat → Nat) : (f a + 1) % 2 ≠ f a :=\n  evenOddRec _ _ (f a)\n  /-\n  Similar to before, except `f a` is substituted: `motive := fun n => (n + 1) % 2 ≠ n`.\n  Now the first hole has expected type `∀ n, (n * 2 + 1) % 2 ≠ n * 2`.\n  Now the second hole has expected type `∀ n, (n * 2 + 1 + 1) % 2 ≠ n * 2 + 1`.\n\n  Note that while this might appear to work even if the `elab_as_elim` attribute is omitted from\n  `evenOddRec`, the inferred motive if one does so (`fun n => (f a + 1) % 2 ≠ n`) is, in fact,\n  insufficiently general: the first hole, for example, ends up with expected type\n  `∀ (n : Nat), (f a + 1) % 2 ≠ n * 2`, leaving the first `f a` unsubstituted.\n  -/\n\n-- more parameters\nexample (a : Nat) (h : a % 2 = 1) : (a + 1) % 2 = 0 :=\n  evenOddRec _ _ a h\n  /-\n  Before substitution, `a % 2 = 1` is reverted: `motive := fun n => a % 2 = 0 → (a + 1) % 2 = 0`.\n  Substitution: `motive := fun n => n % 2 = 1 → (n + 1) % 2 = 0`\n  Now the first hole has expected type `∀ n, n * 2 % 2 = 1 → (n * 2) % 2 = 0`.\n  Now the second hole has expected type `∀ n, (n * 2 + 1) % 2 = 1 → (n * 2 + 1) % 2 = 0`.\n  -/\n```\n\nSee also `@[induction_eliminator]` and `@[cases_eliminator]` for registering default eliminators.".as_ptr() as *const core::ffi::c_char, 3272);
             x_1
@@ -865,7 +846,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabAsElim._regBuiltin.Lean.Elab.Term.elabAsElim.declRange_3._closed_4`
-    unsafe fn closed_24() -> *mut lean_object {
+    unsafe fn closed_23() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(29);
             let x_2: *mut lean_object = lean_box(1123);
@@ -880,7 +861,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabAsElim._regBuiltin.Lean.Elab.Term.elabAsElim.declRange_3._closed_3`
-    unsafe fn closed_25() -> *mut lean_object {
+    unsafe fn closed_24() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(19);
             let x_2: *mut lean_object = lean_box(1123);
@@ -895,12 +876,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabAsElim._regBuiltin.Lean.Elab.Term.elabAsElim.declRange_3._closed_5`
-    unsafe fn closed_23() -> *mut lean_object {
+    unsafe fn closed_22() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(29);
-            let x_2: *mut lean_object = closed_24();
+            let x_2: *mut lean_object = closed_23();
             let x_3: *mut lean_object = lean_box(19);
-            let x_4: *mut lean_object = closed_25();
+            let x_4: *mut lean_object = closed_24();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -916,7 +897,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabAsElim._regBuiltin.Lean.Elab.Term.elabAsElim.declRange_3._closed_1`
-    unsafe fn closed_27() -> *mut lean_object {
+    unsafe fn closed_26() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(19);
             let x_2: *mut lean_object = lean_box(1138);
@@ -931,7 +912,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabAsElim._regBuiltin.Lean.Elab.Term.elabAsElim.declRange_3._closed_0`
-    unsafe fn closed_28() -> *mut lean_object {
+    unsafe fn closed_27() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(1056);
@@ -946,12 +927,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabAsElim._regBuiltin.Lean.Elab.Term.elabAsElim.declRange_3._closed_2`
-    unsafe fn closed_26() -> *mut lean_object {
+    unsafe fn closed_25() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(19);
-            let x_2: *mut lean_object = closed_27();
+            let x_2: *mut lean_object = closed_26();
             let x_3: *mut lean_object = lean_box(0);
-            let x_4: *mut lean_object = closed_28();
+            let x_4: *mut lean_object = closed_27();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -967,10 +948,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabAsElim._regBuiltin.Lean.Elab.Term.elabAsElim.declRange_3._closed_6`
-    unsafe fn closed_22() -> *mut lean_object {
+    unsafe fn closed_21() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_23();
-            let x_2: *mut lean_object = closed_26();
+            let x_1: *mut lean_object = closed_22();
+            let x_2: *mut lean_object = closed_25();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -984,7 +965,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.addNewArg._closed_0`
-    unsafe fn closed_30() -> *mut lean_object {
+    unsafe fn closed_29() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("app".as_ptr() as *const core::ffi::c_char, 3);
@@ -993,7 +974,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.nextArgHole?._redArg._closed_0`
-    unsafe fn closed_31() -> *mut lean_object {
+    unsafe fn closed_30() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Parser".as_ptr() as *const core::ffi::c_char, 6);
@@ -1002,12 +983,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabApp._regBuiltin.Lean.Elab.Term.elabApp_1._closed_0`
-    unsafe fn closed_29() -> *mut lean_object {
+    unsafe fn closed_28() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_30();
-            let x_2: *mut lean_object = closed_8();
-            let x_3: *mut lean_object = closed_31();
-            let x_4: *mut lean_object = closed_10();
+            let x_1: *mut lean_object = closed_29();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_30();
+            let x_4: *mut lean_object = closed_9();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -1018,7 +999,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabApp._regBuiltin.Lean.Elab.Term.elabApp_1._closed_1`
-    unsafe fn closed_33() -> *mut lean_object {
+    unsafe fn closed_32() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("elabApp".as_ptr() as *const core::ffi::c_char, 7);
@@ -1027,12 +1008,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabApp._regBuiltin.Lean.Elab.Term.elabApp_1._closed_2`
-    unsafe fn closed_32() -> *mut lean_object {
+    unsafe fn closed_31() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_33();
-            let x_2: *mut lean_object = closed_8();
-            let x_3: *mut lean_object = closed_9();
-            let x_4: *mut lean_object = closed_10();
+            let x_1: *mut lean_object = closed_32();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_8();
+            let x_4: *mut lean_object = closed_9();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -1043,7 +1024,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabApp._regBuiltin.Lean.Elab.Term.elabApp.declRange_3._closed_4`
-    unsafe fn closed_36() -> *mut lean_object {
+    unsafe fn closed_35() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(36);
             let x_2: *mut lean_object = lean_box(1492);
@@ -1058,7 +1039,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabApp._regBuiltin.Lean.Elab.Term.elabApp.declRange_3._closed_3`
-    unsafe fn closed_37() -> *mut lean_object {
+    unsafe fn closed_36() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(29);
             let x_2: *mut lean_object = lean_box(1492);
@@ -1073,12 +1054,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabApp._regBuiltin.Lean.Elab.Term.elabApp.declRange_3._closed_5`
-    unsafe fn closed_35() -> *mut lean_object {
+    unsafe fn closed_34() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(36);
-            let x_2: *mut lean_object = closed_36();
+            let x_2: *mut lean_object = closed_35();
             let x_3: *mut lean_object = lean_box(29);
-            let x_4: *mut lean_object = closed_37();
+            let x_4: *mut lean_object = closed_36();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -1094,7 +1075,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabApp._regBuiltin.Lean.Elab.Term.elabApp.declRange_3._closed_1`
-    unsafe fn closed_39() -> *mut lean_object {
+    unsafe fn closed_38() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(90);
             let x_2: *mut lean_object = lean_box(1495);
@@ -1109,7 +1090,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabApp._regBuiltin.Lean.Elab.Term.elabApp.declRange_3._closed_0`
-    unsafe fn closed_40() -> *mut lean_object {
+    unsafe fn closed_39() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(25);
             let x_2: *mut lean_object = lean_box(1492);
@@ -1124,12 +1105,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabApp._regBuiltin.Lean.Elab.Term.elabApp.declRange_3._closed_2`
-    unsafe fn closed_38() -> *mut lean_object {
+    unsafe fn closed_37() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(90);
-            let x_2: *mut lean_object = closed_39();
+            let x_2: *mut lean_object = closed_38();
             let x_3: *mut lean_object = lean_box(25);
-            let x_4: *mut lean_object = closed_40();
+            let x_4: *mut lean_object = closed_39();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -1145,10 +1126,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabApp._regBuiltin.Lean.Elab.Term.elabApp.declRange_3._closed_6`
-    unsafe fn closed_34() -> *mut lean_object {
+    unsafe fn closed_33() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_35();
-            let x_2: *mut lean_object = closed_38();
+            let x_1: *mut lean_object = closed_34();
+            let x_2: *mut lean_object = closed_37();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -1162,7 +1143,7 @@ pub mod init {
     }
 
     /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_._private.Lean.Elab.App.0.Lean.Elab.Term.resolveDottedIdentFn.throwNoExpectedType.spec_0._closed_1`
-    unsafe fn closed_42() -> *mut lean_object {
+    unsafe fn closed_41() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("ident".as_ptr() as *const core::ffi::c_char, 5);
@@ -1171,9 +1152,9 @@ pub mod init {
     }
 
     /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_._private.Lean.Elab.App.0.Lean.Elab.Term.resolveDottedIdentFn.throwNoExpectedType.spec_0._closed_2`
-    unsafe fn closed_41() -> *mut lean_object {
+    unsafe fn closed_40() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_42();
+            let x_1: *mut lean_object = closed_41();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
             x_2
@@ -1181,7 +1162,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabIdent._regBuiltin.Lean.Elab.Term.elabIdent_1._closed_0`
-    unsafe fn closed_44() -> *mut lean_object {
+    unsafe fn closed_43() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("elabIdent".as_ptr() as *const core::ffi::c_char, 9);
@@ -1190,12 +1171,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabIdent._regBuiltin.Lean.Elab.Term.elabIdent_1._closed_1`
-    unsafe fn closed_43() -> *mut lean_object {
+    unsafe fn closed_42() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_44();
-            let x_2: *mut lean_object = closed_8();
-            let x_3: *mut lean_object = closed_9();
-            let x_4: *mut lean_object = closed_10();
+            let x_1: *mut lean_object = closed_43();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_8();
+            let x_4: *mut lean_object = closed_9();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -1206,7 +1187,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabIdent._regBuiltin.Lean.Elab.Term.elabIdent.declRange_3._closed_4`
-    unsafe fn closed_47() -> *mut lean_object {
+    unsafe fn closed_46() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(40);
             let x_2: *mut lean_object = lean_box(1500);
@@ -1221,7 +1202,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabIdent._regBuiltin.Lean.Elab.Term.elabIdent.declRange_3._closed_3`
-    unsafe fn closed_48() -> *mut lean_object {
+    unsafe fn closed_47() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(31);
             let x_2: *mut lean_object = lean_box(1500);
@@ -1236,12 +1217,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabIdent._regBuiltin.Lean.Elab.Term.elabIdent.declRange_3._closed_5`
-    unsafe fn closed_46() -> *mut lean_object {
+    unsafe fn closed_45() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(40);
-            let x_2: *mut lean_object = closed_47();
+            let x_2: *mut lean_object = closed_46();
             let x_3: *mut lean_object = lean_box(31);
-            let x_4: *mut lean_object = closed_48();
+            let x_4: *mut lean_object = closed_47();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -1257,7 +1238,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabIdent._regBuiltin.Lean.Elab.Term.elabIdent.declRange_3._closed_1`
-    unsafe fn closed_50() -> *mut lean_object {
+    unsafe fn closed_49() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(63);
             let x_2: *mut lean_object = lean_box(1500);
@@ -1272,7 +1253,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabIdent._regBuiltin.Lean.Elab.Term.elabIdent.declRange_3._closed_0`
-    unsafe fn closed_51() -> *mut lean_object {
+    unsafe fn closed_50() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(27);
             let x_2: *mut lean_object = lean_box(1500);
@@ -1287,12 +1268,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabIdent._regBuiltin.Lean.Elab.Term.elabIdent.declRange_3._closed_2`
-    unsafe fn closed_49() -> *mut lean_object {
+    unsafe fn closed_48() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(63);
-            let x_2: *mut lean_object = closed_50();
+            let x_2: *mut lean_object = closed_49();
             let x_3: *mut lean_object = lean_box(27);
-            let x_4: *mut lean_object = closed_51();
+            let x_4: *mut lean_object = closed_50();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -1308,10 +1289,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabIdent._regBuiltin.Lean.Elab.Term.elabIdent.declRange_3._closed_6`
-    unsafe fn closed_45() -> *mut lean_object {
+    unsafe fn closed_44() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_46();
-            let x_2: *mut lean_object = closed_49();
+            let x_1: *mut lean_object = closed_45();
+            let x_2: *mut lean_object = closed_48();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -1325,7 +1306,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFn._closed_10`
-    unsafe fn closed_53() -> *mut lean_object {
+    unsafe fn closed_52() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("namedPattern".as_ptr() as *const core::ffi::c_char, 12);
@@ -1334,12 +1315,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFn._closed_11`
-    unsafe fn closed_52() -> *mut lean_object {
+    unsafe fn closed_51() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_53();
-            let x_2: *mut lean_object = closed_8();
-            let x_3: *mut lean_object = closed_31();
-            let x_4: *mut lean_object = closed_10();
+            let x_1: *mut lean_object = closed_52();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_30();
+            let x_4: *mut lean_object = closed_9();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -1350,7 +1331,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabNamedPattern._regBuiltin.Lean.Elab.Term.elabNamedPattern_1._closed_0`
-    unsafe fn closed_55() -> *mut lean_object {
+    unsafe fn closed_54() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "elabNamedPattern".as_ptr() as *const core::ffi::c_char,
@@ -1361,12 +1342,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabNamedPattern._regBuiltin.Lean.Elab.Term.elabNamedPattern_1._closed_1`
-    unsafe fn closed_54() -> *mut lean_object {
+    unsafe fn closed_53() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_55();
-            let x_2: *mut lean_object = closed_8();
-            let x_3: *mut lean_object = closed_9();
-            let x_4: *mut lean_object = closed_10();
+            let x_1: *mut lean_object = closed_54();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_8();
+            let x_4: *mut lean_object = closed_9();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -1377,7 +1358,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabNamedPattern._regBuiltin.Lean.Elab.Term.elabNamedPattern.declRange_3._closed_4`
-    unsafe fn closed_58() -> *mut lean_object {
+    unsafe fn closed_57() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(54);
             let x_2: *mut lean_object = lean_box(1501);
@@ -1392,7 +1373,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabNamedPattern._regBuiltin.Lean.Elab.Term.elabNamedPattern.declRange_3._closed_3`
-    unsafe fn closed_59() -> *mut lean_object {
+    unsafe fn closed_58() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(38);
             let x_2: *mut lean_object = lean_box(1501);
@@ -1407,12 +1388,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabNamedPattern._regBuiltin.Lean.Elab.Term.elabNamedPattern.declRange_3._closed_5`
-    unsafe fn closed_57() -> *mut lean_object {
+    unsafe fn closed_56() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(54);
-            let x_2: *mut lean_object = closed_58();
+            let x_2: *mut lean_object = closed_57();
             let x_3: *mut lean_object = lean_box(38);
-            let x_4: *mut lean_object = closed_59();
+            let x_4: *mut lean_object = closed_58();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -1428,7 +1409,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabNamedPattern._regBuiltin.Lean.Elab.Term.elabNamedPattern.declRange_3._closed_1`
-    unsafe fn closed_61() -> *mut lean_object {
+    unsafe fn closed_60() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(77);
             let x_2: *mut lean_object = lean_box(1501);
@@ -1443,7 +1424,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabNamedPattern._regBuiltin.Lean.Elab.Term.elabNamedPattern.declRange_3._closed_0`
-    unsafe fn closed_62() -> *mut lean_object {
+    unsafe fn closed_61() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(34);
             let x_2: *mut lean_object = lean_box(1501);
@@ -1458,12 +1439,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabNamedPattern._regBuiltin.Lean.Elab.Term.elabNamedPattern.declRange_3._closed_2`
-    unsafe fn closed_60() -> *mut lean_object {
+    unsafe fn closed_59() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(77);
-            let x_2: *mut lean_object = closed_61();
+            let x_2: *mut lean_object = closed_60();
             let x_3: *mut lean_object = lean_box(34);
-            let x_4: *mut lean_object = closed_62();
+            let x_4: *mut lean_object = closed_61();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -1479,10 +1460,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabNamedPattern._regBuiltin.Lean.Elab.Term.elabNamedPattern.declRange_3._closed_6`
-    unsafe fn closed_56() -> *mut lean_object {
+    unsafe fn closed_55() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_57();
-            let x_2: *mut lean_object = closed_60();
+            let x_1: *mut lean_object = closed_56();
+            let x_2: *mut lean_object = closed_59();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -1496,7 +1477,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFn._closed_12`
-    unsafe fn closed_64() -> *mut lean_object {
+    unsafe fn closed_63() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("dotIdent".as_ptr() as *const core::ffi::c_char, 8);
@@ -1505,12 +1486,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFn._closed_13`
-    unsafe fn closed_63() -> *mut lean_object {
+    unsafe fn closed_62() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_64();
-            let x_2: *mut lean_object = closed_8();
-            let x_3: *mut lean_object = closed_31();
-            let x_4: *mut lean_object = closed_10();
+            let x_1: *mut lean_object = closed_63();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_30();
+            let x_4: *mut lean_object = closed_9();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -1521,7 +1502,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabDotIdent._regBuiltin.Lean.Elab.Term.elabDotIdent_1._closed_0`
-    unsafe fn closed_66() -> *mut lean_object {
+    unsafe fn closed_65() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("elabDotIdent".as_ptr() as *const core::ffi::c_char, 12);
@@ -1530,12 +1511,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabDotIdent._regBuiltin.Lean.Elab.Term.elabDotIdent_1._closed_1`
-    unsafe fn closed_65() -> *mut lean_object {
+    unsafe fn closed_64() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_66();
-            let x_2: *mut lean_object = closed_8();
-            let x_3: *mut lean_object = closed_9();
-            let x_4: *mut lean_object = closed_10();
+            let x_1: *mut lean_object = closed_65();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_8();
+            let x_4: *mut lean_object = closed_9();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -1546,7 +1527,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabDotIdent._regBuiltin.Lean.Elab.Term.elabDotIdent.declRange_3._closed_4`
-    unsafe fn closed_69() -> *mut lean_object {
+    unsafe fn closed_68() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(46);
             let x_2: *mut lean_object = lean_box(1502);
@@ -1561,7 +1542,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabDotIdent._regBuiltin.Lean.Elab.Term.elabDotIdent.declRange_3._closed_3`
-    unsafe fn closed_70() -> *mut lean_object {
+    unsafe fn closed_69() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(34);
             let x_2: *mut lean_object = lean_box(1502);
@@ -1576,12 +1557,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabDotIdent._regBuiltin.Lean.Elab.Term.elabDotIdent.declRange_3._closed_5`
-    unsafe fn closed_68() -> *mut lean_object {
+    unsafe fn closed_67() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(46);
-            let x_2: *mut lean_object = closed_69();
+            let x_2: *mut lean_object = closed_68();
             let x_3: *mut lean_object = lean_box(34);
-            let x_4: *mut lean_object = closed_70();
+            let x_4: *mut lean_object = closed_69();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -1597,7 +1578,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabDotIdent._regBuiltin.Lean.Elab.Term.elabDotIdent.declRange_3._closed_1`
-    unsafe fn closed_72() -> *mut lean_object {
+    unsafe fn closed_71() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(69);
             let x_2: *mut lean_object = lean_box(1502);
@@ -1612,7 +1593,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabDotIdent._regBuiltin.Lean.Elab.Term.elabDotIdent.declRange_3._closed_0`
-    unsafe fn closed_73() -> *mut lean_object {
+    unsafe fn closed_72() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(30);
             let x_2: *mut lean_object = lean_box(1502);
@@ -1627,12 +1608,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabDotIdent._regBuiltin.Lean.Elab.Term.elabDotIdent.declRange_3._closed_2`
-    unsafe fn closed_71() -> *mut lean_object {
+    unsafe fn closed_70() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(69);
-            let x_2: *mut lean_object = closed_72();
+            let x_2: *mut lean_object = closed_71();
             let x_3: *mut lean_object = lean_box(30);
-            let x_4: *mut lean_object = closed_73();
+            let x_4: *mut lean_object = closed_72();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -1648,10 +1629,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabDotIdent._regBuiltin.Lean.Elab.Term.elabDotIdent.declRange_3._closed_6`
-    unsafe fn closed_67() -> *mut lean_object {
+    unsafe fn closed_66() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_68();
-            let x_2: *mut lean_object = closed_71();
+            let x_1: *mut lean_object = closed_67();
+            let x_2: *mut lean_object = closed_70();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -1665,7 +1646,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFn._closed_8`
-    unsafe fn closed_75() -> *mut lean_object {
+    unsafe fn closed_74() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("explicitUniv".as_ptr() as *const core::ffi::c_char, 12);
@@ -1674,12 +1655,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFn._closed_9`
-    unsafe fn closed_74() -> *mut lean_object {
+    unsafe fn closed_73() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_75();
-            let x_2: *mut lean_object = closed_8();
-            let x_3: *mut lean_object = closed_31();
-            let x_4: *mut lean_object = closed_10();
+            let x_1: *mut lean_object = closed_74();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_30();
+            let x_4: *mut lean_object = closed_9();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -1690,7 +1671,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabExplicitUniv._regBuiltin.Lean.Elab.Term.elabExplicitUniv_1._closed_0`
-    unsafe fn closed_77() -> *mut lean_object {
+    unsafe fn closed_76() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "elabExplicitUniv".as_ptr() as *const core::ffi::c_char,
@@ -1701,12 +1682,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabExplicitUniv._regBuiltin.Lean.Elab.Term.elabExplicitUniv_1._closed_1`
-    unsafe fn closed_76() -> *mut lean_object {
+    unsafe fn closed_75() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_77();
-            let x_2: *mut lean_object = closed_8();
-            let x_3: *mut lean_object = closed_9();
-            let x_4: *mut lean_object = closed_10();
+            let x_1: *mut lean_object = closed_76();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_8();
+            let x_4: *mut lean_object = closed_9();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -1717,7 +1698,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabExplicitUniv._regBuiltin.Lean.Elab.Term.elabExplicitUniv.declRange_3._closed_4`
-    unsafe fn closed_80() -> *mut lean_object {
+    unsafe fn closed_79() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(54);
             let x_2: *mut lean_object = lean_box(1503);
@@ -1732,7 +1713,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabExplicitUniv._regBuiltin.Lean.Elab.Term.elabExplicitUniv.declRange_3._closed_3`
-    unsafe fn closed_81() -> *mut lean_object {
+    unsafe fn closed_80() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(38);
             let x_2: *mut lean_object = lean_box(1503);
@@ -1747,12 +1728,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabExplicitUniv._regBuiltin.Lean.Elab.Term.elabExplicitUniv.declRange_3._closed_5`
-    unsafe fn closed_79() -> *mut lean_object {
+    unsafe fn closed_78() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(54);
-            let x_2: *mut lean_object = closed_80();
+            let x_2: *mut lean_object = closed_79();
             let x_3: *mut lean_object = lean_box(38);
-            let x_4: *mut lean_object = closed_81();
+            let x_4: *mut lean_object = closed_80();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -1768,7 +1749,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabExplicitUniv._regBuiltin.Lean.Elab.Term.elabExplicitUniv.declRange_3._closed_1`
-    unsafe fn closed_83() -> *mut lean_object {
+    unsafe fn closed_82() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(77);
             let x_2: *mut lean_object = lean_box(1503);
@@ -1783,7 +1764,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabExplicitUniv._regBuiltin.Lean.Elab.Term.elabExplicitUniv.declRange_3._closed_0`
-    unsafe fn closed_84() -> *mut lean_object {
+    unsafe fn closed_83() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(34);
             let x_2: *mut lean_object = lean_box(1503);
@@ -1798,12 +1779,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabExplicitUniv._regBuiltin.Lean.Elab.Term.elabExplicitUniv.declRange_3._closed_2`
-    unsafe fn closed_82() -> *mut lean_object {
+    unsafe fn closed_81() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(77);
-            let x_2: *mut lean_object = closed_83();
+            let x_2: *mut lean_object = closed_82();
             let x_3: *mut lean_object = lean_box(34);
-            let x_4: *mut lean_object = closed_84();
+            let x_4: *mut lean_object = closed_83();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -1819,10 +1800,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabExplicitUniv._regBuiltin.Lean.Elab.Term.elabExplicitUniv.declRange_3._closed_6`
-    unsafe fn closed_78() -> *mut lean_object {
+    unsafe fn closed_77() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_79();
-            let x_2: *mut lean_object = closed_82();
+            let x_1: *mut lean_object = closed_78();
+            let x_2: *mut lean_object = closed_81();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -1836,7 +1817,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFn._closed_6`
-    unsafe fn closed_86() -> *mut lean_object {
+    unsafe fn closed_85() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("pipeProj".as_ptr() as *const core::ffi::c_char, 8);
@@ -1845,12 +1826,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFn._closed_7`
-    unsafe fn closed_85() -> *mut lean_object {
+    unsafe fn closed_84() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_86();
-            let x_2: *mut lean_object = closed_8();
-            let x_3: *mut lean_object = closed_31();
-            let x_4: *mut lean_object = closed_10();
+            let x_1: *mut lean_object = closed_85();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_30();
+            let x_4: *mut lean_object = closed_9();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -1861,7 +1842,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabPipeProj._regBuiltin.Lean.Elab.Term.elabPipeProj_1._closed_0`
-    unsafe fn closed_88() -> *mut lean_object {
+    unsafe fn closed_87() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("elabPipeProj".as_ptr() as *const core::ffi::c_char, 12);
@@ -1870,12 +1851,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabPipeProj._regBuiltin.Lean.Elab.Term.elabPipeProj_1._closed_1`
-    unsafe fn closed_87() -> *mut lean_object {
+    unsafe fn closed_86() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_88();
-            let x_2: *mut lean_object = closed_8();
-            let x_3: *mut lean_object = closed_9();
-            let x_4: *mut lean_object = closed_10();
+            let x_1: *mut lean_object = closed_87();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_8();
+            let x_4: *mut lean_object = closed_9();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -1886,7 +1867,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabPipeProj._regBuiltin.Lean.Elab.Term.elabPipeProj.declRange_3._closed_4`
-    unsafe fn closed_91() -> *mut lean_object {
+    unsafe fn closed_90() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(46);
             let x_2: *mut lean_object = lean_box(1504);
@@ -1901,7 +1882,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabPipeProj._regBuiltin.Lean.Elab.Term.elabPipeProj.declRange_3._closed_3`
-    unsafe fn closed_92() -> *mut lean_object {
+    unsafe fn closed_91() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(34);
             let x_2: *mut lean_object = lean_box(1504);
@@ -1916,12 +1897,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabPipeProj._regBuiltin.Lean.Elab.Term.elabPipeProj.declRange_3._closed_5`
-    unsafe fn closed_90() -> *mut lean_object {
+    unsafe fn closed_89() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(46);
-            let x_2: *mut lean_object = closed_91();
+            let x_2: *mut lean_object = closed_90();
             let x_3: *mut lean_object = lean_box(34);
-            let x_4: *mut lean_object = closed_92();
+            let x_4: *mut lean_object = closed_91();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -1937,7 +1918,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabPipeProj._regBuiltin.Lean.Elab.Term.elabPipeProj.declRange_3._closed_1`
-    unsafe fn closed_94() -> *mut lean_object {
+    unsafe fn closed_93() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(34);
             let x_2: *mut lean_object = lean_box(1509);
@@ -1952,7 +1933,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabPipeProj._regBuiltin.Lean.Elab.Term.elabPipeProj.declRange_3._closed_0`
-    unsafe fn closed_95() -> *mut lean_object {
+    unsafe fn closed_94() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(30);
             let x_2: *mut lean_object = lean_box(1504);
@@ -1967,12 +1948,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabPipeProj._regBuiltin.Lean.Elab.Term.elabPipeProj.declRange_3._closed_2`
-    unsafe fn closed_93() -> *mut lean_object {
+    unsafe fn closed_92() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(34);
-            let x_2: *mut lean_object = closed_94();
+            let x_2: *mut lean_object = closed_93();
             let x_3: *mut lean_object = lean_box(30);
-            let x_4: *mut lean_object = closed_95();
+            let x_4: *mut lean_object = closed_94();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -1988,10 +1969,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabPipeProj._regBuiltin.Lean.Elab.Term.elabPipeProj.declRange_3._closed_6`
-    unsafe fn closed_89() -> *mut lean_object {
+    unsafe fn closed_88() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_90();
-            let x_2: *mut lean_object = closed_93();
+            let x_1: *mut lean_object = closed_89();
+            let x_2: *mut lean_object = closed_92();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -2005,7 +1986,7 @@ pub mod init {
     }
 
     /// `Lean.Elab.Term.elabAppArgs._closed_3`
-    unsafe fn closed_97() -> *mut lean_object {
+    unsafe fn closed_96() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("explicit".as_ptr() as *const core::ffi::c_char, 8);
@@ -2014,12 +1995,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFn._closed_14`
-    unsafe fn closed_96() -> *mut lean_object {
+    unsafe fn closed_95() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_97();
-            let x_2: *mut lean_object = closed_8();
-            let x_3: *mut lean_object = closed_31();
-            let x_4: *mut lean_object = closed_10();
+            let x_1: *mut lean_object = closed_96();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_30();
+            let x_4: *mut lean_object = closed_9();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -2030,7 +2011,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabExplicit._regBuiltin.Lean.Elab.Term.elabExplicit_1._closed_0`
-    unsafe fn closed_99() -> *mut lean_object {
+    unsafe fn closed_98() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("elabExplicit".as_ptr() as *const core::ffi::c_char, 12);
@@ -2039,12 +2020,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabExplicit._regBuiltin.Lean.Elab.Term.elabExplicit_1._closed_1`
-    unsafe fn closed_98() -> *mut lean_object {
+    unsafe fn closed_97() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_99();
-            let x_2: *mut lean_object = closed_8();
-            let x_3: *mut lean_object = closed_9();
-            let x_4: *mut lean_object = closed_10();
+            let x_1: *mut lean_object = closed_98();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_8();
+            let x_4: *mut lean_object = closed_9();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -2055,7 +2036,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabExplicit._regBuiltin.Lean.Elab.Term.elabExplicit.declRange_3._closed_4`
-    unsafe fn closed_102() -> *mut lean_object {
+    unsafe fn closed_101() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(46);
             let x_2: *mut lean_object = lean_box(1511);
@@ -2070,7 +2051,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabExplicit._regBuiltin.Lean.Elab.Term.elabExplicit.declRange_3._closed_3`
-    unsafe fn closed_103() -> *mut lean_object {
+    unsafe fn closed_102() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(34);
             let x_2: *mut lean_object = lean_box(1511);
@@ -2085,12 +2066,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabExplicit._regBuiltin.Lean.Elab.Term.elabExplicit.declRange_3._closed_5`
-    unsafe fn closed_101() -> *mut lean_object {
+    unsafe fn closed_100() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(46);
-            let x_2: *mut lean_object = closed_102();
+            let x_2: *mut lean_object = closed_101();
             let x_3: *mut lean_object = lean_box(34);
-            let x_4: *mut lean_object = closed_103();
+            let x_4: *mut lean_object = closed_102();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -2106,7 +2087,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabExplicit._regBuiltin.Lean.Elab.Term.elabExplicit.declRange_3._closed_1`
-    unsafe fn closed_105() -> *mut lean_object {
+    unsafe fn closed_104() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(50);
             let x_2: *mut lean_object = lean_box(1517);
@@ -2121,7 +2102,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabExplicit._regBuiltin.Lean.Elab.Term.elabExplicit.declRange_3._closed_0`
-    unsafe fn closed_106() -> *mut lean_object {
+    unsafe fn closed_105() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(30);
             let x_2: *mut lean_object = lean_box(1511);
@@ -2136,12 +2117,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabExplicit._regBuiltin.Lean.Elab.Term.elabExplicit.declRange_3._closed_2`
-    unsafe fn closed_104() -> *mut lean_object {
+    unsafe fn closed_103() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(50);
-            let x_2: *mut lean_object = closed_105();
+            let x_2: *mut lean_object = closed_104();
             let x_3: *mut lean_object = lean_box(30);
-            let x_4: *mut lean_object = closed_106();
+            let x_4: *mut lean_object = closed_105();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -2157,10 +2138,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabExplicit._regBuiltin.Lean.Elab.Term.elabExplicit.declRange_3._closed_6`
-    unsafe fn closed_100() -> *mut lean_object {
+    unsafe fn closed_99() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_101();
-            let x_2: *mut lean_object = closed_104();
+            let x_1: *mut lean_object = closed_100();
+            let x_2: *mut lean_object = closed_103();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -2174,7 +2155,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFn._closed_2`
-    unsafe fn closed_108() -> *mut lean_object {
+    unsafe fn closed_107() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("choice".as_ptr() as *const core::ffi::c_char, 6);
@@ -2183,9 +2164,9 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFn._closed_3`
-    unsafe fn closed_107() -> *mut lean_object {
+    unsafe fn closed_106() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_108();
+            let x_1: *mut lean_object = closed_107();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
             x_2
@@ -2193,7 +2174,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabChoice._regBuiltin.Lean.Elab.Term.elabChoice_1._closed_0`
-    unsafe fn closed_110() -> *mut lean_object {
+    unsafe fn closed_109() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("elabChoice".as_ptr() as *const core::ffi::c_char, 10);
@@ -2202,12 +2183,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabChoice._regBuiltin.Lean.Elab.Term.elabChoice_1._closed_1`
-    unsafe fn closed_109() -> *mut lean_object {
+    unsafe fn closed_108() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_110();
-            let x_2: *mut lean_object = closed_8();
-            let x_3: *mut lean_object = closed_9();
-            let x_4: *mut lean_object = closed_10();
+            let x_1: *mut lean_object = closed_109();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_8();
+            let x_4: *mut lean_object = closed_9();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -2218,7 +2199,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabChoice._regBuiltin.Lean.Elab.Term.elabChoice.declRange_3._closed_4`
-    unsafe fn closed_113() -> *mut lean_object {
+    unsafe fn closed_112() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(42);
             let x_2: *mut lean_object = lean_box(1519);
@@ -2233,7 +2214,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabChoice._regBuiltin.Lean.Elab.Term.elabChoice.declRange_3._closed_3`
-    unsafe fn closed_114() -> *mut lean_object {
+    unsafe fn closed_113() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(32);
             let x_2: *mut lean_object = lean_box(1519);
@@ -2248,12 +2229,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabChoice._regBuiltin.Lean.Elab.Term.elabChoice.declRange_3._closed_5`
-    unsafe fn closed_112() -> *mut lean_object {
+    unsafe fn closed_111() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(42);
-            let x_2: *mut lean_object = closed_113();
+            let x_2: *mut lean_object = closed_112();
             let x_3: *mut lean_object = lean_box(32);
-            let x_4: *mut lean_object = closed_114();
+            let x_4: *mut lean_object = closed_113();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -2269,7 +2250,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabChoice._regBuiltin.Lean.Elab.Term.elabChoice.declRange_3._closed_1`
-    unsafe fn closed_116() -> *mut lean_object {
+    unsafe fn closed_115() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(65);
             let x_2: *mut lean_object = lean_box(1519);
@@ -2284,7 +2265,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabChoice._regBuiltin.Lean.Elab.Term.elabChoice.declRange_3._closed_0`
-    unsafe fn closed_117() -> *mut lean_object {
+    unsafe fn closed_116() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(28);
             let x_2: *mut lean_object = lean_box(1519);
@@ -2299,12 +2280,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabChoice._regBuiltin.Lean.Elab.Term.elabChoice.declRange_3._closed_2`
-    unsafe fn closed_115() -> *mut lean_object {
+    unsafe fn closed_114() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(65);
-            let x_2: *mut lean_object = closed_116();
+            let x_2: *mut lean_object = closed_115();
             let x_3: *mut lean_object = lean_box(28);
-            let x_4: *mut lean_object = closed_117();
+            let x_4: *mut lean_object = closed_116();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -2320,10 +2301,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabChoice._regBuiltin.Lean.Elab.Term.elabChoice.declRange_3._closed_6`
-    unsafe fn closed_111() -> *mut lean_object {
+    unsafe fn closed_110() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_112();
-            let x_2: *mut lean_object = closed_115();
+            let x_1: *mut lean_object = closed_111();
+            let x_2: *mut lean_object = closed_114();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -2337,7 +2318,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFn._closed_4`
-    unsafe fn closed_119() -> *mut lean_object {
+    unsafe fn closed_118() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("proj".as_ptr() as *const core::ffi::c_char, 4);
@@ -2346,12 +2327,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFn._closed_5`
-    unsafe fn closed_118() -> *mut lean_object {
+    unsafe fn closed_117() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_119();
-            let x_2: *mut lean_object = closed_8();
-            let x_3: *mut lean_object = closed_31();
-            let x_4: *mut lean_object = closed_10();
+            let x_1: *mut lean_object = closed_118();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_30();
+            let x_4: *mut lean_object = closed_9();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -2362,7 +2343,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabProj._regBuiltin.Lean.Elab.Term.elabProj_1._closed_0`
-    unsafe fn closed_121() -> *mut lean_object {
+    unsafe fn closed_120() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("elabProj".as_ptr() as *const core::ffi::c_char, 8);
@@ -2371,12 +2352,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabProj._regBuiltin.Lean.Elab.Term.elabProj_1._closed_1`
-    unsafe fn closed_120() -> *mut lean_object {
+    unsafe fn closed_119() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_121();
-            let x_2: *mut lean_object = closed_8();
-            let x_3: *mut lean_object = closed_9();
-            let x_4: *mut lean_object = closed_10();
+            let x_1: *mut lean_object = closed_120();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_8();
+            let x_4: *mut lean_object = closed_9();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -2387,7 +2368,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabProj._regBuiltin.Lean.Elab.Term.elabProj.declRange_3._closed_4`
-    unsafe fn closed_124() -> *mut lean_object {
+    unsafe fn closed_123() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(38);
             let x_2: *mut lean_object = lean_box(1520);
@@ -2402,7 +2383,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabProj._regBuiltin.Lean.Elab.Term.elabProj.declRange_3._closed_3`
-    unsafe fn closed_125() -> *mut lean_object {
+    unsafe fn closed_124() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(30);
             let x_2: *mut lean_object = lean_box(1520);
@@ -2417,12 +2398,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabProj._regBuiltin.Lean.Elab.Term.elabProj.declRange_3._closed_5`
-    unsafe fn closed_123() -> *mut lean_object {
+    unsafe fn closed_122() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(38);
-            let x_2: *mut lean_object = closed_124();
+            let x_2: *mut lean_object = closed_123();
             let x_3: *mut lean_object = lean_box(30);
-            let x_4: *mut lean_object = closed_125();
+            let x_4: *mut lean_object = closed_124();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -2438,7 +2419,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabProj._regBuiltin.Lean.Elab.Term.elabProj.declRange_3._closed_1`
-    unsafe fn closed_127() -> *mut lean_object {
+    unsafe fn closed_126() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(61);
             let x_2: *mut lean_object = lean_box(1520);
@@ -2453,7 +2434,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabProj._regBuiltin.Lean.Elab.Term.elabProj.declRange_3._closed_0`
-    unsafe fn closed_128() -> *mut lean_object {
+    unsafe fn closed_127() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(26);
             let x_2: *mut lean_object = lean_box(1520);
@@ -2468,12 +2449,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabProj._regBuiltin.Lean.Elab.Term.elabProj.declRange_3._closed_2`
-    unsafe fn closed_126() -> *mut lean_object {
+    unsafe fn closed_125() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(61);
-            let x_2: *mut lean_object = closed_127();
+            let x_2: *mut lean_object = closed_126();
             let x_3: *mut lean_object = lean_box(26);
-            let x_4: *mut lean_object = closed_128();
+            let x_4: *mut lean_object = closed_127();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -2489,10 +2470,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.App.0.Lean.Elab.Term.elabProj._regBuiltin.Lean.Elab.Term.elabProj.declRange_3._closed_6`
-    unsafe fn closed_122() -> *mut lean_object {
+    unsafe fn closed_121() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_123();
-            let x_2: *mut lean_object = closed_126();
+            let x_1: *mut lean_object = closed_122();
+            let x_2: *mut lean_object = closed_125();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -2505,29 +2486,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Elab.Term.instReprElabElimInfo`
-    pub unsafe fn init_l_Lean_Elab_Term_instReprElabElimInfo() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Elab.App.0.Lean.Elab.Term.mergeFailures._redArg._boxed_const_1`
-    pub unsafe fn init_l___private_Lean_Elab_App_0__Lean_Elab_Term_mergeFailures___redArg___boxed__const__1()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: usize = 0usize;
-            let x_2: *mut lean_object = lean_box_usize(x_1);
-            x_2
-        }
-    }
-
     /// `Lean.Elab.Term.instInhabitedElabElimInfo.default`
     pub unsafe fn init_l_Lean_Elab_Term_instInhabitedElabElimInfo_default() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1();
+            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -2546,8 +2508,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Elab_App_0__Lean_Elab_Term_elabWithoutExpectedTypeAttr___regBuiltin_Lean_Elab_Term_elabWithoutExpectedTypeAttr_docString__1()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_6();
-            let x_3: *mut lean_object = closed_11();
+            let x_2: *mut lean_object = closed_5();
+            let x_3: *mut lean_object = closed_10();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
@@ -2559,8 +2521,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Elab_App_0__Lean_Elab_Term_elabWithoutExpectedTypeAttr___regBuiltin_Lean_Elab_Term_elabWithoutExpectedTypeAttr_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_6();
-            let x_3: *mut lean_object = closed_12();
+            let x_2: *mut lean_object = closed_5();
+            let x_3: *mut lean_object = closed_11();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);
@@ -2572,8 +2534,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Elab_App_0__Lean_Elab_Term_elabAsElim___regBuiltin_Lean_Elab_Term_elabAsElim_docString__1()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_19();
-            let x_3: *mut lean_object = closed_21();
+            let x_2: *mut lean_object = closed_18();
+            let x_3: *mut lean_object = closed_20();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
@@ -2585,8 +2547,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Elab_App_0__Lean_Elab_Term_elabAsElim___regBuiltin_Lean_Elab_Term_elabAsElim_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_19();
-            let x_3: *mut lean_object = closed_22();
+            let x_2: *mut lean_object = closed_18();
+            let x_3: *mut lean_object = closed_21();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);
@@ -2599,8 +2561,8 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Term_termElabAttribute;
-            let x_3: *mut lean_object = closed_29();
-            let x_4: *mut lean_object = closed_32();
+            let x_3: *mut lean_object = closed_28();
+            let x_4: *mut lean_object = closed_31();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
                     l_Lean_Elab_Term_elabApp___boxed as *mut core::ffi::c_void,
@@ -2621,8 +2583,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Elab_App_0__Lean_Elab_Term_elabApp___regBuiltin_Lean_Elab_Term_elabApp_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_32();
-            let x_3: *mut lean_object = closed_34();
+            let x_2: *mut lean_object = closed_31();
+            let x_3: *mut lean_object = closed_33();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);
@@ -2644,8 +2606,8 @@ pub mod init {
                 c
             };
             let x_3: *mut lean_object = l_Lean_Elab_Term_termElabAttribute;
-            let x_4: *mut lean_object = closed_41();
-            let x_5: *mut lean_object = closed_43();
+            let x_4: *mut lean_object = closed_40();
+            let x_5: *mut lean_object = closed_42();
             lean_inc_n(x_5, 1);
             lean_inc_n(x_4, 1);
             let x_6: *mut lean_object =
@@ -2658,8 +2620,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Elab_App_0__Lean_Elab_Term_elabIdent___regBuiltin_Lean_Elab_Term_elabIdent_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_43();
-            let x_3: *mut lean_object = closed_45();
+            let x_2: *mut lean_object = closed_42();
+            let x_3: *mut lean_object = closed_44();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);
@@ -2681,8 +2643,8 @@ pub mod init {
                 c
             };
             let x_3: *mut lean_object = l_Lean_Elab_Term_termElabAttribute;
-            let x_4: *mut lean_object = closed_52();
-            let x_5: *mut lean_object = closed_54();
+            let x_4: *mut lean_object = closed_51();
+            let x_5: *mut lean_object = closed_53();
             lean_inc_n(x_5, 1);
             lean_inc_n(x_4, 1);
             let x_6: *mut lean_object =
@@ -2695,8 +2657,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Elab_App_0__Lean_Elab_Term_elabNamedPattern___regBuiltin_Lean_Elab_Term_elabNamedPattern_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_54();
-            let x_3: *mut lean_object = closed_56();
+            let x_2: *mut lean_object = closed_53();
+            let x_3: *mut lean_object = closed_55();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);
@@ -2718,8 +2680,8 @@ pub mod init {
                 c
             };
             let x_3: *mut lean_object = l_Lean_Elab_Term_termElabAttribute;
-            let x_4: *mut lean_object = closed_63();
-            let x_5: *mut lean_object = closed_65();
+            let x_4: *mut lean_object = closed_62();
+            let x_5: *mut lean_object = closed_64();
             lean_inc_n(x_5, 1);
             lean_inc_n(x_4, 1);
             let x_6: *mut lean_object =
@@ -2732,8 +2694,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Elab_App_0__Lean_Elab_Term_elabDotIdent___regBuiltin_Lean_Elab_Term_elabDotIdent_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_65();
-            let x_3: *mut lean_object = closed_67();
+            let x_2: *mut lean_object = closed_64();
+            let x_3: *mut lean_object = closed_66();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);
@@ -2755,8 +2717,8 @@ pub mod init {
                 c
             };
             let x_3: *mut lean_object = l_Lean_Elab_Term_termElabAttribute;
-            let x_4: *mut lean_object = closed_74();
-            let x_5: *mut lean_object = closed_76();
+            let x_4: *mut lean_object = closed_73();
+            let x_5: *mut lean_object = closed_75();
             lean_inc_n(x_5, 1);
             lean_inc_n(x_4, 1);
             let x_6: *mut lean_object =
@@ -2769,8 +2731,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Elab_App_0__Lean_Elab_Term_elabExplicitUniv___regBuiltin_Lean_Elab_Term_elabExplicitUniv_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_76();
-            let x_3: *mut lean_object = closed_78();
+            let x_2: *mut lean_object = closed_75();
+            let x_3: *mut lean_object = closed_77();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);
@@ -2783,8 +2745,8 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Term_termElabAttribute;
-            let x_3: *mut lean_object = closed_85();
-            let x_4: *mut lean_object = closed_87();
+            let x_3: *mut lean_object = closed_84();
+            let x_4: *mut lean_object = closed_86();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
                     l_Lean_Elab_Term_elabPipeProj___boxed as *mut core::ffi::c_void,
@@ -2805,8 +2767,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Elab_App_0__Lean_Elab_Term_elabPipeProj___regBuiltin_Lean_Elab_Term_elabPipeProj_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_87();
-            let x_3: *mut lean_object = closed_89();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: *mut lean_object = closed_88();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);
@@ -2819,8 +2781,8 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Term_termElabAttribute;
-            let x_3: *mut lean_object = closed_96();
-            let x_4: *mut lean_object = closed_98();
+            let x_3: *mut lean_object = closed_95();
+            let x_4: *mut lean_object = closed_97();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
                     l_Lean_Elab_Term_elabExplicit___boxed as *mut core::ffi::c_void,
@@ -2841,8 +2803,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Elab_App_0__Lean_Elab_Term_elabExplicit___regBuiltin_Lean_Elab_Term_elabExplicit_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_98();
-            let x_3: *mut lean_object = closed_100();
+            let x_2: *mut lean_object = closed_97();
+            let x_3: *mut lean_object = closed_99();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);
@@ -2864,8 +2826,8 @@ pub mod init {
                 c
             };
             let x_3: *mut lean_object = l_Lean_Elab_Term_termElabAttribute;
-            let x_4: *mut lean_object = closed_107();
-            let x_5: *mut lean_object = closed_109();
+            let x_4: *mut lean_object = closed_106();
+            let x_5: *mut lean_object = closed_108();
             lean_inc_n(x_5, 1);
             lean_inc_n(x_4, 1);
             let x_6: *mut lean_object =
@@ -2878,8 +2840,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Elab_App_0__Lean_Elab_Term_elabChoice___regBuiltin_Lean_Elab_Term_elabChoice_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_109();
-            let x_3: *mut lean_object = closed_111();
+            let x_2: *mut lean_object = closed_108();
+            let x_3: *mut lean_object = closed_110();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);
@@ -2901,8 +2863,8 @@ pub mod init {
                 c
             };
             let x_3: *mut lean_object = l_Lean_Elab_Term_termElabAttribute;
-            let x_4: *mut lean_object = closed_118();
-            let x_5: *mut lean_object = closed_120();
+            let x_4: *mut lean_object = closed_117();
+            let x_5: *mut lean_object = closed_119();
             lean_inc_n(x_5, 1);
             lean_inc_n(x_4, 1);
             let x_6: *mut lean_object =
@@ -2915,8 +2877,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Elab_App_0__Lean_Elab_Term_elabProj___regBuiltin_Lean_Elab_Term_elabProj_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_120();
-            let x_3: *mut lean_object = closed_122();
+            let x_2: *mut lean_object = closed_119();
+            let x_3: *mut lean_object = closed_121();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);

@@ -110,22 +110,22 @@ pub mod init {
         }
     }
 
+    /// `Lean.Elab.Tactic.Do.ProofMode.instInhabitedFocusResult.default`
+    pub unsafe fn init_l_Lean_Elab_Tactic_Do_ProofMode_instInhabitedFocusResult_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
     /// `Lean.Elab.Tactic.Do.ProofMode.instInhabitedFocusResult`
     pub unsafe fn init_l_Lean_Elab_Tactic_Do_ProofMode_instInhabitedFocusResult() -> *mut lean_object
     {
         unsafe {
             let x_1: *mut lean_object =
                 l_Lean_Elab_Tactic_Do_ProofMode_instInhabitedFocusResult_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.ProofMode.instInhabitedFocusResult.default`
-    pub unsafe fn init_l_Lean_Elab_Tactic_Do_ProofMode_instInhabitedFocusResult_default()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
         }

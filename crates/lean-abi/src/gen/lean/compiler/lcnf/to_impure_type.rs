@@ -177,13 +177,20 @@ pub mod init {
         static l_Lean_Compiler_LCNF_instInhabitedCtorLayout_default: *mut lean_object;
         static l_Lean_maxCtorNumObjs: *mut lean_object;
         fn l_Nat_sub(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-        fn l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_CtorFieldInfo_format(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
+    }
+
+    /// `Lean.Compiler.LCNF.spillLinkIdx._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(1);
+            let x_2: *mut lean_object = l_Lean_maxCtorNumObjs;
+            let x_3: *mut lean_object = l_Nat_sub(x_2, x_1);
+            x_3
+        }
     }
 
     /// `Lean.Compiler.LCNF.instInhabitedCtorLayout.default._closed_0`
-    unsafe fn closed_1() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
@@ -192,9 +199,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.instInhabitedCtorLayout.default._closed_1`
-    unsafe fn closed_0() -> *mut lean_object {
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1();
+            let x_1: *mut lean_object = closed_2();
             let x_2: *mut lean_object = l_Lean_Compiler_LCNF_instInhabitedCtorInfo_default;
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -208,60 +215,11 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.spillLinkIdx._closed_0`
-    unsafe fn closed_2() -> *mut lean_object {
+    /// `Lean.Compiler.LCNF.instInhabitedCtorFieldInfo.default`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedCtorFieldInfo_default() -> *mut lean_object
+    {
         unsafe {
-            let x_1: *mut lean_object = lean_box(1);
-            let x_2: *mut lean_object = l_Lean_maxCtorNumObjs;
-            let x_3: *mut lean_object = l_Nat_sub(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.CtorFieldInfo.instToFormat._closed_0`
-    unsafe fn closed_3() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_CtorFieldInfo_format as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instInhabitedCtorLayout`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedCtorLayout() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_instInhabitedCtorLayout_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instInhabitedCtorLayout.default`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedCtorLayout_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.spillLinkIdx`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_spillLinkIdx() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_2();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.CtorFieldInfo.instToFormat`
-    pub unsafe fn init_l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_CtorFieldInfo_instToFormat()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_3();
-            lean_inc_n(x_1, 1);
+            let x_1: *mut lean_object = lean_box(0);
             x_1
         }
     }
@@ -274,11 +232,29 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.instInhabitedCtorFieldInfo.default`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedCtorFieldInfo_default() -> *mut lean_object
-    {
+    /// `Lean.Compiler.LCNF.spillLinkIdx`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_spillLinkIdx() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = lean_box(0);
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.instInhabitedCtorLayout.default`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedCtorLayout_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.instInhabitedCtorLayout`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedCtorLayout() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_instInhabitedCtorLayout_default;
+            lean_inc_n(x_1, 1);
             x_1
         }
     }

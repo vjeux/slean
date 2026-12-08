@@ -202,97 +202,10 @@ pub mod init {
     #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
     use slean_rt::lean::*;
 
-    unsafe extern "C" {
-        fn l_Lean_Elab_instBEqHoverableInfoPrio_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Elab_instMaxHoverableInfoPrio___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Elab_instOrdHoverableInfoPrio___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-    }
-
-    /// `Lean.Elab.instMaxHoverableInfoPrio._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_instMaxHoverableInfoPrio___lam__0___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.instOrdHoverableInfoPrio._closed_0`
-    unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_instOrdHoverableInfoPrio___lam__0___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.instBEqHoverableInfoPrio._closed_0`
-    unsafe fn closed_2() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_instBEqHoverableInfoPrio_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
     /// `Lean.Elab.instLEHoverableInfoPrio`
     pub unsafe fn init_l_Lean_Elab_instLEHoverableInfoPrio() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.instMaxHoverableInfoPrio`
-    pub unsafe fn init_l_Lean_Elab_instMaxHoverableInfoPrio() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.instOrdHoverableInfoPrio`
-    pub unsafe fn init_l_Lean_Elab_instOrdHoverableInfoPrio() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_1();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.instBEqHoverableInfoPrio`
-    pub unsafe fn init_l_Lean_Elab_instBEqHoverableInfoPrio() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_2();
-            lean_inc_n(x_1, 1);
             x_1
         }
     }

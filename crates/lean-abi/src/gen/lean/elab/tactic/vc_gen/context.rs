@@ -743,8 +743,74 @@ pub mod init {
         static l_Lean_Meta_Sym_instInhabitedPattern_default: *mut lean_object;
     }
 
-    /// `Lean.Elab.Tactic.VCGen.instInhabitedScope.default._closed_0`
+    /// `Lean.Elab.Tactic.VCGen.instInhabitedFrameEntry.default._closed_0`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Elab.Tactic.VCGen.instInhabitedFrameEntry.default._closed_1`
     unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object = lean_box(0);
+            let x_4: *mut lean_object = closed_1();
+            let x_5: *mut lean_object = l_Lean_Meta_Sym_instInhabitedPattern_default;
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_5, 1);
+            let x_6: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 4, 1);
+                lean_ctor_set(o, 0, x_5);
+                lean_ctor_set(o, 1, x_4);
+                lean_ctor_set(o, 2, x_3);
+                lean_ctor_set(o, 3, x_2);
+                o
+            };
+            lean_ctor_set_uint8(x_6, 4 * 8 + 0, x_1);
+            x_6
+        }
+    }
+
+    /// `Lean.Elab.Tactic.VCGen.instInhabitedFrameDB._closed_1`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Elab.Tactic.VCGen.instInhabitedFrameDB._closed_0`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_DiscrTree_empty___redArg();
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.VCGen.instInhabitedFrameDB._closed_2`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            let x_2: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Elab.Tactic.VCGen.instInhabitedScope.default._closed_0`
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(0);
@@ -764,95 +830,11 @@ pub mod init {
         }
     }
 
-    /// `Lean.Elab.Tactic.VCGen.instInhabitedFrameEntry.default._closed_0`
-    unsafe fn closed_2() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Elab.Tactic.VCGen.instInhabitedFrameEntry.default._closed_1`
-    unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: *mut lean_object = lean_box(0);
-            let x_3: *mut lean_object = lean_box(0);
-            let x_4: *mut lean_object = closed_2();
-            let x_5: *mut lean_object = l_Lean_Meta_Sym_instInhabitedPattern_default;
-            lean_inc_n(x_4, 1);
-            lean_inc_n(x_5, 1);
-            let x_6: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 4, 1);
-                lean_ctor_set(o, 0, x_5);
-                lean_ctor_set(o, 1, x_4);
-                lean_ctor_set(o, 2, x_3);
-                lean_ctor_set(o, 3, x_2);
-                o
-            };
-            lean_ctor_set_uint8(x_6, 4 * 8 + 0, x_1);
-            x_6
-        }
-    }
-
-    /// `Lean.Elab.Tactic.VCGen.instInhabitedFrameDB._closed_1`
-    unsafe fn closed_4() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Elab.Tactic.VCGen.instInhabitedFrameDB._closed_0`
-    unsafe fn closed_5() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Meta_DiscrTree_empty___redArg();
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.VCGen.instInhabitedFrameDB._closed_2`
-    unsafe fn closed_3() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_4();
-            let x_2: *mut lean_object = closed_5();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Elab.Tactic.VCGen.instInhabitedScope`
-    pub unsafe fn init_l_Lean_Elab_Tactic_VCGen_instInhabitedScope() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Elab_Tactic_VCGen_instInhabitedScope_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.VCGen.instInhabitedScope.default`
-    pub unsafe fn init_l_Lean_Elab_Tactic_VCGen_instInhabitedScope_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `Lean.Elab.Tactic.VCGen.instInhabitedFrameEntry.default`
     pub unsafe fn init_l_Lean_Elab_Tactic_VCGen_instInhabitedFrameEntry_default() -> *mut lean_object
     {
         unsafe {
-            let x_1: *mut lean_object = closed_1();
+            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -870,7 +852,25 @@ pub mod init {
     /// `Lean.Elab.Tactic.VCGen.instInhabitedFrameDB`
     pub unsafe fn init_l_Lean_Elab_Tactic_VCGen_instInhabitedFrameDB() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.VCGen.instInhabitedScope.default`
+    pub unsafe fn init_l_Lean_Elab_Tactic_VCGen_instInhabitedScope_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.VCGen.instInhabitedScope`
+    pub unsafe fn init_l_Lean_Elab_Tactic_VCGen_instInhabitedScope() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Elab_Tactic_VCGen_instInhabitedScope_default;
             lean_inc_n(x_1, 1);
             x_1
         }

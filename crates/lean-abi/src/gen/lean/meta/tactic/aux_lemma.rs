@@ -76,49 +76,12 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
-        fn l_Lean_Meta_instBEqAuxLemmaKey_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Meta_instHashableAuxLemmaKey_hash___boxed(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
         static l_Lean_Meta_instInhabitedAuxLemmas_default: *mut lean_object;
         fn l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg() -> *mut lean_object;
     }
 
-    /// `Lean.Meta.instBEqAuxLemmaKey._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_instBEqAuxLemmaKey_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.instHashableAuxLemmaKey._closed_0`
-    unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_instHashableAuxLemmaKey_hash___boxed as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
     /// `Lean.Meta.instInhabitedAuxLemmas.default._closed_0`
-    unsafe fn closed_3() -> *mut lean_object {
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg();
             x_1
@@ -126,9 +89,9 @@ pub mod init {
     }
 
     /// `Lean.Meta.instInhabitedAuxLemmas.default._closed_1`
-    unsafe fn closed_2() -> *mut lean_object {
+    unsafe fn closed_0() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_1();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let o = lean_alloc_ctor(0, 1, 0);
@@ -139,17 +102,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.instInhabitedAuxLemmas`
-    pub unsafe fn init_l_Lean_Meta_instInhabitedAuxLemmas() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Meta_instInhabitedAuxLemmas_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.instBEqAuxLemmaKey`
-    pub unsafe fn init_l_Lean_Meta_instBEqAuxLemmaKey() -> *mut lean_object {
+    /// `Lean.Meta.instInhabitedAuxLemmas.default`
+    pub unsafe fn init_l_Lean_Meta_instInhabitedAuxLemmas_default() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
@@ -157,19 +111,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.instHashableAuxLemmaKey`
-    pub unsafe fn init_l_Lean_Meta_instHashableAuxLemmaKey() -> *mut lean_object {
+    /// `Lean.Meta.instInhabitedAuxLemmas`
+    pub unsafe fn init_l_Lean_Meta_instInhabitedAuxLemmas() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.instInhabitedAuxLemmas.default`
-    pub unsafe fn init_l_Lean_Meta_instInhabitedAuxLemmas_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_2();
+            let x_1: *mut lean_object = l_Lean_Meta_instInhabitedAuxLemmas_default;
             lean_inc_n(x_1, 1);
             x_1
         }

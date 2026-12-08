@@ -2467,6 +2467,176 @@ pub mod init {
         }
     }
 
+    /// `Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_17`
+    pub unsafe fn init_l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__17()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: u32 = 48u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
+        }
+    }
+
+    /// `Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_16`
+    pub unsafe fn init_l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__16()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: u32 = 49u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
+        }
+    }
+
+    /// `Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_15`
+    pub unsafe fn init_l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__15()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: u32 = 50u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
+        }
+    }
+
+    /// `Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_14`
+    pub unsafe fn init_l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__14()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: u32 = 51u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
+        }
+    }
+
+    /// `Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_13`
+    pub unsafe fn init_l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__13()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: u32 = 52u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
+        }
+    }
+
+    /// `Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_12`
+    pub unsafe fn init_l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__12()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: u32 = 53u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
+        }
+    }
+
+    /// `Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_11`
+    pub unsafe fn init_l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__11()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: u32 = 54u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
+        }
+    }
+
+    /// `Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_10`
+    pub unsafe fn init_l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__10()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: u32 = 55u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
+        }
+    }
+
+    /// `Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_9`
+    pub unsafe fn init_l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__9()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: u32 = 56u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
+        }
+    }
+
+    /// `Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_8`
+    pub unsafe fn init_l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__8()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: u32 = 57u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
+        }
+    }
+
+    /// `Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_7`
+    pub unsafe fn init_l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__7()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: u32 = 97u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
+        }
+    }
+
+    /// `Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_6`
+    pub unsafe fn init_l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__6()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: u32 = 98u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
+        }
+    }
+
+    /// `Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_5`
+    pub unsafe fn init_l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__5()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: u32 = 99u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
+        }
+    }
+
+    /// `Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_4`
+    pub unsafe fn init_l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__4()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: u32 = 100u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
+        }
+    }
+
+    /// `Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_3`
+    pub unsafe fn init_l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__3()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: u32 = 101u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
+        }
+    }
+
+    /// `Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_2`
+    pub unsafe fn init_l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__2()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: u32 = 102u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
+        }
+    }
+
+    /// `Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_1`
+    pub unsafe fn init_l_Char_Nat_reduceDigitCharEq___redArg___closed__3___boxed__const__1()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: u32 = 42u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
+        }
+    }
+
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Char.0._regBuiltin.Char.reduceToLower.declare_21._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Char.1388500878._hygCtx._hyg.20`
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Char_0____regBuiltin_Char_reduceToLower_declare__21_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Char_1388500878____hygCtx___hyg_20_()
     -> *mut lean_object {

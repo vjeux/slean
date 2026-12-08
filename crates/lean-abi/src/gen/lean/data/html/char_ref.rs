@@ -39,14 +39,4 @@ pub mod init {
             x_1
         }
     }
-
-    /// `_private.Lean.Data.Html.CharRef.0.Lean.Html.namedCharRefData`
-    pub unsafe fn init_l___private_Lean_Data_Html_CharRef_0__Lean_Html_namedCharRefData()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_1();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
 }

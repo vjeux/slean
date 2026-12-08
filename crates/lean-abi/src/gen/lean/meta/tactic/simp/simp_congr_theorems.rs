@@ -115,25 +115,12 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
-        fn l_Array_emptyWithCapacity(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_Array_replicate(
             a0: *mut lean_object,
             a1: *mut lean_object,
             a2: *mut lean_object,
         ) -> *mut lean_object;
-        static l_Lean_Meta_instInhabitedSimpCongrTheorem_default: *mut lean_object;
         static l_Lean_Meta_instInhabitedSimpCongrTheorems_default: *mut lean_object;
-        fn l_Lean_Meta_instReprSimpCongrTheorem_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Meta_instReprSimpCongrTheorems_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_Lean_Name_num___override(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -149,36 +136,8 @@ pub mod init {
         ) -> *mut lean_object;
     }
 
-    /// `Lean.Meta.instInhabitedSimpCongrTheorem.default._closed_0`
-    unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.instInhabitedSimpCongrTheorem.default._closed_1`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_1();
-            let x_3: *mut lean_object = lean_box(0);
-            lean_inc_n(x_2, 1);
-            let x_4: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 4, 0);
-                lean_ctor_set(o, 0, x_3);
-                lean_ctor_set(o, 1, x_3);
-                lean_ctor_set(o, 2, x_2);
-                lean_ctor_set(o, 3, x_1);
-                o
-            };
-            x_4
-        }
-    }
-
     /// `Lean.Meta.instInhabitedSimpCongrTheorems.default._closed_2`
-    unsafe fn closed_4() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg();
             x_1
@@ -186,9 +145,9 @@ pub mod init {
     }
 
     /// `Lean.Meta.instInhabitedSimpCongrTheorems.default._closed_3`
-    unsafe fn closed_3() -> *mut lean_object {
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_4();
+            let x_1: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let o = lean_alloc_ctor(0, 1, 0);
@@ -200,7 +159,7 @@ pub mod init {
     }
 
     /// `Lean.Meta.instInhabitedSimpCongrTheorems.default._closed_0`
-    unsafe fn closed_6() -> *mut lean_object {
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(16);
@@ -210,9 +169,9 @@ pub mod init {
     }
 
     /// `Lean.Meta.instInhabitedSimpCongrTheorems.default._closed_1`
-    unsafe fn closed_5() -> *mut lean_object {
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_6();
+            let x_1: *mut lean_object = closed_4();
             let x_2: *mut lean_object = lean_box(0);
             lean_inc_n(x_1, 1);
             let x_3: *mut lean_object = {
@@ -226,10 +185,10 @@ pub mod init {
     }
 
     /// `Lean.Meta.instInhabitedSimpCongrTheorems.default._closed_4`
-    unsafe fn closed_2() -> *mut lean_object {
+    unsafe fn closed_0() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_3();
-            let x_2: *mut lean_object = closed_5();
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_3();
             let x_3: u8 = 1u8;
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -244,38 +203,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.instReprSimpCongrTheorem._closed_0`
-    unsafe fn closed_7() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_instReprSimpCongrTheorem_repr___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.instReprSimpCongrTheorems._closed_0`
-    unsafe fn closed_8() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_instReprSimpCongrTheorems_repr___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
     /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_26._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
-    unsafe fn closed_11() -> *mut lean_object {
+    unsafe fn closed_7() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("_hyg".as_ptr() as *const core::ffi::c_char, 4);
@@ -284,7 +213,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_24._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
-    unsafe fn closed_13() -> *mut lean_object {
+    unsafe fn closed_9() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("_hygCtx".as_ptr() as *const core::ffi::c_char, 7);
@@ -293,7 +222,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_8._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
-    unsafe fn closed_16() -> *mut lean_object {
+    unsafe fn closed_12() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "SimpCongrTheorems".as_ptr() as *const core::ffi::c_char,
@@ -304,7 +233,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_6._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
-    unsafe fn closed_18() -> *mut lean_object {
+    unsafe fn closed_14() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Simp".as_ptr() as *const core::ffi::c_char, 4);
@@ -313,7 +242,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_4._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
-    unsafe fn closed_20() -> *mut lean_object {
+    unsafe fn closed_16() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Tactic".as_ptr() as *const core::ffi::c_char, 6);
@@ -322,7 +251,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_3._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3898756595._hygCtx._hyg.2`
-    unsafe fn closed_22() -> *mut lean_object {
+    unsafe fn closed_18() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Meta".as_ptr() as *const core::ffi::c_char, 4);
@@ -331,7 +260,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_2._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3898756595._hygCtx._hyg.2`
-    unsafe fn closed_24() -> *mut lean_object {
+    unsafe fn closed_20() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
@@ -340,7 +269,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_16._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
-    unsafe fn closed_26() -> *mut lean_object {
+    unsafe fn closed_22() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("_@".as_ptr() as *const core::ffi::c_char, 2);
@@ -349,7 +278,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_14._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
-    unsafe fn closed_28() -> *mut lean_object {
+    unsafe fn closed_24() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("initFn".as_ptr() as *const core::ffi::c_char, 6);
@@ -358,7 +287,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_0._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
-    unsafe fn closed_38() -> *mut lean_object {
+    unsafe fn closed_34() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("_private".as_ptr() as *const core::ffi::c_char, 8);
@@ -367,9 +296,9 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_1._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
-    unsafe fn closed_37() -> *mut lean_object {
+    unsafe fn closed_33() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_38();
+            let x_1: *mut lean_object = closed_34();
             let x_2: *mut lean_object = lean_box(0);
             lean_inc_n(x_1, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -378,57 +307,9 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_2._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
-    unsafe fn closed_36() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_24();
-            let x_2: *mut lean_object = closed_37();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_3._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
-    unsafe fn closed_35() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_22();
-            let x_2: *mut lean_object = closed_36();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_5._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
-    unsafe fn closed_34() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_20();
-            let x_2: *mut lean_object = closed_35();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_7._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
-    unsafe fn closed_33() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_18();
-            let x_2: *mut lean_object = closed_34();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_9._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
     unsafe fn closed_32() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_16();
+            let x_1: *mut lean_object = closed_20();
             let x_2: *mut lean_object = closed_33();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -437,21 +318,22 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_11._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
+    /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_3._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
     unsafe fn closed_31() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = lean_box(0);
+            let x_1: *mut lean_object = closed_18();
             let x_2: *mut lean_object = closed_32();
+            lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_num___override(x_2, x_1);
+            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
             x_3
         }
     }
 
-    /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_12._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
+    /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_5._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
     unsafe fn closed_30() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_24();
+            let x_1: *mut lean_object = closed_16();
             let x_2: *mut lean_object = closed_31();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -460,10 +342,10 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_13._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
+    /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_7._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
     unsafe fn closed_29() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_22();
+            let x_1: *mut lean_object = closed_14();
             let x_2: *mut lean_object = closed_30();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -472,10 +354,10 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_15._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
-    unsafe fn closed_27() -> *mut lean_object {
+    /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_9._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
+    unsafe fn closed_28() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_28();
+            let x_1: *mut lean_object = closed_12();
             let x_2: *mut lean_object = closed_29();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -484,10 +366,21 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_17._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
-    unsafe fn closed_25() -> *mut lean_object {
+    /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_11._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
+    unsafe fn closed_27() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_26();
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_28();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_num___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_12._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
+    unsafe fn closed_26() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_20();
             let x_2: *mut lean_object = closed_27();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -496,7 +389,19 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_18._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
+    /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_13._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
+    unsafe fn closed_25() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_18();
+            let x_2: *mut lean_object = closed_26();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_15._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
     unsafe fn closed_23() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_24();
@@ -508,7 +413,7 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_19._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
+    /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_17._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
     unsafe fn closed_21() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_22();
@@ -520,7 +425,7 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_20._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
+    /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_18._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
     unsafe fn closed_19() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_20();
@@ -532,7 +437,7 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_21._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
+    /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_19._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
     unsafe fn closed_17() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_18();
@@ -544,7 +449,7 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_22._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
+    /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_20._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
     unsafe fn closed_15() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_16();
@@ -556,11 +461,35 @@ pub mod init {
         }
     }
 
+    /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_21._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
+    unsafe fn closed_13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_14();
+            let x_2: *mut lean_object = closed_15();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_22._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            let x_2: *mut lean_object = closed_13();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
+            x_3
+        }
+    }
+
     /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_23._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
-    unsafe fn closed_14() -> *mut lean_object {
+    unsafe fn closed_10() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(3428004144);
-            let x_2: *mut lean_object = closed_15();
+            let x_2: *mut lean_object = closed_11();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_num___override(x_2, x_1);
             x_3
@@ -568,10 +497,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_25._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
-    unsafe fn closed_12() -> *mut lean_object {
+    unsafe fn closed_8() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_13();
-            let x_2: *mut lean_object = closed_14();
+            let x_1: *mut lean_object = closed_9();
+            let x_2: *mut lean_object = closed_10();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -580,10 +509,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_27._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
-    unsafe fn closed_10() -> *mut lean_object {
+    unsafe fn closed_6() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_11();
-            let x_2: *mut lean_object = closed_12();
+            let x_1: *mut lean_object = closed_7();
+            let x_2: *mut lean_object = closed_8();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -592,10 +521,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._closed_28._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
-    unsafe fn closed_9() -> *mut lean_object {
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(2);
-            let x_2: *mut lean_object = closed_10();
+            let x_2: *mut lean_object = closed_6();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_num___override(x_2, x_1);
             x_3
@@ -603,17 +532,17 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._regBuiltin._private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn.docString_1._closed_0._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
-    unsafe fn closed_39() -> *mut lean_object {
+    unsafe fn closed_35() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes("Registers `simp` congruence lemmas.\n\nA `simp` congruence lemma should prove the equality of two applications of the same function from\nthe equality of the individual arguments. They are used by `simp` to visit subexpressions of an\napplication where the default congruence algorithm fails. This is particularly important for\nfunctions where some parameters depend on previous parameters.\n\nCongruence lemmas should have an equality for every parameter, possibly bounded by foralls, with\nthe right hand side being an application of a parameter on the right-hand side. When applying\ncongruence theorems, `simp` will first infer parameters from the right-hand side, then try to\nsimplify each left-hand side of the parameter equalities and finally infer the right-hand side\nparameters from the result.\n\nExample:\n```\ndef Option.pbind (o : Option α) (f : (a : α) → o = some a → Option β) : Option β := ...\n\n@[congr]\ntheorem Option.pbind_congr\n    {o o' : Option α} (ho : o = o') -- equality for first parameter\n    {f : (a : α) → o = some a → Option β} {f' : (a : α) → o' = some a → Option β}\n    (hf : ∀ (a : α) (h : _), f a (ho.trans h) = f' a h) : -- equality for second parameter\n    o.pbind f = o'.pbind f' := -- conclusion: equality of the whole application\n  ...\n```".as_ptr() as *const core::ffi::c_char, 1289);
             x_1
         }
     }
 
-    /// `Lean.Meta.instInhabitedSimpCongrTheorem`
-    pub unsafe fn init_l_Lean_Meta_instInhabitedSimpCongrTheorem() -> *mut lean_object {
+    /// `Lean.Meta.instInhabitedSimpCongrTheorems.default`
+    pub unsafe fn init_l_Lean_Meta_instInhabitedSimpCongrTheorems_default() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = l_Lean_Meta_instInhabitedSimpCongrTheorem_default;
+            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -628,48 +557,12 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.instInhabitedSimpCongrTheorem.default`
-    pub unsafe fn init_l_Lean_Meta_instInhabitedSimpCongrTheorem_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.instInhabitedSimpCongrTheorems.default`
-    pub unsafe fn init_l_Lean_Meta_instInhabitedSimpCongrTheorems_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_2();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.instReprSimpCongrTheorem`
-    pub unsafe fn init_l_Lean_Meta_instReprSimpCongrTheorem() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_7();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.instReprSimpCongrTheorems`
-    pub unsafe fn init_l_Lean_Meta_instReprSimpCongrTheorems() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_8();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `_private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn._regBuiltin._private.Lean.Meta.Tactic.Simp.SimpCongrTheorems.0.Lean.Meta.initFn.docString_1._@.Lean.Meta.Tactic.Simp.SimpCongrTheorems.3428004144._hygCtx._hyg.2`
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_SimpCongrTheorems_0__Lean_Meta_initFn___regBuiltin___private_Lean_Meta_Tactic_Simp_SimpCongrTheorems_0__Lean_Meta_initFn_docString__1_00___x40_Lean_Meta_Tactic_Simp_SimpCongrTheorems_3428004144____hygCtx___hyg_2_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_9();
-            let x_3: *mut lean_object = closed_39();
+            let x_2: *mut lean_object = closed_5();
+            let x_3: *mut lean_object = closed_35();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);

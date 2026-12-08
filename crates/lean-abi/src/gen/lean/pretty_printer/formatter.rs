@@ -173,79 +173,7 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
-        fn l_EStateM_bind(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_EStateM_get(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_Lean_Name_mkStr3(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_PrettyPrinter_Formatter_instCoeForallForallFormatterAliasValue___lam__0(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_PrettyPrinter_Formatter_instCoeForallFormatterAliasValue___lam__0(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_PrettyPrinter_Formatter_instCoeFormatterAliasValue___lam__0(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_PrettyPrinter_Formatter_instMonadTraverserFormatterM___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_PrettyPrinter_Formatter_instMonadTraverserFormatterM___lam__1___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_PrettyPrinter_Formatter_instMonadTraverserFormatterM___lam__2___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_PrettyPrinter_OneLine_instMonadPrettyFormatM___lam__1(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_PrettyPrinter_OneLine_instMonadPrettyFormatM___lam__2___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_PrettyPrinter_OneLine_instMonadPrettyFormatM___lam__3___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_PrettyPrinter_OneLine_instMonadPrettyFormatM___lam__4(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_PrettyPrinter_OneLine_instMonadPrettyFormatM___lam__5(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_PrettyPrinter_OneLine_instMonadPrettyFormatM___lam__6(
             a0: *mut lean_object,
             a1: *mut lean_object,
             a2: *mut lean_object,
@@ -260,292 +188,8 @@ pub mod init {
         ) -> *mut lean_object;
     }
 
-    /// `Lean.PrettyPrinter.Formatter.instCoeForallFormatterAliasValue._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_PrettyPrinter_Formatter_instCoeForallFormatterAliasValue___lam__0
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Formatter.instMonadTraverserFormatterM._closed_2`
-    unsafe fn closed_2() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_PrettyPrinter_Formatter_instMonadTraverserFormatterM___lam__2___boxed
-                        as *mut core::ffi::c_void,
-                    7,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Formatter.instMonadTraverserFormatterM._closed_1`
-    unsafe fn closed_3() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_PrettyPrinter_Formatter_instMonadTraverserFormatterM___lam__1___boxed
-                        as *mut core::ffi::c_void,
-                    6,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Formatter.instMonadTraverserFormatterM._closed_0`
-    unsafe fn closed_4() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_PrettyPrinter_Formatter_instMonadTraverserFormatterM___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    5,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Formatter.instMonadTraverserFormatterM._closed_3`
-    unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_2();
-            let x_2: *mut lean_object = closed_3();
-            let x_3: *mut lean_object = closed_4();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 3, 0);
-                lean_ctor_set(o, 0, x_3);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_1);
-                o
-            };
-            x_4
-        }
-    }
-
-    /// `Lean.PrettyPrinter.OneLine.continuation._closed_0`
-    unsafe fn closed_5() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes(" [...]".as_ptr() as *const core::ffi::c_char, 6);
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Formatter.instCoeForallForallFormatterAliasValue._closed_0`
-    unsafe fn closed_6() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_PrettyPrinter_Formatter_instCoeForallForallFormatterAliasValue___lam__0
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Formatter.instCoeFormatterAliasValue._closed_0`
-    unsafe fn closed_7() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_PrettyPrinter_Formatter_instCoeFormatterAliasValue___lam__0
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.OneLine.instMonadPrettyFormatM._closed_4`
-    unsafe fn closed_10() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_PrettyPrinter_OneLine_instMonadPrettyFormatM___lam__5
-                        as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.OneLine.instMonadPrettyFormatM._closed_5`
-    unsafe fn closed_9() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_10();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_PrettyPrinter_OneLine_instMonadPrettyFormatM___lam__6
-                        as *mut core::ffi::c_void,
-                    3,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.PrettyPrinter.OneLine.instMonadPrettyFormatM._closed_3`
-    unsafe fn closed_11() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_PrettyPrinter_OneLine_instMonadPrettyFormatM___lam__4
-                        as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.OneLine.instMonadPrettyFormatM._closed_2`
-    unsafe fn closed_13() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_PrettyPrinter_OneLine_instMonadPrettyFormatM___lam__3___boxed
-                        as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.OneLine.instMonadPrettyFormatM._closed_6`
-    unsafe fn closed_14() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_EStateM_get as *mut core::ffi::c_void, 3, 2);
-                lean_closure_set(c, 0, lean_box(0));
-                lean_closure_set(c, 1, lean_box(0));
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.OneLine.instMonadPrettyFormatM._closed_7`
-    unsafe fn closed_12() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_13();
-            let x_2: *mut lean_object = closed_14();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let c = lean_alloc_closure(l_EStateM_bind as *mut core::ffi::c_void, 7, 6);
-                lean_closure_set(c, 0, lean_box(0));
-                lean_closure_set(c, 1, lean_box(0));
-                lean_closure_set(c, 2, lean_box(0));
-                lean_closure_set(c, 3, lean_box(0));
-                lean_closure_set(c, 4, x_2);
-                lean_closure_set(c, 5, x_1);
-                c
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.PrettyPrinter.OneLine.instMonadPrettyFormatM._closed_1`
-    unsafe fn closed_15() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_PrettyPrinter_OneLine_instMonadPrettyFormatM___lam__2___boxed
-                        as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.OneLine.instMonadPrettyFormatM._closed_0`
-    unsafe fn closed_16() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_PrettyPrinter_OneLine_instMonadPrettyFormatM___lam__1
-                        as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.OneLine.instMonadPrettyFormatM._closed_8`
-    unsafe fn closed_8() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_9();
-            let x_2: *mut lean_object = closed_11();
-            let x_3: *mut lean_object = closed_12();
-            let x_4: *mut lean_object = closed_15();
-            let x_5: *mut lean_object = closed_16();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            lean_inc_n(x_5, 1);
-            let x_6: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 5, 0);
-                lean_ctor_set(o, 0, x_5);
-                lean_ctor_set(o, 1, x_4);
-                lean_ctor_set(o, 2, x_3);
-                lean_ctor_set(o, 3, x_2);
-                lean_ctor_set(o, 4, x_1);
-                o
-            };
-            x_6
-        }
-    }
-
     /// `_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.initFn._closed_12._@.Lean.PrettyPrinter.Formatter.2023902769._hygCtx._hyg.2`
-    unsafe fn closed_18() -> *mut lean_object {
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "formatterAttribute".as_ptr() as *const core::ffi::c_char,
@@ -556,7 +200,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.initFn._closed_8._@.Lean.PrettyPrinter.Formatter.2023902769._hygCtx._hyg.2`
-    unsafe fn closed_19() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("PrettyPrinter".as_ptr() as *const core::ffi::c_char, 13);
@@ -565,7 +209,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.initFn._closed_7._@.Lean.PrettyPrinter.Formatter.2023902769._hygCtx._hyg.2`
-    unsafe fn closed_20() -> *mut lean_object {
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
@@ -574,11 +218,11 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.initFn._closed_13._@.Lean.PrettyPrinter.Formatter.2023902769._hygCtx._hyg.2`
-    unsafe fn closed_17() -> *mut lean_object {
+    unsafe fn closed_0() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_18();
-            let x_2: *mut lean_object = closed_19();
-            let x_3: *mut lean_object = closed_20();
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -588,7 +232,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.formatterAttribute._regBuiltin.Lean.PrettyPrinter.formatterAttribute.docString_1._closed_0`
-    unsafe fn closed_21() -> *mut lean_object {
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes("Registers a formatter for a parser.\n\n`@[formatter k]` registers a declaration of type `Lean.PrettyPrinter.Formatter` to be used for\nformatting syntax of kind `k`.".as_ptr() as *const core::ffi::c_char, 162);
             x_1
@@ -596,7 +240,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.formatterAttribute._regBuiltin.Lean.PrettyPrinter.formatterAttribute.declRange_3._closed_4`
-    unsafe fn closed_24() -> *mut lean_object {
+    unsafe fn closed_7() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(44);
             let x_2: *mut lean_object = lean_box(72);
@@ -611,7 +255,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.formatterAttribute._regBuiltin.Lean.PrettyPrinter.formatterAttribute.declRange_3._closed_3`
-    unsafe fn closed_25() -> *mut lean_object {
+    unsafe fn closed_8() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(26);
             let x_2: *mut lean_object = lean_box(72);
@@ -626,12 +270,12 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.formatterAttribute._regBuiltin.Lean.PrettyPrinter.formatterAttribute.declRange_3._closed_5`
-    unsafe fn closed_23() -> *mut lean_object {
+    unsafe fn closed_6() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(44);
-            let x_2: *mut lean_object = closed_24();
+            let x_2: *mut lean_object = closed_7();
             let x_3: *mut lean_object = lean_box(26);
-            let x_4: *mut lean_object = closed_25();
+            let x_4: *mut lean_object = closed_8();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -647,7 +291,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.formatterAttribute._regBuiltin.Lean.PrettyPrinter.formatterAttribute.declRange_3._closed_1`
-    unsafe fn closed_27() -> *mut lean_object {
+    unsafe fn closed_10() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(3);
             let x_2: *mut lean_object = lean_box(91);
@@ -662,7 +306,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.formatterAttribute._regBuiltin.Lean.PrettyPrinter.formatterAttribute.declRange_3._closed_0`
-    unsafe fn closed_28() -> *mut lean_object {
+    unsafe fn closed_11() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(65);
@@ -677,12 +321,12 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.formatterAttribute._regBuiltin.Lean.PrettyPrinter.formatterAttribute.declRange_3._closed_2`
-    unsafe fn closed_26() -> *mut lean_object {
+    unsafe fn closed_9() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(3);
-            let x_2: *mut lean_object = closed_27();
+            let x_2: *mut lean_object = closed_10();
             let x_3: *mut lean_object = lean_box(0);
-            let x_4: *mut lean_object = closed_28();
+            let x_4: *mut lean_object = closed_11();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -698,10 +342,10 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.formatterAttribute._regBuiltin.Lean.PrettyPrinter.formatterAttribute.declRange_3._closed_6`
-    unsafe fn closed_22() -> *mut lean_object {
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_23();
-            let x_2: *mut lean_object = closed_26();
+            let x_1: *mut lean_object = closed_6();
+            let x_2: *mut lean_object = closed_9();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -715,7 +359,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.combinatorFormatterAttribute._regBuiltin.Lean.PrettyPrinter.combinatorFormatterAttribute.docString_1._closed_0`
-    unsafe fn closed_30() -> *mut lean_object {
+    unsafe fn closed_13() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "combinatorFormatterAttribute".as_ptr() as *const core::ffi::c_char,
@@ -726,11 +370,11 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.combinatorFormatterAttribute._regBuiltin.Lean.PrettyPrinter.combinatorFormatterAttribute.docString_1._closed_1`
-    unsafe fn closed_29() -> *mut lean_object {
+    unsafe fn closed_12() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_30();
-            let x_2: *mut lean_object = closed_19();
-            let x_3: *mut lean_object = closed_20();
+            let x_1: *mut lean_object = closed_13();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -740,7 +384,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.combinatorFormatterAttribute._regBuiltin.Lean.PrettyPrinter.combinatorFormatterAttribute.docString_1._closed_2`
-    unsafe fn closed_31() -> *mut lean_object {
+    unsafe fn closed_14() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes("Registers a formatter for a parser combinator.\n\n`@[combinator_formatter c]` registers a declaration of type `Lean.PrettyPrinter.Formatter` for the\n`Parser` declaration `c`. Note that, unlike with `@[formatter]`, this is not a node kind since\ncombinators usually do not introduce their own node kinds. The tagged declaration may optionally\naccept parameters corresponding to (a prefix of) those of `c`, where `Parser` is replaced with\n`Formatter` in the parameter types.".as_ptr() as *const core::ffi::c_char, 469);
             x_1
@@ -748,7 +392,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.combinatorFormatterAttribute._regBuiltin.Lean.PrettyPrinter.combinatorFormatterAttribute.declRange_3._closed_4`
-    unsafe fn closed_34() -> *mut lean_object {
+    unsafe fn closed_17() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(54);
             let x_2: *mut lean_object = lean_box(103);
@@ -763,7 +407,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.combinatorFormatterAttribute._regBuiltin.Lean.PrettyPrinter.combinatorFormatterAttribute.declRange_3._closed_3`
-    unsafe fn closed_35() -> *mut lean_object {
+    unsafe fn closed_18() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(26);
             let x_2: *mut lean_object = lean_box(103);
@@ -778,12 +422,12 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.combinatorFormatterAttribute._regBuiltin.Lean.PrettyPrinter.combinatorFormatterAttribute.declRange_3._closed_5`
-    unsafe fn closed_33() -> *mut lean_object {
+    unsafe fn closed_16() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(54);
-            let x_2: *mut lean_object = closed_34();
+            let x_2: *mut lean_object = closed_17();
             let x_3: *mut lean_object = lean_box(26);
-            let x_4: *mut lean_object = closed_35();
+            let x_4: *mut lean_object = closed_18();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -799,7 +443,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.combinatorFormatterAttribute._regBuiltin.Lean.PrettyPrinter.combinatorFormatterAttribute.declRange_3._closed_1`
-    unsafe fn closed_37() -> *mut lean_object {
+    unsafe fn closed_20() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(54);
             let x_2: *mut lean_object = lean_box(107);
@@ -814,7 +458,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.combinatorFormatterAttribute._regBuiltin.Lean.PrettyPrinter.combinatorFormatterAttribute.declRange_3._closed_0`
-    unsafe fn closed_38() -> *mut lean_object {
+    unsafe fn closed_21() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(93);
@@ -829,12 +473,12 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.combinatorFormatterAttribute._regBuiltin.Lean.PrettyPrinter.combinatorFormatterAttribute.declRange_3._closed_2`
-    unsafe fn closed_36() -> *mut lean_object {
+    unsafe fn closed_19() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(54);
-            let x_2: *mut lean_object = closed_37();
+            let x_2: *mut lean_object = closed_20();
             let x_3: *mut lean_object = lean_box(0);
-            let x_4: *mut lean_object = closed_38();
+            let x_4: *mut lean_object = closed_21();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -850,10 +494,10 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.combinatorFormatterAttribute._regBuiltin.Lean.PrettyPrinter.combinatorFormatterAttribute.declRange_3._closed_6`
-    unsafe fn closed_32() -> *mut lean_object {
+    unsafe fn closed_15() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_33();
-            let x_2: *mut lean_object = closed_36();
+            let x_1: *mut lean_object = closed_16();
+            let x_2: *mut lean_object = closed_19();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -866,70 +510,12 @@ pub mod init {
         }
     }
 
-    /// `Lean.PrettyPrinter.Formatter.instCoeForallFormatterAliasValue`
-    pub unsafe fn init_l_Lean_PrettyPrinter_Formatter_instCoeForallFormatterAliasValue()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Formatter.instMonadTraverserFormatterM`
-    pub unsafe fn init_l_Lean_PrettyPrinter_Formatter_instMonadTraverserFormatterM()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_1();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.OneLine.continuation`
-    pub unsafe fn init_l_Lean_PrettyPrinter_OneLine_continuation() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_5();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Formatter.instCoeForallForallFormatterAliasValue`
-    pub unsafe fn init_l_Lean_PrettyPrinter_Formatter_instCoeForallForallFormatterAliasValue()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_6();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Formatter.instCoeFormatterAliasValue`
-    pub unsafe fn init_l_Lean_PrettyPrinter_Formatter_instCoeFormatterAliasValue()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_7();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.OneLine.instMonadPrettyFormatM`
-    pub unsafe fn init_l_Lean_PrettyPrinter_OneLine_instMonadPrettyFormatM() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_8();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.formatterAttribute._regBuiltin.Lean.PrettyPrinter.formatterAttribute.docString_1`
     pub unsafe fn reg_l___private_Lean_PrettyPrinter_Formatter_0__Lean_PrettyPrinter_formatterAttribute___regBuiltin_Lean_PrettyPrinter_formatterAttribute_docString__1()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_17();
-            let x_3: *mut lean_object = closed_21();
+            let x_2: *mut lean_object = closed_0();
+            let x_3: *mut lean_object = closed_4();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
@@ -941,8 +527,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_PrettyPrinter_Formatter_0__Lean_PrettyPrinter_formatterAttribute___regBuiltin_Lean_PrettyPrinter_formatterAttribute_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_17();
-            let x_3: *mut lean_object = closed_22();
+            let x_2: *mut lean_object = closed_0();
+            let x_3: *mut lean_object = closed_5();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);
@@ -954,8 +540,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_PrettyPrinter_Formatter_0__Lean_PrettyPrinter_combinatorFormatterAttribute___regBuiltin_Lean_PrettyPrinter_combinatorFormatterAttribute_docString__1()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_29();
-            let x_3: *mut lean_object = closed_31();
+            let x_2: *mut lean_object = closed_12();
+            let x_3: *mut lean_object = closed_14();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
@@ -967,8 +553,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_PrettyPrinter_Formatter_0__Lean_PrettyPrinter_combinatorFormatterAttribute___regBuiltin_Lean_PrettyPrinter_combinatorFormatterAttribute_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_29();
-            let x_3: *mut lean_object = closed_32();
+            let x_2: *mut lean_object = closed_12();
+            let x_3: *mut lean_object = closed_15();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);

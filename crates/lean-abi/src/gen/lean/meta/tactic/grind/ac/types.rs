@@ -1141,93 +1141,75 @@ pub mod init {
         ) -> *mut lean_object;
         static l_Lean_Grind_AC_instInhabitedExpr_default: *mut lean_object;
         static l_Lean_Grind_AC_instInhabitedSeq_default: *mut lean_object;
-        fn l_Lean_Meta_Grind_AC_instHashableExpr__lean_hash___boxed(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Meta_Grind_AC_instHashableSeq__lean_hash___boxed(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
         static l_Lean_Meta_Grind_AC_instInhabitedState_default: *mut lean_object;
         static l_Lean_Meta_Grind_AC_instInhabitedStruct_default: *mut lean_object;
         fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
         fn l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg() -> *mut lean_object;
     }
 
-    /// `Lean.Meta.Grind.AC.instHashableSeq_lean._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Grind_AC_instHashableSeq__lean_hash___boxed
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.AC.instHashableExpr_lean._closed_0`
-    unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Grind_AC_instHashableExpr__lean_hash___boxed
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.AC.instInhabitedStruct.default._closed_2`
-    unsafe fn closed_4() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg();
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.AC.instInhabitedState.default._closed_1`
+    /// `Lean.Meta.Grind.AC.instInhabitedEqCnstrProof._closed_0`
     unsafe fn closed_3() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_4();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 1, 0);
-                lean_ctor_set(o, 0, x_1);
-                o
-            };
-            x_2
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "_inhabitedExprDummy".as_ptr() as *const core::ffi::c_char,
+                19,
+            );
+            x_1
         }
     }
 
-    /// `Lean.Meta.Grind.AC.instInhabitedState.default._closed_0`
-    unsafe fn closed_5() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Grind.AC.instInhabitedState.default._closed_2`
+    /// `Lean.Meta.Grind.AC.instInhabitedEqCnstrProof._closed_1`
     unsafe fn closed_2() -> *mut lean_object {
         unsafe {
+            let x_1: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.AC.instInhabitedEqCnstrProof._closed_2`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_3();
-            let x_3: *mut lean_object = closed_5();
+            let x_2: *mut lean_object = closed_2();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.AC.instInhabitedEqCnstrProof._closed_3`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Grind_AC_instInhabitedExpr_default;
+            let x_2: *mut lean_object = closed_1();
+            lean_inc_n(x_1, 2);
             lean_inc_n(x_2, 2);
-            lean_inc_n(x_3, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 4, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                lean_ctor_set(o, 3, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.AC.instInhabitedEqCnstr._closed_0`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_0();
+            let x_3: *mut lean_object = l_Lean_Grind_AC_instInhabitedSeq_default;
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 2);
             let x_4: *mut lean_object = {
                 let o = lean_alloc_ctor(0, 4, 0);
                 lean_ctor_set(o, 0, x_3);
-                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 1, x_3);
                 lean_ctor_set(o, 2, x_2);
                 lean_ctor_set(o, 3, x_1);
                 o
@@ -1236,10 +1218,18 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Grind.AC.instInhabitedStruct.default._closed_3`
+    /// `Lean.Meta.Grind.AC.instInhabitedStruct.default._closed_2`
     unsafe fn closed_7() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_4();
+            let x_1: *mut lean_object = l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg();
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.AC.instInhabitedStruct.default._closed_3`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let o = lean_alloc_ctor(0, 1, 0);
@@ -1286,49 +1276,17 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Grind.AC.instInhabitedEqCnstrProof._closed_0`
-    unsafe fn closed_12() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_mk_string_from_bytes(
-                "_inhabitedExprDummy".as_ptr() as *const core::ffi::c_char,
-                19,
-            );
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.AC.instInhabitedEqCnstrProof._closed_1`
-    unsafe fn closed_11() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_12();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Grind.AC.instInhabitedEqCnstrProof._closed_2`
-    unsafe fn closed_10() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_11();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
-            x_3
-        }
-    }
-
     /// `Lean.Meta.Grind.AC.instInhabitedStruct.default._closed_4`
-    unsafe fn closed_6() -> *mut lean_object {
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 0u8;
             let x_2: *mut lean_object = lean_box(0);
             let x_3: *mut lean_object = lean_box(1);
-            let x_4: *mut lean_object = closed_7();
+            let x_4: *mut lean_object = closed_6();
             let x_5: *mut lean_object = closed_8();
             let x_6: *mut lean_object = lean_box(0);
             let x_7: *mut lean_object = lean_box(0);
-            let x_8: *mut lean_object = closed_10();
+            let x_8: *mut lean_object = closed_1();
             let x_9: *mut lean_object = lean_box(0);
             lean_inc_n(x_4, 2);
             lean_inc_n(x_5, 3);
@@ -1359,37 +1317,41 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Grind.AC.instInhabitedEqCnstrProof._closed_3`
-    unsafe fn closed_14() -> *mut lean_object {
+    /// `Lean.Meta.Grind.AC.instInhabitedState.default._closed_1`
+    unsafe fn closed_11() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = l_Lean_Grind_AC_instInhabitedExpr_default;
-            let x_2: *mut lean_object = closed_10();
-            lean_inc_n(x_1, 2);
-            lean_inc_n(x_2, 2);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 4, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_1);
-                lean_ctor_set(o, 3, x_1);
+            let x_1: *mut lean_object = closed_7();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
                 o
             };
-            x_3
+            x_2
         }
     }
 
-    /// `Lean.Meta.Grind.AC.instInhabitedEqCnstr._closed_0`
-    unsafe fn closed_13() -> *mut lean_object {
+    /// `Lean.Meta.Grind.AC.instInhabitedState.default._closed_0`
+    unsafe fn closed_12() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_14();
-            let x_3: *mut lean_object = l_Lean_Grind_AC_instInhabitedSeq_default;
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 2);
+            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.AC.instInhabitedState.default._closed_2`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_11();
+            let x_3: *mut lean_object = closed_12();
+            lean_inc_n(x_2, 2);
+            lean_inc_n(x_3, 1);
             let x_4: *mut lean_object = {
                 let o = lean_alloc_ctor(0, 4, 0);
                 lean_ctor_set(o, 0, x_3);
-                lean_ctor_set(o, 1, x_3);
+                lean_ctor_set(o, 1, x_2);
                 lean_ctor_set(o, 2, x_2);
                 lean_ctor_set(o, 3, x_1);
                 o
@@ -1398,37 +1360,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Grind.AC.instHashableSeq_lean`
-    pub unsafe fn init_l_Lean_Meta_Grind_AC_instHashableSeq__lean() -> *mut lean_object {
+    /// `Lean.Meta.Grind.AC.instInhabitedEqCnstrProof`
+    pub unsafe fn init_l_Lean_Meta_Grind_AC_instInhabitedEqCnstrProof() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.AC.instHashableExpr_lean`
-    pub unsafe fn init_l_Lean_Meta_Grind_AC_instHashableExpr__lean() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_1();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.AC.instInhabitedState.default`
-    pub unsafe fn init_l_Lean_Meta_Grind_AC_instInhabitedState_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_2();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.AC.instInhabitedStruct.default`
-    pub unsafe fn init_l_Lean_Meta_Grind_AC_instInhabitedStruct_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_6();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -1437,7 +1372,16 @@ pub mod init {
     /// `Lean.Meta.Grind.AC.instInhabitedEqCnstr`
     pub unsafe fn init_l_Lean_Meta_Grind_AC_instInhabitedEqCnstr() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_13();
+            let x_1: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.AC.instInhabitedStruct.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_AC_instInhabitedStruct_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -1452,19 +1396,19 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Grind.AC.instInhabitedState`
-    pub unsafe fn init_l_Lean_Meta_Grind_AC_instInhabitedState() -> *mut lean_object {
+    /// `Lean.Meta.Grind.AC.instInhabitedState.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_AC_instInhabitedState_default() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = l_Lean_Meta_Grind_AC_instInhabitedState_default;
+            let x_1: *mut lean_object = closed_10();
             lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `Lean.Meta.Grind.AC.instInhabitedEqCnstrProof`
-    pub unsafe fn init_l_Lean_Meta_Grind_AC_instInhabitedEqCnstrProof() -> *mut lean_object {
+    /// `Lean.Meta.Grind.AC.instInhabitedState`
+    pub unsafe fn init_l_Lean_Meta_Grind_AC_instInhabitedState() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_14();
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_AC_instInhabitedState_default;
             lean_inc_n(x_1, 1);
             x_1
         }

@@ -337,18 +337,9 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
-        static l_Lean_Elab_Term_instImpl_00___x40_Lean_Elab_MutualDef_1607188609____hygCtx___hyg_7_:
-            *mut lean_object;
         static l_Lean_Elab_instInhabitedDefViewElabHeaderData_default: *mut lean_object;
         static l_Lean_Elab_instInhabitedDefViewElabHeader_default: *mut lean_object;
         static l_Lean_Elab_instInhabitedDefView_default: *mut lean_object;
-        fn l_Lean_Name_mkStr2(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_Name_mkStr4(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_Lean_Name_num___override(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -383,92 +374,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.Elab.Term.failedToInferDefTypeErrorName._closed_1`
-    unsafe fn closed_2() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_mk_string_from_bytes(
-                "inferDefTypeFailed".as_ptr() as *const core::ffi::c_char,
-                18,
-            );
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Term.failedToInferDefTypeErrorName._closed_0`
-    unsafe fn closed_3() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("lean".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Term.failedToInferDefTypeErrorName._closed_2`
-    unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_2();
-            let x_2: *mut lean_object = closed_3();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Elab.Term.instImpl._closed_0._@.Lean.Elab.MutualDef.1607188609._hygCtx._hyg.7`
-    unsafe fn closed_5() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("AsyncBodyInfo".as_ptr() as *const core::ffi::c_char, 13);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.elabHeaders.mkTacTask._redArg._closed_1`
-    unsafe fn closed_6() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Term".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_7._@.Lean.Elab.MutualDef.109142874._hygCtx._hyg.2`
-    unsafe fn closed_7() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Elab".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_5._@.Lean.Elab.MutualDef.109142874._hygCtx._hyg.2`
-    unsafe fn closed_8() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Term.instImpl._closed_1._@.Lean.Elab.MutualDef.1607188609._hygCtx._hyg.7`
-    unsafe fn closed_4() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_5();
-            let x_2: *mut lean_object = closed_6();
-            let x_3: *mut lean_object = closed_7();
-            let x_4: *mut lean_object = closed_8();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_24._@.Lean.Elab.MutualDef.109142874._hygCtx._hyg.2`
-    unsafe fn closed_11() -> *mut lean_object {
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("_hyg".as_ptr() as *const core::ffi::c_char, 4);
@@ -477,7 +384,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_22._@.Lean.Elab.MutualDef.109142874._hygCtx._hyg.2`
-    unsafe fn closed_13() -> *mut lean_object {
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("_hygCtx".as_ptr() as *const core::ffi::c_char, 7);
@@ -486,7 +393,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_9._@.Lean.Elab.MutualDef.109142874._hygCtx._hyg.2`
-    unsafe fn closed_16() -> *mut lean_object {
+    unsafe fn closed_8() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("MutualDef".as_ptr() as *const core::ffi::c_char, 9);
@@ -494,8 +401,26 @@ pub mod init {
         }
     }
 
+    /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_7._@.Lean.Elab.MutualDef.109142874._hygCtx._hyg.2`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Elab".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_5._@.Lean.Elab.MutualDef.109142874._hygCtx._hyg.2`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_16._@.Lean.Elab.MutualDef.109142874._hygCtx._hyg.2`
-    unsafe fn closed_20() -> *mut lean_object {
+    unsafe fn closed_14() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("_@".as_ptr() as *const core::ffi::c_char, 2);
@@ -504,7 +429,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_14._@.Lean.Elab.MutualDef.109142874._hygCtx._hyg.2`
-    unsafe fn closed_22() -> *mut lean_object {
+    unsafe fn closed_16() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("initFn".as_ptr() as *const core::ffi::c_char, 6);
@@ -513,7 +438,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_3._@.Lean.Elab.MutualDef.109142874._hygCtx._hyg.2`
-    unsafe fn closed_30() -> *mut lean_object {
+    unsafe fn closed_24() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("_private".as_ptr() as *const core::ffi::c_char, 8);
@@ -522,9 +447,9 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_4._@.Lean.Elab.MutualDef.109142874._hygCtx._hyg.2`
-    unsafe fn closed_29() -> *mut lean_object {
+    unsafe fn closed_23() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_30();
+            let x_1: *mut lean_object = closed_24();
             let x_2: *mut lean_object = lean_box(0);
             lean_inc_n(x_1, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -533,80 +458,9 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_6._@.Lean.Elab.MutualDef.109142874._hygCtx._hyg.2`
-    unsafe fn closed_28() -> *mut lean_object {
+    unsafe fn closed_22() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_8();
-            let x_2: *mut lean_object = closed_29();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_8._@.Lean.Elab.MutualDef.109142874._hygCtx._hyg.2`
-    unsafe fn closed_27() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_7();
-            let x_2: *mut lean_object = closed_28();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_10._@.Lean.Elab.MutualDef.109142874._hygCtx._hyg.2`
-    unsafe fn closed_26() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_16();
-            let x_2: *mut lean_object = closed_27();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_11._@.Lean.Elab.MutualDef.109142874._hygCtx._hyg.2`
-    unsafe fn closed_25() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_26();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_num___override(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_12._@.Lean.Elab.MutualDef.109142874._hygCtx._hyg.2`
-    unsafe fn closed_24() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_8();
-            let x_2: *mut lean_object = closed_25();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_13._@.Lean.Elab.MutualDef.109142874._hygCtx._hyg.2`
-    unsafe fn closed_23() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_7();
-            let x_2: *mut lean_object = closed_24();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_15._@.Lean.Elab.MutualDef.109142874._hygCtx._hyg.2`
-    unsafe fn closed_21() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_22();
+            let x_1: *mut lean_object = closed_12();
             let x_2: *mut lean_object = closed_23();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -615,10 +469,22 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_17._@.Lean.Elab.MutualDef.109142874._hygCtx._hyg.2`
-    unsafe fn closed_19() -> *mut lean_object {
+    /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_8._@.Lean.Elab.MutualDef.109142874._hygCtx._hyg.2`
+    unsafe fn closed_21() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_20();
+            let x_1: *mut lean_object = closed_10();
+            let x_2: *mut lean_object = closed_22();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_10._@.Lean.Elab.MutualDef.109142874._hygCtx._hyg.2`
+    unsafe fn closed_20() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_8();
             let x_2: *mut lean_object = closed_21();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -627,10 +493,21 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_18._@.Lean.Elab.MutualDef.109142874._hygCtx._hyg.2`
+    /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_11._@.Lean.Elab.MutualDef.109142874._hygCtx._hyg.2`
+    unsafe fn closed_19() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_20();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_num___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_12._@.Lean.Elab.MutualDef.109142874._hygCtx._hyg.2`
     unsafe fn closed_18() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_8();
+            let x_1: *mut lean_object = closed_12();
             let x_2: *mut lean_object = closed_19();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -639,10 +516,10 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_19._@.Lean.Elab.MutualDef.109142874._hygCtx._hyg.2`
+    /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_13._@.Lean.Elab.MutualDef.109142874._hygCtx._hyg.2`
     unsafe fn closed_17() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_7();
+            let x_1: *mut lean_object = closed_10();
             let x_2: *mut lean_object = closed_18();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -651,7 +528,7 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_20._@.Lean.Elab.MutualDef.109142874._hygCtx._hyg.2`
+    /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_15._@.Lean.Elab.MutualDef.109142874._hygCtx._hyg.2`
     unsafe fn closed_15() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_16();
@@ -663,11 +540,59 @@ pub mod init {
         }
     }
 
+    /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_17._@.Lean.Elab.MutualDef.109142874._hygCtx._hyg.2`
+    unsafe fn closed_13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_14();
+            let x_2: *mut lean_object = closed_15();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_18._@.Lean.Elab.MutualDef.109142874._hygCtx._hyg.2`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            let x_2: *mut lean_object = closed_13();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_19._@.Lean.Elab.MutualDef.109142874._hygCtx._hyg.2`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            let x_2: *mut lean_object = closed_11();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_20._@.Lean.Elab.MutualDef.109142874._hygCtx._hyg.2`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_8();
+            let x_2: *mut lean_object = closed_9();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
+            x_3
+        }
+    }
+
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_1._@.Lean.Elab.MutualDef.2791506682._hygCtx._hyg.2`
-    unsafe fn closed_14() -> *mut lean_object {
+    unsafe fn closed_6() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(2791506682);
-            let x_2: *mut lean_object = closed_15();
+            let x_2: *mut lean_object = closed_7();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_num___override(x_2, x_1);
             x_3
@@ -675,10 +600,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_2._@.Lean.Elab.MutualDef.2791506682._hygCtx._hyg.2`
-    unsafe fn closed_12() -> *mut lean_object {
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_13();
-            let x_2: *mut lean_object = closed_14();
+            let x_1: *mut lean_object = closed_5();
+            let x_2: *mut lean_object = closed_6();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -687,10 +612,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_3._@.Lean.Elab.MutualDef.2791506682._hygCtx._hyg.2`
-    unsafe fn closed_10() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_11();
-            let x_2: *mut lean_object = closed_12();
+            let x_1: *mut lean_object = closed_3();
+            let x_2: *mut lean_object = closed_4();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -699,10 +624,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_4._@.Lean.Elab.MutualDef.2791506682._hygCtx._hyg.2`
-    unsafe fn closed_9() -> *mut lean_object {
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(2);
-            let x_2: *mut lean_object = closed_10();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_num___override(x_2, x_1);
             x_3
@@ -710,7 +635,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._regBuiltin._private.Lean.Elab.MutualDef.0.Lean.Elab.initFn.docString_1._closed_0._@.Lean.Elab.MutualDef.2791506682._hygCtx._hyg.2`
-    unsafe fn closed_31() -> *mut lean_object {
+    unsafe fn closed_25() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes("Makes the bodies of definitions available to importing modules.\n\nThis only has an effect if both the module the definition is defined in and the importing module\nhave the module system enabled.".as_ptr() as *const core::ffi::c_char, 193);
             x_1
@@ -718,10 +643,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_1._@.Lean.Elab.MutualDef.4023349454._hygCtx._hyg.2`
-    unsafe fn closed_35() -> *mut lean_object {
+    unsafe fn closed_29() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(4023349454);
-            let x_2: *mut lean_object = closed_15();
+            let x_2: *mut lean_object = closed_7();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_num___override(x_2, x_1);
             x_3
@@ -729,10 +654,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_2._@.Lean.Elab.MutualDef.4023349454._hygCtx._hyg.2`
-    unsafe fn closed_34() -> *mut lean_object {
+    unsafe fn closed_28() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_13();
-            let x_2: *mut lean_object = closed_35();
+            let x_1: *mut lean_object = closed_5();
+            let x_2: *mut lean_object = closed_29();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -741,10 +666,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_3._@.Lean.Elab.MutualDef.4023349454._hygCtx._hyg.2`
-    unsafe fn closed_33() -> *mut lean_object {
+    unsafe fn closed_27() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_11();
-            let x_2: *mut lean_object = closed_34();
+            let x_1: *mut lean_object = closed_3();
+            let x_2: *mut lean_object = closed_28();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
@@ -753,10 +678,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._closed_4._@.Lean.Elab.MutualDef.4023349454._hygCtx._hyg.2`
-    unsafe fn closed_32() -> *mut lean_object {
+    unsafe fn closed_26() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(2);
-            let x_2: *mut lean_object = closed_33();
+            let x_2: *mut lean_object = closed_27();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_num___override(x_2, x_1);
             x_3
@@ -764,7 +689,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._regBuiltin._private.Lean.Elab.MutualDef.0.Lean.Elab.initFn.docString_1._closed_0._@.Lean.Elab.MutualDef.4023349454._hygCtx._hyg.2`
-    unsafe fn closed_36() -> *mut lean_object {
+    unsafe fn closed_30() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes("Negates a previous `@[expose]` attribute. This is useful for declaring definitions that shouldn't.\nbe exposed in a section tagged `@[expose]`\n\nThis only has an effect if both the module the definition is defined in and the importing module\nhave the module system enabled.".as_ptr() as *const core::ffi::c_char, 271);
             x_1
@@ -780,15 +705,6 @@ pub mod init {
         }
     }
 
-    /// `Lean.Elab.Term.instTypeNameAsyncBodyInfo`
-    pub unsafe fn init_l_Lean_Elab_Term_instTypeNameAsyncBodyInfo() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Elab_Term_instImpl_00___x40_Lean_Elab_MutualDef_1607188609____hygCtx___hyg_7_;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `Lean.Elab.instInhabitedDefViewElabHeader`
     pub unsafe fn init_l_Lean_Elab_instInhabitedDefViewElabHeader() -> *mut lean_object {
         unsafe {
@@ -798,41 +714,12 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.elabHeaders._boxed_const_1`
-    pub unsafe fn init_l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_elabHeaders___boxed__const__1()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: usize = 0usize;
-            let x_2: *mut lean_object = lean_box_usize(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Elab.Term.failedToInferDefTypeErrorName`
-    pub unsafe fn init_l_Lean_Elab_Term_failedToInferDefTypeErrorName() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_1();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Term.instImpl._@.Lean.Elab.MutualDef.1607188609._hygCtx._hyg.7`
-    pub unsafe fn init_l_Lean_Elab_Term_instImpl_00___x40_Lean_Elab_MutualDef_1607188609____hygCtx___hyg_7_()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_4();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._regBuiltin._private.Lean.Elab.MutualDef.0.Lean.Elab.initFn.docString_1._@.Lean.Elab.MutualDef.2791506682._hygCtx._hyg.2`
     pub unsafe fn reg_l___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn___regBuiltin___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn_docString__1_00___x40_Lean_Elab_MutualDef_2791506682____hygCtx___hyg_2_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_9();
-            let x_3: *mut lean_object = closed_31();
+            let x_2: *mut lean_object = closed_1();
+            let x_3: *mut lean_object = closed_25();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
@@ -844,8 +731,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn___regBuiltin___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn_docString__1_00___x40_Lean_Elab_MutualDef_4023349454____hygCtx___hyg_2_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_32();
-            let x_3: *mut lean_object = closed_36();
+            let x_2: *mut lean_object = closed_26();
+            let x_3: *mut lean_object = closed_30();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);

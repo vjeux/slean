@@ -414,15 +414,6 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
-        fn l_Lean_Compiler_LCNF_inferBorrow___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_Lean_Compiler_LCNF_instMonadCompilerM___lam__0___boxed(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -459,7 +450,6 @@ pub mod init {
             a5: *mut lean_object,
             a6: *mut lean_object,
         ) -> *mut lean_object;
-        fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
         fn l_ReaderT_bind___boxed(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -517,13 +507,6 @@ pub mod init {
             a3: *mut lean_object,
         ) -> *mut lean_object;
         fn l_StateRefT_x27_instMonad___redArg(a0: *mut lean_object) -> *mut lean_object;
-        fn l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_ParamMap_instBEqKey_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_ParamMap_instHashableKey_hash___boxed(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
         fn l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_instMonadScopeInferM___lam__0___boxed(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -549,90 +532,8 @@ pub mod init {
         fn l_instMonadEIO___redArg() -> *mut lean_object;
     }
 
-    /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.instHashableKey._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_ParamMap_instHashableKey_hash___boxed as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.instBEqKey._closed_0`
-    unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_ParamMap_instBEqKey_beq___boxed as *mut core::ffi::c_void, 2, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.inferBorrow._closed_0`
-    unsafe fn closed_3() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_inferBorrow___lam__0___boxed as *mut core::ffi::c_void,
-                    7,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.infer.ownFVar._closed_1`
-    unsafe fn closed_5() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("inferBorrow".as_ptr() as *const core::ffi::c_char, 11);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.inferBorrow._closed_1`
-    unsafe fn closed_4() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_5();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.inferBorrow._closed_2`
-    unsafe fn closed_2() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_3();
-            let x_2: *mut lean_object = closed_4();
-            let x_3: u8 = 0u8;
-            let x_4: u8 = 2u8;
-            let x_5: *mut lean_object = lean_box(0);
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_6: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 3, 3);
-                lean_ctor_set(o, 0, x_5);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_1);
-                o
-            };
-            lean_ctor_set_uint8(x_6, 3 * 8 + 0, x_4);
-            lean_ctor_set_uint8(x_6, 3 * 8 + 1, x_4);
-            lean_ctor_set_uint8(x_6, 3 * 8 + 2, x_3);
-            x_6
-        }
-    }
-
     /// `panic._at_._private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.mkInitParamMap.goCode.spec_5._closed_0`
-    unsafe fn closed_6() -> *mut lean_object {
+    unsafe fn closed_0() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_instMonadEIO___redArg();
             x_1
@@ -640,7 +541,7 @@ pub mod init {
     }
 
     /// `panic._at_._private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.mkInitParamMap.goCode.spec_5._closed_1`
-    unsafe fn closed_7() -> *mut lean_object {
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -655,7 +556,7 @@ pub mod init {
     }
 
     /// `panic._at_._private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.mkInitParamMap.goCode.spec_5._closed_2`
-    unsafe fn closed_8() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -670,7 +571,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.instMonadScopeInferM._closed_0`
-    unsafe fn closed_9() -> *mut lean_object {
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_instMonadScopeInferM___lam__0___boxed as *mut core::ffi::c_void, 8, 0);
@@ -681,7 +582,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.instMonadScopeInferM._closed_1`
-    unsafe fn closed_10() -> *mut lean_object {
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_instMonadScopeInferM___lam__1___boxed as *mut core::ffi::c_void, 10, 0);
@@ -692,7 +593,7 @@ pub mod init {
     }
 
     /// `panic._at_._private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.mkInitParamMap.goCode.spec_5._closed_3`
-    unsafe fn closed_11() -> *mut lean_object {
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -708,7 +609,7 @@ pub mod init {
     }
 
     /// `panic._at_._private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.mkInitParamMap.goCode.spec_5._closed_4`
-    unsafe fn closed_12() -> *mut lean_object {
+    unsafe fn closed_6() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -723,40 +624,11 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.instHashableKey`
-    pub unsafe fn init_l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_ParamMap_instHashableKey()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.instBEqKey`
-    pub unsafe fn init_l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_ParamMap_instBEqKey()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_1();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.inferBorrow`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_inferBorrow() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_2();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.instMonadScopeInferM`
     pub unsafe fn init_l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_instMonadScopeInferM()
     -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_6();
+            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_StateRefT_x27_instMonad___redArg(x_1);
             let x_3: *mut lean_object = lean_ctor_get(x_2, 0);
@@ -766,8 +638,8 @@ pub mod init {
                 let x_8: *mut lean_object = lean_ctor_get(x_3, 3);
                 let x_9: *mut lean_object = lean_ctor_get(x_3, 4);
                 let jp_2 = |x_10: *mut lean_object, x_11: u8| -> *mut lean_object {
-                    let x_12: *mut lean_object = closed_7();
-                    let x_13: *mut lean_object = closed_8();
+                    let x_12: *mut lean_object = closed_1();
+                    let x_13: *mut lean_object = closed_2();
                     lean_inc_n(x_6, 1);
                     let x_14: *mut lean_object = {
                         let c = lean_alloc_closure(
@@ -837,10 +709,10 @@ pub mod init {
                                 let x_28: *mut lean_object = lean_ctor_get(x_23, 3);
                                 let x_29: *mut lean_object = lean_ctor_get(x_23, 4);
                                 let jp_6 = |x_30: *mut lean_object, x_31: u8| -> *mut lean_object {
-                                    let x_32: *mut lean_object = closed_9();
-                                    let x_33: *mut lean_object = closed_10();
-                                    let x_34: *mut lean_object = closed_11();
-                                    let x_35: *mut lean_object = closed_12();
+                                    let x_32: *mut lean_object = closed_3();
+                                    let x_33: *mut lean_object = closed_4();
+                                    let x_34: *mut lean_object = closed_5();
+                                    let x_35: *mut lean_object = closed_6();
                                     lean_inc_n(x_26, 1);
                                     let x_36: *mut lean_object = {
                                         let c = lean_alloc_closure(

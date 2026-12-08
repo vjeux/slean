@@ -14,42 +14,9 @@ pub mod init {
             a2: *mut lean_object,
         ) -> *mut lean_object;
         static l_Lean_Compiler_LCNF_Pass_init: *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Pass_init___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
         static l_Lean_Compiler_LCNF_Pass_saveBase: *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Pass_saveBase___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-        ) -> *mut lean_object;
         static l_Lean_Compiler_LCNF_Pass_saveImpure: *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Pass_saveImpure___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-        ) -> *mut lean_object;
         static l_Lean_Compiler_LCNF_Pass_saveMono: *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Pass_saveMono___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-        ) -> *mut lean_object;
         static l_Lean_Compiler_LCNF_checkTemplateVisibility: *mut lean_object;
         static l_Lean_Compiler_LCNF_coalesceRC: *mut lean_object;
         static l_Lean_Compiler_LCNF_commonJoinPointArgs: *mut lean_object;
@@ -88,187 +55,10 @@ pub mod init {
         static l_Lean_Compiler_LCNF_toImpure: *mut lean_object;
         static l_Lean_Compiler_LCNF_toMono: *mut lean_object;
         static l_Lean_Compiler_LCNF_toposortPass: *mut lean_object;
-        fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
-    }
-
-    /// `Lean.Compiler.LCNF.Pass.saveMono._closed_0`
-    unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Pass_saveMono___lam__0___boxed as *mut core::ffi::c_void,
-                    6,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Pass.saveMono._closed_1`
-    unsafe fn closed_3() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("saveMono".as_ptr() as *const core::ffi::c_char, 8);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Pass.saveMono._closed_2`
-    unsafe fn closed_2() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_3();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Pass.saveMono._closed_3`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_1();
-            let x_2: *mut lean_object = closed_2();
-            let x_3: u8 = 1u8;
-            let x_4: u8 = 1u8;
-            let x_5: *mut lean_object = lean_box(0);
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_6: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 3, 3);
-                lean_ctor_set(o, 0, x_5);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_1);
-                o
-            };
-            lean_ctor_set_uint8(x_6, 3 * 8 + 0, x_4);
-            lean_ctor_set_uint8(x_6, 3 * 8 + 1, x_4);
-            lean_ctor_set_uint8(x_6, 3 * 8 + 2, x_3);
-            x_6
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Pass.init._closed_0`
-    unsafe fn closed_5() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Pass_init___lam__0___boxed as *mut core::ffi::c_void,
-                    7,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Pass.init._closed_1`
-    unsafe fn closed_7() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("init".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Pass.init._closed_2`
-    unsafe fn closed_6() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_7();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Pass.init._closed_3`
-    unsafe fn closed_4() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_5();
-            let x_2: *mut lean_object = closed_6();
-            let x_3: u8 = 1u8;
-            let x_4: u8 = 0u8;
-            let x_5: *mut lean_object = lean_box(0);
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_6: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 3, 3);
-                lean_ctor_set(o, 0, x_5);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_1);
-                o
-            };
-            lean_ctor_set_uint8(x_6, 3 * 8 + 0, x_4);
-            lean_ctor_set_uint8(x_6, 3 * 8 + 1, x_4);
-            lean_ctor_set_uint8(x_6, 3 * 8 + 2, x_3);
-            x_6
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Pass.saveImpure._closed_0`
-    unsafe fn closed_9() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Pass_saveImpure___lam__0___boxed as *mut core::ffi::c_void,
-                    6,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Pass.saveImpure._closed_1`
-    unsafe fn closed_11() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("saveImpure".as_ptr() as *const core::ffi::c_char, 10);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Pass.saveImpure._closed_2`
-    unsafe fn closed_10() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_11();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Pass.saveImpure._closed_3`
-    unsafe fn closed_8() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_9();
-            let x_2: *mut lean_object = closed_10();
-            let x_3: u8 = 1u8;
-            let x_4: u8 = 2u8;
-            let x_5: *mut lean_object = lean_box(0);
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_6: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 3, 3);
-                lean_ctor_set(o, 0, x_5);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_1);
-                o
-            };
-            lean_ctor_set_uint8(x_6, 3 * 8 + 0, x_4);
-            lean_ctor_set_uint8(x_6, 3 * 8 + 1, x_4);
-            lean_ctor_set_uint8(x_6, 3 * 8 + 2, x_3);
-            x_6
-        }
     }
 
     /// `Lean.Compiler.LCNF.builtinPassManager._closed_28`
-    unsafe fn closed_14() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 2u8;
             let x_2: *mut lean_object = l_Lean_Compiler_LCNF_inferVisibility(x_1);
@@ -277,7 +67,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.builtinPassManager._closed_27`
-    unsafe fn closed_15() -> *mut lean_object {
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(1);
             let x_2: *mut lean_object = l_Lean_Compiler_LCNF_pushProj(x_1);
@@ -286,7 +76,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.builtinPassManager._closed_26`
-    unsafe fn closed_16() -> *mut lean_object {
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: u8 = 2u8;
@@ -296,7 +86,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.builtinPassManager._closed_25`
-    unsafe fn closed_17() -> *mut lean_object {
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = l_Lean_Compiler_LCNF_pushProj(x_1);
@@ -305,22 +95,22 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.builtinPassManager._closed_29`
-    unsafe fn closed_13() -> *mut lean_object {
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_Compiler_LCNF_Pass_saveImpure;
             let x_2: *mut lean_object = l_Lean_Compiler_LCNF_toposortPass;
-            let x_3: *mut lean_object = closed_14();
+            let x_3: *mut lean_object = closed_2();
             let x_4: *mut lean_object = l_Lean_Compiler_LCNF_detectSimpleGround;
-            let x_5: *mut lean_object = closed_15();
+            let x_5: *mut lean_object = closed_3();
             let x_6: *mut lean_object = l_Lean_Compiler_LCNF_coalesceRC;
             let x_7: *mut lean_object = l_Lean_Compiler_LCNF_expandResetReuse;
             let x_8: *mut lean_object = l_Lean_Compiler_LCNF_explicitRc;
             let x_9: *mut lean_object = l_Lean_Compiler_LCNF_explicitBoxing;
             let x_10: *mut lean_object = l_Lean_Compiler_LCNF_inferBorrow;
             let x_11: *mut lean_object = l_Lean_Compiler_LCNF_simpCase;
-            let x_12: *mut lean_object = closed_16();
+            let x_12: *mut lean_object = closed_4();
             let x_13: *mut lean_object = l_Lean_Compiler_LCNF_insertResetReuse;
-            let x_14: *mut lean_object = closed_17();
+            let x_14: *mut lean_object = closed_5();
             let x_15: *mut lean_object = lean_box(14);
             let x_16: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_15);
             lean_inc_n(x_14, 1);
@@ -356,7 +146,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.builtinPassManager._closed_23`
-    unsafe fn closed_19() -> *mut lean_object {
+    unsafe fn closed_7() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 1u8;
             let x_2: *mut lean_object = l_Lean_Compiler_LCNF_inferVisibility(x_1);
@@ -365,7 +155,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.builtinPassManager._closed_22`
-    unsafe fn closed_20() -> *mut lean_object {
+    unsafe fn closed_8() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(2);
             let x_2: u8 = 0u8;
@@ -376,7 +166,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.builtinPassManager._closed_1`
-    unsafe fn closed_22() -> *mut lean_object {
+    unsafe fn closed_10() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 1u8;
             let x_2: u8 = 0u8;
@@ -393,11 +183,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.builtinPassManager._closed_21`
-    unsafe fn closed_21() -> *mut lean_object {
+    unsafe fn closed_9() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 1u8;
             let x_2: *mut lean_object = lean_box(5);
-            let x_3: *mut lean_object = closed_22();
+            let x_3: *mut lean_object = closed_10();
             lean_inc_n(x_3, 1);
             let x_4: *mut lean_object = l_Lean_Compiler_LCNF_simp(x_3, x_2, x_1);
             x_4
@@ -405,7 +195,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.builtinPassManager._closed_20`
-    unsafe fn closed_23() -> *mut lean_object {
+    unsafe fn closed_11() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 1u8;
             let x_2: *mut lean_object = lean_box(1);
@@ -416,16 +206,16 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.builtinPassManager._closed_24`
-    unsafe fn closed_18() -> *mut lean_object {
+    unsafe fn closed_6() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_Compiler_LCNF_toImpure;
             let x_2: *mut lean_object = l_Lean_Compiler_LCNF_extractClosed;
-            let x_3: *mut lean_object = closed_19();
+            let x_3: *mut lean_object = closed_7();
             let x_4: *mut lean_object = l_Lean_Compiler_LCNF_Pass_saveMono;
-            let x_5: *mut lean_object = closed_20();
+            let x_5: *mut lean_object = closed_8();
             let x_6: *mut lean_object = l_Lean_Compiler_LCNF_elimDeadBranches;
-            let x_7: *mut lean_object = closed_21();
-            let x_8: *mut lean_object = closed_23();
+            let x_7: *mut lean_object = closed_9();
+            let x_8: *mut lean_object = closed_11();
             let x_9: *mut lean_object = lean_box(8);
             let x_10: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_9);
             lean_inc_n(x_8, 1);
@@ -449,7 +239,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.builtinPassManager._closed_18`
-    unsafe fn closed_25() -> *mut lean_object {
+    unsafe fn closed_13() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(2);
             let x_2: u8 = 1u8;
@@ -459,11 +249,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.builtinPassManager._closed_17`
-    unsafe fn closed_26() -> *mut lean_object {
+    unsafe fn closed_14() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 1u8;
             let x_2: *mut lean_object = lean_box(4);
-            let x_3: *mut lean_object = closed_22();
+            let x_3: *mut lean_object = closed_10();
             lean_inc_n(x_3, 1);
             let x_4: *mut lean_object = l_Lean_Compiler_LCNF_simp(x_3, x_2, x_1);
             x_4
@@ -471,7 +261,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.builtinPassManager._closed_16`
-    unsafe fn closed_27() -> *mut lean_object {
+    unsafe fn closed_15() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(1);
             let x_2: u8 = 1u8;
@@ -481,7 +271,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.builtinPassManager._closed_15`
-    unsafe fn closed_28() -> *mut lean_object {
+    unsafe fn closed_16() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 1u8;
             let x_2: *mut lean_object = lean_box(0);
@@ -492,7 +282,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.builtinPassManager._closed_14`
-    unsafe fn closed_29() -> *mut lean_object {
+    unsafe fn closed_17() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 1u8;
             let x_2: *mut lean_object = l_Lean_Compiler_LCNF_reduceJpArity(x_1);
@@ -501,11 +291,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.builtinPassManager._closed_13`
-    unsafe fn closed_30() -> *mut lean_object {
+    unsafe fn closed_18() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 1u8;
             let x_2: *mut lean_object = lean_box(3);
-            let x_3: *mut lean_object = closed_22();
+            let x_3: *mut lean_object = closed_10();
             lean_inc_n(x_3, 1);
             let x_4: *mut lean_object = l_Lean_Compiler_LCNF_simp(x_3, x_2, x_1);
             x_4
@@ -513,18 +303,18 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.builtinPassManager._closed_19`
-    unsafe fn closed_24() -> *mut lean_object {
+    unsafe fn closed_12() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_Compiler_LCNF_lambdaLifting;
-            let x_2: *mut lean_object = closed_25();
-            let x_3: *mut lean_object = closed_26();
+            let x_2: *mut lean_object = closed_13();
+            let x_3: *mut lean_object = closed_14();
             let x_4: *mut lean_object = l_Lean_Compiler_LCNF_commonJoinPointArgs;
             let x_5: *mut lean_object = l_Lean_Compiler_LCNF_reduceArity;
-            let x_6: *mut lean_object = closed_27();
-            let x_7: *mut lean_object = closed_28();
+            let x_6: *mut lean_object = closed_15();
+            let x_7: *mut lean_object = closed_16();
             let x_8: *mut lean_object = l_Lean_Compiler_LCNF_structProjCases;
-            let x_9: *mut lean_object = closed_29();
-            let x_10: *mut lean_object = closed_30();
+            let x_9: *mut lean_object = closed_17();
+            let x_10: *mut lean_object = closed_18();
             let x_11: *mut lean_object = lean_box(10);
             let x_12: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_11);
             lean_inc_n(x_10, 1);
@@ -552,7 +342,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.builtinPassManager._closed_11`
-    unsafe fn closed_32() -> *mut lean_object {
+    unsafe fn closed_20() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 0u8;
             let x_2: *mut lean_object = l_Lean_Compiler_LCNF_inferVisibility(x_1);
@@ -561,7 +351,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.builtinPassManager._closed_10`
-    unsafe fn closed_33() -> *mut lean_object {
+    unsafe fn closed_21() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(1);
             let x_2: u8 = 0u8;
@@ -572,11 +362,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.builtinPassManager._closed_9`
-    unsafe fn closed_34() -> *mut lean_object {
+    unsafe fn closed_22() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 0u8;
             let x_2: *mut lean_object = lean_box(2);
-            let x_3: *mut lean_object = closed_22();
+            let x_3: *mut lean_object = closed_10();
             lean_inc_n(x_3, 1);
             let x_4: *mut lean_object = l_Lean_Compiler_LCNF_simp(x_3, x_2, x_1);
             x_4
@@ -584,7 +374,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.builtinPassManager._closed_8`
-    unsafe fn closed_35() -> *mut lean_object {
+    unsafe fn closed_23() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(1);
             let x_2: *mut lean_object = l_Lean_Compiler_LCNF_findJoinPoints(x_1);
@@ -593,7 +383,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.builtinPassManager._closed_6`
-    unsafe fn closed_37() -> *mut lean_object {
+    unsafe fn closed_25() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 1u8;
             let x_2: *mut lean_object = {
@@ -609,11 +399,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.builtinPassManager._closed_7`
-    unsafe fn closed_36() -> *mut lean_object {
+    unsafe fn closed_24() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 0u8;
             let x_2: *mut lean_object = lean_box(1);
-            let x_3: *mut lean_object = closed_37();
+            let x_3: *mut lean_object = closed_25();
             lean_inc_n(x_3, 1);
             let x_4: *mut lean_object = l_Lean_Compiler_LCNF_simp(x_3, x_2, x_1);
             x_4
@@ -621,7 +411,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.builtinPassManager._closed_5`
-    unsafe fn closed_38() -> *mut lean_object {
+    unsafe fn closed_26() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 0u8;
             let x_2: *mut lean_object = l_Lean_Compiler_LCNF_reduceJpArity(x_1);
@@ -630,7 +420,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.builtinPassManager._closed_4`
-    unsafe fn closed_39() -> *mut lean_object {
+    unsafe fn closed_27() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = l_Lean_Compiler_LCNF_findJoinPoints(x_1);
@@ -639,7 +429,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.builtinPassManager._closed_3`
-    unsafe fn closed_40() -> *mut lean_object {
+    unsafe fn closed_28() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: u8 = 0u8;
@@ -649,11 +439,11 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.builtinPassManager._closed_2`
-    unsafe fn closed_41() -> *mut lean_object {
+    unsafe fn closed_29() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 0u8;
             let x_2: *mut lean_object = lean_box(0);
-            let x_3: *mut lean_object = closed_22();
+            let x_3: *mut lean_object = closed_10();
             lean_inc_n(x_3, 1);
             let x_4: *mut lean_object = l_Lean_Compiler_LCNF_simp(x_3, x_2, x_1);
             x_4
@@ -661,7 +451,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.builtinPassManager._closed_0`
-    unsafe fn closed_42() -> *mut lean_object {
+    unsafe fn closed_30() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: u8 = 0u8;
@@ -672,24 +462,24 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.builtinPassManager._closed_12`
-    unsafe fn closed_31() -> *mut lean_object {
+    unsafe fn closed_19() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_Compiler_LCNF_toMono;
-            let x_2: *mut lean_object = closed_32();
+            let x_2: *mut lean_object = closed_20();
             let x_3: *mut lean_object = l_Lean_Compiler_LCNF_Pass_saveBase;
-            let x_4: *mut lean_object = closed_33();
-            let x_5: *mut lean_object = closed_34();
-            let x_6: *mut lean_object = closed_35();
+            let x_4: *mut lean_object = closed_21();
+            let x_5: *mut lean_object = closed_22();
+            let x_6: *mut lean_object = closed_23();
             let x_7: *mut lean_object = l_Lean_Compiler_LCNF_specialize;
             let x_8: *mut lean_object = l_Lean_Compiler_LCNF_checkTemplateVisibility;
             let x_9: *mut lean_object = l_Lean_Compiler_LCNF_eagerLambdaLifting;
-            let x_10: *mut lean_object = closed_36();
-            let x_11: *mut lean_object = closed_38();
+            let x_10: *mut lean_object = closed_24();
+            let x_11: *mut lean_object = closed_26();
             let x_12: *mut lean_object = l_Lean_Compiler_LCNF_pullFunDecls;
-            let x_13: *mut lean_object = closed_39();
-            let x_14: *mut lean_object = closed_40();
-            let x_15: *mut lean_object = closed_41();
-            let x_16: *mut lean_object = closed_42();
+            let x_13: *mut lean_object = closed_27();
+            let x_14: *mut lean_object = closed_28();
+            let x_15: *mut lean_object = closed_29();
+            let x_16: *mut lean_object = closed_30();
             let x_17: *mut lean_object = l_Lean_Compiler_LCNF_pullInstances;
             let x_18: *mut lean_object = l_Lean_Compiler_LCNF_Pass_init;
             let x_19: *mut lean_object = lean_box(18);
@@ -735,12 +525,12 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.builtinPassManager._closed_30`
-    unsafe fn closed_12() -> *mut lean_object {
+    unsafe fn closed_0() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_13();
-            let x_2: *mut lean_object = closed_18();
-            let x_3: *mut lean_object = closed_24();
-            let x_4: *mut lean_object = closed_31();
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_6();
+            let x_3: *mut lean_object = closed_12();
+            let x_4: *mut lean_object = closed_19();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -757,104 +547,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.Pass.saveBase._closed_0`
-    unsafe fn closed_44() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Pass_saveBase___lam__0___boxed as *mut core::ffi::c_void,
-                    6,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Pass.saveBase._closed_1`
-    unsafe fn closed_46() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("saveBase".as_ptr() as *const core::ffi::c_char, 8);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Pass.saveBase._closed_2`
-    unsafe fn closed_45() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_46();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Pass.saveBase._closed_3`
-    unsafe fn closed_43() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_44();
-            let x_2: *mut lean_object = closed_45();
-            let x_3: u8 = 1u8;
-            let x_4: u8 = 0u8;
-            let x_5: *mut lean_object = lean_box(0);
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_6: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 3, 3);
-                lean_ctor_set(o, 0, x_5);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_1);
-                o
-            };
-            lean_ctor_set_uint8(x_6, 3 * 8 + 0, x_4);
-            lean_ctor_set_uint8(x_6, 3 * 8 + 1, x_4);
-            lean_ctor_set_uint8(x_6, 3 * 8 + 2, x_3);
-            x_6
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Pass.saveMono`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Pass_saveMono() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Pass.init`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Pass_init() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_4();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Pass.saveImpure`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Pass_saveImpure() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_8();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `Lean.Compiler.LCNF.builtinPassManager`
     pub unsafe fn init_l_Lean_Compiler_LCNF_builtinPassManager() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_12();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Pass.saveBase`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Pass_saveBase() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_43();
+            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
         }

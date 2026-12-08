@@ -9,24 +9,10 @@ pub mod init {
     unsafe extern "C" {
         fn l_Lean_Parser_Term_matchAlt(a0: *mut lean_object) -> *mut lean_object;
         fn l_Lean_Parser_termParser(a0: *mut lean_object) -> *mut lean_object;
-        fn l___private_Lean_Server_Rpc_Deriving_0__Lean_Server_RpcEncodable_instCoeTSyntaxConsSyntaxNodeKindStrNumAnonymousOfNatNatNilMkStr4___lam__0___boxed(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-    }
-
-    /// `_private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.instCoeTSyntaxConsSyntaxNodeKindStrNumAnonymousOfNatNatNilMkStr4._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l___private_Lean_Server_Rpc_Deriving_0__Lean_Server_RpcEncodable_instCoeTSyntaxConsSyntaxNodeKindStrNumAnonymousOfNatNatNilMkStr4___lam__0___boxed as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
     }
 
     /// `_private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.matchAltTerm._closed_0`
-    unsafe fn closed_2() -> *mut lean_object {
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = l_Lean_Parser_termParser(x_1);
@@ -35,22 +21,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.matchAltTerm._closed_1`
-    unsafe fn closed_1() -> *mut lean_object {
+    unsafe fn closed_0() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_2();
+            let x_1: *mut lean_object = closed_1();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Parser_Term_matchAlt(x_1);
             x_2
-        }
-    }
-
-    /// `_private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.instCoeTSyntaxConsSyntaxNodeKindStrNumAnonymousOfNatNatNilMkStr4`
-    pub unsafe fn init_l___private_Lean_Server_Rpc_Deriving_0__Lean_Server_RpcEncodable_instCoeTSyntaxConsSyntaxNodeKindStrNumAnonymousOfNatNatNilMkStr4()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
         }
     }
 
@@ -58,7 +34,7 @@ pub mod init {
     pub unsafe fn init_l___private_Lean_Server_Rpc_Deriving_0__Lean_Server_RpcEncodable_matchAltTerm()
     -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1();
+            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
         }

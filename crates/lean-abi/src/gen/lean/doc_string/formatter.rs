@@ -93,34 +93,10 @@ pub mod init {
             a4: *mut lean_object,
         ) -> *mut lean_object;
         static l_Lean_PrettyPrinter_formatterAttribute: *mut lean_object;
-        fn l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_instBEqListKind_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-    }
-
-    /// `_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.instBEqListKind._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_instBEqListKind_beq___boxed as *mut core::ffi::c_void, 2, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.zwsp._closed_0`
-    unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("\u{200b}".as_ptr() as *const core::ffi::c_char, 3);
-            x_1
-        }
     }
 
     /// `_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.document.formatter._regBuiltin.Lean.Doc.Parser.document.formatter_1._closed_3`
-    unsafe fn closed_3() -> *mut lean_object {
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("document".as_ptr() as *const core::ffi::c_char, 8);
@@ -129,7 +105,7 @@ pub mod init {
     }
 
     /// `_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.document.formatter._regBuiltin.Lean.Doc.Parser.document.formatter_1._closed_2`
-    unsafe fn closed_4() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Parser".as_ptr() as *const core::ffi::c_char, 6);
@@ -138,7 +114,7 @@ pub mod init {
     }
 
     /// `_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.document.formatter._regBuiltin.Lean.Doc.Parser.document.formatter_1._closed_1`
-    unsafe fn closed_5() -> *mut lean_object {
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Doc".as_ptr() as *const core::ffi::c_char, 3);
@@ -147,7 +123,7 @@ pub mod init {
     }
 
     /// `_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.document.formatter._regBuiltin.Lean.Doc.Parser.document.formatter_1._closed_0`
-    unsafe fn closed_6() -> *mut lean_object {
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
@@ -156,12 +132,12 @@ pub mod init {
     }
 
     /// `_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.document.formatter._regBuiltin.Lean.Doc.Parser.document.formatter_1._closed_4`
-    unsafe fn closed_2() -> *mut lean_object {
+    unsafe fn closed_0() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_3();
-            let x_2: *mut lean_object = closed_4();
-            let x_3: *mut lean_object = closed_5();
-            let x_4: *mut lean_object = closed_6();
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
+            let x_4: *mut lean_object = closed_4();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -172,7 +148,7 @@ pub mod init {
     }
 
     /// `_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.document.formatter._regBuiltin.Lean.Doc.Parser.document.formatter_1._closed_5`
-    unsafe fn closed_8() -> *mut lean_object {
+    unsafe fn closed_6() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("formatter".as_ptr() as *const core::ffi::c_char, 9);
@@ -181,13 +157,13 @@ pub mod init {
     }
 
     /// `_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.document.formatter._regBuiltin.Lean.Doc.Parser.document.formatter_1._closed_6`
-    unsafe fn closed_7() -> *mut lean_object {
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_8();
-            let x_2: *mut lean_object = closed_3();
-            let x_3: *mut lean_object = closed_4();
-            let x_4: *mut lean_object = closed_5();
-            let x_5: *mut lean_object = closed_6();
+            let x_1: *mut lean_object = closed_6();
+            let x_2: *mut lean_object = closed_1();
+            let x_3: *mut lean_object = closed_2();
+            let x_4: *mut lean_object = closed_3();
+            let x_5: *mut lean_object = closed_4();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -198,23 +174,63 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.instBEqListKind`
-    pub unsafe fn init_l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_instBEqListKind()
+    /// `_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar._closed_0._boxed_const_1`
+    pub unsafe fn init_l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_closerChar___closed__0___boxed__const__1()
     -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
+            let x_1: u32 = 95u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
         }
     }
 
-    /// `_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.zwsp`
-    pub unsafe fn init_l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_zwsp()
+    /// `_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar._closed_1._boxed_const_1`
+    pub unsafe fn init_l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_closerChar___closed__1___boxed__const__1()
     -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1();
-            lean_inc_n(x_1, 1);
-            x_1
+            let x_1: u32 = 42u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
+        }
+    }
+
+    /// `_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar._closed_2._boxed_const_1`
+    pub unsafe fn init_l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_closerChar___closed__2___boxed__const__1()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: u32 = 96u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
+        }
+    }
+
+    /// `_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar.targetCloser._closed_0._boxed_const_1`
+    pub unsafe fn init_l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_closerChar_targetCloser___closed__0___boxed__const__1()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: u32 = 41u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
+        }
+    }
+
+    /// `_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar.targetCloser._closed_1._boxed_const_1`
+    pub unsafe fn init_l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_closerChar_targetCloser___closed__1___boxed__const__1()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: u32 = 93u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
+        }
+    }
+
+    /// `_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.openerChar._closed_0._boxed_const_1`
+    pub unsafe fn init_l___private_Lean_DocString_Formatter_0__Lean_Doc_Parser_openerChar___closed__0___boxed__const__1()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: u32 = 36u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
         }
     }
 
@@ -223,8 +239,8 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_2();
-            let x_4: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_0();
+            let x_4: *mut lean_object = closed_5();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
                     l_Lean_Doc_Parser_document_formatter___boxed as *mut core::ffi::c_void,

@@ -45,14 +45,6 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
-        fn l_Int_Internal_Linear_instReprExpr__lean_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Int_Internal_Linear_instReprPoly__lean_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_Lean_Meta_Simp_Arith_Int_ofLinearExpr(a0: *mut lean_object) -> *mut lean_object;
         fn l_Lean_Meta_Simp_Arith_Int_ofPoly(a0: *mut lean_object) -> *mut lean_object;
         fn l_Lean_Name_mkStr4(
@@ -227,36 +219,6 @@ pub mod init {
         }
     }
 
-    /// `Int.Internal.Linear.instReprExpr_lean._closed_0`
-    unsafe fn closed_13() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Int_Internal_Linear_instReprExpr__lean_repr___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Int.Internal.Linear.instReprPoly_lean._closed_0`
-    unsafe fn closed_14() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Int_Internal_Linear_instReprPoly__lean_repr___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
     /// `Lean.Meta.Simp.Arith.Int.instToExprPoly`
     pub unsafe fn init_l_Lean_Meta_Simp_Arith_Int_instToExprPoly() -> *mut lean_object {
         unsafe {
@@ -270,24 +232,6 @@ pub mod init {
     pub unsafe fn init_l_Lean_Meta_Simp_Arith_Int_instToExprExpr() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_8();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Int.Internal.Linear.instReprExpr_lean`
-    pub unsafe fn init_l_Int_Internal_Linear_instReprExpr__lean() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_13();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Int.Internal.Linear.instReprPoly_lean`
-    pub unsafe fn init_l_Int_Internal_Linear_instReprPoly__lean() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_14();
             lean_inc_n(x_1, 1);
             x_1
         }

@@ -124,20 +124,20 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.instInhabitedIntroResult`
-    pub unsafe fn init_l___private_Lean_Meta_Tactic_Grind_Intro_0__Lean_Meta_Grind_instInhabitedIntroResult()
-    -> *mut lean_object {
+    /// `Lean.Meta.Grind.instInhabitedIntroResult.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedIntroResult_default() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = l_Lean_Meta_Grind_instInhabitedIntroResult_default;
+            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `Lean.Meta.Grind.instInhabitedIntroResult.default`
-    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedIntroResult_default() -> *mut lean_object {
+    /// `_private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.instInhabitedIntroResult`
+    pub unsafe fn init_l___private_Lean_Meta_Tactic_Grind_Intro_0__Lean_Meta_Grind_instInhabitedIntroResult()
+    -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_0();
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_instInhabitedIntroResult_default;
             lean_inc_n(x_1, 1);
             x_1
         }

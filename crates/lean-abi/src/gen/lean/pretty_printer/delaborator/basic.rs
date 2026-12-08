@@ -251,7 +251,6 @@ pub mod init {
             a7: *mut lean_object,
             a8: *mut lean_object,
         ) -> *mut lean_object;
-        fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
         fn l_Lean_Name_mkStr4(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -267,57 +266,6 @@ pub mod init {
             a5: *mut lean_object,
             a6: *mut lean_object,
             a7: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_PrettyPrinter_Delaborator_instMonadReaderOfSubExprDelabM___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_PrettyPrinter_Delaborator_instMonadStateOfHoleIteratorDelabM___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_PrettyPrinter_Delaborator_instMonadStateOfHoleIteratorDelabM___lam__1___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_PrettyPrinter_Delaborator_instMonadStateOfHoleIteratorDelabM___lam__2___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_PrettyPrinter_Delaborator_instMonadWithReaderOfSubExprDelabM___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-            a9: *mut lean_object,
         ) -> *mut lean_object;
         fn l_Lean_PrettyPrinter_Delaborator_orElse___boxed(
             a0: *mut lean_object,
@@ -391,258 +339,8 @@ pub mod init {
         fn l_instMonadEIO___redArg() -> *mut lean_object;
     }
 
-    /// `Lean.PrettyPrinter.Delaborator.attrApp_delab_._closed_6`
-    unsafe fn closed_4() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("ident".as_ptr() as *const core::ffi::c_char, 5);
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Delaborator.attrApp_delab_._closed_7`
-    unsafe fn closed_3() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_4();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Delaborator.attrApp_delab_._closed_8`
-    unsafe fn closed_2() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_3();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 1, 0);
-                lean_ctor_set(o, 0, x_1);
-                o
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Delaborator.attrApp_delab_._closed_4`
-    unsafe fn closed_6() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("app_delab".as_ptr() as *const core::ffi::c_char, 9);
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Delaborator.attrApp_delab_._closed_5`
-    unsafe fn closed_5() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: *mut lean_object = closed_6();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(6, 1, 1);
-                lean_ctor_set(o, 0, x_2);
-                o
-            };
-            lean_ctor_set_uint8(x_3, 1 * 8 + 0, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Delaborator.attrApp_delab_._closed_2`
-    unsafe fn closed_8() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("andthen".as_ptr() as *const core::ffi::c_char, 7);
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Delaborator.attrApp_delab_._closed_3`
-    unsafe fn closed_7() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_8();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Delaborator.attrApp_delab_._closed_9`
-    unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_2();
-            let x_2: *mut lean_object = closed_5();
-            let x_3: *mut lean_object = closed_7();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = {
-                let o = lean_alloc_ctor(2, 3, 0);
-                lean_ctor_set(o, 0, x_3);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_1);
-                o
-            };
-            x_4
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Delaborator.attrApp_delab_._closed_0`
-    unsafe fn closed_10() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_mk_string_from_bytes(
-                "attrApp_delab_".as_ptr() as *const core::ffi::c_char,
-                14,
-            );
-            x_1
-        }
-    }
-
-    /// `_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._closed_9._@.Lean.PrettyPrinter.Delaborator.Basic.3103770728._hygCtx._hyg.2`
-    unsafe fn closed_11() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Delaborator".as_ptr() as *const core::ffi::c_char, 11);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._closed_8._@.Lean.PrettyPrinter.Delaborator.Basic.3103770728._hygCtx._hyg.2`
-    unsafe fn closed_12() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("PrettyPrinter".as_ptr() as *const core::ffi::c_char, 13);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._closed_7._@.Lean.PrettyPrinter.Delaborator.Basic.3103770728._hygCtx._hyg.2`
-    unsafe fn closed_13() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Delaborator.attrApp_delab_._closed_1`
-    unsafe fn closed_9() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_10();
-            let x_2: *mut lean_object = closed_11();
-            let x_3: *mut lean_object = closed_12();
-            let x_4: *mut lean_object = closed_13();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Delaborator.attrApp_delab_._closed_10`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_1();
-            let x_2: *mut lean_object = lean_box(1022);
-            let x_3: *mut lean_object = closed_9();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = {
-                let o = lean_alloc_ctor(3, 3, 0);
-                lean_ctor_set(o, 0, x_3);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_1);
-                o
-            };
-            x_4
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Delaborator.instMonadReaderOfSubExprDelabM._closed_0`
-    unsafe fn closed_14() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_PrettyPrinter_Delaborator_instMonadReaderOfSubExprDelabM___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    7,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Delaborator.instMonadStateOfHoleIteratorDelabM._closed_2`
-    unsafe fn closed_16() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_Lean_PrettyPrinter_Delaborator_instMonadStateOfHoleIteratorDelabM___lam__2___boxed as *mut core::ffi::c_void, 9, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Delaborator.instMonadStateOfHoleIteratorDelabM._closed_1`
-    unsafe fn closed_17() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_Lean_PrettyPrinter_Delaborator_instMonadStateOfHoleIteratorDelabM___lam__1___boxed as *mut core::ffi::c_void, 8, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Delaborator.instMonadStateOfHoleIteratorDelabM._closed_0`
-    unsafe fn closed_18() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_Lean_PrettyPrinter_Delaborator_instMonadStateOfHoleIteratorDelabM___lam__0___boxed as *mut core::ffi::c_void, 7, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Delaborator.instMonadStateOfHoleIteratorDelabM._closed_3`
-    unsafe fn closed_15() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_16();
-            let x_2: *mut lean_object = closed_17();
-            let x_3: *mut lean_object = closed_18();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 3, 0);
-                lean_ctor_set(o, 0, x_3);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_1);
-                o
-            };
-            x_4
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Delaborator.instMonadWithReaderOfSubExprDelabM._closed_0`
-    unsafe fn closed_19() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_Lean_PrettyPrinter_Delaborator_instMonadWithReaderOfSubExprDelabM___lam__0___boxed as *mut core::ffi::c_void, 10, 0);
-                c
-            };
-            x_1
-        }
-    }
-
     /// `Lean.PrettyPrinter.Delaborator.instAlternativeDelabM._closed_0`
-    unsafe fn closed_21() -> *mut lean_object {
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_instMonadEIO___redArg();
             x_1
@@ -650,9 +348,9 @@ pub mod init {
     }
 
     /// `Lean.PrettyPrinter.Delaborator.instAlternativeDelabM._closed_1`
-    unsafe fn closed_20() -> *mut lean_object {
+    unsafe fn closed_0() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_21();
+            let x_1: *mut lean_object = closed_1();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_StateRefT_x27_instMonad___redArg(x_1);
             x_2
@@ -660,7 +358,7 @@ pub mod init {
     }
 
     /// `Lean.PrettyPrinter.Delaborator.instAlternativeDelabM._closed_2`
-    unsafe fn closed_22() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -675,7 +373,7 @@ pub mod init {
     }
 
     /// `Lean.PrettyPrinter.Delaborator.instAlternativeDelabM._closed_3`
-    unsafe fn closed_23() -> *mut lean_object {
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -690,7 +388,7 @@ pub mod init {
     }
 
     /// `Lean.PrettyPrinter.Delaborator.instAlternativeDelabM._closed_4`
-    unsafe fn closed_24() -> *mut lean_object {
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -705,7 +403,7 @@ pub mod init {
     }
 
     /// `Lean.PrettyPrinter.Delaborator.instAlternativeDelabM._closed_5`
-    unsafe fn closed_25() -> *mut lean_object {
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -720,7 +418,7 @@ pub mod init {
     }
 
     /// `Lean.PrettyPrinter.Delaborator.instAlternativeDelabM._closed_6`
-    unsafe fn closed_26() -> *mut lean_object {
+    unsafe fn closed_6() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -735,7 +433,7 @@ pub mod init {
     }
 
     /// `Lean.PrettyPrinter.Delaborator.instAlternativeDelabM._closed_7`
-    unsafe fn closed_27() -> *mut lean_object {
+    unsafe fn closed_7() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -750,7 +448,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._closed_13._@.Lean.PrettyPrinter.Delaborator.Basic.3103770728._hygCtx._hyg.2`
-    unsafe fn closed_29() -> *mut lean_object {
+    unsafe fn closed_9() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "delabAttribute".as_ptr() as *const core::ffi::c_char,
@@ -760,13 +458,40 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._closed_14._@.Lean.PrettyPrinter.Delaborator.Basic.3103770728._hygCtx._hyg.2`
-    unsafe fn closed_28() -> *mut lean_object {
+    /// `_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._closed_9._@.Lean.PrettyPrinter.Delaborator.Basic.3103770728._hygCtx._hyg.2`
+    unsafe fn closed_10() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_29();
-            let x_2: *mut lean_object = closed_11();
-            let x_3: *mut lean_object = closed_12();
-            let x_4: *mut lean_object = closed_13();
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Delaborator".as_ptr() as *const core::ffi::c_char, 11);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._closed_8._@.Lean.PrettyPrinter.Delaborator.Basic.3103770728._hygCtx._hyg.2`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("PrettyPrinter".as_ptr() as *const core::ffi::c_char, 13);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._closed_7._@.Lean.PrettyPrinter.Delaborator.Basic.3103770728._hygCtx._hyg.2`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._closed_14._@.Lean.PrettyPrinter.Delaborator.Basic.3103770728._hygCtx._hyg.2`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            let x_2: *mut lean_object = closed_10();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -777,7 +502,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.delabAttribute._regBuiltin.Lean.PrettyPrinter.Delaborator.delabAttribute.docString_1._closed_0`
-    unsafe fn closed_30() -> *mut lean_object {
+    unsafe fn closed_13() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes("Registers a delaborator.\n\n`@[delab k]` registers a declaration of type `Lean.PrettyPrinter.Delaborator.Delab` for the\n`Lean.Expr` constructor `k`. Multiple delaborators for a single constructor are tried in turn until\nthe first success. If the term to be delaborated is an application of a constant `c`, elaborators\nfor `app.c` are tried first; this is also done for `Expr.const`s (\"nullary applications\") to reduce\nspecial casing. If the term is an `Expr.mdata` with a single key `k`, `mdata.k` is tried first.".as_ptr() as *const core::ffi::c_char, 511);
             x_1
@@ -785,7 +510,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.delabAttribute._regBuiltin.Lean.PrettyPrinter.Delaborator.delabAttribute.declRange_3._closed_4`
-    unsafe fn closed_33() -> *mut lean_object {
+    unsafe fn closed_16() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(40);
             let x_2: *mut lean_object = lean_box(112);
@@ -800,7 +525,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.delabAttribute._regBuiltin.Lean.PrettyPrinter.Delaborator.delabAttribute.declRange_3._closed_3`
-    unsafe fn closed_34() -> *mut lean_object {
+    unsafe fn closed_17() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(26);
             let x_2: *mut lean_object = lean_box(112);
@@ -815,12 +540,12 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.delabAttribute._regBuiltin.Lean.PrettyPrinter.Delaborator.delabAttribute.declRange_3._closed_5`
-    unsafe fn closed_32() -> *mut lean_object {
+    unsafe fn closed_15() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(40);
-            let x_2: *mut lean_object = closed_33();
+            let x_2: *mut lean_object = closed_16();
             let x_3: *mut lean_object = lean_box(26);
-            let x_4: *mut lean_object = closed_34();
+            let x_4: *mut lean_object = closed_17();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -836,7 +561,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.delabAttribute._regBuiltin.Lean.PrettyPrinter.Delaborator.delabAttribute.declRange_3._closed_1`
-    unsafe fn closed_36() -> *mut lean_object {
+    unsafe fn closed_19() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(3);
             let x_2: *mut lean_object = lean_box(130);
@@ -851,7 +576,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.delabAttribute._regBuiltin.Lean.PrettyPrinter.Delaborator.delabAttribute.declRange_3._closed_0`
-    unsafe fn closed_37() -> *mut lean_object {
+    unsafe fn closed_20() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(102);
@@ -866,12 +591,12 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.delabAttribute._regBuiltin.Lean.PrettyPrinter.Delaborator.delabAttribute.declRange_3._closed_2`
-    unsafe fn closed_35() -> *mut lean_object {
+    unsafe fn closed_18() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(3);
-            let x_2: *mut lean_object = closed_36();
+            let x_2: *mut lean_object = closed_19();
             let x_3: *mut lean_object = lean_box(0);
-            let x_4: *mut lean_object = closed_37();
+            let x_4: *mut lean_object = closed_20();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -887,10 +612,10 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.delabAttribute._regBuiltin.Lean.PrettyPrinter.Delaborator.delabAttribute.declRange_3._closed_6`
-    unsafe fn closed_31() -> *mut lean_object {
+    unsafe fn closed_14() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_32();
-            let x_2: *mut lean_object = closed_35();
+            let x_1: *mut lean_object = closed_15();
+            let x_2: *mut lean_object = closed_18();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -904,7 +629,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._closed_7._@.Lean.PrettyPrinter.Delaborator.Basic.688057830._hygCtx._hyg.2`
-    unsafe fn closed_39() -> *mut lean_object {
+    unsafe fn closed_22() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "appUnexpanderAttribute".as_ptr() as *const core::ffi::c_char,
@@ -915,12 +640,12 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._closed_8._@.Lean.PrettyPrinter.Delaborator.Basic.688057830._hygCtx._hyg.2`
-    unsafe fn closed_38() -> *mut lean_object {
+    unsafe fn closed_21() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_39();
-            let x_2: *mut lean_object = closed_11();
-            let x_3: *mut lean_object = closed_12();
-            let x_4: *mut lean_object = closed_13();
+            let x_1: *mut lean_object = closed_22();
+            let x_2: *mut lean_object = closed_10();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -931,7 +656,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.appUnexpanderAttribute._regBuiltin.Lean.PrettyPrinter.Delaborator.appUnexpanderAttribute.docString_1._closed_0`
-    unsafe fn closed_40() -> *mut lean_object {
+    unsafe fn closed_23() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes("Registers an unexpander for applications of a given constant.\n\n`@[app_unexpander c]` registers a `Lean.PrettyPrinter.Unexpander` for applications of the constant\n`c`. The unexpander is passed the result of pre-pretty printing the application *without*\nimplicitly passed arguments. If `pp.explicit` is set to true or `pp.notation` is set to false,\nit will not be called at all.\n\nUnexpanders work as an alternative for delaborators (`@[app_delab]`) that can be used without\nspecial imports. This however also makes them much less capable since they can only transform\nsyntax and don't have access to the expression tree.".as_ptr() as *const core::ffi::c_char, 618);
             x_1
@@ -939,7 +664,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.appUnexpanderAttribute._regBuiltin.Lean.PrettyPrinter.Delaborator.appUnexpanderAttribute.declRange_3._closed_4`
-    unsafe fn closed_43() -> *mut lean_object {
+    unsafe fn closed_26() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(48);
             let x_2: *mut lean_object = lean_box(485);
@@ -954,7 +679,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.appUnexpanderAttribute._regBuiltin.Lean.PrettyPrinter.Delaborator.appUnexpanderAttribute.declRange_3._closed_3`
-    unsafe fn closed_44() -> *mut lean_object {
+    unsafe fn closed_27() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(26);
             let x_2: *mut lean_object = lean_box(485);
@@ -969,12 +694,12 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.appUnexpanderAttribute._regBuiltin.Lean.PrettyPrinter.Delaborator.appUnexpanderAttribute.declRange_3._closed_5`
-    unsafe fn closed_42() -> *mut lean_object {
+    unsafe fn closed_25() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(48);
-            let x_2: *mut lean_object = closed_43();
+            let x_2: *mut lean_object = closed_26();
             let x_3: *mut lean_object = lean_box(26);
-            let x_4: *mut lean_object = closed_44();
+            let x_4: *mut lean_object = closed_27();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -990,7 +715,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.appUnexpanderAttribute._regBuiltin.Lean.PrettyPrinter.Delaborator.appUnexpanderAttribute.declRange_3._closed_1`
-    unsafe fn closed_46() -> *mut lean_object {
+    unsafe fn closed_29() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(3);
             let x_2: *mut lean_object = lean_box(494);
@@ -1005,7 +730,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.appUnexpanderAttribute._regBuiltin.Lean.PrettyPrinter.Delaborator.appUnexpanderAttribute.declRange_3._closed_0`
-    unsafe fn closed_47() -> *mut lean_object {
+    unsafe fn closed_30() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(472);
@@ -1020,12 +745,12 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.appUnexpanderAttribute._regBuiltin.Lean.PrettyPrinter.Delaborator.appUnexpanderAttribute.declRange_3._closed_2`
-    unsafe fn closed_45() -> *mut lean_object {
+    unsafe fn closed_28() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(3);
-            let x_2: *mut lean_object = closed_46();
+            let x_2: *mut lean_object = closed_29();
             let x_3: *mut lean_object = lean_box(0);
-            let x_4: *mut lean_object = closed_47();
+            let x_4: *mut lean_object = closed_30();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -1041,10 +766,10 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.appUnexpanderAttribute._regBuiltin.Lean.PrettyPrinter.Delaborator.appUnexpanderAttribute.declRange_3._closed_6`
-    unsafe fn closed_41() -> *mut lean_object {
+    unsafe fn closed_24() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_42();
-            let x_2: *mut lean_object = closed_45();
+            let x_1: *mut lean_object = closed_25();
+            let x_2: *mut lean_object = closed_28();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -1057,57 +782,18 @@ pub mod init {
         }
     }
 
-    /// `Lean.PrettyPrinter.Delaborator.attrApp_delab_`
-    pub unsafe fn init_l_Lean_PrettyPrinter_Delaborator_attrApp__delab__() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Delaborator.instMonadReaderOfSubExprDelabM`
-    pub unsafe fn init_l_Lean_PrettyPrinter_Delaborator_instMonadReaderOfSubExprDelabM()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_14();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Delaborator.instMonadStateOfHoleIteratorDelabM`
-    pub unsafe fn init_l_Lean_PrettyPrinter_Delaborator_instMonadStateOfHoleIteratorDelabM()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_15();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Delaborator.instMonadWithReaderOfSubExprDelabM`
-    pub unsafe fn init_l_Lean_PrettyPrinter_Delaborator_instMonadWithReaderOfSubExprDelabM()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_19();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `Lean.PrettyPrinter.Delaborator.instAlternativeDelabM`
     pub unsafe fn init_l_Lean_PrettyPrinter_Delaborator_instAlternativeDelabM() -> *mut lean_object
     {
         unsafe {
-            let x_1: *mut lean_object = closed_20();
+            let x_1: *mut lean_object = closed_0();
             let x_2: *mut lean_object = lean_ctor_get(x_1, 0);
             let x_3: *mut lean_object = lean_ctor_get(x_2, 0);
             let x_4: *mut lean_object = lean_ctor_get(x_2, 2);
             let x_5: *mut lean_object = lean_ctor_get(x_2, 3);
             let x_6: *mut lean_object = lean_ctor_get(x_2, 4);
-            let x_7: *mut lean_object = closed_22();
-            let x_8: *mut lean_object = closed_23();
+            let x_7: *mut lean_object = closed_2();
+            let x_8: *mut lean_object = closed_3();
             lean_inc_n(x_3, 2);
             let x_9: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -1188,8 +874,8 @@ pub mod init {
                 let x_23: *mut lean_object = lean_ctor_get(x_18, 3);
                 let x_24: *mut lean_object = lean_ctor_get(x_18, 4);
                 let jp_2 = |x_25: *mut lean_object, x_26: u8| -> *mut lean_object {
-                    let x_27: *mut lean_object = closed_24();
-                    let x_28: *mut lean_object = closed_25();
+                    let x_27: *mut lean_object = closed_4();
+                    let x_28: *mut lean_object = closed_5();
                     lean_inc_n(x_21, 1);
                     let x_29: *mut lean_object = {
                         let c = lean_alloc_closure(
@@ -1328,8 +1014,8 @@ pub mod init {
                                     c
                                 };
                                 let jp_6 = |x_52: *mut lean_object| -> *mut lean_object {
-                                    let x_53: *mut lean_object = closed_26();
-                                    let x_54: *mut lean_object = closed_27();
+                                    let x_53: *mut lean_object = closed_6();
+                                    let x_54: *mut lean_object = closed_7();
                                     lean_inc_n(x_54, 1);
                                     lean_inc_n(x_53, 1);
                                     let x_55: *mut lean_object = {
@@ -1464,8 +1150,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_delabAttribute___regBuiltin_Lean_PrettyPrinter_Delaborator_delabAttribute_docString__1()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_28();
-            let x_3: *mut lean_object = closed_30();
+            let x_2: *mut lean_object = closed_8();
+            let x_3: *mut lean_object = closed_13();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
@@ -1477,8 +1163,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_delabAttribute___regBuiltin_Lean_PrettyPrinter_Delaborator_delabAttribute_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_28();
-            let x_3: *mut lean_object = closed_31();
+            let x_2: *mut lean_object = closed_8();
+            let x_3: *mut lean_object = closed_14();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);
@@ -1490,8 +1176,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_appUnexpanderAttribute___regBuiltin_Lean_PrettyPrinter_Delaborator_appUnexpanderAttribute_docString__1()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_38();
-            let x_3: *mut lean_object = closed_40();
+            let x_2: *mut lean_object = closed_21();
+            let x_3: *mut lean_object = closed_23();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
@@ -1503,8 +1189,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_appUnexpanderAttribute___regBuiltin_Lean_PrettyPrinter_Delaborator_appUnexpanderAttribute_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_38();
-            let x_3: *mut lean_object = closed_41();
+            let x_2: *mut lean_object = closed_21();
+            let x_3: *mut lean_object = closed_24();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);

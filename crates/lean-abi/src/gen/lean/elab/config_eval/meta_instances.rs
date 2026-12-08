@@ -90,11 +90,11 @@ pub mod init {
         ) -> *mut lean_object;
     }
 
-    /// `Lean.Elab.ConfigEval.instEvalTermEtaStructMode.evalTerm._closed_0`
+    /// `Lean.Elab.ConfigEval.instEvalTermApplyNewGoals.evalTerm._closed_2`
     unsafe fn closed_4() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("EtaStructMode".as_ptr() as *const core::ffi::c_char, 13);
+                lean_mk_string_from_bytes("ApplyNewGoals".as_ptr() as *const core::ffi::c_char, 13);
             x_1
         }
     }
@@ -117,7 +117,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.Elab.ConfigEval.instEvalTermEtaStructMode.evalTerm._closed_2`
+    /// `Lean.Elab.ConfigEval.instEvalTermApplyNewGoals.evalTerm._closed_4`
     unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_4();
@@ -131,7 +131,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.Elab.ConfigEval.instEvalTermEtaStructMode._closed_1`
+    /// `Lean.Elab.ConfigEval.instEvalTermApplyNewGoals._closed_1`
     unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
@@ -142,7 +142,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.Elab.ConfigEval.instEvalExprEtaStructMode._closed_1`
+    /// `Lean.Elab.ConfigEval.instEvalExprApplyNewGoals._closed_1`
     unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_2();
@@ -156,12 +156,12 @@ pub mod init {
         }
     }
 
-    /// `Lean.Elab.ConfigEval.instEvalExprEtaStructMode._closed_0`
+    /// `Lean.Elab.ConfigEval.instEvalExprApplyNewGoals._closed_0`
     unsafe fn closed_7() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
-                    l_Lean_Elab_ConfigEval_instEvalExprEtaStructMode_evalExpr___boxed
+                    l_Lean_Elab_ConfigEval_instEvalExprApplyNewGoals_evalExpr___boxed
                         as *mut core::ffi::c_void,
                     6,
                     0,
@@ -172,7 +172,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.Elab.ConfigEval.instEvalExprEtaStructMode._closed_2`
+    /// `Lean.Elab.ConfigEval.instEvalExprApplyNewGoals._closed_2`
     unsafe fn closed_0() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_1();
@@ -189,206 +189,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.Elab.ConfigEval.instEvalTermTransparencyMode.evalTerm._closed_0`
-    unsafe fn closed_12() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_mk_string_from_bytes(
-                "TransparencyMode".as_ptr() as *const core::ffi::c_char,
-                16,
-            );
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.ConfigEval.instEvalTermTransparencyMode.evalTerm._closed_2`
-    unsafe fn closed_11() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_12();
-            let x_2: *mut lean_object = closed_5();
-            let x_3: *mut lean_object = closed_6();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Elab.ConfigEval.instEvalTermTransparencyMode._closed_1`
-    unsafe fn closed_10() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_11();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Elab.ConfigEval.instEvalExprTransparencyMode._closed_1`
-    unsafe fn closed_9() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_10();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 1, 0);
-                lean_ctor_set(o, 0, x_1);
-                o
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Elab.ConfigEval.instEvalExprTransparencyMode._closed_0`
-    unsafe fn closed_13() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_ConfigEval_instEvalExprTransparencyMode_evalExpr___boxed
-                        as *mut core::ffi::c_void,
-                    6,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.ConfigEval.instEvalExprTransparencyMode._closed_2`
-    unsafe fn closed_8() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_9();
-            let x_2: *mut lean_object = closed_13();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Elab.ConfigEval.instEvalTermOccurrences.evalTerm._closed_0`
-    unsafe fn closed_18() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Occurrences".as_ptr() as *const core::ffi::c_char, 11);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.ConfigEval.instEvalTermOccurrences.evalTerm._closed_2`
-    unsafe fn closed_17() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_18();
-            let x_2: *mut lean_object = closed_5();
-            let x_3: *mut lean_object = closed_6();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Elab.ConfigEval.instEvalTermOccurrences._closed_1`
-    unsafe fn closed_16() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_17();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Elab.ConfigEval.instEvalExprOccurrences._closed_1`
-    unsafe fn closed_15() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_16();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 1, 0);
-                lean_ctor_set(o, 0, x_1);
-                o
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Elab.ConfigEval.instEvalExprOccurrences._closed_0`
-    unsafe fn closed_19() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_ConfigEval_instEvalExprOccurrences_evalExpr___boxed
-                        as *mut core::ffi::c_void,
-                    6,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.ConfigEval.instEvalExprOccurrences._closed_2`
-    unsafe fn closed_14() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_15();
-            let x_2: *mut lean_object = closed_19();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Elab.ConfigEval.instEvalTermApplyNewGoals.evalTerm._closed_2`
-    unsafe fn closed_23() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("ApplyNewGoals".as_ptr() as *const core::ffi::c_char, 13);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.ConfigEval.instEvalTermApplyNewGoals.evalTerm._closed_4`
-    unsafe fn closed_22() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_23();
-            let x_2: *mut lean_object = closed_5();
-            let x_3: *mut lean_object = closed_6();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Elab.ConfigEval.instEvalTermApplyNewGoals._closed_1`
-    unsafe fn closed_21() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_22();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
-            x_3
-        }
-    }
-
     /// `Lean.Elab.ConfigEval.instEvalTermApplyNewGoals._closed_0`
-    unsafe fn closed_24() -> *mut lean_object {
+    unsafe fn closed_9() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -404,10 +206,10 @@ pub mod init {
     }
 
     /// `Lean.Elab.ConfigEval.instEvalTermApplyNewGoals._closed_2`
-    unsafe fn closed_20() -> *mut lean_object {
+    unsafe fn closed_8() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_21();
-            let x_2: *mut lean_object = closed_24();
+            let x_1: *mut lean_object = closed_2();
+            let x_2: *mut lean_object = closed_9();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -420,43 +222,44 @@ pub mod init {
         }
     }
 
-    /// `Lean.Elab.ConfigEval.instEvalTermTransparencyMode._closed_0`
-    unsafe fn closed_26() -> *mut lean_object {
+    /// `Lean.Elab.ConfigEval.instEvalTermEtaStructMode.evalTerm._closed_0`
+    unsafe fn closed_14() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_ConfigEval_instEvalTermTransparencyMode_evalTerm___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    0,
-                );
-                c
-            };
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("EtaStructMode".as_ptr() as *const core::ffi::c_char, 13);
             x_1
         }
     }
 
-    /// `Lean.Elab.ConfigEval.instEvalTermTransparencyMode._closed_2`
-    unsafe fn closed_25() -> *mut lean_object {
+    /// `Lean.Elab.ConfigEval.instEvalTermEtaStructMode.evalTerm._closed_2`
+    unsafe fn closed_13() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_10();
-            let x_2: *mut lean_object = closed_26();
+            let x_1: *mut lean_object = closed_14();
+            let x_2: *mut lean_object = closed_5();
+            let x_3: *mut lean_object = closed_6();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Elab.ConfigEval.instEvalTermEtaStructMode._closed_1`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_13();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
             x_3
         }
     }
 
-    /// `Lean.Elab.ConfigEval.instEvalExprApplyNewGoals._closed_1`
-    unsafe fn closed_28() -> *mut lean_object {
+    /// `Lean.Elab.ConfigEval.instEvalExprEtaStructMode._closed_1`
+    unsafe fn closed_11() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_21();
+            let x_1: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let o = lean_alloc_ctor(1, 1, 0);
@@ -467,12 +270,12 @@ pub mod init {
         }
     }
 
-    /// `Lean.Elab.ConfigEval.instEvalExprApplyNewGoals._closed_0`
-    unsafe fn closed_29() -> *mut lean_object {
+    /// `Lean.Elab.ConfigEval.instEvalExprEtaStructMode._closed_0`
+    unsafe fn closed_15() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
-                    l_Lean_Elab_ConfigEval_instEvalExprApplyNewGoals_evalExpr___boxed
+                    l_Lean_Elab_ConfigEval_instEvalExprEtaStructMode_evalExpr___boxed
                         as *mut core::ffi::c_void,
                     6,
                     0,
@@ -483,11 +286,11 @@ pub mod init {
         }
     }
 
-    /// `Lean.Elab.ConfigEval.instEvalExprApplyNewGoals._closed_2`
-    unsafe fn closed_27() -> *mut lean_object {
+    /// `Lean.Elab.ConfigEval.instEvalExprEtaStructMode._closed_2`
+    unsafe fn closed_10() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_28();
-            let x_2: *mut lean_object = closed_29();
+            let x_1: *mut lean_object = closed_11();
+            let x_2: *mut lean_object = closed_15();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -501,7 +304,7 @@ pub mod init {
     }
 
     /// `Lean.Elab.ConfigEval.instEvalTermEtaStructMode._closed_0`
-    unsafe fn closed_31() -> *mut lean_object {
+    unsafe fn closed_17() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -517,9 +320,206 @@ pub mod init {
     }
 
     /// `Lean.Elab.ConfigEval.instEvalTermEtaStructMode._closed_2`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            let x_2: *mut lean_object = closed_17();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Elab.ConfigEval.instEvalTermTransparencyMode.evalTerm._closed_0`
+    unsafe fn closed_22() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "TransparencyMode".as_ptr() as *const core::ffi::c_char,
+                16,
+            );
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.ConfigEval.instEvalTermTransparencyMode.evalTerm._closed_2`
+    unsafe fn closed_21() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_22();
+            let x_2: *mut lean_object = closed_5();
+            let x_3: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Elab.ConfigEval.instEvalTermTransparencyMode._closed_1`
+    unsafe fn closed_20() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_21();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Elab.ConfigEval.instEvalExprTransparencyMode._closed_1`
+    unsafe fn closed_19() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Elab.ConfigEval.instEvalExprTransparencyMode._closed_0`
+    unsafe fn closed_23() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Elab_ConfigEval_instEvalExprTransparencyMode_evalExpr___boxed
+                        as *mut core::ffi::c_void,
+                    6,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.ConfigEval.instEvalExprTransparencyMode._closed_2`
+    unsafe fn closed_18() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_19();
+            let x_2: *mut lean_object = closed_23();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Elab.ConfigEval.instEvalTermTransparencyMode._closed_0`
+    unsafe fn closed_25() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Elab_ConfigEval_instEvalTermTransparencyMode_evalTerm___boxed
+                        as *mut core::ffi::c_void,
+                    8,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.ConfigEval.instEvalTermTransparencyMode._closed_2`
+    unsafe fn closed_24() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_25();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Elab.ConfigEval.instEvalTermOccurrences.evalTerm._closed_0`
     unsafe fn closed_30() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_2();
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Occurrences".as_ptr() as *const core::ffi::c_char, 11);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.ConfigEval.instEvalTermOccurrences.evalTerm._closed_2`
+    unsafe fn closed_29() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_30();
+            let x_2: *mut lean_object = closed_5();
+            let x_3: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Elab.ConfigEval.instEvalTermOccurrences._closed_1`
+    unsafe fn closed_28() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_29();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Elab.ConfigEval.instEvalExprOccurrences._closed_1`
+    unsafe fn closed_27() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_28();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Elab.ConfigEval.instEvalExprOccurrences._closed_0`
+    unsafe fn closed_31() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Elab_ConfigEval_instEvalExprOccurrences_evalExpr___boxed
+                        as *mut core::ffi::c_void,
+                    6,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.ConfigEval.instEvalExprOccurrences._closed_2`
+    unsafe fn closed_26() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_27();
             let x_2: *mut lean_object = closed_31();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -552,7 +552,7 @@ pub mod init {
     /// `Lean.Elab.ConfigEval.instEvalTermOccurrences._closed_2`
     unsafe fn closed_32() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_16();
+            let x_1: *mut lean_object = closed_28();
             let x_2: *mut lean_object = closed_33();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -566,28 +566,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Elab.ConfigEval.instEvalExprEtaStructMode`
-    pub unsafe fn init_l_Lean_Elab_ConfigEval_instEvalExprEtaStructMode() -> *mut lean_object {
+    /// `Lean.Elab.ConfigEval.instEvalExprApplyNewGoals`
+    pub unsafe fn init_l_Lean_Elab_ConfigEval_instEvalExprApplyNewGoals() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.ConfigEval.instEvalExprTransparencyMode`
-    pub unsafe fn init_l_Lean_Elab_ConfigEval_instEvalExprTransparencyMode() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_8();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.ConfigEval.instEvalExprOccurrences`
-    pub unsafe fn init_l_Lean_Elab_ConfigEval_instEvalExprOccurrences() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_14();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -596,25 +578,16 @@ pub mod init {
     /// `Lean.Elab.ConfigEval.instEvalTermApplyNewGoals`
     pub unsafe fn init_l_Lean_Elab_ConfigEval_instEvalTermApplyNewGoals() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_20();
+            let x_1: *mut lean_object = closed_8();
             lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `Lean.Elab.ConfigEval.instEvalTermTransparencyMode`
-    pub unsafe fn init_l_Lean_Elab_ConfigEval_instEvalTermTransparencyMode() -> *mut lean_object {
+    /// `Lean.Elab.ConfigEval.instEvalExprEtaStructMode`
+    pub unsafe fn init_l_Lean_Elab_ConfigEval_instEvalExprEtaStructMode() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_25();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.ConfigEval.instEvalExprApplyNewGoals`
-    pub unsafe fn init_l_Lean_Elab_ConfigEval_instEvalExprApplyNewGoals() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_27();
+            let x_1: *mut lean_object = closed_10();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -623,7 +596,34 @@ pub mod init {
     /// `Lean.Elab.ConfigEval.instEvalTermEtaStructMode`
     pub unsafe fn init_l_Lean_Elab_ConfigEval_instEvalTermEtaStructMode() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_30();
+            let x_1: *mut lean_object = closed_16();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.ConfigEval.instEvalExprTransparencyMode`
+    pub unsafe fn init_l_Lean_Elab_ConfigEval_instEvalExprTransparencyMode() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_18();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.ConfigEval.instEvalTermTransparencyMode`
+    pub unsafe fn init_l_Lean_Elab_ConfigEval_instEvalTermTransparencyMode() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_24();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.ConfigEval.instEvalExprOccurrences`
+    pub unsafe fn init_l_Lean_Elab_ConfigEval_instEvalExprOccurrences() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_26();
             lean_inc_n(x_1, 1);
             x_1
         }

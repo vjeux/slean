@@ -11,19 +11,10 @@ pub mod init {
             a0: *mut lean_object,
             a1: *mut lean_object,
         ) -> *mut lean_object;
-        fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
         fn l_Lean_Name_mkStr3(
             a0: *mut lean_object,
             a1: *mut lean_object,
             a2: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Name_num___override(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Name_str___override(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
         ) -> *mut lean_object;
         fn l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprConfigInteractive_evalExpr___boxed(
             a0: *mut lean_object,
@@ -83,163 +74,8 @@ pub mod init {
         ) -> *mut lean_object;
     }
 
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.commandMake_elab_grind_config__._closed_19`
-    unsafe fn closed_4() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("ident".as_ptr() as *const core::ffi::c_char, 5);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.commandMake_elab_grind_config__._closed_20`
-    unsafe fn closed_3() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_4();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.commandMake_elab_grind_config__._closed_21`
-    unsafe fn closed_2() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_3();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 1, 0);
-                lean_ctor_set(o, 0, x_1);
-                o
-            };
-            x_2
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.commandMake_elab_grind_config__._closed_17`
-    unsafe fn closed_7() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_mk_string_from_bytes(
-                "make_elab_grind_config".as_ptr() as *const core::ffi::c_char,
-                22,
-            );
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.commandMake_elab_grind_config__._closed_18`
-    unsafe fn closed_6() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_7();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(5, 1, 0);
-                lean_ctor_set(o, 0, x_1);
-                o
-            };
-            x_2
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.commandMake_elab_grind_config__._closed_15`
-    unsafe fn closed_9() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("andthen".as_ptr() as *const core::ffi::c_char, 7);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.commandMake_elab_grind_config__._closed_16`
-    unsafe fn closed_8() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_9();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.commandMake_elab_grind_config__._closed_22`
-    unsafe fn closed_5() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_2();
-            let x_2: *mut lean_object = closed_6();
-            let x_3: *mut lean_object = closed_8();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = {
-                let o = lean_alloc_ctor(2, 3, 0);
-                lean_ctor_set(o, 0, x_3);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_1);
-                o
-            };
-            x_4
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.commandMake_elab_grind_config__._closed_23`
-    unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_2();
-            let x_2: *mut lean_object = closed_5();
-            let x_3: *mut lean_object = closed_8();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = {
-                let o = lean_alloc_ctor(2, 3, 0);
-                lean_ctor_set(o, 0, x_3);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_1);
-                o
-            };
-            x_4
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.commandMake_elab_grind_config__._closed_13`
-    unsafe fn closed_11() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_mk_string_from_bytes(
-                "commandMake_elab_grind_config__".as_ptr() as *const core::ffi::c_char,
-                31,
-            );
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.commandMake_elab_grind_config__._closed_5`
-    unsafe fn closed_13() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Tactic".as_ptr() as *const core::ffi::c_char, 6);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.commandMake_elab_grind_config__._closed_3`
-    unsafe fn closed_15() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Elab".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.elabGrindConfigCore.evalConfigItem._lam_0._closed_0`
-    unsafe fn closed_17() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
     /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.elabGrindConfigCore.evalConfigItem._lam_0._closed_2`
-    unsafe fn closed_20() -> *mut lean_object {
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Config".as_ptr() as *const core::ffi::c_char, 6);
@@ -248,7 +84,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.elabGrindConfigCore.evalConfigItem._lam_0._closed_1`
-    unsafe fn closed_22() -> *mut lean_object {
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Grind".as_ptr() as *const core::ffi::c_char, 5);
@@ -256,304 +92,70 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.commandMake_elab_grind_config__._closed_0`
-    unsafe fn closed_27() -> *mut lean_object {
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.elabGrindConfigCore.evalConfigItem._lam_0._closed_0`
+    unsafe fn closed_6() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("_private".as_ptr() as *const core::ffi::c_char, 8);
+                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
             x_1
         }
     }
 
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.commandMake_elab_grind_config__._closed_1`
-    unsafe fn closed_26() -> *mut lean_object {
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.elabGrindConfigCore.evalConfigItem._lam_0._closed_3`
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_27();
-            let x_2: *mut lean_object = lean_box(0);
-            lean_inc_n(x_1, 1);
-            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.commandMake_elab_grind_config__._closed_2`
-    unsafe fn closed_25() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_17();
-            let x_2: *mut lean_object = closed_26();
+            let x_1: *mut lean_object = closed_4();
+            let x_2: *mut lean_object = closed_5();
+            let x_3: *mut lean_object = closed_6();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
-            x_3
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
         }
     }
 
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.commandMake_elab_grind_config__._closed_4`
-    unsafe fn closed_24() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_15();
-            let x_2: *mut lean_object = closed_25();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.commandMake_elab_grind_config__._closed_6`
-    unsafe fn closed_23() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_13();
-            let x_2: *mut lean_object = closed_24();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.commandMake_elab_grind_config__._closed_7`
-    unsafe fn closed_21() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_22();
-            let x_2: *mut lean_object = closed_23();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.commandMake_elab_grind_config__._closed_8`
-    unsafe fn closed_19() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_20();
-            let x_2: *mut lean_object = closed_21();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.commandMake_elab_grind_config__._closed_9`
-    unsafe fn closed_18() -> *mut lean_object {
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfig._closed_1`
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_19();
+            let x_2: *mut lean_object = closed_3();
             lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_num___override(x_2, x_1);
+            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
             x_3
         }
     }
 
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.commandMake_elab_grind_config__._closed_10`
-    unsafe fn closed_16() -> *mut lean_object {
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfig._closed_2`
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_17();
-            let x_2: *mut lean_object = closed_18();
+            let x_1: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
-            x_3
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
         }
     }
 
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.commandMake_elab_grind_config__._closed_11`
-    unsafe fn closed_14() -> *mut lean_object {
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfig._closed_0`
+    unsafe fn closed_7() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_15();
-            let x_2: *mut lean_object = closed_16();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
-            x_3
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprConfig_evalExpr___boxed as *mut core::ffi::c_void, 6, 0);
+                c
+            };
+            x_1
         }
     }
 
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.commandMake_elab_grind_config__._closed_12`
-    unsafe fn closed_12() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_13();
-            let x_2: *mut lean_object = closed_14();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.commandMake_elab_grind_config__._closed_14`
-    unsafe fn closed_10() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_11();
-            let x_2: *mut lean_object = closed_12();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_str___override(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.commandMake_elab_grind_config__._closed_24`
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfig._closed_3`
     unsafe fn closed_0() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_1();
-            let x_2: *mut lean_object = lean_box(1022);
-            let x_3: *mut lean_object = closed_10();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = {
-                let o = lean_alloc_ctor(3, 3, 0);
-                lean_ctor_set(o, 0, x_3);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_1);
-                o
-            };
-            x_4
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprOrderConfig.evalExpr._closed_0`
-    unsafe fn closed_32() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("OrderConfig".as_ptr() as *const core::ffi::c_char, 11);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprOrderConfig.evalExpr._closed_1`
-    unsafe fn closed_31() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_32();
-            let x_2: *mut lean_object = closed_22();
-            let x_3: *mut lean_object = closed_17();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprOrderConfig._closed_1`
-    unsafe fn closed_30() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_31();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprOrderConfig._closed_2`
-    unsafe fn closed_29() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_30();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 1, 0);
-                lean_ctor_set(o, 0, x_1);
-                o
-            };
-            x_2
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprOrderConfig._closed_0`
-    unsafe fn closed_33() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprOrderConfig_evalExpr___boxed as *mut core::ffi::c_void, 6, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprOrderConfig._closed_3`
-    unsafe fn closed_28() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_29();
-            let x_2: *mut lean_object = closed_33();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprCutsatConfig.evalExpr._closed_1`
-    unsafe fn closed_38() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("CutsatConfig".as_ptr() as *const core::ffi::c_char, 12);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprCutsatConfig.evalExpr._closed_2`
-    unsafe fn closed_37() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_38();
-            let x_2: *mut lean_object = closed_22();
-            let x_3: *mut lean_object = closed_17();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprCutsatConfig._closed_1`
-    unsafe fn closed_36() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_37();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprCutsatConfig._closed_2`
-    unsafe fn closed_35() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_36();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 1, 0);
-                lean_ctor_set(o, 0, x_1);
-                o
-            };
-            x_2
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprCutsatConfig._closed_0`
-    unsafe fn closed_39() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprCutsatConfig_evalExpr___boxed as *mut core::ffi::c_void, 6, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprCutsatConfig._closed_3`
-    unsafe fn closed_34() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_35();
-            let x_2: *mut lean_object = closed_39();
+            let x_2: *mut lean_object = closed_7();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -567,7 +169,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfigInteractive.evalExpr._closed_1`
-    unsafe fn closed_44() -> *mut lean_object {
+    unsafe fn closed_12() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "ConfigInteractive".as_ptr() as *const core::ffi::c_char,
@@ -578,11 +180,11 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfigInteractive.evalExpr._closed_2`
-    unsafe fn closed_43() -> *mut lean_object {
+    unsafe fn closed_11() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_44();
-            let x_2: *mut lean_object = closed_22();
-            let x_3: *mut lean_object = closed_17();
+            let x_1: *mut lean_object = closed_12();
+            let x_2: *mut lean_object = closed_5();
+            let x_3: *mut lean_object = closed_6();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -592,10 +194,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfigInteractive._closed_1`
-    unsafe fn closed_42() -> *mut lean_object {
+    unsafe fn closed_10() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_43();
+            let x_2: *mut lean_object = closed_11();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
             x_3
@@ -603,9 +205,9 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfigInteractive._closed_2`
-    unsafe fn closed_41() -> *mut lean_object {
+    unsafe fn closed_9() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_42();
+            let x_1: *mut lean_object = closed_10();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let o = lean_alloc_ctor(1, 1, 0);
@@ -617,7 +219,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfigInteractive._closed_0`
-    unsafe fn closed_45() -> *mut lean_object {
+    unsafe fn closed_13() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprConfigInteractive_evalExpr___boxed as *mut core::ffi::c_void, 6, 0);
@@ -628,10 +230,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfigInteractive._closed_3`
-    unsafe fn closed_40() -> *mut lean_object {
+    unsafe fn closed_8() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_41();
-            let x_2: *mut lean_object = closed_45();
+            let x_1: *mut lean_object = closed_9();
+            let x_2: *mut lean_object = closed_13();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -644,88 +246,21 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.elabGrindConfigCore.evalConfigItem._lam_0._closed_3`
-    unsafe fn closed_49() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_20();
-            let x_2: *mut lean_object = closed_22();
-            let x_3: *mut lean_object = closed_17();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfig._closed_1`
-    unsafe fn closed_48() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_49();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfig._closed_2`
-    unsafe fn closed_47() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_48();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 1, 0);
-                lean_ctor_set(o, 0, x_1);
-                o
-            };
-            x_2
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfig._closed_0`
-    unsafe fn closed_50() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprConfig_evalExpr___boxed as *mut core::ffi::c_void, 6, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfig._closed_3`
-    unsafe fn closed_46() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_47();
-            let x_2: *mut lean_object = closed_50();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprGrobnerConfig.evalExpr._closed_0`
-    unsafe fn closed_55() -> *mut lean_object {
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprCutsatConfig.evalExpr._closed_1`
+    unsafe fn closed_18() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("GrobnerConfig".as_ptr() as *const core::ffi::c_char, 13);
+                lean_mk_string_from_bytes("CutsatConfig".as_ptr() as *const core::ffi::c_char, 12);
             x_1
         }
     }
 
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprGrobnerConfig.evalExpr._closed_1`
-    unsafe fn closed_54() -> *mut lean_object {
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprCutsatConfig.evalExpr._closed_2`
+    unsafe fn closed_17() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_55();
-            let x_2: *mut lean_object = closed_22();
-            let x_3: *mut lean_object = closed_17();
+            let x_1: *mut lean_object = closed_18();
+            let x_2: *mut lean_object = closed_5();
+            let x_3: *mut lean_object = closed_6();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -734,21 +269,21 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprGrobnerConfig._closed_1`
-    unsafe fn closed_53() -> *mut lean_object {
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprCutsatConfig._closed_1`
+    unsafe fn closed_16() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_54();
+            let x_2: *mut lean_object = closed_17();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
             x_3
         }
     }
 
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprGrobnerConfig._closed_2`
-    unsafe fn closed_52() -> *mut lean_object {
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprCutsatConfig._closed_2`
+    unsafe fn closed_15() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_53();
+            let x_1: *mut lean_object = closed_16();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let o = lean_alloc_ctor(1, 1, 0);
@@ -759,100 +294,22 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprGrobnerConfig._closed_0`
-    unsafe fn closed_56() -> *mut lean_object {
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprCutsatConfig._closed_0`
+    unsafe fn closed_19() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprGrobnerConfig_evalExpr___boxed as *mut core::ffi::c_void, 6, 0);
+                let c = lean_alloc_closure(l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprCutsatConfig_evalExpr___boxed as *mut core::ffi::c_void, 6, 0);
                 c
             };
             x_1
         }
     }
 
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprGrobnerConfig._closed_3`
-    unsafe fn closed_51() -> *mut lean_object {
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprCutsatConfig._closed_3`
+    unsafe fn closed_14() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_52();
-            let x_2: *mut lean_object = closed_56();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprLinarithConfig.evalExpr._closed_0`
-    unsafe fn closed_61() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_mk_string_from_bytes(
-                "LinarithConfig".as_ptr() as *const core::ffi::c_char,
-                14,
-            );
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprLinarithConfig.evalExpr._closed_1`
-    unsafe fn closed_60() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_61();
-            let x_2: *mut lean_object = closed_22();
-            let x_3: *mut lean_object = closed_17();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprLinarithConfig._closed_1`
-    unsafe fn closed_59() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_60();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprLinarithConfig._closed_2`
-    unsafe fn closed_58() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_59();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 1, 0);
-                lean_ctor_set(o, 0, x_1);
-                o
-            };
-            x_2
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprLinarithConfig._closed_0`
-    unsafe fn closed_62() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprLinarithConfig_evalExpr___boxed as *mut core::ffi::c_void, 6, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprLinarithConfig._closed_3`
-    unsafe fn closed_57() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_58();
-            let x_2: *mut lean_object = closed_62();
+            let x_1: *mut lean_object = closed_15();
+            let x_2: *mut lean_object = closed_19();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -866,7 +323,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprNoopConfig.evalExpr._closed_0`
-    unsafe fn closed_67() -> *mut lean_object {
+    unsafe fn closed_24() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("NoopConfig".as_ptr() as *const core::ffi::c_char, 10);
@@ -875,11 +332,11 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprNoopConfig.evalExpr._closed_1`
-    unsafe fn closed_66() -> *mut lean_object {
+    unsafe fn closed_23() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_67();
-            let x_2: *mut lean_object = closed_22();
-            let x_3: *mut lean_object = closed_17();
+            let x_1: *mut lean_object = closed_24();
+            let x_2: *mut lean_object = closed_5();
+            let x_3: *mut lean_object = closed_6();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -889,10 +346,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprNoopConfig._closed_1`
-    unsafe fn closed_65() -> *mut lean_object {
+    unsafe fn closed_22() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_66();
+            let x_2: *mut lean_object = closed_23();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
             x_3
@@ -900,9 +357,9 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprNoopConfig._closed_2`
-    unsafe fn closed_64() -> *mut lean_object {
+    unsafe fn closed_21() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_65();
+            let x_1: *mut lean_object = closed_22();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let o = lean_alloc_ctor(1, 1, 0);
@@ -914,7 +371,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprNoopConfig._closed_0`
-    unsafe fn closed_68() -> *mut lean_object {
+    unsafe fn closed_25() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprNoopConfig_evalExpr___boxed as *mut core::ffi::c_void, 6, 0);
@@ -925,10 +382,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprNoopConfig._closed_3`
-    unsafe fn closed_63() -> *mut lean_object {
+    unsafe fn closed_20() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_64();
-            let x_2: *mut lean_object = closed_68();
+            let x_1: *mut lean_object = closed_21();
+            let x_2: *mut lean_object = closed_25();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -941,31 +398,241 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.commandMake_elab_grind_config__`
-    pub unsafe fn init_l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_commandMake__elab__grind__config____()
-    -> *mut lean_object {
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprLinarithConfig.evalExpr._closed_0`
+    unsafe fn closed_30() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "LinarithConfig".as_ptr() as *const core::ffi::c_char,
+                14,
+            );
             x_1
         }
     }
 
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprOrderConfig`
-    pub unsafe fn init_l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprOrderConfig()
-    -> *mut lean_object {
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprLinarithConfig.evalExpr._closed_1`
+    unsafe fn closed_29() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_30();
+            let x_2: *mut lean_object = closed_5();
+            let x_3: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprLinarithConfig._closed_1`
+    unsafe fn closed_28() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_29();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprLinarithConfig._closed_2`
+    unsafe fn closed_27() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_28();
             lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprLinarithConfig._closed_0`
+    unsafe fn closed_31() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprLinarithConfig_evalExpr___boxed as *mut core::ffi::c_void, 6, 0);
+                c
+            };
             x_1
         }
     }
 
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprCutsatConfig`
-    pub unsafe fn init_l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprCutsatConfig()
-    -> *mut lean_object {
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprLinarithConfig._closed_3`
+    unsafe fn closed_26() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_27();
+            let x_2: *mut lean_object = closed_31();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprOrderConfig.evalExpr._closed_0`
+    unsafe fn closed_36() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("OrderConfig".as_ptr() as *const core::ffi::c_char, 11);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprOrderConfig.evalExpr._closed_1`
+    unsafe fn closed_35() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_36();
+            let x_2: *mut lean_object = closed_5();
+            let x_3: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprOrderConfig._closed_1`
+    unsafe fn closed_34() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_35();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprOrderConfig._closed_2`
+    unsafe fn closed_33() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_34();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprOrderConfig._closed_0`
+    unsafe fn closed_37() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprOrderConfig_evalExpr___boxed as *mut core::ffi::c_void, 6, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprOrderConfig._closed_3`
+    unsafe fn closed_32() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_33();
+            let x_2: *mut lean_object = closed_37();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprGrobnerConfig.evalExpr._closed_0`
+    unsafe fn closed_42() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("GrobnerConfig".as_ptr() as *const core::ffi::c_char, 13);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprGrobnerConfig.evalExpr._closed_1`
+    unsafe fn closed_41() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_42();
+            let x_2: *mut lean_object = closed_5();
+            let x_3: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprGrobnerConfig._closed_1`
+    unsafe fn closed_40() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_41();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprGrobnerConfig._closed_2`
+    unsafe fn closed_39() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_40();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprGrobnerConfig._closed_0`
+    unsafe fn closed_43() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprGrobnerConfig_evalExpr___boxed as *mut core::ffi::c_void, 6, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprGrobnerConfig._closed_3`
+    unsafe fn closed_38() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_39();
+            let x_2: *mut lean_object = closed_43();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfig`
+    pub unsafe fn init_l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprConfig()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -975,37 +642,17 @@ pub mod init {
     pub unsafe fn init_l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprConfigInteractive()
     -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_40();
+            let x_1: *mut lean_object = closed_8();
             lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfig`
-    pub unsafe fn init_l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprConfig()
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprCutsatConfig`
+    pub unsafe fn init_l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprCutsatConfig()
     -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_46();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprGrobnerConfig`
-    pub unsafe fn init_l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprGrobnerConfig()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_51();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprLinarithConfig`
-    pub unsafe fn init_l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprLinarithConfig()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_57();
+            let x_1: *mut lean_object = closed_14();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -1015,7 +662,37 @@ pub mod init {
     pub unsafe fn init_l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprNoopConfig()
     -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_63();
+            let x_1: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprLinarithConfig`
+    pub unsafe fn init_l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprLinarithConfig()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_26();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprOrderConfig`
+    pub unsafe fn init_l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprOrderConfig()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_32();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprGrobnerConfig`
+    pub unsafe fn init_l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprGrobnerConfig()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_38();
             lean_inc_n(x_1, 1);
             x_1
         }

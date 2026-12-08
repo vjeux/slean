@@ -1765,32 +1765,6 @@ pub mod init {
             a1: *mut lean_object,
             a2: *mut lean_object,
         ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_instBEqCtorInfo_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_instBEqLitValue_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_instHashableCtorInfo_hash___boxed(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_instHashableLitValue_hash___boxed(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_instHashablePurity_hash___boxed(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-        static l_Lean_Compiler_LCNF_instInhabitedCtorInfo_default: *mut lean_object;
-        static l_Lean_Compiler_LCNF_instInhabitedLitValue_default: *mut lean_object;
-        fn l_Lean_Compiler_LCNF_instReprCtorInfo_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_instToStringPurity___lam__0___boxed(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
         fn l_Lean_Name_mkStr4(
             a0: *mut lean_object,
@@ -2096,270 +2070,6 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.instHashablePurity._closed_0`
-    unsafe fn closed_24() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_instHashablePurity_hash___boxed as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instHashableCtorInfo._closed_0`
-    unsafe fn closed_25() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_instHashableCtorInfo_hash___boxed
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instBEqLitValue._closed_0`
-    unsafe fn closed_26() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_instBEqLitValue_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instInhabitedLitValue.default._closed_0`
-    unsafe fn closed_27() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 1, 0);
-                lean_ctor_set(o, 0, x_1);
-                o
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instReprCtorInfo._closed_0`
-    unsafe fn closed_28() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_instReprCtorInfo_repr___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instHashableLitValue._closed_0`
-    unsafe fn closed_29() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_instHashableLitValue_hash___boxed
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.tacticPurity_tac._closed_6`
-    unsafe fn closed_31() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: *mut lean_object = closed_9();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(6, 1, 1);
-                lean_ctor_set(o, 0, x_2);
-                o
-            };
-            lean_ctor_set_uint8(x_3, 1 * 8 + 0, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.tacticPurity_tac._closed_7`
-    unsafe fn closed_30() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_31();
-            let x_2: *mut lean_object = lean_box(1024);
-            let x_3: *mut lean_object = closed_11();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = {
-                let o = lean_alloc_ctor(3, 3, 0);
-                lean_ctor_set(o, 0, x_3);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_1);
-                o
-            };
-            x_4
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instToStringPurity._closed_0`
-    unsafe fn closed_32() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_instToStringPurity___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instBEqCtorInfo._closed_0`
-    unsafe fn closed_33() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_instBEqCtorInfo_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instInhabitedCtorInfo.default._closed_0`
-    unsafe fn closed_34() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = lean_box(0);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 5, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                lean_ctor_set(o, 2, x_1);
-                lean_ctor_set(o, 3, x_1);
-                lean_ctor_set(o, 4, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.LetValue._auto_13`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_LetValue___auto__13() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instHashablePurity`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_instHashablePurity() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_24();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.LetValue._auto_21`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_LetValue___auto__21() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.CodeDecl._auto_11`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_CodeDecl___auto__11() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Alt._auto_9`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Alt___auto__9() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instHashableCtorInfo`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_instHashableCtorInfo() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_25();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.CodeDecl._auto_13`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_CodeDecl___auto__13() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Alt._auto_11`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Alt___auto__11() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.CodeDecl._auto_5`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_CodeDecl___auto__5() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.CodeDecl._auto_1`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_CodeDecl___auto__1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `Lean.Compiler.LCNF.instInhabitedPurity.default`
     pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedPurity_default() -> u8 {
         unsafe {
@@ -2368,254 +2078,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.CodeDecl._auto_7`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_CodeDecl___auto__7() -> *mut lean_object {
+    /// `Lean.Compiler.LCNF.instInhabitedPurity`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedPurity() -> u8 {
         unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instBEqLitValue`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_instBEqLitValue() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_26();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instInhabitedLitValue.default`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedLitValue_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_27();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.LetValue._auto_15`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_LetValue___auto__15() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.LetValue._auto_7`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_LetValue___auto__7() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instReprCtorInfo`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_instReprCtorInfo() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_28();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Alt._auto_7`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Alt___auto__7() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.LetValue._auto_25`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_LetValue___auto__25() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instInhabitedLitValue`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedLitValue() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_instInhabitedLitValue_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.LetValue._auto_19`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_LetValue___auto__19() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.LetValue._auto_11`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_LetValue___auto__11() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Alt._auto_15`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Alt___auto__15() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Alt._auto_3`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Alt___auto__3() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instHashableLitValue`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_instHashableLitValue() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_29();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Alt._auto_1`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Alt___auto__1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.tacticPurity_tac`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_tacticPurity__tac() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_30();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.CodeDecl._auto_9`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_CodeDecl___auto__9() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.LetValue._auto_3`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_LetValue___auto__3() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.LetValue._auto_9`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_LetValue___auto__9() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Alt._auto_5`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Alt___auto__5() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.LetValue._auto_17`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_LetValue___auto__17() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.CodeDecl._auto_15`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_CodeDecl___auto__15() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instToStringPurity`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_instToStringPurity() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_32();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.LetValue._auto_5`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_LetValue___auto__5() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instBEqCtorInfo`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_instBEqCtorInfo() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_33();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Alt._auto_13`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Alt___auto__13() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Alt._auto_17`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Alt___auto__17() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.LetValue._auto_23`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_LetValue___auto__23() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
+            let x_1: u8 = 0u8;
             x_1
         }
     }
@@ -2638,6 +2104,195 @@ pub mod init {
         }
     }
 
+    /// `Lean.Compiler.LCNF.LetValue._auto_3`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_LetValue___auto__3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.LetValue._auto_5`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_LetValue___auto__5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.LetValue._auto_7`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_LetValue___auto__7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.LetValue._auto_9`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_LetValue___auto__9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.LetValue._auto_11`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_LetValue___auto__11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.LetValue._auto_13`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_LetValue___auto__13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.LetValue._auto_15`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_LetValue___auto__15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.LetValue._auto_17`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_LetValue___auto__17() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.LetValue._auto_19`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_LetValue___auto__19() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.LetValue._auto_21`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_LetValue___auto__21() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.LetValue._auto_23`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_LetValue___auto__23() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.LetValue._auto_25`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_LetValue___auto__25() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Alt._auto_1`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_Alt___auto__1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Alt._auto_3`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_Alt___auto__3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Alt._auto_5`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_Alt___auto__5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Alt._auto_7`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_Alt___auto__7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Alt._auto_9`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_Alt___auto__9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Alt._auto_11`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_Alt___auto__11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Alt._auto_13`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_Alt___auto__13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Alt._auto_15`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_Alt___auto__15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.Alt._auto_17`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_Alt___auto__17() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
     /// `Lean.Compiler.LCNF.Alt._auto_19`
     pub unsafe fn init_l_Lean_Compiler_LCNF_Alt___auto__19() -> *mut lean_object {
         unsafe {
@@ -2647,10 +2302,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.instInhabitedCtorInfo`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedCtorInfo() -> *mut lean_object {
+    /// `Lean.Compiler.LCNF.CodeDecl._auto_1`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_CodeDecl___auto__1() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_instInhabitedCtorInfo_default;
+            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -2665,18 +2320,55 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.instInhabitedPurity`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedPurity() -> u8 {
+    /// `Lean.Compiler.LCNF.CodeDecl._auto_5`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_CodeDecl___auto__5() -> *mut lean_object {
         unsafe {
-            let x_1: u8 = 0u8;
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `Lean.Compiler.LCNF.instInhabitedCtorInfo.default`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedCtorInfo_default() -> *mut lean_object {
+    /// `Lean.Compiler.LCNF.CodeDecl._auto_7`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_CodeDecl___auto__7() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_34();
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.CodeDecl._auto_9`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_CodeDecl___auto__9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.CodeDecl._auto_11`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_CodeDecl___auto__11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.CodeDecl._auto_13`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_CodeDecl___auto__13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.CodeDecl._auto_15`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_CodeDecl___auto__15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
         }

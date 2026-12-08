@@ -1051,64 +1051,8 @@ pub mod init {
         ) -> *mut lean_object;
         static l_Lean_Elab_Command_instInhabitedCtorView_default: *mut lean_object;
         static l_Lean_Elab_Command_instInhabitedElabHeaderResult_default: *mut lean_object;
-        fn l_Lean_Elab_Command_instInhabitedInductiveElabDescr_default___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-        ) -> *mut lean_object;
         static l_Lean_Elab_Command_instInhabitedInductiveElabStep1_default: *mut lean_object;
         fn l_Lean_Elab_Command_instInhabitedInductiveElabStep1_default___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-            a9: *mut lean_object,
-        ) -> *mut lean_object;
-        static l_Lean_Elab_Command_instInhabitedInductiveElabStep2_default: *mut lean_object;
-        fn l_Lean_Elab_Command_instInhabitedInductiveElabStep2_default___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Elab_Command_instInhabitedInductiveElabStep2_default___lam__1___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-            a9: *mut lean_object,
-            a10: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Elab_Command_instInhabitedInductiveElabStep2_default___lam__2___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Elab_Command_instInhabitedInductiveElabStep2_default___lam__4___boxed(
             a0: *mut lean_object,
             a1: *mut lean_object,
             a2: *mut lean_object,
@@ -1144,123 +1088,30 @@ pub mod init {
         ) -> *mut lean_object;
     }
 
-    /// `Lean.Elab.Command.instInhabitedInductiveElabStep2.default._closed_0`
-    unsafe fn closed_2() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_Command_instInhabitedInductiveElabStep2_default___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    8,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Elab.Command.instInhabitedInductiveElabStep2.default._closed_1`
-    unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_2();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_Command_instInhabitedInductiveElabStep2_default___lam__1___boxed
-                        as *mut core::ffi::c_void,
-                    11,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Elab.Command.instInhabitedInductiveElabStep2.default._closed_3`
-    unsafe fn closed_3() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_Command_instInhabitedInductiveElabStep2_default___lam__4___boxed
-                        as *mut core::ffi::c_void,
-                    10,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Elab.Command.instInhabitedInductiveElabStep2.default._closed_2`
-    unsafe fn closed_4() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_Command_instInhabitedInductiveElabStep2_default___lam__2___boxed
-                        as *mut core::ffi::c_void,
-                    7,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Elab.Command.instInhabitedInductiveElabStep2.default._closed_4`
+    /// `Lean.Elab.Command.instInhabitedCtorView.default._closed_0`
     unsafe fn closed_0() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1();
-            let x_2: *mut lean_object = closed_2();
-            let x_3: *mut lean_object = closed_3();
-            let x_4: *mut lean_object = closed_4();
-            let x_5: *mut lean_object = lean_box(0);
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object = l_Lean_Elab_instInhabitedModifiers_default;
+            let x_4: *mut lean_object = lean_box(0);
             lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 2);
-            let x_6: *mut lean_object = {
+            let x_5: *mut lean_object = {
                 let o = lean_alloc_ctor(0, 6, 0);
-                lean_ctor_set(o, 0, x_5);
-                lean_ctor_set(o, 1, x_4);
-                lean_ctor_set(o, 2, x_4);
-                lean_ctor_set(o, 3, x_3);
-                lean_ctor_set(o, 4, x_2);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_3);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_4);
+                lean_ctor_set(o, 4, x_4);
                 lean_ctor_set(o, 5, x_1);
                 o
             };
-            x_6
-        }
-    }
-
-    /// `Lean.Elab.Command.instInhabitedInductiveElabDescr.default._closed_0`
-    unsafe fn closed_5() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_Command_instInhabitedInductiveElabDescr_default___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    9,
-                    0,
-                );
-                c
-            };
-            x_1
+            x_5
         }
     }
 
     /// `Lean.Elab.Command.instInhabitedInductiveView.default._closed_0`
-    unsafe fn closed_7() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
@@ -1269,9 +1120,9 @@ pub mod init {
     }
 
     /// `Lean.Elab.Command.instInhabitedInductiveView.default._closed_1`
-    unsafe fn closed_6() -> *mut lean_object {
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_7();
+            let x_1: *mut lean_object = closed_2();
             let x_2: *mut lean_object = lean_box(0);
             let x_3: *mut lean_object = lean_box(0);
             let x_4: *mut lean_object = lean_box(0);
@@ -1305,30 +1156,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.Elab.Command.instInhabitedCtorView.default._closed_0`
-    unsafe fn closed_8() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = lean_box(0);
-            let x_3: *mut lean_object = l_Lean_Elab_instInhabitedModifiers_default;
-            let x_4: *mut lean_object = lean_box(0);
-            lean_inc_n(x_3, 1);
-            let x_5: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 6, 0);
-                lean_ctor_set(o, 0, x_4);
-                lean_ctor_set(o, 1, x_3);
-                lean_ctor_set(o, 2, x_2);
-                lean_ctor_set(o, 3, x_4);
-                lean_ctor_set(o, 4, x_4);
-                lean_ctor_set(o, 5, x_1);
-                o
-            };
-            x_5
-        }
-    }
-
     /// `Lean.Elab.Command.instInhabitedPreElabHeaderResult.default._closed_3`
-    unsafe fn closed_10() -> *mut lean_object {
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
@@ -1337,7 +1166,7 @@ pub mod init {
     }
 
     /// `Lean.Elab.Command.instInhabitedPreElabHeaderResult.default._closed_0`
-    unsafe fn closed_13() -> *mut lean_object {
+    unsafe fn closed_7() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "_inhabitedExprDummy".as_ptr() as *const core::ffi::c_char,
@@ -1348,9 +1177,9 @@ pub mod init {
     }
 
     /// `Lean.Elab.Command.instInhabitedPreElabHeaderResult.default._closed_1`
-    unsafe fn closed_12() -> *mut lean_object {
+    unsafe fn closed_6() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_13();
+            let x_1: *mut lean_object = closed_7();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
             x_2
@@ -1358,10 +1187,10 @@ pub mod init {
     }
 
     /// `Lean.Elab.Command.instInhabitedPreElabHeaderResult.default._closed_2`
-    unsafe fn closed_11() -> *mut lean_object {
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_12();
+            let x_2: *mut lean_object = closed_6();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
             x_3
@@ -1369,10 +1198,10 @@ pub mod init {
     }
 
     /// `Lean.Elab.Command.instInhabitedPreElabHeaderResult.default._closed_4`
-    unsafe fn closed_9() -> *mut lean_object {
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_10();
-            let x_2: *mut lean_object = closed_11();
+            let x_1: *mut lean_object = closed_4();
+            let x_2: *mut lean_object = closed_5();
             let x_3: *mut lean_object = lean_box(0);
             let x_4: *mut lean_object = lean_box(0);
             let x_5: *mut lean_object = l_Lean_Elab_Command_instInhabitedInductiveView_default;
@@ -1392,8 +1221,37 @@ pub mod init {
         }
     }
 
+    /// `Lean.Elab.Command.instInhabitedElabHeaderResult.default._closed_0`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_6();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Elab.Command.instInhabitedElabHeaderResult.default._closed_1`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            let x_2: *mut lean_object =
+                l_Lean_Elab_Command_instInhabitedPreElabHeaderResult_default;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
     /// `Lean.Elab.Command.instInhabitedInductiveElabStep1.default._closed_0`
-    unsafe fn closed_15() -> *mut lean_object {
+    unsafe fn closed_11() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -1409,9 +1267,9 @@ pub mod init {
     }
 
     /// `Lean.Elab.Command.instInhabitedInductiveElabStep1.default._closed_1`
-    unsafe fn closed_14() -> *mut lean_object {
+    unsafe fn closed_10() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_15();
+            let x_1: *mut lean_object = closed_11();
             let x_2: *mut lean_object = l_Lean_Elab_Command_instInhabitedInductiveView_default;
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -1425,37 +1283,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.Elab.Command.instInhabitedElabHeaderResult.default._closed_0`
-    unsafe fn closed_17() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_12();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Elab.Command.instInhabitedElabHeaderResult.default._closed_1`
-    unsafe fn closed_16() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_17();
-            let x_2: *mut lean_object =
-                l_Lean_Elab_Command_instInhabitedPreElabHeaderResult_default;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
     /// `_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.inductiveElabAttr.unsafe_1._closed_10`
-    unsafe fn closed_19() -> *mut lean_object {
+    unsafe fn closed_13() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "inductiveElabAttr".as_ptr() as *const core::ffi::c_char,
@@ -1466,7 +1295,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.initFn._closed_13._@.Lean.Elab.MutualInductive.3220189436._hygCtx._hyg.2`
-    unsafe fn closed_20() -> *mut lean_object {
+    unsafe fn closed_14() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Command".as_ptr() as *const core::ffi::c_char, 7);
@@ -1475,7 +1304,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.initFn._closed_0._@.Lean.Elab.MutualInductive.3220189436._hygCtx._hyg.2`
-    unsafe fn closed_21() -> *mut lean_object {
+    unsafe fn closed_15() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Elab".as_ptr() as *const core::ffi::c_char, 4);
@@ -1484,7 +1313,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.initFn._closed_5._@.Lean.Elab.MutualInductive.3220189436._hygCtx._hyg.2`
-    unsafe fn closed_22() -> *mut lean_object {
+    unsafe fn closed_16() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
@@ -1493,12 +1322,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.inductiveElabAttr.unsafe_1._closed_11`
-    unsafe fn closed_18() -> *mut lean_object {
+    unsafe fn closed_12() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_19();
-            let x_2: *mut lean_object = closed_20();
-            let x_3: *mut lean_object = closed_21();
-            let x_4: *mut lean_object = closed_22();
+            let x_1: *mut lean_object = closed_13();
+            let x_2: *mut lean_object = closed_14();
+            let x_3: *mut lean_object = closed_15();
+            let x_4: *mut lean_object = closed_16();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -1509,7 +1338,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.inductiveElabAttr._regBuiltin.Lean.Elab.Command.inductiveElabAttr.docString_1._closed_0`
-    unsafe fn closed_23() -> *mut lean_object {
+    unsafe fn closed_17() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes("Registers an inductive type elaborator for the given syntax node kind.\n\nCommands registered using this attribute are allowed to be used together in mutual blocks with\nother inductive type commands. This attribute is mostly used internally for `inductive` and\n`structure`.\n\nAn inductive type elaborator should have type `Lean.Elab.Command.InductiveElabDescr`.".as_ptr() as *const core::ffi::c_char, 358);
             x_1
@@ -1517,7 +1346,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.inductiveElabAttr._regBuiltin.Lean.Elab.Command.inductiveElabAttr.declRange_3._closed_4`
-    unsafe fn closed_26() -> *mut lean_object {
+    unsafe fn closed_20() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(36);
             let x_2: *mut lean_object = lean_box(193);
@@ -1532,7 +1361,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.inductiveElabAttr._regBuiltin.Lean.Elab.Command.inductiveElabAttr.declRange_3._closed_3`
-    unsafe fn closed_27() -> *mut lean_object {
+    unsafe fn closed_21() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(19);
             let x_2: *mut lean_object = lean_box(193);
@@ -1547,12 +1376,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.inductiveElabAttr._regBuiltin.Lean.Elab.Command.inductiveElabAttr.declRange_3._closed_5`
-    unsafe fn closed_25() -> *mut lean_object {
+    unsafe fn closed_19() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(36);
-            let x_2: *mut lean_object = closed_26();
+            let x_2: *mut lean_object = closed_20();
             let x_3: *mut lean_object = lean_box(19);
-            let x_4: *mut lean_object = closed_27();
+            let x_4: *mut lean_object = closed_21();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -1568,7 +1397,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.inductiveElabAttr._regBuiltin.Lean.Elab.Command.inductiveElabAttr.declRange_3._closed_1`
-    unsafe fn closed_29() -> *mut lean_object {
+    unsafe fn closed_23() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(3);
             let x_2: *mut lean_object = lean_box(199);
@@ -1583,7 +1412,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.inductiveElabAttr._regBuiltin.Lean.Elab.Command.inductiveElabAttr.declRange_3._closed_0`
-    unsafe fn closed_30() -> *mut lean_object {
+    unsafe fn closed_24() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(183);
@@ -1598,12 +1427,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.inductiveElabAttr._regBuiltin.Lean.Elab.Command.inductiveElabAttr.declRange_3._closed_2`
-    unsafe fn closed_28() -> *mut lean_object {
+    unsafe fn closed_22() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(3);
-            let x_2: *mut lean_object = closed_29();
+            let x_2: *mut lean_object = closed_23();
             let x_3: *mut lean_object = lean_box(0);
-            let x_4: *mut lean_object = closed_30();
+            let x_4: *mut lean_object = closed_24();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -1619,10 +1448,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.inductiveElabAttr._regBuiltin.Lean.Elab.Command.inductiveElabAttr.declRange_3._closed_6`
-    unsafe fn closed_24() -> *mut lean_object {
+    unsafe fn closed_18() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_25();
-            let x_2: *mut lean_object = closed_28();
+            let x_1: *mut lean_object = closed_19();
+            let x_2: *mut lean_object = closed_22();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -1635,97 +1464,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Elab.Command.instInhabitedInductiveElabStep2.default`
-    pub unsafe fn init_l_Lean_Elab_Command_instInhabitedInductiveElabStep2_default()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Command.instInhabitedInductiveElabDescr.default`
-    pub unsafe fn init_l_Lean_Elab_Command_instInhabitedInductiveElabDescr_default()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_5();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Command.instInhabitedInductiveView.default`
-    pub unsafe fn init_l_Lean_Elab_Command_instInhabitedInductiveView_default() -> *mut lean_object
-    {
-        unsafe {
-            let x_1: *mut lean_object = closed_6();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Command.instInhabitedInductiveElabDescr`
-    pub unsafe fn init_l_Lean_Elab_Command_instInhabitedInductiveElabDescr() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_5();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `Lean.Elab.Command.instInhabitedCtorView.default`
     pub unsafe fn init_l_Lean_Elab_Command_instInhabitedCtorView_default() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_8();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Command.instInhabitedInductiveElabStep1`
-    pub unsafe fn init_l_Lean_Elab_Command_instInhabitedInductiveElabStep1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Elab_Command_instInhabitedInductiveElabStep1_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.addTermInfoViews._boxed_const_1`
-    pub unsafe fn init_l___private_Lean_Elab_MutualInductive_0__Lean_Elab_Command_addTermInfoViews___boxed__const__1()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: usize = 0usize;
-            let x_2: *mut lean_object = lean_box_usize(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Elab.Command.instInhabitedInductiveElabStep2`
-    pub unsafe fn init_l_Lean_Elab_Command_instInhabitedInductiveElabStep2() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Elab_Command_instInhabitedInductiveElabStep2_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Command.instInhabitedPreElabHeaderResult.default`
-    pub unsafe fn init_l_Lean_Elab_Command_instInhabitedPreElabHeaderResult_default()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_9();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Command.instInhabitedInductiveElabStep1.default`
-    pub unsafe fn init_l_Lean_Elab_Command_instInhabitedInductiveElabStep1_default()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_14();
+            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -1740,20 +1482,11 @@ pub mod init {
         }
     }
 
-    /// `Lean.Elab.Command.instInhabitedElabHeaderResult.default`
-    pub unsafe fn init_l_Lean_Elab_Command_instInhabitedElabHeaderResult_default()
-    -> *mut lean_object {
+    /// `Lean.Elab.Command.instInhabitedInductiveView.default`
+    pub unsafe fn init_l_Lean_Elab_Command_instInhabitedInductiveView_default() -> *mut lean_object
+    {
         unsafe {
-            let x_1: *mut lean_object = closed_16();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Command.instInhabitedElabHeaderResult`
-    pub unsafe fn init_l_Lean_Elab_Command_instInhabitedElabHeaderResult() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Elab_Command_instInhabitedElabHeaderResult_default;
+            let x_1: *mut lean_object = closed_1();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -1763,6 +1496,16 @@ pub mod init {
     pub unsafe fn init_l_Lean_Elab_Command_instInhabitedInductiveView() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_Elab_Command_instInhabitedInductiveView_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Command.instInhabitedPreElabHeaderResult.default`
+    pub unsafe fn init_l_Lean_Elab_Command_instInhabitedPreElabHeaderResult_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -1778,12 +1521,50 @@ pub mod init {
         }
     }
 
+    /// `Lean.Elab.Command.instInhabitedElabHeaderResult.default`
+    pub unsafe fn init_l_Lean_Elab_Command_instInhabitedElabHeaderResult_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Command.instInhabitedElabHeaderResult`
+    pub unsafe fn init_l_Lean_Elab_Command_instInhabitedElabHeaderResult() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Elab_Command_instInhabitedElabHeaderResult_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Command.instInhabitedInductiveElabStep1.default`
+    pub unsafe fn init_l_Lean_Elab_Command_instInhabitedInductiveElabStep1_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Command.instInhabitedInductiveElabStep1`
+    pub unsafe fn init_l_Lean_Elab_Command_instInhabitedInductiveElabStep1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Elab_Command_instInhabitedInductiveElabStep1_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
     /// `_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.inductiveElabAttr._regBuiltin.Lean.Elab.Command.inductiveElabAttr.docString_1`
     pub unsafe fn reg_l___private_Lean_Elab_MutualInductive_0__Lean_Elab_Command_inductiveElabAttr___regBuiltin_Lean_Elab_Command_inductiveElabAttr_docString__1()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_18();
-            let x_3: *mut lean_object = closed_23();
+            let x_2: *mut lean_object = closed_12();
+            let x_3: *mut lean_object = closed_17();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
@@ -1795,8 +1576,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Elab_MutualInductive_0__Lean_Elab_Command_inductiveElabAttr___regBuiltin_Lean_Elab_Command_inductiveElabAttr_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_18();
-            let x_3: *mut lean_object = closed_24();
+            let x_2: *mut lean_object = closed_12();
+            let x_3: *mut lean_object = closed_18();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);

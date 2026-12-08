@@ -168,20 +168,20 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.pullFunDecls`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_pullFunDecls() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_2();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `Lean.Compiler.LCNF.PullFunDecls.instInhabitedToPull`
     pub unsafe fn init_l_Lean_Compiler_LCNF_PullFunDecls_instInhabitedToPull() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 l_Lean_Compiler_LCNF_PullFunDecls_instInhabitedToPull_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.pullFunDecls`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_pullFunDecls() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             x_1
         }

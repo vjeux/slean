@@ -137,7 +137,7 @@ pub mod init {
         static l_Lean_Meta_Tactic_BVDecide_Cegar_instInhabitedFunModel_default: *mut lean_object;
     }
 
-    /// `Lean.Meta.Tactic.BVDecide.Cegar.instInhabitedFunModel.default._closed_0`
+    /// `Lean.Meta.Tactic.BVDecide.Cegar.FunModel.instInhabitedEntry.default._closed_0`
     unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
@@ -147,7 +147,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Tactic.BVDecide.Cegar.instInhabitedFunModel.default._closed_1`
+    /// `Lean.Meta.Tactic.BVDecide.Cegar.FunModel.instInhabitedEntry.default._closed_1`
     unsafe fn closed_0() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_1();
@@ -163,7 +163,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Tactic.BVDecide.Cegar.FunModel.instInhabitedEntry.default._closed_0`
+    /// `Lean.Meta.Tactic.BVDecide.Cegar.instInhabitedFunModel.default._closed_0`
     unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
@@ -173,7 +173,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Tactic.BVDecide.Cegar.FunModel.instInhabitedEntry.default._closed_1`
+    /// `Lean.Meta.Tactic.BVDecide.Cegar.instInhabitedFunModel.default._closed_1`
     unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_3();
@@ -186,6 +186,16 @@ pub mod init {
                 o
             };
             x_3
+        }
+    }
+
+    /// `Lean.Meta.Tactic.BVDecide.Cegar.FunModel.instInhabitedEntry.default`
+    pub unsafe fn init_l_Lean_Meta_Tactic_BVDecide_Cegar_FunModel_instInhabitedEntry_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
         }
     }
 
@@ -202,16 +212,6 @@ pub mod init {
 
     /// `Lean.Meta.Tactic.BVDecide.Cegar.instInhabitedFunModel.default`
     pub unsafe fn init_l_Lean_Meta_Tactic_BVDecide_Cegar_instInhabitedFunModel_default()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.BVDecide.Cegar.FunModel.instInhabitedEntry.default`
-    pub unsafe fn init_l_Lean_Meta_Tactic_BVDecide_Cegar_FunModel_instInhabitedEntry_default()
     -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_2();

@@ -239,16 +239,6 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Elab.Tactic.Do.VCGen.0.Lean.Elab.Tactic.Do.VCGen.genVCs.onJumpSite._lam_18._boxed_const_1`
-    pub unsafe fn init_l___private_Lean_Elab_Tactic_Do_VCGen_0__Lean_Elab_Tactic_Do_VCGen_genVCs_onJumpSite___lam__18___boxed__const__1()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: usize = 0usize;
-            let x_2: *mut lean_object = lean_box_usize(x_1);
-            x_2
-        }
-    }
-
     /// `_private.Lean.Elab.Tactic.Do.VCGen.0.Lean.Elab.Tactic.Do.elabMVCGen._regBuiltin.Lean.Elab.Tactic.Do.elabMVCGen_1`
     pub unsafe fn reg_l___private_Lean_Elab_Tactic_Do_VCGen_0__Lean_Elab_Tactic_Do_elabMVCGen___regBuiltin_Lean_Elab_Tactic_Do_elabMVCGen__1()
     -> *mut lean_object {

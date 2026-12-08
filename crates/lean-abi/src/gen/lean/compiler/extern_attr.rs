@@ -115,88 +115,6 @@ pub mod init {
     #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
     use slean_rt::lean::*;
 
-    unsafe extern "C" {
-        fn l_Lean_instBEqExternAttrData_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_instBEqExternEntry_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_instHashableExternAttrData_hash___boxed(a0: *mut lean_object)
-        -> *mut lean_object;
-        fn l_Lean_instHashableExternEntry_hash___boxed(a0: *mut lean_object) -> *mut lean_object;
-    }
-
-    /// `Lean.instBEqExternEntry._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instBEqExternEntry_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instHashableExternAttrData._closed_0`
-    unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instHashableExternAttrData_hash___boxed as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instBEqExternAttrData._closed_0`
-    unsafe fn closed_2() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instBEqExternAttrData_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instHashableExternEntry._closed_0`
-    unsafe fn closed_3() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instHashableExternEntry_hash___boxed as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedExternAttrData`
-    pub unsafe fn init_l_Lean_instInhabitedExternAttrData() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            x_1
-        }
-    }
-
     /// `Lean.instInhabitedExternAttrData.default`
     pub unsafe fn init_l_Lean_instInhabitedExternAttrData_default() -> *mut lean_object {
         unsafe {
@@ -205,38 +123,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.instBEqExternEntry`
-    pub unsafe fn init_l_Lean_instBEqExternEntry() -> *mut lean_object {
+    /// `Lean.instInhabitedExternAttrData`
+    pub unsafe fn init_l_Lean_instInhabitedExternAttrData() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instHashableExternAttrData`
-    pub unsafe fn init_l_Lean_instHashableExternAttrData() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_1();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instBEqExternAttrData`
-    pub unsafe fn init_l_Lean_instBEqExternAttrData() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_2();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instHashableExternEntry`
-    pub unsafe fn init_l_Lean_instHashableExternEntry() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_3();
-            lean_inc_n(x_1, 1);
+            let x_1: *mut lean_object = lean_box(0);
             x_1
         }
     }

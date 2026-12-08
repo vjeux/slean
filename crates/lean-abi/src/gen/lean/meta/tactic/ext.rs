@@ -107,45 +107,14 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
-        fn l_Array_emptyWithCapacity(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Meta_Ext_instBEqExtTheorem_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Meta_Ext_instHashableExtTheorem_hash___boxed(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-        static l_Lean_Meta_Ext_instInhabitedExtTheorem_default: *mut lean_object;
         static l_Lean_Meta_Ext_instInhabitedExtTheorems_default: *mut lean_object;
-        fn l_Lean_Meta_Ext_instReprExtTheorem_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_Lean_PersistentHashMap_empty___at___00Lean_Meta_Ext_instInhabitedExtTheorems_default_spec__0___redArg()
         -> *mut lean_object;
         fn l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg() -> *mut lean_object;
     }
 
-    /// `Lean.Meta.Ext.instReprExtTheorem._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Ext_instReprExtTheorem_repr___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
     /// `Lean.PersistentHashMap.empty._at_.Lean.Meta.Ext.instInhabitedExtTheorems.default.spec_0._closed_0`
-    unsafe fn closed_2() -> *mut lean_object {
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_PersistentHashMap_empty___at___00Lean_Meta_Ext_instInhabitedExtTheorems_default_spec__0___redArg();
             x_1
@@ -153,7 +122,7 @@ pub mod init {
     }
 
     /// `Lean.PersistentHashMap.empty._at_.Lean.Meta.Ext.instInhabitedExtTheorems.default.spec_0._redArg._closed_0`
-    unsafe fn closed_4() -> *mut lean_object {
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg();
             x_1
@@ -161,9 +130,9 @@ pub mod init {
     }
 
     /// `Lean.Meta.Ext.instInhabitedExtTheorems.default._closed_0`
-    unsafe fn closed_3() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_4();
+            let x_1: *mut lean_object = closed_3();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let o = lean_alloc_ctor(0, 1, 0);
@@ -175,10 +144,10 @@ pub mod init {
     }
 
     /// `Lean.Meta.Ext.instInhabitedExtTheorems.default._closed_1`
-    unsafe fn closed_1() -> *mut lean_object {
+    unsafe fn closed_0() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_2();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -191,85 +160,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Ext.instBEqExtTheorem._closed_0`
-    unsafe fn closed_5() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Ext_instBEqExtTheorem_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Ext.instInhabitedExtTheorem.default._closed_0`
-    unsafe fn closed_7() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Ext.instInhabitedExtTheorem.default._closed_1`
-    unsafe fn closed_6() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_7();
-            let x_2: *mut lean_object = lean_box(0);
-            let x_3: *mut lean_object = lean_box(0);
-            lean_inc_n(x_1, 1);
-            let x_4: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 3, 0);
-                lean_ctor_set(o, 0, x_3);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_1);
-                o
-            };
-            x_4
-        }
-    }
-
-    /// `Lean.Meta.Ext.instHashableExtTheorem._closed_0`
-    unsafe fn closed_8() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Ext_instHashableExtTheorem_hash___boxed as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Ext.instReprExtTheorem`
-    pub unsafe fn init_l_Lean_Meta_Ext_instReprExtTheorem() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Ext.instInhabitedExtTheorem`
-    pub unsafe fn init_l_Lean_Meta_Ext_instInhabitedExtTheorem() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Meta_Ext_instInhabitedExtTheorem_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `Lean.Meta.Ext.instInhabitedExtTheorems.default`
     pub unsafe fn init_l_Lean_Meta_Ext_instInhabitedExtTheorems_default() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1();
+            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -279,33 +173,6 @@ pub mod init {
     pub unsafe fn init_l_Lean_Meta_Ext_instInhabitedExtTheorems() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_Meta_Ext_instInhabitedExtTheorems_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Ext.instBEqExtTheorem`
-    pub unsafe fn init_l_Lean_Meta_Ext_instBEqExtTheorem() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_5();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Ext.instInhabitedExtTheorem.default`
-    pub unsafe fn init_l_Lean_Meta_Ext_instInhabitedExtTheorem_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_6();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Ext.instHashableExtTheorem`
-    pub unsafe fn init_l_Lean_Meta_Ext_instHashableExtTheorem() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_8();
             lean_inc_n(x_1, 1);
             x_1
         }

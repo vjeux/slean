@@ -38,76 +38,16 @@ pub mod init {
     #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
     use slean_rt::lean::*;
 
-    unsafe extern "C" {
-        fn l_Lean_Elab_Term_instBEqPostponeBehavior_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Elab_Term_instReprPostponeBehavior_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-    }
-
-    /// `Lean.Elab.Term.instReprPostponeBehavior._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_Term_instReprPostponeBehavior_repr___boxed
-                        as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Term.instBEqPostponeBehavior._closed_0`
-    unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_Term_instBEqPostponeBehavior_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Term.instInhabitedPostponeBehavior`
-    pub unsafe fn init_l_Lean_Elab_Term_instInhabitedPostponeBehavior() -> u8 {
+    /// `Lean.Elab.Term.instInhabitedPostponeBehavior.default`
+    pub unsafe fn init_l_Lean_Elab_Term_instInhabitedPostponeBehavior_default() -> u8 {
         unsafe {
             let x_1: u8 = 0u8;
             x_1
         }
     }
 
-    /// `Lean.Elab.Term.instReprPostponeBehavior`
-    pub unsafe fn init_l_Lean_Elab_Term_instReprPostponeBehavior() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Term.instBEqPostponeBehavior`
-    pub unsafe fn init_l_Lean_Elab_Term_instBEqPostponeBehavior() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_1();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Term.instInhabitedPostponeBehavior.default`
-    pub unsafe fn init_l_Lean_Elab_Term_instInhabitedPostponeBehavior_default() -> u8 {
+    /// `Lean.Elab.Term.instInhabitedPostponeBehavior`
+    pub unsafe fn init_l_Lean_Elab_Term_instInhabitedPostponeBehavior() -> u8 {
         unsafe {
             let x_1: u8 = 0u8;
             x_1

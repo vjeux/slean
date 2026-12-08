@@ -463,78 +463,11 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
-        fn l_Array_emptyWithCapacity(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
         static l_Lean_Html_Syntax_attrName: *mut lean_object;
         static l_Lean_Html_Syntax_attrVal: *mut lean_object;
         static l_Lean_Html_Syntax_content: *mut lean_object;
         fn l_Lean_Html_Syntax_contentWith(a0: *mut lean_object) -> *mut lean_object;
         fn l_Lean_Html_Syntax_elementWith(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_Html_Syntax_instBEqAttrValView_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Html_Syntax_instBEqAttrView_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Html_Syntax_instBEqContentItemView_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Html_Syntax_instBEqElementView_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Html_Syntax_instBEqTagView_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Html_Syntax_instBEqTextCommentsView_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Html_Syntax_instBEqValAttrView_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        static l_Lean_Html_Syntax_instInhabitedAttrValView_default: *mut lean_object;
-        static l_Lean_Html_Syntax_instInhabitedAttrView_default: *mut lean_object;
-        static l_Lean_Html_Syntax_instInhabitedContentItemView_default: *mut lean_object;
-        static l_Lean_Html_Syntax_instInhabitedElementView_default: *mut lean_object;
-        static l_Lean_Html_Syntax_instInhabitedTagView_default: *mut lean_object;
-        static l_Lean_Html_Syntax_instInhabitedTextCommentsView_default: *mut lean_object;
-        static l_Lean_Html_Syntax_instInhabitedValAttrView_default: *mut lean_object;
-        fn l_Lean_Html_Syntax_instReprAttrValView_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Html_Syntax_instReprAttrView_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Html_Syntax_instReprContentItemView_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Html_Syntax_instReprElementView_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Html_Syntax_instReprTagView_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Html_Syntax_instReprTextCommentsView_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Html_Syntax_instReprValAttrView_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_Lean_Html_Syntax_interp(a0: u8) -> *mut lean_object;
         fn l_Lean_Html_Syntax_interpMany(a0: u8) -> *mut lean_object;
         fn l_Lean_Html_Syntax_rawSymbol(
@@ -620,17 +553,17 @@ pub mod init {
         ) -> *mut lean_object;
     }
 
-    /// `Lean.Html.Syntax.tagName.formatter._closed_0`
-    unsafe fn closed_1() -> *mut lean_object {
+    /// `Lean.Html.Syntax.text._closed_0`
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("tagName".as_ptr() as *const core::ffi::c_char, 7);
+                lean_mk_string_from_bytes("text".as_ptr() as *const core::ffi::c_char, 4);
             x_1
         }
     }
 
     /// `Lean.Html.Syntax.interp.formatter._closed_2`
-    unsafe fn closed_2() -> *mut lean_object {
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Syntax".as_ptr() as *const core::ffi::c_char, 6);
@@ -639,7 +572,7 @@ pub mod init {
     }
 
     /// `Lean.Html.Syntax.interp.formatter._closed_1`
-    unsafe fn closed_3() -> *mut lean_object {
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Html".as_ptr() as *const core::ffi::c_char, 4);
@@ -648,7 +581,7 @@ pub mod init {
     }
 
     /// `Lean.Html.Syntax.interp.formatter._closed_0`
-    unsafe fn closed_4() -> *mut lean_object {
+    unsafe fn closed_6() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
@@ -656,38 +589,13 @@ pub mod init {
         }
     }
 
-    /// `Lean.Html.Syntax.tagName.formatter._closed_1`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_1();
-            let x_2: *mut lean_object = closed_2();
-            let x_3: *mut lean_object = closed_3();
-            let x_4: *mut lean_object = closed_4();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Html.Syntax.text._closed_0`
-    unsafe fn closed_6() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("text".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
     /// `Lean.Html.Syntax.text._closed_1`
-    unsafe fn closed_5() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_6();
-            let x_2: *mut lean_object = closed_2();
-            let x_3: *mut lean_object = closed_3();
-            let x_4: *mut lean_object = closed_4();
+            let x_1: *mut lean_object = closed_3();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -697,195 +605,96 @@ pub mod init {
         }
     }
 
-    /// `Lean.Html.Syntax.instBEqAttrValView._closed_0`
-    unsafe fn closed_7() -> *mut lean_object {
+    /// `Lean.Html.Syntax.text._closed_2`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Html_Syntax_text___lam__2 as *mut core::ffi::c_void,
+                    3,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.parseFirstMany._closed_1`
+    unsafe fn closed_9() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Html_Syntax_instBEqAttrValView_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
+                let c = lean_alloc_closure(l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_parseFirstMany___lam__2___boxed as *mut core::ffi::c_void, 1, 0);
                 c
             };
             x_1
         }
     }
 
-    /// `Lean.Html.Syntax.element._closed_0`
-    unsafe fn closed_8() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Html_Syntax_content;
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Html_Syntax_elementWith(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Html.Syntax.contentKind._closed_0`
+    /// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.parseFirstMany._closed_0`
     unsafe fn closed_10() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("content".as_ptr() as *const core::ffi::c_char, 7);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.contentKind._closed_1`
-    unsafe fn closed_9() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_10();
-            let x_2: *mut lean_object = closed_2();
-            let x_3: *mut lean_object = closed_3();
-            let x_4: *mut lean_object = closed_4();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Html.Syntax.attrVal._closed_0`
-    unsafe fn closed_13() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 1u8;
-            let x_2: *mut lean_object = l_Lean_Html_Syntax_interp(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Html.Syntax.attrVal._closed_1`
-    unsafe fn closed_12() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_13();
-            let x_2: *mut lean_object = l_Lean_Parser_strLit;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_orelse(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Html.Syntax.attrVal.formatter._closed_0`
-    unsafe fn closed_15() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("attrVal".as_ptr() as *const core::ffi::c_char, 7);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.attrVal.formatter._closed_1`
-    unsafe fn closed_14() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_15();
-            let x_2: *mut lean_object = closed_2();
-            let x_3: *mut lean_object = closed_3();
-            let x_4: *mut lean_object = closed_4();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Html.Syntax.attrVal._closed_2`
-    unsafe fn closed_11() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_12();
-            let x_2: *mut lean_object = closed_14();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_node(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Html.Syntax.elementKind._closed_0`
-    unsafe fn closed_17() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("element".as_ptr() as *const core::ffi::c_char, 7);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.elementKind._closed_1`
-    unsafe fn closed_16() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_17();
-            let x_2: *mut lean_object = closed_2();
-            let x_3: *mut lean_object = closed_3();
-            let x_4: *mut lean_object = closed_4();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Html.Syntax.instInhabitedContentItemView.default._closed_0`
-    unsafe fn closed_18() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 1, 0);
-                lean_ctor_set(o, 0, x_1);
-                o
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_parseFirstMany___lam__1___boxed as *mut core::ffi::c_void, 1, 0);
+                c
             };
-            x_2
+            x_1
         }
     }
 
-    /// `Lean.Html.Syntax.instInhabitedValAttrView.default._closed_0`
-    unsafe fn closed_19() -> *mut lean_object {
+    /// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.parseFirstMany._closed_2`
+    unsafe fn closed_8() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = {
+            let x_1: *mut lean_object = lean_box(1);
+            let x_2: *mut lean_object = closed_9();
+            let x_3: *mut lean_object = closed_10();
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
                 let o = lean_alloc_ctor(0, 3, 0);
-                lean_ctor_set(o, 0, x_1);
-                lean_ctor_set(o, 1, x_1);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
                 lean_ctor_set(o, 2, x_1);
                 o
             };
-            x_2
+            x_4
         }
     }
 
-    /// `Lean.Html.Syntax.content._closed_0`
-    unsafe fn closed_21() -> *mut lean_object {
+    /// `Lean.Html.Syntax.text._closed_3`
+    unsafe fn closed_7() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_contentItemFn
-                        as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.content._closed_1`
-    unsafe fn closed_20() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_21();
+            let x_1: *mut lean_object = closed_8();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Html_Syntax_contentWith(x_1);
-            x_2
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_nodeInfo(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Html.Syntax.text._closed_4`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_7();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
         }
     }
 
     /// `Lean.Html.Syntax.comment._closed_3`
-    unsafe fn closed_24() -> *mut lean_object {
+    unsafe fn closed_13() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 0u8;
             let x_2: *mut lean_object = {
@@ -910,7 +719,7 @@ pub mod init {
     }
 
     /// `Lean.Html.Syntax.comment._closed_0`
-    unsafe fn closed_26() -> *mut lean_object {
+    unsafe fn closed_15() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("comment".as_ptr() as *const core::ffi::c_char, 7);
@@ -919,12 +728,12 @@ pub mod init {
     }
 
     /// `Lean.Html.Syntax.comment._closed_1`
-    unsafe fn closed_25() -> *mut lean_object {
+    unsafe fn closed_14() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_26();
-            let x_2: *mut lean_object = closed_2();
-            let x_3: *mut lean_object = closed_3();
-            let x_4: *mut lean_object = closed_4();
+            let x_1: *mut lean_object = closed_15();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -935,10 +744,10 @@ pub mod init {
     }
 
     /// `Lean.Html.Syntax.comment._closed_4`
-    unsafe fn closed_23() -> *mut lean_object {
+    unsafe fn closed_12() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_24();
-            let x_2: *mut lean_object = closed_25();
+            let x_1: *mut lean_object = closed_13();
+            let x_2: *mut lean_object = closed_14();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -951,52 +760,11 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.parseFirstMany._closed_1`
-    unsafe fn closed_29() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_parseFirstMany___lam__2___boxed as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.parseFirstMany._closed_0`
-    unsafe fn closed_30() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_parseFirstMany___lam__1___boxed as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.parseFirstMany._closed_2`
-    unsafe fn closed_28() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(1);
-            let x_2: *mut lean_object = closed_29();
-            let x_3: *mut lean_object = closed_30();
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 3, 0);
-                lean_ctor_set(o, 0, x_3);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_1);
-                o
-            };
-            x_4
-        }
-    }
-
     /// `Lean.Html.Syntax.comment._closed_2`
-    unsafe fn closed_27() -> *mut lean_object {
+    unsafe fn closed_16() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_28();
-            let x_2: *mut lean_object = closed_25();
+            let x_1: *mut lean_object = closed_8();
+            let x_2: *mut lean_object = closed_14();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_nodeInfo(x_2, x_1);
@@ -1005,10 +773,10 @@ pub mod init {
     }
 
     /// `Lean.Html.Syntax.comment._closed_5`
-    unsafe fn closed_22() -> *mut lean_object {
+    unsafe fn closed_11() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_23();
-            let x_2: *mut lean_object = closed_27();
+            let x_1: *mut lean_object = closed_12();
+            let x_2: *mut lean_object = closed_16();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -1021,362 +789,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.Html.Syntax.instInhabitedTagView.default._closed_0`
-    unsafe fn closed_32() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Html.Syntax.instInhabitedTagView.default._closed_1`
-    unsafe fn closed_31() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_32();
-            let x_2: *mut lean_object = lean_box(0);
-            lean_inc_n(x_1, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 4, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_1);
-                lean_ctor_set(o, 3, x_2);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Html.Syntax.instBEqElementView._closed_0`
-    unsafe fn closed_33() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Html_Syntax_instBEqElementView_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.instReprTagView._closed_0`
-    unsafe fn closed_34() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Html_Syntax_instReprTagView_repr___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.instInhabitedElementView.default._closed_0`
-    unsafe fn closed_35() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Lean_Html_Syntax_instInhabitedTagView_default;
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 3, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                lean_ctor_set(o, 2, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Html.Syntax.instInhabitedAttrValView.default._closed_0`
-    unsafe fn closed_36() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 1, 0);
-                lean_ctor_set(o, 0, x_1);
-                o
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Html.Syntax.instBEqAttrView._closed_0`
-    unsafe fn closed_37() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Html_Syntax_instBEqAttrView_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.instInhabitedTextCommentsView.default._closed_0`
-    unsafe fn closed_38() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Html.Syntax.instBEqContentItemView._closed_0`
-    unsafe fn closed_39() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Html_Syntax_instBEqContentItemView_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.instReprAttrView._closed_0`
-    unsafe fn closed_40() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Html_Syntax_instReprAttrView_repr___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.interpWith.formatter._closed_1`
-    unsafe fn closed_48() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("}".as_ptr() as *const core::ffi::c_char, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.«html%»._closed_7`
-    unsafe fn closed_47() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_48();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Html.Syntax.«html%»._closed_8`
-    unsafe fn closed_46() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_47();
-            let x_2: *mut lean_object = l_Lean_Html_Syntax_content;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Html.Syntax.«html%»._closed_4`
-    unsafe fn closed_51() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("'{'".as_ptr() as *const core::ffi::c_char, 3);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.«html%»._closed_5`
-    unsafe fn closed_50() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_51();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Html.Syntax.interp.formatter._closed_5`
-    unsafe fn closed_52() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("{".as_ptr() as *const core::ffi::c_char, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.«html%»._closed_6`
-    unsafe fn closed_49() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_50();
-            let x_2: u8 = 0u8;
-            let x_3: *mut lean_object = closed_52();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Html_Syntax_rawSymbol(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Html.Syntax.«html%»._closed_9`
-    unsafe fn closed_45() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_46();
-            let x_2: *mut lean_object = closed_49();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Html.Syntax.«html%»._closed_0`
-    unsafe fn closed_54() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("html%".as_ptr() as *const core::ffi::c_char, 5);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.«html%»._closed_3`
-    unsafe fn closed_53() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_54();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Html.Syntax.«html%»._closed_10`
-    unsafe fn closed_44() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_45();
-            let x_2: *mut lean_object = closed_53();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Html.Syntax.«html%»._closed_1`
-    unsafe fn closed_55() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_54();
-            let x_2: *mut lean_object = closed_2();
-            let x_3: *mut lean_object = closed_3();
-            let x_4: *mut lean_object = closed_4();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Html.Syntax.«html%»._closed_11`
-    unsafe fn closed_43() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_44();
-            let x_2: *mut lean_object = lean_box(1024);
-            let x_3: *mut lean_object = closed_55();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Html.Syntax.«html%»._closed_2`
-    unsafe fn closed_56() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = closed_55();
-            let x_4: *mut lean_object = closed_54();
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Html.Syntax.«html%»._closed_12`
-    unsafe fn closed_42() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_43();
-            let x_2: *mut lean_object = closed_56();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Html.Syntax.«html%»._closed_13`
-    unsafe fn closed_41() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_42();
-            let x_2: *mut lean_object = closed_55();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Html.Syntax.attr.formatter._closed_0`
-    unsafe fn closed_58() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("attr".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.attr.formatter._closed_1`
-    unsafe fn closed_57() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_58();
-            let x_2: *mut lean_object = closed_2();
-            let x_3: *mut lean_object = closed_3();
-            let x_4: *mut lean_object = closed_4();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
     /// `Lean.Html.Syntax.tagName._closed_2`
-    unsafe fn closed_60() -> *mut lean_object {
+    unsafe fn closed_18() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_tagName_isTagNameChar___boxed as *mut core::ffi::c_void, 1, 0);
@@ -1387,7 +801,7 @@ pub mod init {
     }
 
     /// `Lean.Html.Syntax.tagName._closed_0`
-    unsafe fn closed_61() -> *mut lean_object {
+    unsafe fn closed_19() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -1402,7 +816,7 @@ pub mod init {
     }
 
     /// `Lean.Html.Syntax.tagName._closed_1`
-    unsafe fn closed_62() -> *mut lean_object {
+    unsafe fn closed_20() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("tag name".as_ptr() as *const core::ffi::c_char, 8);
@@ -1410,13 +824,38 @@ pub mod init {
         }
     }
 
-    /// `Lean.Html.Syntax.tagName._closed_3`
-    unsafe fn closed_59() -> *mut lean_object {
+    /// `Lean.Html.Syntax.tagName.formatter._closed_0`
+    unsafe fn closed_22() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_60();
-            let x_2: *mut lean_object = closed_61();
-            let x_3: *mut lean_object = closed_62();
-            let x_4: *mut lean_object = closed_0();
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("tagName".as_ptr() as *const core::ffi::c_char, 7);
+            x_1
+        }
+    }
+
+    /// `Lean.Html.Syntax.tagName.formatter._closed_1`
+    unsafe fn closed_21() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_22();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Html.Syntax.tagName._closed_3`
+    unsafe fn closed_17() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_18();
+            let x_2: *mut lean_object = closed_19();
+            let x_3: *mut lean_object = closed_20();
+            let x_4: *mut lean_object = closed_21();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -1429,8 +868,143 @@ pub mod init {
         }
     }
 
+    /// `Lean.Html.Syntax.attrName._closed_2`
+    unsafe fn closed_24() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_attrName_isAttrNameChar___boxed as *mut core::ffi::c_void, 1, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Html.Syntax.attrName._closed_1`
+    unsafe fn closed_25() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_attrName_isAttrNameFirstChar___boxed as *mut core::ffi::c_void, 1, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Html.Syntax.attrName._closed_0`
+    unsafe fn closed_26() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "attribute name".as_ptr() as *const core::ffi::c_char,
+                14,
+            );
+            x_1
+        }
+    }
+
+    /// `Lean.Html.Syntax.attrName.formatter._closed_0`
+    unsafe fn closed_28() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("attrName".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `Lean.Html.Syntax.attrName.formatter._closed_1`
+    unsafe fn closed_27() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_28();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Html.Syntax.attrName._closed_3`
+    unsafe fn closed_23() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_24();
+            let x_2: *mut lean_object = closed_25();
+            let x_3: *mut lean_object = closed_26();
+            let x_4: *mut lean_object = closed_27();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object =
+                l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_parseFirstMany(
+                    x_4, x_3, x_2, x_1,
+                );
+            x_5
+        }
+    }
+
+    /// `Lean.Html.Syntax.attrVal._closed_0`
+    unsafe fn closed_31() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 1u8;
+            let x_2: *mut lean_object = l_Lean_Html_Syntax_interp(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Html.Syntax.attrVal._closed_1`
+    unsafe fn closed_30() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_31();
+            let x_2: *mut lean_object = l_Lean_Parser_strLit;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_orelse(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Html.Syntax.attrVal.formatter._closed_0`
+    unsafe fn closed_33() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("attrVal".as_ptr() as *const core::ffi::c_char, 7);
+            x_1
+        }
+    }
+
+    /// `Lean.Html.Syntax.attrVal.formatter._closed_1`
+    unsafe fn closed_32() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_33();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Html.Syntax.attrVal._closed_2`
+    unsafe fn closed_29() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_30();
+            let x_2: *mut lean_object = closed_32();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_node(x_2, x_1);
+            x_3
+        }
+    }
+
     /// `Lean.Html.Syntax.attr._closed_4`
-    unsafe fn closed_66() -> *mut lean_object {
+    unsafe fn closed_37() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 1u8;
             let x_2: *mut lean_object = l_Lean_Html_Syntax_interpMany(x_1);
@@ -1439,10 +1013,10 @@ pub mod init {
     }
 
     /// `Lean.Html.Syntax.attr._closed_5`
-    unsafe fn closed_65() -> *mut lean_object {
+    unsafe fn closed_36() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_13();
-            let x_2: *mut lean_object = closed_66();
+            let x_1: *mut lean_object = closed_31();
+            let x_2: *mut lean_object = closed_37();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_orelse(x_2, x_1);
@@ -1451,7 +1025,7 @@ pub mod init {
     }
 
     /// `Lean.Html.Syntax.attr.formatter._closed_3`
-    unsafe fn closed_72() -> *mut lean_object {
+    unsafe fn closed_43() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("'='".as_ptr() as *const core::ffi::c_char, 3);
@@ -1460,10 +1034,10 @@ pub mod init {
     }
 
     /// `Lean.Html.Syntax.attr.formatter._closed_4`
-    unsafe fn closed_71() -> *mut lean_object {
+    unsafe fn closed_42() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_72();
+            let x_2: *mut lean_object = closed_43();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(1, 2, 0);
@@ -1476,7 +1050,7 @@ pub mod init {
     }
 
     /// `Lean.Html.Syntax.attr.formatter._closed_2`
-    unsafe fn closed_73() -> *mut lean_object {
+    unsafe fn closed_44() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("=".as_ptr() as *const core::ffi::c_char, 1);
@@ -1485,11 +1059,11 @@ pub mod init {
     }
 
     /// `Lean.Html.Syntax.attr._closed_0`
-    unsafe fn closed_70() -> *mut lean_object {
+    unsafe fn closed_41() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_71();
+            let x_1: *mut lean_object = closed_42();
             let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = closed_73();
+            let x_3: *mut lean_object = closed_44();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_3, 1);
             let x_4: *mut lean_object = l_Lean_Html_Syntax_rawSymbol(x_3, x_2, x_1);
@@ -1498,10 +1072,10 @@ pub mod init {
     }
 
     /// `Lean.Html.Syntax.attr._closed_1`
-    unsafe fn closed_69() -> *mut lean_object {
+    unsafe fn closed_40() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_Html_Syntax_attrVal;
-            let x_2: *mut lean_object = closed_70();
+            let x_2: *mut lean_object = closed_41();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
@@ -1510,9 +1084,9 @@ pub mod init {
     }
 
     /// `Lean.Html.Syntax.attr._closed_2`
-    unsafe fn closed_68() -> *mut lean_object {
+    unsafe fn closed_39() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_69();
+            let x_1: *mut lean_object = closed_40();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Parser_optional(x_1);
             x_2
@@ -1520,9 +1094,9 @@ pub mod init {
     }
 
     /// `Lean.Html.Syntax.attr._closed_3`
-    unsafe fn closed_67() -> *mut lean_object {
+    unsafe fn closed_38() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_68();
+            let x_1: *mut lean_object = closed_39();
             let x_2: *mut lean_object = l_Lean_Html_Syntax_attrName;
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -1532,10 +1106,10 @@ pub mod init {
     }
 
     /// `Lean.Html.Syntax.attr._closed_6`
-    unsafe fn closed_64() -> *mut lean_object {
+    unsafe fn closed_35() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_65();
-            let x_2: *mut lean_object = closed_67();
+            let x_1: *mut lean_object = closed_36();
+            let x_2: *mut lean_object = closed_38();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_orelse(x_2, x_1);
@@ -1543,129 +1117,22 @@ pub mod init {
         }
     }
 
-    /// `Lean.Html.Syntax.attr._closed_7`
-    unsafe fn closed_63() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_64();
-            let x_2: *mut lean_object = closed_57();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_node(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Html.Syntax.instReprElementView._closed_0`
-    unsafe fn closed_74() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Html_Syntax_instReprElementView_repr___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.instReprValAttrView._closed_0`
-    unsafe fn closed_75() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Html_Syntax_instReprValAttrView_repr___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.instBEqTextCommentsView._closed_0`
-    unsafe fn closed_76() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Html_Syntax_instBEqTextCommentsView_beq___boxed
-                        as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.instReprTextCommentsView._closed_0`
-    unsafe fn closed_77() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Html_Syntax_instReprTextCommentsView_repr___boxed
-                        as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.attrName._closed_2`
-    unsafe fn closed_79() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_attrName_isAttrNameChar___boxed as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.attrName._closed_1`
-    unsafe fn closed_80() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_attrName_isAttrNameFirstChar___boxed as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.attrName._closed_0`
-    unsafe fn closed_81() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_mk_string_from_bytes(
-                "attribute name".as_ptr() as *const core::ffi::c_char,
-                14,
-            );
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.attrName.formatter._closed_0`
-    unsafe fn closed_83() -> *mut lean_object {
+    /// `Lean.Html.Syntax.attr.formatter._closed_0`
+    unsafe fn closed_46() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("attrName".as_ptr() as *const core::ffi::c_char, 8);
+                lean_mk_string_from_bytes("attr".as_ptr() as *const core::ffi::c_char, 4);
             x_1
         }
     }
 
-    /// `Lean.Html.Syntax.attrName.formatter._closed_1`
-    unsafe fn closed_82() -> *mut lean_object {
+    /// `Lean.Html.Syntax.attr.formatter._closed_1`
+    unsafe fn closed_45() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_83();
-            let x_2: *mut lean_object = closed_2();
-            let x_3: *mut lean_object = closed_3();
-            let x_4: *mut lean_object = closed_4();
+            let x_1: *mut lean_object = closed_46();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -1675,199 +1142,24 @@ pub mod init {
         }
     }
 
-    /// `Lean.Html.Syntax.attrName._closed_3`
-    unsafe fn closed_78() -> *mut lean_object {
+    /// `Lean.Html.Syntax.attr._closed_7`
+    unsafe fn closed_34() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_79();
-            let x_2: *mut lean_object = closed_80();
-            let x_3: *mut lean_object = closed_81();
-            let x_4: *mut lean_object = closed_82();
+            let x_1: *mut lean_object = closed_35();
+            let x_2: *mut lean_object = closed_45();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object =
-                l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_parseFirstMany(
-                    x_4, x_3, x_2, x_1,
-                );
-            x_5
+            let x_3: *mut lean_object = l_Lean_Parser_node(x_2, x_1);
+            x_3
         }
     }
 
-    /// `Lean.Html.Syntax.instInhabitedAttrView.default._closed_0`
-    unsafe fn closed_84() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Html_Syntax_instInhabitedValAttrView_default;
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 1, 0);
-                lean_ctor_set(o, 0, x_1);
-                o
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Html.Syntax.instBEqTagView._closed_0`
-    unsafe fn closed_85() -> *mut lean_object {
+    /// `Lean.Html.Syntax.content._closed_0`
+    unsafe fn closed_48() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
-                    l_Lean_Html_Syntax_instBEqTagView_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.text._closed_2`
-    unsafe fn closed_87() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_5();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Html_Syntax_text___lam__2 as *mut core::ffi::c_void,
-                    3,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Html.Syntax.text._closed_3`
-    unsafe fn closed_88() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_28();
-            let x_2: *mut lean_object = closed_5();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_nodeInfo(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Html.Syntax.text._closed_4`
-    unsafe fn closed_86() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_87();
-            let x_2: *mut lean_object = closed_88();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Html.Syntax.instBEqValAttrView._closed_0`
-    unsafe fn closed_89() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Html_Syntax_instBEqValAttrView_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.elementWith.expected._closed_2`
-    unsafe fn closed_93() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("'>'".as_ptr() as *const core::ffi::c_char, 3);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.elementWith.expected._closed_3`
-    unsafe fn closed_92() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_93();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.elementWith.expected._closed_1`
-    unsafe fn closed_94() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("'/>'".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.elementWith.expected._closed_4`
-    unsafe fn closed_91() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_92();
-            let x_2: *mut lean_object = closed_94();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.elementWith.expected._closed_0`
-    unsafe fn closed_95() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("attribute".as_ptr() as *const core::ffi::c_char, 9);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.elementWith.expected._closed_5`
-    unsafe fn closed_90() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_91();
-            let x_2: *mut lean_object = closed_95();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Html.Syntax.instReprContentItemView._closed_0`
-    unsafe fn closed_96() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Html_Syntax_instReprContentItemView_repr___boxed
+                    l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_contentItemFn
                         as *mut core::ffi::c_void,
                     2,
                     0,
@@ -1878,134 +1170,248 @@ pub mod init {
         }
     }
 
-    /// `Lean.Html.Syntax.instReprAttrValView._closed_0`
-    unsafe fn closed_97() -> *mut lean_object {
+    /// `Lean.Html.Syntax.content._closed_1`
+    unsafe fn closed_47() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Html_Syntax_instReprAttrValView_repr___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.instInhabitedAttrValView`
-    pub unsafe fn init_l_Lean_Html_Syntax_instInhabitedAttrValView() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Html_Syntax_instInhabitedAttrValView_default;
+            let x_1: *mut lean_object = closed_48();
             lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Html_Syntax_contentWith(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Html.Syntax.element._closed_0`
+    unsafe fn closed_49() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Html_Syntax_content;
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Html_Syntax_elementWith(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Html.Syntax.interpWith.formatter._closed_1`
+    unsafe fn closed_57() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("}".as_ptr() as *const core::ffi::c_char, 1);
             x_1
         }
     }
 
-    /// `Lean.Html.Syntax.tagNameKind`
-    pub unsafe fn init_l_Lean_Html_Syntax_tagNameKind() -> *mut lean_object {
+    /// `Lean.Html.Syntax.«html%»._closed_7`
+    unsafe fn closed_56() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_57();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Html.Syntax.«html%»._closed_8`
+    unsafe fn closed_55() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_56();
+            let x_2: *mut lean_object = l_Lean_Html_Syntax_content;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Html.Syntax.«html%»._closed_4`
+    unsafe fn closed_60() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("'{'".as_ptr() as *const core::ffi::c_char, 3);
+            x_1
+        }
+    }
+
+    /// `Lean.Html.Syntax.«html%»._closed_5`
+    unsafe fn closed_59() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_60();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(1, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Html.Syntax.interp.formatter._closed_5`
+    unsafe fn closed_61() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("{".as_ptr() as *const core::ffi::c_char, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Html.Syntax.«html%»._closed_6`
+    unsafe fn closed_58() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_59();
+            let x_2: u8 = 0u8;
+            let x_3: *mut lean_object = closed_61();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Html_Syntax_rawSymbol(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Html.Syntax.«html%»._closed_9`
+    unsafe fn closed_54() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_55();
+            let x_2: *mut lean_object = closed_58();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Html.Syntax.«html%»._closed_0`
+    unsafe fn closed_63() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("html%".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `Lean.Html.Syntax.«html%»._closed_3`
+    unsafe fn closed_62() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_63();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Html.Syntax.«html%»._closed_10`
+    unsafe fn closed_53() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_54();
+            let x_2: *mut lean_object = closed_62();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Html.Syntax.«html%»._closed_1`
+    unsafe fn closed_64() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_63();
+            let x_2: *mut lean_object = closed_4();
+            let x_3: *mut lean_object = closed_5();
+            let x_4: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Html.Syntax.«html%»._closed_11`
+    unsafe fn closed_52() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_53();
+            let x_2: *mut lean_object = lean_box(1024);
+            let x_3: *mut lean_object = closed_64();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Html.Syntax.«html%»._closed_2`
+    unsafe fn closed_65() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: u8 = 1u8;
+            let x_3: *mut lean_object = closed_64();
+            let x_4: *mut lean_object = closed_63();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Html.Syntax.«html%»._closed_12`
+    unsafe fn closed_51() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_52();
+            let x_2: *mut lean_object = closed_65();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Html.Syntax.«html%»._closed_13`
+    unsafe fn closed_50() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_51();
+            let x_2: *mut lean_object = closed_64();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_3._boxed_const_1`
+    pub unsafe fn init_l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_text_isTextChar___closed__3___boxed__const__1()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: u32 = 123u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_2._boxed_const_1`
+    pub unsafe fn init_l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_text_isTextChar___closed__2___boxed__const__1()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: u32 = 125u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_1._boxed_const_1`
+    pub unsafe fn init_l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_text_isTextChar___closed__1___boxed__const__1()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: u32 = 60u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
+        }
+    }
+
+    /// `Lean.Html.Syntax.text`
+    pub unsafe fn init_l_Lean_Html_Syntax_text() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.instInhabitedAttrView`
-    pub unsafe fn init_l_Lean_Html_Syntax_instInhabitedAttrView() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Html_Syntax_instInhabitedAttrView_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.textKind`
-    pub unsafe fn init_l_Lean_Html_Syntax_textKind() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_5();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.instBEqAttrValView`
-    pub unsafe fn init_l_Lean_Html_Syntax_instBEqAttrValView() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_7();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.element`
-    pub unsafe fn init_l_Lean_Html_Syntax_element() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_8();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.contentKind`
-    pub unsafe fn init_l_Lean_Html_Syntax_contentKind() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_9();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.instInhabitedElementView`
-    pub unsafe fn init_l_Lean_Html_Syntax_instInhabitedElementView() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Html_Syntax_instInhabitedElementView_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.attrVal`
-    pub unsafe fn init_l_Lean_Html_Syntax_attrVal() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_11();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.elementKind`
-    pub unsafe fn init_l_Lean_Html_Syntax_elementKind() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_16();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.instInhabitedContentItemView.default`
-    pub unsafe fn init_l_Lean_Html_Syntax_instInhabitedContentItemView_default() -> *mut lean_object
-    {
-        unsafe {
-            let x_1: *mut lean_object = closed_18();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.instInhabitedValAttrView.default`
-    pub unsafe fn init_l_Lean_Html_Syntax_instInhabitedValAttrView_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_19();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.content`
-    pub unsafe fn init_l_Lean_Html_Syntax_content() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_20();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -2014,161 +1420,94 @@ pub mod init {
     /// `Lean.Html.Syntax.comment`
     pub unsafe fn init_l_Lean_Html_Syntax_comment() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_22();
+            let x_1: *mut lean_object = closed_11();
             lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `Lean.Html.Syntax.instInhabitedTagView`
-    pub unsafe fn init_l_Lean_Html_Syntax_instInhabitedTagView() -> *mut lean_object {
+    /// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.tagName.isTagNameChar._closed_1._boxed_const_1`
+    pub unsafe fn init_l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_tagName_isTagNameChar___closed__1___boxed__const__1()
+    -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = l_Lean_Html_Syntax_instInhabitedTagView_default;
-            lean_inc_n(x_1, 1);
-            x_1
+            let x_1: u32 = 47u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
         }
     }
 
-    /// `Lean.Html.Syntax.instInhabitedTagView.default`
-    pub unsafe fn init_l_Lean_Html_Syntax_instInhabitedTagView_default() -> *mut lean_object {
+    /// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.tagName.isTagNameChar._closed_0._boxed_const_1`
+    pub unsafe fn init_l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_tagName_isTagNameChar___closed__0___boxed__const__1()
+    -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_31();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.instBEqElementView`
-    pub unsafe fn init_l_Lean_Html_Syntax_instBEqElementView() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_33();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.attrValKind`
-    pub unsafe fn init_l_Lean_Html_Syntax_attrValKind() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_14();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.instReprTagView`
-    pub unsafe fn init_l_Lean_Html_Syntax_instReprTagView() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_34();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.instInhabitedContentItemView`
-    pub unsafe fn init_l_Lean_Html_Syntax_instInhabitedContentItemView() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Html_Syntax_instInhabitedContentItemView_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.instInhabitedElementView.default`
-    pub unsafe fn init_l_Lean_Html_Syntax_instInhabitedElementView_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_35();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.instInhabitedAttrValView.default`
-    pub unsafe fn init_l_Lean_Html_Syntax_instInhabitedAttrValView_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_36();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.instBEqAttrView`
-    pub unsafe fn init_l_Lean_Html_Syntax_instBEqAttrView() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_37();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.instInhabitedTextCommentsView.default`
-    pub unsafe fn init_l_Lean_Html_Syntax_instInhabitedTextCommentsView_default() -> *mut lean_object
-    {
-        unsafe {
-            let x_1: *mut lean_object = closed_38();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.instBEqContentItemView`
-    pub unsafe fn init_l_Lean_Html_Syntax_instBEqContentItemView() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_39();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.commentKind`
-    pub unsafe fn init_l_Lean_Html_Syntax_commentKind() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_25();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.instInhabitedValAttrView`
-    pub unsafe fn init_l_Lean_Html_Syntax_instInhabitedValAttrView() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Html_Syntax_instInhabitedValAttrView_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.instReprAttrView`
-    pub unsafe fn init_l_Lean_Html_Syntax_instReprAttrView() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_40();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.«html%»`
-    pub unsafe fn init_l_Lean_Html_Syntax_html_x25() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_41();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.attrKind`
-    pub unsafe fn init_l_Lean_Html_Syntax_attrKind() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_57();
-            lean_inc_n(x_1, 1);
-            x_1
+            let x_1: u32 = 62u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
         }
     }
 
     /// `Lean.Html.Syntax.tagName`
     pub unsafe fn init_l_Lean_Html_Syntax_tagName() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_59();
+            let x_1: *mut lean_object = closed_17();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_5._boxed_const_1`
+    pub unsafe fn init_l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_attrName_isAttrNameChar___closed__5___boxed__const__1()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: u32 = 32u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_4._boxed_const_1`
+    pub unsafe fn init_l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_attrName_isAttrNameChar___closed__4___boxed__const__1()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: u32 = 34u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_3._boxed_const_1`
+    pub unsafe fn init_l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_attrName_isAttrNameChar___closed__3___boxed__const__1()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: u32 = 39u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_0._boxed_const_1`
+    pub unsafe fn init_l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_attrName_isAttrNameChar___closed__0___boxed__const__1()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: u32 = 61u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
+        }
+    }
+
+    /// `Lean.Html.Syntax.attrName`
+    pub unsafe fn init_l_Lean_Html_Syntax_attrName() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_23();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Html.Syntax.attrVal`
+    pub unsafe fn init_l_Lean_Html_Syntax_attrVal() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_29();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -2177,134 +1516,34 @@ pub mod init {
     /// `Lean.Html.Syntax.attr`
     pub unsafe fn init_l_Lean_Html_Syntax_attr() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_63();
+            let x_1: *mut lean_object = closed_34();
             lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `Lean.Html.Syntax.instInhabitedTextCommentsView`
-    pub unsafe fn init_l_Lean_Html_Syntax_instInhabitedTextCommentsView() -> *mut lean_object {
+    /// `Lean.Html.Syntax.content`
+    pub unsafe fn init_l_Lean_Html_Syntax_content() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = l_Lean_Html_Syntax_instInhabitedTextCommentsView_default;
+            let x_1: *mut lean_object = closed_47();
             lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `Lean.Html.Syntax.instReprElementView`
-    pub unsafe fn init_l_Lean_Html_Syntax_instReprElementView() -> *mut lean_object {
+    /// `Lean.Html.Syntax.element`
+    pub unsafe fn init_l_Lean_Html_Syntax_element() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_74();
+            let x_1: *mut lean_object = closed_49();
             lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `Lean.Html.Syntax.instReprValAttrView`
-    pub unsafe fn init_l_Lean_Html_Syntax_instReprValAttrView() -> *mut lean_object {
+    /// `Lean.Html.Syntax.«html%»`
+    pub unsafe fn init_l_Lean_Html_Syntax_html_x25() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_75();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.instBEqTextCommentsView`
-    pub unsafe fn init_l_Lean_Html_Syntax_instBEqTextCommentsView() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_76();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.instReprTextCommentsView`
-    pub unsafe fn init_l_Lean_Html_Syntax_instReprTextCommentsView() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_77();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.attrName`
-    pub unsafe fn init_l_Lean_Html_Syntax_attrName() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_78();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.instInhabitedAttrView.default`
-    pub unsafe fn init_l_Lean_Html_Syntax_instInhabitedAttrView_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_84();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.instBEqTagView`
-    pub unsafe fn init_l_Lean_Html_Syntax_instBEqTagView() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_85();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.text`
-    pub unsafe fn init_l_Lean_Html_Syntax_text() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_86();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.attrNameKind`
-    pub unsafe fn init_l_Lean_Html_Syntax_attrNameKind() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_82();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.instBEqValAttrView`
-    pub unsafe fn init_l_Lean_Html_Syntax_instBEqValAttrView() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_89();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.elementWith.expected`
-    pub unsafe fn init_l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_elementWith_expected()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_90();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.instReprContentItemView`
-    pub unsafe fn init_l_Lean_Html_Syntax_instReprContentItemView() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_96();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.Syntax.instReprAttrValView`
-    pub unsafe fn init_l_Lean_Html_Syntax_instReprAttrValView() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_97();
+            let x_1: *mut lean_object = closed_50();
             lean_inc_n(x_1, 1);
             x_1
         }

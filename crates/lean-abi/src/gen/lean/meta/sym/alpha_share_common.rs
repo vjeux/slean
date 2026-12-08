@@ -165,13 +165,6 @@ pub mod init {
     unsafe extern "C" {
         fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
         fn l_Lean_mkConst(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-        fn l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_alphaEq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_alphaHash___boxed(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
     }
 
     /// `_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.dummy._closed_0`
@@ -204,61 +197,11 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Sym.instBEqAlphaKey._closed_0`
-    unsafe fn closed_3() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_alphaEq___boxed
-                        as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Sym.instHashableAlphaKey._closed_0`
-    unsafe fn closed_4() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_alphaHash___boxed
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
     /// `_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.dummy`
     pub unsafe fn init_l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_dummy()
     -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Sym.instBEqAlphaKey`
-    pub unsafe fn init_l_Lean_Meta_Sym_instBEqAlphaKey() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_3();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Sym.instHashableAlphaKey`
-    pub unsafe fn init_l_Lean_Meta_Sym_instHashableAlphaKey() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_4();
             lean_inc_n(x_1, 1);
             x_1
         }

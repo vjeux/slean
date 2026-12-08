@@ -328,86 +328,13 @@ pub mod init {
             a1: *mut lean_object,
             a2: *mut lean_object,
         ) -> *mut lean_object;
-        fn l_Lean_Meta_Match_instBEqAltParamInfo_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        static l_Lean_Meta_Match_instInhabitedAltParamInfo_default: *mut lean_object;
         static l_Lean_Meta_Match_instInhabitedMatcherInfo_default: *mut lean_object;
         static l_Lean_Meta_Match_instInhabitedOverlaps_default: *mut lean_object;
-        fn l_Lean_Meta_Match_instReprAltParamInfo_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Meta_Match_instReprDiscrInfo_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Meta_Match_instReprMatcherInfo_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Meta_Match_instReprOverlaps_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg() -> *mut lean_object;
     }
 
-    /// `Lean.Meta.Match.instReprOverlaps._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Match_instReprOverlaps_repr___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Match.instReprMatcherInfo._closed_0`
+    /// `Lean.Meta.Match.instInhabitedOverlaps.default._closed_0`
     unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Match_instReprMatcherInfo_repr___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Match.Extension.instInhabitedState._closed_2`
-    unsafe fn closed_4() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg();
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Match.Extension.instInhabitedState._closed_3`
-    unsafe fn closed_3() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_4();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 1, 0);
-                lean_ctor_set(o, 0, x_1);
-                o
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Match.Extension.instInhabitedState._closed_0`
-    unsafe fn closed_6() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(16);
@@ -416,10 +343,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Match.Extension.instInhabitedState._closed_1`
-    unsafe fn closed_5() -> *mut lean_object {
+    /// `Lean.Meta.Match.instInhabitedOverlaps.default._closed_1`
+    unsafe fn closed_0() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_6();
+            let x_1: *mut lean_object = closed_1();
             let x_2: *mut lean_object = lean_box(0);
             lean_inc_n(x_1, 1);
             let x_3: *mut lean_object = {
@@ -432,88 +359,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Match.Extension.instInhabitedState._closed_4`
-    unsafe fn closed_2() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_3();
-            let x_2: *mut lean_object = closed_5();
-            let x_3: u8 = 1u8;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_4: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 1);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            lean_ctor_set_uint8(x_4, 2 * 8 + 0, x_3);
-            x_4
-        }
-    }
-
-    /// `Lean.Meta.Match.instReprDiscrInfo._closed_0`
-    unsafe fn closed_7() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Match_instReprDiscrInfo_repr___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Match.instReprAltParamInfo._closed_0`
-    unsafe fn closed_8() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Match_instReprAltParamInfo_repr___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Match.instBEqAltParamInfo._closed_0`
-    unsafe fn closed_9() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Match_instBEqAltParamInfo_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Match.instInhabitedAltParamInfo.default._closed_0`
-    unsafe fn closed_10() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: *mut lean_object = lean_box(0);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 1);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_2);
-                o
-            };
-            lean_ctor_set_uint8(x_3, 2 * 8 + 0, x_1);
-            x_3
-        }
-    }
-
     /// `Lean.Meta.Match.instInhabitedMatcherInfo.default._closed_0`
-    unsafe fn closed_12() -> *mut lean_object {
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
@@ -522,11 +369,11 @@ pub mod init {
     }
 
     /// `Lean.Meta.Match.instInhabitedMatcherInfo.default._closed_1`
-    unsafe fn closed_11() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_Meta_Match_instInhabitedOverlaps_default;
             let x_2: *mut lean_object = lean_box(0);
-            let x_3: *mut lean_object = closed_12();
+            let x_3: *mut lean_object = closed_3();
             let x_4: *mut lean_object = lean_box(0);
             lean_inc_n(x_1, 1);
             lean_inc_n(x_3, 2);
@@ -544,8 +391,30 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Match.instInhabitedOverlaps.default._closed_0`
-    unsafe fn closed_14() -> *mut lean_object {
+    /// `Lean.Meta.Match.Extension.instInhabitedState._closed_2`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg();
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Match.Extension.instInhabitedState._closed_3`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Match.Extension.instInhabitedState._closed_0`
+    unsafe fn closed_8() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(16);
@@ -554,10 +423,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Match.instInhabitedOverlaps.default._closed_1`
-    unsafe fn closed_13() -> *mut lean_object {
+    /// `Lean.Meta.Match.Extension.instInhabitedState._closed_1`
+    unsafe fn closed_7() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_14();
+            let x_1: *mut lean_object = closed_8();
             let x_2: *mut lean_object = lean_box(0);
             lean_inc_n(x_1, 1);
             let x_3: *mut lean_object = {
@@ -570,12 +439,22 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Match.instReprOverlaps`
-    pub unsafe fn init_l_Lean_Meta_Match_instReprOverlaps() -> *mut lean_object {
+    /// `Lean.Meta.Match.Extension.instInhabitedState._closed_4`
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_0();
+            let x_1: *mut lean_object = closed_5();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: u8 = 1u8;
             lean_inc_n(x_1, 1);
-            x_1
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 1);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_4, 2 * 8 + 0, x_3);
+            x_4
         }
     }
 
@@ -583,51 +462,6 @@ pub mod init {
     pub unsafe fn init_l_Lean_Meta_Match_instInhabitedDiscrInfo_default() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Match.instReprMatcherInfo`
-    pub unsafe fn init_l_Lean_Meta_Match_instReprMatcherInfo() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_1();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Match.Extension.instInhabitedState`
-    pub unsafe fn init_l_Lean_Meta_Match_Extension_instInhabitedState() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_2();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Match.instReprDiscrInfo`
-    pub unsafe fn init_l_Lean_Meta_Match_instReprDiscrInfo() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_7();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Match.instReprAltParamInfo`
-    pub unsafe fn init_l_Lean_Meta_Match_instReprAltParamInfo() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_8();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Match.instInhabitedAltParamInfo`
-    pub unsafe fn init_l_Lean_Meta_Match_instInhabitedAltParamInfo() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Meta_Match_instInhabitedAltParamInfo_default;
-            lean_inc_n(x_1, 1);
             x_1
         }
     }
@@ -640,10 +474,28 @@ pub mod init {
         }
     }
 
+    /// `Lean.Meta.Match.instInhabitedOverlaps.default`
+    pub unsafe fn init_l_Lean_Meta_Match_instInhabitedOverlaps_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
     /// `Lean.Meta.Match.instInhabitedOverlaps`
     pub unsafe fn init_l_Lean_Meta_Match_instInhabitedOverlaps() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_Meta_Match_instInhabitedOverlaps_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Match.instInhabitedMatcherInfo.default`
+    pub unsafe fn init_l_Lean_Meta_Match_instInhabitedMatcherInfo_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -658,37 +510,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Match.instBEqAltParamInfo`
-    pub unsafe fn init_l_Lean_Meta_Match_instBEqAltParamInfo() -> *mut lean_object {
+    /// `Lean.Meta.Match.Extension.instInhabitedState`
+    pub unsafe fn init_l_Lean_Meta_Match_Extension_instInhabitedState() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_9();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Match.instInhabitedAltParamInfo.default`
-    pub unsafe fn init_l_Lean_Meta_Match_instInhabitedAltParamInfo_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_10();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Match.instInhabitedMatcherInfo.default`
-    pub unsafe fn init_l_Lean_Meta_Match_instInhabitedMatcherInfo_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_11();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Match.instInhabitedOverlaps.default`
-    pub unsafe fn init_l_Lean_Meta_Match_instInhabitedOverlaps_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_13();
+            let x_1: *mut lean_object = closed_4();
             lean_inc_n(x_1, 1);
             x_1
         }

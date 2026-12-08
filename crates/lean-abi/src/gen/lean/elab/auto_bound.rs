@@ -92,20 +92,20 @@ pub mod init {
         }
     }
 
-    /// `Lean.Elab.instInhabitedAutoBoundImplicitContext`
-    pub unsafe fn init_l_Lean_Elab_instInhabitedAutoBoundImplicitContext() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Elab_instInhabitedAutoBoundImplicitContext_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `Lean.Elab.instInhabitedAutoBoundImplicitContext.default`
     pub unsafe fn init_l_Lean_Elab_instInhabitedAutoBoundImplicitContext_default()
     -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.instInhabitedAutoBoundImplicitContext`
+    pub unsafe fn init_l_Lean_Elab_instInhabitedAutoBoundImplicitContext() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Elab_instInhabitedAutoBoundImplicitContext_default;
             lean_inc_n(x_1, 1);
             x_1
         }

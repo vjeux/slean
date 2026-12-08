@@ -216,6 +216,7 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
+        fn l_Float_ofScientific(a0: *mut lean_object, a1: u8, a2: *mut lean_object) -> f64;
         static l_Lean_Elab_Command_commandElabAttribute: *mut lean_object;
         static l_Lean_Elab_Tactic_tacticElabAttribute: *mut lean_object;
         fn l_Lean_KeyedDeclsAttribute_addBuiltin___redArg(
@@ -256,8 +257,19 @@ pub mod init {
         ) -> *mut lean_object;
     }
 
+    /// `Lean.LibrarySuggestions.Selector.intersperse._closed_1`
+    unsafe fn closed_0() -> f64 {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(1);
+            let x_2: u8 = 1u8;
+            let x_3: *mut lean_object = lean_box(0);
+            let x_4: f64 = l_Float_ofScientific(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
     /// `Lean.LibrarySuggestions.elabSetLibrarySuggestions._closed_0`
-    unsafe fn closed_1() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "setLibrarySuggestionsCmd".as_ptr() as *const core::ffi::c_char,
@@ -268,7 +280,7 @@ pub mod init {
     }
 
     /// `_private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._closed_2._@.Lean.LibrarySuggestions.Basic.2108197918._hygCtx._hyg.2`
-    unsafe fn closed_2() -> *mut lean_object {
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
@@ -277,10 +289,10 @@ pub mod init {
     }
 
     /// `Lean.LibrarySuggestions.elabSetLibrarySuggestions._closed_1`
-    unsafe fn closed_0() -> *mut lean_object {
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1();
-            let x_2: *mut lean_object = closed_2();
+            let x_1: *mut lean_object = closed_2();
+            let x_2: *mut lean_object = closed_3();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -289,7 +301,7 @@ pub mod init {
     }
 
     /// `_private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.elabSetLibrarySuggestions._regBuiltin.Lean.LibrarySuggestions.elabSetLibrarySuggestions_1._closed_0`
-    unsafe fn closed_4() -> *mut lean_object {
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "elabSetLibrarySuggestions".as_ptr() as *const core::ffi::c_char,
@@ -300,7 +312,7 @@ pub mod init {
     }
 
     /// `_private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._closed_3._@.Lean.LibrarySuggestions.Basic.2108197918._hygCtx._hyg.2`
-    unsafe fn closed_5() -> *mut lean_object {
+    unsafe fn closed_6() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "LibrarySuggestions".as_ptr() as *const core::ffi::c_char,
@@ -311,11 +323,11 @@ pub mod init {
     }
 
     /// `_private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.elabSetLibrarySuggestions._regBuiltin.Lean.LibrarySuggestions.elabSetLibrarySuggestions_1._closed_1`
-    unsafe fn closed_3() -> *mut lean_object {
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_4();
-            let x_2: *mut lean_object = closed_5();
-            let x_3: *mut lean_object = closed_2();
+            let x_1: *mut lean_object = closed_5();
+            let x_2: *mut lean_object = closed_6();
+            let x_3: *mut lean_object = closed_3();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -325,7 +337,7 @@ pub mod init {
     }
 
     /// `_private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.evalSuggestions._regBuiltin.Lean.LibrarySuggestions.evalSuggestions_1._closed_0`
-    unsafe fn closed_7() -> *mut lean_object {
+    unsafe fn closed_8() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("suggestions".as_ptr() as *const core::ffi::c_char, 11);
@@ -334,7 +346,7 @@ pub mod init {
     }
 
     /// `_private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._closed_8._@.Lean.LibrarySuggestions.Basic.2108197918._hygCtx._hyg.2`
-    unsafe fn closed_8() -> *mut lean_object {
+    unsafe fn closed_9() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Tactic".as_ptr() as *const core::ffi::c_char, 6);
@@ -343,7 +355,7 @@ pub mod init {
     }
 
     /// `Lean.LibrarySuggestions.elabSetLibrarySuggestions._closed_3`
-    unsafe fn closed_9() -> *mut lean_object {
+    unsafe fn closed_10() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Parser".as_ptr() as *const core::ffi::c_char, 6);
@@ -352,12 +364,12 @@ pub mod init {
     }
 
     /// `_private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.evalSuggestions._regBuiltin.Lean.LibrarySuggestions.evalSuggestions_1._closed_1`
-    unsafe fn closed_6() -> *mut lean_object {
+    unsafe fn closed_7() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_7();
-            let x_2: *mut lean_object = closed_8();
-            let x_3: *mut lean_object = closed_9();
-            let x_4: *mut lean_object = closed_2();
+            let x_1: *mut lean_object = closed_8();
+            let x_2: *mut lean_object = closed_9();
+            let x_3: *mut lean_object = closed_10();
+            let x_4: *mut lean_object = closed_3();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -368,7 +380,7 @@ pub mod init {
     }
 
     /// `_private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.evalSuggestions._regBuiltin.Lean.LibrarySuggestions.evalSuggestions_1._closed_2`
-    unsafe fn closed_11() -> *mut lean_object {
+    unsafe fn closed_12() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "evalSuggestions".as_ptr() as *const core::ffi::c_char,
@@ -379,11 +391,11 @@ pub mod init {
     }
 
     /// `_private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.evalSuggestions._regBuiltin.Lean.LibrarySuggestions.evalSuggestions_1._closed_3`
-    unsafe fn closed_10() -> *mut lean_object {
+    unsafe fn closed_11() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_11();
-            let x_2: *mut lean_object = closed_5();
-            let x_3: *mut lean_object = closed_2();
+            let x_1: *mut lean_object = closed_12();
+            let x_2: *mut lean_object = closed_6();
+            let x_3: *mut lean_object = closed_3();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -401,6 +413,16 @@ pub mod init {
         }
     }
 
+    /// `Lean.LibrarySuggestions.Selector.intersperse._closed_2._boxed_const_1`
+    pub unsafe fn init_l_Lean_LibrarySuggestions_Selector_intersperse___closed__2___boxed__const__1()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: f64 = closed_0();
+            let x_2: *mut lean_object = lean_box_float(x_1);
+            x_2
+        }
+    }
+
     /// `Lean.Expr.FoldRelevantConstantsImpl.instInhabitedArgKind.default`
     pub unsafe fn init_l_Lean_Expr_FoldRelevantConstantsImpl_instInhabitedArgKind_default() -> u8 {
         unsafe {
@@ -414,8 +436,8 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Command_commandElabAttribute;
-            let x_3: *mut lean_object = closed_0();
-            let x_4: *mut lean_object = closed_3();
+            let x_3: *mut lean_object = closed_1();
+            let x_4: *mut lean_object = closed_4();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
                     l_Lean_LibrarySuggestions_elabSetLibrarySuggestions___boxed
@@ -438,8 +460,8 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Tactic_tacticElabAttribute;
-            let x_3: *mut lean_object = closed_6();
-            let x_4: *mut lean_object = closed_10();
+            let x_3: *mut lean_object = closed_7();
+            let x_4: *mut lean_object = closed_11();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
                     l_Lean_LibrarySuggestions_evalSuggestions___boxed as *mut core::ffi::c_void,

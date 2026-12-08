@@ -39,36 +39,13 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
-        fn l_Lean_Cadical_Internal_instHashableStatus_hash___boxed(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Cadical_Internal_instReprStatus_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
         fn l___private_Lean_Cadical_Internal_0__Lean_Cadical_Internal_getSignature(
             a0: *mut lean_object,
         ) -> *mut lean_object;
     }
 
-    /// `Lean.Cadical.Internal.instHashableStatus._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Cadical_Internal_instHashableStatus_hash___boxed
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
     /// `Lean.Cadical.Internal.signature._closed_0`
-    unsafe fn closed_1() -> *mut lean_object {
+    unsafe fn closed_0() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object =
@@ -77,26 +54,16 @@ pub mod init {
         }
     }
 
-    /// `Lean.Cadical.Internal.instReprStatus._closed_0`
-    unsafe fn closed_2() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Cadical_Internal_instReprStatus_repr___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
+    /// `_private.Lean.Cadical.Internal.0.Lean.Cadical.Internal.SolverImpl`
+    pub unsafe fn init_l___private_Lean_Cadical_Internal_0__Lean_Cadical_Internal_SolverImpl()
+    -> *mut lean_object {
+        unsafe { lean_box(0) }
     }
 
-    /// `Lean.Cadical.Internal.instHashableStatus`
-    pub unsafe fn init_l_Lean_Cadical_Internal_instHashableStatus() -> *mut lean_object {
+    /// `Lean.Cadical.Internal.instInhabitedStatus.default`
+    pub unsafe fn init_l_Lean_Cadical_Internal_instInhabitedStatus_default() -> u8 {
         unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
+            let x_1: u8 = 0u8;
             x_1
         }
     }
@@ -112,31 +79,8 @@ pub mod init {
     /// `Lean.Cadical.Internal.signature`
     pub unsafe fn init_l_Lean_Cadical_Internal_signature() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1();
+            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Cadical.Internal.0.Lean.Cadical.Internal.SolverImpl`
-    pub unsafe fn init_l___private_Lean_Cadical_Internal_0__Lean_Cadical_Internal_SolverImpl()
-    -> *mut lean_object {
-        unsafe { lean_box(0) }
-    }
-
-    /// `Lean.Cadical.Internal.instReprStatus`
-    pub unsafe fn init_l_Lean_Cadical_Internal_instReprStatus() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_2();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Cadical.Internal.instInhabitedStatus.default`
-    pub unsafe fn init_l_Lean_Cadical_Internal_instInhabitedStatus_default() -> u8 {
-        unsafe {
-            let x_1: u8 = 0u8;
             x_1
         }
     }

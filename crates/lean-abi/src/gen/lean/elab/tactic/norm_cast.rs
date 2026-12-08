@@ -91,17 +91,6 @@ pub mod init {
             a0: *mut lean_object,
             a1: *mut lean_object,
         ) -> *mut lean_object;
-        fn l___private_Lean_Elab_Tactic_NormCast_0__Lean_Elab_Tactic_NormCast_elabNormCastConfig_evalConfigItem___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-        ) -> *mut lean_object;
         fn l___private_Lean_Elab_Tactic_NormCast_0__Lean_Elab_Tactic_NormCast_instEvalExprConfig_evalExpr___boxed(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -120,19 +109,8 @@ pub mod init {
         ) -> *mut lean_object;
     }
 
-    /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.elabNormCastConfig.evalConfigItem._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l___private_Lean_Elab_Tactic_NormCast_0__Lean_Elab_Tactic_NormCast_elabNormCastConfig_evalConfigItem___lam__0___boxed as *mut core::ffi::c_void, 9, 0);
-                c
-            };
-            x_1
-        }
-    }
-
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprConfig.evalExpr._closed_4`
-    unsafe fn closed_5() -> *mut lean_object {
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Config".as_ptr() as *const core::ffi::c_char, 6);
@@ -141,7 +119,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprConfig.evalExpr._closed_3`
-    unsafe fn closed_6() -> *mut lean_object {
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Simp".as_ptr() as *const core::ffi::c_char, 4);
@@ -150,7 +128,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprConfig.evalExpr._closed_2`
-    unsafe fn closed_7() -> *mut lean_object {
+    unsafe fn closed_6() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Meta".as_ptr() as *const core::ffi::c_char, 4);
@@ -159,7 +137,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.initFn._closed_5._@.Lean.Elab.Tactic.NormCast.1508164376._hygCtx._hyg.2`
-    unsafe fn closed_8() -> *mut lean_object {
+    unsafe fn closed_7() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
@@ -168,12 +146,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprConfig.evalExpr._closed_5`
-    unsafe fn closed_4() -> *mut lean_object {
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_5();
-            let x_2: *mut lean_object = closed_6();
-            let x_3: *mut lean_object = closed_7();
-            let x_4: *mut lean_object = closed_8();
+            let x_1: *mut lean_object = closed_4();
+            let x_2: *mut lean_object = closed_5();
+            let x_3: *mut lean_object = closed_6();
+            let x_4: *mut lean_object = closed_7();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -184,10 +162,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprConfig._closed_1`
-    unsafe fn closed_3() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_4();
+            let x_2: *mut lean_object = closed_3();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
             x_3
@@ -195,9 +173,9 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprConfig._closed_2`
-    unsafe fn closed_2() -> *mut lean_object {
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let o = lean_alloc_ctor(1, 1, 0);
@@ -209,7 +187,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprConfig._closed_0`
-    unsafe fn closed_9() -> *mut lean_object {
+    unsafe fn closed_8() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l___private_Lean_Elab_Tactic_NormCast_0__Lean_Elab_Tactic_NormCast_instEvalExprConfig_evalExpr___boxed as *mut core::ffi::c_void, 6, 0);
@@ -220,10 +198,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprConfig._closed_3`
-    unsafe fn closed_1() -> *mut lean_object {
+    unsafe fn closed_0() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_2();
-            let x_2: *mut lean_object = closed_9();
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_8();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -237,7 +215,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprNormCastConfig.evalExpr._closed_1`
-    unsafe fn closed_14() -> *mut lean_object {
+    unsafe fn closed_13() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "NormCastConfig".as_ptr() as *const core::ffi::c_char,
@@ -248,12 +226,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprNormCastConfig.evalExpr._closed_2`
-    unsafe fn closed_13() -> *mut lean_object {
+    unsafe fn closed_12() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_14();
-            let x_2: *mut lean_object = closed_6();
-            let x_3: *mut lean_object = closed_7();
-            let x_4: *mut lean_object = closed_8();
+            let x_1: *mut lean_object = closed_13();
+            let x_2: *mut lean_object = closed_5();
+            let x_3: *mut lean_object = closed_6();
+            let x_4: *mut lean_object = closed_7();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -264,10 +242,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprNormCastConfig._closed_1`
-    unsafe fn closed_12() -> *mut lean_object {
+    unsafe fn closed_11() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_13();
+            let x_2: *mut lean_object = closed_12();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
             x_3
@@ -275,9 +253,9 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprNormCastConfig._closed_2`
-    unsafe fn closed_11() -> *mut lean_object {
+    unsafe fn closed_10() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_12();
+            let x_1: *mut lean_object = closed_11();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let o = lean_alloc_ctor(1, 1, 0);
@@ -289,7 +267,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprNormCastConfig._closed_0`
-    unsafe fn closed_15() -> *mut lean_object {
+    unsafe fn closed_14() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l___private_Lean_Elab_Tactic_NormCast_0__Lean_Elab_Tactic_NormCast_instEvalExprNormCastConfig_evalExpr___boxed as *mut core::ffi::c_void, 6, 0);
@@ -300,10 +278,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprNormCastConfig._closed_3`
-    unsafe fn closed_10() -> *mut lean_object {
+    unsafe fn closed_9() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_11();
-            let x_2: *mut lean_object = closed_15();
+            let x_1: *mut lean_object = closed_10();
+            let x_2: *mut lean_object = closed_14();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -317,7 +295,7 @@ pub mod init {
     }
 
     /// `Lean.Elab.Tactic.NormCast.elabModCast._closed_0`
-    unsafe fn closed_17() -> *mut lean_object {
+    unsafe fn closed_16() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("modCast".as_ptr() as *const core::ffi::c_char, 7);
@@ -326,10 +304,10 @@ pub mod init {
     }
 
     /// `Lean.Elab.Tactic.NormCast.elabModCast._closed_1`
-    unsafe fn closed_16() -> *mut lean_object {
+    unsafe fn closed_15() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_17();
-            let x_2: *mut lean_object = closed_8();
+            let x_1: *mut lean_object = closed_16();
+            let x_2: *mut lean_object = closed_7();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -338,7 +316,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.elabModCast._regBuiltin.Lean.Elab.Tactic.NormCast.elabModCast_1._closed_0`
-    unsafe fn closed_19() -> *mut lean_object {
+    unsafe fn closed_18() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("elabModCast".as_ptr() as *const core::ffi::c_char, 11);
@@ -347,7 +325,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.initFn._closed_10._@.Lean.Elab.Tactic.NormCast.1508164376._hygCtx._hyg.2`
-    unsafe fn closed_20() -> *mut lean_object {
+    unsafe fn closed_19() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("NormCast".as_ptr() as *const core::ffi::c_char, 8);
@@ -356,7 +334,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.initFn._closed_0._@.Lean.Elab.Tactic.NormCast.1508164376._hygCtx._hyg.2`
-    unsafe fn closed_21() -> *mut lean_object {
+    unsafe fn closed_20() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Tactic".as_ptr() as *const core::ffi::c_char, 6);
@@ -365,7 +343,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.initFn._closed_7._@.Lean.Elab.Tactic.NormCast.1508164376._hygCtx._hyg.2`
-    unsafe fn closed_22() -> *mut lean_object {
+    unsafe fn closed_21() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Elab".as_ptr() as *const core::ffi::c_char, 4);
@@ -374,13 +352,13 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.elabModCast._regBuiltin.Lean.Elab.Tactic.NormCast.elabModCast_1._closed_1`
-    unsafe fn closed_18() -> *mut lean_object {
+    unsafe fn closed_17() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_19();
-            let x_2: *mut lean_object = closed_20();
-            let x_3: *mut lean_object = closed_21();
-            let x_4: *mut lean_object = closed_22();
-            let x_5: *mut lean_object = closed_8();
+            let x_1: *mut lean_object = closed_18();
+            let x_2: *mut lean_object = closed_19();
+            let x_3: *mut lean_object = closed_20();
+            let x_4: *mut lean_object = closed_21();
+            let x_5: *mut lean_object = closed_7();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -392,7 +370,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.elabModCast._regBuiltin.Lean.Elab.Tactic.NormCast.elabModCast.declRange_3._closed_4`
-    unsafe fn closed_25() -> *mut lean_object {
+    unsafe fn closed_24() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(44);
             let x_2: *mut lean_object = lean_box(209);
@@ -407,7 +385,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.elabModCast._regBuiltin.Lean.Elab.Tactic.NormCast.elabModCast.declRange_3._closed_3`
-    unsafe fn closed_26() -> *mut lean_object {
+    unsafe fn closed_25() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(33);
             let x_2: *mut lean_object = lean_box(209);
@@ -422,12 +400,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.elabModCast._regBuiltin.Lean.Elab.Tactic.NormCast.elabModCast.declRange_3._closed_5`
-    unsafe fn closed_24() -> *mut lean_object {
+    unsafe fn closed_23() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(44);
-            let x_2: *mut lean_object = closed_25();
+            let x_2: *mut lean_object = closed_24();
             let x_3: *mut lean_object = lean_box(33);
-            let x_4: *mut lean_object = closed_26();
+            let x_4: *mut lean_object = closed_25();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -443,7 +421,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.elabModCast._regBuiltin.Lean.Elab.Tactic.NormCast.elabModCast.declRange_3._closed_1`
-    unsafe fn closed_28() -> *mut lean_object {
+    unsafe fn closed_27() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(31);
             let x_2: *mut lean_object = lean_box(224);
@@ -458,7 +436,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.elabModCast._regBuiltin.Lean.Elab.Tactic.NormCast.elabModCast.declRange_3._closed_0`
-    unsafe fn closed_29() -> *mut lean_object {
+    unsafe fn closed_28() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(29);
             let x_2: *mut lean_object = lean_box(209);
@@ -473,12 +451,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.elabModCast._regBuiltin.Lean.Elab.Tactic.NormCast.elabModCast.declRange_3._closed_2`
-    unsafe fn closed_27() -> *mut lean_object {
+    unsafe fn closed_26() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(31);
-            let x_2: *mut lean_object = closed_28();
+            let x_2: *mut lean_object = closed_27();
             let x_3: *mut lean_object = lean_box(29);
-            let x_4: *mut lean_object = closed_29();
+            let x_4: *mut lean_object = closed_28();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -494,10 +472,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.elabModCast._regBuiltin.Lean.Elab.Tactic.NormCast.elabModCast.declRange_3._closed_6`
-    unsafe fn closed_23() -> *mut lean_object {
+    unsafe fn closed_22() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_24();
-            let x_2: *mut lean_object = closed_27();
+            let x_1: *mut lean_object = closed_23();
+            let x_2: *mut lean_object = closed_26();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -511,7 +489,7 @@ pub mod init {
     }
 
     /// `Lean.Elab.Tactic.NormCast.evalNormCast0._closed_1`
-    unsafe fn closed_31() -> *mut lean_object {
+    unsafe fn closed_30() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("normCast0".as_ptr() as *const core::ffi::c_char, 9);
@@ -520,7 +498,7 @@ pub mod init {
     }
 
     /// `Lean.Elab.Tactic.NormCast.evalNormCast0._closed_0`
-    unsafe fn closed_32() -> *mut lean_object {
+    unsafe fn closed_31() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Parser".as_ptr() as *const core::ffi::c_char, 6);
@@ -529,12 +507,12 @@ pub mod init {
     }
 
     /// `Lean.Elab.Tactic.NormCast.evalNormCast0._closed_2`
-    unsafe fn closed_30() -> *mut lean_object {
+    unsafe fn closed_29() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_31();
-            let x_2: *mut lean_object = closed_21();
-            let x_3: *mut lean_object = closed_32();
-            let x_4: *mut lean_object = closed_8();
+            let x_1: *mut lean_object = closed_30();
+            let x_2: *mut lean_object = closed_20();
+            let x_3: *mut lean_object = closed_31();
+            let x_4: *mut lean_object = closed_7();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -545,7 +523,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.evalNormCast0._regBuiltin.Lean.Elab.Tactic.NormCast.evalNormCast0_1._closed_0`
-    unsafe fn closed_34() -> *mut lean_object {
+    unsafe fn closed_33() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("evalNormCast0".as_ptr() as *const core::ffi::c_char, 13);
@@ -554,13 +532,13 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.evalNormCast0._regBuiltin.Lean.Elab.Tactic.NormCast.evalNormCast0_1._closed_1`
-    unsafe fn closed_33() -> *mut lean_object {
+    unsafe fn closed_32() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_34();
-            let x_2: *mut lean_object = closed_20();
-            let x_3: *mut lean_object = closed_21();
-            let x_4: *mut lean_object = closed_22();
-            let x_5: *mut lean_object = closed_8();
+            let x_1: *mut lean_object = closed_33();
+            let x_2: *mut lean_object = closed_19();
+            let x_3: *mut lean_object = closed_20();
+            let x_4: *mut lean_object = closed_21();
+            let x_5: *mut lean_object = closed_7();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -572,7 +550,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.evalNormCast0._regBuiltin.Lean.Elab.Tactic.NormCast.evalNormCast0.declRange_3._closed_4`
-    unsafe fn closed_37() -> *mut lean_object {
+    unsafe fn closed_36() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(17);
             let x_2: *mut lean_object = lean_box(241);
@@ -587,7 +565,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.evalNormCast0._regBuiltin.Lean.Elab.Tactic.NormCast.evalNormCast0.declRange_3._closed_3`
-    unsafe fn closed_38() -> *mut lean_object {
+    unsafe fn closed_37() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(4);
             let x_2: *mut lean_object = lean_box(241);
@@ -602,12 +580,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.evalNormCast0._regBuiltin.Lean.Elab.Tactic.NormCast.evalNormCast0.declRange_3._closed_5`
-    unsafe fn closed_36() -> *mut lean_object {
+    unsafe fn closed_35() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(17);
-            let x_2: *mut lean_object = closed_37();
+            let x_2: *mut lean_object = closed_36();
             let x_3: *mut lean_object = lean_box(4);
-            let x_4: *mut lean_object = closed_38();
+            let x_4: *mut lean_object = closed_37();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -623,7 +601,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.evalNormCast0._regBuiltin.Lean.Elab.Tactic.NormCast.evalNormCast0.declRange_3._closed_1`
-    unsafe fn closed_40() -> *mut lean_object {
+    unsafe fn closed_39() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(31);
             let x_2: *mut lean_object = lean_box(253);
@@ -638,7 +616,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.evalNormCast0._regBuiltin.Lean.Elab.Tactic.NormCast.evalNormCast0.declRange_3._closed_0`
-    unsafe fn closed_41() -> *mut lean_object {
+    unsafe fn closed_40() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(241);
@@ -653,12 +631,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.evalNormCast0._regBuiltin.Lean.Elab.Tactic.NormCast.evalNormCast0.declRange_3._closed_2`
-    unsafe fn closed_39() -> *mut lean_object {
+    unsafe fn closed_38() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(31);
-            let x_2: *mut lean_object = closed_40();
+            let x_2: *mut lean_object = closed_39();
             let x_3: *mut lean_object = lean_box(0);
-            let x_4: *mut lean_object = closed_41();
+            let x_4: *mut lean_object = closed_40();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -674,10 +652,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.evalNormCast0._regBuiltin.Lean.Elab.Tactic.NormCast.evalNormCast0.declRange_3._closed_6`
-    unsafe fn closed_35() -> *mut lean_object {
+    unsafe fn closed_34() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_36();
-            let x_2: *mut lean_object = closed_39();
+            let x_1: *mut lean_object = closed_35();
+            let x_2: *mut lean_object = closed_38();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -691,7 +669,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.evalConvNormCast._regBuiltin.Lean.Elab.Tactic.NormCast.evalConvNormCast_1._closed_1`
-    unsafe fn closed_43() -> *mut lean_object {
+    unsafe fn closed_42() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("normCast".as_ptr() as *const core::ffi::c_char, 8);
@@ -700,7 +678,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.evalConvNormCast._regBuiltin.Lean.Elab.Tactic.NormCast.evalConvNormCast_1._closed_0`
-    unsafe fn closed_44() -> *mut lean_object {
+    unsafe fn closed_43() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Conv".as_ptr() as *const core::ffi::c_char, 4);
@@ -709,13 +687,13 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.evalConvNormCast._regBuiltin.Lean.Elab.Tactic.NormCast.evalConvNormCast_1._closed_2`
-    unsafe fn closed_42() -> *mut lean_object {
+    unsafe fn closed_41() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_43();
-            let x_2: *mut lean_object = closed_44();
-            let x_3: *mut lean_object = closed_21();
-            let x_4: *mut lean_object = closed_32();
-            let x_5: *mut lean_object = closed_8();
+            let x_1: *mut lean_object = closed_42();
+            let x_2: *mut lean_object = closed_43();
+            let x_3: *mut lean_object = closed_20();
+            let x_4: *mut lean_object = closed_31();
+            let x_5: *mut lean_object = closed_7();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -727,7 +705,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.evalConvNormCast._regBuiltin.Lean.Elab.Tactic.NormCast.evalConvNormCast_1._closed_3`
-    unsafe fn closed_46() -> *mut lean_object {
+    unsafe fn closed_45() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "evalConvNormCast".as_ptr() as *const core::ffi::c_char,
@@ -738,13 +716,13 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.evalConvNormCast._regBuiltin.Lean.Elab.Tactic.NormCast.evalConvNormCast_1._closed_4`
-    unsafe fn closed_45() -> *mut lean_object {
+    unsafe fn closed_44() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_46();
-            let x_2: *mut lean_object = closed_20();
-            let x_3: *mut lean_object = closed_21();
-            let x_4: *mut lean_object = closed_22();
-            let x_5: *mut lean_object = closed_8();
+            let x_1: *mut lean_object = closed_45();
+            let x_2: *mut lean_object = closed_19();
+            let x_3: *mut lean_object = closed_20();
+            let x_4: *mut lean_object = closed_21();
+            let x_5: *mut lean_object = closed_7();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -756,7 +734,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.evalConvNormCast._regBuiltin.Lean.Elab.Tactic.NormCast.evalConvNormCast.declRange_3._closed_4`
-    unsafe fn closed_49() -> *mut lean_object {
+    unsafe fn closed_48() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(20);
             let x_2: *mut lean_object = lean_box(256);
@@ -771,7 +749,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.evalConvNormCast._regBuiltin.Lean.Elab.Tactic.NormCast.evalConvNormCast.declRange_3._closed_3`
-    unsafe fn closed_50() -> *mut lean_object {
+    unsafe fn closed_49() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(4);
             let x_2: *mut lean_object = lean_box(256);
@@ -786,12 +764,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.evalConvNormCast._regBuiltin.Lean.Elab.Tactic.NormCast.evalConvNormCast.declRange_3._closed_5`
-    unsafe fn closed_48() -> *mut lean_object {
+    unsafe fn closed_47() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(20);
-            let x_2: *mut lean_object = closed_49();
+            let x_2: *mut lean_object = closed_48();
             let x_3: *mut lean_object = lean_box(4);
-            let x_4: *mut lean_object = closed_50();
+            let x_4: *mut lean_object = closed_49();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -807,7 +785,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.evalConvNormCast._regBuiltin.Lean.Elab.Tactic.NormCast.evalConvNormCast.declRange_3._closed_1`
-    unsafe fn closed_52() -> *mut lean_object {
+    unsafe fn closed_51() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(41);
             let x_2: *mut lean_object = lean_box(258);
@@ -822,7 +800,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.evalConvNormCast._regBuiltin.Lean.Elab.Tactic.NormCast.evalConvNormCast.declRange_3._closed_0`
-    unsafe fn closed_53() -> *mut lean_object {
+    unsafe fn closed_52() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(256);
@@ -837,12 +815,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.evalConvNormCast._regBuiltin.Lean.Elab.Tactic.NormCast.evalConvNormCast.declRange_3._closed_2`
-    unsafe fn closed_51() -> *mut lean_object {
+    unsafe fn closed_50() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(41);
-            let x_2: *mut lean_object = closed_52();
+            let x_2: *mut lean_object = closed_51();
             let x_3: *mut lean_object = lean_box(0);
-            let x_4: *mut lean_object = closed_53();
+            let x_4: *mut lean_object = closed_52();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -858,10 +836,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.evalConvNormCast._regBuiltin.Lean.Elab.Tactic.NormCast.evalConvNormCast.declRange_3._closed_6`
-    unsafe fn closed_47() -> *mut lean_object {
+    unsafe fn closed_46() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_48();
-            let x_2: *mut lean_object = closed_51();
+            let x_1: *mut lean_object = closed_47();
+            let x_2: *mut lean_object = closed_50();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -875,7 +853,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.evalPushCast._regBuiltin.Lean.Elab.Tactic.NormCast.evalPushCast_1._closed_0`
-    unsafe fn closed_55() -> *mut lean_object {
+    unsafe fn closed_54() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("pushCast".as_ptr() as *const core::ffi::c_char, 8);
@@ -884,12 +862,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.evalPushCast._regBuiltin.Lean.Elab.Tactic.NormCast.evalPushCast_1._closed_1`
-    unsafe fn closed_54() -> *mut lean_object {
+    unsafe fn closed_53() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_55();
-            let x_2: *mut lean_object = closed_21();
-            let x_3: *mut lean_object = closed_32();
-            let x_4: *mut lean_object = closed_8();
+            let x_1: *mut lean_object = closed_54();
+            let x_2: *mut lean_object = closed_20();
+            let x_3: *mut lean_object = closed_31();
+            let x_4: *mut lean_object = closed_7();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -900,7 +878,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.evalPushCast._regBuiltin.Lean.Elab.Tactic.NormCast.evalPushCast_1._closed_2`
-    unsafe fn closed_57() -> *mut lean_object {
+    unsafe fn closed_56() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("evalPushCast".as_ptr() as *const core::ffi::c_char, 12);
@@ -909,13 +887,13 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.evalPushCast._regBuiltin.Lean.Elab.Tactic.NormCast.evalPushCast_1._closed_3`
-    unsafe fn closed_56() -> *mut lean_object {
+    unsafe fn closed_55() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_57();
-            let x_2: *mut lean_object = closed_20();
-            let x_3: *mut lean_object = closed_21();
-            let x_4: *mut lean_object = closed_22();
-            let x_5: *mut lean_object = closed_8();
+            let x_1: *mut lean_object = closed_56();
+            let x_2: *mut lean_object = closed_19();
+            let x_3: *mut lean_object = closed_20();
+            let x_4: *mut lean_object = closed_21();
+            let x_5: *mut lean_object = closed_7();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -927,7 +905,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.evalPushCast._regBuiltin.Lean.Elab.Tactic.NormCast.evalPushCast.declRange_3._closed_4`
-    unsafe fn closed_60() -> *mut lean_object {
+    unsafe fn closed_59() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(16);
             let x_2: *mut lean_object = lean_box(261);
@@ -942,7 +920,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.evalPushCast._regBuiltin.Lean.Elab.Tactic.NormCast.evalPushCast.declRange_3._closed_3`
-    unsafe fn closed_61() -> *mut lean_object {
+    unsafe fn closed_60() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(4);
             let x_2: *mut lean_object = lean_box(261);
@@ -957,12 +935,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.evalPushCast._regBuiltin.Lean.Elab.Tactic.NormCast.evalPushCast.declRange_3._closed_5`
-    unsafe fn closed_59() -> *mut lean_object {
+    unsafe fn closed_58() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(16);
-            let x_2: *mut lean_object = closed_60();
+            let x_2: *mut lean_object = closed_59();
             let x_3: *mut lean_object = lean_box(4);
-            let x_4: *mut lean_object = closed_61();
+            let x_4: *mut lean_object = closed_60();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -978,7 +956,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.evalPushCast._regBuiltin.Lean.Elab.Tactic.NormCast.evalPushCast.declRange_3._closed_1`
-    unsafe fn closed_63() -> *mut lean_object {
+    unsafe fn closed_62() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(78);
             let x_2: *mut lean_object = lean_box(266);
@@ -993,7 +971,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.evalPushCast._regBuiltin.Lean.Elab.Tactic.NormCast.evalPushCast.declRange_3._closed_0`
-    unsafe fn closed_64() -> *mut lean_object {
+    unsafe fn closed_63() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(261);
@@ -1008,12 +986,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.evalPushCast._regBuiltin.Lean.Elab.Tactic.NormCast.evalPushCast.declRange_3._closed_2`
-    unsafe fn closed_62() -> *mut lean_object {
+    unsafe fn closed_61() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(78);
-            let x_2: *mut lean_object = closed_63();
+            let x_2: *mut lean_object = closed_62();
             let x_3: *mut lean_object = lean_box(0);
-            let x_4: *mut lean_object = closed_64();
+            let x_4: *mut lean_object = closed_63();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -1029,10 +1007,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.evalPushCast._regBuiltin.Lean.Elab.Tactic.NormCast.evalPushCast.declRange_3._closed_6`
-    unsafe fn closed_58() -> *mut lean_object {
+    unsafe fn closed_57() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_59();
-            let x_2: *mut lean_object = closed_62();
+            let x_1: *mut lean_object = closed_58();
+            let x_2: *mut lean_object = closed_61();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -1046,7 +1024,7 @@ pub mod init {
     }
 
     /// `Lean.Elab.Tactic.NormCast.elabAddElim._closed_0`
-    unsafe fn closed_66() -> *mut lean_object {
+    unsafe fn closed_65() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "normCastAddElim".as_ptr() as *const core::ffi::c_char,
@@ -1057,12 +1035,12 @@ pub mod init {
     }
 
     /// `Lean.Elab.Tactic.NormCast.elabAddElim._closed_1`
-    unsafe fn closed_65() -> *mut lean_object {
+    unsafe fn closed_64() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_66();
-            let x_2: *mut lean_object = closed_21();
-            let x_3: *mut lean_object = closed_32();
-            let x_4: *mut lean_object = closed_8();
+            let x_1: *mut lean_object = closed_65();
+            let x_2: *mut lean_object = closed_20();
+            let x_3: *mut lean_object = closed_31();
+            let x_4: *mut lean_object = closed_7();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -1073,7 +1051,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.elabAddElim._regBuiltin.Lean.Elab.Tactic.NormCast.elabAddElim_1._closed_0`
-    unsafe fn closed_68() -> *mut lean_object {
+    unsafe fn closed_67() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("elabAddElim".as_ptr() as *const core::ffi::c_char, 11);
@@ -1082,13 +1060,13 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.elabAddElim._regBuiltin.Lean.Elab.Tactic.NormCast.elabAddElim_1._closed_1`
-    unsafe fn closed_67() -> *mut lean_object {
+    unsafe fn closed_66() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_68();
-            let x_2: *mut lean_object = closed_20();
-            let x_3: *mut lean_object = closed_21();
-            let x_4: *mut lean_object = closed_22();
-            let x_5: *mut lean_object = closed_8();
+            let x_1: *mut lean_object = closed_67();
+            let x_2: *mut lean_object = closed_19();
+            let x_3: *mut lean_object = closed_20();
+            let x_4: *mut lean_object = closed_21();
+            let x_5: *mut lean_object = closed_7();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -1100,7 +1078,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.elabAddElim._regBuiltin.Lean.Elab.Tactic.NormCast.elabAddElim.declRange_3._closed_4`
-    unsafe fn closed_71() -> *mut lean_object {
+    unsafe fn closed_70() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(69);
             let x_2: *mut lean_object = lean_box(269);
@@ -1115,7 +1093,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.elabAddElim._regBuiltin.Lean.Elab.Tactic.NormCast.elabAddElim.declRange_3._closed_3`
-    unsafe fn closed_72() -> *mut lean_object {
+    unsafe fn closed_71() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(58);
             let x_2: *mut lean_object = lean_box(269);
@@ -1130,12 +1108,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.elabAddElim._regBuiltin.Lean.Elab.Tactic.NormCast.elabAddElim.declRange_3._closed_5`
-    unsafe fn closed_70() -> *mut lean_object {
+    unsafe fn closed_69() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(69);
-            let x_2: *mut lean_object = closed_71();
+            let x_2: *mut lean_object = closed_70();
             let x_3: *mut lean_object = lean_box(58);
-            let x_4: *mut lean_object = closed_72();
+            let x_4: *mut lean_object = closed_71();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -1151,7 +1129,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.elabAddElim._regBuiltin.Lean.Elab.Tactic.NormCast.elabAddElim.declRange_3._closed_1`
-    unsafe fn closed_74() -> *mut lean_object {
+    unsafe fn closed_73() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(31);
             let x_2: *mut lean_object = lean_box(274);
@@ -1166,7 +1144,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.elabAddElim._regBuiltin.Lean.Elab.Tactic.NormCast.elabAddElim.declRange_3._closed_0`
-    unsafe fn closed_75() -> *mut lean_object {
+    unsafe fn closed_74() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(54);
             let x_2: *mut lean_object = lean_box(269);
@@ -1181,12 +1159,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.elabAddElim._regBuiltin.Lean.Elab.Tactic.NormCast.elabAddElim.declRange_3._closed_2`
-    unsafe fn closed_73() -> *mut lean_object {
+    unsafe fn closed_72() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(31);
-            let x_2: *mut lean_object = closed_74();
+            let x_2: *mut lean_object = closed_73();
             let x_3: *mut lean_object = lean_box(54);
-            let x_4: *mut lean_object = closed_75();
+            let x_4: *mut lean_object = closed_74();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -1202,10 +1180,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.elabAddElim._regBuiltin.Lean.Elab.Tactic.NormCast.elabAddElim.declRange_3._closed_6`
-    unsafe fn closed_69() -> *mut lean_object {
+    unsafe fn closed_68() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_70();
-            let x_2: *mut lean_object = closed_73();
+            let x_1: *mut lean_object = closed_69();
+            let x_2: *mut lean_object = closed_72();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -1218,21 +1196,11 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.elabNormCastConfig.evalConfigItem`
-    pub unsafe fn init_l___private_Lean_Elab_Tactic_NormCast_0__Lean_Elab_Tactic_NormCast_elabNormCastConfig_evalConfigItem()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprConfig`
     pub unsafe fn init_l___private_Lean_Elab_Tactic_NormCast_0__Lean_Elab_Tactic_NormCast_instEvalExprConfig()
     -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1();
+            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -1242,7 +1210,7 @@ pub mod init {
     pub unsafe fn init_l___private_Lean_Elab_Tactic_NormCast_0__Lean_Elab_Tactic_NormCast_instEvalExprNormCastConfig()
     -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_10();
+            let x_1: *mut lean_object = closed_9();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -1253,8 +1221,8 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Term_termElabAttribute;
-            let x_3: *mut lean_object = closed_16();
-            let x_4: *mut lean_object = closed_18();
+            let x_3: *mut lean_object = closed_15();
+            let x_4: *mut lean_object = closed_17();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
                     l_Lean_Elab_Tactic_NormCast_elabModCast___boxed as *mut core::ffi::c_void,
@@ -1275,8 +1243,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Elab_Tactic_NormCast_0__Lean_Elab_Tactic_NormCast_elabModCast___regBuiltin_Lean_Elab_Tactic_NormCast_elabModCast_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_18();
-            let x_3: *mut lean_object = closed_23();
+            let x_2: *mut lean_object = closed_17();
+            let x_3: *mut lean_object = closed_22();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);
@@ -1289,8 +1257,8 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Tactic_tacticElabAttribute;
-            let x_3: *mut lean_object = closed_30();
-            let x_4: *mut lean_object = closed_33();
+            let x_3: *mut lean_object = closed_29();
+            let x_4: *mut lean_object = closed_32();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
                     l_Lean_Elab_Tactic_NormCast_evalNormCast0___boxed as *mut core::ffi::c_void,
@@ -1311,8 +1279,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Elab_Tactic_NormCast_0__Lean_Elab_Tactic_NormCast_evalNormCast0___regBuiltin_Lean_Elab_Tactic_NormCast_evalNormCast0_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_33();
-            let x_3: *mut lean_object = closed_35();
+            let x_2: *mut lean_object = closed_32();
+            let x_3: *mut lean_object = closed_34();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);
@@ -1325,8 +1293,8 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Tactic_tacticElabAttribute;
-            let x_3: *mut lean_object = closed_42();
-            let x_4: *mut lean_object = closed_45();
+            let x_3: *mut lean_object = closed_41();
+            let x_4: *mut lean_object = closed_44();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
                     l_Lean_Elab_Tactic_NormCast_evalConvNormCast___boxed as *mut core::ffi::c_void,
@@ -1347,8 +1315,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Elab_Tactic_NormCast_0__Lean_Elab_Tactic_NormCast_evalConvNormCast___regBuiltin_Lean_Elab_Tactic_NormCast_evalConvNormCast_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_45();
-            let x_3: *mut lean_object = closed_47();
+            let x_2: *mut lean_object = closed_44();
+            let x_3: *mut lean_object = closed_46();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);
@@ -1361,8 +1329,8 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Tactic_tacticElabAttribute;
-            let x_3: *mut lean_object = closed_54();
-            let x_4: *mut lean_object = closed_56();
+            let x_3: *mut lean_object = closed_53();
+            let x_4: *mut lean_object = closed_55();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
                     l_Lean_Elab_Tactic_NormCast_evalPushCast___boxed as *mut core::ffi::c_void,
@@ -1383,8 +1351,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Elab_Tactic_NormCast_0__Lean_Elab_Tactic_NormCast_evalPushCast___regBuiltin_Lean_Elab_Tactic_NormCast_evalPushCast_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_56();
-            let x_3: *mut lean_object = closed_58();
+            let x_2: *mut lean_object = closed_55();
+            let x_3: *mut lean_object = closed_57();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);
@@ -1397,8 +1365,8 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Command_commandElabAttribute;
-            let x_3: *mut lean_object = closed_65();
-            let x_4: *mut lean_object = closed_67();
+            let x_3: *mut lean_object = closed_64();
+            let x_4: *mut lean_object = closed_66();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
                     l_Lean_Elab_Tactic_NormCast_elabAddElim___boxed as *mut core::ffi::c_void,
@@ -1419,8 +1387,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Elab_Tactic_NormCast_0__Lean_Elab_Tactic_NormCast_elabAddElim___regBuiltin_Lean_Elab_Tactic_NormCast_elabAddElim_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_67();
-            let x_3: *mut lean_object = closed_69();
+            let x_2: *mut lean_object = closed_66();
+            let x_3: *mut lean_object = closed_68();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);

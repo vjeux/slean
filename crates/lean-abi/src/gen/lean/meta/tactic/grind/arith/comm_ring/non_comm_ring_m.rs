@@ -114,36 +114,6 @@ pub mod init {
             a11: *mut lean_object,
             a12: *mut lean_object,
         ) -> *mut lean_object;
-        fn l_Lean_Meta_Grind_Arith_CommRing_instMonadCanonNonCommRingM___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-            a9: *mut lean_object,
-            a10: *mut lean_object,
-            a11: *mut lean_object,
-            a12: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Meta_Grind_Arith_CommRing_instMonadCanonNonCommRingM___lam__1___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-            a9: *mut lean_object,
-            a10: *mut lean_object,
-            a11: *mut lean_object,
-            a12: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_Lean_Meta_Grind_Arith_CommRing_instMonadGetVarNonCommRingM___lam__0___boxed(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -382,1042 +352,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_0`
-    unsafe fn closed_3() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_instMonadEIO___redArg();
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_1`
-    unsafe fn closed_2() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_3();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_StateRefT_x27_instMonad___redArg(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_2`
-    unsafe fn closed_4() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Core_instMonadCoreM___lam__0___boxed as *mut core::ffi::c_void,
-                    5,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_3`
-    unsafe fn closed_5() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Core_instMonadCoreM___lam__1___boxed as *mut core::ffi::c_void,
-                    7,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_4`
-    unsafe fn closed_6() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_instMonadMetaM___lam__0___boxed as *mut core::ffi::c_void,
-                    7,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_5`
-    unsafe fn closed_7() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_instMonadMetaM___lam__1___boxed as *mut core::ffi::c_void,
-                    9,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_8`
-    unsafe fn closed_25() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_instMonadExceptOfExceptionCoreM;
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_StateRefT_x27_instMonadExceptOf___redArg___lam__2 as *mut core::ffi::c_void,
-                    5,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_7`
-    unsafe fn closed_26() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_instMonadExceptOfExceptionCoreM;
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_StateRefT_x27_instMonadExceptOf___redArg___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    4,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_9`
-    unsafe fn closed_24() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_25();
-            let x_2: *mut lean_object = closed_26();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_11`
-    unsafe fn closed_23() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_24();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_ReaderT_instMonadExceptOf___redArg___lam__2 as *mut core::ffi::c_void,
-                    5,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_10`
-    unsafe fn closed_27() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_24();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_ReaderT_instMonadExceptOf___redArg___lam__0___boxed as *mut core::ffi::c_void,
-                    4,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_12`
-    unsafe fn closed_22() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_23();
-            let x_2: *mut lean_object = closed_27();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_14`
-    unsafe fn closed_21() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_22();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_StateRefT_x27_instMonadExceptOf___redArg___lam__2 as *mut core::ffi::c_void,
-                    5,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_13`
-    unsafe fn closed_28() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_22();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_StateRefT_x27_instMonadExceptOf___redArg___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    4,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_15`
-    unsafe fn closed_20() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_21();
-            let x_2: *mut lean_object = closed_28();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_17`
-    unsafe fn closed_19() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_20();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_ReaderT_instMonadExceptOf___redArg___lam__2 as *mut core::ffi::c_void,
-                    5,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_16`
-    unsafe fn closed_29() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_20();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_ReaderT_instMonadExceptOf___redArg___lam__0___boxed as *mut core::ffi::c_void,
-                    4,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_18`
-    unsafe fn closed_18() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_19();
-            let x_2: *mut lean_object = closed_29();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_20`
-    unsafe fn closed_17() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_18();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_StateRefT_x27_instMonadExceptOf___redArg___lam__2 as *mut core::ffi::c_void,
-                    5,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_19`
-    unsafe fn closed_30() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_18();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_StateRefT_x27_instMonadExceptOf___redArg___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    4,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_21`
-    unsafe fn closed_16() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_17();
-            let x_2: *mut lean_object = closed_30();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_23`
-    unsafe fn closed_15() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_16();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_ReaderT_instMonadExceptOf___redArg___lam__2 as *mut core::ffi::c_void,
-                    5,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_22`
-    unsafe fn closed_31() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_16();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_ReaderT_instMonadExceptOf___redArg___lam__0___boxed as *mut core::ffi::c_void,
-                    4,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_24`
-    unsafe fn closed_14() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_15();
-            let x_2: *mut lean_object = closed_31();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_26`
-    unsafe fn closed_13() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_14();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_ReaderT_instMonadExceptOf___redArg___lam__2 as *mut core::ffi::c_void,
-                    5,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_25`
-    unsafe fn closed_32() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_14();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_ReaderT_instMonadExceptOf___redArg___lam__0___boxed as *mut core::ffi::c_void,
-                    4,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_27`
-    unsafe fn closed_12() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_13();
-            let x_2: *mut lean_object = closed_32();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_29`
-    unsafe fn closed_11() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_12();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_StateRefT_x27_instMonadExceptOf___redArg___lam__2 as *mut core::ffi::c_void,
-                    5,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_28`
-    unsafe fn closed_33() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_12();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_StateRefT_x27_instMonadExceptOf___redArg___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    4,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_30`
-    unsafe fn closed_10() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_11();
-            let x_2: *mut lean_object = closed_33();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_32`
-    unsafe fn closed_9() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_10();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_ReaderT_instMonadExceptOf___redArg___lam__2 as *mut core::ffi::c_void,
-                    5,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_31`
-    unsafe fn closed_34() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_10();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_ReaderT_instMonadExceptOf___redArg___lam__0___boxed as *mut core::ffi::c_void,
-                    4,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_33`
-    unsafe fn closed_8() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_9();
-            let x_2: *mut lean_object = closed_34();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_36`
-    unsafe fn closed_44() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_StateRefT_x27_lift___boxed as *mut core::ffi::c_void,
-                    6,
-                    3,
-                );
-                lean_closure_set(c, 0, lean_box(0));
-                lean_closure_set(c, 1, lean_box(0));
-                lean_closure_set(c, 2, lean_box(0));
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_35`
-    unsafe fn closed_45() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_StateRefT_x27_instMonadFunctor___aux__1___boxed as *mut core::ffi::c_void,
-                    7,
-                    3,
-                );
-                lean_closure_set(c, 0, lean_box(0));
-                lean_closure_set(c, 1, lean_box(0));
-                lean_closure_set(c, 2, lean_box(0));
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_37`
-    unsafe fn closed_43() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Core_instMonadQuotationCoreM;
-            let x_2: *mut lean_object = closed_44();
-            let x_3: *mut lean_object = closed_45();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object =
-                l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift___redArg(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_6`
-    unsafe fn closed_46() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_ReaderT_instMonadLift___redArg___lam__0___boxed as *mut core::ffi::c_void,
-                    3,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_34`
-    unsafe fn closed_47() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_ReaderT_instMonadFunctor___redArg___lam__0 as *mut core::ffi::c_void,
-                    4,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_38`
-    unsafe fn closed_42() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_43();
-            let x_2: *mut lean_object = closed_46();
-            let x_3: *mut lean_object = closed_47();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object =
-                l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift___redArg(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_39`
-    unsafe fn closed_41() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_42();
-            let x_2: *mut lean_object = closed_44();
-            let x_3: *mut lean_object = closed_45();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object =
-                l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift___redArg(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_40`
-    unsafe fn closed_40() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_41();
-            let x_2: *mut lean_object = closed_46();
-            let x_3: *mut lean_object = closed_47();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object =
-                l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift___redArg(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_41`
-    unsafe fn closed_39() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_40();
-            let x_2: *mut lean_object = closed_44();
-            let x_3: *mut lean_object = closed_45();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object =
-                l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift___redArg(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_42`
-    unsafe fn closed_38() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_39();
-            let x_2: *mut lean_object = closed_46();
-            let x_3: *mut lean_object = closed_47();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object =
-                l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift___redArg(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_43`
-    unsafe fn closed_37() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_38();
-            let x_2: *mut lean_object = closed_46();
-            let x_3: *mut lean_object = closed_47();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object =
-                l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift___redArg(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_44`
-    unsafe fn closed_36() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_37();
-            let x_2: *mut lean_object = closed_44();
-            let x_3: *mut lean_object = closed_45();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object =
-                l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift___redArg(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_45`
-    unsafe fn closed_35() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_36();
-            let x_2: *mut lean_object = closed_46();
-            let x_3: *mut lean_object = closed_47();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object =
-                l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift___redArg(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_46`
-    unsafe fn closed_49() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_instMonadLiftT___redArg___lam__0___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_47`
-    unsafe fn closed_48() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_46();
-            let x_2: *mut lean_object = closed_49();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_instMonadLiftTOfMonadLift___redArg___lam__0 as *mut core::ffi::c_void,
-                    4,
-                    2,
-                );
-                lean_closure_set(c, 0, x_2);
-                lean_closure_set(c, 1, x_1);
-                c
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadSetTermIdNonCommRingM._closed_0`
-    unsafe fn closed_50() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Grind_Arith_CommRing_instMonadSetTermIdNonCommRingM___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    13,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_48`
-    unsafe fn closed_57() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_44();
-            let x_2: *mut lean_object = l_Lean_Meta_instAddMessageContextMetaM;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instAddMessageContextOfMonadLift___redArg___lam__0
-                        as *mut core::ffi::c_void,
-                    3,
-                    2,
-                );
-                lean_closure_set(c, 0, x_2);
-                lean_closure_set(c, 1, x_1);
-                c
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_49`
-    unsafe fn closed_56() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_46();
-            let x_2: *mut lean_object = closed_57();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instAddMessageContextOfMonadLift___redArg___lam__0
-                        as *mut core::ffi::c_void,
-                    3,
-                    2,
-                );
-                lean_closure_set(c, 0, x_2);
-                lean_closure_set(c, 1, x_1);
-                c
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_50`
-    unsafe fn closed_55() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_44();
-            let x_2: *mut lean_object = closed_56();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instAddMessageContextOfMonadLift___redArg___lam__0
-                        as *mut core::ffi::c_void,
-                    3,
-                    2,
-                );
-                lean_closure_set(c, 0, x_2);
-                lean_closure_set(c, 1, x_1);
-                c
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_51`
-    unsafe fn closed_54() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_46();
-            let x_2: *mut lean_object = closed_55();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instAddMessageContextOfMonadLift___redArg___lam__0
-                        as *mut core::ffi::c_void,
-                    3,
-                    2,
-                );
-                lean_closure_set(c, 0, x_2);
-                lean_closure_set(c, 1, x_1);
-                c
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_52`
-    unsafe fn closed_53() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_46();
-            let x_2: *mut lean_object = closed_54();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instAddMessageContextOfMonadLift___redArg___lam__0
-                        as *mut core::ffi::c_void,
-                    3,
-                    2,
-                );
-                lean_closure_set(c, 0, x_2);
-                lean_closure_set(c, 1, x_1);
-                c
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_53`
-    unsafe fn closed_52() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_44();
-            let x_2: *mut lean_object = closed_53();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instAddMessageContextOfMonadLift___redArg___lam__0
-                        as *mut core::ffi::c_void,
-                    3,
-                    2,
-                );
-                lean_closure_set(c, 0, x_2);
-                lean_closure_set(c, 1, x_1);
-                c
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_54`
-    unsafe fn closed_51() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_46();
-            let x_2: *mut lean_object = closed_52();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instAddMessageContextOfMonadLift___redArg___lam__0
-                        as *mut core::ffi::c_void,
-                    3,
-                    2,
-                );
-                lean_closure_set(c, 0, x_2);
-                lean_closure_set(c, 1, x_1);
-                c
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadGetVarNonCommRingM._closed_0`
-    unsafe fn closed_58() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_instInhabitedExpr;
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Grind_Arith_CommRing_instMonadGetVarNonCommRingM___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    14,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadCanonNonCommRingM._closed_1`
-    unsafe fn closed_60() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Grind_Arith_CommRing_instMonadCanonNonCommRingM___lam__1___boxed
-                        as *mut core::ffi::c_void,
-                    13,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadCanonNonCommRingM._closed_0`
-    unsafe fn closed_61() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Grind_Arith_CommRing_instMonadCanonNonCommRingM___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    13,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadCanonNonCommRingM._closed_2`
-    unsafe fn closed_59() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_60();
-            let x_2: *mut lean_object = closed_61();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
     /// `Lean.Meta.Grind.Arith.CommRing.instMonadRingStateNonCommRingM._closed_0`
-    unsafe fn closed_63() -> *mut lean_object {
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -1433,9 +369,9 @@ pub mod init {
     }
 
     /// `Lean.Meta.Grind.Arith.CommRing.instMonadRingStateNonCommRingM._closed_1`
-    unsafe fn closed_62() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_63();
+            let x_1: *mut lean_object = closed_3();
             let x_2: *mut lean_object = {
                 let c = lean_alloc_closure(
                     l_Lean_Meta_Grind_Arith_CommRing_NonCommRingM_getRingState___boxed
@@ -1456,6 +392,991 @@ pub mod init {
         }
     }
 
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadGetVarNonCommRingM._closed_0`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_instInhabitedExpr;
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Grind_Arith_CommRing_instMonadGetVarNonCommRingM___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    14,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_0`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_instMonadEIO___redArg();
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_1`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_StateRefT_x27_instMonad___redArg(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_2`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Core_instMonadCoreM___lam__0___boxed as *mut core::ffi::c_void,
+                    5,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_3`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Core_instMonadCoreM___lam__1___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_4`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_instMonadMetaM___lam__0___boxed as *mut core::ffi::c_void,
+                    7,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_5`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_instMonadMetaM___lam__1___boxed as *mut core::ffi::c_void,
+                    9,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_8`
+    unsafe fn closed_28() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_instMonadExceptOfExceptionCoreM;
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_StateRefT_x27_instMonadExceptOf___redArg___lam__2 as *mut core::ffi::c_void,
+                    5,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_7`
+    unsafe fn closed_29() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_instMonadExceptOfExceptionCoreM;
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_StateRefT_x27_instMonadExceptOf___redArg___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    4,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_9`
+    unsafe fn closed_27() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_28();
+            let x_2: *mut lean_object = closed_29();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_11`
+    unsafe fn closed_26() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_27();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_ReaderT_instMonadExceptOf___redArg___lam__2 as *mut core::ffi::c_void,
+                    5,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_10`
+    unsafe fn closed_30() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_27();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_ReaderT_instMonadExceptOf___redArg___lam__0___boxed as *mut core::ffi::c_void,
+                    4,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_12`
+    unsafe fn closed_25() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_26();
+            let x_2: *mut lean_object = closed_30();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_14`
+    unsafe fn closed_24() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_25();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_StateRefT_x27_instMonadExceptOf___redArg___lam__2 as *mut core::ffi::c_void,
+                    5,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_13`
+    unsafe fn closed_31() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_25();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_StateRefT_x27_instMonadExceptOf___redArg___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    4,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_15`
+    unsafe fn closed_23() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_24();
+            let x_2: *mut lean_object = closed_31();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_17`
+    unsafe fn closed_22() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_23();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_ReaderT_instMonadExceptOf___redArg___lam__2 as *mut core::ffi::c_void,
+                    5,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_16`
+    unsafe fn closed_32() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_23();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_ReaderT_instMonadExceptOf___redArg___lam__0___boxed as *mut core::ffi::c_void,
+                    4,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_18`
+    unsafe fn closed_21() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_22();
+            let x_2: *mut lean_object = closed_32();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_20`
+    unsafe fn closed_20() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_21();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_StateRefT_x27_instMonadExceptOf___redArg___lam__2 as *mut core::ffi::c_void,
+                    5,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_19`
+    unsafe fn closed_33() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_21();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_StateRefT_x27_instMonadExceptOf___redArg___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    4,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_21`
+    unsafe fn closed_19() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_33();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_23`
+    unsafe fn closed_18() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_19();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_ReaderT_instMonadExceptOf___redArg___lam__2 as *mut core::ffi::c_void,
+                    5,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_22`
+    unsafe fn closed_34() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_19();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_ReaderT_instMonadExceptOf___redArg___lam__0___boxed as *mut core::ffi::c_void,
+                    4,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_24`
+    unsafe fn closed_17() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_18();
+            let x_2: *mut lean_object = closed_34();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_26`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_17();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_ReaderT_instMonadExceptOf___redArg___lam__2 as *mut core::ffi::c_void,
+                    5,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_25`
+    unsafe fn closed_35() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_17();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_ReaderT_instMonadExceptOf___redArg___lam__0___boxed as *mut core::ffi::c_void,
+                    4,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_27`
+    unsafe fn closed_15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_16();
+            let x_2: *mut lean_object = closed_35();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_29`
+    unsafe fn closed_14() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_15();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_StateRefT_x27_instMonadExceptOf___redArg___lam__2 as *mut core::ffi::c_void,
+                    5,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_28`
+    unsafe fn closed_36() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_15();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_StateRefT_x27_instMonadExceptOf___redArg___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    4,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_30`
+    unsafe fn closed_13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_14();
+            let x_2: *mut lean_object = closed_36();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_32`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_13();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_ReaderT_instMonadExceptOf___redArg___lam__2 as *mut core::ffi::c_void,
+                    5,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_31`
+    unsafe fn closed_37() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_13();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_ReaderT_instMonadExceptOf___redArg___lam__0___boxed as *mut core::ffi::c_void,
+                    4,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_33`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            let x_2: *mut lean_object = closed_37();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_36`
+    unsafe fn closed_47() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_StateRefT_x27_lift___boxed as *mut core::ffi::c_void,
+                    6,
+                    3,
+                );
+                lean_closure_set(c, 0, lean_box(0));
+                lean_closure_set(c, 1, lean_box(0));
+                lean_closure_set(c, 2, lean_box(0));
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_35`
+    unsafe fn closed_48() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_StateRefT_x27_instMonadFunctor___aux__1___boxed as *mut core::ffi::c_void,
+                    7,
+                    3,
+                );
+                lean_closure_set(c, 0, lean_box(0));
+                lean_closure_set(c, 1, lean_box(0));
+                lean_closure_set(c, 2, lean_box(0));
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_37`
+    unsafe fn closed_46() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Core_instMonadQuotationCoreM;
+            let x_2: *mut lean_object = closed_47();
+            let x_3: *mut lean_object = closed_48();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object =
+                l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift___redArg(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_6`
+    unsafe fn closed_49() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_ReaderT_instMonadLift___redArg___lam__0___boxed as *mut core::ffi::c_void,
+                    3,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_34`
+    unsafe fn closed_50() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_ReaderT_instMonadFunctor___redArg___lam__0 as *mut core::ffi::c_void,
+                    4,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_38`
+    unsafe fn closed_45() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_46();
+            let x_2: *mut lean_object = closed_49();
+            let x_3: *mut lean_object = closed_50();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object =
+                l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift___redArg(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_39`
+    unsafe fn closed_44() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_45();
+            let x_2: *mut lean_object = closed_47();
+            let x_3: *mut lean_object = closed_48();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object =
+                l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift___redArg(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_40`
+    unsafe fn closed_43() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_44();
+            let x_2: *mut lean_object = closed_49();
+            let x_3: *mut lean_object = closed_50();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object =
+                l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift___redArg(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_41`
+    unsafe fn closed_42() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_43();
+            let x_2: *mut lean_object = closed_47();
+            let x_3: *mut lean_object = closed_48();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object =
+                l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift___redArg(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_42`
+    unsafe fn closed_41() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_42();
+            let x_2: *mut lean_object = closed_49();
+            let x_3: *mut lean_object = closed_50();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object =
+                l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift___redArg(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_43`
+    unsafe fn closed_40() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_41();
+            let x_2: *mut lean_object = closed_49();
+            let x_3: *mut lean_object = closed_50();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object =
+                l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift___redArg(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_44`
+    unsafe fn closed_39() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_40();
+            let x_2: *mut lean_object = closed_47();
+            let x_3: *mut lean_object = closed_48();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object =
+                l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift___redArg(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_45`
+    unsafe fn closed_38() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_39();
+            let x_2: *mut lean_object = closed_49();
+            let x_3: *mut lean_object = closed_50();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object =
+                l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift___redArg(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_46`
+    unsafe fn closed_52() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_instMonadLiftT___redArg___lam__0___boxed as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_47`
+    unsafe fn closed_51() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_49();
+            let x_2: *mut lean_object = closed_52();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_instMonadLiftTOfMonadLift___redArg___lam__0 as *mut core::ffi::c_void,
+                    4,
+                    2,
+                );
+                lean_closure_set(c, 0, x_2);
+                lean_closure_set(c, 1, x_1);
+                c
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadSetTermIdNonCommRingM._closed_0`
+    unsafe fn closed_53() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Grind_Arith_CommRing_instMonadSetTermIdNonCommRingM___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    13,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_48`
+    unsafe fn closed_60() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_47();
+            let x_2: *mut lean_object = l_Lean_Meta_instAddMessageContextMetaM;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instAddMessageContextOfMonadLift___redArg___lam__0
+                        as *mut core::ffi::c_void,
+                    3,
+                    2,
+                );
+                lean_closure_set(c, 0, x_2);
+                lean_closure_set(c, 1, x_1);
+                c
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_49`
+    unsafe fn closed_59() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_49();
+            let x_2: *mut lean_object = closed_60();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instAddMessageContextOfMonadLift___redArg___lam__0
+                        as *mut core::ffi::c_void,
+                    3,
+                    2,
+                );
+                lean_closure_set(c, 0, x_2);
+                lean_closure_set(c, 1, x_1);
+                c
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_50`
+    unsafe fn closed_58() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_47();
+            let x_2: *mut lean_object = closed_59();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instAddMessageContextOfMonadLift___redArg___lam__0
+                        as *mut core::ffi::c_void,
+                    3,
+                    2,
+                );
+                lean_closure_set(c, 0, x_2);
+                lean_closure_set(c, 1, x_1);
+                c
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_51`
+    unsafe fn closed_57() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_49();
+            let x_2: *mut lean_object = closed_58();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instAddMessageContextOfMonadLift___redArg___lam__0
+                        as *mut core::ffi::c_void,
+                    3,
+                    2,
+                );
+                lean_closure_set(c, 0, x_2);
+                lean_closure_set(c, 1, x_1);
+                c
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_52`
+    unsafe fn closed_56() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_49();
+            let x_2: *mut lean_object = closed_57();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instAddMessageContextOfMonadLift___redArg___lam__0
+                        as *mut core::ffi::c_void,
+                    3,
+                    2,
+                );
+                lean_closure_set(c, 0, x_2);
+                lean_closure_set(c, 1, x_1);
+                c
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_53`
+    unsafe fn closed_55() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_47();
+            let x_2: *mut lean_object = closed_56();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instAddMessageContextOfMonadLift___redArg___lam__0
+                        as *mut core::ffi::c_void,
+                    3,
+                    2,
+                );
+                lean_closure_set(c, 0, x_2);
+                lean_closure_set(c, 1, x_1);
+                c
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM._closed_54`
+    unsafe fn closed_54() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_49();
+            let x_2: *mut lean_object = closed_55();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instAddMessageContextOfMonadLift___redArg___lam__0
+                        as *mut core::ffi::c_void,
+                    3,
+                    2,
+                );
+                lean_closure_set(c, 0, x_2);
+                lean_closure_set(c, 1, x_1);
+                c
+            };
+            x_3
+        }
+    }
+
     /// `Lean.Meta.Grind.Arith.CommRing.instMonadRingNonCommRingM`
     pub unsafe fn init_l_Lean_Meta_Grind_Arith_CommRing_instMonadRingNonCommRingM()
     -> *mut lean_object {
@@ -1466,18 +1387,38 @@ pub mod init {
         }
     }
 
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadRingStateNonCommRingM`
+    pub unsafe fn init_l_Lean_Meta_Grind_Arith_CommRing_instMonadRingStateNonCommRingM()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.CommRing.instMonadGetVarNonCommRingM`
+    pub unsafe fn init_l_Lean_Meta_Grind_Arith_CommRing_instMonadGetVarNonCommRingM()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
     /// `Lean.Meta.Grind.Arith.CommRing.instMonadMkVarNonCommRingM`
     pub unsafe fn init_l_Lean_Meta_Grind_Arith_CommRing_instMonadMkVarNonCommRingM()
     -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_2();
+            let x_1: *mut lean_object = closed_5();
             let x_2: *mut lean_object = lean_ctor_get(x_1, 0);
             let x_3: *mut lean_object = lean_ctor_get(x_2, 0);
             let x_4: *mut lean_object = lean_ctor_get(x_2, 2);
             let x_5: *mut lean_object = lean_ctor_get(x_2, 3);
             let x_6: *mut lean_object = lean_ctor_get(x_2, 4);
-            let x_7: *mut lean_object = closed_4();
-            let x_8: *mut lean_object = closed_5();
+            let x_7: *mut lean_object = closed_7();
+            let x_8: *mut lean_object = closed_8();
             lean_inc_n(x_3, 2);
             let x_9: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -1558,8 +1499,8 @@ pub mod init {
                 let x_23: *mut lean_object = lean_ctor_get(x_18, 3);
                 let x_24: *mut lean_object = lean_ctor_get(x_18, 4);
                 let jp_2 = |x_25: *mut lean_object, x_26: u8| -> *mut lean_object {
-                    let x_27: *mut lean_object = closed_6();
-                    let x_28: *mut lean_object = closed_7();
+                    let x_27: *mut lean_object = closed_9();
+                    let x_28: *mut lean_object = closed_10();
                     lean_inc_n(x_21, 1);
                     let x_29: *mut lean_object = {
                         let c = lean_alloc_closure(
@@ -1630,12 +1571,12 @@ pub mod init {
                             let x_43: *mut lean_object = l_ReaderT_instMonad___redArg(x_42);
                             let x_44: *mut lean_object =
                                 l_Lean_Meta_Grind_Arith_CommRing_instMonadRingStateNonCommRingM;
-                            let x_45: *mut lean_object = closed_8();
-                            let x_46: *mut lean_object = closed_35();
+                            let x_45: *mut lean_object = closed_11();
+                            let x_46: *mut lean_object = closed_38();
                             let x_47: *mut lean_object = lean_ctor_get(x_46, 0);
-                            let x_48: *mut lean_object = closed_48();
-                            let x_49: *mut lean_object = closed_50();
-                            let x_50: *mut lean_object = closed_51();
+                            let x_48: *mut lean_object = closed_51();
+                            let x_49: *mut lean_object = closed_53();
+                            let x_50: *mut lean_object = closed_54();
                             lean_inc_n(x_43, 1);
                             lean_inc_n(x_50, 1);
                             let x_51: *mut lean_object = l_Lean_instAddErrorMessageContextOfAddMessageContextOfMonad___redArg(x_50, x_43);
@@ -1736,46 +1677,6 @@ pub mod init {
                 }
                 _ => lean_internal_panic_unreachable(),
             }
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadGetVarNonCommRingM`
-    pub unsafe fn init_l_Lean_Meta_Grind_Arith_CommRing_instMonadGetVarNonCommRingM()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_58();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadCanonNonCommRingM`
-    pub unsafe fn init_l_Lean_Meta_Grind_Arith_CommRing_instMonadCanonNonCommRingM()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_59();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadSetTermIdNonCommRingM`
-    pub unsafe fn init_l_Lean_Meta_Grind_Arith_CommRing_instMonadSetTermIdNonCommRingM()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_50();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.CommRing.instMonadRingStateNonCommRingM`
-    pub unsafe fn init_l_Lean_Meta_Grind_Arith_CommRing_instMonadRingStateNonCommRingM()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_62();
-            lean_inc_n(x_1, 1);
-            x_1
         }
     }
 }

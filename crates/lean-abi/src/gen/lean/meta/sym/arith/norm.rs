@@ -398,40 +398,11 @@ pub mod init {
             a7: *mut lean_object,
             a8: *mut lean_object,
         ) -> *mut lean_object;
-        fn l_Lean_Meta_Sym_Arith_instBEqRelKind_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
         static l_Lean_Meta_Sym_Arith_instInhabitedCommRing_default: *mut lean_object;
         static l_Lean_Meta_Sym_Arith_instInhabitedCommSemiring_default: *mut lean_object;
-        static l_Lean_Meta_Sym_Arith_instInhabitedKind_default: *mut lean_object;
         static l_Lean_Meta_Sym_Arith_instInhabitedNode_default: *mut lean_object;
         static l_Lean_Meta_Sym_Arith_instInhabitedRing_default: *mut lean_object;
         static l_Lean_Meta_Sym_Arith_instInhabitedSemiring_default: *mut lean_object;
-        fn l_Lean_Meta_Sym_Arith_instMonadCanonNormM___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-            a9: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Meta_Sym_Arith_instMonadCanonNormM___lam__1___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-            a9: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_Lean_Meta_Sym_Arith_instMonadCommRingNormM___lam__0___boxed(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -503,20 +474,6 @@ pub mod init {
             a9: *mut lean_object,
             a10: *mut lean_object,
         ) -> *mut lean_object;
-        fn l_Lean_Meta_Sym_Arith_instMonadMkVarNormM___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-            a9: *mut lean_object,
-            a10: *mut lean_object,
-            a11: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_Lean_Meta_Sym_Arith_instMonadRingNormM___lam__0___boxed(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -578,13 +535,6 @@ pub mod init {
             a11: *mut lean_object,
         ) -> *mut lean_object;
         static l_Lean_Meta_Sym_Simp_instInhabitedResult_default: *mut lean_object;
-        fn l_Lean_Meta_Sym_instBEqExprPtr___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Meta_Sym_instHashableExprPtr___lam__0___boxed(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
         static l_Lean_Meta_instAddMessageContextMetaM: *mut lean_object;
         fn l_Lean_Meta_instMonadMetaM___lam__0___boxed(
             a0: *mut lean_object,
@@ -731,72 +681,8 @@ pub mod init {
         fn l_instMonadEIO___redArg() -> *mut lean_object;
     }
 
-    /// `Lean.Meta.Sym.Arith.instMonadCanonNormM._closed_1`
-    unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Sym_Arith_instMonadCanonNormM___lam__1___boxed
-                        as *mut core::ffi::c_void,
-                    10,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Sym.Arith.instMonadCanonNormM._closed_0`
-    unsafe fn closed_2() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Sym_Arith_instMonadCanonNormM___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    10,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Sym.Arith.instMonadCanonNormM._closed_2`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_1();
-            let x_2: *mut lean_object = closed_2();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.Sym.Arith.instBEqRelKind._closed_0`
-    unsafe fn closed_3() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Sym_Arith_instBEqRelKind_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
     /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_0`
-    unsafe fn closed_5() -> *mut lean_object {
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_instMonadEIO___redArg();
             x_1
@@ -804,9 +690,9 @@ pub mod init {
     }
 
     /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_1`
-    unsafe fn closed_4() -> *mut lean_object {
+    unsafe fn closed_0() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_5();
+            let x_1: *mut lean_object = closed_1();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_StateRefT_x27_instMonad___redArg(x_1);
             x_2
@@ -814,7 +700,7 @@ pub mod init {
     }
 
     /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_2`
-    unsafe fn closed_6() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -829,7 +715,7 @@ pub mod init {
     }
 
     /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_3`
-    unsafe fn closed_7() -> *mut lean_object {
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -844,7 +730,7 @@ pub mod init {
     }
 
     /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_4`
-    unsafe fn closed_8() -> *mut lean_object {
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -859,7 +745,7 @@ pub mod init {
     }
 
     /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_5`
-    unsafe fn closed_9() -> *mut lean_object {
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -874,7 +760,7 @@ pub mod init {
     }
 
     /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_9`
-    unsafe fn closed_21() -> *mut lean_object {
+    unsafe fn closed_17() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_instMonadExceptOfExceptionCoreM;
             lean_inc_n(x_1, 1);
@@ -892,7 +778,7 @@ pub mod init {
     }
 
     /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_8`
-    unsafe fn closed_22() -> *mut lean_object {
+    unsafe fn closed_18() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_instMonadExceptOfExceptionCoreM;
             lean_inc_n(x_1, 1);
@@ -911,10 +797,10 @@ pub mod init {
     }
 
     /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_10`
-    unsafe fn closed_20() -> *mut lean_object {
+    unsafe fn closed_16() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_21();
-            let x_2: *mut lean_object = closed_22();
+            let x_1: *mut lean_object = closed_17();
+            let x_2: *mut lean_object = closed_18();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -928,113 +814,6 @@ pub mod init {
     }
 
     /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_12`
-    unsafe fn closed_19() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_20();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_ReaderT_instMonadExceptOf___redArg___lam__2 as *mut core::ffi::c_void,
-                    5,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_11`
-    unsafe fn closed_23() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_20();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_ReaderT_instMonadExceptOf___redArg___lam__0___boxed as *mut core::ffi::c_void,
-                    4,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_13`
-    unsafe fn closed_18() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_19();
-            let x_2: *mut lean_object = closed_23();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_15`
-    unsafe fn closed_17() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_18();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_StateRefT_x27_instMonadExceptOf___redArg___lam__2 as *mut core::ffi::c_void,
-                    5,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_14`
-    unsafe fn closed_24() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_18();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_StateRefT_x27_instMonadExceptOf___redArg___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    4,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_16`
-    unsafe fn closed_16() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_17();
-            let x_2: *mut lean_object = closed_24();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_18`
     unsafe fn closed_15() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_16();
@@ -1052,8 +831,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_17`
-    unsafe fn closed_25() -> *mut lean_object {
+    /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_11`
+    unsafe fn closed_19() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_16();
             lean_inc_n(x_1, 1);
@@ -1070,11 +849,11 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_19`
+    /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_13`
     unsafe fn closed_14() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_15();
-            let x_2: *mut lean_object = closed_25();
+            let x_2: *mut lean_object = closed_19();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -1087,7 +866,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_21`
+    /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_15`
     unsafe fn closed_13() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_14();
@@ -1105,8 +884,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_20`
-    unsafe fn closed_26() -> *mut lean_object {
+    /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_14`
+    unsafe fn closed_20() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_14();
             lean_inc_n(x_1, 1);
@@ -1124,11 +903,11 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_22`
+    /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_16`
     unsafe fn closed_12() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_13();
-            let x_2: *mut lean_object = closed_26();
+            let x_2: *mut lean_object = closed_20();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -1141,7 +920,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_24`
+    /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_18`
     unsafe fn closed_11() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_12();
@@ -1159,8 +938,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_23`
-    unsafe fn closed_27() -> *mut lean_object {
+    /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_17`
+    unsafe fn closed_21() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
@@ -1177,11 +956,118 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_25`
+    /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_19`
     unsafe fn closed_10() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_11();
-            let x_2: *mut lean_object = closed_27();
+            let x_2: *mut lean_object = closed_21();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_21`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_StateRefT_x27_instMonadExceptOf___redArg___lam__2 as *mut core::ffi::c_void,
+                    5,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_20`
+    unsafe fn closed_22() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_StateRefT_x27_instMonadExceptOf___redArg___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    4,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_22`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            let x_2: *mut lean_object = closed_22();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_24`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_ReaderT_instMonadExceptOf___redArg___lam__2 as *mut core::ffi::c_void,
+                    5,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_23`
+    unsafe fn closed_23() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_ReaderT_instMonadExceptOf___redArg___lam__0___boxed as *mut core::ffi::c_void,
+                    4,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_25`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            let x_2: *mut lean_object = closed_23();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -1195,7 +1081,7 @@ pub mod init {
     }
 
     /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_7`
-    unsafe fn closed_34() -> *mut lean_object {
+    unsafe fn closed_30() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -1213,7 +1099,7 @@ pub mod init {
     }
 
     /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_27`
-    unsafe fn closed_35() -> *mut lean_object {
+    unsafe fn closed_31() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -1231,11 +1117,11 @@ pub mod init {
     }
 
     /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_28`
-    unsafe fn closed_33() -> *mut lean_object {
+    unsafe fn closed_29() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_Core_instMonadQuotationCoreM;
-            let x_2: *mut lean_object = closed_34();
-            let x_3: *mut lean_object = closed_35();
+            let x_2: *mut lean_object = closed_30();
+            let x_3: *mut lean_object = closed_31();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -1246,7 +1132,7 @@ pub mod init {
     }
 
     /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_6`
-    unsafe fn closed_36() -> *mut lean_object {
+    unsafe fn closed_32() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -1261,7 +1147,7 @@ pub mod init {
     }
 
     /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_26`
-    unsafe fn closed_37() -> *mut lean_object {
+    unsafe fn closed_33() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -1276,11 +1162,11 @@ pub mod init {
     }
 
     /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_29`
-    unsafe fn closed_32() -> *mut lean_object {
+    unsafe fn closed_28() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_33();
-            let x_2: *mut lean_object = closed_36();
-            let x_3: *mut lean_object = closed_37();
+            let x_1: *mut lean_object = closed_29();
+            let x_2: *mut lean_object = closed_32();
+            let x_3: *mut lean_object = closed_33();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -1291,11 +1177,11 @@ pub mod init {
     }
 
     /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_30`
-    unsafe fn closed_31() -> *mut lean_object {
+    unsafe fn closed_27() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_32();
-            let x_2: *mut lean_object = closed_34();
-            let x_3: *mut lean_object = closed_35();
+            let x_1: *mut lean_object = closed_28();
+            let x_2: *mut lean_object = closed_30();
+            let x_3: *mut lean_object = closed_31();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -1306,11 +1192,11 @@ pub mod init {
     }
 
     /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_31`
-    unsafe fn closed_30() -> *mut lean_object {
+    unsafe fn closed_26() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_31();
-            let x_2: *mut lean_object = closed_36();
-            let x_3: *mut lean_object = closed_37();
+            let x_1: *mut lean_object = closed_27();
+            let x_2: *mut lean_object = closed_32();
+            let x_3: *mut lean_object = closed_33();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -1321,11 +1207,11 @@ pub mod init {
     }
 
     /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_32`
-    unsafe fn closed_29() -> *mut lean_object {
+    unsafe fn closed_25() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_30();
-            let x_2: *mut lean_object = closed_34();
-            let x_3: *mut lean_object = closed_35();
+            let x_1: *mut lean_object = closed_26();
+            let x_2: *mut lean_object = closed_30();
+            let x_3: *mut lean_object = closed_31();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -1336,11 +1222,11 @@ pub mod init {
     }
 
     /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_33`
-    unsafe fn closed_28() -> *mut lean_object {
+    unsafe fn closed_24() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_29();
-            let x_2: *mut lean_object = closed_36();
-            let x_3: *mut lean_object = closed_37();
+            let x_1: *mut lean_object = closed_25();
+            let x_2: *mut lean_object = closed_32();
+            let x_3: *mut lean_object = closed_33();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -1351,9 +1237,9 @@ pub mod init {
     }
 
     /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_34`
-    unsafe fn closed_41() -> *mut lean_object {
+    unsafe fn closed_37() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_34();
+            let x_1: *mut lean_object = closed_30();
             let x_2: *mut lean_object = l_Lean_Meta_instAddMessageContextMetaM;
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -1373,10 +1259,10 @@ pub mod init {
     }
 
     /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_35`
-    unsafe fn closed_40() -> *mut lean_object {
+    unsafe fn closed_36() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_36();
-            let x_2: *mut lean_object = closed_41();
+            let x_1: *mut lean_object = closed_32();
+            let x_2: *mut lean_object = closed_37();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -1395,10 +1281,10 @@ pub mod init {
     }
 
     /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_36`
-    unsafe fn closed_39() -> *mut lean_object {
+    unsafe fn closed_35() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_34();
-            let x_2: *mut lean_object = closed_40();
+            let x_1: *mut lean_object = closed_30();
+            let x_2: *mut lean_object = closed_36();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -1417,10 +1303,10 @@ pub mod init {
     }
 
     /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM._closed_37`
-    unsafe fn closed_38() -> *mut lean_object {
+    unsafe fn closed_34() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_36();
-            let x_2: *mut lean_object = closed_39();
+            let x_1: *mut lean_object = closed_32();
+            let x_2: *mut lean_object = closed_35();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -1438,8 +1324,27 @@ pub mod init {
         }
     }
 
+    /// `Lean.Meta.Sym.Arith.instMonadGetVarNormM._closed_0`
+    unsafe fn closed_38() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_instInhabitedExpr;
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Meta_Sym_Arith_instMonadGetVarNormM___lam__0___boxed
+                        as *mut core::ffi::c_void,
+                    11,
+                    1,
+                );
+                lean_closure_set(c, 0, x_1);
+                c
+            };
+            x_2
+        }
+    }
+
     /// `Lean.Meta.Sym.Arith.instInhabitedNode.default._closed_0`
-    unsafe fn closed_42() -> *mut lean_object {
+    unsafe fn closed_39() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 0u8;
             let x_2: *mut lean_object = l_Lean_Grind_CommRing_instInhabitedPoly_default;
@@ -1460,464 +1365,17 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Sym.Arith.instInhabitedKind.default._closed_0`
-    unsafe fn closed_43() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 1, 0);
-                lean_ctor_set(o, 0, x_1);
-                o
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Sym.Arith.instMonadMkVarNormM._closed_1`
-    unsafe fn closed_45() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Sym_instHashableExprPtr___lam__0___boxed as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Sym.Arith.instMonadMkVarNormM._closed_0`
-    unsafe fn closed_46() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Sym_instBEqExprPtr___lam__0___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Sym.Arith.instMonadMkVarNormM._closed_2`
-    unsafe fn closed_44() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_45();
-            let x_2: *mut lean_object = closed_46();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Sym_Arith_instMonadMkVarNormM___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    12,
-                    2,
-                );
-                lean_closure_set(c, 0, x_2);
-                lean_closure_set(c, 1, x_1);
-                c
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.Sym.Arith.instMonadGetVarNormM._closed_0`
-    unsafe fn closed_47() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_instInhabitedExpr;
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Sym_Arith_instMonadGetVarNormM___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    11,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Sym.Arith.instMonadCanonNormM`
-    pub unsafe fn init_l_Lean_Meta_Sym_Arith_instMonadCanonNormM() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Sym.Arith.instBEqRelKind`
-    pub unsafe fn init_l_Lean_Meta_Sym_Arith_instBEqRelKind() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_3();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.instInhabitedNode`
-    pub unsafe fn init_l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_instInhabitedNode()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Meta_Sym_Arith_instInhabitedNode_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Sym.Arith.instMonadCommSemiringNormM`
-    pub unsafe fn init_l_Lean_Meta_Sym_Arith_instMonadCommSemiringNormM() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_4();
-            let x_2: *mut lean_object = lean_ctor_get(x_1, 0);
-            let x_3: *mut lean_object = lean_ctor_get(x_2, 0);
-            let x_4: *mut lean_object = lean_ctor_get(x_2, 2);
-            let x_5: *mut lean_object = lean_ctor_get(x_2, 3);
-            let x_6: *mut lean_object = lean_ctor_get(x_2, 4);
-            let x_7: *mut lean_object = closed_6();
-            let x_8: *mut lean_object = closed_7();
-            lean_inc_n(x_3, 2);
-            let x_9: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_ReaderT_instFunctorOfMonad___redArg___lam__0 as *mut core::ffi::c_void,
-                    6,
-                    1,
-                );
-                lean_closure_set(c, 0, x_3);
-                c
-            };
-            let x_10: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_ReaderT_instFunctorOfMonad___redArg___lam__1 as *mut core::ffi::c_void,
-                    6,
-                    1,
-                );
-                lean_closure_set(c, 0, x_3);
-                c
-            };
-            let x_11: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_9);
-                lean_ctor_set(o, 1, x_10);
-                o
-            };
-            lean_inc_n(x_6, 1);
-            let x_12: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_ReaderT_instApplicativeOfMonad___redArg___lam__1 as *mut core::ffi::c_void,
-                    6,
-                    1,
-                );
-                lean_closure_set(c, 0, x_6);
-                c
-            };
-            lean_inc_n(x_5, 1);
-            let x_13: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_ReaderT_instApplicativeOfMonad___redArg___lam__3 as *mut core::ffi::c_void,
-                    6,
-                    1,
-                );
-                lean_closure_set(c, 0, x_5);
-                c
-            };
-            lean_inc_n(x_4, 1);
-            let x_14: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_ReaderT_instApplicativeOfMonad___redArg___lam__4 as *mut core::ffi::c_void,
-                    6,
-                    1,
-                );
-                lean_closure_set(c, 0, x_4);
-                c
-            };
-            lean_inc_n(x_7, 1);
-            let x_15: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 5, 0);
-                lean_ctor_set(o, 0, x_11);
-                lean_ctor_set(o, 1, x_7);
-                lean_ctor_set(o, 2, x_14);
-                lean_ctor_set(o, 3, x_13);
-                lean_ctor_set(o, 4, x_12);
-                o
-            };
-            lean_inc_n(x_8, 1);
-            let x_16: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_15);
-                lean_ctor_set(o, 1, x_8);
-                o
-            };
-            let x_17: *mut lean_object = l_StateRefT_x27_instMonad___redArg(x_16);
-            let x_18: *mut lean_object = lean_ctor_get(x_17, 0);
-            let jp_1 = |x_19: *mut lean_object, x_20: u8| -> *mut lean_object {
-                let x_21: *mut lean_object = lean_ctor_get(x_18, 0);
-                let x_22: *mut lean_object = lean_ctor_get(x_18, 2);
-                let x_23: *mut lean_object = lean_ctor_get(x_18, 3);
-                let x_24: *mut lean_object = lean_ctor_get(x_18, 4);
-                let jp_2 = |x_25: *mut lean_object, x_26: u8| -> *mut lean_object {
-                    let x_27: *mut lean_object = closed_8();
-                    let x_28: *mut lean_object = closed_9();
-                    lean_inc_n(x_21, 1);
-                    let x_29: *mut lean_object = {
-                        let c = lean_alloc_closure(
-                            l_ReaderT_instFunctorOfMonad___redArg___lam__0
-                                as *mut core::ffi::c_void,
-                            6,
-                            1,
-                        );
-                        lean_closure_set(c, 0, x_21);
-                        c
-                    };
-                    let x_30: *mut lean_object = {
-                        let c = lean_alloc_closure(
-                            l_ReaderT_instFunctorOfMonad___redArg___lam__1
-                                as *mut core::ffi::c_void,
-                            6,
-                            1,
-                        );
-                        lean_closure_set(c, 0, x_21);
-                        c
-                    };
-                    let x_31: *mut lean_object = {
-                        let o = lean_alloc_ctor(0, 2, 0);
-                        lean_ctor_set(o, 0, x_29);
-                        lean_ctor_set(o, 1, x_30);
-                        o
-                    };
-                    let x_32: *mut lean_object = {
-                        let c = lean_alloc_closure(
-                            l_ReaderT_instApplicativeOfMonad___redArg___lam__1
-                                as *mut core::ffi::c_void,
-                            6,
-                            1,
-                        );
-                        lean_closure_set(c, 0, x_24);
-                        c
-                    };
-                    let x_33: *mut lean_object = {
-                        let c = lean_alloc_closure(
-                            l_ReaderT_instApplicativeOfMonad___redArg___lam__3
-                                as *mut core::ffi::c_void,
-                            6,
-                            1,
-                        );
-                        lean_closure_set(c, 0, x_23);
-                        c
-                    };
-                    let x_34: *mut lean_object = {
-                        let c = lean_alloc_closure(
-                            l_ReaderT_instApplicativeOfMonad___redArg___lam__4
-                                as *mut core::ffi::c_void,
-                            6,
-                            1,
-                        );
-                        lean_closure_set(c, 0, x_22);
-                        c
-                    };
-                    lean_inc_n(x_27, 1);
-                    let jp_3 = |x_35: *mut lean_object| -> *mut lean_object {
-                        lean_inc_n(x_28, 1);
-                        let jp_4 = |x_36: *mut lean_object| -> *mut lean_object {
-                            let x_37: *mut lean_object = l_StateRefT_x27_instMonad___redArg(x_36);
-                            let x_38: *mut lean_object = l_ReaderT_instMonad___redArg(x_37);
-                            let x_39: *mut lean_object = l_StateRefT_x27_instMonad___redArg(x_38);
-                            lean_inc_n(x_39, 1);
-                            let x_40: *mut lean_object = l_ReaderT_instMonad___redArg(x_39);
-                            let x_41: *mut lean_object = closed_10();
-                            let x_42: *mut lean_object = closed_28();
-                            let x_43: *mut lean_object = lean_ctor_get(x_42, 0);
-                            let x_44: *mut lean_object =
-                                l_Lean_Meta_Sym_Arith_instInhabitedCommSemiring_default;
-                            let x_45: *mut lean_object = closed_38();
-                            lean_inc_n(x_40, 2);
-                            lean_inc_n(x_45, 1);
-                            let x_46: *mut lean_object = l_Lean_instAddErrorMessageContextOfAddMessageContextOfMonad___redArg(x_45, x_40);
-                            lean_inc_n(x_43, 1);
-                            lean_inc_n(x_41, 1);
-                            let x_47: *mut lean_object = {
-                                let o = lean_alloc_ctor(0, 3, 0);
-                                lean_ctor_set(o, 0, x_41);
-                                lean_ctor_set(o, 1, x_43);
-                                lean_ctor_set(o, 2, x_46);
-                                o
-                            };
-                            lean_inc_n(x_47, 1);
-                            lean_inc_n(x_44, 1);
-                            let x_48: *mut lean_object = {
-                                let c = lean_alloc_closure(l_Lean_Meta_Sym_Arith_instMonadCommSemiringNormM___lam__0___boxed as *mut core::ffi::c_void, 13, 3);
-                                lean_closure_set(c, 0, x_44);
-                                lean_closure_set(c, 1, x_40);
-                                lean_closure_set(c, 2, x_47);
-                                c
-                            };
-                            let x_49: *mut lean_object = {
-                                let c = lean_alloc_closure(l_Lean_Meta_Sym_Arith_instMonadCommSemiringNormM___lam__2___boxed as *mut core::ffi::c_void, 12, 2);
-                                lean_closure_set(c, 0, x_40);
-                                lean_closure_set(c, 1, x_47);
-                                c
-                            };
-                            let x_50: *mut lean_object = {
-                                let c = lean_alloc_closure(
-                                    l_Lean_Meta_Sym_Arith_getKind___boxed as *mut core::ffi::c_void,
-                                    9,
-                                    0,
-                                );
-                                c
-                            };
-                            let x_51: *mut lean_object = {
-                                let c = lean_alloc_closure(
-                                    l_ReaderT_bind___boxed as *mut core::ffi::c_void,
-                                    8,
-                                    7,
-                                );
-                                lean_closure_set(c, 0, lean_box(0));
-                                lean_closure_set(c, 1, lean_box(0));
-                                lean_closure_set(c, 2, x_39);
-                                lean_closure_set(c, 3, lean_box(0));
-                                lean_closure_set(c, 4, lean_box(0));
-                                lean_closure_set(c, 5, x_50);
-                                lean_closure_set(c, 6, x_48);
-                                c
-                            };
-                            let x_52: *mut lean_object = {
-                                let o = lean_alloc_ctor(0, 2, 0);
-                                lean_ctor_set(o, 0, x_51);
-                                lean_ctor_set(o, 1, x_49);
-                                o
-                            };
-                            x_52
-                        };
-                        match x_20 as u32 {
-                            0 => {
-                                lean_ctor_set(x_19, 1, x_28);
-                                lean_ctor_set(x_19, 0, x_35);
-                                jp_4(x_19)
-                            }
-                            1 => {
-                                let x_53: *mut lean_object = {
-                                    let o = lean_alloc_ctor(0, 2, 0);
-                                    lean_ctor_set(o, 0, x_35);
-                                    lean_ctor_set(o, 1, x_28);
-                                    o
-                                };
-                                jp_4(x_53)
-                            }
-                            _ => lean_internal_panic_unreachable(),
-                        }
-                    };
-                    match x_26 as u32 {
-                        0 => {
-                            lean_ctor_set(x_25, 4, x_32);
-                            lean_ctor_set(x_25, 3, x_33);
-                            lean_ctor_set(x_25, 2, x_34);
-                            lean_ctor_set(x_25, 1, x_27);
-                            lean_ctor_set(x_25, 0, x_31);
-                            jp_3(x_25)
-                        }
-                        1 => {
-                            let x_54: *mut lean_object = {
-                                let o = lean_alloc_ctor(0, 5, 0);
-                                lean_ctor_set(o, 0, x_31);
-                                lean_ctor_set(o, 1, x_27);
-                                lean_ctor_set(o, 2, x_34);
-                                lean_ctor_set(o, 3, x_33);
-                                lean_ctor_set(o, 4, x_32);
-                                o
-                            };
-                            jp_3(x_54)
-                        }
-                        _ => lean_internal_panic_unreachable(),
-                    }
-                };
-                let x_55: u8 = (!lean_is_exclusive(x_18)) as u8;
-                match x_55 as u32 {
-                    0 => {
-                        let x_56: *mut lean_object = lean_ctor_get(x_18, 1);
-                        lean_dec(x_56);
-                        jp_2(x_18, x_55)
-                    }
-                    1 => {
-                        lean_inc_n(x_24, 1);
-                        lean_inc_n(x_23, 1);
-                        lean_inc_n(x_22, 1);
-                        lean_inc_n(x_21, 1);
-                        lean_dec(x_18);
-                        jp_2(lean_box(0), x_55)
-                    }
-                    _ => lean_internal_panic_unreachable(),
-                }
-            };
-            let x_57: u8 = (!lean_is_exclusive(x_17)) as u8;
-            match x_57 as u32 {
-                0 => {
-                    let x_58: *mut lean_object = lean_ctor_get(x_17, 1);
-                    lean_dec(x_58);
-                    jp_1(x_17, x_57)
-                }
-                1 => {
-                    lean_inc_n(x_18, 1);
-                    lean_dec(x_17);
-                    jp_1(lean_box(0), x_57)
-                }
-                _ => lean_internal_panic_unreachable(),
-            }
-        }
-    }
-
-    /// `Lean.Meta.Sym.Arith.instInhabitedNode.default`
-    pub unsafe fn init_l_Lean_Meta_Sym_Arith_instInhabitedNode_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_42();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Sym.Arith.instInhabitedKind.default`
-    pub unsafe fn init_l_Lean_Meta_Sym_Arith_instInhabitedKind_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_43();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Sym.Arith.instInhabitedRelKind.default`
-    pub unsafe fn init_l_Lean_Meta_Sym_Arith_instInhabitedRelKind_default() -> u8 {
-        unsafe {
-            let x_1: u8 = 0u8;
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Sym.Arith.instMonadMkVarNormM`
-    pub unsafe fn init_l_Lean_Meta_Sym_Arith_instMonadMkVarNormM() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_44();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `Lean.Meta.Sym.Arith.instMonadCommRingNormM`
     pub unsafe fn init_l_Lean_Meta_Sym_Arith_instMonadCommRingNormM() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_4();
+            let x_1: *mut lean_object = closed_0();
             let x_2: *mut lean_object = lean_ctor_get(x_1, 0);
             let x_3: *mut lean_object = lean_ctor_get(x_2, 0);
             let x_4: *mut lean_object = lean_ctor_get(x_2, 2);
             let x_5: *mut lean_object = lean_ctor_get(x_2, 3);
             let x_6: *mut lean_object = lean_ctor_get(x_2, 4);
-            let x_7: *mut lean_object = closed_6();
-            let x_8: *mut lean_object = closed_7();
+            let x_7: *mut lean_object = closed_2();
+            let x_8: *mut lean_object = closed_3();
             lean_inc_n(x_3, 2);
             let x_9: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -1998,8 +1456,8 @@ pub mod init {
                 let x_23: *mut lean_object = lean_ctor_get(x_18, 3);
                 let x_24: *mut lean_object = lean_ctor_get(x_18, 4);
                 let jp_2 = |x_25: *mut lean_object, x_26: u8| -> *mut lean_object {
-                    let x_27: *mut lean_object = closed_8();
-                    let x_28: *mut lean_object = closed_9();
+                    let x_27: *mut lean_object = closed_4();
+                    let x_28: *mut lean_object = closed_5();
                     lean_inc_n(x_21, 1);
                     let x_29: *mut lean_object = {
                         let c = lean_alloc_closure(
@@ -2066,12 +1524,12 @@ pub mod init {
                             let x_39: *mut lean_object = l_StateRefT_x27_instMonad___redArg(x_38);
                             lean_inc_n(x_39, 1);
                             let x_40: *mut lean_object = l_ReaderT_instMonad___redArg(x_39);
-                            let x_41: *mut lean_object = closed_10();
-                            let x_42: *mut lean_object = closed_28();
+                            let x_41: *mut lean_object = closed_6();
+                            let x_42: *mut lean_object = closed_24();
                             let x_43: *mut lean_object = lean_ctor_get(x_42, 0);
                             let x_44: *mut lean_object =
                                 l_Lean_Meta_Sym_Arith_instInhabitedCommRing_default;
-                            let x_45: *mut lean_object = closed_38();
+                            let x_45: *mut lean_object = closed_34();
                             lean_inc_n(x_40, 2);
                             lean_inc_n(x_45, 1);
                             let x_46: *mut lean_object = l_Lean_instAddErrorMessageContextOfAddMessageContextOfMonad___redArg(x_45, x_40);
@@ -2217,17 +1675,17 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Sym.Arith.instMonadSemiringNormM`
-    pub unsafe fn init_l_Lean_Meta_Sym_Arith_instMonadSemiringNormM() -> *mut lean_object {
+    /// `Lean.Meta.Sym.Arith.instMonadCommSemiringNormM`
+    pub unsafe fn init_l_Lean_Meta_Sym_Arith_instMonadCommSemiringNormM() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_4();
+            let x_1: *mut lean_object = closed_0();
             let x_2: *mut lean_object = lean_ctor_get(x_1, 0);
             let x_3: *mut lean_object = lean_ctor_get(x_2, 0);
             let x_4: *mut lean_object = lean_ctor_get(x_2, 2);
             let x_5: *mut lean_object = lean_ctor_get(x_2, 3);
             let x_6: *mut lean_object = lean_ctor_get(x_2, 4);
-            let x_7: *mut lean_object = closed_6();
-            let x_8: *mut lean_object = closed_7();
+            let x_7: *mut lean_object = closed_2();
+            let x_8: *mut lean_object = closed_3();
             lean_inc_n(x_3, 2);
             let x_9: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -2308,8 +1766,8 @@ pub mod init {
                 let x_23: *mut lean_object = lean_ctor_get(x_18, 3);
                 let x_24: *mut lean_object = lean_ctor_get(x_18, 4);
                 let jp_2 = |x_25: *mut lean_object, x_26: u8| -> *mut lean_object {
-                    let x_27: *mut lean_object = closed_8();
-                    let x_28: *mut lean_object = closed_9();
+                    let x_27: *mut lean_object = closed_4();
+                    let x_28: *mut lean_object = closed_5();
                     lean_inc_n(x_21, 1);
                     let x_29: *mut lean_object = {
                         let c = lean_alloc_closure(
@@ -2376,14 +1834,628 @@ pub mod init {
                             let x_39: *mut lean_object = l_StateRefT_x27_instMonad___redArg(x_38);
                             lean_inc_n(x_39, 1);
                             let x_40: *mut lean_object = l_ReaderT_instMonad___redArg(x_39);
-                            let x_41: *mut lean_object = closed_10();
-                            let x_42: *mut lean_object = closed_28();
+                            let x_41: *mut lean_object = closed_6();
+                            let x_42: *mut lean_object = closed_24();
+                            let x_43: *mut lean_object = lean_ctor_get(x_42, 0);
+                            let x_44: *mut lean_object =
+                                l_Lean_Meta_Sym_Arith_instInhabitedCommSemiring_default;
+                            let x_45: *mut lean_object = closed_34();
+                            lean_inc_n(x_40, 2);
+                            lean_inc_n(x_45, 1);
+                            let x_46: *mut lean_object = l_Lean_instAddErrorMessageContextOfAddMessageContextOfMonad___redArg(x_45, x_40);
+                            lean_inc_n(x_43, 1);
+                            lean_inc_n(x_41, 1);
+                            let x_47: *mut lean_object = {
+                                let o = lean_alloc_ctor(0, 3, 0);
+                                lean_ctor_set(o, 0, x_41);
+                                lean_ctor_set(o, 1, x_43);
+                                lean_ctor_set(o, 2, x_46);
+                                o
+                            };
+                            lean_inc_n(x_47, 1);
+                            lean_inc_n(x_44, 1);
+                            let x_48: *mut lean_object = {
+                                let c = lean_alloc_closure(l_Lean_Meta_Sym_Arith_instMonadCommSemiringNormM___lam__0___boxed as *mut core::ffi::c_void, 13, 3);
+                                lean_closure_set(c, 0, x_44);
+                                lean_closure_set(c, 1, x_40);
+                                lean_closure_set(c, 2, x_47);
+                                c
+                            };
+                            let x_49: *mut lean_object = {
+                                let c = lean_alloc_closure(l_Lean_Meta_Sym_Arith_instMonadCommSemiringNormM___lam__2___boxed as *mut core::ffi::c_void, 12, 2);
+                                lean_closure_set(c, 0, x_40);
+                                lean_closure_set(c, 1, x_47);
+                                c
+                            };
+                            let x_50: *mut lean_object = {
+                                let c = lean_alloc_closure(
+                                    l_Lean_Meta_Sym_Arith_getKind___boxed as *mut core::ffi::c_void,
+                                    9,
+                                    0,
+                                );
+                                c
+                            };
+                            let x_51: *mut lean_object = {
+                                let c = lean_alloc_closure(
+                                    l_ReaderT_bind___boxed as *mut core::ffi::c_void,
+                                    8,
+                                    7,
+                                );
+                                lean_closure_set(c, 0, lean_box(0));
+                                lean_closure_set(c, 1, lean_box(0));
+                                lean_closure_set(c, 2, x_39);
+                                lean_closure_set(c, 3, lean_box(0));
+                                lean_closure_set(c, 4, lean_box(0));
+                                lean_closure_set(c, 5, x_50);
+                                lean_closure_set(c, 6, x_48);
+                                c
+                            };
+                            let x_52: *mut lean_object = {
+                                let o = lean_alloc_ctor(0, 2, 0);
+                                lean_ctor_set(o, 0, x_51);
+                                lean_ctor_set(o, 1, x_49);
+                                o
+                            };
+                            x_52
+                        };
+                        match x_20 as u32 {
+                            0 => {
+                                lean_ctor_set(x_19, 1, x_28);
+                                lean_ctor_set(x_19, 0, x_35);
+                                jp_4(x_19)
+                            }
+                            1 => {
+                                let x_53: *mut lean_object = {
+                                    let o = lean_alloc_ctor(0, 2, 0);
+                                    lean_ctor_set(o, 0, x_35);
+                                    lean_ctor_set(o, 1, x_28);
+                                    o
+                                };
+                                jp_4(x_53)
+                            }
+                            _ => lean_internal_panic_unreachable(),
+                        }
+                    };
+                    match x_26 as u32 {
+                        0 => {
+                            lean_ctor_set(x_25, 4, x_32);
+                            lean_ctor_set(x_25, 3, x_33);
+                            lean_ctor_set(x_25, 2, x_34);
+                            lean_ctor_set(x_25, 1, x_27);
+                            lean_ctor_set(x_25, 0, x_31);
+                            jp_3(x_25)
+                        }
+                        1 => {
+                            let x_54: *mut lean_object = {
+                                let o = lean_alloc_ctor(0, 5, 0);
+                                lean_ctor_set(o, 0, x_31);
+                                lean_ctor_set(o, 1, x_27);
+                                lean_ctor_set(o, 2, x_34);
+                                lean_ctor_set(o, 3, x_33);
+                                lean_ctor_set(o, 4, x_32);
+                                o
+                            };
+                            jp_3(x_54)
+                        }
+                        _ => lean_internal_panic_unreachable(),
+                    }
+                };
+                let x_55: u8 = (!lean_is_exclusive(x_18)) as u8;
+                match x_55 as u32 {
+                    0 => {
+                        let x_56: *mut lean_object = lean_ctor_get(x_18, 1);
+                        lean_dec(x_56);
+                        jp_2(x_18, x_55)
+                    }
+                    1 => {
+                        lean_inc_n(x_24, 1);
+                        lean_inc_n(x_23, 1);
+                        lean_inc_n(x_22, 1);
+                        lean_inc_n(x_21, 1);
+                        lean_dec(x_18);
+                        jp_2(lean_box(0), x_55)
+                    }
+                    _ => lean_internal_panic_unreachable(),
+                }
+            };
+            let x_57: u8 = (!lean_is_exclusive(x_17)) as u8;
+            match x_57 as u32 {
+                0 => {
+                    let x_58: *mut lean_object = lean_ctor_get(x_17, 1);
+                    lean_dec(x_58);
+                    jp_1(x_17, x_57)
+                }
+                1 => {
+                    lean_inc_n(x_18, 1);
+                    lean_dec(x_17);
+                    jp_1(lean_box(0), x_57)
+                }
+                _ => lean_internal_panic_unreachable(),
+            }
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instMonadRingNormM`
+    pub unsafe fn init_l_Lean_Meta_Sym_Arith_instMonadRingNormM() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            let x_2: *mut lean_object = lean_ctor_get(x_1, 0);
+            let x_3: *mut lean_object = lean_ctor_get(x_2, 0);
+            let x_4: *mut lean_object = lean_ctor_get(x_2, 2);
+            let x_5: *mut lean_object = lean_ctor_get(x_2, 3);
+            let x_6: *mut lean_object = lean_ctor_get(x_2, 4);
+            let x_7: *mut lean_object = closed_2();
+            let x_8: *mut lean_object = closed_3();
+            lean_inc_n(x_3, 2);
+            let x_9: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_ReaderT_instFunctorOfMonad___redArg___lam__0 as *mut core::ffi::c_void,
+                    6,
+                    1,
+                );
+                lean_closure_set(c, 0, x_3);
+                c
+            };
+            let x_10: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_ReaderT_instFunctorOfMonad___redArg___lam__1 as *mut core::ffi::c_void,
+                    6,
+                    1,
+                );
+                lean_closure_set(c, 0, x_3);
+                c
+            };
+            let x_11: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_9);
+                lean_ctor_set(o, 1, x_10);
+                o
+            };
+            lean_inc_n(x_6, 1);
+            let x_12: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_ReaderT_instApplicativeOfMonad___redArg___lam__1 as *mut core::ffi::c_void,
+                    6,
+                    1,
+                );
+                lean_closure_set(c, 0, x_6);
+                c
+            };
+            lean_inc_n(x_5, 1);
+            let x_13: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_ReaderT_instApplicativeOfMonad___redArg___lam__3 as *mut core::ffi::c_void,
+                    6,
+                    1,
+                );
+                lean_closure_set(c, 0, x_5);
+                c
+            };
+            lean_inc_n(x_4, 1);
+            let x_14: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_ReaderT_instApplicativeOfMonad___redArg___lam__4 as *mut core::ffi::c_void,
+                    6,
+                    1,
+                );
+                lean_closure_set(c, 0, x_4);
+                c
+            };
+            lean_inc_n(x_7, 1);
+            let x_15: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 5, 0);
+                lean_ctor_set(o, 0, x_11);
+                lean_ctor_set(o, 1, x_7);
+                lean_ctor_set(o, 2, x_14);
+                lean_ctor_set(o, 3, x_13);
+                lean_ctor_set(o, 4, x_12);
+                o
+            };
+            lean_inc_n(x_8, 1);
+            let x_16: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_15);
+                lean_ctor_set(o, 1, x_8);
+                o
+            };
+            let x_17: *mut lean_object = l_StateRefT_x27_instMonad___redArg(x_16);
+            let x_18: *mut lean_object = lean_ctor_get(x_17, 0);
+            let jp_1 = |x_19: *mut lean_object, x_20: u8| -> *mut lean_object {
+                let x_21: *mut lean_object = lean_ctor_get(x_18, 0);
+                let x_22: *mut lean_object = lean_ctor_get(x_18, 2);
+                let x_23: *mut lean_object = lean_ctor_get(x_18, 3);
+                let x_24: *mut lean_object = lean_ctor_get(x_18, 4);
+                let jp_2 = |x_25: *mut lean_object, x_26: u8| -> *mut lean_object {
+                    let x_27: *mut lean_object = closed_4();
+                    let x_28: *mut lean_object = closed_5();
+                    lean_inc_n(x_21, 1);
+                    let x_29: *mut lean_object = {
+                        let c = lean_alloc_closure(
+                            l_ReaderT_instFunctorOfMonad___redArg___lam__0
+                                as *mut core::ffi::c_void,
+                            6,
+                            1,
+                        );
+                        lean_closure_set(c, 0, x_21);
+                        c
+                    };
+                    let x_30: *mut lean_object = {
+                        let c = lean_alloc_closure(
+                            l_ReaderT_instFunctorOfMonad___redArg___lam__1
+                                as *mut core::ffi::c_void,
+                            6,
+                            1,
+                        );
+                        lean_closure_set(c, 0, x_21);
+                        c
+                    };
+                    let x_31: *mut lean_object = {
+                        let o = lean_alloc_ctor(0, 2, 0);
+                        lean_ctor_set(o, 0, x_29);
+                        lean_ctor_set(o, 1, x_30);
+                        o
+                    };
+                    let x_32: *mut lean_object = {
+                        let c = lean_alloc_closure(
+                            l_ReaderT_instApplicativeOfMonad___redArg___lam__1
+                                as *mut core::ffi::c_void,
+                            6,
+                            1,
+                        );
+                        lean_closure_set(c, 0, x_24);
+                        c
+                    };
+                    let x_33: *mut lean_object = {
+                        let c = lean_alloc_closure(
+                            l_ReaderT_instApplicativeOfMonad___redArg___lam__3
+                                as *mut core::ffi::c_void,
+                            6,
+                            1,
+                        );
+                        lean_closure_set(c, 0, x_23);
+                        c
+                    };
+                    let x_34: *mut lean_object = {
+                        let c = lean_alloc_closure(
+                            l_ReaderT_instApplicativeOfMonad___redArg___lam__4
+                                as *mut core::ffi::c_void,
+                            6,
+                            1,
+                        );
+                        lean_closure_set(c, 0, x_22);
+                        c
+                    };
+                    lean_inc_n(x_27, 1);
+                    let jp_3 = |x_35: *mut lean_object| -> *mut lean_object {
+                        lean_inc_n(x_28, 1);
+                        let jp_4 = |x_36: *mut lean_object| -> *mut lean_object {
+                            let x_37: *mut lean_object = l_StateRefT_x27_instMonad___redArg(x_36);
+                            let x_38: *mut lean_object = l_ReaderT_instMonad___redArg(x_37);
+                            let x_39: *mut lean_object = l_StateRefT_x27_instMonad___redArg(x_38);
+                            lean_inc_n(x_39, 1);
+                            let x_40: *mut lean_object = l_ReaderT_instMonad___redArg(x_39);
+                            let x_41: *mut lean_object = closed_6();
+                            let x_42: *mut lean_object = closed_24();
+                            let x_43: *mut lean_object = lean_ctor_get(x_42, 0);
+                            let x_44: *mut lean_object =
+                                l_Lean_Meta_Sym_Arith_instInhabitedCommRing_default;
+                            let x_45: *mut lean_object =
+                                l_Lean_Meta_Sym_Arith_instInhabitedRing_default;
+                            let x_46: *mut lean_object = closed_34();
+                            lean_inc_n(x_40, 2);
+                            lean_inc_n(x_46, 1);
+                            let x_47: *mut lean_object = l_Lean_instAddErrorMessageContextOfAddMessageContextOfMonad___redArg(x_46, x_40);
+                            lean_inc_n(x_43, 1);
+                            lean_inc_n(x_41, 1);
+                            let x_48: *mut lean_object = {
+                                let o = lean_alloc_ctor(0, 3, 0);
+                                lean_ctor_set(o, 0, x_41);
+                                lean_ctor_set(o, 1, x_43);
+                                lean_ctor_set(o, 2, x_47);
+                                o
+                            };
+                            lean_inc_n(x_48, 1);
+                            lean_inc_n(x_45, 1);
+                            lean_inc_n(x_44, 1);
+                            let x_49: *mut lean_object = {
+                                let c = lean_alloc_closure(
+                                    l_Lean_Meta_Sym_Arith_instMonadRingNormM___lam__0___boxed
+                                        as *mut core::ffi::c_void,
+                                    14,
+                                    4,
+                                );
+                                lean_closure_set(c, 0, x_44);
+                                lean_closure_set(c, 1, x_45);
+                                lean_closure_set(c, 2, x_40);
+                                lean_closure_set(c, 3, x_48);
+                                c
+                            };
+                            let x_50: *mut lean_object = {
+                                let c = lean_alloc_closure(
+                                    l_Lean_Meta_Sym_Arith_instMonadRingNormM___lam__3___boxed
+                                        as *mut core::ffi::c_void,
+                                    12,
+                                    2,
+                                );
+                                lean_closure_set(c, 0, x_40);
+                                lean_closure_set(c, 1, x_48);
+                                c
+                            };
+                            let x_51: *mut lean_object = {
+                                let c = lean_alloc_closure(
+                                    l_Lean_Meta_Sym_Arith_getKind___boxed as *mut core::ffi::c_void,
+                                    9,
+                                    0,
+                                );
+                                c
+                            };
+                            let x_52: *mut lean_object = {
+                                let c = lean_alloc_closure(
+                                    l_ReaderT_bind___boxed as *mut core::ffi::c_void,
+                                    8,
+                                    7,
+                                );
+                                lean_closure_set(c, 0, lean_box(0));
+                                lean_closure_set(c, 1, lean_box(0));
+                                lean_closure_set(c, 2, x_39);
+                                lean_closure_set(c, 3, lean_box(0));
+                                lean_closure_set(c, 4, lean_box(0));
+                                lean_closure_set(c, 5, x_51);
+                                lean_closure_set(c, 6, x_49);
+                                c
+                            };
+                            let x_53: *mut lean_object = {
+                                let o = lean_alloc_ctor(0, 2, 0);
+                                lean_ctor_set(o, 0, x_52);
+                                lean_ctor_set(o, 1, x_50);
+                                o
+                            };
+                            x_53
+                        };
+                        match x_20 as u32 {
+                            0 => {
+                                lean_ctor_set(x_19, 1, x_28);
+                                lean_ctor_set(x_19, 0, x_35);
+                                jp_4(x_19)
+                            }
+                            1 => {
+                                let x_54: *mut lean_object = {
+                                    let o = lean_alloc_ctor(0, 2, 0);
+                                    lean_ctor_set(o, 0, x_35);
+                                    lean_ctor_set(o, 1, x_28);
+                                    o
+                                };
+                                jp_4(x_54)
+                            }
+                            _ => lean_internal_panic_unreachable(),
+                        }
+                    };
+                    match x_26 as u32 {
+                        0 => {
+                            lean_ctor_set(x_25, 4, x_32);
+                            lean_ctor_set(x_25, 3, x_33);
+                            lean_ctor_set(x_25, 2, x_34);
+                            lean_ctor_set(x_25, 1, x_27);
+                            lean_ctor_set(x_25, 0, x_31);
+                            jp_3(x_25)
+                        }
+                        1 => {
+                            let x_55: *mut lean_object = {
+                                let o = lean_alloc_ctor(0, 5, 0);
+                                lean_ctor_set(o, 0, x_31);
+                                lean_ctor_set(o, 1, x_27);
+                                lean_ctor_set(o, 2, x_34);
+                                lean_ctor_set(o, 3, x_33);
+                                lean_ctor_set(o, 4, x_32);
+                                o
+                            };
+                            jp_3(x_55)
+                        }
+                        _ => lean_internal_panic_unreachable(),
+                    }
+                };
+                let x_56: u8 = (!lean_is_exclusive(x_18)) as u8;
+                match x_56 as u32 {
+                    0 => {
+                        let x_57: *mut lean_object = lean_ctor_get(x_18, 1);
+                        lean_dec(x_57);
+                        jp_2(x_18, x_56)
+                    }
+                    1 => {
+                        lean_inc_n(x_24, 1);
+                        lean_inc_n(x_23, 1);
+                        lean_inc_n(x_22, 1);
+                        lean_inc_n(x_21, 1);
+                        lean_dec(x_18);
+                        jp_2(lean_box(0), x_56)
+                    }
+                    _ => lean_internal_panic_unreachable(),
+                }
+            };
+            let x_58: u8 = (!lean_is_exclusive(x_17)) as u8;
+            match x_58 as u32 {
+                0 => {
+                    let x_59: *mut lean_object = lean_ctor_get(x_17, 1);
+                    lean_dec(x_59);
+                    jp_1(x_17, x_58)
+                }
+                1 => {
+                    lean_inc_n(x_18, 1);
+                    lean_dec(x_17);
+                    jp_1(lean_box(0), x_58)
+                }
+                _ => lean_internal_panic_unreachable(),
+            }
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instMonadSemiringNormM`
+    pub unsafe fn init_l_Lean_Meta_Sym_Arith_instMonadSemiringNormM() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            let x_2: *mut lean_object = lean_ctor_get(x_1, 0);
+            let x_3: *mut lean_object = lean_ctor_get(x_2, 0);
+            let x_4: *mut lean_object = lean_ctor_get(x_2, 2);
+            let x_5: *mut lean_object = lean_ctor_get(x_2, 3);
+            let x_6: *mut lean_object = lean_ctor_get(x_2, 4);
+            let x_7: *mut lean_object = closed_2();
+            let x_8: *mut lean_object = closed_3();
+            lean_inc_n(x_3, 2);
+            let x_9: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_ReaderT_instFunctorOfMonad___redArg___lam__0 as *mut core::ffi::c_void,
+                    6,
+                    1,
+                );
+                lean_closure_set(c, 0, x_3);
+                c
+            };
+            let x_10: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_ReaderT_instFunctorOfMonad___redArg___lam__1 as *mut core::ffi::c_void,
+                    6,
+                    1,
+                );
+                lean_closure_set(c, 0, x_3);
+                c
+            };
+            let x_11: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_9);
+                lean_ctor_set(o, 1, x_10);
+                o
+            };
+            lean_inc_n(x_6, 1);
+            let x_12: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_ReaderT_instApplicativeOfMonad___redArg___lam__1 as *mut core::ffi::c_void,
+                    6,
+                    1,
+                );
+                lean_closure_set(c, 0, x_6);
+                c
+            };
+            lean_inc_n(x_5, 1);
+            let x_13: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_ReaderT_instApplicativeOfMonad___redArg___lam__3 as *mut core::ffi::c_void,
+                    6,
+                    1,
+                );
+                lean_closure_set(c, 0, x_5);
+                c
+            };
+            lean_inc_n(x_4, 1);
+            let x_14: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_ReaderT_instApplicativeOfMonad___redArg___lam__4 as *mut core::ffi::c_void,
+                    6,
+                    1,
+                );
+                lean_closure_set(c, 0, x_4);
+                c
+            };
+            lean_inc_n(x_7, 1);
+            let x_15: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 5, 0);
+                lean_ctor_set(o, 0, x_11);
+                lean_ctor_set(o, 1, x_7);
+                lean_ctor_set(o, 2, x_14);
+                lean_ctor_set(o, 3, x_13);
+                lean_ctor_set(o, 4, x_12);
+                o
+            };
+            lean_inc_n(x_8, 1);
+            let x_16: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_15);
+                lean_ctor_set(o, 1, x_8);
+                o
+            };
+            let x_17: *mut lean_object = l_StateRefT_x27_instMonad___redArg(x_16);
+            let x_18: *mut lean_object = lean_ctor_get(x_17, 0);
+            let jp_1 = |x_19: *mut lean_object, x_20: u8| -> *mut lean_object {
+                let x_21: *mut lean_object = lean_ctor_get(x_18, 0);
+                let x_22: *mut lean_object = lean_ctor_get(x_18, 2);
+                let x_23: *mut lean_object = lean_ctor_get(x_18, 3);
+                let x_24: *mut lean_object = lean_ctor_get(x_18, 4);
+                let jp_2 = |x_25: *mut lean_object, x_26: u8| -> *mut lean_object {
+                    let x_27: *mut lean_object = closed_4();
+                    let x_28: *mut lean_object = closed_5();
+                    lean_inc_n(x_21, 1);
+                    let x_29: *mut lean_object = {
+                        let c = lean_alloc_closure(
+                            l_ReaderT_instFunctorOfMonad___redArg___lam__0
+                                as *mut core::ffi::c_void,
+                            6,
+                            1,
+                        );
+                        lean_closure_set(c, 0, x_21);
+                        c
+                    };
+                    let x_30: *mut lean_object = {
+                        let c = lean_alloc_closure(
+                            l_ReaderT_instFunctorOfMonad___redArg___lam__1
+                                as *mut core::ffi::c_void,
+                            6,
+                            1,
+                        );
+                        lean_closure_set(c, 0, x_21);
+                        c
+                    };
+                    let x_31: *mut lean_object = {
+                        let o = lean_alloc_ctor(0, 2, 0);
+                        lean_ctor_set(o, 0, x_29);
+                        lean_ctor_set(o, 1, x_30);
+                        o
+                    };
+                    let x_32: *mut lean_object = {
+                        let c = lean_alloc_closure(
+                            l_ReaderT_instApplicativeOfMonad___redArg___lam__1
+                                as *mut core::ffi::c_void,
+                            6,
+                            1,
+                        );
+                        lean_closure_set(c, 0, x_24);
+                        c
+                    };
+                    let x_33: *mut lean_object = {
+                        let c = lean_alloc_closure(
+                            l_ReaderT_instApplicativeOfMonad___redArg___lam__3
+                                as *mut core::ffi::c_void,
+                            6,
+                            1,
+                        );
+                        lean_closure_set(c, 0, x_23);
+                        c
+                    };
+                    let x_34: *mut lean_object = {
+                        let c = lean_alloc_closure(
+                            l_ReaderT_instApplicativeOfMonad___redArg___lam__4
+                                as *mut core::ffi::c_void,
+                            6,
+                            1,
+                        );
+                        lean_closure_set(c, 0, x_22);
+                        c
+                    };
+                    lean_inc_n(x_27, 1);
+                    let jp_3 = |x_35: *mut lean_object| -> *mut lean_object {
+                        lean_inc_n(x_28, 1);
+                        let jp_4 = |x_36: *mut lean_object| -> *mut lean_object {
+                            let x_37: *mut lean_object = l_StateRefT_x27_instMonad___redArg(x_36);
+                            let x_38: *mut lean_object = l_ReaderT_instMonad___redArg(x_37);
+                            let x_39: *mut lean_object = l_StateRefT_x27_instMonad___redArg(x_38);
+                            lean_inc_n(x_39, 1);
+                            let x_40: *mut lean_object = l_ReaderT_instMonad___redArg(x_39);
+                            let x_41: *mut lean_object = closed_6();
+                            let x_42: *mut lean_object = closed_24();
                             let x_43: *mut lean_object = lean_ctor_get(x_42, 0);
                             let x_44: *mut lean_object =
                                 l_Lean_Meta_Sym_Arith_instInhabitedCommSemiring_default;
                             let x_45: *mut lean_object =
                                 l_Lean_Meta_Sym_Arith_instInhabitedSemiring_default;
-                            let x_46: *mut lean_object = closed_38();
+                            let x_46: *mut lean_object = closed_34();
                             lean_inc_n(x_40, 2);
                             lean_inc_n(x_46, 1);
                             let x_47: *mut lean_object = l_Lean_instAddErrorMessageContextOfAddMessageContextOfMonad___redArg(x_46, x_40);
@@ -2534,8 +2606,35 @@ pub mod init {
     /// `Lean.Meta.Sym.Arith.instMonadGetVarNormM`
     pub unsafe fn init_l_Lean_Meta_Sym_Arith_instMonadGetVarNormM() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_47();
+            let x_1: *mut lean_object = closed_38();
             lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instInhabitedNode.default`
+    pub unsafe fn init_l_Lean_Meta_Sym_Arith_instInhabitedNode_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_39();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.instInhabitedNode`
+    pub unsafe fn init_l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_instInhabitedNode()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Sym_Arith_instInhabitedNode_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Sym.Arith.instInhabitedRelKind.default`
+    pub unsafe fn init_l_Lean_Meta_Sym_Arith_instInhabitedRelKind_default() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
             x_1
         }
     }
@@ -2545,329 +2644,6 @@ pub mod init {
         unsafe {
             let x_1: u8 = 0u8;
             x_1
-        }
-    }
-
-    /// `Lean.Meta.Sym.Arith.instInhabitedKind`
-    pub unsafe fn init_l_Lean_Meta_Sym_Arith_instInhabitedKind() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Meta_Sym_Arith_instInhabitedKind_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Sym.Arith.instMonadRingNormM`
-    pub unsafe fn init_l_Lean_Meta_Sym_Arith_instMonadRingNormM() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_4();
-            let x_2: *mut lean_object = lean_ctor_get(x_1, 0);
-            let x_3: *mut lean_object = lean_ctor_get(x_2, 0);
-            let x_4: *mut lean_object = lean_ctor_get(x_2, 2);
-            let x_5: *mut lean_object = lean_ctor_get(x_2, 3);
-            let x_6: *mut lean_object = lean_ctor_get(x_2, 4);
-            let x_7: *mut lean_object = closed_6();
-            let x_8: *mut lean_object = closed_7();
-            lean_inc_n(x_3, 2);
-            let x_9: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_ReaderT_instFunctorOfMonad___redArg___lam__0 as *mut core::ffi::c_void,
-                    6,
-                    1,
-                );
-                lean_closure_set(c, 0, x_3);
-                c
-            };
-            let x_10: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_ReaderT_instFunctorOfMonad___redArg___lam__1 as *mut core::ffi::c_void,
-                    6,
-                    1,
-                );
-                lean_closure_set(c, 0, x_3);
-                c
-            };
-            let x_11: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_9);
-                lean_ctor_set(o, 1, x_10);
-                o
-            };
-            lean_inc_n(x_6, 1);
-            let x_12: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_ReaderT_instApplicativeOfMonad___redArg___lam__1 as *mut core::ffi::c_void,
-                    6,
-                    1,
-                );
-                lean_closure_set(c, 0, x_6);
-                c
-            };
-            lean_inc_n(x_5, 1);
-            let x_13: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_ReaderT_instApplicativeOfMonad___redArg___lam__3 as *mut core::ffi::c_void,
-                    6,
-                    1,
-                );
-                lean_closure_set(c, 0, x_5);
-                c
-            };
-            lean_inc_n(x_4, 1);
-            let x_14: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_ReaderT_instApplicativeOfMonad___redArg___lam__4 as *mut core::ffi::c_void,
-                    6,
-                    1,
-                );
-                lean_closure_set(c, 0, x_4);
-                c
-            };
-            lean_inc_n(x_7, 1);
-            let x_15: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 5, 0);
-                lean_ctor_set(o, 0, x_11);
-                lean_ctor_set(o, 1, x_7);
-                lean_ctor_set(o, 2, x_14);
-                lean_ctor_set(o, 3, x_13);
-                lean_ctor_set(o, 4, x_12);
-                o
-            };
-            lean_inc_n(x_8, 1);
-            let x_16: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_15);
-                lean_ctor_set(o, 1, x_8);
-                o
-            };
-            let x_17: *mut lean_object = l_StateRefT_x27_instMonad___redArg(x_16);
-            let x_18: *mut lean_object = lean_ctor_get(x_17, 0);
-            let jp_1 = |x_19: *mut lean_object, x_20: u8| -> *mut lean_object {
-                let x_21: *mut lean_object = lean_ctor_get(x_18, 0);
-                let x_22: *mut lean_object = lean_ctor_get(x_18, 2);
-                let x_23: *mut lean_object = lean_ctor_get(x_18, 3);
-                let x_24: *mut lean_object = lean_ctor_get(x_18, 4);
-                let jp_2 = |x_25: *mut lean_object, x_26: u8| -> *mut lean_object {
-                    let x_27: *mut lean_object = closed_8();
-                    let x_28: *mut lean_object = closed_9();
-                    lean_inc_n(x_21, 1);
-                    let x_29: *mut lean_object = {
-                        let c = lean_alloc_closure(
-                            l_ReaderT_instFunctorOfMonad___redArg___lam__0
-                                as *mut core::ffi::c_void,
-                            6,
-                            1,
-                        );
-                        lean_closure_set(c, 0, x_21);
-                        c
-                    };
-                    let x_30: *mut lean_object = {
-                        let c = lean_alloc_closure(
-                            l_ReaderT_instFunctorOfMonad___redArg___lam__1
-                                as *mut core::ffi::c_void,
-                            6,
-                            1,
-                        );
-                        lean_closure_set(c, 0, x_21);
-                        c
-                    };
-                    let x_31: *mut lean_object = {
-                        let o = lean_alloc_ctor(0, 2, 0);
-                        lean_ctor_set(o, 0, x_29);
-                        lean_ctor_set(o, 1, x_30);
-                        o
-                    };
-                    let x_32: *mut lean_object = {
-                        let c = lean_alloc_closure(
-                            l_ReaderT_instApplicativeOfMonad___redArg___lam__1
-                                as *mut core::ffi::c_void,
-                            6,
-                            1,
-                        );
-                        lean_closure_set(c, 0, x_24);
-                        c
-                    };
-                    let x_33: *mut lean_object = {
-                        let c = lean_alloc_closure(
-                            l_ReaderT_instApplicativeOfMonad___redArg___lam__3
-                                as *mut core::ffi::c_void,
-                            6,
-                            1,
-                        );
-                        lean_closure_set(c, 0, x_23);
-                        c
-                    };
-                    let x_34: *mut lean_object = {
-                        let c = lean_alloc_closure(
-                            l_ReaderT_instApplicativeOfMonad___redArg___lam__4
-                                as *mut core::ffi::c_void,
-                            6,
-                            1,
-                        );
-                        lean_closure_set(c, 0, x_22);
-                        c
-                    };
-                    lean_inc_n(x_27, 1);
-                    let jp_3 = |x_35: *mut lean_object| -> *mut lean_object {
-                        lean_inc_n(x_28, 1);
-                        let jp_4 = |x_36: *mut lean_object| -> *mut lean_object {
-                            let x_37: *mut lean_object = l_StateRefT_x27_instMonad___redArg(x_36);
-                            let x_38: *mut lean_object = l_ReaderT_instMonad___redArg(x_37);
-                            let x_39: *mut lean_object = l_StateRefT_x27_instMonad___redArg(x_38);
-                            lean_inc_n(x_39, 1);
-                            let x_40: *mut lean_object = l_ReaderT_instMonad___redArg(x_39);
-                            let x_41: *mut lean_object = closed_10();
-                            let x_42: *mut lean_object = closed_28();
-                            let x_43: *mut lean_object = lean_ctor_get(x_42, 0);
-                            let x_44: *mut lean_object =
-                                l_Lean_Meta_Sym_Arith_instInhabitedCommRing_default;
-                            let x_45: *mut lean_object =
-                                l_Lean_Meta_Sym_Arith_instInhabitedRing_default;
-                            let x_46: *mut lean_object = closed_38();
-                            lean_inc_n(x_40, 2);
-                            lean_inc_n(x_46, 1);
-                            let x_47: *mut lean_object = l_Lean_instAddErrorMessageContextOfAddMessageContextOfMonad___redArg(x_46, x_40);
-                            lean_inc_n(x_43, 1);
-                            lean_inc_n(x_41, 1);
-                            let x_48: *mut lean_object = {
-                                let o = lean_alloc_ctor(0, 3, 0);
-                                lean_ctor_set(o, 0, x_41);
-                                lean_ctor_set(o, 1, x_43);
-                                lean_ctor_set(o, 2, x_47);
-                                o
-                            };
-                            lean_inc_n(x_48, 1);
-                            lean_inc_n(x_45, 1);
-                            lean_inc_n(x_44, 1);
-                            let x_49: *mut lean_object = {
-                                let c = lean_alloc_closure(
-                                    l_Lean_Meta_Sym_Arith_instMonadRingNormM___lam__0___boxed
-                                        as *mut core::ffi::c_void,
-                                    14,
-                                    4,
-                                );
-                                lean_closure_set(c, 0, x_44);
-                                lean_closure_set(c, 1, x_45);
-                                lean_closure_set(c, 2, x_40);
-                                lean_closure_set(c, 3, x_48);
-                                c
-                            };
-                            let x_50: *mut lean_object = {
-                                let c = lean_alloc_closure(
-                                    l_Lean_Meta_Sym_Arith_instMonadRingNormM___lam__3___boxed
-                                        as *mut core::ffi::c_void,
-                                    12,
-                                    2,
-                                );
-                                lean_closure_set(c, 0, x_40);
-                                lean_closure_set(c, 1, x_48);
-                                c
-                            };
-                            let x_51: *mut lean_object = {
-                                let c = lean_alloc_closure(
-                                    l_Lean_Meta_Sym_Arith_getKind___boxed as *mut core::ffi::c_void,
-                                    9,
-                                    0,
-                                );
-                                c
-                            };
-                            let x_52: *mut lean_object = {
-                                let c = lean_alloc_closure(
-                                    l_ReaderT_bind___boxed as *mut core::ffi::c_void,
-                                    8,
-                                    7,
-                                );
-                                lean_closure_set(c, 0, lean_box(0));
-                                lean_closure_set(c, 1, lean_box(0));
-                                lean_closure_set(c, 2, x_39);
-                                lean_closure_set(c, 3, lean_box(0));
-                                lean_closure_set(c, 4, lean_box(0));
-                                lean_closure_set(c, 5, x_51);
-                                lean_closure_set(c, 6, x_49);
-                                c
-                            };
-                            let x_53: *mut lean_object = {
-                                let o = lean_alloc_ctor(0, 2, 0);
-                                lean_ctor_set(o, 0, x_52);
-                                lean_ctor_set(o, 1, x_50);
-                                o
-                            };
-                            x_53
-                        };
-                        match x_20 as u32 {
-                            0 => {
-                                lean_ctor_set(x_19, 1, x_28);
-                                lean_ctor_set(x_19, 0, x_35);
-                                jp_4(x_19)
-                            }
-                            1 => {
-                                let x_54: *mut lean_object = {
-                                    let o = lean_alloc_ctor(0, 2, 0);
-                                    lean_ctor_set(o, 0, x_35);
-                                    lean_ctor_set(o, 1, x_28);
-                                    o
-                                };
-                                jp_4(x_54)
-                            }
-                            _ => lean_internal_panic_unreachable(),
-                        }
-                    };
-                    match x_26 as u32 {
-                        0 => {
-                            lean_ctor_set(x_25, 4, x_32);
-                            lean_ctor_set(x_25, 3, x_33);
-                            lean_ctor_set(x_25, 2, x_34);
-                            lean_ctor_set(x_25, 1, x_27);
-                            lean_ctor_set(x_25, 0, x_31);
-                            jp_3(x_25)
-                        }
-                        1 => {
-                            let x_55: *mut lean_object = {
-                                let o = lean_alloc_ctor(0, 5, 0);
-                                lean_ctor_set(o, 0, x_31);
-                                lean_ctor_set(o, 1, x_27);
-                                lean_ctor_set(o, 2, x_34);
-                                lean_ctor_set(o, 3, x_33);
-                                lean_ctor_set(o, 4, x_32);
-                                o
-                            };
-                            jp_3(x_55)
-                        }
-                        _ => lean_internal_panic_unreachable(),
-                    }
-                };
-                let x_56: u8 = (!lean_is_exclusive(x_18)) as u8;
-                match x_56 as u32 {
-                    0 => {
-                        let x_57: *mut lean_object = lean_ctor_get(x_18, 1);
-                        lean_dec(x_57);
-                        jp_2(x_18, x_56)
-                    }
-                    1 => {
-                        lean_inc_n(x_24, 1);
-                        lean_inc_n(x_23, 1);
-                        lean_inc_n(x_22, 1);
-                        lean_inc_n(x_21, 1);
-                        lean_dec(x_18);
-                        jp_2(lean_box(0), x_56)
-                    }
-                    _ => lean_internal_panic_unreachable(),
-                }
-            };
-            let x_58: u8 = (!lean_is_exclusive(x_17)) as u8;
-            match x_58 as u32 {
-                0 => {
-                    let x_59: *mut lean_object = lean_ctor_get(x_17, 1);
-                    lean_dec(x_59);
-                    jp_1(x_17, x_58)
-                }
-                1 => {
-                    lean_inc_n(x_18, 1);
-                    lean_dec(x_17);
-                    jp_1(lean_box(0), x_58)
-                }
-                _ => lean_internal_panic_unreachable(),
-            }
         }
     }
 }

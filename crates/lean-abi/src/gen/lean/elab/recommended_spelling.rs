@@ -145,16 +145,6 @@ pub mod init {
         }
     }
 
-    /// `Lean.Elab.Term.Doc.elabRecommendedSpelling._boxed_const_1`
-    pub unsafe fn init_l_Lean_Elab_Term_Doc_elabRecommendedSpelling___boxed__const__1()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: usize = 0usize;
-            let x_2: *mut lean_object = lean_box_usize(x_1);
-            x_2
-        }
-    }
-
     /// `_private.Lean.Elab.RecommendedSpelling.0.Lean.Elab.Term.Doc.elabRecommendedSpelling._regBuiltin.Lean.Elab.Term.Doc.elabRecommendedSpelling_1`
     pub unsafe fn reg_l___private_Lean_Elab_RecommendedSpelling_0__Lean_Elab_Term_Doc_elabRecommendedSpelling___regBuiltin_Lean_Elab_Term_Doc_elabRecommendedSpelling__1()
     -> *mut lean_object {

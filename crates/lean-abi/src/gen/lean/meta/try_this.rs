@@ -181,32 +181,6 @@ pub mod init {
 
     unsafe extern "C" {
         fn l_Lean_Json_mkObj(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_Meta_Tactic_TryThis_instCoeStringSuggestionText___lam__0(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Meta_Tactic_TryThis_instCoeSuggestionTextSuggestion___lam__0(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-        static l_Lean_Meta_Tactic_TryThis_instImpl_00___x40_Lean_Meta_TryThis_3141183573____hygCtx___hyg_12_:
-            *mut lean_object;
-        static l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestionText_default: *mut lean_object;
-        static l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestion_default: *mut lean_object;
-        fn l_Lean_Meta_Tactic_TryThis_instToJsonSuggestionStyle___lam__0___boxed(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Meta_Tactic_TryThis_instToMessageDataSuggestionText___lam__0(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Meta_Tactic_TryThis_instToMessageDataSuggestion___lam__0(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Name_mkStr5(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-        ) -> *mut lean_object;
     }
 
     /// `Lean.Meta.Tactic.TryThis.SuggestionStyle.success._closed_0`
@@ -352,108 +326,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Tactic.TryThis.instInhabitedSuggestionText.default._closed_0`
-    unsafe fn closed_11() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = lean_box(0);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.Tactic.TryThis.instInhabitedSuggestion.default._closed_0`
-    unsafe fn closed_12() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object =
-                l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestionText_default;
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 6, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                lean_ctor_set(o, 2, x_1);
-                lean_ctor_set(o, 3, x_1);
-                lean_ctor_set(o, 4, x_1);
-                lean_ctor_set(o, 5, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.Tactic.TryThis.instToJsonSuggestionStyle._closed_0`
-    unsafe fn closed_13() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Tactic_TryThis_instToJsonSuggestionStyle___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.TryThis.instToMessageDataSuggestionText._closed_0`
-    unsafe fn closed_14() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Tactic_TryThis_instToMessageDataSuggestionText___lam__0
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.TryThis.instCoeStringSuggestionText._closed_0`
-    unsafe fn closed_15() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Tactic_TryThis_instCoeStringSuggestionText___lam__0
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.TryThis.instCoeSuggestionTextSuggestion._closed_0`
-    unsafe fn closed_16() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Tactic_TryThis_instCoeSuggestionTextSuggestion___lam__0
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
     /// `Lean.Meta.Tactic.TryThis.SuggestionStyle.asInaccessible._closed_0`
-    unsafe fn closed_21() -> *mut lean_object {
+    unsafe fn closed_15() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "goal-inaccessible pointer dim".as_ptr() as *const core::ffi::c_char,
@@ -464,9 +338,9 @@ pub mod init {
     }
 
     /// `Lean.Meta.Tactic.TryThis.SuggestionStyle.asInaccessible._closed_1`
-    unsafe fn closed_20() -> *mut lean_object {
+    unsafe fn closed_14() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_21();
+            let x_1: *mut lean_object = closed_15();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let o = lean_alloc_ctor(3, 1, 0);
@@ -478,9 +352,9 @@ pub mod init {
     }
 
     /// `Lean.Meta.Tactic.TryThis.SuggestionStyle.asInaccessible._closed_2`
-    unsafe fn closed_19() -> *mut lean_object {
+    unsafe fn closed_13() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_20();
+            let x_1: *mut lean_object = closed_14();
             let x_2: *mut lean_object = closed_5();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -495,10 +369,10 @@ pub mod init {
     }
 
     /// `Lean.Meta.Tactic.TryThis.SuggestionStyle.asInaccessible._closed_3`
-    unsafe fn closed_18() -> *mut lean_object {
+    unsafe fn closed_12() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_19();
+            let x_2: *mut lean_object = closed_13();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(1, 2, 0);
@@ -511,89 +385,28 @@ pub mod init {
     }
 
     /// `Lean.Meta.Tactic.TryThis.SuggestionStyle.asInaccessible._closed_4`
-    unsafe fn closed_17() -> *mut lean_object {
+    unsafe fn closed_11() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_18();
+            let x_1: *mut lean_object = closed_12();
             let x_2: *mut lean_object = l_Lean_Json_mkObj(x_1);
             x_2
         }
     }
 
-    /// `Lean.Meta.Tactic.TryThis.instImpl._closed_4._@.Lean.Meta.TryThis.3141183573._hygCtx._hyg.12`
-    unsafe fn closed_23() -> *mut lean_object {
+    /// `Lean.Meta.Tactic.TryThis.instInhabitedSuggestionStyle._aux_1`
+    pub unsafe fn init_l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestionStyle___aux__1()
+    -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("TryThisInfo".as_ptr() as *const core::ffi::c_char, 11);
+            let x_1: *mut lean_object = lean_box(0);
             x_1
         }
     }
 
-    /// `Lean.Meta.Tactic.TryThis.instImpl._closed_3._@.Lean.Meta.TryThis.3141183573._hygCtx._hyg.12`
-    unsafe fn closed_24() -> *mut lean_object {
+    /// `Lean.Meta.Tactic.TryThis.instInhabitedSuggestionStyle`
+    pub unsafe fn init_l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestionStyle() -> *mut lean_object
+    {
         unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("TryThis".as_ptr() as *const core::ffi::c_char, 7);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.TryThis.instImpl._closed_2._@.Lean.Meta.TryThis.3141183573._hygCtx._hyg.12`
-    unsafe fn closed_25() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Tactic".as_ptr() as *const core::ffi::c_char, 6);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.TryThis.instImpl._closed_1._@.Lean.Meta.TryThis.3141183573._hygCtx._hyg.12`
-    unsafe fn closed_26() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Meta".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.TryThis.instImpl._closed_0._@.Lean.Meta.TryThis.3141183573._hygCtx._hyg.12`
-    unsafe fn closed_27() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.TryThis.instImpl._closed_5._@.Lean.Meta.TryThis.3141183573._hygCtx._hyg.12`
-    unsafe fn closed_22() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_23();
-            let x_2: *mut lean_object = closed_24();
-            let x_3: *mut lean_object = closed_25();
-            let x_4: *mut lean_object = closed_26();
-            let x_5: *mut lean_object = closed_27();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            lean_inc_n(x_5, 1);
-            let x_6: *mut lean_object = l_Lean_Name_mkStr5(x_5, x_4, x_3, x_2, x_1);
-            x_6
-        }
-    }
-
-    /// `Lean.Meta.Tactic.TryThis.instToMessageDataSuggestion._closed_0`
-    unsafe fn closed_28() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Tactic_TryThis_instToMessageDataSuggestion___lam__0
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
+            let x_1: *mut lean_object = lean_box(0);
             x_1
         }
     }
@@ -617,138 +430,12 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Tactic.TryThis.instInhabitedSuggestionText.default`
-    pub unsafe fn init_l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestionText_default()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_11();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.TryThis.instInhabitedSuggestion.default`
-    pub unsafe fn init_l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestion_default()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_12();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.TryThis.instInhabitedSuggestionText`
-    pub unsafe fn init_l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestionText() -> *mut lean_object
-    {
-        unsafe {
-            let x_1: *mut lean_object =
-                l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestionText_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.TryThis.instInhabitedSuggestion`
-    pub unsafe fn init_l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestion() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestion_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.TryThis.instToJsonSuggestionStyle`
-    pub unsafe fn init_l_Lean_Meta_Tactic_TryThis_instToJsonSuggestionStyle() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_13();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.TryThis.instToMessageDataSuggestionText`
-    pub unsafe fn init_l_Lean_Meta_Tactic_TryThis_instToMessageDataSuggestionText()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_14();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.TryThis.instCoeStringSuggestionText`
-    pub unsafe fn init_l_Lean_Meta_Tactic_TryThis_instCoeStringSuggestionText() -> *mut lean_object
-    {
-        unsafe {
-            let x_1: *mut lean_object = closed_15();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.TryThis.instCoeSuggestionTextSuggestion`
-    pub unsafe fn init_l_Lean_Meta_Tactic_TryThis_instCoeSuggestionTextSuggestion()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_16();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.TryThis.instInhabitedSuggestionStyle._aux_1`
-    pub unsafe fn init_l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestionStyle___aux__1()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            x_1
-        }
-    }
-
     /// `Lean.Meta.Tactic.TryThis.SuggestionStyle.asInaccessible`
     pub unsafe fn init_l_Lean_Meta_Tactic_TryThis_SuggestionStyle_asInaccessible()
     -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_17();
+            let x_1: *mut lean_object = closed_11();
             lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.TryThis.instImpl._@.Lean.Meta.TryThis.3141183573._hygCtx._hyg.12`
-    pub unsafe fn init_l_Lean_Meta_Tactic_TryThis_instImpl_00___x40_Lean_Meta_TryThis_3141183573____hygCtx___hyg_12_()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_22();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.TryThis.instToMessageDataSuggestion`
-    pub unsafe fn init_l_Lean_Meta_Tactic_TryThis_instToMessageDataSuggestion() -> *mut lean_object
-    {
-        unsafe {
-            let x_1: *mut lean_object = closed_28();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.TryThis.instTypeNameTryThisInfo`
-    pub unsafe fn init_l_Lean_Meta_Tactic_TryThis_instTypeNameTryThisInfo() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Meta_Tactic_TryThis_instImpl_00___x40_Lean_Meta_TryThis_3141183573____hygCtx___hyg_12_;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.TryThis.instInhabitedSuggestionStyle`
-    pub unsafe fn init_l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestionStyle() -> *mut lean_object
-    {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
             x_1
         }
     }

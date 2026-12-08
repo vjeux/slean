@@ -1263,16 +1263,6 @@ pub mod init {
         }
     }
 
-    /// `Lean.Elab.Term.ToDepElimPattern.main._redArg._boxed_const_1`
-    pub unsafe fn init_l_Lean_Elab_Term_ToDepElimPattern_main___redArg___boxed__const__1()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: usize = 0usize;
-            let x_2: *mut lean_object = lean_box_usize(x_1);
-            x_2
-        }
-    }
-
     /// `Lean.Elab.Term.instInhabitedDiscr.default`
     pub unsafe fn init_l_Lean_Elab_Term_instInhabitedDiscr_default() -> *mut lean_object {
         unsafe {

@@ -235,147 +235,10 @@ pub mod init {
     #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
     use slean_rt::lean::*;
 
-    unsafe extern "C" {
-        fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
-    }
-
-    /// `Lean.Meta.Rewrites.droppedKeys._closed_0`
-    unsafe fn closed_5() -> *mut lean_object {
+    /// `Lean.Meta.Rewrites.forwardWeight`
+    pub unsafe fn init_l_Lean_Meta_Rewrites_forwardWeight() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = lean_box(3);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.Rewrites.droppedKeys._closed_3`
-    unsafe fn closed_4() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_5();
-            let x_2: *mut lean_object = lean_box(3);
-            lean_inc_n(x_1, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.Rewrites.droppedKeys._closed_4`
-    unsafe fn closed_3() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_4();
-            let x_2: *mut lean_object = lean_box(3);
-            lean_inc_n(x_1, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `_private.Lean.Meta.Tactic.Rewrites.0.Lean.Meta.Rewrites.addImport._lam_0._closed_1`
-    unsafe fn closed_8() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Eq".as_ptr() as *const core::ffi::c_char, 2);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Rewrites.droppedKeys._closed_1`
-    unsafe fn closed_7() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_8();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Rewrites.droppedKeys._closed_2`
-    unsafe fn closed_6() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(3);
-            let x_2: *mut lean_object = closed_7();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.Rewrites.droppedKeys._closed_5`
-    unsafe fn closed_2() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_3();
-            let x_2: *mut lean_object = closed_6();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.Rewrites.droppedKeys._closed_6`
-    unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_2();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.Rewrites.droppedKeys._closed_7`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_1();
-            let x_2: *mut lean_object = closed_5();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `_private.Lean.Meta.Tactic.Rewrites.0.Lean.Meta.Rewrites.constantsPerImportTask`
-    pub unsafe fn init_l___private_Lean_Meta_Tactic_Rewrites_0__Lean_Meta_Rewrites_constantsPerImportTask()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(6500);
+            let x_1: *mut lean_object = lean_box(2);
             x_1
         }
     }
@@ -388,19 +251,11 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Rewrites.forwardWeight`
-    pub unsafe fn init_l_Lean_Meta_Rewrites_forwardWeight() -> *mut lean_object {
+    /// `_private.Lean.Meta.Tactic.Rewrites.0.Lean.Meta.Rewrites.constantsPerImportTask`
+    pub unsafe fn init_l___private_Lean_Meta_Tactic_Rewrites_0__Lean_Meta_Rewrites_constantsPerImportTask()
+    -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = lean_box(2);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Rewrites.droppedKeys`
-    pub unsafe fn init_l_Lean_Meta_Rewrites_droppedKeys() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
+            let x_1: *mut lean_object = lean_box(6500);
             x_1
         }
     }

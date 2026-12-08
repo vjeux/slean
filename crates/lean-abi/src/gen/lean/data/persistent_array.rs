@@ -183,29 +183,13 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
-        fn l_Lean_PersistentArray_Stats_toString(a0: *mut lean_object) -> *mut lean_object;
         fn l_Nat_pow(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
         fn l_Nat_shiftRight(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
         static l_System_Platform_numBits: *mut lean_object;
     }
 
-    /// `Lean.PersistentArray.instToStringStats._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_PersistentArray_Stats_toString as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
     /// `Lean.PersistentArray.tooBig._closed_0`
-    unsafe fn closed_2() -> *mut lean_object {
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_System_Platform_numBits;
             let x_2: *mut lean_object = lean_box(2);
@@ -215,10 +199,10 @@ pub mod init {
     }
 
     /// `Lean.PersistentArray.tooBig._closed_1`
-    unsafe fn closed_1() -> *mut lean_object {
+    unsafe fn closed_0() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(3);
-            let x_2: *mut lean_object = closed_2();
+            let x_2: *mut lean_object = closed_1();
             let x_3: *mut lean_object = l_Nat_shiftRight(x_2, x_1);
             x_3
         }
@@ -228,15 +212,6 @@ pub mod init {
     pub unsafe fn init_l_Lean_PersistentArray_initShift() -> usize {
         unsafe {
             let x_1: usize = 5usize;
-            x_1
-        }
-    }
-
-    /// `Lean.PersistentArray.instToStringStats`
-    pub unsafe fn init_l_Lean_PersistentArray_instToStringStats() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
             x_1
         }
     }
@@ -252,7 +227,7 @@ pub mod init {
     /// `Lean.PersistentArray.tooBig`
     pub unsafe fn init_l_Lean_PersistentArray_tooBig() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1();
+            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
         }

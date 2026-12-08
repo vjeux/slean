@@ -12,34 +12,13 @@ pub mod init {
             a1: *mut lean_object,
             a2: *mut lean_object,
         ) -> *mut lean_object;
-        fn l_Lean_NameSet_append(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_NameSet_instInsertName___lam__0(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_NameSet_instInter___lam__1(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_NameSet_instSDiff___lam__1(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_NameSet_instSingletonName___lam__0(a0: *mut lean_object) -> *mut lean_object;
         fn l_Lean_SMap_empty___redArg() -> *mut lean_object;
     }
 
-    /// `Lean.NameSet.instSDiff._closed_0`
+    /// `Lean.NameSSet.empty._closed_0`
     unsafe fn closed_0() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_NameSet_instSDiff___lam__1 as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
+            let x_1: *mut lean_object = l_Lean_SMap_empty___redArg();
             x_1
         }
     }
@@ -70,72 +49,32 @@ pub mod init {
         }
     }
 
-    /// `Lean.NameSet.instInter._closed_0`
-    unsafe fn closed_3() -> *mut lean_object {
+    /// `Lean.NameSet.empty`
+    pub unsafe fn init_l_Lean_NameSet_empty() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_NameSet_instInter___lam__1 as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
+            let x_1: *mut lean_object = lean_box(1);
             x_1
         }
     }
 
-    /// `Lean.NameSet.instAppend._closed_0`
-    unsafe fn closed_4() -> *mut lean_object {
+    /// `Lean.NameSet.instEmptyCollection`
+    pub unsafe fn init_l_Lean_NameSet_instEmptyCollection() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_Lean_NameSet_append as *mut core::ffi::c_void, 2, 0);
-                c
-            };
+            let x_1: *mut lean_object = lean_box(1);
             x_1
         }
     }
 
-    /// `Lean.NameSSet.empty._closed_0`
-    unsafe fn closed_5() -> *mut lean_object {
+    /// `Lean.NameSet.instInhabited`
+    pub unsafe fn init_l_Lean_NameSet_instInhabited() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = l_Lean_SMap_empty___redArg();
+            let x_1: *mut lean_object = lean_box(1);
             x_1
         }
     }
 
-    /// `Lean.NameSet.instSingletonName._closed_0`
-    unsafe fn closed_6() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_NameSet_instSingletonName___lam__0 as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.NameSet.instInsertName._closed_0`
-    unsafe fn closed_7() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_NameSet_instInsertName___lam__0 as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.NameSet.instSDiff`
-    pub unsafe fn init_l_Lean_NameSet_instSDiff() -> *mut lean_object {
+    /// `Lean.NameSSet.empty`
+    pub unsafe fn init_l_Lean_NameSSet_empty() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
@@ -143,28 +82,28 @@ pub mod init {
         }
     }
 
-    /// `Lean.NameHashSet.instInhabited`
-    pub unsafe fn init_l_Lean_NameHashSet_instInhabited() -> *mut lean_object {
+    /// `Lean.NameSSet.instEmptyCollection`
+    pub unsafe fn init_l_Lean_NameSSet_instEmptyCollection() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.NameSSet.instInhabited`
+    pub unsafe fn init_l_Lean_NameSSet_instInhabited() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.NameHashSet.empty`
+    pub unsafe fn init_l_Lean_NameHashSet_empty() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_1();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.NameSet.instInter`
-    pub unsafe fn init_l_Lean_NameSet_instInter() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_3();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.NameSet.instAppend`
-    pub unsafe fn init_l_Lean_NameSet_instAppend() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_4();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -179,88 +118,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.NameSSet.instEmptyCollection`
-    pub unsafe fn init_l_Lean_NameSSet_instEmptyCollection() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_5();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.NameSSet.instInhabited`
-    pub unsafe fn init_l_Lean_NameSSet_instInhabited() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_5();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.NameSet.instSingletonName`
-    pub unsafe fn init_l_Lean_NameSet_instSingletonName() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_6();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.NameSSet.empty`
-    pub unsafe fn init_l_Lean_NameSSet_empty() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_5();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.NameSet.instEmptyCollection`
-    pub unsafe fn init_l_Lean_NameSet_instEmptyCollection() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(1);
-            x_1
-        }
-    }
-
-    /// `Lean.NameSet.instInsertName`
-    pub unsafe fn init_l_Lean_NameSet_instInsertName() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_7();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.NameSet.empty`
-    pub unsafe fn init_l_Lean_NameSet_empty() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(1);
-            x_1
-        }
-    }
-
-    /// `Lean.NameHashSet.empty`
-    pub unsafe fn init_l_Lean_NameHashSet_empty() -> *mut lean_object {
+    /// `Lean.NameHashSet.instInhabited`
+    pub unsafe fn init_l_Lean_NameHashSet_instInhabited() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_1();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.NameSet.instInhabited`
-    pub unsafe fn init_l_Lean_NameSet_instInhabited() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(1);
-            x_1
-        }
-    }
-
-    /// `Lean.NameSet.instUnion`
-    pub unsafe fn init_l_Lean_NameSet_instUnion() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_4();
             lean_inc_n(x_1, 1);
             x_1
         }

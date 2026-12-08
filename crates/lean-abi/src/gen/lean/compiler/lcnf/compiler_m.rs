@@ -269,16 +269,7 @@ pub mod init {
         ) -> *mut lean_object;
         static l_Lean_Compiler_LCNF_CompilerM_instInhabitedContext_default: *mut lean_object;
         static l_Lean_Compiler_LCNF_CompilerM_instInhabitedState_default: *mut lean_object;
-        fn l_Lean_Compiler_LCNF_instAddMessageContextCompilerM___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-        ) -> *mut lean_object;
         static l_Lean_Compiler_LCNF_instInhabitedConfigOptions_default: *mut lean_object;
-        static l_Lean_Compiler_LCNF_instInhabitedNormFVarResult_default: *mut lean_object;
         fn l_Lean_Compiler_LCNF_instMonadCompilerM___lam__0___boxed(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -420,16 +411,19 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.instInhabitedNormFVarResult.default._closed_0`
+    /// `Lean.Compiler.LCNF.CompilerM.instInhabitedContext.default._closed_0`
     unsafe fn closed_4() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 1, 0);
+            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_instInhabitedConfigOptions_default;
+            let x_2: u8 = 0u8;
+            lean_inc_n(x_1, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 1);
                 lean_ctor_set(o, 0, x_1);
                 o
             };
-            x_2
+            lean_ctor_set_uint8(x_3, 1 * 8 + 0, x_2);
+            x_3
         }
     }
 
@@ -513,38 +507,6 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.CompilerM.instInhabitedContext.default._closed_0`
-    unsafe fn closed_11() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_instInhabitedConfigOptions_default;
-            let x_2: u8 = 0u8;
-            lean_inc_n(x_1, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 1, 1);
-                lean_ctor_set(o, 0, x_1);
-                o
-            };
-            lean_ctor_set_uint8(x_3, 1 * 8 + 0, x_2);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instAddMessageContextCompilerM._closed_0`
-    unsafe fn closed_12() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_instAddMessageContextCompilerM___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    6,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
     /// `Lean.Compiler.LCNF.instInhabitedPhase.default`
     pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedPhase_default() -> u8 {
         unsafe {
@@ -553,11 +515,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.CompilerM.instInhabitedContext`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_CompilerM_instInhabitedContext() -> *mut lean_object {
+    /// `Lean.Compiler.LCNF.instInhabitedPhase`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedPhase() -> u8 {
         unsafe {
-            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_CompilerM_instInhabitedContext_default;
-            lean_inc_n(x_1, 1);
+            let x_1: u8 = 0u8;
             x_1
         }
     }
@@ -572,20 +533,29 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.instInhabitedNormFVarResult`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedNormFVarResult() -> *mut lean_object {
+    /// `Lean.Compiler.LCNF.CompilerM.instInhabitedState`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_CompilerM_instInhabitedState() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_instInhabitedNormFVarResult_default;
+            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_CompilerM_instInhabitedState_default;
             lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `Lean.Compiler.LCNF.instInhabitedNormFVarResult.default`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedNormFVarResult_default() -> *mut lean_object
-    {
+    /// `Lean.Compiler.LCNF.CompilerM.instInhabitedContext.default`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_CompilerM_instInhabitedContext_default()
+    -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_4();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.CompilerM.instInhabitedContext`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_CompilerM_instInhabitedContext() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_CompilerM_instInhabitedContext_default;
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -819,42 +789,6 @@ pub mod init {
                 }
                 _ => lean_internal_panic_unreachable(),
             }
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.CompilerM.instInhabitedContext.default`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_CompilerM_instInhabitedContext_default()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_11();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instAddMessageContextCompilerM`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_instAddMessageContextCompilerM() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_12();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.CompilerM.instInhabitedState`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_CompilerM_instInhabitedState() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_CompilerM_instInhabitedState_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instInhabitedPhase`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedPhase() -> u8 {
-        unsafe {
-            let x_1: u8 = 0u8;
-            x_1
         }
     }
 }

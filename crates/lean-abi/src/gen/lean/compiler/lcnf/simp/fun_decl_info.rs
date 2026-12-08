@@ -97,10 +97,6 @@ pub mod init {
             a2: *mut lean_object,
         ) -> *mut lean_object;
         static l_Lean_Compiler_LCNF_Simp_instInhabitedFunDeclInfoMap_default: *mut lean_object;
-        fn l_Lean_Compiler_LCNF_Simp_instReprFunDeclInfo_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
     }
 
     /// `Lean.Compiler.LCNF.Simp.instInhabitedFunDeclInfoMap.default._closed_0`
@@ -129,37 +125,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.Simp.instReprFunDeclInfo._closed_0`
-    unsafe fn closed_2() -> *mut lean_object {
+    /// `Lean.Compiler.LCNF.Simp.instInhabitedFunDeclInfo.default`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_instInhabitedFunDeclInfo_default() -> u8 {
         unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_Simp_instReprFunDeclInfo_repr___boxed
-                        as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.instInhabitedFunDeclInfoMap.default`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_instInhabitedFunDeclInfoMap_default()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.Simp.instReprFunDeclInfo`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_instReprFunDeclInfo() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_2();
-            lean_inc_n(x_1, 1);
+            let x_1: u8 = 0u8;
             x_1
         }
     }
@@ -172,10 +141,12 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.Simp.instInhabitedFunDeclInfo.default`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_instInhabitedFunDeclInfo_default() -> u8 {
+    /// `Lean.Compiler.LCNF.Simp.instInhabitedFunDeclInfoMap.default`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_Simp_instInhabitedFunDeclInfoMap_default()
+    -> *mut lean_object {
         unsafe {
-            let x_1: u8 = 0u8;
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
             x_1
         }
     }

@@ -153,24 +153,7 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
-        fn l_Array_emptyWithCapacity(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        static l_Lean_Compiler_LCNF_instInhabitedSpecEntry_default: *mut lean_object;
-        static l_Lean_Compiler_LCNF_instInhabitedSpecParamInfo_default: *mut lean_object;
         static l_Lean_Compiler_LCNF_instInhabitedSpecState_default: *mut lean_object;
-        fn l_Lean_Compiler_LCNF_instReprSpecParamInfo_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_instToMessageDataSpecEntry___lam__1(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_instToMessageDataSpecParamInfo___lam__0___boxed(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg() -> *mut lean_object;
     }
 
@@ -196,106 +179,6 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.instInhabitedSpecParamInfo.default._closed_0`
-    unsafe fn closed_2() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 0, 1);
-                o
-            };
-            lean_ctor_set_uint8(x_2, 0 * 8 + 0, x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instReprSpecParamInfo._closed_0`
-    unsafe fn closed_3() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_instReprSpecParamInfo_repr___boxed
-                        as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instToMessageDataSpecParamInfo._closed_0`
-    unsafe fn closed_4() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_instToMessageDataSpecParamInfo___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instInhabitedSpecEntry.default._closed_0`
-    unsafe fn closed_6() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instInhabitedSpecEntry.default._closed_1`
-    unsafe fn closed_5() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: *mut lean_object = closed_6();
-            let x_3: *mut lean_object = lean_box(0);
-            lean_inc_n(x_2, 1);
-            let x_4: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 1);
-                lean_ctor_set(o, 0, x_3);
-                lean_ctor_set(o, 1, x_2);
-                o
-            };
-            lean_ctor_set_uint8(x_4, 2 * 8 + 0, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instToMessageDataSpecEntry._closed_0`
-    unsafe fn closed_7() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_4();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_instToMessageDataSpecEntry___lam__1
-                        as *mut core::ffi::c_void,
-                    2,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instInhabitedSpecParamInfo`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedSpecParamInfo() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_instInhabitedSpecParamInfo_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `Lean.Compiler.LCNF.instInhabitedSpecState.default`
     pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedSpecState_default() -> *mut lean_object {
         unsafe {
@@ -309,61 +192,6 @@ pub mod init {
     pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedSpecState() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_Compiler_LCNF_instInhabitedSpecState_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instInhabitedSpecParamInfo.default`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedSpecParamInfo_default() -> *mut lean_object
-    {
-        unsafe {
-            let x_1: *mut lean_object = closed_2();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instReprSpecParamInfo`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_instReprSpecParamInfo() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_3();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instToMessageDataSpecParamInfo`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_instToMessageDataSpecParamInfo() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_4();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instInhabitedSpecEntry.default`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedSpecEntry_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_5();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instToMessageDataSpecEntry`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_instToMessageDataSpecEntry() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_7();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instInhabitedSpecEntry`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedSpecEntry() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_instInhabitedSpecEntry_default;
             lean_inc_n(x_1, 1);
             x_1
         }

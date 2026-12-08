@@ -249,10 +249,6 @@ pub mod init {
             a0: *mut lean_object,
             a1: *mut lean_object,
         ) -> *mut lean_object;
-        fn l_Lean_Meta_Grind_Arith_Cutsat_Search_instBEqKind_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
         static l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedCaseKind_default: *mut lean_object;
         static l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedCase_default: *mut lean_object;
         static l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedState_default: *mut lean_object;
@@ -412,18 +408,12 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Grind.Arith.Cutsat.Search.instBEqKind._closed_0`
-    unsafe fn closed_11() -> *mut lean_object {
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCaseKind.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedCaseKind_default()
+    -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Grind_Arith_Cutsat_Search_instBEqKind_beq___boxed
-                        as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
             x_1
         }
     }
@@ -433,41 +423,6 @@ pub mod init {
         unsafe {
             let x_1: *mut lean_object =
                 l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedCaseKind_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCase`
-    pub unsafe fn init_l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedCase() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedCase_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.Cutsat.Search.instInhabitedKind`
-    pub unsafe fn init_l_Lean_Meta_Grind_Arith_Cutsat_Search_instInhabitedKind() -> u8 {
-        unsafe {
-            let x_1: u8 = 0u8;
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.Cutsat.Search.instInhabitedKind.default`
-    pub unsafe fn init_l_Lean_Meta_Grind_Arith_Cutsat_Search_instInhabitedKind_default() -> u8 {
-        unsafe {
-            let x_1: u8 = 0u8;
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCaseKind.default`
-    pub unsafe fn init_l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedCaseKind_default()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -483,11 +438,27 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Grind.Arith.Cutsat.Search.instBEqKind`
-    pub unsafe fn init_l_Lean_Meta_Grind_Arith_Cutsat_Search_instBEqKind() -> *mut lean_object {
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCase`
+    pub unsafe fn init_l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedCase() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_11();
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedCase_default;
             lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.Search.instInhabitedKind.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_Arith_Cutsat_Search_instInhabitedKind_default() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Arith.Cutsat.Search.instInhabitedKind`
+    pub unsafe fn init_l_Lean_Meta_Grind_Arith_Cutsat_Search_instInhabitedKind() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
             x_1
         }
     }

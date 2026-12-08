@@ -149,101 +149,6 @@ pub mod init {
     #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
     use slean_rt::lean::*;
 
-    unsafe extern "C" {
-        fn l_Lean_Meta_instBEqCongrArgKind_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Meta_instReprCongrArgKind_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-    }
-
-    /// `Lean.Meta.hcongrThmSuffixBasePrefix._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("hcongr_".as_ptr() as *const core::ffi::c_char, 7);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.congrSimpSuffix._closed_0`
-    unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("congr_simp".as_ptr() as *const core::ffi::c_char, 10);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.hcongrThmSuffixBase._closed_0`
-    unsafe fn closed_2() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("hcongr".as_ptr() as *const core::ffi::c_char, 6);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.instBEqCongrArgKind._closed_0`
-    unsafe fn closed_3() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_instBEqCongrArgKind_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.instReprCongrArgKind._closed_0`
-    unsafe fn closed_4() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_instReprCongrArgKind_repr___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.hcongrThmSuffixBasePrefix`
-    pub unsafe fn init_l_Lean_Meta_hcongrThmSuffixBasePrefix() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.congrSimpSuffix`
-    pub unsafe fn init_l_Lean_Meta_congrSimpSuffix() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_1();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.hcongrThmSuffixBase`
-    pub unsafe fn init_l_Lean_Meta_hcongrThmSuffixBase() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_2();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `Lean.Meta.instInhabitedCongrArgKind.default`
     pub unsafe fn init_l_Lean_Meta_instInhabitedCongrArgKind_default() -> u8 {
         unsafe {
@@ -252,28 +157,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.instBEqCongrArgKind`
-    pub unsafe fn init_l_Lean_Meta_instBEqCongrArgKind() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_3();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `Lean.Meta.instInhabitedCongrArgKind`
     pub unsafe fn init_l_Lean_Meta_instInhabitedCongrArgKind() -> u8 {
         unsafe {
             let x_1: u8 = 0u8;
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.instReprCongrArgKind`
-    pub unsafe fn init_l_Lean_Meta_instReprCongrArgKind() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_4();
-            lean_inc_n(x_1, 1);
             x_1
         }
     }

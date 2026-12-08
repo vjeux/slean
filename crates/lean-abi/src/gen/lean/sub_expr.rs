@@ -143,155 +143,16 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
-        fn l_Function_comp(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_Lean_Expr_const___override(
             a0: *mut lean_object,
             a1: *mut lean_object,
         ) -> *mut lean_object;
         fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_SubExpr_Pos_instFromJson___lam__0(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_SubExpr_Pos_instRepr___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_SubExpr_Pos_instToJson___lam__0(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_SubExpr_Pos_toString___boxed(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_SubExpr_instFromJsonFVarId___lam__0(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_SubExpr_instFromJsonGoalLocation_fromJson(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_SubExpr_instFromJsonGoalsLocation_fromJson(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_SubExpr_instToJsonFVarId___lam__0(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_SubExpr_instToJsonGoalLocation_toJson(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_SubExpr_instToJsonGoalsLocation_toJson(a0: *mut lean_object) -> *mut lean_object;
         static l_Lean_instInhabitedSubExpr_default: *mut lean_object;
-        fn l_instOrdNat___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-    }
-
-    /// `Lean.SubExpr.Pos.instToString._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_SubExpr_Pos_toString___boxed as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.SubExpr.instToJsonFVarId._closed_0`
-    unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_SubExpr_instToJsonFVarId___lam__0 as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.SubExpr.instToJsonGoalsLocation._closed_0`
-    unsafe fn closed_2() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_SubExpr_instToJsonGoalsLocation_toJson as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.SubExpr.instToJsonGoalLocation._closed_0`
-    unsafe fn closed_3() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_SubExpr_instToJsonGoalLocation_toJson as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.SubExpr.Pos.instToJson._closed_0`
-    unsafe fn closed_5() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_SubExpr_Pos_instToJson___lam__0 as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.SubExpr.Pos.instToJson._closed_1`
-    unsafe fn closed_4() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            let x_2: *mut lean_object = closed_5();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let c = lean_alloc_closure(l_Function_comp as *mut core::ffi::c_void, 6, 5);
-                lean_closure_set(c, 0, lean_box(0));
-                lean_closure_set(c, 1, lean_box(0));
-                lean_closure_set(c, 2, lean_box(0));
-                lean_closure_set(c, 3, x_2);
-                lean_closure_set(c, 4, x_1);
-                c
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.SubExpr.Pos.instRepr._closed_0`
-    unsafe fn closed_6() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_SubExpr_Pos_instRepr___lam__0___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
     }
 
     /// `Lean.instInhabitedSubExpr.default._closed_0`
-    unsafe fn closed_10() -> *mut lean_object {
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "_inhabitedExprDummy".as_ptr() as *const core::ffi::c_char,
@@ -302,9 +163,9 @@ pub mod init {
     }
 
     /// `Lean.instInhabitedSubExpr.default._closed_1`
-    unsafe fn closed_9() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_10();
+            let x_1: *mut lean_object = closed_3();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
             x_2
@@ -312,10 +173,10 @@ pub mod init {
     }
 
     /// `Lean.instInhabitedSubExpr.default._closed_2`
-    unsafe fn closed_8() -> *mut lean_object {
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_9();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
             x_3
@@ -323,10 +184,10 @@ pub mod init {
     }
 
     /// `Lean.instInhabitedSubExpr.default._closed_3`
-    unsafe fn closed_7() -> *mut lean_object {
+    unsafe fn closed_0() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(1);
-            let x_2: *mut lean_object = closed_8();
+            let x_2: *mut lean_object = closed_1();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(0, 2, 0);
@@ -335,116 +196,6 @@ pub mod init {
                 o
             };
             x_3
-        }
-    }
-
-    /// `Lean.SubExpr.instFromJsonFVarId._closed_0`
-    unsafe fn closed_11() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_SubExpr_instFromJsonFVarId___lam__0 as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.SubExpr.instFromJsonGoalsLocation._closed_0`
-    unsafe fn closed_12() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_SubExpr_instFromJsonGoalsLocation_fromJson as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.SubExpr.Pos.instFromJson._closed_0`
-    unsafe fn closed_13() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_SubExpr_Pos_instFromJson___lam__0 as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.SubExpr.instFromJsonGoalLocation._closed_0`
-    unsafe fn closed_14() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_SubExpr_instFromJsonGoalLocation_fromJson as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.SubExpr.Pos.instOrd._closed_0`
-    unsafe fn closed_15() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_instOrdNat___lam__0___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.SubExpr.Pos.instToString`
-    pub unsafe fn init_l_Lean_SubExpr_Pos_instToString() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.SubExpr.instToJsonMVarId`
-    pub unsafe fn init_l_Lean_SubExpr_instToJsonMVarId() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_1();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.SubExpr.Pos.instEmptyCollection`
-    pub unsafe fn init_l_Lean_SubExpr_Pos_instEmptyCollection() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(1);
-            x_1
-        }
-    }
-
-    /// `Lean.SubExpr.instToJsonGoalsLocation`
-    pub unsafe fn init_l_Lean_SubExpr_instToJsonGoalsLocation() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_2();
-            lean_inc_n(x_1, 1);
-            x_1
         }
     }
 
@@ -464,37 +215,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.SubExpr.instToJsonGoalLocation`
-    pub unsafe fn init_l_Lean_SubExpr_instToJsonGoalLocation() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_3();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `Lean.SubExpr.Pos.root`
     pub unsafe fn init_l_Lean_SubExpr_Pos_root() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(1);
-            x_1
-        }
-    }
-
-    /// `Lean.SubExpr.Pos.instToJson`
-    pub unsafe fn init_l_Lean_SubExpr_Pos_instToJson() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_4();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.SubExpr.Pos.instRepr`
-    pub unsafe fn init_l_Lean_SubExpr_Pos_instRepr() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_6();
-            lean_inc_n(x_1, 1);
             x_1
         }
     }
@@ -507,28 +231,18 @@ pub mod init {
         }
     }
 
+    /// `Lean.SubExpr.Pos.instEmptyCollection`
+    pub unsafe fn init_l_Lean_SubExpr_Pos_instEmptyCollection() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(1);
+            x_1
+        }
+    }
+
     /// `Lean.instInhabitedSubExpr.default`
     pub unsafe fn init_l_Lean_instInhabitedSubExpr_default() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_7();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.SubExpr.instFromJsonMVarId`
-    pub unsafe fn init_l_Lean_SubExpr_instFromJsonMVarId() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_11();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.SubExpr.instFromJsonGoalsLocation`
-    pub unsafe fn init_l_Lean_SubExpr_instFromJsonGoalsLocation() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_12();
+            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -538,51 +252,6 @@ pub mod init {
     pub unsafe fn init_l_Lean_instInhabitedSubExpr() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_instInhabitedSubExpr_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.SubExpr.Pos.instFromJson`
-    pub unsafe fn init_l_Lean_SubExpr_Pos_instFromJson() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_13();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.SubExpr.instFromJsonGoalLocation`
-    pub unsafe fn init_l_Lean_SubExpr_instFromJsonGoalLocation() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_14();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.SubExpr.instToJsonFVarId`
-    pub unsafe fn init_l_Lean_SubExpr_instToJsonFVarId() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_1();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.SubExpr.instFromJsonFVarId`
-    pub unsafe fn init_l_Lean_SubExpr_instFromJsonFVarId() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_11();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.SubExpr.Pos.instOrd`
-    pub unsafe fn init_l_Lean_SubExpr_Pos_instOrd() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_15();
             lean_inc_n(x_1, 1);
             x_1
         }

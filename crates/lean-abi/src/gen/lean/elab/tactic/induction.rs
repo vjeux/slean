@@ -792,13 +792,12 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.getNumExplicitFields._lam_1._boxed_const_1`
-    pub unsafe fn init_l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_ElimApp_getNumExplicitFields___lam__1___boxed__const__1()
-    -> *mut lean_object {
+    /// `Lean.Elab.Tactic.ElimApp.instInhabitedAlt.default`
+    pub unsafe fn init_l_Lean_Elab_Tactic_ElimApp_instInhabitedAlt_default() -> *mut lean_object {
         unsafe {
-            let x_1: usize = 0usize;
-            let x_2: *mut lean_object = lean_box_usize(x_1);
-            x_2
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
         }
     }
 
@@ -806,15 +805,6 @@ pub mod init {
     pub unsafe fn init_l_Lean_Elab_Tactic_ElimApp_instInhabitedAlt() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_Elab_Tactic_ElimApp_instInhabitedAlt_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.ElimApp.instInhabitedAlt.default`
-    pub unsafe fn init_l_Lean_Elab_Tactic_ElimApp_instInhabitedAlt_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
         }

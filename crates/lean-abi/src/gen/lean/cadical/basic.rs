@@ -62,188 +62,10 @@ pub mod init {
     #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
     use slean_rt::lean::*;
 
-    unsafe extern "C" {
-        fn l_Lean_Cadical_State_toString___boxed(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_Cadical_Status_toString___boxed(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_Cadical_instHashableState_hash___boxed(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_Cadical_instHashableStatus_hash___boxed(a0: *mut lean_object)
-        -> *mut lean_object;
-        fn l_Lean_Cadical_instReprStatus_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-    }
-
-    /// `Lean.Cadical.instReprStatus._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Cadical_instReprStatus_repr___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Cadical.Status.instToString._closed_0`
-    unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Cadical_Status_toString___boxed as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Cadical.instHashableState._closed_0`
-    unsafe fn closed_2() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Cadical_instHashableState_hash___boxed as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Cadical.State.instToString._closed_0`
-    unsafe fn closed_3() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Cadical_State_toString___boxed as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Cadical.instHashableStatus._closed_0`
-    unsafe fn closed_4() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Cadical_instHashableStatus_hash___boxed as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Cadical.State.unsatisfied`
-    pub unsafe fn init_l_Lean_Cadical_State_unsatisfied() -> u16 {
-        unsafe {
-            let x_1: u16 = 64u16;
-            x_1
-        }
-    }
-
-    /// `Lean.Cadical.State.inconclusive`
-    pub unsafe fn init_l_Lean_Cadical_State_inconclusive() -> u16 {
-        unsafe {
-            let x_1: u16 = 256u16;
-            x_1
-        }
-    }
-
-    /// `Lean.Cadical.instReprStatus`
-    pub unsafe fn init_l_Lean_Cadical_instReprStatus() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Cadical.instInhabitedStatus`
-    pub unsafe fn init_l_Lean_Cadical_instInhabitedStatus() -> u8 {
-        unsafe {
-            let x_1: u8 = 0u8;
-            x_1
-        }
-    }
-
-    /// `Lean.Cadical.State.satisfied`
-    pub unsafe fn init_l_Lean_Cadical_State_satisfied() -> u16 {
-        unsafe {
-            let x_1: u16 = 32u16;
-            x_1
-        }
-    }
-
-    /// `Lean.Cadical.Status.instToString`
-    pub unsafe fn init_l_Lean_Cadical_Status_instToString() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_1();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `Lean.Cadical.instInhabitedState.default`
     pub unsafe fn init_l_Lean_Cadical_instInhabitedState_default() -> u16 {
         unsafe {
             let x_1: u16 = 0u16;
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Cadical.Basic.0.Lean.Cadical.State.valid`
-    pub unsafe fn init_l___private_Lean_Cadical_Basic_0__Lean_Cadical_State_valid() -> u16 {
-        unsafe {
-            let x_1: u16 = 366u16;
-            x_1
-        }
-    }
-
-    /// `Lean.Cadical.State.solving`
-    pub unsafe fn init_l_Lean_Cadical_State_solving() -> u16 {
-        unsafe {
-            let x_1: u16 = 16u16;
-            x_1
-        }
-    }
-
-    /// `Lean.Cadical.instHashableState`
-    pub unsafe fn init_l_Lean_Cadical_instHashableState() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_2();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Cadical.Basic.0.Lean.Cadical.State.invalid`
-    pub unsafe fn init_l___private_Lean_Cadical_Basic_0__Lean_Cadical_State_invalid() -> u16 {
-        unsafe {
-            let x_1: u16 = 129u16;
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Cadical.Basic.0.Lean.Cadical.State.ready`
-    pub unsafe fn init_l___private_Lean_Cadical_Basic_0__Lean_Cadical_State_ready() -> u16 {
-        unsafe {
-            let x_1: u16 = 358u16;
             x_1
         }
     }
@@ -256,35 +78,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Cadical.State.instToString`
-    pub unsafe fn init_l_Lean_Cadical_State_instToString() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_3();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `Lean.Cadical.State.initializing`
     pub unsafe fn init_l_Lean_Cadical_State_initializing() -> u16 {
         unsafe {
             let x_1: u16 = 1u16;
-            x_1
-        }
-    }
-
-    /// `Lean.Cadical.State.adding`
-    pub unsafe fn init_l_Lean_Cadical_State_adding() -> u16 {
-        unsafe {
-            let x_1: u16 = 8u16;
-            x_1
-        }
-    }
-
-    /// `Lean.Cadical.State.deleting`
-    pub unsafe fn init_l_Lean_Cadical_State_deleting() -> u16 {
-        unsafe {
-            let x_1: u16 = 128u16;
             x_1
         }
     }
@@ -297,14 +94,6 @@ pub mod init {
         }
     }
 
-    /// `Lean.Cadical.instInhabitedStatus.default`
-    pub unsafe fn init_l_Lean_Cadical_instInhabitedStatus_default() -> u8 {
-        unsafe {
-            let x_1: u8 = 0u8;
-            x_1
-        }
-    }
-
     /// `Lean.Cadical.State.steady`
     pub unsafe fn init_l_Lean_Cadical_State_steady() -> u16 {
         unsafe {
@@ -313,11 +102,90 @@ pub mod init {
         }
     }
 
-    /// `Lean.Cadical.instHashableStatus`
-    pub unsafe fn init_l_Lean_Cadical_instHashableStatus() -> *mut lean_object {
+    /// `Lean.Cadical.State.adding`
+    pub unsafe fn init_l_Lean_Cadical_State_adding() -> u16 {
         unsafe {
-            let x_1: *mut lean_object = closed_4();
-            lean_inc_n(x_1, 1);
+            let x_1: u16 = 8u16;
+            x_1
+        }
+    }
+
+    /// `Lean.Cadical.State.solving`
+    pub unsafe fn init_l_Lean_Cadical_State_solving() -> u16 {
+        unsafe {
+            let x_1: u16 = 16u16;
+            x_1
+        }
+    }
+
+    /// `Lean.Cadical.State.satisfied`
+    pub unsafe fn init_l_Lean_Cadical_State_satisfied() -> u16 {
+        unsafe {
+            let x_1: u16 = 32u16;
+            x_1
+        }
+    }
+
+    /// `Lean.Cadical.State.unsatisfied`
+    pub unsafe fn init_l_Lean_Cadical_State_unsatisfied() -> u16 {
+        unsafe {
+            let x_1: u16 = 64u16;
+            x_1
+        }
+    }
+
+    /// `Lean.Cadical.State.deleting`
+    pub unsafe fn init_l_Lean_Cadical_State_deleting() -> u16 {
+        unsafe {
+            let x_1: u16 = 128u16;
+            x_1
+        }
+    }
+
+    /// `Lean.Cadical.State.inconclusive`
+    pub unsafe fn init_l_Lean_Cadical_State_inconclusive() -> u16 {
+        unsafe {
+            let x_1: u16 = 256u16;
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Cadical.Basic.0.Lean.Cadical.State.ready`
+    pub unsafe fn init_l___private_Lean_Cadical_Basic_0__Lean_Cadical_State_ready() -> u16 {
+        unsafe {
+            let x_1: u16 = 358u16;
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Cadical.Basic.0.Lean.Cadical.State.valid`
+    pub unsafe fn init_l___private_Lean_Cadical_Basic_0__Lean_Cadical_State_valid() -> u16 {
+        unsafe {
+            let x_1: u16 = 366u16;
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Cadical.Basic.0.Lean.Cadical.State.invalid`
+    pub unsafe fn init_l___private_Lean_Cadical_Basic_0__Lean_Cadical_State_invalid() -> u16 {
+        unsafe {
+            let x_1: u16 = 129u16;
+            x_1
+        }
+    }
+
+    /// `Lean.Cadical.instInhabitedStatus.default`
+    pub unsafe fn init_l_Lean_Cadical_instInhabitedStatus_default() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.Cadical.instInhabitedStatus`
+    pub unsafe fn init_l_Lean_Cadical_instInhabitedStatus() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
             x_1
         }
     }

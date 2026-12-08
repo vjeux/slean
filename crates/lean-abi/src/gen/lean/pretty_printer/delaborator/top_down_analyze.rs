@@ -278,54 +278,11 @@ pub mod init {
     unsafe extern "C" {
         static l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instInhabitedContext_default:
             *mut lean_object;
-        fn l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instMonadReaderOfSubExprAnalyzeM___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instMonadWithReaderOfSubExprAnalyzeM___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-            a9: *mut lean_object,
-        ) -> *mut lean_object;
         static l_Lean_instInhabitedSubExpr_default: *mut lean_object;
     }
 
-    /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.instMonadReaderOfSubExprAnalyzeM._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instMonadReaderOfSubExprAnalyzeM___lam__0___boxed as *mut core::ffi::c_void, 7, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.instMonadWithReaderOfSubExprAnalyzeM._closed_0`
-    unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instMonadWithReaderOfSubExprAnalyzeM___lam__0___boxed as *mut core::ffi::c_void, 10, 0);
-                c
-            };
-            x_1
-        }
-    }
-
     /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.instInhabitedContext.default._closed_0`
-    unsafe fn closed_2() -> *mut lean_object {
+    unsafe fn closed_0() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_instInhabitedSubExpr_default;
             let x_2: u8 = 0u8;
@@ -343,19 +300,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.instInhabitedContext`
-    pub unsafe fn init_l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instInhabitedContext()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instInhabitedContext_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.instMonadReaderOfSubExprAnalyzeM`
-    pub unsafe fn init_l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instMonadReaderOfSubExprAnalyzeM()
+    /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.instInhabitedContext.default`
+    pub unsafe fn init_l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instInhabitedContext_default()
     -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_0();
@@ -364,21 +310,12 @@ pub mod init {
         }
     }
 
-    /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.instMonadWithReaderOfSubExprAnalyzeM`
-    pub unsafe fn init_l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instMonadWithReaderOfSubExprAnalyzeM()
+    /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.instInhabitedContext`
+    pub unsafe fn init_l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instInhabitedContext()
     -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Delaborator.TopDownAnalyze.instInhabitedContext.default`
-    pub unsafe fn init_l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instInhabitedContext_default()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_2();
+            let x_1: *mut lean_object =
+                l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instInhabitedContext_default;
             lean_inc_n(x_1, 1);
             x_1
         }

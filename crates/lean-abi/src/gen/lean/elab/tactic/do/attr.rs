@@ -441,52 +441,9 @@ pub mod init {
             a0: *mut lean_object,
             a1: *mut lean_object,
         ) -> *mut lean_object;
-        fn l_Lean_Elab_Tactic_Do_SpecAttr_instBEqSpecProof_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Elab_Tactic_Do_SpecAttr_instBEqSpecTheorem_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Elab_Tactic_Do_SpecAttr_instHashableSpecProof___lam__0___boxed(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
         static l_Lean_Elab_Tactic_Do_SpecAttr_instInhabitedSpecProof_default: *mut lean_object;
         static l_Lean_Elab_Tactic_Do_SpecAttr_instInhabitedSpecTheorem_default: *mut lean_object;
         static l_Lean_Elab_Tactic_Do_SpecAttr_instInhabitedSpecTheorems_default: *mut lean_object;
-        fn l_Lean_Elab_Tactic_Do_SpecAttr_instToMessageDataSpecProof___lam__0(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecAttr___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecAttr___lam__1___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-            a9: *mut lean_object,
-            a10: *mut lean_object,
-            a11: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecAttr___lam__2___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecExt___lam__0___boxed(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -498,24 +455,10 @@ pub mod init {
             a0: *mut lean_object,
             a1: *mut lean_object,
         ) -> *mut lean_object;
-        fn l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecProof_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecTheorem___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Elab_Tactic_VCGen_SpecAttr_instHashableSpecProof___lam__0___boxed(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
         static l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecProof_default: *mut lean_object;
         static l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecTheorem_default: *mut lean_object;
         static l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecTheorems_default:
             *mut lean_object;
-        fn l_Lean_Elab_Tactic_VCGen_SpecAttr_instToMessageDataSpecProof___lam__0(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_Lean_Elab_Tactic_VCGen_SpecAttr_mkSpecExt___lam__0___boxed(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -532,26 +475,117 @@ pub mod init {
         static l_Lean_Meta_Sym_instInhabitedPattern_default: *mut lean_object;
         static l_Lean_Meta_simpGlobalConfig: *mut lean_object;
         fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_Name_mkStr6(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_Lean_PersistentHashMap_empty___at___00Lean_Elab_Tactic_Do_SpecAttr_instInhabitedSpecTheorems_default_spec__0___redArg()
         -> *mut lean_object;
         fn l_Lean_PersistentHashMap_empty___at___00Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecTheorems_default_spec__0___redArg()
         -> *mut lean_object;
     }
 
-    /// `Lean.Elab.Tactic.Do.SpecAttr.instBEqSpecTheorem._closed_0`
+    /// `Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorem.default._closed_1`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "_inhabitedExprDummy".as_ptr() as *const core::ffi::c_char,
+                19,
+            );
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorem.default._closed_2`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorem.default._closed_3`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_2();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorem.default._closed_0`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorem.default._closed_4`
     unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(1000);
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object =
+                l_Lean_Elab_Tactic_Do_SpecAttr_instInhabitedSpecProof_default;
+            let x_4: *mut lean_object = closed_1();
+            let x_5: *mut lean_object = closed_4();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_5, 1);
+            let x_6: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 5, 0);
+                lean_ctor_set(o, 0, x_5);
+                lean_ctor_set(o, 1, x_4);
+                lean_ctor_set(o, 2, x_3);
+                lean_ctor_set(o, 3, x_2);
+                lean_ctor_set(o, 4, x_1);
+                o
+            };
+            x_6
+        }
+    }
+
+    /// `Lean.PersistentHashMap.empty._at_.Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorems.default.spec_0._closed_0`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_PersistentHashMap_empty___at___00Lean_Elab_Tactic_Do_SpecAttr_instInhabitedSpecTheorems_default_spec__0___redArg();
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorems.default._closed_0`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_DiscrTree_empty___redArg();
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorems.default._closed_1`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            let x_2: *mut lean_object = closed_7();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Elab.Tactic.Do.SpecAttr.mkSpecExt._closed_1`
+    unsafe fn closed_9() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
-                    l_Lean_Elab_Tactic_Do_SpecAttr_instBEqSpecTheorem_beq___boxed
+                    l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecExt___lam__0___boxed
                         as *mut core::ffi::c_void,
                     2,
                     0,
@@ -562,8 +596,89 @@ pub mod init {
         }
     }
 
+    /// `Lean.Elab.Tactic.Do.SpecAttr.mkSpecExt._closed_2`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecExt___lam__1___boxed
+                        as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.Do.SpecAttr.mkSpecExt._closed_0`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_Elab_Tactic_Do_SpecAttr_SpecTheorems_insert as *mut core::ffi::c_void,
+                    2,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.Do.SpecAttr.mkSpecExt._closed_3`
+    unsafe fn closed_13() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("specMap".as_ptr() as *const core::ffi::c_char, 7);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.Do.SpecAttr.mkSpecExt._closed_4`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_13();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Elab.Tactic.Do.SpecAttr.mkSpecExt._closed_5`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: u8 = 0u8;
+            let x_3: *mut lean_object = closed_9();
+            let x_4: *mut lean_object = closed_10();
+            let x_5: *mut lean_object = closed_5();
+            let x_6: *mut lean_object = closed_11();
+            let x_7: *mut lean_object = closed_12();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_5, 1);
+            lean_inc_n(x_6, 1);
+            lean_inc_n(x_7, 1);
+            let x_8: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 6, 2);
+                lean_ctor_set(o, 0, x_7);
+                lean_ctor_set(o, 1, x_6);
+                lean_ctor_set(o, 2, x_5);
+                lean_ctor_set(o, 3, x_4);
+                lean_ctor_set(o, 4, x_3);
+                lean_ctor_set(o, 5, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_8, 6 * 8 + 0, x_2);
+            lean_ctor_set_uint8(x_8, 6 * 8 + 1, x_2);
+            x_8
+        }
+    }
+
     /// `Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecTheorem.default._closed_0`
-    unsafe fn closed_1() -> *mut lean_object {
+    unsafe fn closed_14() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: u8 = 0u8;
@@ -586,56 +701,19 @@ pub mod init {
         }
     }
 
-    /// `Lean.Elab.Tactic.VCGen.SpecAttr.instToMessageDataSpecProof._closed_0`
-    unsafe fn closed_2() -> *mut lean_object {
+    /// `Lean.PersistentHashMap.empty._at_.Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecTheorems.default.spec_0._closed_0`
+    unsafe fn closed_16() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_Tactic_VCGen_SpecAttr_instToMessageDataSpecProof___lam__0
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
+            let x_1: *mut lean_object = l_Lean_PersistentHashMap_empty___at___00Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecTheorems_default_spec__0___redArg();
             x_1
         }
     }
 
-    /// `Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecProof.default._closed_0`
-    unsafe fn closed_3() -> *mut lean_object {
+    /// `Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecTheorems.default._closed_0`
+    unsafe fn closed_15() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 1, 0);
-                lean_ctor_set(o, 0, x_1);
-                o
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.PersistentHashMap.empty._at_.Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorems.default.spec_0._closed_0`
-    unsafe fn closed_5() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_PersistentHashMap_empty___at___00Lean_Elab_Tactic_Do_SpecAttr_instInhabitedSpecTheorems_default_spec__0___redArg();
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorems.default._closed_0`
-    unsafe fn closed_6() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Meta_DiscrTree_empty___redArg();
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorems.default._closed_1`
-    unsafe fn closed_4() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_5();
-            let x_2: *mut lean_object = closed_6();
+            let x_1: *mut lean_object = closed_16();
+            let x_2: *mut lean_object = closed_7();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -648,106 +726,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.Elab.Tactic.VCGen.SpecAttr.instBEqSpecProof._closed_0`
-    unsafe fn closed_7() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecProof_beq___boxed
-                        as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorem.default._closed_1`
-    unsafe fn closed_11() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_mk_string_from_bytes(
-                "_inhabitedExprDummy".as_ptr() as *const core::ffi::c_char,
-                19,
-            );
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorem.default._closed_2`
-    unsafe fn closed_10() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_11();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorem.default._closed_3`
-    unsafe fn closed_9() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_10();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorem.default._closed_0`
-    unsafe fn closed_12() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorem.default._closed_4`
-    unsafe fn closed_8() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(1000);
-            let x_2: *mut lean_object = lean_box(0);
-            let x_3: *mut lean_object =
-                l_Lean_Elab_Tactic_Do_SpecAttr_instInhabitedSpecProof_default;
-            let x_4: *mut lean_object = closed_9();
-            let x_5: *mut lean_object = closed_12();
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            lean_inc_n(x_5, 1);
-            let x_6: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 5, 0);
-                lean_ctor_set(o, 0, x_5);
-                lean_ctor_set(o, 1, x_4);
-                lean_ctor_set(o, 2, x_3);
-                lean_ctor_set(o, 3, x_2);
-                lean_ctor_set(o, 4, x_1);
-                o
-            };
-            x_6
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.SpecAttr.instHashableSpecProof._closed_0`
-    unsafe fn closed_13() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_Tactic_Do_SpecAttr_instHashableSpecProof___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
     /// `Lean.Elab.Tactic.VCGen.SpecAttr.mkSpecExt._closed_1`
-    unsafe fn closed_15() -> *mut lean_object {
+    unsafe fn closed_18() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -763,7 +743,7 @@ pub mod init {
     }
 
     /// `Lean.Elab.Tactic.VCGen.SpecAttr.mkSpecExt._closed_2`
-    unsafe fn closed_16() -> *mut lean_object {
+    unsafe fn closed_19() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -778,33 +758,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.PersistentHashMap.empty._at_.Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecTheorems.default.spec_0._closed_0`
-    unsafe fn closed_18() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_PersistentHashMap_empty___at___00Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecTheorems_default_spec__0___redArg();
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecTheorems.default._closed_0`
-    unsafe fn closed_17() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_18();
-            let x_2: *mut lean_object = closed_6();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
     /// `Lean.Elab.Tactic.VCGen.SpecAttr.mkSpecExt._closed_0`
-    unsafe fn closed_19() -> *mut lean_object {
+    unsafe fn closed_20() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -819,7 +774,7 @@ pub mod init {
     }
 
     /// `Lean.Elab.Tactic.VCGen.SpecAttr.mkSpecExt._closed_3`
-    unsafe fn closed_21() -> *mut lean_object {
+    unsafe fn closed_22() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "internalSpecMap".as_ptr() as *const core::ffi::c_char,
@@ -830,9 +785,9 @@ pub mod init {
     }
 
     /// `Lean.Elab.Tactic.VCGen.SpecAttr.mkSpecExt._closed_4`
-    unsafe fn closed_20() -> *mut lean_object {
+    unsafe fn closed_21() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_21();
+            let x_1: *mut lean_object = closed_22();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
             x_2
@@ -840,15 +795,15 @@ pub mod init {
     }
 
     /// `Lean.Elab.Tactic.VCGen.SpecAttr.mkSpecExt._closed_5`
-    unsafe fn closed_14() -> *mut lean_object {
+    unsafe fn closed_17() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: u8 = 0u8;
-            let x_3: *mut lean_object = closed_15();
-            let x_4: *mut lean_object = closed_16();
-            let x_5: *mut lean_object = closed_17();
-            let x_6: *mut lean_object = closed_19();
-            let x_7: *mut lean_object = closed_20();
+            let x_3: *mut lean_object = closed_18();
+            let x_4: *mut lean_object = closed_19();
+            let x_5: *mut lean_object = closed_15();
+            let x_6: *mut lean_object = closed_20();
+            let x_7: *mut lean_object = closed_21();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_4, 1);
             lean_inc_n(x_5, 1);
@@ -870,489 +825,11 @@ pub mod init {
         }
     }
 
-    /// `Lean.Elab.Tactic.Do.SpecAttr.instToMessageDataSpecProof._closed_0`
-    unsafe fn closed_22() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_Tactic_Do_SpecAttr_instToMessageDataSpecProof___lam__0
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr._closed_4`
-    unsafe fn closed_26() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("spec".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr._closed_5`
-    unsafe fn closed_25() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_26();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr._closed_6`
-    unsafe fn closed_24() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_25();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecAttr___lam__2___boxed
-                        as *mut core::ffi::c_void,
-                    5,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.Do.SpecAttr.initFn._closed_7._@.Lean.Elab.Tactic.Do.Attr.1315642830._hygCtx._hyg.2`
-    unsafe fn closed_28() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.Do.SpecAttr.initFn._closed_2._@.Lean.Elab.Tactic.Do.Attr.1315642830._hygCtx._hyg.2`
-    unsafe fn closed_29() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Do".as_ptr() as *const core::ffi::c_char, 2);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.Do.SpecAttr.initFn._closed_1._@.Lean.Elab.Tactic.Do.Attr.1315642830._hygCtx._hyg.2`
-    unsafe fn closed_30() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Tactic".as_ptr() as *const core::ffi::c_char, 6);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.Do.SpecAttr.initFn._closed_0._@.Lean.Elab.Tactic.Do.Attr.1315642830._hygCtx._hyg.2`
-    unsafe fn closed_31() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Elab".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr._closed_0`
-    unsafe fn closed_32() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecAttr___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    6,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr._closed_1`
-    unsafe fn closed_27() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_28();
-            let x_2: *mut lean_object = closed_29();
-            let x_3: *mut lean_object = closed_30();
-            let x_4: *mut lean_object = closed_31();
-            let x_5: *mut lean_object = closed_32();
-            let x_6: *mut lean_object = lean_box(1);
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            lean_inc_n(x_5, 1);
-            let x_7: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecAttr___lam__1___boxed
-                        as *mut core::ffi::c_void,
-                    12,
-                    6,
-                );
-                lean_closure_set(c, 0, x_6);
-                lean_closure_set(c, 1, x_5);
-                lean_closure_set(c, 2, x_4);
-                lean_closure_set(c, 3, x_3);
-                lean_closure_set(c, 4, x_2);
-                lean_closure_set(c, 5, x_1);
-                c
-            };
-            x_7
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr._closed_7`
-    unsafe fn closed_34() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_mk_string_from_bytes(
-                "Marks Hoare triple specifications and simp theorems for use with `vcgen`".as_ptr()
-                    as *const core::ffi::c_char,
-                72,
-            );
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr._closed_2`
-    unsafe fn closed_36() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("mkSpecAttr".as_ptr() as *const core::ffi::c_char, 10);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.Do.SpecAttr.initFn._closed_19._@.Lean.Elab.Tactic.Do.Attr.1315642830._hygCtx._hyg.2`
-    unsafe fn closed_37() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("SpecAttr".as_ptr() as *const core::ffi::c_char, 8);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr._closed_3`
-    unsafe fn closed_35() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_36();
-            let x_2: *mut lean_object = closed_37();
-            let x_3: *mut lean_object = closed_29();
-            let x_4: *mut lean_object = closed_30();
-            let x_5: *mut lean_object = closed_31();
-            let x_6: *mut lean_object = closed_28();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            lean_inc_n(x_5, 1);
-            lean_inc_n(x_6, 1);
-            let x_7: *mut lean_object = l_Lean_Name_mkStr6(x_6, x_5, x_4, x_3, x_2, x_1);
-            x_7
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr._closed_8`
-    unsafe fn closed_33() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 1u8;
-            let x_2: *mut lean_object = closed_34();
-            let x_3: *mut lean_object = closed_25();
-            let x_4: *mut lean_object = closed_35();
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 3, 1);
-                lean_ctor_set(o, 0, x_4);
-                lean_ctor_set(o, 1, x_3);
-                lean_ctor_set(o, 2, x_2);
-                o
-            };
-            lean_ctor_set_uint8(x_5, 3 * 8 + 0, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr._closed_9`
-    unsafe fn closed_23() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_24();
-            let x_2: *mut lean_object = closed_27();
-            let x_3: *mut lean_object = closed_33();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 3, 0);
-                lean_ctor_set(o, 0, x_3);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_1);
-                o
-            };
-            x_4
-        }
-    }
-
-    /// `Lean.Elab.Tactic.VCGen.SpecAttr.instHashableSpecProof._closed_0`
-    unsafe fn closed_38() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_Tactic_VCGen_SpecAttr_instHashableSpecProof___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.VCGen.SpecAttr.instBEqSpecTheorem._closed_0`
-    unsafe fn closed_39() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecTheorem___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.SpecAttr.instBEqSpecProof._closed_0`
-    unsafe fn closed_40() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_Tactic_Do_SpecAttr_instBEqSpecProof_beq___boxed
-                        as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.SpecAttr.mkSpecExt._closed_1`
-    unsafe fn closed_42() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecExt___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.SpecAttr.mkSpecExt._closed_2`
-    unsafe fn closed_43() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecExt___lam__1___boxed
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.SpecAttr.mkSpecExt._closed_0`
-    unsafe fn closed_44() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_Tactic_Do_SpecAttr_SpecTheorems_insert as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.SpecAttr.mkSpecExt._closed_3`
-    unsafe fn closed_46() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("specMap".as_ptr() as *const core::ffi::c_char, 7);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.SpecAttr.mkSpecExt._closed_4`
-    unsafe fn closed_45() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_46();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.SpecAttr.mkSpecExt._closed_5`
-    unsafe fn closed_41() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: u8 = 0u8;
-            let x_3: *mut lean_object = closed_42();
-            let x_4: *mut lean_object = closed_43();
-            let x_5: *mut lean_object = closed_4();
-            let x_6: *mut lean_object = closed_44();
-            let x_7: *mut lean_object = closed_45();
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            lean_inc_n(x_5, 1);
-            lean_inc_n(x_6, 1);
-            lean_inc_n(x_7, 1);
-            let x_8: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 6, 2);
-                lean_ctor_set(o, 0, x_7);
-                lean_ctor_set(o, 1, x_6);
-                lean_ctor_set(o, 2, x_5);
-                lean_ctor_set(o, 3, x_4);
-                lean_ctor_set(o, 4, x_3);
-                lean_ctor_set(o, 5, x_1);
-                o
-            };
-            lean_ctor_set_uint8(x_8, 6 * 8 + 0, x_2);
-            lean_ctor_set_uint8(x_8, 6 * 8 + 1, x_2);
-            x_8
-        }
-    }
-
-    /// `Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecProof.default._closed_0`
-    unsafe fn closed_47() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 1, 0);
-                lean_ctor_set(o, 0, x_1);
-                o
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.SpecAttr.instBEqSpecTheorem`
-    pub unsafe fn init_l_Lean_Elab_Tactic_Do_SpecAttr_instBEqSpecTheorem() -> *mut lean_object {
+    /// `Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorem.default`
+    pub unsafe fn init_l_Lean_Elab_Tactic_Do_SpecAttr_instInhabitedSpecTheorem_default()
+    -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorems`
-    pub unsafe fn init_l_Lean_Elab_Tactic_Do_SpecAttr_instInhabitedSpecTheorems() -> *mut lean_object
-    {
-        unsafe {
-            let x_1: *mut lean_object =
-                l_Lean_Elab_Tactic_Do_SpecAttr_instInhabitedSpecTheorems_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecTheoremKind.default`
-    pub unsafe fn init_l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecTheoremKind_default()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecTheorem.default`
-    pub unsafe fn init_l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecTheorem_default()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_1();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecProof`
-    pub unsafe fn init_l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecProof() -> *mut lean_object
-    {
-        unsafe {
-            let x_1: *mut lean_object =
-                l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecProof_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.VCGen.SpecAttr.instToMessageDataSpecProof`
-    pub unsafe fn init_l_Lean_Elab_Tactic_VCGen_SpecAttr_instToMessageDataSpecProof()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_2();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecProof`
-    pub unsafe fn init_l_Lean_Elab_Tactic_Do_SpecAttr_instInhabitedSpecProof() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                l_Lean_Elab_Tactic_Do_SpecAttr_instInhabitedSpecProof_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecProof.default`
-    pub unsafe fn init_l_Lean_Elab_Tactic_Do_SpecAttr_instInhabitedSpecProof_default()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_3();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorems.default`
-    pub unsafe fn init_l_Lean_Elab_Tactic_Do_SpecAttr_instInhabitedSpecTheorems_default()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_4();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.VCGen.SpecAttr.instBEqSpecProof`
-    pub unsafe fn init_l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecProof() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_7();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -1369,125 +846,23 @@ pub mod init {
         }
     }
 
-    /// `Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorem.default`
-    pub unsafe fn init_l_Lean_Elab_Tactic_Do_SpecAttr_instInhabitedSpecTheorem_default()
+    /// `Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorems.default`
+    pub unsafe fn init_l_Lean_Elab_Tactic_Do_SpecAttr_instInhabitedSpecTheorems_default()
     -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_8();
+            let x_1: *mut lean_object = closed_5();
             lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecTheorem`
-    pub unsafe fn init_l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecTheorem()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecTheorem_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.SpecAttr.instHashableSpecProof`
-    pub unsafe fn init_l_Lean_Elab_Tactic_Do_SpecAttr_instHashableSpecProof() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_13();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.VCGen.SpecAttr.mkSpecExt`
-    pub unsafe fn init_l_Lean_Elab_Tactic_VCGen_SpecAttr_mkSpecExt() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_14();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecTheorems.default`
-    pub unsafe fn init_l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecTheorems_default()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_17();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecTheorems`
-    pub unsafe fn init_l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecTheorems()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecTheorems_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.SpecAttr.instToMessageDataSpecProof`
-    pub unsafe fn init_l_Lean_Elab_Tactic_Do_SpecAttr_instToMessageDataSpecProof()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_22();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.VCGen.SpecAttr.starSpecPrio`
-    pub unsafe fn init_l_Lean_Elab_Tactic_VCGen_SpecAttr_starSpecPrio() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(12000);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr`
-    pub unsafe fn init_l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecAttr() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_23();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.VCGen.SpecAttr.instHashableSpecProof`
-    pub unsafe fn init_l_Lean_Elab_Tactic_VCGen_SpecAttr_instHashableSpecProof() -> *mut lean_object
+    /// `Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorems`
+    pub unsafe fn init_l_Lean_Elab_Tactic_Do_SpecAttr_instInhabitedSpecTheorems() -> *mut lean_object
     {
         unsafe {
-            let x_1: *mut lean_object = closed_38();
+            let x_1: *mut lean_object =
+                l_Lean_Elab_Tactic_Do_SpecAttr_instInhabitedSpecTheorems_default;
             lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.VCGen.SpecAttr.instBEqSpecTheorem`
-    pub unsafe fn init_l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecTheorem() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_39();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.Do.SpecAttr.instBEqSpecProof`
-    pub unsafe fn init_l_Lean_Elab_Tactic_Do_SpecAttr_instBEqSpecProof() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_40();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Tactic.VCGen.SpecAttr.explicitSpecPrio`
-    pub unsafe fn init_l_Lean_Elab_Tactic_VCGen_SpecAttr_explicitSpecPrio() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(13000);
             x_1
         }
     }
@@ -1546,18 +921,17 @@ pub mod init {
     /// `Lean.Elab.Tactic.Do.SpecAttr.mkSpecExt`
     pub unsafe fn init_l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecExt() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_41();
+            let x_1: *mut lean_object = closed_8();
             lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecProof.default`
-    pub unsafe fn init_l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecProof_default()
+    /// `Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecTheoremKind.default`
+    pub unsafe fn init_l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecTheoremKind_default()
     -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_47();
-            lean_inc_n(x_1, 1);
+            let x_1: *mut lean_object = lean_box(0);
             x_1
         }
     }
@@ -1571,10 +945,77 @@ pub mod init {
         }
     }
 
+    /// `Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecTheorem.default`
+    pub unsafe fn init_l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecTheorem_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_14();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecTheorem`
+    pub unsafe fn init_l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecTheorem()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecTheorem_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.VCGen.SpecAttr.explicitSpecPrio`
+    pub unsafe fn init_l_Lean_Elab_Tactic_VCGen_SpecAttr_explicitSpecPrio() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(13000);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.VCGen.SpecAttr.starSpecPrio`
+    pub unsafe fn init_l_Lean_Elab_Tactic_VCGen_SpecAttr_starSpecPrio() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(12000);
+            x_1
+        }
+    }
+
     /// `Lean.Elab.Tactic.VCGen.SpecAttr.unfoldSpecPrio`
     pub unsafe fn init_l_Lean_Elab_Tactic_VCGen_SpecAttr_unfoldSpecPrio() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(11000);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecTheorems.default`
+    pub unsafe fn init_l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecTheorems_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_15();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecTheorems`
+    pub unsafe fn init_l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecTheorems()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecTheorems_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Tactic.VCGen.SpecAttr.mkSpecExt`
+    pub unsafe fn init_l_Lean_Elab_Tactic_VCGen_SpecAttr_mkSpecExt() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_17();
+            lean_inc_n(x_1, 1);
             x_1
         }
     }

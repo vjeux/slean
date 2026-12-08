@@ -128,29 +128,6 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Util.ReplaceLevel.0.Lean.Expr.ReplaceLevelImpl.notAnExpr._closed_0`
-    unsafe fn closed_6() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_1);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Expr.ReplaceLevelImpl.initCache`
-    pub unsafe fn init_l_Lean_Expr_ReplaceLevelImpl_initCache() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `Lean.Expr.ReplaceLevelImpl.cacheSize`
     pub unsafe fn init_l_Lean_Expr_ReplaceLevelImpl_cacheSize() -> usize {
         unsafe {
@@ -159,11 +136,10 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Util.ReplaceLevel.0.Lean.Expr.ReplaceLevelImpl.notAnExpr`
-    pub unsafe fn init_l___private_Lean_Util_ReplaceLevel_0__Lean_Expr_ReplaceLevelImpl_notAnExpr()
-    -> *mut lean_object {
+    /// `Lean.Expr.ReplaceLevelImpl.initCache`
+    pub unsafe fn init_l_Lean_Expr_ReplaceLevelImpl_initCache() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_6();
+            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
         }

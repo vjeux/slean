@@ -7,7 +7,6 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
-        fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
         fn l_Lean_mkMVar(a0: *mut lean_object) -> *mut lean_object;
         static l___private_Lean_Meta_DiscrTree_Main_0__Lean_Meta_DiscrTree_tmpMVarId:
             *mut lean_object;
@@ -20,27 +19,6 @@ pub mod init {
                 l___private_Lean_Meta_DiscrTree_Main_0__Lean_Meta_DiscrTree_tmpMVarId;
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_mkMVar(x_1);
-            x_2
-        }
-    }
-
-    /// `_private.Lean.Meta.DiscrTree.Main.0.Lean.Meta.DiscrTree.tmpMVarId._closed_0`
-    unsafe fn closed_2() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_mk_string_from_bytes(
-                "_discr_tree_tmp".as_ptr() as *const core::ffi::c_char,
-                15,
-            );
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Meta.DiscrTree.Main.0.Lean.Meta.DiscrTree.tmpMVarId._closed_1`
-    unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_2();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
             x_2
         }
     }
@@ -60,16 +38,6 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(8);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Meta.DiscrTree.Main.0.Lean.Meta.DiscrTree.tmpMVarId`
-    pub unsafe fn init_l___private_Lean_Meta_DiscrTree_Main_0__Lean_Meta_DiscrTree_tmpMVarId()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_1();
-            lean_inc_n(x_1, 1);
             x_1
         }
     }

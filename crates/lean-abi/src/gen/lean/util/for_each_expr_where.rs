@@ -116,29 +116,6 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Util.ForEachExprWhere.0.Lean.ForEachExprWhere.notAnExpr._closed_0`
-    unsafe fn closed_4() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_1);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.ForEachExprWhere.initCache`
-    pub unsafe fn init_l_Lean_ForEachExprWhere_initCache() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `Lean.ForEachExprWhere.cacheSize`
     pub unsafe fn init_l_Lean_ForEachExprWhere_cacheSize() -> usize {
         unsafe {
@@ -147,11 +124,10 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Util.ForEachExprWhere.0.Lean.ForEachExprWhere.notAnExpr`
-    pub unsafe fn init_l___private_Lean_Util_ForEachExprWhere_0__Lean_ForEachExprWhere_notAnExpr()
-    -> *mut lean_object {
+    /// `Lean.ForEachExprWhere.initCache`
+    pub unsafe fn init_l_Lean_ForEachExprWhere_initCache() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_4();
+            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
         }

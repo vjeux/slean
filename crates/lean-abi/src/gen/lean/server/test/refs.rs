@@ -40,16 +40,16 @@ pub mod init {
         }
     }
 
-    /// `Lean.Server.Test.Refs.test9`
-    pub unsafe fn init_l_Lean_Server_Test_Refs_test9() -> *mut lean_object {
+    /// `Lean.Server.Test.Refs.test8`
+    pub unsafe fn init_l_Lean_Server_Test_Refs_test8() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             x_1
         }
     }
 
-    /// `Lean.Server.Test.Refs.test8`
-    pub unsafe fn init_l_Lean_Server_Test_Refs_test8() -> *mut lean_object {
+    /// `Lean.Server.Test.Refs.test9`
+    pub unsafe fn init_l_Lean_Server_Test_Refs_test9() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             x_1

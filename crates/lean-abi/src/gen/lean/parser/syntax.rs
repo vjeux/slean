@@ -598,175 +598,79 @@ pub mod init {
         ) -> *mut lean_object;
     }
 
-    /// `Lean.Parser.Command.mixfix._closed_5`
-    unsafe fn closed_13() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Lean_Parser_termParser(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Command.mixfix._closed_6`
-    unsafe fn closed_12() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_13();
-            let x_2: *mut lean_object = l_Lean_Parser_darrow;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.mixfix._closed_7`
-    unsafe fn closed_11() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_12();
-            let x_2: *mut lean_object = l_Lean_Parser_Command_notationItem;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.mixfix._closed_8`
-    unsafe fn closed_10() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_11();
-            let x_2: *mut lean_object = l_Lean_Parser_skip;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.mixfix._closed_9`
-    unsafe fn closed_9() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_10();
-            let x_2: *mut lean_object = l_Lean_Parser_Command_optNamedPrio;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.mixfix._closed_10`
-    unsafe fn closed_8() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_9();
-            let x_2: *mut lean_object = l_Lean_Parser_Command_optNamedName;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.mixfix._closed_11`
-    unsafe fn closed_7() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_8();
-            let x_2: *mut lean_object = l_Lean_Parser_precedence;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.mixfix._closed_12`
+    /// `_private.Lean.Parser.Syntax.0.Lean.Parser.initFn._closed_2._@.Lean.Parser.Syntax.1451715088._hygCtx._hyg.2`
     unsafe fn closed_6() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_7();
-            let x_2: *mut lean_object = l_Lean_Parser_Command_mixfixKind;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.mixfix._closed_13`
-    unsafe fn closed_5() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_6();
-            let x_2: *mut lean_object = l_Lean_Parser_Term_attrKind;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.mixfix._closed_4`
-    unsafe fn closed_14() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Parser_Term_attributes;
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_optional(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Command.mixfix._closed_14`
-    unsafe fn closed_4() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_5();
-            let x_2: *mut lean_object = closed_14();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.mixfix._closed_3`
-    unsafe fn closed_15() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Parser_Command_docComment;
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_optional(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Command.mixfix._closed_15`
-    unsafe fn closed_3() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_4();
-            let x_2: *mut lean_object = closed_15();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.mixfix._closed_0`
-    unsafe fn closed_17() -> *mut lean_object {
-        unsafe {
             let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("mixfix".as_ptr() as *const core::ffi::c_char, 6);
+                lean_mk_string_from_bytes("prec".as_ptr() as *const core::ffi::c_char, 4);
             x_1
         }
     }
 
-    /// `Lean.Parser.Command.namedName._closed_0`
-    unsafe fn closed_18() -> *mut lean_object {
+    /// `_private.Lean.Parser.Syntax.0.Lean.Parser.initFn._closed_10._@.Lean.Parser.Syntax.1451715088._hygCtx._hyg.2`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.precedence._closed_5`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Parser_maxPrec;
+            let x_2: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_categoryParser(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.precedence._closed_3`
+    unsafe fn closed_8() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Command".as_ptr() as *const core::ffi::c_char, 7);
+                lean_mk_string_from_bytes(":".as_ptr() as *const core::ffi::c_char, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.precedence._closed_4`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.precedence._closed_6`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_4();
+            let x_2: *mut lean_object = closed_7();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.precedence._closed_0`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("precedence".as_ptr() as *const core::ffi::c_char, 10);
             x_1
         }
     }
 
     /// `_private.Lean.Parser.Syntax.0.Lean.Parser.initFn._closed_3._@.Lean.Parser.Syntax.3213497322._hygCtx._hyg.2`
-    unsafe fn closed_19() -> *mut lean_object {
+    unsafe fn closed_11() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Parser".as_ptr() as *const core::ffi::c_char, 6);
@@ -775,7 +679,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Parser.Syntax.0.Lean.Parser.initFn._closed_2._@.Lean.Parser.Syntax.3213497322._hygCtx._hyg.2`
-    unsafe fn closed_20() -> *mut lean_object {
+    unsafe fn closed_12() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
@@ -783,28 +687,26 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Command.mixfix._closed_1`
-    unsafe fn closed_16() -> *mut lean_object {
+    /// `Lean.Parser.precedence._closed_1`
+    unsafe fn closed_9() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_17();
-            let x_2: *mut lean_object = closed_18();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
+            let x_1: *mut lean_object = closed_10();
+            let x_2: *mut lean_object = closed_11();
+            let x_3: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
+            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
+            x_4
         }
     }
 
-    /// `Lean.Parser.Command.mixfix._closed_16`
+    /// `Lean.Parser.precedence._closed_7`
     unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_3();
             let x_2: *mut lean_object = lean_box(1024);
-            let x_3: *mut lean_object = closed_16();
+            let x_3: *mut lean_object = closed_9();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_3, 1);
             let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
@@ -812,13 +714,13 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Command.mixfix._closed_2`
-    unsafe fn closed_21() -> *mut lean_object {
+    /// `Lean.Parser.precedence._closed_2`
+    unsafe fn closed_13() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 0u8;
             let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = closed_16();
-            let x_4: *mut lean_object = closed_17();
+            let x_3: *mut lean_object = closed_9();
+            let x_4: *mut lean_object = closed_10();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
@@ -826,11 +728,11 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Command.mixfix._closed_17`
+    /// `Lean.Parser.precedence._closed_8`
     unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_2();
-            let x_2: *mut lean_object = closed_21();
+            let x_2: *mut lean_object = closed_13();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
@@ -838,1730 +740,11 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Command.mixfix._closed_18`
+    /// `Lean.Parser.precedence._closed_9`
     unsafe fn closed_0() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_1();
-            let x_2: *mut lean_object = closed_16();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.macro_rules._closed_4`
-    unsafe fn closed_31() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_13();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_Term_matchAlts(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Command.macro_rules._closed_5`
-    unsafe fn closed_30() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_31();
-            let x_2: *mut lean_object = l_Lean_Parser_Command_optKind;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.macro_rules._closed_0`
-    unsafe fn closed_33() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("macro_rules".as_ptr() as *const core::ffi::c_char, 11);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.macro_rules._closed_3`
-    unsafe fn closed_32() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_33();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Command.macro_rules._closed_6`
-    unsafe fn closed_29() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_30();
-            let x_2: *mut lean_object = closed_32();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.macro_rules._closed_7`
-    unsafe fn closed_28() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_29();
-            let x_2: *mut lean_object = l_Lean_Parser_Term_attrKind;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.macro_rules._closed_8`
-    unsafe fn closed_27() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_28();
-            let x_2: *mut lean_object = closed_14();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.macro_rules._closed_9`
-    unsafe fn closed_26() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_27();
-            let x_2: *mut lean_object = closed_15();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.macro_rules._closed_1`
-    unsafe fn closed_34() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_33();
-            let x_2: *mut lean_object = closed_18();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Command.macro_rules._closed_10`
-    unsafe fn closed_25() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_26();
-            let x_2: *mut lean_object = lean_box(1024);
-            let x_3: *mut lean_object = closed_34();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Parser.Command.macro_rules._closed_2`
-    unsafe fn closed_35() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = closed_34();
-            let x_4: *mut lean_object = closed_33();
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Command.macro_rules._closed_11`
-    unsafe fn closed_24() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_25();
-            let x_2: *mut lean_object = closed_35();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.macro_rules._closed_12`
-    unsafe fn closed_23() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_24();
-            let x_2: *mut lean_object = closed_34();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.macro_rules._closed_13`
-    unsafe fn closed_22() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_23();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_suppressInsideQuot(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Command.catBehaviorBoth._closed_3`
-    unsafe fn closed_40() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("both".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.catBehaviorBoth._closed_4`
-    unsafe fn closed_39() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: *mut lean_object = closed_40();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_nonReservedSymbol(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.catBehaviorBoth._closed_0`
-    unsafe fn closed_42() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_mk_string_from_bytes(
-                "catBehaviorBoth".as_ptr() as *const core::ffi::c_char,
-                15,
-            );
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.catBehaviorBoth._closed_1`
-    unsafe fn closed_41() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_42();
-            let x_2: *mut lean_object = closed_18();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Command.catBehaviorBoth._closed_5`
-    unsafe fn closed_38() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_39();
-            let x_2: *mut lean_object = lean_box(1024);
-            let x_3: *mut lean_object = closed_41();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Parser.Command.catBehaviorBoth._closed_2`
-    unsafe fn closed_43() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = closed_41();
-            let x_4: *mut lean_object = closed_42();
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Command.catBehaviorBoth._closed_6`
-    unsafe fn closed_37() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_38();
-            let x_2: *mut lean_object = closed_43();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.catBehaviorBoth._closed_7`
-    unsafe fn closed_36() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_37();
-            let x_2: *mut lean_object = closed_41();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.postfix._closed_0`
-    unsafe fn closed_48() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("postfix".as_ptr() as *const core::ffi::c_char, 7);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.postfix._closed_3`
-    unsafe fn closed_47() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_48();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Command.postfix._closed_1`
-    unsafe fn closed_49() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_48();
-            let x_2: *mut lean_object = closed_18();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Command.postfix._closed_4`
-    unsafe fn closed_46() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_47();
-            let x_2: *mut lean_object = lean_box(1024);
-            let x_3: *mut lean_object = closed_49();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Parser.Command.postfix._closed_2`
-    unsafe fn closed_50() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = closed_49();
-            let x_4: *mut lean_object = closed_48();
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Command.postfix._closed_5`
-    unsafe fn closed_45() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_46();
-            let x_2: *mut lean_object = closed_50();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.postfix._closed_6`
-    unsafe fn closed_44() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_45();
-            let x_2: *mut lean_object = closed_49();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.paren._closed_8`
-    unsafe fn closed_57() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes(")".as_ptr() as *const core::ffi::c_char, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Syntax.paren._closed_9`
-    unsafe fn closed_56() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_57();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Syntax.sepBy._closed_6`
-    unsafe fn closed_66() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_mk_string_from_bytes(
-                "allowTrailingSep".as_ptr() as *const core::ffi::c_char,
-                16,
-            );
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Syntax.sepBy._closed_7`
-    unsafe fn closed_65() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: *mut lean_object = closed_66();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_nonReservedSymbol(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.binary._closed_3`
-    unsafe fn closed_68() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes(", ".as_ptr() as *const core::ffi::c_char, 2);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Syntax.binary._closed_4`
-    unsafe fn closed_67() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_68();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Syntax.sepBy._closed_8`
-    unsafe fn closed_64() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_65();
-            let x_2: *mut lean_object = closed_67();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.sepBy._closed_9`
-    unsafe fn closed_63() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_64();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_optional(x_1);
-            x_2
-        }
-    }
-
-    /// `_private.Lean.Parser.Syntax.0.Lean.Parser.initFn._closed_5._@.Lean.Parser.Syntax.3213497322._hygCtx._hyg.2`
-    unsafe fn closed_74() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("stx".as_ptr() as *const core::ffi::c_char, 3);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Parser.Syntax.0.Lean.Parser.initFn._closed_31._@.Lean.Parser.Syntax.3213497322._hygCtx._hyg.2`
-    unsafe fn closed_73() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_74();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Syntax.paren._closed_5`
-    unsafe fn closed_72() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_73();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_categoryParser(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.paren._closed_6`
-    unsafe fn closed_71() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_72();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_many1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Syntax.binary._closed_5`
-    unsafe fn closed_70() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_71();
-            let x_2: *mut lean_object = closed_67();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.sepBy._closed_5`
-    unsafe fn closed_69() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_70();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_optional(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Syntax.sepBy._closed_10`
-    unsafe fn closed_62() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_63();
-            let x_2: *mut lean_object = closed_69();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.sepBy._closed_11`
-    unsafe fn closed_61() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_62();
-            let x_2: *mut lean_object = l_Lean_Parser_strLit;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.sepBy._closed_12`
-    unsafe fn closed_60() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_61();
-            let x_2: *mut lean_object = closed_67();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.sepBy._closed_13`
-    unsafe fn closed_59() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_60();
-            let x_2: *mut lean_object = closed_71();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.sepBy._closed_14`
-    unsafe fn closed_58() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_59();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_withoutPosition(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Syntax.sepBy._closed_15`
-    unsafe fn closed_55() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_56();
-            let x_2: *mut lean_object = closed_58();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.sepBy._closed_3`
-    unsafe fn closed_76() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("sepBy(".as_ptr() as *const core::ffi::c_char, 6);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Syntax.sepBy._closed_4`
-    unsafe fn closed_75() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_76();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Syntax.sepBy._closed_16`
-    unsafe fn closed_54() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_55();
-            let x_2: *mut lean_object = closed_75();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.sepBy._closed_0`
-    unsafe fn closed_78() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("sepBy".as_ptr() as *const core::ffi::c_char, 5);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Parser.Syntax.0.Lean.Parser.initFn._closed_11._@.Lean.Parser.Syntax.3213497322._hygCtx._hyg.2`
-    unsafe fn closed_79() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Syntax".as_ptr() as *const core::ffi::c_char, 6);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Syntax.sepBy._closed_1`
-    unsafe fn closed_77() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_78();
-            let x_2: *mut lean_object = closed_79();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Syntax.sepBy._closed_17`
-    unsafe fn closed_53() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_54();
-            let x_2: *mut lean_object = lean_box(1024);
-            let x_3: *mut lean_object = closed_77();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Parser.Syntax.sepBy._closed_2`
-    unsafe fn closed_80() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = closed_77();
-            let x_4: *mut lean_object = closed_78();
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Syntax.sepBy._closed_18`
-    unsafe fn closed_52() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_53();
-            let x_2: *mut lean_object = closed_80();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.sepBy._closed_19`
-    unsafe fn closed_51() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_52();
-            let x_2: *mut lean_object = closed_77();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.syntaxCat._closed_5`
-    unsafe fn closed_86() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Parser_Command_catBehavior;
-            let x_2: *mut lean_object = l_Lean_Parser_ident;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.syntaxCat._closed_3`
-    unsafe fn closed_88() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_mk_string_from_bytes(
-                "declare_syntax_cat ".as_ptr() as *const core::ffi::c_char,
-                19,
-            );
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.syntaxCat._closed_4`
-    unsafe fn closed_87() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_88();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Command.syntaxCat._closed_6`
-    unsafe fn closed_85() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_86();
-            let x_2: *mut lean_object = closed_87();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.syntaxCat._closed_7`
-    unsafe fn closed_84() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_85();
-            let x_2: *mut lean_object = closed_15();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.syntaxCat._closed_0`
-    unsafe fn closed_90() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("syntaxCat".as_ptr() as *const core::ffi::c_char, 9);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.syntaxCat._closed_1`
-    unsafe fn closed_89() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_90();
-            let x_2: *mut lean_object = closed_18();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Command.syntaxCat._closed_8`
-    unsafe fn closed_83() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_84();
-            let x_2: *mut lean_object = lean_box(1024);
-            let x_3: *mut lean_object = closed_89();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Parser.Command.syntaxCat._closed_2`
-    unsafe fn closed_91() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = closed_89();
-            let x_4: *mut lean_object = closed_90();
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Command.syntaxCat._closed_9`
-    unsafe fn closed_82() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_83();
-            let x_2: *mut lean_object = closed_91();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.syntaxCat._closed_10`
-    unsafe fn closed_81() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_82();
-            let x_2: *mut lean_object = closed_89();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.elab_rules._closed_5`
-    unsafe fn closed_102() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes(" <= ".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.elab_rules._closed_6`
-    unsafe fn closed_101() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_102();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Command.elab_rules._closed_7`
-    unsafe fn closed_100() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Parser_ident;
-            let x_2: *mut lean_object = closed_101();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.elab_rules._closed_8`
-    unsafe fn closed_99() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_100();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_optional(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Command.elabTail._closed_3`
-    unsafe fn closed_98() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_99();
-            let x_2: *mut lean_object = l_Lean_Parser_ident;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.syntax._closed_8`
-    unsafe fn closed_104() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes(" : ".as_ptr() as *const core::ffi::c_char, 3);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.syntax._closed_9`
-    unsafe fn closed_103() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_104();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Command.elabTail._closed_4`
-    unsafe fn closed_97() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_98();
-            let x_2: *mut lean_object = closed_103();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.elabTail._closed_5`
-    unsafe fn closed_96() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_97();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_atomic(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Command.elabTail._closed_6`
-    unsafe fn closed_95() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_12();
-            let x_2: *mut lean_object = closed_96();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.elabTail._closed_0`
-    unsafe fn closed_106() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("elabTail".as_ptr() as *const core::ffi::c_char, 8);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.elabTail._closed_1`
-    unsafe fn closed_105() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_106();
-            let x_2: *mut lean_object = closed_18();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Command.elabTail._closed_7`
-    unsafe fn closed_94() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_95();
-            let x_2: *mut lean_object = lean_box(1024);
-            let x_3: *mut lean_object = closed_105();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Parser.Command.elabTail._closed_2`
-    unsafe fn closed_107() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = closed_105();
-            let x_4: *mut lean_object = closed_106();
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Command.elabTail._closed_8`
-    unsafe fn closed_93() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_94();
-            let x_2: *mut lean_object = closed_107();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.elabTail._closed_9`
-    unsafe fn closed_92() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_93();
-            let x_2: *mut lean_object = closed_105();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.syntax._closed_10`
-    unsafe fn closed_119() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Parser_ident;
-            let x_2: *mut lean_object = closed_103();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.syntax._closed_5`
-    unsafe fn closed_122() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Parser_argPrec;
-            let x_2: *mut lean_object = closed_73();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_categoryParser(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.syntax._closed_6`
-    unsafe fn closed_121() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_122();
-            let x_2: *mut lean_object = l_Lean_Parser_skip;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.syntax._closed_7`
-    unsafe fn closed_120() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_121();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_many1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Command.syntax._closed_11`
-    unsafe fn closed_118() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_119();
-            let x_2: *mut lean_object = closed_120();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.syntax._closed_12`
-    unsafe fn closed_117() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_118();
-            let x_2: *mut lean_object = l_Lean_Parser_Command_optNamedPrio;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.syntax._closed_13`
-    unsafe fn closed_116() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_117();
-            let x_2: *mut lean_object = l_Lean_Parser_Command_optNamedName;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.syntax._closed_14`
-    unsafe fn closed_115() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_116();
-            let x_2: *mut lean_object = l_Lean_Parser_optPrecedence;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.syntax._closed_3`
-    unsafe fn closed_124() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("syntax ".as_ptr() as *const core::ffi::c_char, 7);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.syntax._closed_4`
-    unsafe fn closed_123() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_124();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Command.syntax._closed_15`
-    unsafe fn closed_114() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_115();
-            let x_2: *mut lean_object = closed_123();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.syntax._closed_16`
-    unsafe fn closed_113() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_114();
-            let x_2: *mut lean_object = l_Lean_Parser_Term_attrKind;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.syntax._closed_17`
-    unsafe fn closed_112() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_113();
-            let x_2: *mut lean_object = closed_14();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.syntax._closed_18`
-    unsafe fn closed_111() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_112();
-            let x_2: *mut lean_object = closed_15();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.syntax._closed_0`
-    unsafe fn closed_126() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("syntax".as_ptr() as *const core::ffi::c_char, 6);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.syntax._closed_1`
-    unsafe fn closed_125() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_126();
-            let x_2: *mut lean_object = closed_18();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Command.syntax._closed_19`
-    unsafe fn closed_110() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_111();
-            let x_2: *mut lean_object = lean_box(1024);
-            let x_3: *mut lean_object = closed_125();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Parser.Command.syntax._closed_2`
-    unsafe fn closed_127() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = closed_125();
-            let x_4: *mut lean_object = closed_126();
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Command.syntax._closed_20`
-    unsafe fn closed_109() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_110();
-            let x_2: *mut lean_object = closed_127();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.syntax._closed_21`
-    unsafe fn closed_108() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_109();
-            let x_2: *mut lean_object = closed_125();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.binderPredicate._closed_7`
-    unsafe fn closed_142() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes(" => ".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.binderPredicate._closed_8`
-    unsafe fn closed_141() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_142();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Command.binderPredicate._closed_9`
-    unsafe fn closed_140() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_13();
-            let x_2: *mut lean_object = closed_141();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.macro._closed_4`
-    unsafe fn closed_144() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Parser_Command_macroArg;
-            let x_2: *mut lean_object = l_Lean_Parser_skip;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.binderPredicate._closed_6`
-    unsafe fn closed_143() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_144();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_many(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Command.binderPredicate._closed_10`
-    unsafe fn closed_139() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_140();
-            let x_2: *mut lean_object = closed_143();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.binderPredicate._closed_11`
-    unsafe fn closed_138() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_139();
-            let x_2: *mut lean_object = l_Lean_Parser_ident;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.binderPredicate._closed_12`
-    unsafe fn closed_137() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_138();
-            let x_2: *mut lean_object = l_Lean_Parser_skip;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.binderPredicate._closed_13`
-    unsafe fn closed_136() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_137();
-            let x_2: *mut lean_object = l_Lean_Parser_Command_optNamedPrio;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.binderPredicate._closed_14`
-    unsafe fn closed_135() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_136();
-            let x_2: *mut lean_object = l_Lean_Parser_Command_optNamedName;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.binderPredicate._closed_4`
-    unsafe fn closed_146() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_mk_string_from_bytes(
-                "binder_predicate".as_ptr() as *const core::ffi::c_char,
-                16,
-            );
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.binderPredicate._closed_5`
-    unsafe fn closed_145() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_146();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Command.binderPredicate._closed_15`
-    unsafe fn closed_134() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_135();
-            let x_2: *mut lean_object = closed_145();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.binderPredicate._closed_3`
-    unsafe fn closed_147() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Parser_Term_attrKind;
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_optional(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Command.binderPredicate._closed_16`
-    unsafe fn closed_133() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_134();
-            let x_2: *mut lean_object = closed_147();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.binderPredicate._closed_17`
-    unsafe fn closed_132() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_133();
-            let x_2: *mut lean_object = closed_14();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.binderPredicate._closed_18`
-    unsafe fn closed_131() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_132();
-            let x_2: *mut lean_object = closed_15();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.binderPredicate._closed_0`
-    unsafe fn closed_149() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_mk_string_from_bytes(
-                "binderPredicate".as_ptr() as *const core::ffi::c_char,
-                15,
-            );
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.binderPredicate._closed_1`
-    unsafe fn closed_148() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_149();
-            let x_2: *mut lean_object = closed_18();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Command.binderPredicate._closed_19`
-    unsafe fn closed_130() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_131();
-            let x_2: *mut lean_object = lean_box(1024);
-            let x_3: *mut lean_object = closed_148();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Parser.Command.binderPredicate._closed_2`
-    unsafe fn closed_150() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = closed_148();
-            let x_4: *mut lean_object = closed_149();
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Command.binderPredicate._closed_20`
-    unsafe fn closed_129() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_130();
-            let x_2: *mut lean_object = closed_150();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.binderPredicate._closed_21`
-    unsafe fn closed_128() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_129();
-            let x_2: *mut lean_object = closed_148();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.sepBy1._closed_3`
-    unsafe fn closed_156() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("sepBy1(".as_ptr() as *const core::ffi::c_char, 7);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Syntax.sepBy1._closed_4`
-    unsafe fn closed_155() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_156();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Syntax.sepBy1._closed_5`
-    unsafe fn closed_154() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_55();
-            let x_2: *mut lean_object = closed_155();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.sepBy1._closed_0`
-    unsafe fn closed_158() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("sepBy1".as_ptr() as *const core::ffi::c_char, 6);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Syntax.sepBy1._closed_1`
-    unsafe fn closed_157() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_158();
-            let x_2: *mut lean_object = closed_79();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Syntax.sepBy1._closed_6`
-    unsafe fn closed_153() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_154();
-            let x_2: *mut lean_object = lean_box(1024);
-            let x_3: *mut lean_object = closed_157();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Parser.Syntax.sepBy1._closed_2`
-    unsafe fn closed_159() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = closed_157();
-            let x_4: *mut lean_object = closed_158();
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Syntax.sepBy1._closed_7`
-    unsafe fn closed_152() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_153();
-            let x_2: *mut lean_object = closed_159();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.sepBy1._closed_8`
-    unsafe fn closed_151() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_152();
-            let x_2: *mut lean_object = closed_157();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.macroTail._closed_4`
-    unsafe fn closed_164() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Parser_Command_macroRhs;
-            let x_2: *mut lean_object = l_Lean_Parser_darrow;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.macroTail._closed_3`
-    unsafe fn closed_165() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_119();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_atomic(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Command.macroTail._closed_5`
-    unsafe fn closed_163() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_164();
-            let x_2: *mut lean_object = closed_165();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.macroTail._closed_0`
-    unsafe fn closed_167() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("macroTail".as_ptr() as *const core::ffi::c_char, 9);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.macroTail._closed_1`
-    unsafe fn closed_166() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_167();
-            let x_2: *mut lean_object = closed_18();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Command.macroTail._closed_6`
-    unsafe fn closed_162() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_163();
-            let x_2: *mut lean_object = lean_box(1024);
-            let x_3: *mut lean_object = closed_166();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Parser.Command.macroTail._closed_2`
-    unsafe fn closed_168() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = closed_166();
-            let x_4: *mut lean_object = closed_167();
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Command.macroTail._closed_7`
-    unsafe fn closed_161() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_162();
-            let x_2: *mut lean_object = closed_168();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.macroTail._closed_8`
-    unsafe fn closed_160() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_161();
-            let x_2: *mut lean_object = closed_166();
+            let x_2: *mut lean_object = closed_9();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
@@ -2570,7 +753,7 @@ pub mod init {
     }
 
     /// `Lean.Parser.optPrecedence._closed_0`
-    unsafe fn closed_170() -> *mut lean_object {
+    unsafe fn closed_15() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_Parser_precedence;
             lean_inc_n(x_1, 1);
@@ -2580,19 +763,100 @@ pub mod init {
     }
 
     /// `Lean.Parser.optPrecedence._closed_1`
-    unsafe fn closed_169() -> *mut lean_object {
+    unsafe fn closed_14() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_170();
+            let x_1: *mut lean_object = closed_15();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Parser_optional(x_1);
             x_2
         }
     }
 
-    /// `Lean.Parser.Syntax.paren._closed_7`
-    unsafe fn closed_178() -> *mut lean_object {
+    /// `Lean.Parser.Syntax.numPrec._closed_0`
+    unsafe fn closed_17() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_71();
+            let x_1: *mut lean_object = l_Lean_Parser_maxPrec;
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_checkPrec(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Syntax.numPrec._closed_1`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Parser_numLit;
+            let x_2: *mut lean_object = closed_17();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.paren._closed_8`
+    unsafe fn closed_24() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes(")".as_ptr() as *const core::ffi::c_char, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Syntax.paren._closed_9`
+    unsafe fn closed_23() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_24();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
+            x_2
+        }
+    }
+
+    /// `_private.Lean.Parser.Syntax.0.Lean.Parser.initFn._closed_5._@.Lean.Parser.Syntax.3213497322._hygCtx._hyg.2`
+    unsafe fn closed_29() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("stx".as_ptr() as *const core::ffi::c_char, 3);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Syntax.0.Lean.Parser.initFn._closed_31._@.Lean.Parser.Syntax.3213497322._hygCtx._hyg.2`
+    unsafe fn closed_28() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_29();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Syntax.paren._closed_5`
+    unsafe fn closed_27() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_28();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_categoryParser(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.paren._closed_6`
+    unsafe fn closed_26() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_27();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_many1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Syntax.paren._closed_7`
+    unsafe fn closed_25() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_26();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Parser_withoutPosition(x_1);
             x_2
@@ -2600,10 +864,10 @@ pub mod init {
     }
 
     /// `Lean.Parser.Syntax.paren._closed_10`
-    unsafe fn closed_177() -> *mut lean_object {
+    unsafe fn closed_22() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_56();
-            let x_2: *mut lean_object = closed_178();
+            let x_1: *mut lean_object = closed_23();
+            let x_2: *mut lean_object = closed_25();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
@@ -2612,7 +876,7 @@ pub mod init {
     }
 
     /// `Lean.Parser.Syntax.paren._closed_3`
-    unsafe fn closed_180() -> *mut lean_object {
+    unsafe fn closed_31() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("(".as_ptr() as *const core::ffi::c_char, 1);
@@ -2621,9 +885,9 @@ pub mod init {
     }
 
     /// `Lean.Parser.Syntax.paren._closed_4`
-    unsafe fn closed_179() -> *mut lean_object {
+    unsafe fn closed_30() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_180();
+            let x_1: *mut lean_object = closed_31();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
             x_2
@@ -2631,10 +895,10 @@ pub mod init {
     }
 
     /// `Lean.Parser.Syntax.paren._closed_11`
-    unsafe fn closed_176() -> *mut lean_object {
+    unsafe fn closed_21() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_177();
-            let x_2: *mut lean_object = closed_179();
+            let x_1: *mut lean_object = closed_22();
+            let x_2: *mut lean_object = closed_30();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
@@ -2642,8 +906,181 @@ pub mod init {
         }
     }
 
+    /// `Lean.Parser.Syntax.paren._closed_0`
+    unsafe fn closed_33() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("paren".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Parser.Syntax.0.Lean.Parser.initFn._closed_11._@.Lean.Parser.Syntax.3213497322._hygCtx._hyg.2`
+    unsafe fn closed_34() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Syntax".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Syntax.paren._closed_1`
+    unsafe fn closed_32() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_33();
+            let x_2: *mut lean_object = closed_34();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Syntax.paren._closed_12`
+    unsafe fn closed_20() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_21();
+            let x_2: *mut lean_object = lean_box(1024);
+            let x_3: *mut lean_object = closed_32();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Parser.Syntax.paren._closed_2`
+    unsafe fn closed_35() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: u8 = 1u8;
+            let x_3: *mut lean_object = closed_32();
+            let x_4: *mut lean_object = closed_33();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Syntax.paren._closed_13`
+    unsafe fn closed_19() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_35();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.paren._closed_14`
+    unsafe fn closed_18() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_19();
+            let x_2: *mut lean_object = closed_32();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.cat._closed_3`
+    unsafe fn closed_39() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Parser_optPrecedence;
+            let x_2: *mut lean_object = l_Lean_Parser_ident;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.cat._closed_0`
+    unsafe fn closed_41() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("cat".as_ptr() as *const core::ffi::c_char, 3);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Syntax.cat._closed_1`
+    unsafe fn closed_40() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_41();
+            let x_2: *mut lean_object = closed_34();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Syntax.cat._closed_4`
+    unsafe fn closed_38() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_39();
+            let x_2: *mut lean_object = lean_box(1024);
+            let x_3: *mut lean_object = closed_40();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Parser.Syntax.cat._closed_2`
+    unsafe fn closed_42() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: u8 = 1u8;
+            let x_3: *mut lean_object = closed_40();
+            let x_4: *mut lean_object = closed_41();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Syntax.cat._closed_5`
+    unsafe fn closed_37() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_38();
+            let x_2: *mut lean_object = closed_42();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.cat._closed_6`
+    unsafe fn closed_36() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_37();
+            let x_2: *mut lean_object = closed_40();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
+            x_3
+        }
+    }
+
     /// `Lean.Parser.Syntax.unary._closed_3`
-    unsafe fn closed_182() -> *mut lean_object {
+    unsafe fn closed_49() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "no space before".as_ptr() as *const core::ffi::c_char,
@@ -2654,9 +1091,9 @@ pub mod init {
     }
 
     /// `Lean.Parser.Syntax.unary._closed_4`
-    unsafe fn closed_181() -> *mut lean_object {
+    unsafe fn closed_48() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_182();
+            let x_1: *mut lean_object = closed_49();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Parser_checkNoWsBefore(x_1);
             x_2
@@ -2664,10 +1101,10 @@ pub mod init {
     }
 
     /// `Lean.Parser.Syntax.unary._closed_5`
-    unsafe fn closed_175() -> *mut lean_object {
+    unsafe fn closed_47() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_176();
-            let x_2: *mut lean_object = closed_181();
+            let x_1: *mut lean_object = closed_21();
+            let x_2: *mut lean_object = closed_48();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
@@ -2676,9 +1113,9 @@ pub mod init {
     }
 
     /// `Lean.Parser.Syntax.unary._closed_6`
-    unsafe fn closed_174() -> *mut lean_object {
+    unsafe fn closed_46() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_175();
+            let x_1: *mut lean_object = closed_47();
             let x_2: *mut lean_object = l_Lean_Parser_ident;
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -2688,7 +1125,7 @@ pub mod init {
     }
 
     /// `Lean.Parser.Syntax.unary._closed_0`
-    unsafe fn closed_184() -> *mut lean_object {
+    unsafe fn closed_51() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("unary".as_ptr() as *const core::ffi::c_char, 5);
@@ -2697,12 +1134,12 @@ pub mod init {
     }
 
     /// `Lean.Parser.Syntax.unary._closed_1`
-    unsafe fn closed_183() -> *mut lean_object {
+    unsafe fn closed_50() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_184();
-            let x_2: *mut lean_object = closed_79();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
+            let x_1: *mut lean_object = closed_51();
+            let x_2: *mut lean_object = closed_34();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -2713,11 +1150,11 @@ pub mod init {
     }
 
     /// `Lean.Parser.Syntax.unary._closed_7`
-    unsafe fn closed_173() -> *mut lean_object {
+    unsafe fn closed_45() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_174();
+            let x_1: *mut lean_object = closed_46();
             let x_2: *mut lean_object = lean_box(1024);
-            let x_3: *mut lean_object = closed_183();
+            let x_3: *mut lean_object = closed_50();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_3, 1);
             let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
@@ -2726,12 +1163,12 @@ pub mod init {
     }
 
     /// `Lean.Parser.Syntax.unary._closed_2`
-    unsafe fn closed_185() -> *mut lean_object {
+    unsafe fn closed_52() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 0u8;
             let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = closed_183();
-            let x_4: *mut lean_object = closed_184();
+            let x_3: *mut lean_object = closed_50();
+            let x_4: *mut lean_object = closed_51();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
@@ -2740,10 +1177,10 @@ pub mod init {
     }
 
     /// `Lean.Parser.Syntax.unary._closed_8`
-    unsafe fn closed_172() -> *mut lean_object {
+    unsafe fn closed_44() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_173();
-            let x_2: *mut lean_object = closed_185();
+            let x_1: *mut lean_object = closed_45();
+            let x_2: *mut lean_object = closed_52();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
@@ -2752,10 +1189,1192 @@ pub mod init {
     }
 
     /// `Lean.Parser.Syntax.unary._closed_9`
-    unsafe fn closed_171() -> *mut lean_object {
+    unsafe fn closed_43() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_172();
-            let x_2: *mut lean_object = closed_183();
+            let x_1: *mut lean_object = closed_44();
+            let x_2: *mut lean_object = closed_50();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.binary._closed_3`
+    unsafe fn closed_64() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes(", ".as_ptr() as *const core::ffi::c_char, 2);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Syntax.binary._closed_4`
+    unsafe fn closed_63() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_64();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Syntax.binary._closed_5`
+    unsafe fn closed_62() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_26();
+            let x_2: *mut lean_object = closed_63();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.binary._closed_6`
+    unsafe fn closed_61() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_62();
+            let x_2: *mut lean_object = closed_26();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.binary._closed_7`
+    unsafe fn closed_60() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_61();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_withoutPosition(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Syntax.binary._closed_8`
+    unsafe fn closed_59() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_23();
+            let x_2: *mut lean_object = closed_60();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.binary._closed_9`
+    unsafe fn closed_58() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_59();
+            let x_2: *mut lean_object = closed_30();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.binary._closed_10`
+    unsafe fn closed_57() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_58();
+            let x_2: *mut lean_object = closed_48();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.binary._closed_11`
+    unsafe fn closed_56() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_57();
+            let x_2: *mut lean_object = l_Lean_Parser_ident;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.binary._closed_0`
+    unsafe fn closed_66() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("binary".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Syntax.binary._closed_1`
+    unsafe fn closed_65() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_66();
+            let x_2: *mut lean_object = closed_34();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Syntax.binary._closed_12`
+    unsafe fn closed_55() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_56();
+            let x_2: *mut lean_object = lean_box(1024);
+            let x_3: *mut lean_object = closed_65();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Parser.Syntax.binary._closed_2`
+    unsafe fn closed_67() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: u8 = 1u8;
+            let x_3: *mut lean_object = closed_65();
+            let x_4: *mut lean_object = closed_66();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Syntax.binary._closed_13`
+    unsafe fn closed_54() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_55();
+            let x_2: *mut lean_object = closed_67();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.binary._closed_14`
+    unsafe fn closed_53() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_54();
+            let x_2: *mut lean_object = closed_65();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.sepBy._closed_6`
+    unsafe fn closed_81() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "allowTrailingSep".as_ptr() as *const core::ffi::c_char,
+                16,
+            );
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Syntax.sepBy._closed_7`
+    unsafe fn closed_80() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: *mut lean_object = closed_81();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_nonReservedSymbol(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.sepBy._closed_8`
+    unsafe fn closed_79() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_80();
+            let x_2: *mut lean_object = closed_63();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.sepBy._closed_9`
+    unsafe fn closed_78() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_79();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_optional(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Syntax.sepBy._closed_5`
+    unsafe fn closed_82() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_62();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_optional(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Syntax.sepBy._closed_10`
+    unsafe fn closed_77() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_78();
+            let x_2: *mut lean_object = closed_82();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.sepBy._closed_11`
+    unsafe fn closed_76() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_77();
+            let x_2: *mut lean_object = l_Lean_Parser_strLit;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.sepBy._closed_12`
+    unsafe fn closed_75() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_76();
+            let x_2: *mut lean_object = closed_63();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.sepBy._closed_13`
+    unsafe fn closed_74() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_75();
+            let x_2: *mut lean_object = closed_26();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.sepBy._closed_14`
+    unsafe fn closed_73() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_74();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_withoutPosition(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Syntax.sepBy._closed_15`
+    unsafe fn closed_72() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_23();
+            let x_2: *mut lean_object = closed_73();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.sepBy._closed_3`
+    unsafe fn closed_84() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("sepBy(".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Syntax.sepBy._closed_4`
+    unsafe fn closed_83() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_84();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Syntax.sepBy._closed_16`
+    unsafe fn closed_71() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_72();
+            let x_2: *mut lean_object = closed_83();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.sepBy._closed_0`
+    unsafe fn closed_86() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("sepBy".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Syntax.sepBy._closed_1`
+    unsafe fn closed_85() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_86();
+            let x_2: *mut lean_object = closed_34();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Syntax.sepBy._closed_17`
+    unsafe fn closed_70() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_71();
+            let x_2: *mut lean_object = lean_box(1024);
+            let x_3: *mut lean_object = closed_85();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Parser.Syntax.sepBy._closed_2`
+    unsafe fn closed_87() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: u8 = 1u8;
+            let x_3: *mut lean_object = closed_85();
+            let x_4: *mut lean_object = closed_86();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Syntax.sepBy._closed_18`
+    unsafe fn closed_69() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_70();
+            let x_2: *mut lean_object = closed_87();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.sepBy._closed_19`
+    unsafe fn closed_68() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_69();
+            let x_2: *mut lean_object = closed_85();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.sepBy1._closed_3`
+    unsafe fn closed_93() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("sepBy1(".as_ptr() as *const core::ffi::c_char, 7);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Syntax.sepBy1._closed_4`
+    unsafe fn closed_92() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_93();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Syntax.sepBy1._closed_5`
+    unsafe fn closed_91() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_72();
+            let x_2: *mut lean_object = closed_92();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.sepBy1._closed_0`
+    unsafe fn closed_95() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("sepBy1".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Syntax.sepBy1._closed_1`
+    unsafe fn closed_94() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_95();
+            let x_2: *mut lean_object = closed_34();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Syntax.sepBy1._closed_6`
+    unsafe fn closed_90() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_91();
+            let x_2: *mut lean_object = lean_box(1024);
+            let x_3: *mut lean_object = closed_94();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Parser.Syntax.sepBy1._closed_2`
+    unsafe fn closed_96() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: u8 = 1u8;
+            let x_3: *mut lean_object = closed_94();
+            let x_4: *mut lean_object = closed_95();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Syntax.sepBy1._closed_7`
+    unsafe fn closed_89() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_90();
+            let x_2: *mut lean_object = closed_96();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.sepBy1._closed_8`
+    unsafe fn closed_88() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_89();
+            let x_2: *mut lean_object = closed_94();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.atom._closed_0`
+    unsafe fn closed_101() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("atom".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Syntax.atom._closed_1`
+    unsafe fn closed_100() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_101();
+            let x_2: *mut lean_object = closed_34();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Syntax.atom._closed_3`
+    unsafe fn closed_99() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Parser_strLit;
+            let x_2: *mut lean_object = lean_box(1024);
+            let x_3: *mut lean_object = closed_100();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Parser.Syntax.atom._closed_2`
+    unsafe fn closed_102() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: u8 = 1u8;
+            let x_3: *mut lean_object = closed_100();
+            let x_4: *mut lean_object = closed_101();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Syntax.atom._closed_4`
+    unsafe fn closed_98() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_99();
+            let x_2: *mut lean_object = closed_102();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.atom._closed_5`
+    unsafe fn closed_97() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_98();
+            let x_2: *mut lean_object = closed_100();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.nonReserved._closed_3`
+    unsafe fn closed_108() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("&".as_ptr() as *const core::ffi::c_char, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Syntax.nonReserved._closed_4`
+    unsafe fn closed_107() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_108();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Syntax.nonReserved._closed_5`
+    unsafe fn closed_106() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Parser_strLit;
+            let x_2: *mut lean_object = closed_107();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.nonReserved._closed_0`
+    unsafe fn closed_110() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("nonReserved".as_ptr() as *const core::ffi::c_char, 11);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Syntax.nonReserved._closed_1`
+    unsafe fn closed_109() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_110();
+            let x_2: *mut lean_object = closed_34();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Syntax.nonReserved._closed_6`
+    unsafe fn closed_105() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_106();
+            let x_2: *mut lean_object = lean_box(1024);
+            let x_3: *mut lean_object = closed_109();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Parser.Syntax.nonReserved._closed_2`
+    unsafe fn closed_111() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: u8 = 1u8;
+            let x_3: *mut lean_object = closed_109();
+            let x_4: *mut lean_object = closed_110();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Syntax.nonReserved._closed_7`
+    unsafe fn closed_104() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_105();
+            let x_2: *mut lean_object = closed_111();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.nonReserved._closed_8`
+    unsafe fn closed_103() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_104();
+            let x_2: *mut lean_object = closed_109();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.unicodeAtom._closed_5`
+    unsafe fn closed_123() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("preserveForPP".as_ptr() as *const core::ffi::c_char, 13);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Syntax.unicodeAtom._closed_6`
+    unsafe fn closed_122() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: *mut lean_object = closed_123();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_nonReservedSymbol(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.unicodeAtom._closed_7`
+    unsafe fn closed_121() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_122();
+            let x_2: *mut lean_object = closed_63();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.unicodeAtom._closed_8`
+    unsafe fn closed_120() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_121();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_optional(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Syntax.unicodeAtom._closed_9`
+    unsafe fn closed_119() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_23();
+            let x_2: *mut lean_object = closed_120();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.unicodeAtom._closed_10`
+    unsafe fn closed_118() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_119();
+            let x_2: *mut lean_object = l_Lean_Parser_strLit;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.unicodeAtom._closed_11`
+    unsafe fn closed_117() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_118();
+            let x_2: *mut lean_object = closed_63();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.unicodeAtom._closed_12`
+    unsafe fn closed_116() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_117();
+            let x_2: *mut lean_object = l_Lean_Parser_strLit;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.unicodeAtom._closed_3`
+    unsafe fn closed_125() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("unicode(".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Syntax.unicodeAtom._closed_4`
+    unsafe fn closed_124() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_125();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Syntax.unicodeAtom._closed_13`
+    unsafe fn closed_115() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_116();
+            let x_2: *mut lean_object = closed_124();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.unicodeAtom._closed_0`
+    unsafe fn closed_127() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("unicodeAtom".as_ptr() as *const core::ffi::c_char, 11);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Syntax.unicodeAtom._closed_1`
+    unsafe fn closed_126() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_127();
+            let x_2: *mut lean_object = closed_34();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Syntax.unicodeAtom._closed_14`
+    unsafe fn closed_114() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_115();
+            let x_2: *mut lean_object = lean_box(1024);
+            let x_3: *mut lean_object = closed_126();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Parser.Syntax.unicodeAtom._closed_2`
+    unsafe fn closed_128() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: u8 = 1u8;
+            let x_3: *mut lean_object = closed_126();
+            let x_4: *mut lean_object = closed_127();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Syntax.unicodeAtom._closed_15`
+    unsafe fn closed_113() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_114();
+            let x_2: *mut lean_object = closed_128();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Syntax.unicodeAtom._closed_16`
+    unsafe fn closed_112() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_113();
+            let x_2: *mut lean_object = closed_126();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.namedName._closed_12`
+    unsafe fn closed_134() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_23();
+            let x_2: *mut lean_object = l_Lean_Parser_ident;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.namedName._closed_10`
+    unsafe fn closed_136() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes(" := ".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.namedName._closed_11`
+    unsafe fn closed_135() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_136();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Command.namedName._closed_13`
+    unsafe fn closed_133() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_134();
+            let x_2: *mut lean_object = closed_135();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.namedName._closed_6`
+    unsafe fn closed_140() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("name".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.namedName._closed_7`
+    unsafe fn closed_139() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: *mut lean_object = closed_140();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_nonReservedSymbol(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.namedName._closed_4`
+    unsafe fn closed_142() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes(" (".as_ptr() as *const core::ffi::c_char, 2);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.namedName._closed_5`
+    unsafe fn closed_141() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_142();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Command.namedName._closed_8`
+    unsafe fn closed_138() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_139();
+            let x_2: *mut lean_object = closed_141();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.namedName._closed_9`
+    unsafe fn closed_137() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_138();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_atomic(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Command.namedName._closed_14`
+    unsafe fn closed_132() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_133();
+            let x_2: *mut lean_object = closed_137();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.namedName._closed_1`
+    unsafe fn closed_144() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("namedName".as_ptr() as *const core::ffi::c_char, 9);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.namedName._closed_0`
+    unsafe fn closed_145() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Command".as_ptr() as *const core::ffi::c_char, 7);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.namedName._closed_2`
+    unsafe fn closed_143() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_144();
+            let x_2: *mut lean_object = closed_145();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Command.namedName._closed_15`
+    unsafe fn closed_131() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_132();
+            let x_2: *mut lean_object = lean_box(1024);
+            let x_3: *mut lean_object = closed_143();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Parser.Command.namedName._closed_3`
+    unsafe fn closed_146() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: u8 = 1u8;
+            let x_3: *mut lean_object = closed_143();
+            let x_4: *mut lean_object = closed_144();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Command.namedName._closed_16`
+    unsafe fn closed_130() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_131();
+            let x_2: *mut lean_object = closed_146();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.namedName._closed_17`
+    unsafe fn closed_129() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_130();
+            let x_2: *mut lean_object = closed_143();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.optNamedName._closed_0`
+    unsafe fn closed_147() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Parser_Command_namedName;
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_optional(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Command.identPrec._closed_0`
+    unsafe fn closed_152() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("identPrec".as_ptr() as *const core::ffi::c_char, 9);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.identPrec._closed_1`
+    unsafe fn closed_151() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_152();
+            let x_2: *mut lean_object = closed_145();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Command.identPrec._closed_3`
+    unsafe fn closed_150() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_39();
+            let x_2: *mut lean_object = lean_box(1024);
+            let x_3: *mut lean_object = closed_151();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Parser.Command.identPrec._closed_2`
+    unsafe fn closed_153() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: u8 = 1u8;
+            let x_3: *mut lean_object = closed_151();
+            let x_4: *mut lean_object = closed_152();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Command.identPrec._closed_4`
+    unsafe fn closed_149() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_150();
+            let x_2: *mut lean_object = closed_153();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.identPrec._closed_5`
+    unsafe fn closed_148() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_149();
+            let x_2: *mut lean_object = closed_151();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
@@ -2764,7 +2383,7 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.notationItem._closed_3`
-    unsafe fn closed_188() -> *mut lean_object {
+    unsafe fn closed_156() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_Parser_Command_identPrec;
             let x_2: *mut lean_object = l_Lean_Parser_Syntax_unicodeAtom;
@@ -2776,9 +2395,9 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.notationItem._closed_4`
-    unsafe fn closed_187() -> *mut lean_object {
+    unsafe fn closed_155() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_188();
+            let x_1: *mut lean_object = closed_156();
             let x_2: *mut lean_object = l_Lean_Parser_strLit;
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -2788,7 +2407,7 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.notationItem._closed_0`
-    unsafe fn closed_191() -> *mut lean_object {
+    unsafe fn closed_159() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("notationItem".as_ptr() as *const core::ffi::c_char, 12);
@@ -2797,12 +2416,12 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.notationItem._closed_1`
-    unsafe fn closed_190() -> *mut lean_object {
+    unsafe fn closed_158() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_191();
-            let x_2: *mut lean_object = closed_18();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
+            let x_1: *mut lean_object = closed_159();
+            let x_2: *mut lean_object = closed_145();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -2813,11 +2432,11 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.notationItem._closed_2`
-    unsafe fn closed_189() -> *mut lean_object {
+    unsafe fn closed_157() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 1u8;
-            let x_2: *mut lean_object = closed_190();
-            let x_3: *mut lean_object = closed_191();
+            let x_2: *mut lean_object = closed_158();
+            let x_3: *mut lean_object = closed_159();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
             let x_4: *mut lean_object = l_Lean_Parser_mkAntiquot(x_3, x_2, x_1, x_1);
@@ -2826,1263 +2445,19 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.notationItem._closed_5`
-    unsafe fn closed_186() -> *mut lean_object {
+    unsafe fn closed_154() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_187();
-            let x_2: *mut lean_object = closed_189();
+            let x_1: *mut lean_object = closed_155();
+            let x_2: *mut lean_object = closed_157();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.atom._closed_0`
-    unsafe fn closed_196() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("atom".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Syntax.atom._closed_1`
-    unsafe fn closed_195() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_196();
-            let x_2: *mut lean_object = closed_79();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Syntax.atom._closed_3`
-    unsafe fn closed_194() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Parser_strLit;
-            let x_2: *mut lean_object = lean_box(1024);
-            let x_3: *mut lean_object = closed_195();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Parser.Syntax.atom._closed_2`
-    unsafe fn closed_197() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = closed_195();
-            let x_4: *mut lean_object = closed_196();
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Syntax.atom._closed_4`
-    unsafe fn closed_193() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_194();
-            let x_2: *mut lean_object = closed_197();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.atom._closed_5`
-    unsafe fn closed_192() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_193();
-            let x_2: *mut lean_object = closed_195();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.catBehavior._closed_2`
-    unsafe fn closed_203() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Parser_Command_catBehaviorSymbol;
-            let x_2: *mut lean_object = l_Lean_Parser_Command_catBehaviorBoth;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_orelse(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.catBehavior._closed_3`
-    unsafe fn closed_202() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_56();
-            let x_2: *mut lean_object = closed_203();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.namedName._closed_10`
-    unsafe fn closed_205() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes(" := ".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.namedName._closed_11`
-    unsafe fn closed_204() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_205();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Command.catBehavior._closed_4`
-    unsafe fn closed_201() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_202();
-            let x_2: *mut lean_object = closed_204();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.catBehavior._closed_0`
-    unsafe fn closed_207() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("behavior".as_ptr() as *const core::ffi::c_char, 8);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.catBehavior._closed_1`
-    unsafe fn closed_206() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: *mut lean_object = closed_207();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_nonReservedSymbol(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.catBehavior._closed_5`
-    unsafe fn closed_200() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_201();
-            let x_2: *mut lean_object = closed_206();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.namedName._closed_4`
-    unsafe fn closed_209() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes(" (".as_ptr() as *const core::ffi::c_char, 2);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.namedName._closed_5`
-    unsafe fn closed_208() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_209();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Command.catBehavior._closed_6`
-    unsafe fn closed_199() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_200();
-            let x_2: *mut lean_object = closed_208();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.catBehavior._closed_7`
-    unsafe fn closed_198() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_199();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_optional(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.precedence._closed_3`
-    unsafe fn closed_219() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes(":".as_ptr() as *const core::ffi::c_char, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.precedence._closed_4`
-    unsafe fn closed_218() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_219();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Command.macroArg._closed_3`
-    unsafe fn closed_221() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_mk_string_from_bytes(
-                "no space before ':'".as_ptr() as *const core::ffi::c_char,
-                19,
-            );
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.macroArg._closed_4`
-    unsafe fn closed_220() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_221();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_checkNoWsBefore(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Command.macroArg._closed_5`
-    unsafe fn closed_217() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_218();
-            let x_2: *mut lean_object = closed_220();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.macroArg._closed_6`
-    unsafe fn closed_216() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_217();
-            let x_2: *mut lean_object = l_Lean_Parser_ident;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.macroArg._closed_7`
-    unsafe fn closed_215() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_216();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_atomic(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Command.macroArg._closed_8`
-    unsafe fn closed_214() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_215();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_optional(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Command.macroArg._closed_9`
-    unsafe fn closed_213() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_122();
-            let x_2: *mut lean_object = closed_214();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.macroArg._closed_0`
-    unsafe fn closed_223() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("macroArg".as_ptr() as *const core::ffi::c_char, 8);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.macroArg._closed_1`
-    unsafe fn closed_222() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_223();
-            let x_2: *mut lean_object = closed_18();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Command.macroArg._closed_10`
-    unsafe fn closed_212() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_213();
-            let x_2: *mut lean_object = lean_box(1024);
-            let x_3: *mut lean_object = closed_222();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Parser.Command.macroArg._closed_2`
-    unsafe fn closed_224() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = closed_222();
-            let x_4: *mut lean_object = closed_223();
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Command.macroArg._closed_11`
-    unsafe fn closed_211() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_212();
-            let x_2: *mut lean_object = closed_224();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.macroArg._closed_12`
-    unsafe fn closed_210() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_211();
-            let x_2: *mut lean_object = closed_222();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.unicodeAtom._closed_5`
-    unsafe fn closed_236() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("preserveForPP".as_ptr() as *const core::ffi::c_char, 13);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Syntax.unicodeAtom._closed_6`
-    unsafe fn closed_235() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: *mut lean_object = closed_236();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_nonReservedSymbol(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.unicodeAtom._closed_7`
-    unsafe fn closed_234() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_235();
-            let x_2: *mut lean_object = closed_67();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.unicodeAtom._closed_8`
-    unsafe fn closed_233() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_234();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_optional(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Syntax.unicodeAtom._closed_9`
-    unsafe fn closed_232() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_56();
-            let x_2: *mut lean_object = closed_233();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.unicodeAtom._closed_10`
-    unsafe fn closed_231() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_232();
-            let x_2: *mut lean_object = l_Lean_Parser_strLit;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.unicodeAtom._closed_11`
-    unsafe fn closed_230() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_231();
-            let x_2: *mut lean_object = closed_67();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.unicodeAtom._closed_12`
-    unsafe fn closed_229() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_230();
-            let x_2: *mut lean_object = l_Lean_Parser_strLit;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.unicodeAtom._closed_3`
-    unsafe fn closed_238() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("unicode(".as_ptr() as *const core::ffi::c_char, 8);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Syntax.unicodeAtom._closed_4`
-    unsafe fn closed_237() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_238();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Syntax.unicodeAtom._closed_13`
-    unsafe fn closed_228() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_229();
-            let x_2: *mut lean_object = closed_237();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.unicodeAtom._closed_0`
-    unsafe fn closed_240() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("unicodeAtom".as_ptr() as *const core::ffi::c_char, 11);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Syntax.unicodeAtom._closed_1`
-    unsafe fn closed_239() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_240();
-            let x_2: *mut lean_object = closed_79();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Syntax.unicodeAtom._closed_14`
-    unsafe fn closed_227() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_228();
-            let x_2: *mut lean_object = lean_box(1024);
-            let x_3: *mut lean_object = closed_239();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Parser.Syntax.unicodeAtom._closed_2`
-    unsafe fn closed_241() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = closed_239();
-            let x_4: *mut lean_object = closed_240();
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Syntax.unicodeAtom._closed_15`
-    unsafe fn closed_226() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_227();
-            let x_2: *mut lean_object = closed_241();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.unicodeAtom._closed_16`
-    unsafe fn closed_225() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_226();
-            let x_2: *mut lean_object = closed_239();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.macro._closed_5`
-    unsafe fn closed_254() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_144();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_many1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Command.elab._closed_4`
-    unsafe fn closed_253() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Parser_Command_elabTail;
-            let x_2: *mut lean_object = closed_254();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.elab._closed_5`
-    unsafe fn closed_252() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_253();
-            let x_2: *mut lean_object = l_Lean_Parser_Command_optNamedPrio;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.elab._closed_6`
-    unsafe fn closed_251() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_252();
-            let x_2: *mut lean_object = l_Lean_Parser_Command_optNamedName;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.elab._closed_7`
-    unsafe fn closed_250() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_251();
-            let x_2: *mut lean_object = l_Lean_Parser_optPrecedence;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.elab._closed_0`
-    unsafe fn closed_256() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("elab".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.elab._closed_3`
-    unsafe fn closed_255() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_256();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Command.elab._closed_8`
-    unsafe fn closed_249() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_250();
-            let x_2: *mut lean_object = closed_255();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.elab._closed_9`
-    unsafe fn closed_248() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_249();
-            let x_2: *mut lean_object = l_Lean_Parser_Term_attrKind;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.elab._closed_10`
-    unsafe fn closed_247() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_248();
-            let x_2: *mut lean_object = closed_14();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.elab._closed_11`
-    unsafe fn closed_246() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_247();
-            let x_2: *mut lean_object = closed_15();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.elab._closed_12`
-    unsafe fn closed_245() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_246();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_suppressInsideQuot(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Command.elab._closed_1`
-    unsafe fn closed_257() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_256();
-            let x_2: *mut lean_object = closed_18();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Command.elab._closed_13`
-    unsafe fn closed_244() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_245();
-            let x_2: *mut lean_object = lean_box(1024);
-            let x_3: *mut lean_object = closed_257();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Parser.Command.elab._closed_2`
-    unsafe fn closed_258() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = closed_257();
-            let x_4: *mut lean_object = closed_256();
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Command.elab._closed_14`
-    unsafe fn closed_243() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_244();
-            let x_2: *mut lean_object = closed_258();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.elab._closed_15`
-    unsafe fn closed_242() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_243();
-            let x_2: *mut lean_object = closed_257();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.cat._closed_3`
-    unsafe fn closed_262() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Parser_optPrecedence;
-            let x_2: *mut lean_object = l_Lean_Parser_ident;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.identPrec._closed_0`
-    unsafe fn closed_264() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("identPrec".as_ptr() as *const core::ffi::c_char, 9);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.identPrec._closed_1`
-    unsafe fn closed_263() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_264();
-            let x_2: *mut lean_object = closed_18();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Command.identPrec._closed_3`
-    unsafe fn closed_261() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_262();
-            let x_2: *mut lean_object = lean_box(1024);
-            let x_3: *mut lean_object = closed_263();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Parser.Command.identPrec._closed_2`
-    unsafe fn closed_265() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = closed_263();
-            let x_4: *mut lean_object = closed_264();
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Command.identPrec._closed_4`
-    unsafe fn closed_260() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_261();
-            let x_2: *mut lean_object = closed_265();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.identPrec._closed_5`
-    unsafe fn closed_259() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_260();
-            let x_2: *mut lean_object = closed_263();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.infix._closed_0`
-    unsafe fn closed_270() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("infix".as_ptr() as *const core::ffi::c_char, 5);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.infix._closed_3`
-    unsafe fn closed_269() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_270();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Command.infix._closed_1`
-    unsafe fn closed_271() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_270();
-            let x_2: *mut lean_object = closed_18();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Command.infix._closed_4`
-    unsafe fn closed_268() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_269();
-            let x_2: *mut lean_object = lean_box(1024);
-            let x_3: *mut lean_object = closed_271();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Parser.Command.infix._closed_2`
-    unsafe fn closed_272() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = closed_271();
-            let x_4: *mut lean_object = closed_270();
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Command.infix._closed_5`
-    unsafe fn closed_267() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_268();
-            let x_2: *mut lean_object = closed_272();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.infix._closed_6`
-    unsafe fn closed_266() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_267();
-            let x_2: *mut lean_object = closed_271();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.optNamedName._closed_0`
-    unsafe fn closed_273() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Parser_Command_namedName;
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_optional(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Syntax.numPrec._closed_0`
-    unsafe fn closed_275() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Parser_maxPrec;
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_checkPrec(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Syntax.numPrec._closed_1`
-    unsafe fn closed_274() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Parser_numLit;
-            let x_2: *mut lean_object = closed_275();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `_private.Lean.Parser.Syntax.0.Lean.Parser.initFn._closed_2._@.Lean.Parser.Syntax.1451715088._hygCtx._hyg.2`
-    unsafe fn closed_282() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("prec".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Parser.Syntax.0.Lean.Parser.initFn._closed_10._@.Lean.Parser.Syntax.1451715088._hygCtx._hyg.2`
-    unsafe fn closed_281() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_282();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.precedence._closed_5`
-    unsafe fn closed_280() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Parser_maxPrec;
-            let x_2: *mut lean_object = closed_281();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_categoryParser(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.precedence._closed_6`
-    unsafe fn closed_279() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_280();
-            let x_2: *mut lean_object = closed_218();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.precedence._closed_0`
-    unsafe fn closed_284() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("precedence".as_ptr() as *const core::ffi::c_char, 10);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.precedence._closed_1`
-    unsafe fn closed_283() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_284();
-            let x_2: *mut lean_object = closed_19();
-            let x_3: *mut lean_object = closed_20();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Parser.precedence._closed_7`
-    unsafe fn closed_278() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_279();
-            let x_2: *mut lean_object = lean_box(1024);
-            let x_3: *mut lean_object = closed_283();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Parser.precedence._closed_2`
-    unsafe fn closed_285() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = closed_283();
-            let x_4: *mut lean_object = closed_284();
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.precedence._closed_8`
-    unsafe fn closed_277() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_278();
-            let x_2: *mut lean_object = closed_285();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.precedence._closed_9`
-    unsafe fn closed_276() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_277();
-            let x_2: *mut lean_object = closed_283();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.binary._closed_6`
-    unsafe fn closed_294() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_70();
-            let x_2: *mut lean_object = closed_71();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.binary._closed_7`
-    unsafe fn closed_293() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_294();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_withoutPosition(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Syntax.binary._closed_8`
-    unsafe fn closed_292() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_56();
-            let x_2: *mut lean_object = closed_293();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.binary._closed_9`
-    unsafe fn closed_291() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_292();
-            let x_2: *mut lean_object = closed_179();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.binary._closed_10`
-    unsafe fn closed_290() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_291();
-            let x_2: *mut lean_object = closed_181();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.binary._closed_11`
-    unsafe fn closed_289() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_290();
-            let x_2: *mut lean_object = l_Lean_Parser_ident;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.binary._closed_0`
-    unsafe fn closed_296() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("binary".as_ptr() as *const core::ffi::c_char, 6);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Syntax.binary._closed_1`
-    unsafe fn closed_295() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_296();
-            let x_2: *mut lean_object = closed_79();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Syntax.binary._closed_12`
-    unsafe fn closed_288() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_289();
-            let x_2: *mut lean_object = lean_box(1024);
-            let x_3: *mut lean_object = closed_295();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Parser.Syntax.binary._closed_2`
-    unsafe fn closed_297() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = closed_295();
-            let x_4: *mut lean_object = closed_296();
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Syntax.binary._closed_13`
-    unsafe fn closed_287() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_288();
-            let x_2: *mut lean_object = closed_297();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.binary._closed_14`
-    unsafe fn closed_286() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_287();
-            let x_2: *mut lean_object = closed_295();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
             x_3
         }
     }
 
     /// `Lean.Parser.Command.prefix._closed_0`
-    unsafe fn closed_302() -> *mut lean_object {
+    unsafe fn closed_164() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("prefix".as_ptr() as *const core::ffi::c_char, 6);
@@ -4091,9 +2466,9 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.prefix._closed_3`
-    unsafe fn closed_301() -> *mut lean_object {
+    unsafe fn closed_163() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_302();
+            let x_1: *mut lean_object = closed_164();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
             x_2
@@ -4101,12 +2476,12 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.prefix._closed_1`
-    unsafe fn closed_303() -> *mut lean_object {
+    unsafe fn closed_165() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_302();
-            let x_2: *mut lean_object = closed_18();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
+            let x_1: *mut lean_object = closed_164();
+            let x_2: *mut lean_object = closed_145();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -4117,11 +2492,11 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.prefix._closed_4`
-    unsafe fn closed_300() -> *mut lean_object {
+    unsafe fn closed_162() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_301();
+            let x_1: *mut lean_object = closed_163();
             let x_2: *mut lean_object = lean_box(1024);
-            let x_3: *mut lean_object = closed_303();
+            let x_3: *mut lean_object = closed_165();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_3, 1);
             let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
@@ -4130,12 +2505,12 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.prefix._closed_2`
-    unsafe fn closed_304() -> *mut lean_object {
+    unsafe fn closed_166() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 0u8;
             let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = closed_303();
-            let x_4: *mut lean_object = closed_302();
+            let x_3: *mut lean_object = closed_165();
+            let x_4: *mut lean_object = closed_164();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
@@ -4144,10 +2519,10 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.prefix._closed_5`
-    unsafe fn closed_299() -> *mut lean_object {
+    unsafe fn closed_161() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_300();
-            let x_2: *mut lean_object = closed_304();
+            let x_1: *mut lean_object = closed_162();
+            let x_2: *mut lean_object = closed_166();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
@@ -4156,10 +2531,96 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.prefix._closed_6`
-    unsafe fn closed_298() -> *mut lean_object {
+    unsafe fn closed_160() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_299();
-            let x_2: *mut lean_object = closed_303();
+            let x_1: *mut lean_object = closed_161();
+            let x_2: *mut lean_object = closed_165();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.infix._closed_0`
+    unsafe fn closed_171() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("infix".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.infix._closed_3`
+    unsafe fn closed_170() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_171();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Command.infix._closed_1`
+    unsafe fn closed_172() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_171();
+            let x_2: *mut lean_object = closed_145();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Command.infix._closed_4`
+    unsafe fn closed_169() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_170();
+            let x_2: *mut lean_object = lean_box(1024);
+            let x_3: *mut lean_object = closed_172();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Parser.Command.infix._closed_2`
+    unsafe fn closed_173() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: u8 = 1u8;
+            let x_3: *mut lean_object = closed_172();
+            let x_4: *mut lean_object = closed_171();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Command.infix._closed_5`
+    unsafe fn closed_168() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_169();
+            let x_2: *mut lean_object = closed_173();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.infix._closed_6`
+    unsafe fn closed_167() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_168();
+            let x_2: *mut lean_object = closed_172();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
@@ -4168,7 +2629,7 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.infixl._closed_0`
-    unsafe fn closed_309() -> *mut lean_object {
+    unsafe fn closed_178() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("infixl".as_ptr() as *const core::ffi::c_char, 6);
@@ -4177,9 +2638,9 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.infixl._closed_3`
-    unsafe fn closed_308() -> *mut lean_object {
+    unsafe fn closed_177() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_309();
+            let x_1: *mut lean_object = closed_178();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
             x_2
@@ -4187,12 +2648,12 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.infixl._closed_1`
-    unsafe fn closed_310() -> *mut lean_object {
+    unsafe fn closed_179() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_309();
-            let x_2: *mut lean_object = closed_18();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
+            let x_1: *mut lean_object = closed_178();
+            let x_2: *mut lean_object = closed_145();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -4203,11 +2664,11 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.infixl._closed_4`
-    unsafe fn closed_307() -> *mut lean_object {
+    unsafe fn closed_176() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_308();
+            let x_1: *mut lean_object = closed_177();
             let x_2: *mut lean_object = lean_box(1024);
-            let x_3: *mut lean_object = closed_310();
+            let x_3: *mut lean_object = closed_179();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_3, 1);
             let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
@@ -4216,12 +2677,12 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.infixl._closed_2`
-    unsafe fn closed_311() -> *mut lean_object {
+    unsafe fn closed_180() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 0u8;
             let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = closed_310();
-            let x_4: *mut lean_object = closed_309();
+            let x_3: *mut lean_object = closed_179();
+            let x_4: *mut lean_object = closed_178();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
@@ -4230,10 +2691,10 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.infixl._closed_5`
-    unsafe fn closed_306() -> *mut lean_object {
+    unsafe fn closed_175() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_307();
-            let x_2: *mut lean_object = closed_311();
+            let x_1: *mut lean_object = closed_176();
+            let x_2: *mut lean_object = closed_180();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
@@ -4242,10 +2703,10 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.infixl._closed_6`
-    unsafe fn closed_305() -> *mut lean_object {
+    unsafe fn closed_174() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_306();
-            let x_2: *mut lean_object = closed_310();
+            let x_1: *mut lean_object = closed_175();
+            let x_2: *mut lean_object = closed_179();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
@@ -4253,150 +2714,32 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Command.notation._closed_4`
-    unsafe fn closed_324() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Parser_Command_notationItem;
-            let x_2: *mut lean_object = l_Lean_Parser_skip;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.notation._closed_5`
-    unsafe fn closed_323() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_324();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_many(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Command.notation._closed_6`
-    unsafe fn closed_322() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_12();
-            let x_2: *mut lean_object = closed_323();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.notation._closed_7`
-    unsafe fn closed_321() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_322();
-            let x_2: *mut lean_object = l_Lean_Parser_Command_optNamedPrio;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.notation._closed_8`
-    unsafe fn closed_320() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_321();
-            let x_2: *mut lean_object = l_Lean_Parser_Command_optNamedName;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.notation._closed_9`
-    unsafe fn closed_319() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_320();
-            let x_2: *mut lean_object = l_Lean_Parser_optPrecedence;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.notation._closed_0`
-    unsafe fn closed_326() -> *mut lean_object {
+    /// `Lean.Parser.Command.infixr._closed_0`
+    unsafe fn closed_185() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("notation".as_ptr() as *const core::ffi::c_char, 8);
+                lean_mk_string_from_bytes("infixr".as_ptr() as *const core::ffi::c_char, 6);
             x_1
         }
     }
 
-    /// `Lean.Parser.Command.notation._closed_3`
-    unsafe fn closed_325() -> *mut lean_object {
+    /// `Lean.Parser.Command.infixr._closed_3`
+    unsafe fn closed_184() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_326();
+            let x_1: *mut lean_object = closed_185();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
             x_2
         }
     }
 
-    /// `Lean.Parser.Command.notation._closed_10`
-    unsafe fn closed_318() -> *mut lean_object {
+    /// `Lean.Parser.Command.infixr._closed_1`
+    unsafe fn closed_186() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_319();
-            let x_2: *mut lean_object = closed_325();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.notation._closed_11`
-    unsafe fn closed_317() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_318();
-            let x_2: *mut lean_object = l_Lean_Parser_Term_attrKind;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.notation._closed_12`
-    unsafe fn closed_316() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_317();
-            let x_2: *mut lean_object = closed_14();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.notation._closed_13`
-    unsafe fn closed_315() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_316();
-            let x_2: *mut lean_object = closed_15();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.notation._closed_1`
-    unsafe fn closed_327() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_326();
-            let x_2: *mut lean_object = closed_18();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
+            let x_1: *mut lean_object = closed_185();
+            let x_2: *mut lean_object = closed_145();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -4406,12 +2749,12 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Command.notation._closed_14`
-    unsafe fn closed_314() -> *mut lean_object {
+    /// `Lean.Parser.Command.infixr._closed_4`
+    unsafe fn closed_183() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_315();
+            let x_1: *mut lean_object = closed_184();
             let x_2: *mut lean_object = lean_box(1024);
-            let x_3: *mut lean_object = closed_327();
+            let x_3: *mut lean_object = closed_186();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_3, 1);
             let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
@@ -4419,13 +2762,13 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Command.notation._closed_2`
-    unsafe fn closed_328() -> *mut lean_object {
+    /// `Lean.Parser.Command.infixr._closed_2`
+    unsafe fn closed_187() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 0u8;
             let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = closed_327();
-            let x_4: *mut lean_object = closed_326();
+            let x_3: *mut lean_object = closed_186();
+            let x_4: *mut lean_object = closed_185();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
@@ -4433,11 +2776,11 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Command.notation._closed_15`
-    unsafe fn closed_313() -> *mut lean_object {
+    /// `Lean.Parser.Command.infixr._closed_5`
+    unsafe fn closed_182() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_314();
-            let x_2: *mut lean_object = closed_328();
+            let x_1: *mut lean_object = closed_183();
+            let x_2: *mut lean_object = closed_187();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
@@ -4445,11 +2788,97 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Command.notation._closed_16`
-    unsafe fn closed_312() -> *mut lean_object {
+    /// `Lean.Parser.Command.infixr._closed_6`
+    unsafe fn closed_181() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_313();
-            let x_2: *mut lean_object = closed_327();
+            let x_1: *mut lean_object = closed_182();
+            let x_2: *mut lean_object = closed_186();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.postfix._closed_0`
+    unsafe fn closed_192() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("postfix".as_ptr() as *const core::ffi::c_char, 7);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.postfix._closed_3`
+    unsafe fn closed_191() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_192();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Command.postfix._closed_1`
+    unsafe fn closed_193() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_192();
+            let x_2: *mut lean_object = closed_145();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Command.postfix._closed_4`
+    unsafe fn closed_190() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_191();
+            let x_2: *mut lean_object = lean_box(1024);
+            let x_3: *mut lean_object = closed_193();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Parser.Command.postfix._closed_2`
+    unsafe fn closed_194() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: u8 = 1u8;
+            let x_3: *mut lean_object = closed_193();
+            let x_4: *mut lean_object = closed_192();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Command.postfix._closed_5`
+    unsafe fn closed_189() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_190();
+            let x_2: *mut lean_object = closed_194();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.postfix._closed_6`
+    unsafe fn closed_188() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_189();
+            let x_2: *mut lean_object = closed_193();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
@@ -4458,7 +2887,7 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.mixfixKind._closed_0`
-    unsafe fn closed_332() -> *mut lean_object {
+    unsafe fn closed_198() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_Parser_Command_postfix;
             let x_2: *mut lean_object = l_Lean_Parser_Command_infixr;
@@ -4470,9 +2899,9 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.mixfixKind._closed_1`
-    unsafe fn closed_331() -> *mut lean_object {
+    unsafe fn closed_197() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_332();
+            let x_1: *mut lean_object = closed_198();
             let x_2: *mut lean_object = l_Lean_Parser_Command_infixl;
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -4482,9 +2911,9 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.mixfixKind._closed_2`
-    unsafe fn closed_330() -> *mut lean_object {
+    unsafe fn closed_196() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_331();
+            let x_1: *mut lean_object = closed_197();
             let x_2: *mut lean_object = l_Lean_Parser_Command_infix;
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -4494,9 +2923,9 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.mixfixKind._closed_3`
-    unsafe fn closed_329() -> *mut lean_object {
+    unsafe fn closed_195() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_330();
+            let x_1: *mut lean_object = closed_196();
             let x_2: *mut lean_object = l_Lean_Parser_Command_prefix;
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -4505,22 +2934,171 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Syntax.cat._closed_0`
-    unsafe fn closed_337() -> *mut lean_object {
+    /// `Lean.Parser.Command.mixfix._closed_5`
+    unsafe fn closed_212() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Lean_Parser_termParser(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Command.mixfix._closed_6`
+    unsafe fn closed_211() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_212();
+            let x_2: *mut lean_object = l_Lean_Parser_darrow;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.mixfix._closed_7`
+    unsafe fn closed_210() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_211();
+            let x_2: *mut lean_object = l_Lean_Parser_Command_notationItem;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.mixfix._closed_8`
+    unsafe fn closed_209() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_210();
+            let x_2: *mut lean_object = l_Lean_Parser_skip;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.mixfix._closed_9`
+    unsafe fn closed_208() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_209();
+            let x_2: *mut lean_object = l_Lean_Parser_Command_optNamedPrio;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.mixfix._closed_10`
+    unsafe fn closed_207() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_208();
+            let x_2: *mut lean_object = l_Lean_Parser_Command_optNamedName;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.mixfix._closed_11`
+    unsafe fn closed_206() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_207();
+            let x_2: *mut lean_object = l_Lean_Parser_precedence;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.mixfix._closed_12`
+    unsafe fn closed_205() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_206();
+            let x_2: *mut lean_object = l_Lean_Parser_Command_mixfixKind;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.mixfix._closed_13`
+    unsafe fn closed_204() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_205();
+            let x_2: *mut lean_object = l_Lean_Parser_Term_attrKind;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.mixfix._closed_4`
+    unsafe fn closed_213() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Parser_Term_attributes;
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_optional(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Command.mixfix._closed_14`
+    unsafe fn closed_203() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_204();
+            let x_2: *mut lean_object = closed_213();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.mixfix._closed_3`
+    unsafe fn closed_214() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Parser_Command_docComment;
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_optional(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Command.mixfix._closed_15`
+    unsafe fn closed_202() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_203();
+            let x_2: *mut lean_object = closed_214();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.mixfix._closed_0`
+    unsafe fn closed_216() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("cat".as_ptr() as *const core::ffi::c_char, 3);
+                lean_mk_string_from_bytes("mixfix".as_ptr() as *const core::ffi::c_char, 6);
             x_1
         }
     }
 
-    /// `Lean.Parser.Syntax.cat._closed_1`
-    unsafe fn closed_336() -> *mut lean_object {
+    /// `Lean.Parser.Command.mixfix._closed_1`
+    unsafe fn closed_215() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_337();
-            let x_2: *mut lean_object = closed_79();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
+            let x_1: *mut lean_object = closed_216();
+            let x_2: *mut lean_object = closed_145();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -4530,10 +3108,1439 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Syntax.cat._closed_4`
-    unsafe fn closed_335() -> *mut lean_object {
+    /// `Lean.Parser.Command.mixfix._closed_16`
+    unsafe fn closed_201() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_202();
+            let x_2: *mut lean_object = lean_box(1024);
+            let x_3: *mut lean_object = closed_215();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Parser.Command.mixfix._closed_2`
+    unsafe fn closed_217() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: u8 = 1u8;
+            let x_3: *mut lean_object = closed_215();
+            let x_4: *mut lean_object = closed_216();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Command.mixfix._closed_17`
+    unsafe fn closed_200() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_201();
+            let x_2: *mut lean_object = closed_217();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.mixfix._closed_18`
+    unsafe fn closed_199() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_200();
+            let x_2: *mut lean_object = closed_215();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.notation._closed_4`
+    unsafe fn closed_230() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Parser_Command_notationItem;
+            let x_2: *mut lean_object = l_Lean_Parser_skip;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.notation._closed_5`
+    unsafe fn closed_229() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_230();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_many(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Command.notation._closed_6`
+    unsafe fn closed_228() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_211();
+            let x_2: *mut lean_object = closed_229();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.notation._closed_7`
+    unsafe fn closed_227() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_228();
+            let x_2: *mut lean_object = l_Lean_Parser_Command_optNamedPrio;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.notation._closed_8`
+    unsafe fn closed_226() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_227();
+            let x_2: *mut lean_object = l_Lean_Parser_Command_optNamedName;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.notation._closed_9`
+    unsafe fn closed_225() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_226();
+            let x_2: *mut lean_object = l_Lean_Parser_optPrecedence;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.notation._closed_0`
+    unsafe fn closed_232() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("notation".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.notation._closed_3`
+    unsafe fn closed_231() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_232();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Command.notation._closed_10`
+    unsafe fn closed_224() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_225();
+            let x_2: *mut lean_object = closed_231();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.notation._closed_11`
+    unsafe fn closed_223() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_224();
+            let x_2: *mut lean_object = l_Lean_Parser_Term_attrKind;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.notation._closed_12`
+    unsafe fn closed_222() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_223();
+            let x_2: *mut lean_object = closed_213();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.notation._closed_13`
+    unsafe fn closed_221() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_222();
+            let x_2: *mut lean_object = closed_214();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.notation._closed_1`
+    unsafe fn closed_233() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_232();
+            let x_2: *mut lean_object = closed_145();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Command.notation._closed_14`
+    unsafe fn closed_220() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_221();
+            let x_2: *mut lean_object = lean_box(1024);
+            let x_3: *mut lean_object = closed_233();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Parser.Command.notation._closed_2`
+    unsafe fn closed_234() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: u8 = 1u8;
+            let x_3: *mut lean_object = closed_233();
+            let x_4: *mut lean_object = closed_232();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Command.notation._closed_15`
+    unsafe fn closed_219() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_220();
+            let x_2: *mut lean_object = closed_234();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.notation._closed_16`
+    unsafe fn closed_218() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_219();
+            let x_2: *mut lean_object = closed_233();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.optKind._closed_2`
+    unsafe fn closed_240() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes(":=".as_ptr() as *const core::ffi::c_char, 2);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.optKind._closed_3`
+    unsafe fn closed_239() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_240();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Command.optKind._closed_4`
+    unsafe fn closed_238() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_134();
+            let x_2: *mut lean_object = closed_239();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.optKind._closed_0`
+    unsafe fn closed_242() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("kind".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.optKind._closed_1`
+    unsafe fn closed_241() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: *mut lean_object = closed_242();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_nonReservedSymbol(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.optKind._closed_5`
+    unsafe fn closed_237() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_238();
+            let x_2: *mut lean_object = closed_241();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.optKind._closed_6`
+    unsafe fn closed_236() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_237();
+            let x_2: *mut lean_object = closed_141();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.optKind._closed_7`
+    unsafe fn closed_235() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_236();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_optional(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Command.macro_rules._closed_4`
+    unsafe fn closed_252() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_212();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_Term_matchAlts(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Command.macro_rules._closed_5`
+    unsafe fn closed_251() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_252();
+            let x_2: *mut lean_object = l_Lean_Parser_Command_optKind;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.macro_rules._closed_0`
+    unsafe fn closed_254() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("macro_rules".as_ptr() as *const core::ffi::c_char, 11);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.macro_rules._closed_3`
+    unsafe fn closed_253() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_254();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Command.macro_rules._closed_6`
+    unsafe fn closed_250() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_251();
+            let x_2: *mut lean_object = closed_253();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.macro_rules._closed_7`
+    unsafe fn closed_249() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_250();
+            let x_2: *mut lean_object = l_Lean_Parser_Term_attrKind;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.macro_rules._closed_8`
+    unsafe fn closed_248() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_249();
+            let x_2: *mut lean_object = closed_213();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.macro_rules._closed_9`
+    unsafe fn closed_247() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_248();
+            let x_2: *mut lean_object = closed_214();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.macro_rules._closed_1`
+    unsafe fn closed_255() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_254();
+            let x_2: *mut lean_object = closed_145();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Command.macro_rules._closed_10`
+    unsafe fn closed_246() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_247();
+            let x_2: *mut lean_object = lean_box(1024);
+            let x_3: *mut lean_object = closed_255();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Parser.Command.macro_rules._closed_2`
+    unsafe fn closed_256() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: u8 = 1u8;
+            let x_3: *mut lean_object = closed_255();
+            let x_4: *mut lean_object = closed_254();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Command.macro_rules._closed_11`
+    unsafe fn closed_245() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_246();
+            let x_2: *mut lean_object = closed_256();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.macro_rules._closed_12`
+    unsafe fn closed_244() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_245();
+            let x_2: *mut lean_object = closed_255();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.macro_rules._closed_13`
+    unsafe fn closed_243() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_244();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_suppressInsideQuot(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Command.syntax._closed_8`
+    unsafe fn closed_270() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes(" : ".as_ptr() as *const core::ffi::c_char, 3);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.syntax._closed_9`
+    unsafe fn closed_269() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_270();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Command.syntax._closed_10`
+    unsafe fn closed_268() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Parser_ident;
+            let x_2: *mut lean_object = closed_269();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.syntax._closed_5`
+    unsafe fn closed_273() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Parser_argPrec;
+            let x_2: *mut lean_object = closed_28();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_categoryParser(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.syntax._closed_6`
+    unsafe fn closed_272() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_273();
+            let x_2: *mut lean_object = l_Lean_Parser_skip;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.syntax._closed_7`
+    unsafe fn closed_271() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_272();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_many1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Command.syntax._closed_11`
+    unsafe fn closed_267() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_268();
+            let x_2: *mut lean_object = closed_271();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.syntax._closed_12`
+    unsafe fn closed_266() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_267();
+            let x_2: *mut lean_object = l_Lean_Parser_Command_optNamedPrio;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.syntax._closed_13`
+    unsafe fn closed_265() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_266();
+            let x_2: *mut lean_object = l_Lean_Parser_Command_optNamedName;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.syntax._closed_14`
+    unsafe fn closed_264() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_265();
+            let x_2: *mut lean_object = l_Lean_Parser_optPrecedence;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.syntax._closed_3`
+    unsafe fn closed_275() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("syntax ".as_ptr() as *const core::ffi::c_char, 7);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.syntax._closed_4`
+    unsafe fn closed_274() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_275();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Command.syntax._closed_15`
+    unsafe fn closed_263() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_264();
+            let x_2: *mut lean_object = closed_274();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.syntax._closed_16`
+    unsafe fn closed_262() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_263();
+            let x_2: *mut lean_object = l_Lean_Parser_Term_attrKind;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.syntax._closed_17`
+    unsafe fn closed_261() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_262();
+            let x_2: *mut lean_object = closed_213();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.syntax._closed_18`
+    unsafe fn closed_260() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_261();
+            let x_2: *mut lean_object = closed_214();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.syntax._closed_0`
+    unsafe fn closed_277() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("syntax".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.syntax._closed_1`
+    unsafe fn closed_276() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_277();
+            let x_2: *mut lean_object = closed_145();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Command.syntax._closed_19`
+    unsafe fn closed_259() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_260();
+            let x_2: *mut lean_object = lean_box(1024);
+            let x_3: *mut lean_object = closed_276();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Parser.Command.syntax._closed_2`
+    unsafe fn closed_278() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: u8 = 1u8;
+            let x_3: *mut lean_object = closed_276();
+            let x_4: *mut lean_object = closed_277();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Command.syntax._closed_20`
+    unsafe fn closed_258() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_259();
+            let x_2: *mut lean_object = closed_278();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.syntax._closed_21`
+    unsafe fn closed_257() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_258();
+            let x_2: *mut lean_object = closed_276();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.syntaxAbbrev._closed_4`
+    unsafe fn closed_286() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_26();
+            let x_2: *mut lean_object = closed_135();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.syntaxAbbrev._closed_5`
+    unsafe fn closed_285() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_286();
+            let x_2: *mut lean_object = l_Lean_Parser_ident;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.syntaxAbbrev._closed_6`
+    unsafe fn closed_284() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_285();
+            let x_2: *mut lean_object = closed_274();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.syntaxAbbrev._closed_3`
+    unsafe fn closed_287() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Parser_Command_visibility;
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_optional(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Command.syntaxAbbrev._closed_7`
+    unsafe fn closed_283() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_284();
+            let x_2: *mut lean_object = closed_287();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.syntaxAbbrev._closed_8`
+    unsafe fn closed_282() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_283();
+            let x_2: *mut lean_object = closed_214();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.syntaxAbbrev._closed_0`
+    unsafe fn closed_289() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("syntaxAbbrev".as_ptr() as *const core::ffi::c_char, 12);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.syntaxAbbrev._closed_1`
+    unsafe fn closed_288() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_289();
+            let x_2: *mut lean_object = closed_145();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Command.syntaxAbbrev._closed_9`
+    unsafe fn closed_281() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_282();
+            let x_2: *mut lean_object = lean_box(1024);
+            let x_3: *mut lean_object = closed_288();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Parser.Command.syntaxAbbrev._closed_2`
+    unsafe fn closed_290() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: u8 = 1u8;
+            let x_3: *mut lean_object = closed_288();
+            let x_4: *mut lean_object = closed_289();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Command.syntaxAbbrev._closed_10`
+    unsafe fn closed_280() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_281();
+            let x_2: *mut lean_object = closed_290();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.syntaxAbbrev._closed_11`
+    unsafe fn closed_279() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_280();
+            let x_2: *mut lean_object = closed_288();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.catBehaviorBoth._closed_3`
+    unsafe fn closed_295() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("both".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.catBehaviorBoth._closed_4`
+    unsafe fn closed_294() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: *mut lean_object = closed_295();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_nonReservedSymbol(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.catBehaviorBoth._closed_0`
+    unsafe fn closed_297() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "catBehaviorBoth".as_ptr() as *const core::ffi::c_char,
+                15,
+            );
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.catBehaviorBoth._closed_1`
+    unsafe fn closed_296() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_297();
+            let x_2: *mut lean_object = closed_145();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Command.catBehaviorBoth._closed_5`
+    unsafe fn closed_293() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_294();
+            let x_2: *mut lean_object = lean_box(1024);
+            let x_3: *mut lean_object = closed_296();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Parser.Command.catBehaviorBoth._closed_2`
+    unsafe fn closed_298() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: u8 = 1u8;
+            let x_3: *mut lean_object = closed_296();
+            let x_4: *mut lean_object = closed_297();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Command.catBehaviorBoth._closed_6`
+    unsafe fn closed_292() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_293();
+            let x_2: *mut lean_object = closed_298();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.catBehaviorBoth._closed_7`
+    unsafe fn closed_291() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_292();
+            let x_2: *mut lean_object = closed_296();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.catBehaviorSymbol._closed_3`
+    unsafe fn closed_303() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("symbol".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.catBehaviorSymbol._closed_4`
+    unsafe fn closed_302() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: *mut lean_object = closed_303();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_nonReservedSymbol(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.catBehaviorSymbol._closed_0`
+    unsafe fn closed_305() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "catBehaviorSymbol".as_ptr() as *const core::ffi::c_char,
+                17,
+            );
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.catBehaviorSymbol._closed_1`
+    unsafe fn closed_304() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_305();
+            let x_2: *mut lean_object = closed_145();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Command.catBehaviorSymbol._closed_5`
+    unsafe fn closed_301() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_302();
+            let x_2: *mut lean_object = lean_box(1024);
+            let x_3: *mut lean_object = closed_304();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Parser.Command.catBehaviorSymbol._closed_2`
+    unsafe fn closed_306() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: u8 = 1u8;
+            let x_3: *mut lean_object = closed_304();
+            let x_4: *mut lean_object = closed_305();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Command.catBehaviorSymbol._closed_6`
+    unsafe fn closed_300() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_301();
+            let x_2: *mut lean_object = closed_306();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.catBehaviorSymbol._closed_7`
+    unsafe fn closed_299() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_300();
+            let x_2: *mut lean_object = closed_304();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.catBehavior._closed_2`
+    unsafe fn closed_312() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Parser_Command_catBehaviorSymbol;
+            let x_2: *mut lean_object = l_Lean_Parser_Command_catBehaviorBoth;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_orelse(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.catBehavior._closed_3`
+    unsafe fn closed_311() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_23();
+            let x_2: *mut lean_object = closed_312();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.catBehavior._closed_4`
+    unsafe fn closed_310() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_311();
+            let x_2: *mut lean_object = closed_135();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.catBehavior._closed_0`
+    unsafe fn closed_314() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("behavior".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.catBehavior._closed_1`
+    unsafe fn closed_313() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: *mut lean_object = closed_314();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_nonReservedSymbol(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.catBehavior._closed_5`
+    unsafe fn closed_309() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_310();
+            let x_2: *mut lean_object = closed_313();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.catBehavior._closed_6`
+    unsafe fn closed_308() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_309();
+            let x_2: *mut lean_object = closed_141();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.catBehavior._closed_7`
+    unsafe fn closed_307() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_308();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_optional(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Command.syntaxCat._closed_5`
+    unsafe fn closed_320() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Parser_Command_catBehavior;
+            let x_2: *mut lean_object = l_Lean_Parser_ident;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.syntaxCat._closed_3`
+    unsafe fn closed_322() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "declare_syntax_cat ".as_ptr() as *const core::ffi::c_char,
+                19,
+            );
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.syntaxCat._closed_4`
+    unsafe fn closed_321() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_322();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Command.syntaxCat._closed_6`
+    unsafe fn closed_319() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_320();
+            let x_2: *mut lean_object = closed_321();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.syntaxCat._closed_7`
+    unsafe fn closed_318() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_319();
+            let x_2: *mut lean_object = closed_214();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.syntaxCat._closed_0`
+    unsafe fn closed_324() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("syntaxCat".as_ptr() as *const core::ffi::c_char, 9);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.syntaxCat._closed_1`
+    unsafe fn closed_323() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_324();
+            let x_2: *mut lean_object = closed_145();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Command.syntaxCat._closed_8`
+    unsafe fn closed_317() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_318();
+            let x_2: *mut lean_object = lean_box(1024);
+            let x_3: *mut lean_object = closed_323();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Parser.Command.syntaxCat._closed_2`
+    unsafe fn closed_325() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: u8 = 1u8;
+            let x_3: *mut lean_object = closed_323();
+            let x_4: *mut lean_object = closed_324();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Command.syntaxCat._closed_9`
+    unsafe fn closed_316() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_317();
+            let x_2: *mut lean_object = closed_325();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.syntaxCat._closed_10`
+    unsafe fn closed_315() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_316();
+            let x_2: *mut lean_object = closed_323();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.macroArg._closed_3`
+    unsafe fn closed_335() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "no space before ':'".as_ptr() as *const core::ffi::c_char,
+                19,
+            );
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.macroArg._closed_4`
+    unsafe fn closed_334() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_335();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_checkNoWsBefore(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Command.macroArg._closed_5`
+    unsafe fn closed_333() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            let x_2: *mut lean_object = closed_334();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.macroArg._closed_6`
+    unsafe fn closed_332() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_333();
+            let x_2: *mut lean_object = l_Lean_Parser_ident;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.macroArg._closed_7`
+    unsafe fn closed_331() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_332();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_atomic(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Command.macroArg._closed_8`
+    unsafe fn closed_330() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_331();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_optional(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Command.macroArg._closed_9`
+    unsafe fn closed_329() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_273();
+            let x_2: *mut lean_object = closed_330();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.macroArg._closed_0`
+    unsafe fn closed_337() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("macroArg".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.macroArg._closed_1`
+    unsafe fn closed_336() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_337();
+            let x_2: *mut lean_object = closed_145();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Command.macroArg._closed_10`
+    unsafe fn closed_328() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_329();
             let x_2: *mut lean_object = lean_box(1024);
             let x_3: *mut lean_object = closed_336();
             lean_inc_n(x_1, 1);
@@ -4543,7 +4550,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Syntax.cat._closed_2`
+    /// `Lean.Parser.Command.macroArg._closed_2`
     unsafe fn closed_338() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 0u8;
@@ -4557,10 +4564,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Syntax.cat._closed_5`
-    unsafe fn closed_334() -> *mut lean_object {
+    /// `Lean.Parser.Command.macroArg._closed_11`
+    unsafe fn closed_327() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_335();
+            let x_1: *mut lean_object = closed_328();
             let x_2: *mut lean_object = closed_338();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -4569,10 +4576,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Syntax.cat._closed_6`
-    unsafe fn closed_333() -> *mut lean_object {
+    /// `Lean.Parser.Command.macroArg._closed_12`
+    unsafe fn closed_326() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_334();
+            let x_1: *mut lean_object = closed_327();
             let x_2: *mut lean_object = closed_336();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -4581,22 +4588,22 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Syntax.paren._closed_0`
+    /// `Lean.Parser.Command.macroRhs._closed_0`
     unsafe fn closed_343() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("paren".as_ptr() as *const core::ffi::c_char, 5);
+                lean_mk_string_from_bytes("macroRhs".as_ptr() as *const core::ffi::c_char, 8);
             x_1
         }
     }
 
-    /// `Lean.Parser.Syntax.paren._closed_1`
+    /// `Lean.Parser.Command.macroRhs._closed_1`
     unsafe fn closed_342() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_343();
-            let x_2: *mut lean_object = closed_79();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_145();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -4606,10 +4613,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Syntax.paren._closed_12`
+    /// `Lean.Parser.Command.macroRhs._closed_3`
     unsafe fn closed_341() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_176();
+            let x_1: *mut lean_object = closed_212();
             let x_2: *mut lean_object = lean_box(1024);
             let x_3: *mut lean_object = closed_342();
             lean_inc_n(x_1, 1);
@@ -4619,7 +4626,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Syntax.paren._closed_2`
+    /// `Lean.Parser.Command.macroRhs._closed_2`
     unsafe fn closed_344() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 0u8;
@@ -4633,7 +4640,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Syntax.paren._closed_13`
+    /// `Lean.Parser.Command.macroRhs._closed_4`
     unsafe fn closed_340() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_341();
@@ -4645,7 +4652,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Syntax.paren._closed_14`
+    /// `Lean.Parser.Command.macroRhs._closed_5`
     unsafe fn closed_339() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_340();
@@ -4657,11 +4664,143 @@ pub mod init {
         }
     }
 
+    /// `Lean.Parser.Command.macroTail._closed_4`
+    unsafe fn closed_349() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Parser_Command_macroRhs;
+            let x_2: *mut lean_object = l_Lean_Parser_darrow;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.macroTail._closed_3`
+    unsafe fn closed_350() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_268();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_atomic(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Command.macroTail._closed_5`
+    unsafe fn closed_348() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_349();
+            let x_2: *mut lean_object = closed_350();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.macroTail._closed_0`
+    unsafe fn closed_352() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("macroTail".as_ptr() as *const core::ffi::c_char, 9);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.macroTail._closed_1`
+    unsafe fn closed_351() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_352();
+            let x_2: *mut lean_object = closed_145();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Command.macroTail._closed_6`
+    unsafe fn closed_347() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_348();
+            let x_2: *mut lean_object = lean_box(1024);
+            let x_3: *mut lean_object = closed_351();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Parser.Command.macroTail._closed_2`
+    unsafe fn closed_353() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: u8 = 1u8;
+            let x_3: *mut lean_object = closed_351();
+            let x_4: *mut lean_object = closed_352();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Command.macroTail._closed_7`
+    unsafe fn closed_346() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_347();
+            let x_2: *mut lean_object = closed_353();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.macroTail._closed_8`
+    unsafe fn closed_345() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_346();
+            let x_2: *mut lean_object = closed_351();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.macro._closed_4`
+    unsafe fn closed_367() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Parser_Command_macroArg;
+            let x_2: *mut lean_object = l_Lean_Parser_skip;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.macro._closed_5`
+    unsafe fn closed_366() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_367();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_many1(x_1);
+            x_2
+        }
+    }
+
     /// `Lean.Parser.Command.macro._closed_6`
-    unsafe fn closed_356() -> *mut lean_object {
+    unsafe fn closed_365() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_Parser_Command_macroTail;
-            let x_2: *mut lean_object = closed_254();
+            let x_2: *mut lean_object = closed_366();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
@@ -4670,9 +4809,9 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.macro._closed_7`
-    unsafe fn closed_355() -> *mut lean_object {
+    unsafe fn closed_364() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_356();
+            let x_1: *mut lean_object = closed_365();
             let x_2: *mut lean_object = l_Lean_Parser_Command_optNamedPrio;
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -4682,9 +4821,9 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.macro._closed_8`
-    unsafe fn closed_354() -> *mut lean_object {
+    unsafe fn closed_363() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_355();
+            let x_1: *mut lean_object = closed_364();
             let x_2: *mut lean_object = l_Lean_Parser_Command_optNamedName;
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -4694,9 +4833,9 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.macro._closed_9`
-    unsafe fn closed_353() -> *mut lean_object {
+    unsafe fn closed_362() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_354();
+            let x_1: *mut lean_object = closed_363();
             let x_2: *mut lean_object = l_Lean_Parser_optPrecedence;
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -4706,7 +4845,7 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.macro._closed_0`
-    unsafe fn closed_358() -> *mut lean_object {
+    unsafe fn closed_369() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("macro".as_ptr() as *const core::ffi::c_char, 5);
@@ -4715,9 +4854,9 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.macro._closed_3`
-    unsafe fn closed_357() -> *mut lean_object {
+    unsafe fn closed_368() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_358();
+            let x_1: *mut lean_object = closed_369();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
             x_2
@@ -4725,10 +4864,10 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.macro._closed_10`
-    unsafe fn closed_352() -> *mut lean_object {
+    unsafe fn closed_361() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_353();
-            let x_2: *mut lean_object = closed_357();
+            let x_1: *mut lean_object = closed_362();
+            let x_2: *mut lean_object = closed_368();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
@@ -4737,9 +4876,9 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.macro._closed_11`
-    unsafe fn closed_351() -> *mut lean_object {
+    unsafe fn closed_360() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_352();
+            let x_1: *mut lean_object = closed_361();
             let x_2: *mut lean_object = l_Lean_Parser_Term_attrKind;
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -4749,10 +4888,10 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.macro._closed_12`
-    unsafe fn closed_350() -> *mut lean_object {
+    unsafe fn closed_359() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_351();
-            let x_2: *mut lean_object = closed_14();
+            let x_1: *mut lean_object = closed_360();
+            let x_2: *mut lean_object = closed_213();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
@@ -4761,10 +4900,10 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.macro._closed_13`
-    unsafe fn closed_349() -> *mut lean_object {
+    unsafe fn closed_358() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_350();
-            let x_2: *mut lean_object = closed_15();
+            let x_1: *mut lean_object = closed_359();
+            let x_2: *mut lean_object = closed_214();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
@@ -4773,9 +4912,9 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.macro._closed_14`
-    unsafe fn closed_348() -> *mut lean_object {
+    unsafe fn closed_357() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_349();
+            let x_1: *mut lean_object = closed_358();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Parser_suppressInsideQuot(x_1);
             x_2
@@ -4783,12 +4922,12 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.macro._closed_1`
-    unsafe fn closed_359() -> *mut lean_object {
+    unsafe fn closed_370() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_358();
-            let x_2: *mut lean_object = closed_18();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
+            let x_1: *mut lean_object = closed_369();
+            let x_2: *mut lean_object = closed_145();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -4799,11 +4938,11 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.macro._closed_15`
-    unsafe fn closed_347() -> *mut lean_object {
+    unsafe fn closed_356() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_348();
+            let x_1: *mut lean_object = closed_357();
             let x_2: *mut lean_object = lean_box(1024);
-            let x_3: *mut lean_object = closed_359();
+            let x_3: *mut lean_object = closed_370();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_3, 1);
             let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
@@ -4812,12 +4951,12 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.macro._closed_2`
-    unsafe fn closed_360() -> *mut lean_object {
+    unsafe fn closed_371() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 0u8;
             let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = closed_359();
-            let x_4: *mut lean_object = closed_358();
+            let x_3: *mut lean_object = closed_370();
+            let x_4: *mut lean_object = closed_369();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
@@ -4826,10 +4965,10 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.macro._closed_16`
-    unsafe fn closed_346() -> *mut lean_object {
+    unsafe fn closed_355() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_347();
-            let x_2: *mut lean_object = closed_360();
+            let x_1: *mut lean_object = closed_356();
+            let x_2: *mut lean_object = closed_371();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
@@ -4838,10 +4977,10 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.macro._closed_17`
-    unsafe fn closed_345() -> *mut lean_object {
+    unsafe fn closed_354() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_346();
-            let x_2: *mut lean_object = closed_359();
+            let x_1: *mut lean_object = closed_355();
+            let x_2: *mut lean_object = closed_370();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
@@ -4849,290 +4988,30 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Command.macroRhs._closed_0`
-    unsafe fn closed_365() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("macroRhs".as_ptr() as *const core::ffi::c_char, 8);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.macroRhs._closed_1`
-    unsafe fn closed_364() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_365();
-            let x_2: *mut lean_object = closed_18();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Command.macroRhs._closed_3`
-    unsafe fn closed_363() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_13();
-            let x_2: *mut lean_object = lean_box(1024);
-            let x_3: *mut lean_object = closed_364();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Parser.Command.macroRhs._closed_2`
-    unsafe fn closed_366() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = closed_364();
-            let x_4: *mut lean_object = closed_365();
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Command.macroRhs._closed_4`
-    unsafe fn closed_362() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_363();
-            let x_2: *mut lean_object = closed_366();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.macroRhs._closed_5`
-    unsafe fn closed_361() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_362();
-            let x_2: *mut lean_object = closed_364();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.catBehaviorSymbol._closed_3`
-    unsafe fn closed_371() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("symbol".as_ptr() as *const core::ffi::c_char, 6);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.catBehaviorSymbol._closed_4`
-    unsafe fn closed_370() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: *mut lean_object = closed_371();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_nonReservedSymbol(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.catBehaviorSymbol._closed_0`
-    unsafe fn closed_373() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_mk_string_from_bytes(
-                "catBehaviorSymbol".as_ptr() as *const core::ffi::c_char,
-                17,
-            );
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.catBehaviorSymbol._closed_1`
-    unsafe fn closed_372() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_373();
-            let x_2: *mut lean_object = closed_18();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Command.catBehaviorSymbol._closed_5`
-    unsafe fn closed_369() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_370();
-            let x_2: *mut lean_object = lean_box(1024);
-            let x_3: *mut lean_object = closed_372();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Parser.Command.catBehaviorSymbol._closed_2`
-    unsafe fn closed_374() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = closed_372();
-            let x_4: *mut lean_object = closed_373();
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Command.catBehaviorSymbol._closed_6`
-    unsafe fn closed_368() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_369();
-            let x_2: *mut lean_object = closed_374();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.catBehaviorSymbol._closed_7`
-    unsafe fn closed_367() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_368();
-            let x_2: *mut lean_object = closed_372();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.infixr._closed_0`
-    unsafe fn closed_379() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("infixr".as_ptr() as *const core::ffi::c_char, 6);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.infixr._closed_3`
-    unsafe fn closed_378() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_379();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Command.infixr._closed_1`
-    unsafe fn closed_380() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_379();
-            let x_2: *mut lean_object = closed_18();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Command.infixr._closed_4`
-    unsafe fn closed_377() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_378();
-            let x_2: *mut lean_object = lean_box(1024);
-            let x_3: *mut lean_object = closed_380();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Parser.Command.infixr._closed_2`
-    unsafe fn closed_381() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = closed_380();
-            let x_4: *mut lean_object = closed_379();
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Command.infixr._closed_5`
-    unsafe fn closed_376() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_377();
-            let x_2: *mut lean_object = closed_381();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.infixr._closed_6`
-    unsafe fn closed_375() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_376();
-            let x_2: *mut lean_object = closed_380();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.nonReserved._closed_3`
-    unsafe fn closed_387() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("&".as_ptr() as *const core::ffi::c_char, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Syntax.nonReserved._closed_4`
+    /// `Lean.Parser.Command.elab_rules._closed_5`
     unsafe fn closed_386() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_387();
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes(" <= ".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.elab_rules._closed_6`
+    unsafe fn closed_385() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_386();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
             x_2
         }
     }
 
-    /// `Lean.Parser.Syntax.nonReserved._closed_5`
-    unsafe fn closed_385() -> *mut lean_object {
+    /// `Lean.Parser.Command.elab_rules._closed_7`
+    unsafe fn closed_384() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = l_Lean_Parser_strLit;
-            let x_2: *mut lean_object = closed_386();
+            let x_1: *mut lean_object = l_Lean_Parser_ident;
+            let x_2: *mut lean_object = closed_385();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
@@ -5140,326 +5019,21 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Syntax.nonReserved._closed_0`
-    unsafe fn closed_389() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("nonReserved".as_ptr() as *const core::ffi::c_char, 11);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Syntax.nonReserved._closed_1`
-    unsafe fn closed_388() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_389();
-            let x_2: *mut lean_object = closed_79();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Syntax.nonReserved._closed_6`
-    unsafe fn closed_384() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_385();
-            let x_2: *mut lean_object = lean_box(1024);
-            let x_3: *mut lean_object = closed_388();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Parser.Syntax.nonReserved._closed_2`
-    unsafe fn closed_390() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = closed_388();
-            let x_4: *mut lean_object = closed_389();
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Syntax.nonReserved._closed_7`
+    /// `Lean.Parser.Command.elab_rules._closed_8`
     unsafe fn closed_383() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_384();
-            let x_2: *mut lean_object = closed_390();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Syntax.nonReserved._closed_8`
-    unsafe fn closed_382() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_383();
-            let x_2: *mut lean_object = closed_388();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.namedName._closed_12`
-    unsafe fn closed_395() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_56();
-            let x_2: *mut lean_object = l_Lean_Parser_ident;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.optKind._closed_2`
-    unsafe fn closed_397() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes(":=".as_ptr() as *const core::ffi::c_char, 2);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.optKind._closed_3`
-    unsafe fn closed_396() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_397();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Command.optKind._closed_4`
-    unsafe fn closed_394() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_395();
-            let x_2: *mut lean_object = closed_396();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.optKind._closed_0`
-    unsafe fn closed_399() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("kind".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.optKind._closed_1`
-    unsafe fn closed_398() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: *mut lean_object = closed_399();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_nonReservedSymbol(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.optKind._closed_5`
-    unsafe fn closed_393() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_394();
-            let x_2: *mut lean_object = closed_398();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.optKind._closed_6`
-    unsafe fn closed_392() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_393();
-            let x_2: *mut lean_object = closed_208();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.optKind._closed_7`
-    unsafe fn closed_391() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_392();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Parser_optional(x_1);
             x_2
         }
     }
 
-    /// `Lean.Parser.Command.namedName._closed_13`
-    unsafe fn closed_404() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_395();
-            let x_2: *mut lean_object = closed_204();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.namedName._closed_6`
-    unsafe fn closed_408() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("name".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.namedName._closed_7`
-    unsafe fn closed_407() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: *mut lean_object = closed_408();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_nonReservedSymbol(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.namedName._closed_8`
-    unsafe fn closed_406() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_407();
-            let x_2: *mut lean_object = closed_208();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.namedName._closed_9`
-    unsafe fn closed_405() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_406();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_atomic(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Parser.Command.namedName._closed_14`
-    unsafe fn closed_403() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_404();
-            let x_2: *mut lean_object = closed_405();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.namedName._closed_1`
-    unsafe fn closed_410() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("namedName".as_ptr() as *const core::ffi::c_char, 9);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.namedName._closed_2`
-    unsafe fn closed_409() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_410();
-            let x_2: *mut lean_object = closed_18();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Command.namedName._closed_15`
-    unsafe fn closed_402() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_403();
-            let x_2: *mut lean_object = lean_box(1024);
-            let x_3: *mut lean_object = closed_409();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Parser.Command.namedName._closed_3`
-    unsafe fn closed_411() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = closed_409();
-            let x_4: *mut lean_object = closed_410();
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Command.namedName._closed_16`
-    unsafe fn closed_401() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_402();
-            let x_2: *mut lean_object = closed_411();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.namedName._closed_17`
-    unsafe fn closed_400() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_401();
-            let x_2: *mut lean_object = closed_409();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
-            x_3
-        }
-    }
-
     /// `Lean.Parser.Command.elab_rules._closed_9`
-    unsafe fn closed_422() -> *mut lean_object {
+    unsafe fn closed_382() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_31();
-            let x_2: *mut lean_object = closed_99();
+            let x_1: *mut lean_object = closed_252();
+            let x_2: *mut lean_object = closed_383();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
@@ -5468,9 +5042,9 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.elab_rules._closed_4`
-    unsafe fn closed_423() -> *mut lean_object {
+    unsafe fn closed_387() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_119();
+            let x_1: *mut lean_object = closed_268();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Parser_optional(x_1);
             x_2
@@ -5478,10 +5052,10 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.elab_rules._closed_10`
-    unsafe fn closed_421() -> *mut lean_object {
+    unsafe fn closed_381() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_422();
-            let x_2: *mut lean_object = closed_423();
+            let x_1: *mut lean_object = closed_382();
+            let x_2: *mut lean_object = closed_387();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
@@ -5490,9 +5064,9 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.elab_rules._closed_11`
-    unsafe fn closed_420() -> *mut lean_object {
+    unsafe fn closed_380() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_421();
+            let x_1: *mut lean_object = closed_381();
             let x_2: *mut lean_object = l_Lean_Parser_Command_optKind;
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -5502,7 +5076,7 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.elab_rules._closed_0`
-    unsafe fn closed_425() -> *mut lean_object {
+    unsafe fn closed_389() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("elab_rules".as_ptr() as *const core::ffi::c_char, 10);
@@ -5511,9 +5085,9 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.elab_rules._closed_3`
-    unsafe fn closed_424() -> *mut lean_object {
+    unsafe fn closed_388() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_425();
+            let x_1: *mut lean_object = closed_389();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
             x_2
@@ -5521,10 +5095,10 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.elab_rules._closed_12`
-    unsafe fn closed_419() -> *mut lean_object {
+    unsafe fn closed_379() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_420();
-            let x_2: *mut lean_object = closed_424();
+            let x_1: *mut lean_object = closed_380();
+            let x_2: *mut lean_object = closed_388();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
@@ -5533,9 +5107,9 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.elab_rules._closed_13`
-    unsafe fn closed_418() -> *mut lean_object {
+    unsafe fn closed_378() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_419();
+            let x_1: *mut lean_object = closed_379();
             let x_2: *mut lean_object = l_Lean_Parser_Term_attrKind;
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -5545,10 +5119,10 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.elab_rules._closed_14`
-    unsafe fn closed_417() -> *mut lean_object {
+    unsafe fn closed_377() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_418();
-            let x_2: *mut lean_object = closed_14();
+            let x_1: *mut lean_object = closed_378();
+            let x_2: *mut lean_object = closed_213();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
@@ -5557,10 +5131,10 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.elab_rules._closed_15`
-    unsafe fn closed_416() -> *mut lean_object {
+    unsafe fn closed_376() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_417();
-            let x_2: *mut lean_object = closed_15();
+            let x_1: *mut lean_object = closed_377();
+            let x_2: *mut lean_object = closed_214();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
@@ -5569,9 +5143,9 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.elab_rules._closed_16`
-    unsafe fn closed_415() -> *mut lean_object {
+    unsafe fn closed_375() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_416();
+            let x_1: *mut lean_object = closed_376();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Parser_suppressInsideQuot(x_1);
             x_2
@@ -5579,12 +5153,12 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.elab_rules._closed_1`
-    unsafe fn closed_426() -> *mut lean_object {
+    unsafe fn closed_390() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_425();
-            let x_2: *mut lean_object = closed_18();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
+            let x_1: *mut lean_object = closed_389();
+            let x_2: *mut lean_object = closed_145();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -5595,11 +5169,11 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.elab_rules._closed_17`
-    unsafe fn closed_414() -> *mut lean_object {
+    unsafe fn closed_374() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_415();
+            let x_1: *mut lean_object = closed_375();
             let x_2: *mut lean_object = lean_box(1024);
-            let x_3: *mut lean_object = closed_426();
+            let x_3: *mut lean_object = closed_390();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_3, 1);
             let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
@@ -5608,12 +5182,12 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.elab_rules._closed_2`
-    unsafe fn closed_427() -> *mut lean_object {
+    unsafe fn closed_391() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 0u8;
             let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = closed_426();
-            let x_4: *mut lean_object = closed_425();
+            let x_3: *mut lean_object = closed_390();
+            let x_4: *mut lean_object = closed_389();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
@@ -5622,10 +5196,10 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.elab_rules._closed_18`
-    unsafe fn closed_413() -> *mut lean_object {
+    unsafe fn closed_373() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_414();
-            let x_2: *mut lean_object = closed_427();
+            let x_1: *mut lean_object = closed_374();
+            let x_2: *mut lean_object = closed_391();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
@@ -5634,10 +5208,10 @@ pub mod init {
     }
 
     /// `Lean.Parser.Command.elab_rules._closed_19`
-    unsafe fn closed_412() -> *mut lean_object {
+    unsafe fn closed_372() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_413();
-            let x_2: *mut lean_object = closed_426();
+            let x_1: *mut lean_object = closed_373();
+            let x_2: *mut lean_object = closed_390();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
@@ -5645,22 +5219,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Command.syntaxAbbrev._closed_4`
-    unsafe fn closed_435() -> *mut lean_object {
+    /// `Lean.Parser.Command.elabTail._closed_3`
+    unsafe fn closed_398() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_71();
-            let x_2: *mut lean_object = closed_204();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.syntaxAbbrev._closed_5`
-    unsafe fn closed_434() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_435();
+            let x_1: *mut lean_object = closed_383();
             let x_2: *mut lean_object = l_Lean_Parser_ident;
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -5669,11 +5231,11 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Command.syntaxAbbrev._closed_6`
-    unsafe fn closed_433() -> *mut lean_object {
+    /// `Lean.Parser.Command.elabTail._closed_4`
+    unsafe fn closed_397() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_434();
-            let x_2: *mut lean_object = closed_123();
+            let x_1: *mut lean_object = closed_398();
+            let x_2: *mut lean_object = closed_269();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
@@ -5681,21 +5243,21 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Command.syntaxAbbrev._closed_3`
-    unsafe fn closed_436() -> *mut lean_object {
+    /// `Lean.Parser.Command.elabTail._closed_5`
+    unsafe fn closed_396() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = l_Lean_Parser_Command_visibility;
+            let x_1: *mut lean_object = closed_397();
             lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_optional(x_1);
+            let x_2: *mut lean_object = l_Lean_Parser_atomic(x_1);
             x_2
         }
     }
 
-    /// `Lean.Parser.Command.syntaxAbbrev._closed_7`
-    unsafe fn closed_432() -> *mut lean_object {
+    /// `Lean.Parser.Command.elabTail._closed_6`
+    unsafe fn closed_395() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_433();
-            let x_2: *mut lean_object = closed_436();
+            let x_1: *mut lean_object = closed_211();
+            let x_2: *mut lean_object = closed_396();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
@@ -5703,34 +5265,22 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Command.syntaxAbbrev._closed_8`
-    unsafe fn closed_431() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_432();
-            let x_2: *mut lean_object = closed_15();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Command.syntaxAbbrev._closed_0`
-    unsafe fn closed_438() -> *mut lean_object {
+    /// `Lean.Parser.Command.elabTail._closed_0`
+    unsafe fn closed_400() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("syntaxAbbrev".as_ptr() as *const core::ffi::c_char, 12);
+                lean_mk_string_from_bytes("elabTail".as_ptr() as *const core::ffi::c_char, 8);
             x_1
         }
     }
 
-    /// `Lean.Parser.Command.syntaxAbbrev._closed_1`
-    unsafe fn closed_437() -> *mut lean_object {
+    /// `Lean.Parser.Command.elabTail._closed_1`
+    unsafe fn closed_399() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_438();
-            let x_2: *mut lean_object = closed_18();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
+            let x_1: *mut lean_object = closed_400();
+            let x_2: *mut lean_object = closed_145();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -5740,10 +5290,460 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Command.syntaxAbbrev._closed_9`
+    /// `Lean.Parser.Command.elabTail._closed_7`
+    unsafe fn closed_394() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_395();
+            let x_2: *mut lean_object = lean_box(1024);
+            let x_3: *mut lean_object = closed_399();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Parser.Command.elabTail._closed_2`
+    unsafe fn closed_401() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: u8 = 1u8;
+            let x_3: *mut lean_object = closed_399();
+            let x_4: *mut lean_object = closed_400();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Command.elabTail._closed_8`
+    unsafe fn closed_393() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_394();
+            let x_2: *mut lean_object = closed_401();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.elabTail._closed_9`
+    unsafe fn closed_392() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_393();
+            let x_2: *mut lean_object = closed_399();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.elab._closed_4`
+    unsafe fn closed_413() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Parser_Command_elabTail;
+            let x_2: *mut lean_object = closed_366();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.elab._closed_5`
+    unsafe fn closed_412() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_413();
+            let x_2: *mut lean_object = l_Lean_Parser_Command_optNamedPrio;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.elab._closed_6`
+    unsafe fn closed_411() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_412();
+            let x_2: *mut lean_object = l_Lean_Parser_Command_optNamedName;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.elab._closed_7`
+    unsafe fn closed_410() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_411();
+            let x_2: *mut lean_object = l_Lean_Parser_optPrecedence;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.elab._closed_0`
+    unsafe fn closed_415() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("elab".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.elab._closed_3`
+    unsafe fn closed_414() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_415();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Command.elab._closed_8`
+    unsafe fn closed_409() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_410();
+            let x_2: *mut lean_object = closed_414();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.elab._closed_9`
+    unsafe fn closed_408() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_409();
+            let x_2: *mut lean_object = l_Lean_Parser_Term_attrKind;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.elab._closed_10`
+    unsafe fn closed_407() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_408();
+            let x_2: *mut lean_object = closed_213();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.elab._closed_11`
+    unsafe fn closed_406() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_407();
+            let x_2: *mut lean_object = closed_214();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.elab._closed_12`
+    unsafe fn closed_405() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_406();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_suppressInsideQuot(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Command.elab._closed_1`
+    unsafe fn closed_416() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_415();
+            let x_2: *mut lean_object = closed_145();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Command.elab._closed_13`
+    unsafe fn closed_404() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_405();
+            let x_2: *mut lean_object = lean_box(1024);
+            let x_3: *mut lean_object = closed_416();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Parser.Command.elab._closed_2`
+    unsafe fn closed_417() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: u8 = 1u8;
+            let x_3: *mut lean_object = closed_416();
+            let x_4: *mut lean_object = closed_415();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Command.elab._closed_14`
+    unsafe fn closed_403() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_404();
+            let x_2: *mut lean_object = closed_417();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.elab._closed_15`
+    unsafe fn closed_402() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_403();
+            let x_2: *mut lean_object = closed_416();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.binderPredicate._closed_7`
+    unsafe fn closed_432() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes(" => ".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.binderPredicate._closed_8`
+    unsafe fn closed_431() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_432();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Command.binderPredicate._closed_9`
     unsafe fn closed_430() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_431();
+            let x_1: *mut lean_object = closed_212();
+            let x_2: *mut lean_object = closed_431();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.binderPredicate._closed_6`
+    unsafe fn closed_433() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_367();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_many(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Command.binderPredicate._closed_10`
+    unsafe fn closed_429() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_430();
+            let x_2: *mut lean_object = closed_433();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.binderPredicate._closed_11`
+    unsafe fn closed_428() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_429();
+            let x_2: *mut lean_object = l_Lean_Parser_ident;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.binderPredicate._closed_12`
+    unsafe fn closed_427() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_428();
+            let x_2: *mut lean_object = l_Lean_Parser_skip;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.binderPredicate._closed_13`
+    unsafe fn closed_426() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_427();
+            let x_2: *mut lean_object = l_Lean_Parser_Command_optNamedPrio;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.binderPredicate._closed_14`
+    unsafe fn closed_425() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_426();
+            let x_2: *mut lean_object = l_Lean_Parser_Command_optNamedName;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.binderPredicate._closed_4`
+    unsafe fn closed_435() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "binder_predicate".as_ptr() as *const core::ffi::c_char,
+                16,
+            );
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.binderPredicate._closed_5`
+    unsafe fn closed_434() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_435();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Command.binderPredicate._closed_15`
+    unsafe fn closed_424() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_425();
+            let x_2: *mut lean_object = closed_434();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.binderPredicate._closed_3`
+    unsafe fn closed_436() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Parser_Term_attrKind;
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_optional(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Parser.Command.binderPredicate._closed_16`
+    unsafe fn closed_423() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_424();
+            let x_2: *mut lean_object = closed_436();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.binderPredicate._closed_17`
+    unsafe fn closed_422() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_423();
+            let x_2: *mut lean_object = closed_213();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.binderPredicate._closed_18`
+    unsafe fn closed_421() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_422();
+            let x_2: *mut lean_object = closed_214();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Command.binderPredicate._closed_0`
+    unsafe fn closed_438() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "binderPredicate".as_ptr() as *const core::ffi::c_char,
+                15,
+            );
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.binderPredicate._closed_1`
+    unsafe fn closed_437() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_438();
+            let x_2: *mut lean_object = closed_145();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Command.binderPredicate._closed_19`
+    unsafe fn closed_420() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_421();
             let x_2: *mut lean_object = lean_box(1024);
             let x_3: *mut lean_object = closed_437();
             lean_inc_n(x_1, 1);
@@ -5753,7 +5753,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Command.syntaxAbbrev._closed_2`
+    /// `Lean.Parser.Command.binderPredicate._closed_2`
     unsafe fn closed_439() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 0u8;
@@ -5767,10 +5767,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Command.syntaxAbbrev._closed_10`
-    unsafe fn closed_429() -> *mut lean_object {
+    /// `Lean.Parser.Command.binderPredicate._closed_20`
+    unsafe fn closed_419() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_430();
+            let x_1: *mut lean_object = closed_420();
             let x_2: *mut lean_object = closed_439();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -5779,10 +5779,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Command.syntaxAbbrev._closed_11`
-    unsafe fn closed_428() -> *mut lean_object {
+    /// `Lean.Parser.Command.binderPredicate._closed_21`
+    unsafe fn closed_418() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_429();
+            let x_1: *mut lean_object = closed_419();
             let x_2: *mut lean_object = closed_437();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -5804,9 +5804,9 @@ pub mod init {
     unsafe fn closed_440() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_441();
-            let x_2: *mut lean_object = closed_79();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_34();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -6067,10 +6067,10 @@ pub mod init {
     unsafe fn closed_456() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_457();
-            let x_2: *mut lean_object = closed_343();
-            let x_3: *mut lean_object = closed_79();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_33();
+            let x_3: *mut lean_object = closed_34();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -6094,10 +6094,10 @@ pub mod init {
     unsafe fn closed_458() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_459();
-            let x_2: *mut lean_object = closed_343();
-            let x_3: *mut lean_object = closed_79();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_33();
+            let x_3: *mut lean_object = closed_34();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -6231,9 +6231,9 @@ pub mod init {
     unsafe fn closed_467() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_457();
-            let x_2: *mut lean_object = closed_284();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_10();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -6247,10 +6247,10 @@ pub mod init {
     unsafe fn closed_468() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_457();
-            let x_2: *mut lean_object = closed_337();
-            let x_3: *mut lean_object = closed_79();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_41();
+            let x_3: *mut lean_object = closed_34();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -6265,9 +6265,9 @@ pub mod init {
     unsafe fn closed_469() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_459();
-            let x_2: *mut lean_object = closed_284();
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_10();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -6281,10 +6281,10 @@ pub mod init {
     unsafe fn closed_470() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_459();
-            let x_2: *mut lean_object = closed_337();
-            let x_3: *mut lean_object = closed_79();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_41();
+            let x_3: *mut lean_object = closed_34();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -6418,10 +6418,10 @@ pub mod init {
     unsafe fn closed_478() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_457();
-            let x_2: *mut lean_object = closed_184();
-            let x_3: *mut lean_object = closed_79();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_51();
+            let x_3: *mut lean_object = closed_34();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -6436,10 +6436,10 @@ pub mod init {
     unsafe fn closed_479() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_459();
-            let x_2: *mut lean_object = closed_184();
-            let x_3: *mut lean_object = closed_79();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_51();
+            let x_3: *mut lean_object = closed_34();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -6573,10 +6573,10 @@ pub mod init {
     unsafe fn closed_487() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_457();
-            let x_2: *mut lean_object = closed_296();
-            let x_3: *mut lean_object = closed_79();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_66();
+            let x_3: *mut lean_object = closed_34();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -6591,10 +6591,10 @@ pub mod init {
     unsafe fn closed_488() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_459();
-            let x_2: *mut lean_object = closed_296();
-            let x_3: *mut lean_object = closed_79();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_66();
+            let x_3: *mut lean_object = closed_34();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -6728,10 +6728,10 @@ pub mod init {
     unsafe fn closed_496() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_457();
-            let x_2: *mut lean_object = closed_78();
-            let x_3: *mut lean_object = closed_79();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: *mut lean_object = closed_34();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -6746,10 +6746,10 @@ pub mod init {
     unsafe fn closed_497() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_459();
-            let x_2: *mut lean_object = closed_78();
-            let x_3: *mut lean_object = closed_79();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_86();
+            let x_3: *mut lean_object = closed_34();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -6883,10 +6883,10 @@ pub mod init {
     unsafe fn closed_505() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_457();
-            let x_2: *mut lean_object = closed_158();
-            let x_3: *mut lean_object = closed_79();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_95();
+            let x_3: *mut lean_object = closed_34();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -6901,10 +6901,10 @@ pub mod init {
     unsafe fn closed_506() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_459();
-            let x_2: *mut lean_object = closed_158();
-            let x_3: *mut lean_object = closed_79();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_95();
+            let x_3: *mut lean_object = closed_34();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -7038,10 +7038,10 @@ pub mod init {
     unsafe fn closed_514() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_457();
-            let x_2: *mut lean_object = closed_196();
-            let x_3: *mut lean_object = closed_79();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_101();
+            let x_3: *mut lean_object = closed_34();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -7056,10 +7056,10 @@ pub mod init {
     unsafe fn closed_515() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_459();
-            let x_2: *mut lean_object = closed_196();
-            let x_3: *mut lean_object = closed_79();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_101();
+            let x_3: *mut lean_object = closed_34();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -7193,10 +7193,10 @@ pub mod init {
     unsafe fn closed_523() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_457();
-            let x_2: *mut lean_object = closed_389();
-            let x_3: *mut lean_object = closed_79();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_110();
+            let x_3: *mut lean_object = closed_34();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -7211,10 +7211,10 @@ pub mod init {
     unsafe fn closed_524() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_459();
-            let x_2: *mut lean_object = closed_389();
-            let x_3: *mut lean_object = closed_79();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_110();
+            let x_3: *mut lean_object = closed_34();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -7229,10 +7229,10 @@ pub mod init {
     unsafe fn closed_525() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_457();
-            let x_2: *mut lean_object = closed_240();
-            let x_3: *mut lean_object = closed_79();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_127();
+            let x_3: *mut lean_object = closed_34();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -7247,10 +7247,10 @@ pub mod init {
     unsafe fn closed_526() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_459();
-            let x_2: *mut lean_object = closed_240();
-            let x_3: *mut lean_object = closed_79();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_127();
+            let x_3: *mut lean_object = closed_34();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -7403,10 +7403,10 @@ pub mod init {
     unsafe fn closed_536() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_457();
-            let x_2: *mut lean_object = closed_302();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_164();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -7421,10 +7421,10 @@ pub mod init {
     unsafe fn closed_537() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_457();
-            let x_2: *mut lean_object = closed_270();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_171();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -7439,10 +7439,10 @@ pub mod init {
     unsafe fn closed_538() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_457();
-            let x_2: *mut lean_object = closed_309();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_178();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -7457,10 +7457,10 @@ pub mod init {
     unsafe fn closed_539() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_457();
-            let x_2: *mut lean_object = closed_379();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_185();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -7475,10 +7475,10 @@ pub mod init {
     unsafe fn closed_540() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_457();
-            let x_2: *mut lean_object = closed_48();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_192();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -7493,10 +7493,10 @@ pub mod init {
     unsafe fn closed_541() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_457();
-            let x_2: *mut lean_object = closed_410();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_144();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -7511,10 +7511,10 @@ pub mod init {
     unsafe fn closed_542() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_457();
-            let x_2: *mut lean_object = closed_264();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_152();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -7529,10 +7529,10 @@ pub mod init {
     unsafe fn closed_543() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_457();
-            let x_2: *mut lean_object = closed_17();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_216();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -7547,10 +7547,10 @@ pub mod init {
     unsafe fn closed_544() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_459();
-            let x_2: *mut lean_object = closed_302();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_164();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -7565,10 +7565,10 @@ pub mod init {
     unsafe fn closed_545() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_459();
-            let x_2: *mut lean_object = closed_270();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_171();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -7583,10 +7583,10 @@ pub mod init {
     unsafe fn closed_546() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_459();
-            let x_2: *mut lean_object = closed_309();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_178();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -7601,10 +7601,10 @@ pub mod init {
     unsafe fn closed_547() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_459();
-            let x_2: *mut lean_object = closed_379();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_185();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -7619,10 +7619,10 @@ pub mod init {
     unsafe fn closed_548() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_459();
-            let x_2: *mut lean_object = closed_48();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_192();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -7637,10 +7637,10 @@ pub mod init {
     unsafe fn closed_549() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_459();
-            let x_2: *mut lean_object = closed_410();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_144();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -7655,10 +7655,10 @@ pub mod init {
     unsafe fn closed_550() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_459();
-            let x_2: *mut lean_object = closed_264();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_152();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -7673,10 +7673,10 @@ pub mod init {
     unsafe fn closed_551() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_459();
-            let x_2: *mut lean_object = closed_17();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_216();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -7810,10 +7810,10 @@ pub mod init {
     unsafe fn closed_559() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_457();
-            let x_2: *mut lean_object = closed_326();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_232();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -7828,10 +7828,10 @@ pub mod init {
     unsafe fn closed_560() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_459();
-            let x_2: *mut lean_object = closed_326();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_232();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -7965,10 +7965,10 @@ pub mod init {
     unsafe fn closed_568() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_457();
-            let x_2: *mut lean_object = closed_33();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_254();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -7983,10 +7983,10 @@ pub mod init {
     unsafe fn closed_569() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_459();
-            let x_2: *mut lean_object = closed_33();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_254();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -8120,10 +8120,10 @@ pub mod init {
     unsafe fn closed_577() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_457();
-            let x_2: *mut lean_object = closed_126();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_277();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -8138,10 +8138,10 @@ pub mod init {
     unsafe fn closed_578() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_459();
-            let x_2: *mut lean_object = closed_126();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_277();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -8275,10 +8275,10 @@ pub mod init {
     unsafe fn closed_586() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_457();
-            let x_2: *mut lean_object = closed_438();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_289();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -8293,10 +8293,10 @@ pub mod init {
     unsafe fn closed_587() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_459();
-            let x_2: *mut lean_object = closed_438();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_289();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -8430,10 +8430,10 @@ pub mod init {
     unsafe fn closed_595() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_457();
-            let x_2: *mut lean_object = closed_42();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_297();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -8448,10 +8448,10 @@ pub mod init {
     unsafe fn closed_596() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_457();
-            let x_2: *mut lean_object = closed_373();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_305();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -8466,10 +8466,10 @@ pub mod init {
     unsafe fn closed_597() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_457();
-            let x_2: *mut lean_object = closed_90();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_324();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -8484,10 +8484,10 @@ pub mod init {
     unsafe fn closed_598() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_459();
-            let x_2: *mut lean_object = closed_42();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_297();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -8502,10 +8502,10 @@ pub mod init {
     unsafe fn closed_599() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_459();
-            let x_2: *mut lean_object = closed_373();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_305();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -8520,10 +8520,10 @@ pub mod init {
     unsafe fn closed_600() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_459();
-            let x_2: *mut lean_object = closed_90();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_324();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -8657,10 +8657,10 @@ pub mod init {
     unsafe fn closed_608() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_457();
-            let x_2: *mut lean_object = closed_223();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_337();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -8675,10 +8675,10 @@ pub mod init {
     unsafe fn closed_609() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_457();
-            let x_2: *mut lean_object = closed_365();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_343();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -8693,10 +8693,10 @@ pub mod init {
     unsafe fn closed_610() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_457();
-            let x_2: *mut lean_object = closed_167();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_352();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -8711,10 +8711,10 @@ pub mod init {
     unsafe fn closed_611() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_457();
-            let x_2: *mut lean_object = closed_358();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_369();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -8729,10 +8729,10 @@ pub mod init {
     unsafe fn closed_612() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_459();
-            let x_2: *mut lean_object = closed_223();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_337();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -8747,10 +8747,10 @@ pub mod init {
     unsafe fn closed_613() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_459();
-            let x_2: *mut lean_object = closed_365();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_343();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -8765,10 +8765,10 @@ pub mod init {
     unsafe fn closed_614() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_459();
-            let x_2: *mut lean_object = closed_167();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_352();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -8783,10 +8783,10 @@ pub mod init {
     unsafe fn closed_615() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_459();
-            let x_2: *mut lean_object = closed_358();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_369();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -8920,10 +8920,10 @@ pub mod init {
     unsafe fn closed_623() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_457();
-            let x_2: *mut lean_object = closed_425();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_389();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -8938,10 +8938,10 @@ pub mod init {
     unsafe fn closed_624() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_459();
-            let x_2: *mut lean_object = closed_425();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_389();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -9075,10 +9075,10 @@ pub mod init {
     unsafe fn closed_632() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_457();
-            let x_2: *mut lean_object = closed_106();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_400();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -9093,10 +9093,10 @@ pub mod init {
     unsafe fn closed_633() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_457();
-            let x_2: *mut lean_object = closed_256();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_415();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -9111,10 +9111,10 @@ pub mod init {
     unsafe fn closed_634() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_459();
-            let x_2: *mut lean_object = closed_106();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_400();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -9129,10 +9129,10 @@ pub mod init {
     unsafe fn closed_635() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_459();
-            let x_2: *mut lean_object = closed_256();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_415();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -9274,10 +9274,10 @@ pub mod init {
     unsafe fn closed_644() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_457();
-            let x_2: *mut lean_object = closed_149();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_438();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -9292,10 +9292,10 @@ pub mod init {
     unsafe fn closed_645() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_459();
-            let x_2: *mut lean_object = closed_149();
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_19();
-            let x_5: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_438();
+            let x_3: *mut lean_object = closed_145();
+            let x_4: *mut lean_object = closed_11();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -9306,8 +9306,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Command.mixfix`
-    pub unsafe fn init_l_Lean_Parser_Command_mixfix() -> *mut lean_object {
+    /// `Lean.Parser.precedence`
+    pub unsafe fn init_l_Lean_Parser_precedence() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
@@ -9315,17 +9315,35 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Command.macro_rules`
-    pub unsafe fn init_l_Lean_Parser_Command_macro__rules() -> *mut lean_object {
+    /// `Lean.Parser.optPrecedence`
+    pub unsafe fn init_l_Lean_Parser_optPrecedence() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_22();
+            let x_1: *mut lean_object = closed_14();
             lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `Lean.Parser.Command.catBehaviorBoth`
-    pub unsafe fn init_l_Lean_Parser_Command_catBehaviorBoth() -> *mut lean_object {
+    /// `Lean.Parser.Syntax.numPrec`
+    pub unsafe fn init_l_Lean_Parser_Syntax_numPrec() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_16();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Syntax.paren`
+    pub unsafe fn init_l_Lean_Parser_Syntax_paren() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_18();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Syntax.cat`
+    pub unsafe fn init_l_Lean_Parser_Syntax_cat() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_36();
             lean_inc_n(x_1, 1);
@@ -9333,10 +9351,19 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Command.postfix`
-    pub unsafe fn init_l_Lean_Parser_Command_postfix() -> *mut lean_object {
+    /// `Lean.Parser.Syntax.unary`
+    pub unsafe fn init_l_Lean_Parser_Syntax_unary() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_44();
+            let x_1: *mut lean_object = closed_43();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Syntax.binary`
+    pub unsafe fn init_l_Lean_Parser_Syntax_binary() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_53();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -9345,7 +9372,214 @@ pub mod init {
     /// `Lean.Parser.Syntax.sepBy`
     pub unsafe fn init_l_Lean_Parser_Syntax_sepBy() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_51();
+            let x_1: *mut lean_object = closed_68();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Syntax.sepBy1`
+    pub unsafe fn init_l_Lean_Parser_Syntax_sepBy1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_88();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Syntax.atom`
+    pub unsafe fn init_l_Lean_Parser_Syntax_atom() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_97();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Syntax.nonReserved`
+    pub unsafe fn init_l_Lean_Parser_Syntax_nonReserved() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_103();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Syntax.unicodeAtom`
+    pub unsafe fn init_l_Lean_Parser_Syntax_unicodeAtom() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_112();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.namedName`
+    pub unsafe fn init_l_Lean_Parser_Command_namedName() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_129();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.optNamedName`
+    pub unsafe fn init_l_Lean_Parser_Command_optNamedName() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_147();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.identPrec`
+    pub unsafe fn init_l_Lean_Parser_Command_identPrec() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_148();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.notationItem`
+    pub unsafe fn init_l_Lean_Parser_Command_notationItem() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_154();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.prefix`
+    pub unsafe fn init_l_Lean_Parser_Command_prefix() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_160();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.infix`
+    pub unsafe fn init_l_Lean_Parser_Command_infix() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_167();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.infixl`
+    pub unsafe fn init_l_Lean_Parser_Command_infixl() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_174();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.infixr`
+    pub unsafe fn init_l_Lean_Parser_Command_infixr() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_181();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.postfix`
+    pub unsafe fn init_l_Lean_Parser_Command_postfix() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_188();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.mixfixKind`
+    pub unsafe fn init_l_Lean_Parser_Command_mixfixKind() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_195();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.mixfix`
+    pub unsafe fn init_l_Lean_Parser_Command_mixfix() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_199();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.notation`
+    pub unsafe fn init_l_Lean_Parser_Command_notation() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_218();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.optKind`
+    pub unsafe fn init_l_Lean_Parser_Command_optKind() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_235();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.macro_rules`
+    pub unsafe fn init_l_Lean_Parser_Command_macro__rules() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_243();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.syntax`
+    pub unsafe fn init_l_Lean_Parser_Command_syntax() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_257();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.syntaxAbbrev`
+    pub unsafe fn init_l_Lean_Parser_Command_syntaxAbbrev() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_279();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.catBehaviorBoth`
+    pub unsafe fn init_l_Lean_Parser_Command_catBehaviorBoth() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_291();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.catBehaviorSymbol`
+    pub unsafe fn init_l_Lean_Parser_Command_catBehaviorSymbol() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_299();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.catBehavior`
+    pub unsafe fn init_l_Lean_Parser_Command_catBehavior() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_307();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -9354,7 +9588,52 @@ pub mod init {
     /// `Lean.Parser.Command.syntaxCat`
     pub unsafe fn init_l_Lean_Parser_Command_syntaxCat() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_81();
+            let x_1: *mut lean_object = closed_315();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.macroArg`
+    pub unsafe fn init_l_Lean_Parser_Command_macroArg() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_326();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.macroRhs`
+    pub unsafe fn init_l_Lean_Parser_Command_macroRhs() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_339();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.macroTail`
+    pub unsafe fn init_l_Lean_Parser_Command_macroTail() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_345();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.macro`
+    pub unsafe fn init_l_Lean_Parser_Command_macro() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_354();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Command.elab_rules`
+    pub unsafe fn init_l_Lean_Parser_Command_elab__rules() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_372();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -9372,106 +9651,7 @@ pub mod init {
     /// `Lean.Parser.Command.elabTail`
     pub unsafe fn init_l_Lean_Parser_Command_elabTail() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_92();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.syntax`
-    pub unsafe fn init_l_Lean_Parser_Command_syntax() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_108();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.binderPredicate`
-    pub unsafe fn init_l_Lean_Parser_Command_binderPredicate() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_128();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Syntax.sepBy1`
-    pub unsafe fn init_l_Lean_Parser_Syntax_sepBy1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_151();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.macroTail`
-    pub unsafe fn init_l_Lean_Parser_Command_macroTail() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_160();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.optPrecedence`
-    pub unsafe fn init_l_Lean_Parser_optPrecedence() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_169();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Syntax.unary`
-    pub unsafe fn init_l_Lean_Parser_Syntax_unary() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_171();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.notationItem`
-    pub unsafe fn init_l_Lean_Parser_Command_notationItem() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_186();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Syntax.atom`
-    pub unsafe fn init_l_Lean_Parser_Syntax_atom() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_192();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.catBehavior`
-    pub unsafe fn init_l_Lean_Parser_Command_catBehavior() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_198();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.macroArg`
-    pub unsafe fn init_l_Lean_Parser_Command_macroArg() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_210();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Syntax.unicodeAtom`
-    pub unsafe fn init_l_Lean_Parser_Syntax_unicodeAtom() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_225();
+            let x_1: *mut lean_object = closed_392();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -9480,196 +9660,16 @@ pub mod init {
     /// `Lean.Parser.Command.elab`
     pub unsafe fn init_l_Lean_Parser_Command_elab() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_242();
+            let x_1: *mut lean_object = closed_402();
             lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `Lean.Parser.Command.identPrec`
-    pub unsafe fn init_l_Lean_Parser_Command_identPrec() -> *mut lean_object {
+    /// `Lean.Parser.Command.binderPredicate`
+    pub unsafe fn init_l_Lean_Parser_Command_binderPredicate() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_259();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.infix`
-    pub unsafe fn init_l_Lean_Parser_Command_infix() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_266();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.optNamedName`
-    pub unsafe fn init_l_Lean_Parser_Command_optNamedName() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_273();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Syntax.numPrec`
-    pub unsafe fn init_l_Lean_Parser_Syntax_numPrec() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_274();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.precedence`
-    pub unsafe fn init_l_Lean_Parser_precedence() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_276();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Syntax.binary`
-    pub unsafe fn init_l_Lean_Parser_Syntax_binary() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_286();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.prefix`
-    pub unsafe fn init_l_Lean_Parser_Command_prefix() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_298();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.infixl`
-    pub unsafe fn init_l_Lean_Parser_Command_infixl() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_305();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.notation`
-    pub unsafe fn init_l_Lean_Parser_Command_notation() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_312();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.mixfixKind`
-    pub unsafe fn init_l_Lean_Parser_Command_mixfixKind() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_329();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Syntax.cat`
-    pub unsafe fn init_l_Lean_Parser_Syntax_cat() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_333();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Syntax.paren`
-    pub unsafe fn init_l_Lean_Parser_Syntax_paren() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_339();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.macro`
-    pub unsafe fn init_l_Lean_Parser_Command_macro() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_345();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.macroRhs`
-    pub unsafe fn init_l_Lean_Parser_Command_macroRhs() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_361();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.catBehaviorSymbol`
-    pub unsafe fn init_l_Lean_Parser_Command_catBehaviorSymbol() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_367();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.infixr`
-    pub unsafe fn init_l_Lean_Parser_Command_infixr() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_375();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Syntax.nonReserved`
-    pub unsafe fn init_l_Lean_Parser_Syntax_nonReserved() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_382();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.optKind`
-    pub unsafe fn init_l_Lean_Parser_Command_optKind() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_391();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.namedName`
-    pub unsafe fn init_l_Lean_Parser_Command_namedName() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_400();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.elab_rules`
-    pub unsafe fn init_l_Lean_Parser_Command_elab__rules() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_412();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Command.syntaxAbbrev`
-    pub unsafe fn init_l_Lean_Parser_Command_syntaxAbbrev() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_428();
+            let x_1: *mut lean_object = closed_418();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -9679,7 +9679,7 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Parser_Syntax_0__Lean_Parser_Syntax_numPrec___regBuiltin_Lean_Parser_Syntax_numPrec__1()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_281();
+            let x_2: *mut lean_object = closed_5();
             let x_3: *mut lean_object = closed_440();
             let x_4: *mut lean_object = l_Lean_Parser_Syntax_numPrec;
             let x_5: *mut lean_object = lean_box(1000);
@@ -9708,8 +9708,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Parser_Syntax_0__Lean_Parser_Syntax_paren___regBuiltin_Lean_Parser_Syntax_paren__1()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_73();
-            let x_3: *mut lean_object = closed_342();
+            let x_2: *mut lean_object = closed_28();
+            let x_3: *mut lean_object = closed_32();
             let x_4: *mut lean_object = l_Lean_Parser_Syntax_paren;
             let x_5: *mut lean_object = lean_box(1000);
             lean_inc_n(x_4, 1);
@@ -9724,7 +9724,7 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Parser_Syntax_0__Lean_Parser_Syntax_paren___regBuiltin_Lean_Parser_Syntax_paren_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_342();
+            let x_2: *mut lean_object = closed_32();
             let x_3: *mut lean_object = closed_449();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
@@ -9738,7 +9738,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_342();
+            let x_3: *mut lean_object = closed_32();
             let x_4: *mut lean_object = closed_456();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -9761,7 +9761,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_342();
+            let x_3: *mut lean_object = closed_32();
             let x_4: *mut lean_object = closed_458();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -9783,8 +9783,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Parser_Syntax_0__Lean_Parser_Syntax_cat___regBuiltin_Lean_Parser_Syntax_cat__1()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_73();
-            let x_3: *mut lean_object = closed_336();
+            let x_2: *mut lean_object = closed_28();
+            let x_3: *mut lean_object = closed_40();
             let x_4: *mut lean_object = l_Lean_Parser_Syntax_cat;
             let x_5: *mut lean_object = lean_box(1000);
             lean_inc_n(x_4, 1);
@@ -9799,7 +9799,7 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Parser_Syntax_0__Lean_Parser_Syntax_cat___regBuiltin_Lean_Parser_Syntax_cat_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_336();
+            let x_2: *mut lean_object = closed_40();
             let x_3: *mut lean_object = closed_460();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
@@ -9813,7 +9813,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_283();
+            let x_3: *mut lean_object = closed_9();
             let x_4: *mut lean_object = closed_467();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -9836,7 +9836,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_336();
+            let x_3: *mut lean_object = closed_40();
             let x_4: *mut lean_object = closed_468();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -9859,7 +9859,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_283();
+            let x_3: *mut lean_object = closed_9();
             let x_4: *mut lean_object = closed_469();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -9882,7 +9882,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_336();
+            let x_3: *mut lean_object = closed_40();
             let x_4: *mut lean_object = closed_470();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -9904,8 +9904,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Parser_Syntax_0__Lean_Parser_Syntax_unary___regBuiltin_Lean_Parser_Syntax_unary__1()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_73();
-            let x_3: *mut lean_object = closed_183();
+            let x_2: *mut lean_object = closed_28();
+            let x_3: *mut lean_object = closed_50();
             let x_4: *mut lean_object = l_Lean_Parser_Syntax_unary;
             let x_5: *mut lean_object = lean_box(1000);
             lean_inc_n(x_4, 1);
@@ -9920,7 +9920,7 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Parser_Syntax_0__Lean_Parser_Syntax_unary___regBuiltin_Lean_Parser_Syntax_unary_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_183();
+            let x_2: *mut lean_object = closed_50();
             let x_3: *mut lean_object = closed_471();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
@@ -9934,7 +9934,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_183();
+            let x_3: *mut lean_object = closed_50();
             let x_4: *mut lean_object = closed_478();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -9957,7 +9957,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_183();
+            let x_3: *mut lean_object = closed_50();
             let x_4: *mut lean_object = closed_479();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -9979,8 +9979,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Parser_Syntax_0__Lean_Parser_Syntax_binary___regBuiltin_Lean_Parser_Syntax_binary__1()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_73();
-            let x_3: *mut lean_object = closed_295();
+            let x_2: *mut lean_object = closed_28();
+            let x_3: *mut lean_object = closed_65();
             let x_4: *mut lean_object = l_Lean_Parser_Syntax_binary;
             let x_5: *mut lean_object = lean_box(1000);
             lean_inc_n(x_4, 1);
@@ -9995,7 +9995,7 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Parser_Syntax_0__Lean_Parser_Syntax_binary___regBuiltin_Lean_Parser_Syntax_binary_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_295();
+            let x_2: *mut lean_object = closed_65();
             let x_3: *mut lean_object = closed_480();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
@@ -10009,7 +10009,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_295();
+            let x_3: *mut lean_object = closed_65();
             let x_4: *mut lean_object = closed_487();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10032,7 +10032,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_295();
+            let x_3: *mut lean_object = closed_65();
             let x_4: *mut lean_object = closed_488();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10054,8 +10054,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Parser_Syntax_0__Lean_Parser_Syntax_sepBy___regBuiltin_Lean_Parser_Syntax_sepBy__1()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_73();
-            let x_3: *mut lean_object = closed_77();
+            let x_2: *mut lean_object = closed_28();
+            let x_3: *mut lean_object = closed_85();
             let x_4: *mut lean_object = l_Lean_Parser_Syntax_sepBy;
             let x_5: *mut lean_object = lean_box(1000);
             lean_inc_n(x_4, 1);
@@ -10070,7 +10070,7 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Parser_Syntax_0__Lean_Parser_Syntax_sepBy___regBuiltin_Lean_Parser_Syntax_sepBy_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_77();
+            let x_2: *mut lean_object = closed_85();
             let x_3: *mut lean_object = closed_489();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
@@ -10084,7 +10084,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_77();
+            let x_3: *mut lean_object = closed_85();
             let x_4: *mut lean_object = closed_496();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10107,7 +10107,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_77();
+            let x_3: *mut lean_object = closed_85();
             let x_4: *mut lean_object = closed_497();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10129,8 +10129,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Parser_Syntax_0__Lean_Parser_Syntax_sepBy1___regBuiltin_Lean_Parser_Syntax_sepBy1__1()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_73();
-            let x_3: *mut lean_object = closed_157();
+            let x_2: *mut lean_object = closed_28();
+            let x_3: *mut lean_object = closed_94();
             let x_4: *mut lean_object = l_Lean_Parser_Syntax_sepBy1;
             let x_5: *mut lean_object = lean_box(1000);
             lean_inc_n(x_4, 1);
@@ -10145,7 +10145,7 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Parser_Syntax_0__Lean_Parser_Syntax_sepBy1___regBuiltin_Lean_Parser_Syntax_sepBy1_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_157();
+            let x_2: *mut lean_object = closed_94();
             let x_3: *mut lean_object = closed_498();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
@@ -10159,7 +10159,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_157();
+            let x_3: *mut lean_object = closed_94();
             let x_4: *mut lean_object = closed_505();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10182,7 +10182,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_157();
+            let x_3: *mut lean_object = closed_94();
             let x_4: *mut lean_object = closed_506();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10204,8 +10204,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Parser_Syntax_0__Lean_Parser_Syntax_atom___regBuiltin_Lean_Parser_Syntax_atom__1()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_73();
-            let x_3: *mut lean_object = closed_195();
+            let x_2: *mut lean_object = closed_28();
+            let x_3: *mut lean_object = closed_100();
             let x_4: *mut lean_object = l_Lean_Parser_Syntax_atom;
             let x_5: *mut lean_object = lean_box(1000);
             lean_inc_n(x_4, 1);
@@ -10220,7 +10220,7 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Parser_Syntax_0__Lean_Parser_Syntax_atom___regBuiltin_Lean_Parser_Syntax_atom_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_195();
+            let x_2: *mut lean_object = closed_100();
             let x_3: *mut lean_object = closed_507();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
@@ -10234,7 +10234,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_195();
+            let x_3: *mut lean_object = closed_100();
             let x_4: *mut lean_object = closed_514();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10257,7 +10257,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_195();
+            let x_3: *mut lean_object = closed_100();
             let x_4: *mut lean_object = closed_515();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10279,8 +10279,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Parser_Syntax_0__Lean_Parser_Syntax_nonReserved___regBuiltin_Lean_Parser_Syntax_nonReserved__1()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_73();
-            let x_3: *mut lean_object = closed_388();
+            let x_2: *mut lean_object = closed_28();
+            let x_3: *mut lean_object = closed_109();
             let x_4: *mut lean_object = l_Lean_Parser_Syntax_nonReserved;
             let x_5: *mut lean_object = lean_box(1000);
             lean_inc_n(x_4, 1);
@@ -10295,7 +10295,7 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Parser_Syntax_0__Lean_Parser_Syntax_nonReserved___regBuiltin_Lean_Parser_Syntax_nonReserved_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_388();
+            let x_2: *mut lean_object = closed_109();
             let x_3: *mut lean_object = closed_516();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
@@ -10309,7 +10309,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_388();
+            let x_3: *mut lean_object = closed_109();
             let x_4: *mut lean_object = closed_523();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10332,7 +10332,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_388();
+            let x_3: *mut lean_object = closed_109();
             let x_4: *mut lean_object = closed_524();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10355,8 +10355,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Parser_Syntax_0__Lean_Parser_Syntax_unicodeAtom___regBuiltin_Lean_Parser_Syntax_unicodeAtom__1()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_73();
-            let x_3: *mut lean_object = closed_239();
+            let x_2: *mut lean_object = closed_28();
+            let x_3: *mut lean_object = closed_126();
             let x_4: *mut lean_object = l_Lean_Parser_Syntax_unicodeAtom;
             let x_5: *mut lean_object = lean_box(1000);
             lean_inc_n(x_4, 1);
@@ -10372,7 +10372,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_239();
+            let x_3: *mut lean_object = closed_126();
             let x_4: *mut lean_object = closed_525();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10395,7 +10395,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_239();
+            let x_3: *mut lean_object = closed_126();
             let x_4: *mut lean_object = closed_526();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10419,7 +10419,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_527();
-            let x_3: *mut lean_object = closed_16();
+            let x_3: *mut lean_object = closed_215();
             let x_4: *mut lean_object = l_Lean_Parser_Command_mixfix;
             let x_5: *mut lean_object = lean_box(1000);
             lean_inc_n(x_4, 1);
@@ -10434,7 +10434,7 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Parser_Syntax_0__Lean_Parser_Command_mixfix___regBuiltin_Lean_Parser_Command_mixfix_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_16();
+            let x_2: *mut lean_object = closed_215();
             let x_3: *mut lean_object = closed_529();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
@@ -10448,7 +10448,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_303();
+            let x_3: *mut lean_object = closed_165();
             let x_4: *mut lean_object = closed_536();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10471,7 +10471,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_271();
+            let x_3: *mut lean_object = closed_172();
             let x_4: *mut lean_object = closed_537();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10494,7 +10494,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_310();
+            let x_3: *mut lean_object = closed_179();
             let x_4: *mut lean_object = closed_538();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10517,7 +10517,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_380();
+            let x_3: *mut lean_object = closed_186();
             let x_4: *mut lean_object = closed_539();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10540,7 +10540,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_49();
+            let x_3: *mut lean_object = closed_193();
             let x_4: *mut lean_object = closed_540();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10563,7 +10563,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_409();
+            let x_3: *mut lean_object = closed_143();
             let x_4: *mut lean_object = closed_541();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10586,7 +10586,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_263();
+            let x_3: *mut lean_object = closed_151();
             let x_4: *mut lean_object = closed_542();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10609,7 +10609,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_16();
+            let x_3: *mut lean_object = closed_215();
             let x_4: *mut lean_object = closed_543();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10632,7 +10632,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_303();
+            let x_3: *mut lean_object = closed_165();
             let x_4: *mut lean_object = closed_544();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10655,7 +10655,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_271();
+            let x_3: *mut lean_object = closed_172();
             let x_4: *mut lean_object = closed_545();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10678,7 +10678,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_310();
+            let x_3: *mut lean_object = closed_179();
             let x_4: *mut lean_object = closed_546();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10701,7 +10701,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_380();
+            let x_3: *mut lean_object = closed_186();
             let x_4: *mut lean_object = closed_547();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10724,7 +10724,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_49();
+            let x_3: *mut lean_object = closed_193();
             let x_4: *mut lean_object = closed_548();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10747,7 +10747,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_409();
+            let x_3: *mut lean_object = closed_143();
             let x_4: *mut lean_object = closed_549();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10770,7 +10770,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_263();
+            let x_3: *mut lean_object = closed_151();
             let x_4: *mut lean_object = closed_550();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10793,7 +10793,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_16();
+            let x_3: *mut lean_object = closed_215();
             let x_4: *mut lean_object = closed_551();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10816,7 +10816,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_527();
-            let x_3: *mut lean_object = closed_327();
+            let x_3: *mut lean_object = closed_233();
             let x_4: *mut lean_object = l_Lean_Parser_Command_notation;
             let x_5: *mut lean_object = lean_box(1000);
             lean_inc_n(x_4, 1);
@@ -10831,7 +10831,7 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Parser_Syntax_0__Lean_Parser_Command_notation___regBuiltin_Lean_Parser_Command_notation_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_327();
+            let x_2: *mut lean_object = closed_233();
             let x_3: *mut lean_object = closed_552();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
@@ -10845,7 +10845,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_327();
+            let x_3: *mut lean_object = closed_233();
             let x_4: *mut lean_object = closed_559();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10868,7 +10868,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_327();
+            let x_3: *mut lean_object = closed_233();
             let x_4: *mut lean_object = closed_560();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10891,7 +10891,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_527();
-            let x_3: *mut lean_object = closed_34();
+            let x_3: *mut lean_object = closed_255();
             let x_4: *mut lean_object = l_Lean_Parser_Command_macro__rules;
             let x_5: *mut lean_object = lean_box(1000);
             lean_inc_n(x_4, 1);
@@ -10906,7 +10906,7 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Parser_Syntax_0__Lean_Parser_Command_macro__rules___regBuiltin_Lean_Parser_Command_macro__rules_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_34();
+            let x_2: *mut lean_object = closed_255();
             let x_3: *mut lean_object = closed_561();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
@@ -10920,7 +10920,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_34();
+            let x_3: *mut lean_object = closed_255();
             let x_4: *mut lean_object = closed_568();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10943,7 +10943,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_34();
+            let x_3: *mut lean_object = closed_255();
             let x_4: *mut lean_object = closed_569();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -10967,7 +10967,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_527();
-            let x_3: *mut lean_object = closed_125();
+            let x_3: *mut lean_object = closed_276();
             let x_4: *mut lean_object = l_Lean_Parser_Command_syntax;
             let x_5: *mut lean_object = lean_box(1000);
             lean_inc_n(x_4, 1);
@@ -10982,7 +10982,7 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Parser_Syntax_0__Lean_Parser_Command_syntax___regBuiltin_Lean_Parser_Command_syntax_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_125();
+            let x_2: *mut lean_object = closed_276();
             let x_3: *mut lean_object = closed_570();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
@@ -10996,7 +10996,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_125();
+            let x_3: *mut lean_object = closed_276();
             let x_4: *mut lean_object = closed_577();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11019,7 +11019,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_125();
+            let x_3: *mut lean_object = closed_276();
             let x_4: *mut lean_object = closed_578();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11042,7 +11042,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_527();
-            let x_3: *mut lean_object = closed_437();
+            let x_3: *mut lean_object = closed_288();
             let x_4: *mut lean_object = l_Lean_Parser_Command_syntaxAbbrev;
             let x_5: *mut lean_object = lean_box(1000);
             lean_inc_n(x_4, 1);
@@ -11057,7 +11057,7 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Parser_Syntax_0__Lean_Parser_Command_syntaxAbbrev___regBuiltin_Lean_Parser_Command_syntaxAbbrev_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_437();
+            let x_2: *mut lean_object = closed_288();
             let x_3: *mut lean_object = closed_579();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
@@ -11071,7 +11071,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_437();
+            let x_3: *mut lean_object = closed_288();
             let x_4: *mut lean_object = closed_586();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11094,7 +11094,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_437();
+            let x_3: *mut lean_object = closed_288();
             let x_4: *mut lean_object = closed_587();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11118,7 +11118,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_527();
-            let x_3: *mut lean_object = closed_89();
+            let x_3: *mut lean_object = closed_323();
             let x_4: *mut lean_object = l_Lean_Parser_Command_syntaxCat;
             let x_5: *mut lean_object = lean_box(1000);
             lean_inc_n(x_4, 1);
@@ -11133,7 +11133,7 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Parser_Syntax_0__Lean_Parser_Command_syntaxCat___regBuiltin_Lean_Parser_Command_syntaxCat_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_89();
+            let x_2: *mut lean_object = closed_323();
             let x_3: *mut lean_object = closed_588();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
@@ -11147,7 +11147,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_41();
+            let x_3: *mut lean_object = closed_296();
             let x_4: *mut lean_object = closed_595();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11171,7 +11171,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_372();
+            let x_3: *mut lean_object = closed_304();
             let x_4: *mut lean_object = closed_596();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11195,7 +11195,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_89();
+            let x_3: *mut lean_object = closed_323();
             let x_4: *mut lean_object = closed_597();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11218,7 +11218,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_41();
+            let x_3: *mut lean_object = closed_296();
             let x_4: *mut lean_object = closed_598();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11242,7 +11242,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_372();
+            let x_3: *mut lean_object = closed_304();
             let x_4: *mut lean_object = closed_599();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11266,7 +11266,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_89();
+            let x_3: *mut lean_object = closed_323();
             let x_4: *mut lean_object = closed_600();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11289,7 +11289,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_527();
-            let x_3: *mut lean_object = closed_359();
+            let x_3: *mut lean_object = closed_370();
             let x_4: *mut lean_object = l_Lean_Parser_Command_macro;
             let x_5: *mut lean_object = lean_box(1000);
             lean_inc_n(x_4, 1);
@@ -11304,7 +11304,7 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Parser_Syntax_0__Lean_Parser_Command_macro___regBuiltin_Lean_Parser_Command_macro_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_359();
+            let x_2: *mut lean_object = closed_370();
             let x_3: *mut lean_object = closed_601();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
@@ -11318,7 +11318,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_222();
+            let x_3: *mut lean_object = closed_336();
             let x_4: *mut lean_object = closed_608();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11341,7 +11341,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_364();
+            let x_3: *mut lean_object = closed_342();
             let x_4: *mut lean_object = closed_609();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11364,7 +11364,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_166();
+            let x_3: *mut lean_object = closed_351();
             let x_4: *mut lean_object = closed_610();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11387,7 +11387,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_359();
+            let x_3: *mut lean_object = closed_370();
             let x_4: *mut lean_object = closed_611();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11410,7 +11410,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_222();
+            let x_3: *mut lean_object = closed_336();
             let x_4: *mut lean_object = closed_612();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11433,7 +11433,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_364();
+            let x_3: *mut lean_object = closed_342();
             let x_4: *mut lean_object = closed_613();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11456,7 +11456,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_166();
+            let x_3: *mut lean_object = closed_351();
             let x_4: *mut lean_object = closed_614();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11479,7 +11479,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_359();
+            let x_3: *mut lean_object = closed_370();
             let x_4: *mut lean_object = closed_615();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11502,7 +11502,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_527();
-            let x_3: *mut lean_object = closed_426();
+            let x_3: *mut lean_object = closed_390();
             let x_4: *mut lean_object = l_Lean_Parser_Command_elab__rules;
             let x_5: *mut lean_object = lean_box(1000);
             lean_inc_n(x_4, 1);
@@ -11517,7 +11517,7 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Parser_Syntax_0__Lean_Parser_Command_elab__rules___regBuiltin_Lean_Parser_Command_elab__rules_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_426();
+            let x_2: *mut lean_object = closed_390();
             let x_3: *mut lean_object = closed_616();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
@@ -11531,7 +11531,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_426();
+            let x_3: *mut lean_object = closed_390();
             let x_4: *mut lean_object = closed_623();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11554,7 +11554,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_426();
+            let x_3: *mut lean_object = closed_390();
             let x_4: *mut lean_object = closed_624();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11578,7 +11578,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_527();
-            let x_3: *mut lean_object = closed_257();
+            let x_3: *mut lean_object = closed_416();
             let x_4: *mut lean_object = l_Lean_Parser_Command_elab;
             let x_5: *mut lean_object = lean_box(1000);
             lean_inc_n(x_4, 1);
@@ -11593,7 +11593,7 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Parser_Syntax_0__Lean_Parser_Command_elab___regBuiltin_Lean_Parser_Command_elab_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_257();
+            let x_2: *mut lean_object = closed_416();
             let x_3: *mut lean_object = closed_625();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
@@ -11607,7 +11607,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_105();
+            let x_3: *mut lean_object = closed_399();
             let x_4: *mut lean_object = closed_632();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11630,7 +11630,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_257();
+            let x_3: *mut lean_object = closed_416();
             let x_4: *mut lean_object = closed_633();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11653,7 +11653,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_105();
+            let x_3: *mut lean_object = closed_399();
             let x_4: *mut lean_object = closed_634();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11676,7 +11676,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_257();
+            let x_3: *mut lean_object = closed_416();
             let x_4: *mut lean_object = closed_635();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11699,7 +11699,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_527();
-            let x_3: *mut lean_object = closed_148();
+            let x_3: *mut lean_object = closed_437();
             let x_4: *mut lean_object = l_Lean_Parser_Command_binderPredicate;
             let x_5: *mut lean_object = lean_box(1000);
             lean_inc_n(x_4, 1);
@@ -11714,7 +11714,7 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Parser_Syntax_0__Lean_Parser_Command_binderPredicate___regBuiltin_Lean_Parser_Command_binderPredicate_docString__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_148();
+            let x_2: *mut lean_object = closed_437();
             let x_3: *mut lean_object = closed_636();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
@@ -11727,7 +11727,7 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Parser_Syntax_0__Lean_Parser_Command_binderPredicate___regBuiltin_Lean_Parser_Command_binderPredicate_declRange__5()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_148();
+            let x_2: *mut lean_object = closed_437();
             let x_3: *mut lean_object = closed_637();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
@@ -11741,7 +11741,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_148();
+            let x_3: *mut lean_object = closed_437();
             let x_4: *mut lean_object = closed_644();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -11765,7 +11765,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_148();
+            let x_3: *mut lean_object = closed_437();
             let x_4: *mut lean_object = closed_645();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(

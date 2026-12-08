@@ -54,206 +54,6 @@ pub mod init {
     #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
     use slean_rt::lean::*;
 
-    /// `Lean.LLVM.CodegenFileType.ObjectFile`
-    pub unsafe fn init_l_Lean_LLVM_CodegenFileType_ObjectFile() -> u64 {
-        unsafe {
-            let x_1: u64 = 1u64;
-            x_1
-        }
-    }
-
-    /// `Lean.LLVM.Linkage.linkerPrivate`
-    pub unsafe fn init_l_Lean_LLVM_Linkage_linkerPrivate() -> u64 {
-        unsafe {
-            let x_1: u64 = 15u64;
-            x_1
-        }
-    }
-
-    /// `Lean.LLVM.Linkage.linkOnceODR`
-    pub unsafe fn init_l_Lean_LLVM_Linkage_linkOnceODR() -> u64 {
-        unsafe {
-            let x_1: u64 = 3u64;
-            x_1
-        }
-    }
-
-    /// `Lean.LLVM.Linkage.dllImport`
-    pub unsafe fn init_l_Lean_LLVM_Linkage_dllImport() -> u64 {
-        unsafe {
-            let x_1: u64 = 10u64;
-            x_1
-        }
-    }
-
-    /// `Lean.LLVM.Visibility.hidden`
-    pub unsafe fn init_l_Lean_LLVM_Visibility_hidden() -> u64 {
-        unsafe {
-            let x_1: u64 = 1u64;
-            x_1
-        }
-    }
-
-    /// `Lean.LLVM.Linkage.dllExport`
-    pub unsafe fn init_l_Lean_LLVM_Linkage_dllExport() -> u64 {
-        unsafe {
-            let x_1: u64 = 11u64;
-            x_1
-        }
-    }
-
-    /// `Lean.LLVM.AttributeIndex.AttributeReturnIndex`
-    pub unsafe fn init_l_Lean_LLVM_AttributeIndex_AttributeReturnIndex() -> u64 {
-        unsafe {
-            let x_1: u64 = 0u64;
-            x_1
-        }
-    }
-
-    /// `Lean.LLVM.Linkage.appending`
-    pub unsafe fn init_l_Lean_LLVM_Linkage_appending() -> u64 {
-        unsafe {
-            let x_1: u64 = 7u64;
-            x_1
-        }
-    }
-
-    /// `Lean.LLVM.Visibility.protected`
-    pub unsafe fn init_l_Lean_LLVM_Visibility_protected() -> u64 {
-        unsafe {
-            let x_1: u64 = 2u64;
-            x_1
-        }
-    }
-
-    /// `Lean.LLVM.Linkage.weakODR`
-    pub unsafe fn init_l_Lean_LLVM_Linkage_weakODR() -> u64 {
-        unsafe {
-            let x_1: u64 = 6u64;
-            x_1
-        }
-    }
-
-    /// `Lean.LLVM.Linkage.common`
-    pub unsafe fn init_l_Lean_LLVM_Linkage_common() -> u64 {
-        unsafe {
-            let x_1: u64 = 14u64;
-            x_1
-        }
-    }
-
-    /// `Lean.LLVM.Linkage.external`
-    pub unsafe fn init_l_Lean_LLVM_Linkage_external() -> u64 {
-        unsafe {
-            let x_1: u64 = 0u64;
-            x_1
-        }
-    }
-
-    /// `Lean.LLVM.DLLStorageClass.default`
-    pub unsafe fn init_l_Lean_LLVM_DLLStorageClass_default() -> u64 {
-        unsafe {
-            let x_1: u64 = 0u64;
-            x_1
-        }
-    }
-
-    /// `Lean.LLVM.Linkage.ghost`
-    pub unsafe fn init_l_Lean_LLVM_Linkage_ghost() -> u64 {
-        unsafe {
-            let x_1: u64 = 13u64;
-            x_1
-        }
-    }
-
-    /// `Lean.LLVM.Linkage.linkOnceODRAutoHide`
-    pub unsafe fn init_l_Lean_LLVM_Linkage_linkOnceODRAutoHide() -> u64 {
-        unsafe {
-            let x_1: u64 = 4u64;
-            x_1
-        }
-    }
-
-    /// `Lean.LLVM.Linkage.internal`
-    pub unsafe fn init_l_Lean_LLVM_Linkage_internal() -> u64 {
-        unsafe {
-            let x_1: u64 = 8u64;
-            x_1
-        }
-    }
-
-    /// `Lean.LLVM.Linkage.weakAny`
-    pub unsafe fn init_l_Lean_LLVM_Linkage_weakAny() -> u64 {
-        unsafe {
-            let x_1: u64 = 5u64;
-            x_1
-        }
-    }
-
-    /// `Lean.LLVM.Linkage.availableExternally`
-    pub unsafe fn init_l_Lean_LLVM_Linkage_availableExternally() -> u64 {
-        unsafe {
-            let x_1: u64 = 1u64;
-            x_1
-        }
-    }
-
-    /// `Lean.LLVM.Linkage.private`
-    pub unsafe fn init_l_Lean_LLVM_Linkage_private() -> u64 {
-        unsafe {
-            let x_1: u64 = 9u64;
-            x_1
-        }
-    }
-
-    /// `Lean.LLVM.DLLStorageClass.import`
-    pub unsafe fn init_l_Lean_LLVM_DLLStorageClass_import() -> u64 {
-        unsafe {
-            let x_1: u64 = 1u64;
-            x_1
-        }
-    }
-
-    /// `Lean.LLVM.Linkage.linkerPrivateWeak`
-    pub unsafe fn init_l_Lean_LLVM_Linkage_linkerPrivateWeak() -> u64 {
-        unsafe {
-            let x_1: u64 = 16u64;
-            x_1
-        }
-    }
-
-    /// `Lean.LLVM.DLLStorageClass.export`
-    pub unsafe fn init_l_Lean_LLVM_DLLStorageClass_export() -> u64 {
-        unsafe {
-            let x_1: u64 = 2u64;
-            x_1
-        }
-    }
-
-    /// `Lean.LLVM.AttributeIndex.AttributeFunctionIndex`
-    pub unsafe fn init_l_Lean_LLVM_AttributeIndex_AttributeFunctionIndex() -> u64 {
-        unsafe {
-            let x_1: u64 = 18446744073709551615u64;
-            x_1
-        }
-    }
-
-    /// `Lean.LLVM.Linkage.externalWeak`
-    pub unsafe fn init_l_Lean_LLVM_Linkage_externalWeak() -> u64 {
-        unsafe {
-            let x_1: u64 = 12u64;
-            x_1
-        }
-    }
-
-    /// `Lean.LLVM.Linkage.linkOnceAny`
-    pub unsafe fn init_l_Lean_LLVM_Linkage_linkOnceAny() -> u64 {
-        unsafe {
-            let x_1: u64 = 2u64;
-            x_1
-        }
-    }
-
     /// `Lean.LLVM.CodegenFileType.AssemblyFile`
     pub unsafe fn init_l_Lean_LLVM_CodegenFileType_AssemblyFile() -> u64 {
         unsafe {
@@ -262,18 +62,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.LLVM.Visibility.default`
-    pub unsafe fn init_l_Lean_LLVM_Visibility_default() -> u64 {
+    /// `Lean.LLVM.CodegenFileType.ObjectFile`
+    pub unsafe fn init_l_Lean_LLVM_CodegenFileType_ObjectFile() -> u64 {
         unsafe {
-            let x_1: u64 = 0u64;
-            x_1
-        }
-    }
-
-    /// `Lean.LLVM.IntPredicate.NE`
-    pub unsafe fn init_l_Lean_LLVM_IntPredicate_NE() -> u64 {
-        unsafe {
-            let x_1: u64 = 33u64;
+            let x_1: u64 = 1u64;
             x_1
         }
     }
@@ -286,10 +78,218 @@ pub mod init {
         }
     }
 
+    /// `Lean.LLVM.IntPredicate.NE`
+    pub unsafe fn init_l_Lean_LLVM_IntPredicate_NE() -> u64 {
+        unsafe {
+            let x_1: u64 = 33u64;
+            x_1
+        }
+    }
+
     /// `Lean.LLVM.IntPredicate.UGT`
     pub unsafe fn init_l_Lean_LLVM_IntPredicate_UGT() -> u64 {
         unsafe {
             let x_1: u64 = 34u64;
+            x_1
+        }
+    }
+
+    /// `Lean.LLVM.AttributeIndex.AttributeReturnIndex`
+    pub unsafe fn init_l_Lean_LLVM_AttributeIndex_AttributeReturnIndex() -> u64 {
+        unsafe {
+            let x_1: u64 = 0u64;
+            x_1
+        }
+    }
+
+    /// `Lean.LLVM.AttributeIndex.AttributeFunctionIndex`
+    pub unsafe fn init_l_Lean_LLVM_AttributeIndex_AttributeFunctionIndex() -> u64 {
+        unsafe {
+            let x_1: u64 = 18446744073709551615u64;
+            x_1
+        }
+    }
+
+    /// `Lean.LLVM.Visibility.default`
+    pub unsafe fn init_l_Lean_LLVM_Visibility_default() -> u64 {
+        unsafe {
+            let x_1: u64 = 0u64;
+            x_1
+        }
+    }
+
+    /// `Lean.LLVM.Visibility.hidden`
+    pub unsafe fn init_l_Lean_LLVM_Visibility_hidden() -> u64 {
+        unsafe {
+            let x_1: u64 = 1u64;
+            x_1
+        }
+    }
+
+    /// `Lean.LLVM.Visibility.protected`
+    pub unsafe fn init_l_Lean_LLVM_Visibility_protected() -> u64 {
+        unsafe {
+            let x_1: u64 = 2u64;
+            x_1
+        }
+    }
+
+    /// `Lean.LLVM.DLLStorageClass.default`
+    pub unsafe fn init_l_Lean_LLVM_DLLStorageClass_default() -> u64 {
+        unsafe {
+            let x_1: u64 = 0u64;
+            x_1
+        }
+    }
+
+    /// `Lean.LLVM.DLLStorageClass.import`
+    pub unsafe fn init_l_Lean_LLVM_DLLStorageClass_import() -> u64 {
+        unsafe {
+            let x_1: u64 = 1u64;
+            x_1
+        }
+    }
+
+    /// `Lean.LLVM.DLLStorageClass.export`
+    pub unsafe fn init_l_Lean_LLVM_DLLStorageClass_export() -> u64 {
+        unsafe {
+            let x_1: u64 = 2u64;
+            x_1
+        }
+    }
+
+    /// `Lean.LLVM.Linkage.external`
+    pub unsafe fn init_l_Lean_LLVM_Linkage_external() -> u64 {
+        unsafe {
+            let x_1: u64 = 0u64;
+            x_1
+        }
+    }
+
+    /// `Lean.LLVM.Linkage.availableExternally`
+    pub unsafe fn init_l_Lean_LLVM_Linkage_availableExternally() -> u64 {
+        unsafe {
+            let x_1: u64 = 1u64;
+            x_1
+        }
+    }
+
+    /// `Lean.LLVM.Linkage.linkOnceAny`
+    pub unsafe fn init_l_Lean_LLVM_Linkage_linkOnceAny() -> u64 {
+        unsafe {
+            let x_1: u64 = 2u64;
+            x_1
+        }
+    }
+
+    /// `Lean.LLVM.Linkage.linkOnceODR`
+    pub unsafe fn init_l_Lean_LLVM_Linkage_linkOnceODR() -> u64 {
+        unsafe {
+            let x_1: u64 = 3u64;
+            x_1
+        }
+    }
+
+    /// `Lean.LLVM.Linkage.linkOnceODRAutoHide`
+    pub unsafe fn init_l_Lean_LLVM_Linkage_linkOnceODRAutoHide() -> u64 {
+        unsafe {
+            let x_1: u64 = 4u64;
+            x_1
+        }
+    }
+
+    /// `Lean.LLVM.Linkage.weakAny`
+    pub unsafe fn init_l_Lean_LLVM_Linkage_weakAny() -> u64 {
+        unsafe {
+            let x_1: u64 = 5u64;
+            x_1
+        }
+    }
+
+    /// `Lean.LLVM.Linkage.weakODR`
+    pub unsafe fn init_l_Lean_LLVM_Linkage_weakODR() -> u64 {
+        unsafe {
+            let x_1: u64 = 6u64;
+            x_1
+        }
+    }
+
+    /// `Lean.LLVM.Linkage.appending`
+    pub unsafe fn init_l_Lean_LLVM_Linkage_appending() -> u64 {
+        unsafe {
+            let x_1: u64 = 7u64;
+            x_1
+        }
+    }
+
+    /// `Lean.LLVM.Linkage.internal`
+    pub unsafe fn init_l_Lean_LLVM_Linkage_internal() -> u64 {
+        unsafe {
+            let x_1: u64 = 8u64;
+            x_1
+        }
+    }
+
+    /// `Lean.LLVM.Linkage.private`
+    pub unsafe fn init_l_Lean_LLVM_Linkage_private() -> u64 {
+        unsafe {
+            let x_1: u64 = 9u64;
+            x_1
+        }
+    }
+
+    /// `Lean.LLVM.Linkage.dllImport`
+    pub unsafe fn init_l_Lean_LLVM_Linkage_dllImport() -> u64 {
+        unsafe {
+            let x_1: u64 = 10u64;
+            x_1
+        }
+    }
+
+    /// `Lean.LLVM.Linkage.dllExport`
+    pub unsafe fn init_l_Lean_LLVM_Linkage_dllExport() -> u64 {
+        unsafe {
+            let x_1: u64 = 11u64;
+            x_1
+        }
+    }
+
+    /// `Lean.LLVM.Linkage.externalWeak`
+    pub unsafe fn init_l_Lean_LLVM_Linkage_externalWeak() -> u64 {
+        unsafe {
+            let x_1: u64 = 12u64;
+            x_1
+        }
+    }
+
+    /// `Lean.LLVM.Linkage.ghost`
+    pub unsafe fn init_l_Lean_LLVM_Linkage_ghost() -> u64 {
+        unsafe {
+            let x_1: u64 = 13u64;
+            x_1
+        }
+    }
+
+    /// `Lean.LLVM.Linkage.common`
+    pub unsafe fn init_l_Lean_LLVM_Linkage_common() -> u64 {
+        unsafe {
+            let x_1: u64 = 14u64;
+            x_1
+        }
+    }
+
+    /// `Lean.LLVM.Linkage.linkerPrivate`
+    pub unsafe fn init_l_Lean_LLVM_Linkage_linkerPrivate() -> u64 {
+        unsafe {
+            let x_1: u64 = 15u64;
+            x_1
+        }
+    }
+
+    /// `Lean.LLVM.Linkage.linkerPrivateWeak`
+    pub unsafe fn init_l_Lean_LLVM_Linkage_linkerPrivateWeak() -> u64 {
+        unsafe {
+            let x_1: u64 = 16u64;
             x_1
         }
     }

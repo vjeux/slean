@@ -113,9 +113,6 @@ pub mod init {
         fn l___private_Lean_Elab_ErrorUtils_0__Lean_instHasPluralDefaultsMessageData___lam__0(
             a0: *mut lean_object,
         ) -> *mut lean_object;
-        fn l___private_Lean_Elab_ErrorUtils_0__Lean_instHasPluralDefaultsString___lam__0(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
     }
 
     /// `_private.Lean.Elab.ErrorUtils.0.Lean.instHasOxfordStringsString._closed_3`
@@ -301,62 +298,6 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Elab.ErrorUtils.0.Lean.instHasPluralDefaultsString._closed_0`
-    unsafe fn closed_16() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l___private_Lean_Elab_ErrorUtils_0__Lean_instHasPluralDefaultsString___lam__0
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Elab.ErrorUtils.0.Lean.instHasPluralDefaultsString._closed_1`
-    unsafe fn closed_15() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_16();
-            let x_2: *mut lean_object = closed_12();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `_private.Lean.Elab.ErrorUtils.0.Lean.instHasOxfordStringsString._closed_4`
-    unsafe fn closed_17() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_3();
-            let x_2: *mut lean_object = closed_6();
-            let x_3: *mut lean_object = closed_9();
-            let x_4: *mut lean_object = closed_12();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 4, 0);
-                lean_ctor_set(o, 0, x_4);
-                lean_ctor_set(o, 1, x_3);
-                lean_ctor_set(o, 2, x_2);
-                lean_ctor_set(o, 3, x_1);
-                o
-            };
-            x_5
-        }
-    }
-
     /// `_private.Lean.Elab.ErrorUtils.0.Lean.instHasOxfordStringsMessageData`
     pub unsafe fn init_l___private_Lean_Elab_ErrorUtils_0__Lean_instHasOxfordStringsMessageData()
     -> *mut lean_object {
@@ -372,26 +313,6 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_13();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Elab.ErrorUtils.0.Lean.instHasPluralDefaultsString`
-    pub unsafe fn init_l___private_Lean_Elab_ErrorUtils_0__Lean_instHasPluralDefaultsString()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_15();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Elab.ErrorUtils.0.Lean.instHasOxfordStringsString`
-    pub unsafe fn init_l___private_Lean_Elab_ErrorUtils_0__Lean_instHasOxfordStringsString()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_17();
             lean_inc_n(x_1, 1);
             x_1
         }

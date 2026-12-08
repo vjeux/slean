@@ -17,20 +17,20 @@ pub mod init {
         fn l_Lean_openSSLVersionFn(a0: *mut lean_object) -> *mut lean_object;
     }
 
-    /// `Lean.usizeSize._closed_0`
+    /// `Lean.maxCtorNumObjs._closed_0`
     unsafe fn closed_0() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Lean_getUSizeSize(x_1);
+            let x_2: *mut lean_object = l_Lean_getMaxCtorNumObjs(x_1);
             x_2
         }
     }
 
-    /// `Lean.openSSLVersion._closed_0`
+    /// `Lean.maxCtorScalarsSize._closed_0`
     unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Lean_openSSLVersionFn(x_1);
+            let x_2: *mut lean_object = l_Lean_getMaxCtorScalarsSize(x_1);
             x_2
         }
     }
@@ -44,11 +44,11 @@ pub mod init {
         }
     }
 
-    /// `Lean.maxCtorScalarsSize._closed_0`
+    /// `Lean.usizeSize._closed_0`
     unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Lean_getMaxCtorScalarsSize(x_1);
+            let x_2: *mut lean_object = l_Lean_getUSizeSize(x_1);
             x_2
         }
     }
@@ -62,17 +62,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.maxCtorNumObjs._closed_0`
-    unsafe fn closed_5() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Lean_getMaxCtorNumObjs(x_1);
-            x_2
-        }
-    }
-
     /// `Lean.maxSmallNat._closed_0`
-    unsafe fn closed_6() -> *mut lean_object {
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = l_Lean_maxSmallNatFn(x_1);
@@ -81,7 +72,7 @@ pub mod init {
     }
 
     /// `Lean.libUVVersion._closed_0`
-    unsafe fn closed_7() -> *mut lean_object {
+    unsafe fn closed_6() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = l_Lean_libUVVersionFn(x_1);
@@ -89,8 +80,17 @@ pub mod init {
         }
     }
 
-    /// `Lean.usizeSize`
-    pub unsafe fn init_l_Lean_usizeSize() -> *mut lean_object {
+    /// `Lean.openSSLVersion._closed_0`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Lean_openSSLVersionFn(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.maxCtorNumObjs`
+    pub unsafe fn init_l_Lean_maxCtorNumObjs() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
@@ -98,8 +98,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.openSSLVersion`
-    pub unsafe fn init_l_Lean_openSSLVersion() -> *mut lean_object {
+    /// `Lean.maxCtorScalarsSize`
+    pub unsafe fn init_l_Lean_maxCtorScalarsSize() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_1();
             lean_inc_n(x_1, 1);
@@ -116,8 +116,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.maxCtorScalarsSize`
-    pub unsafe fn init_l_Lean_maxCtorScalarsSize() -> *mut lean_object {
+    /// `Lean.usizeSize`
+    pub unsafe fn init_l_Lean_usizeSize() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_3();
             lean_inc_n(x_1, 1);
@@ -134,8 +134,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.maxCtorNumObjs`
-    pub unsafe fn init_l_Lean_maxCtorNumObjs() -> *mut lean_object {
+    /// `Lean.maxSmallNat`
+    pub unsafe fn init_l_Lean_maxSmallNat() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_5();
             lean_inc_n(x_1, 1);
@@ -143,8 +143,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.maxSmallNat`
-    pub unsafe fn init_l_Lean_maxSmallNat() -> *mut lean_object {
+    /// `Lean.libUVVersion`
+    pub unsafe fn init_l_Lean_libUVVersion() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_6();
             lean_inc_n(x_1, 1);
@@ -152,8 +152,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.libUVVersion`
-    pub unsafe fn init_l_Lean_libUVVersion() -> *mut lean_object {
+    /// `Lean.openSSLVersion`
+    pub unsafe fn init_l_Lean_openSSLVersion() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_7();
             lean_inc_n(x_1, 1);

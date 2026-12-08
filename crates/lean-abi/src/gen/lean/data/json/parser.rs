@@ -6,28 +6,19 @@ pub mod init {
     #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
     use slean_rt::lean::*;
 
+    /// `Lean.Json.Parser.escapedChar._boxed_const_1`
+    pub unsafe fn init_l_Lean_Json_Parser_escapedChar___boxed__const__1() -> *mut lean_object {
+        unsafe {
+            let x_1: u32 = 65533u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
+        }
+    }
+
     /// `Lean.Json.Parser.escapedChar._boxed_const_2`
     pub unsafe fn init_l_Lean_Json_Parser_escapedChar___boxed__const__2() -> *mut lean_object {
         unsafe {
             let x_1: u32 = 9u32;
-            let x_2: *mut lean_object = lean_box(x_1 as usize);
-            x_2
-        }
-    }
-
-    /// `Lean.Json.Parser.escapedChar._boxed_const_4`
-    pub unsafe fn init_l_Lean_Json_Parser_escapedChar___boxed__const__4() -> *mut lean_object {
-        unsafe {
-            let x_1: u32 = 10u32;
-            let x_2: *mut lean_object = lean_box(x_1 as usize);
-            x_2
-        }
-    }
-
-    /// `Lean.Json.Parser.escapedChar._boxed_const_7`
-    pub unsafe fn init_l_Lean_Json_Parser_escapedChar___boxed__const__7() -> *mut lean_object {
-        unsafe {
-            let x_1: u32 = 47u32;
             let x_2: *mut lean_object = lean_box(x_1 as usize);
             x_2
         }
@@ -42,6 +33,15 @@ pub mod init {
         }
     }
 
+    /// `Lean.Json.Parser.escapedChar._boxed_const_4`
+    pub unsafe fn init_l_Lean_Json_Parser_escapedChar___boxed__const__4() -> *mut lean_object {
+        unsafe {
+            let x_1: u32 = 10u32;
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
+        }
+    }
+
     /// `Lean.Json.Parser.escapedChar._boxed_const_5`
     pub unsafe fn init_l_Lean_Json_Parser_escapedChar___boxed__const__5() -> *mut lean_object {
         unsafe {
@@ -51,19 +51,19 @@ pub mod init {
         }
     }
 
-    /// `Lean.Json.Parser.escapedChar._boxed_const_9`
-    pub unsafe fn init_l_Lean_Json_Parser_escapedChar___boxed__const__9() -> *mut lean_object {
+    /// `Lean.Json.Parser.escapedChar._boxed_const_6`
+    pub unsafe fn init_l_Lean_Json_Parser_escapedChar___boxed__const__6() -> *mut lean_object {
         unsafe {
-            let x_1: u32 = 92u32;
+            let x_1: u32 = 8u32;
             let x_2: *mut lean_object = lean_box(x_1 as usize);
             x_2
         }
     }
 
-    /// `Lean.Json.Parser.escapedChar._boxed_const_1`
-    pub unsafe fn init_l_Lean_Json_Parser_escapedChar___boxed__const__1() -> *mut lean_object {
+    /// `Lean.Json.Parser.escapedChar._boxed_const_7`
+    pub unsafe fn init_l_Lean_Json_Parser_escapedChar___boxed__const__7() -> *mut lean_object {
         unsafe {
-            let x_1: u32 = 65533u32;
+            let x_1: u32 = 47u32;
             let x_2: *mut lean_object = lean_box(x_1 as usize);
             x_2
         }
@@ -78,10 +78,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Json.Parser.escapedChar._boxed_const_6`
-    pub unsafe fn init_l_Lean_Json_Parser_escapedChar___boxed__const__6() -> *mut lean_object {
+    /// `Lean.Json.Parser.escapedChar._boxed_const_9`
+    pub unsafe fn init_l_Lean_Json_Parser_escapedChar___boxed__const__9() -> *mut lean_object {
         unsafe {
-            let x_1: u32 = 8u32;
+            let x_1: u32 = 92u32;
             let x_2: *mut lean_object = lean_box(x_1 as usize);
             x_2
         }

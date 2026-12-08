@@ -453,22 +453,3 @@ pub fn translate(
         unsupported,
     }
 }
-
-/// The nullary declarations of a module's IR that its C initializer evaluates eagerly, as far as
-/// the IR tells (not closed terms, not init globals); `calls::init_schedule` gives the exact list.
-pub fn eager_constant_candidates(
-    module_ir: &slean_ir::load::ModuleIr,
-    init_globals: &BTreeSet<String>,
-) -> Vec<Name> {
-    module_ir
-        .decls
-        .iter()
-        .filter_map(|d| match d {
-            Decl::Fdecl { name, params, .. } if params.is_empty() => {
-                let s = name.to_string();
-                (!s.contains("._closed_") && !init_globals.contains(&s)).then(|| name.clone())
-            }
-            _ => None,
-        })
-        .collect()
-}

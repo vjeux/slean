@@ -388,8 +388,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Sym.Simp.registerSymSimpAttr._auto_1`
-    pub unsafe fn init_l_Lean_Meta_Sym_Simp_registerSymSimpAttr___auto__1() -> *mut lean_object {
+    /// `Lean.Meta.Sym.Simp.mkSymSimpAttr._auto_1`
+    pub unsafe fn init_l_Lean_Meta_Sym_Simp_mkSymSimpAttr___auto__1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
@@ -397,8 +397,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Sym.Simp.mkSymSimpAttr._auto_1`
-    pub unsafe fn init_l_Lean_Meta_Sym_Simp_mkSymSimpAttr___auto__1() -> *mut lean_object {
+    /// `Lean.Meta.Sym.Simp.registerSymSimpAttr._auto_1`
+    pub unsafe fn init_l_Lean_Meta_Sym_Simp_registerSymSimpAttr___auto__1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);

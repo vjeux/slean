@@ -47,28 +47,3 @@ impl MkHInjTypeResult {
         MkHInjTypeResult(unsafe { self.0.with_field(2, crate::obj::into_obj(v), 3, 0) })
     }
 }
-
-/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
-pub mod init {
-    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
-    use slean_rt::lean::*;
-
-    /// `_private.Lean.Meta.Injective.0.Lean.Meta.hinjSuffix._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("hinj".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Meta.Injective.0.Lean.Meta.hinjSuffix`
-    pub unsafe fn init_l___private_Lean_Meta_Injective_0__Lean_Meta_hinjSuffix() -> *mut lean_object
-    {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-}

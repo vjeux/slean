@@ -7,30 +7,38 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
-        fn l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_instOrdProdFloatName__lean___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
+        fn l_Float_ofScientific(a0: *mut lean_object, a1: u8, a2: *mut lean_object) -> f64;
+        static l_instInhabitedFloat: f64;
     }
 
-    /// `_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.instOrdProdFloatName_lean._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
+    /// `_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTriggerMap._closed_0`
+    unsafe fn closed_0() -> f64 {
         unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_instOrdProdFloatName__lean___lam__0___boxed as *mut core::ffi::c_void, 2, 0);
-                c
-            };
-            x_1
+            let x_1: *mut lean_object = lean_box(1);
+            let x_2: u8 = 1u8;
+            let x_3: *mut lean_object = lean_box(30);
+            let x_4: f64 = l_Float_ofScientific(x_3, x_2, x_1);
+            x_4
         }
     }
 
-    /// `_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.instOrdProdFloatName_lean`
-    pub unsafe fn init_l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_instOrdProdFloatName__lean()
+    /// `_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.triggersOf._closed_0._boxed_const_1`
+    pub unsafe fn init_l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_triggersOf___closed__0___boxed__const__1()
     -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
+            let x_1: f64 = l_instInhabitedFloat;
+            let x_2: *mut lean_object = lean_box_float(x_1);
+            x_2
+        }
+    }
+
+    /// `_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTriggerMap._closed_1._boxed_const_1`
+    pub unsafe fn init_l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_sineQuaNonTriggerMap___closed__1___boxed__const__1()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: f64 = closed_0();
+            let x_2: *mut lean_object = lean_box_float(x_1);
+            x_2
         }
     }
 }

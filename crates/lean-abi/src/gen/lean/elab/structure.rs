@@ -778,19 +778,10 @@ pub mod init {
             a7: *mut lean_object,
             a8: *mut lean_object,
         ) -> *mut lean_object;
-        static l_Lean_Elab_Command_Structure_instInhabitedState_default: *mut lean_object;
         static l_Lean_Elab_Command_Structure_instInhabitedStructFieldInfo_default: *mut lean_object;
         static l_Lean_Elab_Command_Structure_instInhabitedStructParentInfo_default:
             *mut lean_object;
         static l_Lean_Elab_Command_Structure_instInhabitedStructView_default: *mut lean_object;
-        fn l_Lean_Elab_Command_Structure_instReprStructFieldDefault_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Elab_Command_Structure_instReprStructFieldKind_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
         static l_Lean_Elab_Command_inductiveElabAttr: *mut lean_object;
         static l_Lean_Elab_Command_instInhabitedInductiveView_default: *mut lean_object;
         fn l_Lean_Expr_const___override(
@@ -819,17 +810,35 @@ pub mod init {
         ) -> *mut lean_object;
     }
 
-    /// `Lean.Elab.Command.Structure.instInhabitedStructFieldInfo.default._closed_3`
+    /// `Lean.Elab.Command.Structure.instInhabitedStructView.default._closed_0`
     unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
+            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
             x_2
         }
     }
 
+    /// `Lean.Elab.Command.Structure.instInhabitedStructView.default._closed_1`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = l_Lean_Elab_Command_instInhabitedInductiveView_default;
+            lean_inc_n(x_1, 2);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
     /// `Lean.Elab.Command.Structure.instInhabitedStructParentInfo.default._closed_0`
-    unsafe fn closed_4() -> *mut lean_object {
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "_inhabitedExprDummy".as_ptr() as *const core::ffi::c_char,
@@ -840,20 +849,63 @@ pub mod init {
     }
 
     /// `Lean.Elab.Command.Structure.instInhabitedStructParentInfo.default._closed_1`
-    unsafe fn closed_3() -> *mut lean_object {
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_4();
+            let x_1: *mut lean_object = closed_5();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
             x_2
         }
     }
 
-    /// `Lean.Elab.Command.Structure.instInhabitedStructFieldInfo.default._closed_2`
+    /// `Lean.Elab.Command.Structure.instInhabitedStructParentInfo.default._closed_2`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_4();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Elab.Command.Structure.instInhabitedStructParentInfo.default._closed_3`
     unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_3();
+            let x_3: u8 = 0u8;
+            let x_4: *mut lean_object = lean_box(0);
+            lean_inc_n(x_2, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 5, 2);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                lean_ctor_set(o, 3, x_1);
+                lean_ctor_set(o, 4, x_1);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 5 * 8 + 0, x_3);
+            lean_ctor_set_uint8(x_5, 5 * 8 + 1, x_3);
+            x_5
+        }
+    }
+
+    /// `Lean.Elab.Command.Structure.instInhabitedStructFieldInfo.default._closed_3`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Elab.Command.Structure.instInhabitedStructFieldInfo.default._closed_2`
+    unsafe fn closed_8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_4();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
             x_3
@@ -861,7 +913,7 @@ pub mod init {
     }
 
     /// `Lean.Elab.Command.Structure.instInhabitedStructFieldInfo.default._closed_0`
-    unsafe fn closed_6() -> *mut lean_object {
+    unsafe fn closed_10() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(16);
@@ -871,9 +923,9 @@ pub mod init {
     }
 
     /// `Lean.Elab.Command.Structure.instInhabitedStructFieldInfo.default._closed_1`
-    unsafe fn closed_5() -> *mut lean_object {
+    unsafe fn closed_9() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_6();
+            let x_1: *mut lean_object = closed_10();
             let x_2: *mut lean_object = lean_box(0);
             lean_inc_n(x_1, 1);
             let x_3: *mut lean_object = {
@@ -887,14 +939,14 @@ pub mod init {
     }
 
     /// `Lean.Elab.Command.Structure.instInhabitedStructFieldInfo.default._closed_4`
-    unsafe fn closed_0() -> *mut lean_object {
+    unsafe fn closed_6() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1();
+            let x_1: *mut lean_object = closed_7();
             let x_2: *mut lean_object = lean_box(0);
-            let x_3: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_8();
             let x_4: *mut lean_object = lean_box(0);
             let x_5: *mut lean_object = lean_box(0);
-            let x_6: *mut lean_object = closed_5();
+            let x_6: *mut lean_object = closed_9();
             let x_7: u8 = 0u8;
             let x_8: *mut lean_object = lean_box(0);
             let x_9: *mut lean_object = lean_box(0);
@@ -924,148 +976,107 @@ pub mod init {
         }
     }
 
-    /// `Lean.Elab.Command.Structure.instReprStructFieldKind._closed_0`
-    unsafe fn closed_7() -> *mut lean_object {
+    /// `_private.Lean.Elab.Structure.0.Lean.Elab.Command.initFn._closed_1._@.Lean.Elab.Structure.771155504._hygCtx._hyg.2`
+    unsafe fn closed_12() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_Command_Structure_instReprStructFieldKind_repr___boxed
-                        as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("structure".as_ptr() as *const core::ffi::c_char, 9);
             x_1
         }
     }
 
-    /// `Lean.Elab.Command.Structure.instInhabitedStructParentInfo.default._closed_2`
-    unsafe fn closed_9() -> *mut lean_object {
+    /// `_private.Lean.Elab.Structure.0.Lean.Elab.Command.initFn._closed_13._@.Lean.Elab.Structure.771155504._hygCtx._hyg.2`
+    unsafe fn closed_13() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_3();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
-            x_3
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Command".as_ptr() as *const core::ffi::c_char, 7);
+            x_1
         }
     }
 
-    /// `Lean.Elab.Command.Structure.instInhabitedStructParentInfo.default._closed_3`
-    unsafe fn closed_8() -> *mut lean_object {
+    /// `Lean.Elab.elabVisibility._at_.Lean.Elab.elabModifiers._at_._private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.expandCtor.spec_2.spec_5._closed_5`
+    unsafe fn closed_14() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_9();
-            let x_3: u8 = 0u8;
-            let x_4: *mut lean_object = lean_box(0);
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Parser".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.Structure.0.Lean.Elab.Command.initFn._closed_5._@.Lean.Elab.Structure.771155504._hygCtx._hyg.2`
+    unsafe fn closed_15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.elabStructureCommand._regBuiltin.Lean.Elab.Command.Structure.elabStructureCommand_1._closed_0`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            let x_2: *mut lean_object = closed_13();
+            let x_3: *mut lean_object = closed_14();
+            let x_4: *mut lean_object = closed_15();
+            lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
-            let x_5: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 5, 2);
-                lean_ctor_set(o, 0, x_4);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_1);
-                lean_ctor_set(o, 3, x_1);
-                lean_ctor_set(o, 4, x_1);
-                o
-            };
-            lean_ctor_set_uint8(x_5, 5 * 8 + 0, x_3);
-            lean_ctor_set_uint8(x_5, 5 * 8 + 1, x_3);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
             x_5
         }
     }
 
-    /// `Lean.Elab.Command.Structure.instInhabitedState.default._closed_0`
-    unsafe fn closed_11() -> *mut lean_object {
+    /// `_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.elabStructureCommand._regBuiltin.Lean.Elab.Command.Structure.elabStructureCommand_1._closed_1`
+    unsafe fn closed_17() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Elab.Command.Structure.instInhabitedState.default._closed_1`
-    unsafe fn closed_10() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(1);
-            let x_2: *mut lean_object = closed_11();
-            lean_inc_n(x_2, 2);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 5, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_1);
-                lean_ctor_set(o, 3, x_1);
-                lean_ctor_set(o, 4, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Elab.Command.Structure.instInhabitedStructView.default._closed_0`
-    unsafe fn closed_13() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Elab.Command.Structure.instInhabitedStructView.default._closed_1`
-    unsafe fn closed_12() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_13();
-            let x_2: *mut lean_object = l_Lean_Elab_Command_instInhabitedInductiveView_default;
-            lean_inc_n(x_1, 2);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 3, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                lean_ctor_set(o, 2, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Elab.Command.Structure.instReprStructFieldDefault._closed_0`
-    unsafe fn closed_14() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Elab_Command_Structure_instReprStructFieldDefault_repr___boxed
-                        as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "elabStructureCommand".as_ptr() as *const core::ffi::c_char,
+                20,
+            );
             x_1
         }
     }
 
-    /// `_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.defaultCtorName._closed_0`
-    unsafe fn closed_16() -> *mut lean_object {
+    /// `_private.Lean.Elab.Structure.0.Lean.Elab.Command.initFn._closed_8._@.Lean.Elab.Structure.771155504._hygCtx._hyg.2`
+    unsafe fn closed_18() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("mk".as_ptr() as *const core::ffi::c_char, 2);
+                lean_mk_string_from_bytes("Structure".as_ptr() as *const core::ffi::c_char, 9);
             x_1
         }
     }
 
-    /// `_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.defaultCtorName._closed_1`
-    unsafe fn closed_15() -> *mut lean_object {
+    /// `_private.Lean.Elab.Structure.0.Lean.Elab.Command.initFn._closed_0._@.Lean.Elab.Structure.771155504._hygCtx._hyg.2`
+    unsafe fn closed_19() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_16();
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Elab".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.elabStructureCommand._regBuiltin.Lean.Elab.Command.Structure.elabStructureCommand_1._closed_2`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_17();
+            let x_2: *mut lean_object = closed_18();
+            let x_3: *mut lean_object = closed_13();
+            let x_4: *mut lean_object = closed_19();
+            let x_5: *mut lean_object = closed_15();
             lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            lean_inc_n(x_5, 1);
+            let x_6: *mut lean_object = l_Lean_Name_mkStr5(x_5, x_4, x_3, x_2, x_1);
+            x_6
         }
     }
 
     /// `Lean.Elab.Command.Structure.elabStructureCommand._closed_0`
-    unsafe fn closed_17() -> *mut lean_object {
+    unsafe fn closed_20() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -1080,129 +1091,11 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Elab.Structure.0.Lean.Elab.Command.initFn._closed_1._@.Lean.Elab.Structure.771155504._hygCtx._hyg.2`
-    unsafe fn closed_19() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("structure".as_ptr() as *const core::ffi::c_char, 9);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Elab.Structure.0.Lean.Elab.Command.initFn._closed_13._@.Lean.Elab.Structure.771155504._hygCtx._hyg.2`
-    unsafe fn closed_20() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Command".as_ptr() as *const core::ffi::c_char, 7);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.elabVisibility._at_.Lean.Elab.elabModifiers._at_._private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.expandCtor.spec_2.spec_5._closed_5`
-    unsafe fn closed_21() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Parser".as_ptr() as *const core::ffi::c_char, 6);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Elab.Structure.0.Lean.Elab.Command.initFn._closed_5._@.Lean.Elab.Structure.771155504._hygCtx._hyg.2`
-    unsafe fn closed_22() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.elabStructureCommand._regBuiltin.Lean.Elab.Command.Structure.elabStructureCommand_1._closed_0`
-    unsafe fn closed_18() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_19();
-            let x_2: *mut lean_object = closed_20();
-            let x_3: *mut lean_object = closed_21();
-            let x_4: *mut lean_object = closed_22();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.elabStructureCommand._regBuiltin.Lean.Elab.Command.Structure.elabStructureCommand_1._closed_1`
-    unsafe fn closed_24() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_mk_string_from_bytes(
-                "elabStructureCommand".as_ptr() as *const core::ffi::c_char,
-                20,
-            );
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Elab.Structure.0.Lean.Elab.Command.initFn._closed_8._@.Lean.Elab.Structure.771155504._hygCtx._hyg.2`
-    unsafe fn closed_25() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Structure".as_ptr() as *const core::ffi::c_char, 9);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Elab.Structure.0.Lean.Elab.Command.initFn._closed_0._@.Lean.Elab.Structure.771155504._hygCtx._hyg.2`
-    unsafe fn closed_26() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Elab".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.elabStructureCommand._regBuiltin.Lean.Elab.Command.Structure.elabStructureCommand_1._closed_2`
-    unsafe fn closed_23() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_24();
-            let x_2: *mut lean_object = closed_25();
-            let x_3: *mut lean_object = closed_20();
-            let x_4: *mut lean_object = closed_26();
-            let x_5: *mut lean_object = closed_22();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            lean_inc_n(x_5, 1);
-            let x_6: *mut lean_object = l_Lean_Name_mkStr5(x_5, x_4, x_3, x_2, x_1);
-            x_6
-        }
-    }
-
-    /// `Lean.Elab.Command.Structure.instInhabitedStructFieldInfo.default`
-    pub unsafe fn init_l_Lean_Elab_Command_Structure_instInhabitedStructFieldInfo_default()
+    /// `Lean.Elab.Command.Structure.instInhabitedStructView.default`
+    pub unsafe fn init_l_Lean_Elab_Command_Structure_instInhabitedStructView_default()
     -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Command.Structure.instReprStructFieldKind`
-    pub unsafe fn init_l_Lean_Elab_Command_Structure_instReprStructFieldKind() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_7();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Command.Structure.instInhabitedStructParentInfo.default`
-    pub unsafe fn init_l_Lean_Elab_Command_Structure_instInhabitedStructParentInfo_default()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_8();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -1218,21 +1111,12 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.instInhabitedState`
-    pub unsafe fn init_l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_instInhabitedState()
+    /// `Lean.Elab.Command.Structure.instInhabitedStructParentInfo.default`
+    pub unsafe fn init_l_Lean_Elab_Command_Structure_instInhabitedStructParentInfo_default()
     -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = l_Lean_Elab_Command_Structure_instInhabitedState_default;
+            let x_1: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Command.Structure.instInhabitedStructFieldKind.default`
-    pub unsafe fn init_l_Lean_Elab_Command_Structure_instInhabitedStructFieldKind_default()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
             x_1
         }
     }
@@ -1248,43 +1132,12 @@ pub mod init {
         }
     }
 
-    /// `Lean.Elab.Command.Structure.instInhabitedState.default`
-    pub unsafe fn init_l_Lean_Elab_Command_Structure_instInhabitedState_default() -> *mut lean_object
-    {
-        unsafe {
-            let x_1: *mut lean_object = closed_10();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Command.Structure.instInhabitedStructView.default`
-    pub unsafe fn init_l_Lean_Elab_Command_Structure_instInhabitedStructView_default()
+    /// `Lean.Elab.Command.Structure.instInhabitedStructFieldKind.default`
+    pub unsafe fn init_l_Lean_Elab_Command_Structure_instInhabitedStructFieldKind_default()
     -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_12();
-            lean_inc_n(x_1, 1);
+            let x_1: *mut lean_object = lean_box(0);
             x_1
-        }
-    }
-
-    /// `Lean.Elab.Command.Structure.instReprStructFieldDefault`
-    pub unsafe fn init_l_Lean_Elab_Command_Structure_instReprStructFieldDefault() -> *mut lean_object
-    {
-        unsafe {
-            let x_1: *mut lean_object = closed_14();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Command.Structure.elabStructureCommand._lam_5._boxed_const_1`
-    pub unsafe fn init_l_Lean_Elab_Command_Structure_elabStructureCommand___lam__5___boxed__const__1()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: usize = 0usize;
-            let x_2: *mut lean_object = lean_box_usize(x_1);
-            x_2
         }
     }
 
@@ -1293,6 +1146,16 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.Command.Structure.instInhabitedStructFieldInfo.default`
+    pub unsafe fn init_l_Lean_Elab_Command_Structure_instInhabitedStructFieldInfo_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
             x_1
         }
     }
@@ -1308,33 +1171,14 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.defaultCtorName`
-    pub unsafe fn init_l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_defaultCtorName()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_15();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Elab.Command.Structure.elabStructureCommand`
-    pub unsafe fn init_l_Lean_Elab_Command_Structure_elabStructureCommand() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_17();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.elabStructureCommand._regBuiltin.Lean.Elab.Command.Structure.elabStructureCommand_1`
     pub unsafe fn reg_l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_elabStructureCommand___regBuiltin_Lean_Elab_Command_Structure_elabStructureCommand__1()
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Command_inductiveElabAttr;
-            let x_3: *mut lean_object = closed_18();
-            let x_4: *mut lean_object = closed_23();
-            let x_5: *mut lean_object = closed_17();
+            let x_3: *mut lean_object = closed_11();
+            let x_4: *mut lean_object = closed_16();
+            let x_5: *mut lean_object = closed_20();
             lean_inc_n(x_5, 1);
             lean_inc_n(x_4, 1);
             lean_inc_n(x_3, 1);

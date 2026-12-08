@@ -153,242 +153,13 @@ pub mod init {
         static l_Lean_instInhabitedDeclarationRange_default: *mut lean_object;
         static l_Lean_instInhabitedDeclarationRanges_default: *mut lean_object;
         static l_Lean_instInhabitedPosition_default: *mut lean_object;
-        fn l_Lean_instReprDeclarationLocation_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_instReprDeclarationRange_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_instReprDeclarationRanges_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_Lean_instToExprDeclarationRange___lam__0(a0: *mut lean_object) -> *mut lean_object;
         fn l_Lean_instToExprDeclarationRanges___lam__0(a0: *mut lean_object) -> *mut lean_object;
         fn l_Lean_mkConst(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
     }
 
-    /// `Lean.instInhabitedDeclarationRanges.default._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_instInhabitedDeclarationRange_default;
-            lean_inc_n(x_1, 2);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_1);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.instInhabitedDeclarationLocation.default._closed_0`
-    unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_instInhabitedDeclarationRange_default;
-            let x_2: *mut lean_object = lean_box(0);
-            lean_inc_n(x_1, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.instReprDeclarationRange._closed_0`
-    unsafe fn closed_2() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instReprDeclarationRange_repr___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprDeclarationRanges._lam_0._closed_0`
-    unsafe fn closed_6() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_mk_string_from_bytes(
-                "DeclarationRanges".as_ptr() as *const core::ffi::c_char,
-                17,
-            );
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprDeclarationRange._lam_0._closed_0`
-    unsafe fn closed_7() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprDeclarationRanges._closed_1`
-    unsafe fn closed_5() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_6();
-            let x_2: *mut lean_object = closed_7();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprDeclarationRanges._closed_2`
-    unsafe fn closed_4() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_5();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprDeclarationRanges._closed_0`
-    unsafe fn closed_8() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instToExprDeclarationRanges___lam__0 as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprDeclarationRanges._closed_3`
-    unsafe fn closed_3() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_4();
-            let x_2: *mut lean_object = closed_8();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.instReprDeclarationRanges._closed_0`
-    unsafe fn closed_9() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instReprDeclarationRanges_repr___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instReprDeclarationLocation._closed_0`
-    unsafe fn closed_10() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instReprDeclarationLocation_repr___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprDeclarationRange._lam_0._closed_1`
-    unsafe fn closed_14() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_mk_string_from_bytes(
-                "DeclarationRange".as_ptr() as *const core::ffi::c_char,
-                16,
-            );
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprDeclarationRange._closed_1`
-    unsafe fn closed_13() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_14();
-            let x_2: *mut lean_object = closed_7();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprDeclarationRange._closed_2`
-    unsafe fn closed_12() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_13();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprDeclarationRange._closed_0`
-    unsafe fn closed_15() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instToExprDeclarationRange___lam__0 as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprDeclarationRange._closed_3`
-    unsafe fn closed_11() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_12();
-            let x_2: *mut lean_object = closed_15();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
     /// `Lean.instInhabitedDeclarationRange.default._closed_0`
-    unsafe fn closed_16() -> *mut lean_object {
+    unsafe fn closed_0() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = l_Lean_instInhabitedPosition_default;
@@ -405,73 +176,182 @@ pub mod init {
         }
     }
 
-    /// `Lean.instInhabitedDeclarationRanges.default`
-    pub unsafe fn init_l_Lean_instInhabitedDeclarationRanges_default() -> *mut lean_object {
+    /// `Lean.instToExprDeclarationRange._lam_0._closed_1`
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "DeclarationRange".as_ptr() as *const core::ffi::c_char,
+                16,
+            );
             x_1
         }
     }
 
-    /// `Lean.instInhabitedDeclarationLocation.default`
-    pub unsafe fn init_l_Lean_instInhabitedDeclarationLocation_default() -> *mut lean_object {
+    /// `Lean.instToExprDeclarationRange._lam_0._closed_0`
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1();
-            lean_inc_n(x_1, 1);
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
             x_1
         }
     }
 
-    /// `Lean.instInhabitedDeclarationLocation`
-    pub unsafe fn init_l_Lean_instInhabitedDeclarationLocation() -> *mut lean_object {
+    /// `Lean.instToExprDeclarationRange._closed_1`
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = l_Lean_instInhabitedDeclarationLocation_default;
+            let x_1: *mut lean_object = closed_4();
+            let x_2: *mut lean_object = closed_5();
             lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprDeclarationRange._closed_2`
+    unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_3();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprDeclarationRange._closed_0`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instToExprDeclarationRange___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
             x_1
         }
     }
 
-    /// `Lean.instReprDeclarationRange`
-    pub unsafe fn init_l_Lean_instReprDeclarationRange() -> *mut lean_object {
+    /// `Lean.instToExprDeclarationRange._closed_3`
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_2();
+            let x_2: *mut lean_object = closed_6();
             lean_inc_n(x_1, 1);
-            x_1
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
         }
     }
 
-    /// `Lean.instToExprDeclarationRanges`
-    pub unsafe fn init_l_Lean_instToExprDeclarationRanges() -> *mut lean_object {
+    /// `Lean.instInhabitedDeclarationRanges.default._closed_0`
+    unsafe fn closed_7() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_3();
-            lean_inc_n(x_1, 1);
+            let x_1: *mut lean_object = l_Lean_instInhabitedDeclarationRange_default;
+            lean_inc_n(x_1, 2);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_1);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.instToExprDeclarationRanges._lam_0._closed_0`
+    unsafe fn closed_11() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "DeclarationRanges".as_ptr() as *const core::ffi::c_char,
+                17,
+            );
             x_1
         }
     }
 
-    /// `Lean.instReprDeclarationRanges`
-    pub unsafe fn init_l_Lean_instReprDeclarationRanges() -> *mut lean_object {
+    /// `Lean.instToExprDeclarationRanges._closed_1`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_11();
+            let x_2: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprDeclarationRanges._closed_2`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_10();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprDeclarationRanges._closed_0`
+    unsafe fn closed_12() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instToExprDeclarationRanges___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprDeclarationRanges._closed_3`
+    unsafe fn closed_8() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_9();
+            let x_2: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
-            x_1
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
         }
     }
 
-    /// `Lean.instReprDeclarationLocation`
-    pub unsafe fn init_l_Lean_instReprDeclarationLocation() -> *mut lean_object {
+    /// `Lean.instInhabitedDeclarationLocation.default._closed_0`
+    unsafe fn closed_13() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_10();
+            let x_1: *mut lean_object = l_Lean_instInhabitedDeclarationRange_default;
+            let x_2: *mut lean_object = lean_box(0);
             lean_inc_n(x_1, 1);
-            x_1
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
         }
     }
 
-    /// `Lean.instInhabitedDeclarationRanges`
-    pub unsafe fn init_l_Lean_instInhabitedDeclarationRanges() -> *mut lean_object {
+    /// `Lean.instInhabitedDeclarationRange.default`
+    pub unsafe fn init_l_Lean_instInhabitedDeclarationRange_default() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = l_Lean_instInhabitedDeclarationRanges_default;
+            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -489,16 +369,52 @@ pub mod init {
     /// `Lean.instToExprDeclarationRange`
     pub unsafe fn init_l_Lean_instToExprDeclarationRange() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_11();
+            let x_1: *mut lean_object = closed_1();
             lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `Lean.instInhabitedDeclarationRange.default`
-    pub unsafe fn init_l_Lean_instInhabitedDeclarationRange_default() -> *mut lean_object {
+    /// `Lean.instInhabitedDeclarationRanges.default`
+    pub unsafe fn init_l_Lean_instInhabitedDeclarationRanges_default() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_16();
+            let x_1: *mut lean_object = closed_7();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedDeclarationRanges`
+    pub unsafe fn init_l_Lean_instInhabitedDeclarationRanges() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_instInhabitedDeclarationRanges_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprDeclarationRanges`
+    pub unsafe fn init_l_Lean_instToExprDeclarationRanges() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedDeclarationLocation.default`
+    pub unsafe fn init_l_Lean_instInhabitedDeclarationLocation_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_13();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedDeclarationLocation`
+    pub unsafe fn init_l_Lean_instInhabitedDeclarationLocation() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_instInhabitedDeclarationLocation_default;
             lean_inc_n(x_1, 1);
             x_1
         }

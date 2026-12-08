@@ -152,16 +152,6 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Elab.Coinductive.0.Lean.Elab.Command.generateCoinductiveConstructor._boxed_const_1`
-    pub unsafe fn init_l___private_Lean_Elab_Coinductive_0__Lean_Elab_Command_generateCoinductiveConstructor___boxed__const__1()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: usize = 0usize;
-            let x_2: *mut lean_object = lean_box_usize(x_1);
-            x_2
-        }
-    }
-
     /// `Lean.Elab.Command.instInhabitedCoinductiveElabData`
     pub unsafe fn init_l_Lean_Elab_Command_instInhabitedCoinductiveElabData() -> *mut lean_object {
         unsafe {

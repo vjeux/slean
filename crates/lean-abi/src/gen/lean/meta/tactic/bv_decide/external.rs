@@ -127,3 +127,51 @@ impl<T0: crate::Handle> TimedOut<T0> {
         }
     }
 }
+
+/// The module's initialization code: its eagerly evaluated constants and built-in registrations (lean-abi-gen's builtins).
+pub mod init {
+    #![allow(unused_unsafe, unused_variables, non_snake_case, clippy::all)]
+    use slean_rt::lean::*;
+
+    unsafe extern "C" {
+        fn l_Int32_ofNat(a0: *mut lean_object) -> u32;
+    }
+
+    /// `Lean.Meta.Tactic.BVDecide.External.SatOptions.ofMode._closed_2`
+    unsafe fn closed_0() -> u32 {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: u32 = l_Int32_ofNat(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Tactic.BVDecide.External.SatOptions.addIncremental._closed_1`
+    unsafe fn closed_1() -> u32 {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(2);
+            let x_2: u32 = l_Int32_ofNat(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Tactic.BVDecide.External.SatOptions.ofMode._closed_3._boxed_const_1`
+    pub unsafe fn init_l_Lean_Meta_Tactic_BVDecide_External_SatOptions_ofMode___closed__3___boxed__const__1()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: u32 = closed_0();
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Tactic.BVDecide.External.SatOptions.addIncremental._closed_2._boxed_const_1`
+    pub unsafe fn init_l_Lean_Meta_Tactic_BVDecide_External_SatOptions_addIncremental___closed__2___boxed__const__1()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: u32 = closed_1();
+            let x_2: *mut lean_object = lean_box(x_1 as usize);
+            x_2
+        }
+    }
+}

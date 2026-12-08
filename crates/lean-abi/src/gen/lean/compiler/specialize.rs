@@ -36,10 +36,6 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
-        fn l_Lean_Compiler_instBEqSpecializeAttributeKind_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_Lean_Name_mkStr3(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -55,24 +51,8 @@ pub mod init {
         ) -> *mut lean_object;
     }
 
-    /// `Lean.Compiler.instBEqSpecializeAttributeKind._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_instBEqSpecializeAttributeKind_beq___boxed
-                        as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.initFn._closed_6._@.Lean.Compiler.Specialize.250634751._hygCtx._hyg.2`
-    unsafe fn closed_2() -> *mut lean_object {
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "nospecializeAttr".as_ptr() as *const core::ffi::c_char,
@@ -83,7 +63,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.initFn._closed_5._@.Lean.Compiler.Specialize.250634751._hygCtx._hyg.2`
-    unsafe fn closed_3() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Compiler".as_ptr() as *const core::ffi::c_char, 8);
@@ -92,7 +72,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.initFn._closed_4._@.Lean.Compiler.Specialize.250634751._hygCtx._hyg.2`
-    unsafe fn closed_4() -> *mut lean_object {
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
@@ -101,11 +81,11 @@ pub mod init {
     }
 
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.initFn._closed_7._@.Lean.Compiler.Specialize.250634751._hygCtx._hyg.2`
-    unsafe fn closed_1() -> *mut lean_object {
+    unsafe fn closed_0() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_2();
-            let x_2: *mut lean_object = closed_3();
-            let x_3: *mut lean_object = closed_4();
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -115,7 +95,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.nospecializeAttr._regBuiltin.Lean.Compiler.nospecializeAttr.docString_1._closed_0`
-    unsafe fn closed_5() -> *mut lean_object {
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "Marks a definition to never be specialized during code generation.".as_ptr()
@@ -127,7 +107,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.nospecializeAttr._regBuiltin.Lean.Compiler.nospecializeAttr.declRange_3._closed_4`
-    unsafe fn closed_8() -> *mut lean_object {
+    unsafe fn closed_7() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(35);
             let x_2: *mut lean_object = lean_box(24);
@@ -142,7 +122,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.nospecializeAttr._regBuiltin.Lean.Compiler.nospecializeAttr.declRange_3._closed_3`
-    unsafe fn closed_9() -> *mut lean_object {
+    unsafe fn closed_8() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(19);
             let x_2: *mut lean_object = lean_box(24);
@@ -157,12 +137,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.nospecializeAttr._regBuiltin.Lean.Compiler.nospecializeAttr.declRange_3._closed_5`
-    unsafe fn closed_7() -> *mut lean_object {
+    unsafe fn closed_6() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(35);
-            let x_2: *mut lean_object = closed_8();
+            let x_2: *mut lean_object = closed_7();
             let x_3: *mut lean_object = lean_box(19);
-            let x_4: *mut lean_object = closed_9();
+            let x_4: *mut lean_object = closed_8();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -178,7 +158,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.nospecializeAttr._regBuiltin.Lean.Compiler.nospecializeAttr.declRange_3._closed_1`
-    unsafe fn closed_11() -> *mut lean_object {
+    unsafe fn closed_10() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(78);
             let x_2: *mut lean_object = lean_box(25);
@@ -193,7 +173,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.nospecializeAttr._regBuiltin.Lean.Compiler.nospecializeAttr.declRange_3._closed_0`
-    unsafe fn closed_12() -> *mut lean_object {
+    unsafe fn closed_11() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(20);
@@ -208,12 +188,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.nospecializeAttr._regBuiltin.Lean.Compiler.nospecializeAttr.declRange_3._closed_2`
-    unsafe fn closed_10() -> *mut lean_object {
+    unsafe fn closed_9() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(78);
-            let x_2: *mut lean_object = closed_11();
+            let x_2: *mut lean_object = closed_10();
             let x_3: *mut lean_object = lean_box(0);
-            let x_4: *mut lean_object = closed_12();
+            let x_4: *mut lean_object = closed_11();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -229,10 +209,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.nospecializeAttr._regBuiltin.Lean.Compiler.nospecializeAttr.declRange_3._closed_6`
-    unsafe fn closed_6() -> *mut lean_object {
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_7();
-            let x_2: *mut lean_object = closed_10();
+            let x_1: *mut lean_object = closed_6();
+            let x_2: *mut lean_object = closed_9();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -246,7 +226,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.initFn._closed_3._@.Lean.Compiler.Specialize.1607742496._hygCtx._hyg.2`
-    unsafe fn closed_14() -> *mut lean_object {
+    unsafe fn closed_13() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "weakSpecializeAttr".as_ptr() as *const core::ffi::c_char,
@@ -257,11 +237,11 @@ pub mod init {
     }
 
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.initFn._closed_4._@.Lean.Compiler.Specialize.1607742496._hygCtx._hyg.2`
-    unsafe fn closed_13() -> *mut lean_object {
+    unsafe fn closed_12() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_14();
-            let x_2: *mut lean_object = closed_3();
-            let x_3: *mut lean_object = closed_4();
+            let x_1: *mut lean_object = closed_13();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -271,7 +251,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.weakSpecializeAttr._regBuiltin.Lean.Compiler.weakSpecializeAttr.docString_1._closed_0`
-    unsafe fn closed_15() -> *mut lean_object {
+    unsafe fn closed_14() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes("Marks a type for weak specialization: Parameters of this type are only specialized when\nanother argument already triggers specialization. Unlike `@[nospecialize]`, if specialization\nhappens for other reasons, parameters of this type will participate in the specialization\nrather than being ignored.".as_ptr() as *const core::ffi::c_char, 298);
             x_1
@@ -279,7 +259,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.weakSpecializeAttr._regBuiltin.Lean.Compiler.weakSpecializeAttr.declRange_3._closed_4`
-    unsafe fn closed_18() -> *mut lean_object {
+    unsafe fn closed_17() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(37);
             let x_2: *mut lean_object = lean_box(34);
@@ -294,7 +274,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.weakSpecializeAttr._regBuiltin.Lean.Compiler.weakSpecializeAttr.declRange_3._closed_3`
-    unsafe fn closed_19() -> *mut lean_object {
+    unsafe fn closed_18() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(19);
             let x_2: *mut lean_object = lean_box(34);
@@ -309,12 +289,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.weakSpecializeAttr._regBuiltin.Lean.Compiler.weakSpecializeAttr.declRange_3._closed_5`
-    unsafe fn closed_17() -> *mut lean_object {
+    unsafe fn closed_16() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(37);
-            let x_2: *mut lean_object = closed_18();
+            let x_2: *mut lean_object = closed_17();
             let x_3: *mut lean_object = lean_box(19);
-            let x_4: *mut lean_object = closed_19();
+            let x_4: *mut lean_object = closed_18();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -330,7 +310,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.weakSpecializeAttr._regBuiltin.Lean.Compiler.weakSpecializeAttr.declRange_3._closed_1`
-    unsafe fn closed_21() -> *mut lean_object {
+    unsafe fn closed_20() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(125);
             let x_2: *mut lean_object = lean_box(36);
@@ -345,7 +325,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.weakSpecializeAttr._regBuiltin.Lean.Compiler.weakSpecializeAttr.declRange_3._closed_0`
-    unsafe fn closed_22() -> *mut lean_object {
+    unsafe fn closed_21() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(27);
@@ -360,12 +340,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.weakSpecializeAttr._regBuiltin.Lean.Compiler.weakSpecializeAttr.declRange_3._closed_2`
-    unsafe fn closed_20() -> *mut lean_object {
+    unsafe fn closed_19() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(125);
-            let x_2: *mut lean_object = closed_21();
+            let x_2: *mut lean_object = closed_20();
             let x_3: *mut lean_object = lean_box(0);
-            let x_4: *mut lean_object = closed_22();
+            let x_4: *mut lean_object = closed_21();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -381,10 +361,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.weakSpecializeAttr._regBuiltin.Lean.Compiler.weakSpecializeAttr.declRange_3._closed_6`
-    unsafe fn closed_16() -> *mut lean_object {
+    unsafe fn closed_15() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_17();
-            let x_2: *mut lean_object = closed_20();
+            let x_1: *mut lean_object = closed_16();
+            let x_2: *mut lean_object = closed_19();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -398,7 +378,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.initFn._closed_2._@.Lean.Compiler.Specialize.149776412._hygCtx._hyg.2`
-    unsafe fn closed_24() -> *mut lean_object {
+    unsafe fn closed_23() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "specializeAttr".as_ptr() as *const core::ffi::c_char,
@@ -409,11 +389,11 @@ pub mod init {
     }
 
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.initFn._closed_3._@.Lean.Compiler.Specialize.149776412._hygCtx._hyg.2`
-    unsafe fn closed_23() -> *mut lean_object {
+    unsafe fn closed_22() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_24();
-            let x_2: *mut lean_object = closed_3();
-            let x_3: *mut lean_object = closed_4();
+            let x_1: *mut lean_object = closed_23();
+            let x_2: *mut lean_object = closed_2();
+            let x_3: *mut lean_object = closed_3();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -423,7 +403,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.specializeAttr._regBuiltin.Lean.Compiler.specializeAttr.docString_1._closed_0`
-    unsafe fn closed_25() -> *mut lean_object {
+    unsafe fn closed_24() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes("Marks a definition to always be specialized during code generation.\n\nSpecialization is an optimization in the code generator for generating variants of a function that\nare specialized to specific parameter values. This is in particular useful for functions that take\nother functions as parameters: Usually when passing functions as parameters, a closure needs to be\nallocated that will then be called. Using `@[specialize]` prevents both of these operations by\nusing the provided function directly in the specialization of the inner function.\n\n`@[specialize]` can take additional arguments for the parameter names or indices (starting at 1) of\nthe parameters that should be specialized. By default, instance and function parameters are\nspecialized.".as_ptr() as *const core::ffi::c_char, 748);
             x_1
@@ -431,7 +411,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.specializeAttr._regBuiltin.Lean.Compiler.specializeAttr.declRange_3._closed_4`
-    unsafe fn closed_28() -> *mut lean_object {
+    unsafe fn closed_27() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(33);
             let x_2: *mut lean_object = lean_box(78);
@@ -446,7 +426,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.specializeAttr._regBuiltin.Lean.Compiler.specializeAttr.declRange_3._closed_3`
-    unsafe fn closed_29() -> *mut lean_object {
+    unsafe fn closed_28() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(19);
             let x_2: *mut lean_object = lean_box(78);
@@ -461,12 +441,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.specializeAttr._regBuiltin.Lean.Compiler.specializeAttr.declRange_3._closed_5`
-    unsafe fn closed_27() -> *mut lean_object {
+    unsafe fn closed_26() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(33);
-            let x_2: *mut lean_object = closed_28();
+            let x_2: *mut lean_object = closed_27();
             let x_3: *mut lean_object = lean_box(19);
-            let x_4: *mut lean_object = closed_29();
+            let x_4: *mut lean_object = closed_28();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -482,7 +462,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.specializeAttr._regBuiltin.Lean.Compiler.specializeAttr.declRange_3._closed_1`
-    unsafe fn closed_31() -> *mut lean_object {
+    unsafe fn closed_30() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(3);
             let x_2: *mut lean_object = lean_box(85);
@@ -497,7 +477,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.specializeAttr._regBuiltin.Lean.Compiler.specializeAttr.declRange_3._closed_0`
-    unsafe fn closed_32() -> *mut lean_object {
+    unsafe fn closed_31() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(64);
@@ -512,12 +492,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.specializeAttr._regBuiltin.Lean.Compiler.specializeAttr.declRange_3._closed_2`
-    unsafe fn closed_30() -> *mut lean_object {
+    unsafe fn closed_29() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(3);
-            let x_2: *mut lean_object = closed_31();
+            let x_2: *mut lean_object = closed_30();
             let x_3: *mut lean_object = lean_box(0);
-            let x_4: *mut lean_object = closed_32();
+            let x_4: *mut lean_object = closed_31();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -533,10 +513,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.specializeAttr._regBuiltin.Lean.Compiler.specializeAttr.declRange_3._closed_6`
-    unsafe fn closed_26() -> *mut lean_object {
+    unsafe fn closed_25() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_27();
-            let x_2: *mut lean_object = closed_30();
+            let x_1: *mut lean_object = closed_26();
+            let x_2: *mut lean_object = closed_29();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -549,11 +529,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.instBEqSpecializeAttributeKind`
-    pub unsafe fn init_l_Lean_Compiler_instBEqSpecializeAttributeKind() -> *mut lean_object {
+    /// `Lean.Compiler.instInhabitedSpecializeAttributeKind.default`
+    pub unsafe fn init_l_Lean_Compiler_instInhabitedSpecializeAttributeKind_default() -> u8 {
         unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
+            let x_1: u8 = 0u8;
             x_1
         }
     }
@@ -566,20 +545,12 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.instInhabitedSpecializeAttributeKind.default`
-    pub unsafe fn init_l_Lean_Compiler_instInhabitedSpecializeAttributeKind_default() -> u8 {
-        unsafe {
-            let x_1: u8 = 0u8;
-            x_1
-        }
-    }
-
     /// `_private.Lean.Compiler.Specialize.0.Lean.Compiler.nospecializeAttr._regBuiltin.Lean.Compiler.nospecializeAttr.docString_1`
     pub unsafe fn reg_l___private_Lean_Compiler_Specialize_0__Lean_Compiler_nospecializeAttr___regBuiltin_Lean_Compiler_nospecializeAttr_docString__1()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_1();
-            let x_3: *mut lean_object = closed_5();
+            let x_2: *mut lean_object = closed_0();
+            let x_3: *mut lean_object = closed_4();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
@@ -591,8 +562,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Compiler_Specialize_0__Lean_Compiler_nospecializeAttr___regBuiltin_Lean_Compiler_nospecializeAttr_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_1();
-            let x_3: *mut lean_object = closed_6();
+            let x_2: *mut lean_object = closed_0();
+            let x_3: *mut lean_object = closed_5();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);
@@ -604,8 +575,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Compiler_Specialize_0__Lean_Compiler_weakSpecializeAttr___regBuiltin_Lean_Compiler_weakSpecializeAttr_docString__1()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_13();
-            let x_3: *mut lean_object = closed_15();
+            let x_2: *mut lean_object = closed_12();
+            let x_3: *mut lean_object = closed_14();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
@@ -617,8 +588,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Compiler_Specialize_0__Lean_Compiler_weakSpecializeAttr___regBuiltin_Lean_Compiler_weakSpecializeAttr_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_13();
-            let x_3: *mut lean_object = closed_16();
+            let x_2: *mut lean_object = closed_12();
+            let x_3: *mut lean_object = closed_15();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);
@@ -630,8 +601,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Compiler_Specialize_0__Lean_Compiler_specializeAttr___regBuiltin_Lean_Compiler_specializeAttr_docString__1()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_23();
-            let x_3: *mut lean_object = closed_25();
+            let x_2: *mut lean_object = closed_22();
+            let x_3: *mut lean_object = closed_24();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
@@ -643,8 +614,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Compiler_Specialize_0__Lean_Compiler_specializeAttr___regBuiltin_Lean_Compiler_specializeAttr_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_23();
-            let x_3: *mut lean_object = closed_26();
+            let x_2: *mut lean_object = closed_22();
+            let x_3: *mut lean_object = closed_25();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);

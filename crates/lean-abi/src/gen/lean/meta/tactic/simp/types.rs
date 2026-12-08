@@ -769,92 +769,9 @@ pub mod init {
             a1: *mut lean_object,
         ) -> *mut lean_object;
         fn l_Lean_Meta_DiscrTree_empty___redArg() -> *mut lean_object;
-        fn l_Lean_Meta_Simp_instAndThenDSimproc___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-            a9: *mut lean_object,
-            a10: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Meta_Simp_instAndThenSimproc___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-            a9: *mut lean_object,
-            a10: *mut lean_object,
-        ) -> *mut lean_object;
         static l_Lean_Meta_Simp_instInhabitedContext_default: *mut lean_object;
         static l_Lean_Meta_Simp_instInhabitedDiagnostics_default: *mut lean_object;
-        static l_Lean_Meta_Simp_instInhabitedMethods_default: *mut lean_object;
-        fn l_Lean_Meta_Simp_instInhabitedMethods_default___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Meta_Simp_instInhabitedMethods_default___lam__1___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Meta_Simp_instInhabitedMethods_default___lam__2___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Meta_Simp_instInhabitedMethods_default___lam__3___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Meta_Simp_instInhabitedMethods_default___lam__4___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-        ) -> *mut lean_object;
         static l_Lean_Meta_Simp_instInhabitedResult_default: *mut lean_object;
-        static l_Lean_Meta_Simp_instInhabitedSimprocOLeanEntry_default: *mut lean_object;
         static l_Lean_Meta_Simp_instInhabitedSimprocs_default: *mut lean_object;
         static l_Lean_Meta_Simp_instInhabitedStats_default: *mut lean_object;
         static l_Lean_Meta_Simp_instInhabitedStep_default: *mut lean_object;
@@ -917,284 +834,18 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Simp.instInhabitedDiagnostics.default._closed_0`
-    unsafe fn closed_7() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(32);
-            let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 1, 0);
-                lean_ctor_set(o, 0, x_2);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.Simp.instInhabitedDiagnostics.default._closed_1`
-    unsafe fn closed_6() -> *mut lean_object {
-        unsafe {
-            let x_1: usize = 5usize;
-            let x_2: *mut lean_object = lean_box(0);
-            let x_3: *mut lean_object = lean_box(32);
-            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
-            let x_5: *mut lean_object = closed_7();
-            lean_inc_n(x_5, 1);
-            let x_6: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 4, 8);
-                lean_ctor_set(o, 0, x_5);
-                lean_ctor_set(o, 1, x_4);
-                lean_ctor_set(o, 2, x_2);
-                lean_ctor_set(o, 3, x_2);
-                o
-            };
-            lean_ctor_set_usize(x_6, 4, x_1);
-            x_6
-        }
-    }
-
     /// `Lean.Meta.Simp.instInhabitedContext.default._closed_7`
-    unsafe fn closed_9() -> *mut lean_object {
+    unsafe fn closed_7() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg();
             x_1
         }
     }
 
-    /// `Lean.Meta.Simp.instInhabitedUsedSimps.default._closed_0`
-    unsafe fn closed_8() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_9();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 1, 0);
-                lean_ctor_set(o, 0, x_1);
-                o
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Simp.instInhabitedDiagnostics.default._closed_2`
-    unsafe fn closed_5() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_6();
-            let x_2: *mut lean_object = closed_8();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 3);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 4, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_2);
-                lean_ctor_set(o, 3, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.Simp.instInhabitedUsedSimps.default._closed_1`
-    unsafe fn closed_10() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_8();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.Simp.instInhabitedStats.default._closed_0`
-    unsafe fn closed_4() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_5();
-            let x_2: *mut lean_object = closed_10();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.Simp.instInhabitedSimprocOLeanEntry.default._closed_0`
-    unsafe fn closed_12() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Simp.instInhabitedSimprocOLeanEntry.default._closed_1`
-    unsafe fn closed_11() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_12();
-            let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = lean_box(0);
-            lean_inc_n(x_1, 1);
-            let x_4: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 1);
-                lean_ctor_set(o, 0, x_3);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            lean_ctor_set_uint8(x_4, 2 * 8 + 0, x_2);
-            x_4
-        }
-    }
-
-    /// `Lean.Meta.Simp.instInhabitedMethods.default._closed_4`
-    unsafe fn closed_14() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Simp_instInhabitedMethods_default___lam__4___boxed
-                        as *mut core::ffi::c_void,
-                    9,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Simp.instInhabitedMethods.default._closed_3`
-    unsafe fn closed_15() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Simp_instInhabitedMethods_default___lam__3___boxed
-                        as *mut core::ffi::c_void,
-                    9,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Simp.instInhabitedMethods.default._closed_2`
-    unsafe fn closed_16() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Simp_instInhabitedMethods_default___lam__2___boxed
-                        as *mut core::ffi::c_void,
-                    9,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Simp.instInhabitedMethods.default._closed_1`
-    unsafe fn closed_17() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Simp_instInhabitedMethods_default___lam__1___boxed
-                        as *mut core::ffi::c_void,
-                    9,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Simp.instInhabitedMethods.default._closed_0`
-    unsafe fn closed_18() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Simp_instInhabitedMethods_default___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    9,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Simp.instInhabitedMethods.default._closed_5`
-    unsafe fn closed_13() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 1u8;
-            let x_2: *mut lean_object = closed_14();
-            let x_3: *mut lean_object = closed_15();
-            let x_4: *mut lean_object = closed_16();
-            let x_5: *mut lean_object = closed_17();
-            let x_6: *mut lean_object = closed_18();
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            lean_inc_n(x_5, 1);
-            lean_inc_n(x_6, 1);
-            let x_7: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 5, 1);
-                lean_ctor_set(o, 0, x_6);
-                lean_ctor_set(o, 1, x_5);
-                lean_ctor_set(o, 2, x_4);
-                lean_ctor_set(o, 3, x_3);
-                lean_ctor_set(o, 4, x_2);
-                o
-            };
-            lean_ctor_set_uint8(x_7, 5 * 8 + 0, x_1);
-            x_7
-        }
-    }
-
-    /// `Lean.Meta.Simp.instInhabitedStep.default._closed_0`
-    unsafe fn closed_19() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Meta_Simp_instInhabitedResult_default;
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 1, 0);
-                lean_ctor_set(o, 0, x_1);
-                o
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Simp.instAndThenDSimproc._closed_0`
-    unsafe fn closed_20() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Simp_instAndThenDSimproc___lam__0___boxed as *mut core::ffi::c_void,
-                    11,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
     /// `Lean.Meta.Simp.instInhabitedContext.default._closed_8`
-    unsafe fn closed_23() -> *mut lean_object {
+    unsafe fn closed_6() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_9();
+            let x_1: *mut lean_object = closed_7();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let o = lean_alloc_ctor(0, 1, 0);
@@ -1206,7 +857,7 @@ pub mod init {
     }
 
     /// `Lean.Meta.Simp.instInhabitedContext.default._closed_5`
-    unsafe fn closed_25() -> *mut lean_object {
+    unsafe fn closed_9() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(16);
@@ -1216,9 +867,9 @@ pub mod init {
     }
 
     /// `Lean.Meta.Simp.instInhabitedContext.default._closed_6`
-    unsafe fn closed_24() -> *mut lean_object {
+    unsafe fn closed_8() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_25();
+            let x_1: *mut lean_object = closed_9();
             let x_2: *mut lean_object = lean_box(0);
             lean_inc_n(x_1, 1);
             let x_3: *mut lean_object = {
@@ -1232,10 +883,10 @@ pub mod init {
     }
 
     /// `Lean.Meta.Simp.instInhabitedContext.default._closed_9`
-    unsafe fn closed_22() -> *mut lean_object {
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_23();
-            let x_2: *mut lean_object = closed_24();
+            let x_1: *mut lean_object = closed_6();
+            let x_2: *mut lean_object = closed_8();
             let x_3: u8 = 1u8;
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -1251,7 +902,7 @@ pub mod init {
     }
 
     /// `Lean.Meta.Simp.instInhabitedContext.default._closed_4`
-    unsafe fn closed_26() -> *mut lean_object {
+    unsafe fn closed_10() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
@@ -1260,7 +911,7 @@ pub mod init {
     }
 
     /// `Lean.Meta.Simp.instInhabitedContext.default._closed_1`
-    unsafe fn closed_29() -> *mut lean_object {
+    unsafe fn closed_13() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 2u8;
             let x_2: u8 = 0u8;
@@ -1296,19 +947,19 @@ pub mod init {
     }
 
     /// `Lean.Meta.Simp.instInhabitedContext.default._closed_2`
-    unsafe fn closed_28() -> u64 {
+    unsafe fn closed_12() -> u64 {
         unsafe {
-            let x_1: *mut lean_object = closed_29();
+            let x_1: *mut lean_object = closed_13();
             let x_2: u64 = l___private_Lean_Meta_Basic_0__Lean_Meta_Config_toKey(x_1);
             x_2
         }
     }
 
     /// `Lean.Meta.Simp.instInhabitedContext.default._closed_3`
-    unsafe fn closed_27() -> *mut lean_object {
+    unsafe fn closed_11() -> *mut lean_object {
         unsafe {
-            let x_1: u64 = closed_28();
-            let x_2: *mut lean_object = closed_29();
+            let x_1: u64 = closed_12();
+            let x_2: *mut lean_object = closed_13();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(0, 1, 8);
@@ -1321,7 +972,7 @@ pub mod init {
     }
 
     /// `Lean.Meta.Simp.instInhabitedContext.default._closed_0`
-    unsafe fn closed_30() -> *mut lean_object {
+    unsafe fn closed_14() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: u8 = 0u8;
@@ -1370,19 +1021,19 @@ pub mod init {
     }
 
     /// `Lean.Meta.Simp.instInhabitedContext.default._closed_10`
-    unsafe fn closed_21() -> *mut lean_object {
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 0u8;
             let x_2: *mut lean_object = lean_box(0);
             let x_3: u32 = 0u32;
             let x_4: *mut lean_object = lean_box(0);
-            let x_5: *mut lean_object = closed_22();
-            let x_6: *mut lean_object = closed_26();
+            let x_5: *mut lean_object = closed_5();
+            let x_6: *mut lean_object = closed_10();
             let x_7: u32 = 2u32;
-            let x_8: *mut lean_object = closed_27();
+            let x_8: *mut lean_object = closed_11();
             let x_9: *mut lean_object = lean_box(1);
             let x_10: *mut lean_object = l_Lean_Options_empty;
-            let x_11: *mut lean_object = closed_30();
+            let x_11: *mut lean_object = closed_14();
             lean_inc_n(x_5, 1);
             lean_inc_n(x_6, 1);
             lean_inc_n(x_8, 2);
@@ -1409,8 +1060,124 @@ pub mod init {
         }
     }
 
+    /// `Lean.Meta.Simp.instInhabitedUsedSimps.default._closed_0`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_7();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Simp.instInhabitedUsedSimps.default._closed_1`
+    unsafe fn closed_15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_16();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Simp.instInhabitedDiagnostics.default._closed_0`
+    unsafe fn closed_19() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(32);
+            let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_2);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Simp.instInhabitedDiagnostics.default._closed_1`
+    unsafe fn closed_18() -> *mut lean_object {
+        unsafe {
+            let x_1: usize = 5usize;
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object = lean_box(32);
+            let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
+            let x_5: *mut lean_object = closed_19();
+            lean_inc_n(x_5, 1);
+            let x_6: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 4, 8);
+                lean_ctor_set(o, 0, x_5);
+                lean_ctor_set(o, 1, x_4);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_2);
+                o
+            };
+            lean_ctor_set_usize(x_6, 4, x_1);
+            x_6
+        }
+    }
+
+    /// `Lean.Meta.Simp.instInhabitedDiagnostics.default._closed_2`
+    unsafe fn closed_17() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_18();
+            let x_2: *mut lean_object = closed_16();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 3);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 4, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Simp.instInhabitedStats.default._closed_0`
+    unsafe fn closed_20() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_17();
+            let x_2: *mut lean_object = closed_15();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Simp.instInhabitedStep.default._closed_0`
+    unsafe fn closed_21() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Simp_instInhabitedResult_default;
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
     /// `Lean.PersistentHashMap.empty._at_.Lean.Meta.Simp.instInhabitedSimprocs.default.spec_0._closed_0`
-    unsafe fn closed_32() -> *mut lean_object {
+    unsafe fn closed_23() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_PersistentHashMap_empty___at___00Lean_Meta_Simp_instInhabitedSimprocs_default_spec__0___redArg();
             x_1
@@ -1418,7 +1185,7 @@ pub mod init {
     }
 
     /// `Lean.Meta.Simp.instInhabitedSimprocs.default._closed_0`
-    unsafe fn closed_33() -> *mut lean_object {
+    unsafe fn closed_24() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_Meta_DiscrTree_empty___redArg();
             x_1
@@ -1426,10 +1193,10 @@ pub mod init {
     }
 
     /// `Lean.Meta.Simp.instInhabitedSimprocs.default._closed_1`
-    unsafe fn closed_31() -> *mut lean_object {
+    unsafe fn closed_22() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_32();
-            let x_2: *mut lean_object = closed_33();
+            let x_1: *mut lean_object = closed_23();
+            let x_2: *mut lean_object = closed_24();
             lean_inc_n(x_1, 2);
             lean_inc_n(x_2, 2);
             let x_3: *mut lean_object = {
@@ -1444,44 +1211,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Simp.instAndThenSimproc._closed_0`
-    unsafe fn closed_34() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Simp_instAndThenSimproc___lam__0___boxed as *mut core::ffi::c_void,
-                    11,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
     /// `Lean.Meta.Simp.instInhabitedResult.default`
     pub unsafe fn init_l_Lean_Meta_Simp_instInhabitedResult_default() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Simp.instInhabitedStats.default`
-    pub unsafe fn init_l_Lean_Meta_Simp_instInhabitedStats_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_4();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Simp.instInhabitedSimprocOLeanEntry.default`
-    pub unsafe fn init_l_Lean_Meta_Simp_instInhabitedSimprocOLeanEntry_default() -> *mut lean_object
-    {
-        unsafe {
-            let x_1: *mut lean_object = closed_11();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -1496,28 +1229,19 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Simp.instInhabitedStep`
-    pub unsafe fn init_l_Lean_Meta_Simp_instInhabitedStep() -> *mut lean_object {
+    /// `Lean.Meta.Simp.instInhabitedContext.default`
+    pub unsafe fn init_l_Lean_Meta_Simp_instInhabitedContext_default() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = l_Lean_Meta_Simp_instInhabitedStep_default;
+            let x_1: *mut lean_object = closed_4();
             lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `Lean.Meta.Simp.instInhabitedMethods.default`
-    pub unsafe fn init_l_Lean_Meta_Simp_instInhabitedMethods_default() -> *mut lean_object {
+    /// `Lean.Meta.Simp.instInhabitedContext`
+    pub unsafe fn init_l_Lean_Meta_Simp_instInhabitedContext() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_13();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Simp.instInhabitedMethods`
-    pub unsafe fn init_l_Lean_Meta_Simp_instInhabitedMethods() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Meta_Simp_instInhabitedMethods_default;
+            let x_1: *mut lean_object = l_Lean_Meta_Simp_instInhabitedContext_default;
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -1526,25 +1250,7 @@ pub mod init {
     /// `Lean.Meta.Simp.instInhabitedUsedSimps.default`
     pub unsafe fn init_l_Lean_Meta_Simp_instInhabitedUsedSimps_default() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_10();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Simp.instInhabitedStep.default`
-    pub unsafe fn init_l_Lean_Meta_Simp_instInhabitedStep_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_19();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Simp.instAndThenDSimproc`
-    pub unsafe fn init_l_Lean_Meta_Simp_instAndThenDSimproc() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_20();
+            let x_1: *mut lean_object = closed_15();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -1559,52 +1265,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Simp.instInhabitedContext.default`
-    pub unsafe fn init_l_Lean_Meta_Simp_instInhabitedContext_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_21();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.MethodsRefPointed`
-    pub unsafe fn init_l___private_Lean_Meta_Tactic_Simp_Types_0__Lean_Meta_Simp_MethodsRefPointed()
-    -> *mut lean_object {
-        unsafe { lean_box(0) }
-    }
-
-    /// `Lean.Meta.Simp.instInhabitedSimprocs.default`
-    pub unsafe fn init_l_Lean_Meta_Simp_instInhabitedSimprocs_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_31();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Simp.instInhabitedSimprocs`
-    pub unsafe fn init_l_Lean_Meta_Simp_instInhabitedSimprocs() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Meta_Simp_instInhabitedSimprocs_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Simp.instInhabitedStats`
-    pub unsafe fn init_l_Lean_Meta_Simp_instInhabitedStats() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Meta_Simp_instInhabitedStats_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `Lean.Meta.Simp.instInhabitedDiagnostics.default`
     pub unsafe fn init_l_Lean_Meta_Simp_instInhabitedDiagnostics_default() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_5();
+            let x_1: *mut lean_object = closed_17();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -1619,28 +1283,61 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Simp.instInhabitedSimprocOLeanEntry`
-    pub unsafe fn init_l_Lean_Meta_Simp_instInhabitedSimprocOLeanEntry() -> *mut lean_object {
+    /// `Lean.Meta.Simp.instInhabitedStats.default`
+    pub unsafe fn init_l_Lean_Meta_Simp_instInhabitedStats_default() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = l_Lean_Meta_Simp_instInhabitedSimprocOLeanEntry_default;
+            let x_1: *mut lean_object = closed_20();
             lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `Lean.Meta.Simp.instAndThenSimproc`
-    pub unsafe fn init_l_Lean_Meta_Simp_instAndThenSimproc() -> *mut lean_object {
+    /// `Lean.Meta.Simp.instInhabitedStats`
+    pub unsafe fn init_l_Lean_Meta_Simp_instInhabitedStats() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_34();
+            let x_1: *mut lean_object = l_Lean_Meta_Simp_instInhabitedStats_default;
             lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `Lean.Meta.Simp.instInhabitedContext`
-    pub unsafe fn init_l_Lean_Meta_Simp_instInhabitedContext() -> *mut lean_object {
+    /// `_private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.MethodsRefPointed`
+    pub unsafe fn init_l___private_Lean_Meta_Tactic_Simp_Types_0__Lean_Meta_Simp_MethodsRefPointed()
+    -> *mut lean_object {
+        unsafe { lean_box(0) }
+    }
+
+    /// `Lean.Meta.Simp.instInhabitedStep.default`
+    pub unsafe fn init_l_Lean_Meta_Simp_instInhabitedStep_default() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = l_Lean_Meta_Simp_instInhabitedContext_default;
+            let x_1: *mut lean_object = closed_21();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Simp.instInhabitedStep`
+    pub unsafe fn init_l_Lean_Meta_Simp_instInhabitedStep() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Simp_instInhabitedStep_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Simp.instInhabitedSimprocs.default`
+    pub unsafe fn init_l_Lean_Meta_Simp_instInhabitedSimprocs_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_22();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Simp.instInhabitedSimprocs`
+    pub unsafe fn init_l_Lean_Meta_Simp_instInhabitedSimprocs() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Simp_instInhabitedSimprocs_default;
             lean_inc_n(x_1, 1);
             x_1
         }

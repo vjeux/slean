@@ -241,39 +241,6 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
-        fn l_Array_emptyWithCapacity(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Array_mkEmpty(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-        fn l_Array_push(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_Name_mkStr4(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Server_FileWorker_instBEqAbsoluteLspSemanticToken_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Server_FileWorker_instFromJsonAbsoluteLspSemanticToken_fromJson(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Server_FileWorker_instHashableAbsoluteLspSemanticToken_hash___boxed(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-        static l_Lean_Server_FileWorker_instImpl_00___x40_Lean_Server_FileWorker_SemanticHighlighting_607881837____hygCtx___hyg_7_:
-            *mut lean_object;
-        static l_Lean_Server_FileWorker_instInhabitedHandleOverlapState_default: *mut lean_object;
-        fn l_Lean_Server_FileWorker_instToJsonAbsoluteLspSemanticToken_toJson(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_Std_DTreeMap_Internal_Impl_insert___at___00Lean_Server_FileWorker_keywordSemanticTokenMap_spec__0___redArg(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -281,51 +248,8 @@ pub mod init {
         ) -> *mut lean_object;
     }
 
-    /// `Lean.Server.FileWorker.instInhabitedHandleOverlapState.default._closed_0`
-    unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Server.FileWorker.instInhabitedHandleOverlapState.default._closed_1`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = lean_box(0);
-            let x_3: *mut lean_object = closed_1();
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 3, 0);
-                lean_ctor_set(o, 0, x_3);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_1);
-                o
-            };
-            x_4
-        }
-    }
-
-    /// `Lean.Server.FileWorker.instHashableAbsoluteLspSemanticToken._closed_0`
-    unsafe fn closed_2() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Server_FileWorker_instHashableAbsoluteLspSemanticToken_hash___boxed
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
     /// `Lean.Server.FileWorker.noHighlightKinds._closed_3`
-    unsafe fn closed_7() -> *mut lean_object {
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("sorry".as_ptr() as *const core::ffi::c_char, 5);
@@ -334,11 +258,11 @@ pub mod init {
     }
 
     /// `Lean.Server.FileWorker.keywordSemanticTokenMap._closed_0`
-    unsafe fn closed_6() -> *mut lean_object {
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(1);
             let x_2: u8 = 23u8;
-            let x_3: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_4();
             let x_4: *mut lean_object = lean_box(x_2 as usize);
             lean_inc_n(x_3, 1);
             let x_5: *mut lean_object = l_Std_DTreeMap_Internal_Impl_insert___at___00Lean_Server_FileWorker_keywordSemanticTokenMap_spec__0___redArg(x_3, x_4, x_1);
@@ -347,7 +271,7 @@ pub mod init {
     }
 
     /// `Lean.Server.FileWorker.keywordSemanticTokenMap._closed_1`
-    unsafe fn closed_8() -> *mut lean_object {
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("admit".as_ptr() as *const core::ffi::c_char, 5);
@@ -356,11 +280,11 @@ pub mod init {
     }
 
     /// `Lean.Server.FileWorker.keywordSemanticTokenMap._closed_2`
-    unsafe fn closed_5() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_6();
+            let x_1: *mut lean_object = closed_3();
             let x_2: u8 = 23u8;
-            let x_3: *mut lean_object = closed_8();
+            let x_3: *mut lean_object = closed_5();
             let x_4: *mut lean_object = lean_box(x_2 as usize);
             lean_inc_n(x_1, 1);
             lean_inc_n(x_3, 1);
@@ -370,7 +294,7 @@ pub mod init {
     }
 
     /// `Lean.Server.FileWorker.keywordSemanticTokenMap._closed_3`
-    unsafe fn closed_9() -> *mut lean_object {
+    unsafe fn closed_6() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("stop".as_ptr() as *const core::ffi::c_char, 4);
@@ -379,11 +303,11 @@ pub mod init {
     }
 
     /// `Lean.Server.FileWorker.keywordSemanticTokenMap._closed_4`
-    unsafe fn closed_4() -> *mut lean_object {
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_5();
+            let x_1: *mut lean_object = closed_2();
             let x_2: u8 = 23u8;
-            let x_3: *mut lean_object = closed_9();
+            let x_3: *mut lean_object = closed_6();
             let x_4: *mut lean_object = lean_box(x_2 as usize);
             lean_inc_n(x_1, 1);
             lean_inc_n(x_3, 1);
@@ -393,7 +317,7 @@ pub mod init {
     }
 
     /// `Lean.Server.FileWorker.keywordSemanticTokenMap._closed_5`
-    unsafe fn closed_10() -> *mut lean_object {
+    unsafe fn closed_7() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("#exit".as_ptr() as *const core::ffi::c_char, 5);
@@ -402,11 +326,11 @@ pub mod init {
     }
 
     /// `Lean.Server.FileWorker.keywordSemanticTokenMap._closed_6`
-    unsafe fn closed_3() -> *mut lean_object {
+    unsafe fn closed_0() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_4();
+            let x_1: *mut lean_object = closed_1();
             let x_2: u8 = 23u8;
-            let x_3: *mut lean_object = closed_10();
+            let x_3: *mut lean_object = closed_7();
             let x_4: *mut lean_object = lean_box(x_2 as usize);
             lean_inc_n(x_1, 1);
             lean_inc_n(x_3, 1);
@@ -415,418 +339,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Server.FileWorker.instImpl._closed_0._@.Lean.Server.FileWorker.SemanticHighlighting.607881837._hygCtx._hyg.7`
-    unsafe fn closed_12() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_mk_string_from_bytes(
-                "SemanticTokensState".as_ptr() as *const core::ffi::c_char,
-                19,
-            );
-            x_1
-        }
-    }
-
-    /// `Lean.Server.FileWorker.instFromJsonAbsoluteLspSemanticToken.fromJson._closed_2`
-    unsafe fn closed_13() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("FileWorker".as_ptr() as *const core::ffi::c_char, 10);
-            x_1
-        }
-    }
-
-    /// `Lean.Server.FileWorker.instFromJsonAbsoluteLspSemanticToken.fromJson._closed_1`
-    unsafe fn closed_14() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Server".as_ptr() as *const core::ffi::c_char, 6);
-            x_1
-        }
-    }
-
-    /// `Lean.Server.FileWorker.noHighlightKinds._closed_0`
-    unsafe fn closed_15() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.Server.FileWorker.instImpl._closed_1._@.Lean.Server.FileWorker.SemanticHighlighting.607881837._hygCtx._hyg.7`
-    unsafe fn closed_11() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_12();
-            let x_2: *mut lean_object = closed_13();
-            let x_3: *mut lean_object = closed_14();
-            let x_4: *mut lean_object = closed_15();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Server.FileWorker.instToJsonAbsoluteLspSemanticToken._closed_0`
-    unsafe fn closed_16() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Server_FileWorker_instToJsonAbsoluteLspSemanticToken_toJson
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Server.FileWorker.instBEqAbsoluteLspSemanticToken._closed_0`
-    unsafe fn closed_17() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Server_FileWorker_instBEqAbsoluteLspSemanticToken_beq___boxed
-                        as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Server.FileWorker.noHighlightKinds._closed_9`
-    unsafe fn closed_20() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("antiquotName".as_ptr() as *const core::ffi::c_char, 12);
-            x_1
-        }
-    }
-
-    /// `Lean.Server.FileWorker.noHighlightKinds._closed_10`
-    unsafe fn closed_19() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_20();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Server.FileWorker.noHighlightKinds._closed_7`
-    unsafe fn closed_22() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("prop".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.Server.FileWorker.noHighlightKinds._closed_2`
-    unsafe fn closed_23() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Term".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.Server.FileWorker.noHighlightKinds._closed_1`
-    unsafe fn closed_24() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Parser".as_ptr() as *const core::ffi::c_char, 6);
-            x_1
-        }
-    }
-
-    /// `Lean.Server.FileWorker.noHighlightKinds._closed_8`
-    unsafe fn closed_21() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_22();
-            let x_2: *mut lean_object = closed_23();
-            let x_3: *mut lean_object = closed_24();
-            let x_4: *mut lean_object = closed_15();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Server.FileWorker.noHighlightKinds._closed_5`
-    unsafe fn closed_26() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("type".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.Server.FileWorker.noHighlightKinds._closed_6`
-    unsafe fn closed_25() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_26();
-            let x_2: *mut lean_object = closed_23();
-            let x_3: *mut lean_object = closed_24();
-            let x_4: *mut lean_object = closed_15();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Server.FileWorker.noHighlightKinds._closed_4`
-    unsafe fn closed_27() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_7();
-            let x_2: *mut lean_object = closed_23();
-            let x_3: *mut lean_object = closed_24();
-            let x_4: *mut lean_object = closed_15();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Server.FileWorker.noHighlightKinds._closed_11`
-    unsafe fn closed_18() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_19();
-            let x_2: *mut lean_object = closed_21();
-            let x_3: *mut lean_object = closed_25();
-            let x_4: *mut lean_object = closed_27();
-            let x_5: *mut lean_object = lean_box(4);
-            let x_6: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_5);
-            lean_inc_n(x_4, 1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_4);
-            lean_inc_n(x_3, 1);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_3);
-            lean_inc_n(x_2, 1);
-            let x_9: *mut lean_object = l_Array_push(lean_box(0), x_8, x_2);
-            lean_inc_n(x_1, 1);
-            let x_10: *mut lean_object = l_Array_push(lean_box(0), x_9, x_1);
-            x_10
-        }
-    }
-
-    /// `Lean.Server.FileWorker.instFromJsonAbsoluteLspSemanticToken._closed_0`
-    unsafe fn closed_28() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Server_FileWorker_instFromJsonAbsoluteLspSemanticToken_fromJson
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Server.FileWorker.docKinds._closed_5`
-    unsafe fn closed_31() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("moduleDoc".as_ptr() as *const core::ffi::c_char, 9);
-            x_1
-        }
-    }
-
-    /// `Lean.Server.FileWorker.docKinds._closed_0`
-    unsafe fn closed_32() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Command".as_ptr() as *const core::ffi::c_char, 7);
-            x_1
-        }
-    }
-
-    /// `Lean.Server.FileWorker.docKinds._closed_6`
-    unsafe fn closed_30() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_31();
-            let x_2: *mut lean_object = closed_32();
-            let x_3: *mut lean_object = closed_24();
-            let x_4: *mut lean_object = closed_15();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Server.FileWorker.docKinds._closed_3`
-    unsafe fn closed_34() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("docComment".as_ptr() as *const core::ffi::c_char, 10);
-            x_1
-        }
-    }
-
-    /// `Lean.Server.FileWorker.docKinds._closed_4`
-    unsafe fn closed_33() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_34();
-            let x_2: *mut lean_object = closed_32();
-            let x_3: *mut lean_object = closed_24();
-            let x_4: *mut lean_object = closed_15();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Server.FileWorker.docKinds._closed_1`
-    unsafe fn closed_36() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_mk_string_from_bytes(
-                "plainDocComment".as_ptr() as *const core::ffi::c_char,
-                15,
-            );
-            x_1
-        }
-    }
-
-    /// `Lean.Server.FileWorker.docKinds._closed_2`
-    unsafe fn closed_35() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_36();
-            let x_2: *mut lean_object = closed_32();
-            let x_3: *mut lean_object = closed_24();
-            let x_4: *mut lean_object = closed_15();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Server.FileWorker.docKinds._closed_7`
-    unsafe fn closed_29() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_30();
-            let x_2: *mut lean_object = closed_33();
-            let x_3: *mut lean_object = closed_35();
-            let x_4: *mut lean_object = lean_box(3);
-            let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
-            lean_inc_n(x_3, 1);
-            let x_6: *mut lean_object = l_Array_push(lean_box(0), x_5, x_3);
-            lean_inc_n(x_2, 1);
-            let x_7: *mut lean_object = l_Array_push(lean_box(0), x_6, x_2);
-            lean_inc_n(x_1, 1);
-            let x_8: *mut lean_object = l_Array_push(lean_box(0), x_7, x_1);
-            x_8
-        }
-    }
-
-    /// `Lean.Server.FileWorker.instTypeNameSemanticTokensState`
-    pub unsafe fn init_l_Lean_Server_FileWorker_instTypeNameSemanticTokensState() -> *mut lean_object
-    {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Server_FileWorker_instImpl_00___x40_Lean_Server_FileWorker_SemanticHighlighting_607881837____hygCtx___hyg_7_;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Server.FileWorker.instInhabitedSemanticTokensState`
-    pub unsafe fn init_l_Lean_Server_FileWorker_instInhabitedSemanticTokensState()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            x_1
-        }
-    }
-
-    /// `Lean.Server.FileWorker.instInhabitedHandleOverlapState.default`
-    pub unsafe fn init_l_Lean_Server_FileWorker_instInhabitedHandleOverlapState_default()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Server.FileWorker.instHashableAbsoluteLspSemanticToken`
-    pub unsafe fn init_l_Lean_Server_FileWorker_instHashableAbsoluteLspSemanticToken()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_2();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `Lean.Server.FileWorker.keywordSemanticTokenMap`
     pub unsafe fn init_l_Lean_Server_FileWorker_keywordSemanticTokenMap() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_3();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.SemanticHighlighting.607881837._hygCtx._hyg.7`
-    pub unsafe fn init_l_Lean_Server_FileWorker_instImpl_00___x40_Lean_Server_FileWorker_SemanticHighlighting_607881837____hygCtx___hyg_7_()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_11();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Server.FileWorker.instToJsonAbsoluteLspSemanticToken`
-    pub unsafe fn init_l_Lean_Server_FileWorker_instToJsonAbsoluteLspSemanticToken()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_16();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Server.FileWorker.instBEqAbsoluteLspSemanticToken`
-    pub unsafe fn init_l_Lean_Server_FileWorker_instBEqAbsoluteLspSemanticToken() -> *mut lean_object
-    {
-        unsafe {
-            let x_1: *mut lean_object = closed_17();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Server.FileWorker.noHighlightKinds`
-    pub unsafe fn init_l_Lean_Server_FileWorker_noHighlightKinds() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_18();
+            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -841,32 +357,11 @@ pub mod init {
         }
     }
 
-    /// `Lean.Server.FileWorker.instFromJsonAbsoluteLspSemanticToken`
-    pub unsafe fn init_l_Lean_Server_FileWorker_instFromJsonAbsoluteLspSemanticToken()
+    /// `Lean.Server.FileWorker.instInhabitedSemanticTokensState`
+    pub unsafe fn init_l_Lean_Server_FileWorker_instInhabitedSemanticTokensState()
     -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_28();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Server.FileWorker.docKinds`
-    pub unsafe fn init_l_Lean_Server_FileWorker_docKinds() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_29();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.instInhabitedHandleOverlapState`
-    pub unsafe fn init_l___private_Lean_Server_FileWorker_SemanticHighlighting_0__Lean_Server_FileWorker_instInhabitedHandleOverlapState()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                l_Lean_Server_FileWorker_instInhabitedHandleOverlapState_default;
-            lean_inc_n(x_1, 1);
+            let x_1: *mut lean_object = lean_box(0);
             x_1
         }
     }

@@ -595,61 +595,128 @@ pub mod init {
         fn l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg() -> *mut lean_object;
     }
 
-    /// `Lean.Meta.Grind.Order.instInhabitedStruct.default._closed_2`
+    /// `Lean.Meta.Grind.Order.instInhabitedCnstr.default._redArg._closed_0`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = l_Int_ofNat(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Order.instInhabitedWeight.default._closed_0`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: *mut lean_object = closed_1();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 1);
+                lean_ctor_set(o, 0, x_2);
+                o
+            };
+            lean_ctor_set_uint8(x_3, 1 * 8 + 0, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.Order.instInhabitedCnstr.default._redArg._closed_1`
+    unsafe fn closed_5() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "_inhabitedExprDummy".as_ptr() as *const core::ffi::c_char,
+                19,
+            );
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Order.instInhabitedCnstr.default._redArg._closed_2`
+    unsafe fn closed_4() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Order.instInhabitedCnstr.default._redArg._closed_3`
+    unsafe fn closed_3() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_4();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.Order.instInhabitedProofInfo.default._closed_0`
     unsafe fn closed_2() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_3();
+            let x_2: *mut lean_object = l_Lean_Meta_Grind_Order_instInhabitedWeight_default;
+            let x_3: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.Meta.Grind.Order.instInhabitedToPropagate.default._closed_0`
+    unsafe fn closed_7() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object =
+                l_Lean_Meta_Grind_Order_instInhabitedCnstr_default___redArg(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Grind.Order.instInhabitedToPropagate.default._closed_1`
+    unsafe fn closed_6() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_Order_instInhabitedWeight_default;
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object = closed_3();
+            let x_4: *mut lean_object = closed_7();
+            lean_inc_n(x_1, 2);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 6, 0);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_3);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_2);
+                lean_ctor_set(o, 4, x_1);
+                lean_ctor_set(o, 5, x_1);
+                o
+            };
+            x_5
+        }
+    }
+
+    /// `Lean.Meta.Grind.Order.instInhabitedStruct.default._closed_2`
+    unsafe fn closed_10() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg();
             x_1
         }
     }
 
-    /// `Lean.Meta.Grind.Order.instInhabitedState.default._closed_1`
-    unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_2();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 1, 0);
-                lean_ctor_set(o, 0, x_1);
-                o
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Grind.Order.instInhabitedState.default._closed_0`
-    unsafe fn closed_3() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Grind.Order.instInhabitedState.default._closed_2`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_1();
-            let x_2: *mut lean_object = closed_3();
-            lean_inc_n(x_1, 4);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 5, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                lean_ctor_set(o, 2, x_1);
-                lean_ctor_set(o, 3, x_1);
-                lean_ctor_set(o, 4, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
     /// `Lean.Meta.Grind.Order.instInhabitedStruct.default._closed_3`
-    unsafe fn closed_5() -> *mut lean_object {
+    unsafe fn closed_9() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_2();
+            let x_1: *mut lean_object = closed_10();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let o = lean_alloc_ctor(0, 1, 0);
@@ -661,7 +728,7 @@ pub mod init {
     }
 
     /// `Lean.Meta.Grind.Order.instInhabitedStruct.default._closed_0`
-    unsafe fn closed_7() -> *mut lean_object {
+    unsafe fn closed_12() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(32);
             let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
@@ -675,13 +742,13 @@ pub mod init {
     }
 
     /// `Lean.Meta.Grind.Order.instInhabitedStruct.default._closed_1`
-    unsafe fn closed_6() -> *mut lean_object {
+    unsafe fn closed_11() -> *mut lean_object {
         unsafe {
             let x_1: usize = 5usize;
             let x_2: *mut lean_object = lean_box(0);
             let x_3: *mut lean_object = lean_box(32);
             let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
-            let x_5: *mut lean_object = closed_7();
+            let x_5: *mut lean_object = closed_12();
             lean_inc_n(x_5, 1);
             let x_6: *mut lean_object = {
                 let o = lean_alloc_ctor(0, 4, 8);
@@ -697,11 +764,11 @@ pub mod init {
     }
 
     /// `Lean.Meta.Grind.Order.instInhabitedStruct.default._closed_4`
-    unsafe fn closed_4() -> *mut lean_object {
+    unsafe fn closed_8() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_5();
-            let x_3: *mut lean_object = closed_6();
+            let x_2: *mut lean_object = closed_9();
+            let x_3: *mut lean_object = closed_11();
             let x_4: *mut lean_object = lean_box(0);
             lean_inc_n(x_2, 3);
             lean_inc_n(x_3, 4);
@@ -722,42 +789,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Grind.Order.instInhabitedCnstr.default._redArg._closed_1`
-    unsafe fn closed_11() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_mk_string_from_bytes(
-                "_inhabitedExprDummy".as_ptr() as *const core::ffi::c_char,
-                19,
-            );
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.Order.instInhabitedCnstr.default._redArg._closed_2`
-    unsafe fn closed_10() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_11();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Grind.Order.instInhabitedCnstr.default._redArg._closed_3`
-    unsafe fn closed_9() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_10();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
-            x_3
-        }
-    }
-
     /// `Lean.Meta.Grind.Order.instInhabitedTermMapEntry.default._closed_0`
-    unsafe fn closed_8() -> *mut lean_object {
+    unsafe fn closed_13() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_9();
+            let x_1: *mut lean_object = closed_3();
             lean_inc_n(x_1, 3);
             let x_2: *mut lean_object = {
                 let o = lean_alloc_ctor(0, 3, 0);
@@ -770,81 +805,127 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Grind.Order.instInhabitedProofInfo.default._closed_0`
-    unsafe fn closed_12() -> *mut lean_object {
+    /// `Lean.Meta.Grind.Order.instInhabitedState.default._closed_1`
+    unsafe fn closed_15() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_9();
-            let x_2: *mut lean_object = l_Lean_Meta_Grind_Order_instInhabitedWeight_default;
-            let x_3: *mut lean_object = lean_box(0);
+            let x_1: *mut lean_object = closed_10();
             lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_4: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 3, 0);
-                lean_ctor_set(o, 0, x_3);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
                 o
             };
-            x_4
-        }
-    }
-
-    /// `Lean.Meta.Grind.Order.instInhabitedToPropagate.default._closed_0`
-    unsafe fn closed_14() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object =
-                l_Lean_Meta_Grind_Order_instInhabitedCnstr_default___redArg(x_1);
             x_2
         }
     }
 
-    /// `Lean.Meta.Grind.Order.instInhabitedToPropagate.default._closed_1`
-    unsafe fn closed_13() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Meta_Grind_Order_instInhabitedWeight_default;
-            let x_2: *mut lean_object = lean_box(0);
-            let x_3: *mut lean_object = closed_9();
-            let x_4: *mut lean_object = closed_14();
-            lean_inc_n(x_1, 2);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 6, 0);
-                lean_ctor_set(o, 0, x_4);
-                lean_ctor_set(o, 1, x_3);
-                lean_ctor_set(o, 2, x_2);
-                lean_ctor_set(o, 3, x_2);
-                lean_ctor_set(o, 4, x_1);
-                lean_ctor_set(o, 5, x_1);
-                o
-            };
-            x_5
-        }
-    }
-
-    /// `Lean.Meta.Grind.Order.instInhabitedCnstr.default._redArg._closed_0`
+    /// `Lean.Meta.Grind.Order.instInhabitedState.default._closed_0`
     unsafe fn closed_16() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Int_ofNat(x_1);
+            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
             x_2
         }
     }
 
-    /// `Lean.Meta.Grind.Order.instInhabitedWeight.default._closed_0`
-    unsafe fn closed_15() -> *mut lean_object {
+    /// `Lean.Meta.Grind.Order.instInhabitedState.default._closed_2`
+    unsafe fn closed_14() -> *mut lean_object {
         unsafe {
-            let x_1: u8 = 0u8;
+            let x_1: *mut lean_object = closed_15();
             let x_2: *mut lean_object = closed_16();
+            lean_inc_n(x_1, 4);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 1, 1);
+                let o = lean_alloc_ctor(0, 5, 0);
                 lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                lean_ctor_set(o, 2, x_1);
+                lean_ctor_set(o, 3, x_1);
+                lean_ctor_set(o, 4, x_1);
                 o
             };
-            lean_ctor_set_uint8(x_3, 1 * 8 + 0, x_1);
             x_3
+        }
+    }
+
+    /// `Lean.Meta.Grind.Order.instInhabitedCnstrKind.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_Order_instInhabitedCnstrKind_default() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Order.instInhabitedCnstrKind`
+    pub unsafe fn init_l_Lean_Meta_Grind_Order_instInhabitedCnstrKind() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Order.instInhabitedWeight.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_Order_instInhabitedWeight_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Order.instInhabitedWeight`
+    pub unsafe fn init_l_Lean_Meta_Grind_Order_instInhabitedWeight() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_Order_instInhabitedWeight_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Order.instInhabitedProofInfo.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_Order_instInhabitedProofInfo_default() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Order.instInhabitedProofInfo`
+    pub unsafe fn init_l_Lean_Meta_Grind_Order_instInhabitedProofInfo() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_Order_instInhabitedProofInfo_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Order.instInhabitedToPropagate.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_Order_instInhabitedToPropagate_default() -> *mut lean_object
+    {
+        unsafe {
+            let x_1: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Order.instInhabitedToPropagate`
+    pub unsafe fn init_l_Lean_Meta_Grind_Order_instInhabitedToPropagate() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_Order_instInhabitedToPropagate_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Order.instInhabitedStruct.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_Order_instInhabitedStruct_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            x_1
         }
     }
 
@@ -852,6 +933,16 @@ pub mod init {
     pub unsafe fn init_l_Lean_Meta_Grind_Order_instInhabitedStruct() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_Meta_Grind_Order_instInhabitedStruct_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Grind.Order.instInhabitedTermMapEntry.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_Order_instInhabitedTermMapEntry_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_13();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -869,34 +960,7 @@ pub mod init {
     /// `Lean.Meta.Grind.Order.instInhabitedState.default`
     pub unsafe fn init_l_Lean_Meta_Grind_Order_instInhabitedState_default() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.Order.instInhabitedStruct.default`
-    pub unsafe fn init_l_Lean_Meta_Grind_Order_instInhabitedStruct_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_4();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.Order.instInhabitedCnstrKind.default`
-    pub unsafe fn init_l_Lean_Meta_Grind_Order_instInhabitedCnstrKind_default() -> u8 {
-        unsafe {
-            let x_1: u8 = 0u8;
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.Order.instInhabitedTermMapEntry.default`
-    pub unsafe fn init_l_Lean_Meta_Grind_Order_instInhabitedTermMapEntry_default()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_8();
+            let x_1: *mut lean_object = closed_14();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -906,70 +970,6 @@ pub mod init {
     pub unsafe fn init_l_Lean_Meta_Grind_Order_instInhabitedState() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_Meta_Grind_Order_instInhabitedState_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.Order.instInhabitedProofInfo.default`
-    pub unsafe fn init_l_Lean_Meta_Grind_Order_instInhabitedProofInfo_default() -> *mut lean_object
-    {
-        unsafe {
-            let x_1: *mut lean_object = closed_12();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.Order.instInhabitedWeight`
-    pub unsafe fn init_l_Lean_Meta_Grind_Order_instInhabitedWeight() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Meta_Grind_Order_instInhabitedWeight_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.Order.instInhabitedToPropagate`
-    pub unsafe fn init_l_Lean_Meta_Grind_Order_instInhabitedToPropagate() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Meta_Grind_Order_instInhabitedToPropagate_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.Order.instInhabitedProofInfo`
-    pub unsafe fn init_l_Lean_Meta_Grind_Order_instInhabitedProofInfo() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Meta_Grind_Order_instInhabitedProofInfo_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.Order.instInhabitedCnstrKind`
-    pub unsafe fn init_l_Lean_Meta_Grind_Order_instInhabitedCnstrKind() -> u8 {
-        unsafe {
-            let x_1: u8 = 0u8;
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.Order.instInhabitedToPropagate.default`
-    pub unsafe fn init_l_Lean_Meta_Grind_Order_instInhabitedToPropagate_default() -> *mut lean_object
-    {
-        unsafe {
-            let x_1: *mut lean_object = closed_13();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.Order.instInhabitedWeight.default`
-    pub unsafe fn init_l_Lean_Meta_Grind_Order_instInhabitedWeight_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_15();
             lean_inc_n(x_1, 1);
             x_1
         }

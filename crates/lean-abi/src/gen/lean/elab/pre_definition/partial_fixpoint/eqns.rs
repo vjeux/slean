@@ -216,20 +216,20 @@ pub mod init {
         }
     }
 
-    /// `Lean.Elab.PartialFixpoint.instInhabitedEqnInfo`
-    pub unsafe fn init_l_Lean_Elab_PartialFixpoint_instInhabitedEqnInfo() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Elab_PartialFixpoint_instInhabitedEqnInfo_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `Lean.Elab.PartialFixpoint.instInhabitedEqnInfo.default`
     pub unsafe fn init_l_Lean_Elab_PartialFixpoint_instInhabitedEqnInfo_default() -> *mut lean_object
     {
         unsafe {
             let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Elab.PartialFixpoint.instInhabitedEqnInfo`
+    pub unsafe fn init_l_Lean_Elab_PartialFixpoint_instInhabitedEqnInfo() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Elab_PartialFixpoint_instInhabitedEqnInfo_default;
             lean_inc_n(x_1, 1);
             x_1
         }

@@ -419,146 +419,12 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
-        fn l_Array_emptyWithCapacity(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_detectSimpleGround___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
-        static l_Lean_Compiler_LCNF_instInhabitedSimpleGroundArg_default: *mut lean_object;
-        static l_Lean_Compiler_LCNF_instInhabitedSimpleGroundExpr_default: *mut lean_object;
         static l_Lean_Compiler_LCNF_instInhabitedSimpleGroundExtState_default: *mut lean_object;
-        static l_Lean_Compiler_LCNF_instInhabitedSimpleGroundValue_default: *mut lean_object;
-        fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
         fn l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg() -> *mut lean_object;
     }
 
-    /// `Lean.Compiler.LCNF.detectSimpleGround._closed_0`
-    unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_detectSimpleGround___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    7,
-                    1,
-                );
-                lean_closure_set(c, 0, x_1);
-                c
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.detectSimpleGround._closed_1`
-    unsafe fn closed_3() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_mk_string_from_bytes(
-                "detectSimpleGround".as_ptr() as *const core::ffi::c_char,
-                18,
-            );
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.detectSimpleGround._closed_2`
-    unsafe fn closed_2() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_3();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.detectSimpleGround._closed_3`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_1();
-            let x_2: *mut lean_object = closed_2();
-            let x_3: u8 = 0u8;
-            let x_4: u8 = 2u8;
-            let x_5: *mut lean_object = lean_box(0);
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_6: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 3, 3);
-                lean_ctor_set(o, 0, x_5);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_1);
-                o
-            };
-            lean_ctor_set_uint8(x_6, 3 * 8 + 0, x_4);
-            lean_ctor_set_uint8(x_6, 3 * 8 + 1, x_4);
-            lean_ctor_set_uint8(x_6, 3 * 8 + 2, x_3);
-            x_6
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instInhabitedSimpleGroundArg.default._closed_0`
-    unsafe fn closed_4() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 1, 0);
-                lean_ctor_set(o, 0, x_1);
-                o
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instInhabitedSimpleGroundValue.default._closed_0`
-    unsafe fn closed_5() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_instInhabitedSimpleGroundArg_default;
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 1, 0);
-                lean_ctor_set(o, 0, x_1);
-                o
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instInhabitedSimpleGroundExpr.default._closed_0`
-    unsafe fn closed_7() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Array_emptyWithCapacity(lean_box(0), x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instInhabitedSimpleGroundExpr.default._closed_1`
-    unsafe fn closed_6() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_7();
-            let x_2: *mut lean_object = lean_box(0);
-            lean_inc_n(x_1, 3);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 4, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                lean_ctor_set(o, 2, x_1);
-                lean_ctor_set(o, 3, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
     /// `Lean.Compiler.LCNF.instInhabitedSimpleGroundExtState.default._closed_0`
-    unsafe fn closed_10() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg();
             x_1
@@ -566,9 +432,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.instInhabitedSimpleGroundExtState.default._closed_1`
-    unsafe fn closed_9() -> *mut lean_object {
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_10();
+            let x_1: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let o = lean_alloc_ctor(0, 1, 0);
@@ -580,10 +446,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.instInhabitedSimpleGroundExtState.default._closed_2`
-    unsafe fn closed_8() -> *mut lean_object {
+    unsafe fn closed_0() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_9();
+            let x_2: *mut lean_object = closed_1();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(0, 2, 0);
@@ -595,69 +461,11 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.detectSimpleGround`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_detectSimpleGround() -> *mut lean_object {
+    /// `Lean.Compiler.LCNF.instInhabitedSimpleGroundExtState.default`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedSimpleGroundExtState_default()
+    -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instInhabitedSimpleGroundArg.default`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedSimpleGroundArg_default()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_4();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.compileToSimpleGroundExpr.compileNonFinalLet._boxed_const_1`
-    pub unsafe fn init_l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_compileToSimpleGroundExpr_compileNonFinalLet___boxed__const__1()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: u64 = 0u64;
-            let x_2: *mut lean_object = lean_box_uint64(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instInhabitedSimpleGroundArg`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedSimpleGroundArg() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_instInhabitedSimpleGroundArg_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instInhabitedSimpleGroundValue.default`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedSimpleGroundValue_default()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_5();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.instInhabitedSimpleGroundValue`
-    pub unsafe fn init_l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_instInhabitedSimpleGroundValue()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_instInhabitedSimpleGroundValue_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instInhabitedSimpleGroundExpr.default`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedSimpleGroundExpr_default()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_6();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -669,25 +477,6 @@ pub mod init {
         unsafe {
             let x_1: *mut lean_object =
                 l_Lean_Compiler_LCNF_instInhabitedSimpleGroundExtState_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instInhabitedSimpleGroundExpr`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedSimpleGroundExpr() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_instInhabitedSimpleGroundExpr_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.instInhabitedSimpleGroundExtState.default`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedSimpleGroundExtState_default()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_8();
             lean_inc_n(x_1, 1);
             x_1
         }

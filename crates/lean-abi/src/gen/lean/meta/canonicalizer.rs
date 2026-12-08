@@ -125,35 +125,44 @@ pub mod init {
             a0: *mut lean_object,
             a1: *mut lean_object,
         ) -> *mut lean_object;
-        fn l_Lean_Meta_Canonicalizer_instBEqExprVisited___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Meta_Canonicalizer_instHashableExprVisited___lam__0___boxed(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
         static l_Lean_Meta_Canonicalizer_instInhabitedExprVisited_default: *mut lean_object;
         fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
     }
 
-    /// `Lean.Meta.Canonicalizer.instBEqExprVisited._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
+    /// `Lean.Meta.Canonicalizer.instInhabitedExprVisited.default._closed_0`
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Canonicalizer_instBEqExprVisited___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "_inhabitedExprDummy".as_ptr() as *const core::ffi::c_char,
+                19,
+            );
             x_1
         }
     }
 
+    /// `Lean.Meta.Canonicalizer.instInhabitedExprVisited.default._closed_1`
+    unsafe fn closed_1() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_2();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.Canonicalizer.instInhabitedExprVisited.default._closed_2`
+    unsafe fn closed_0() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_1();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
+            x_3
+        }
+    }
+
     /// `Lean.Meta.Canonicalizer.instInhabitedState._closed_0`
-    unsafe fn closed_3() -> *mut lean_object {
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(16);
@@ -163,9 +172,9 @@ pub mod init {
     }
 
     /// `Lean.Meta.Canonicalizer.instInhabitedState._closed_1`
-    unsafe fn closed_2() -> *mut lean_object {
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_5();
             let x_2: *mut lean_object = lean_box(0);
             lean_inc_n(x_1, 1);
             let x_3: *mut lean_object = {
@@ -179,9 +188,9 @@ pub mod init {
     }
 
     /// `Lean.Meta.Canonicalizer.instInhabitedState._closed_2`
-    unsafe fn closed_1() -> *mut lean_object {
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_2();
+            let x_1: *mut lean_object = closed_4();
             lean_inc_n(x_1, 2);
             let x_2: *mut lean_object = {
                 let o = lean_alloc_ctor(0, 2, 0);
@@ -193,51 +202,13 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Canonicalizer.instHashableExprVisited._closed_0`
-    unsafe fn closed_4() -> *mut lean_object {
+    /// `Lean.Meta.Canonicalizer.instInhabitedExprVisited.default`
+    pub unsafe fn init_l_Lean_Meta_Canonicalizer_instInhabitedExprVisited_default()
+    -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Canonicalizer_instHashableExprVisited___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Canonicalizer.instInhabitedExprVisited.default._closed_0`
-    unsafe fn closed_7() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_mk_string_from_bytes(
-                "_inhabitedExprDummy".as_ptr() as *const core::ffi::c_char,
-                19,
-            );
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Canonicalizer.instInhabitedExprVisited.default._closed_1`
-    unsafe fn closed_6() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_7();
+            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Canonicalizer.instInhabitedExprVisited.default._closed_2`
-    unsafe fn closed_5() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_6();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
-            x_3
+            x_1
         }
     }
 
@@ -250,50 +221,12 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Canonicalizer.instBEqExprVisited`
-    pub unsafe fn init_l_Lean_Meta_Canonicalizer_instBEqExprVisited() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `Lean.Meta.Canonicalizer.instInhabitedState`
     pub unsafe fn init_l_Lean_Meta_Canonicalizer_instInhabitedState() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1();
+            let x_1: *mut lean_object = closed_3();
             lean_inc_n(x_1, 1);
             x_1
-        }
-    }
-
-    /// `Lean.Meta.Canonicalizer.instHashableExprVisited`
-    pub unsafe fn init_l_Lean_Meta_Canonicalizer_instHashableExprVisited() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_4();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Canonicalizer.instInhabitedExprVisited.default`
-    pub unsafe fn init_l_Lean_Meta_Canonicalizer_instInhabitedExprVisited_default()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_5();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Meta.Canonicalizer.0.Lean.Meta.Canonicalizer.mkKey._boxed_const_1`
-    pub unsafe fn init_l___private_Lean_Meta_Canonicalizer_0__Lean_Meta_Canonicalizer_mkKey___boxed__const__1()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: u64 = 1723u64;
-            let x_2: *mut lean_object = lean_box_uint64(x_1);
-            x_2
         }
     }
 }

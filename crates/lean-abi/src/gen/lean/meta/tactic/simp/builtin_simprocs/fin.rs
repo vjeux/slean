@@ -426,25 +426,10 @@ pub mod init {
         ) -> *mut lean_object;
         fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
         fn l_Lean_Name_mkStr2(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-        fn l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_instReprValue_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-    }
-
-    /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_instReprValue_repr___boxed as *mut core::ffi::c_void, 2, 0);
-                c
-            };
-            x_1
-        }
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceSucc.declare_36._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.791383148._hygCtx._hyg.20`
-    unsafe fn closed_2() -> *mut lean_object {
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("reduceSucc".as_ptr() as *const core::ffi::c_char, 10);
@@ -453,7 +438,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceOp._redArg._closed_7`
-    unsafe fn closed_3() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Fin".as_ptr() as *const core::ffi::c_char, 3);
@@ -462,10 +447,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceSucc.declare_36._closed_1._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.791383148._hygCtx._hyg.20`
-    unsafe fn closed_1() -> *mut lean_object {
+    unsafe fn closed_0() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_2();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -474,7 +459,7 @@ pub mod init {
     }
 
     /// `Fin.reduceSucc._redArg._closed_0`
-    unsafe fn closed_7() -> *mut lean_object {
+    unsafe fn closed_6() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("succ".as_ptr() as *const core::ffi::c_char, 4);
@@ -483,10 +468,10 @@ pub mod init {
     }
 
     /// `Fin.reduceSucc._redArg._closed_1`
-    unsafe fn closed_6() -> *mut lean_object {
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_7();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_6();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -495,10 +480,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceSucc.declare_36._closed_2._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.791383148._hygCtx._hyg.20`
-    unsafe fn closed_5() -> *mut lean_object {
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(2);
-            let x_2: *mut lean_object = closed_6();
+            let x_2: *mut lean_object = closed_5();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(4, 2, 0);
@@ -511,10 +496,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceSucc.declare_36._closed_3._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.791383148._hygCtx._hyg.20`
-    unsafe fn closed_4() -> *mut lean_object {
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_5();
+            let x_2: *mut lean_object = closed_4();
             let x_3: *mut lean_object = lean_box(3);
             let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
             lean_inc_n(x_2, 1);
@@ -526,7 +511,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceSucc._regBuiltin.Fin.reduceSucc.declare_1._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.791383148._hygCtx._hyg.22`
-    unsafe fn closed_8() -> *mut lean_object {
+    unsafe fn closed_7() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c =
@@ -543,7 +528,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceRev.declare_41._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.1908203373._hygCtx._hyg.20`
-    unsafe fn closed_10() -> *mut lean_object {
+    unsafe fn closed_9() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("reduceRev".as_ptr() as *const core::ffi::c_char, 9);
@@ -552,10 +537,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceRev.declare_41._closed_1._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.1908203373._hygCtx._hyg.20`
-    unsafe fn closed_9() -> *mut lean_object {
+    unsafe fn closed_8() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_10();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_9();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -564,7 +549,7 @@ pub mod init {
     }
 
     /// `Fin.reduceRev._redArg._closed_0`
-    unsafe fn closed_14() -> *mut lean_object {
+    unsafe fn closed_13() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("rev".as_ptr() as *const core::ffi::c_char, 3);
@@ -573,10 +558,10 @@ pub mod init {
     }
 
     /// `Fin.reduceRev._redArg._closed_1`
-    unsafe fn closed_13() -> *mut lean_object {
+    unsafe fn closed_12() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_14();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_13();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -585,10 +570,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceRev.declare_41._closed_2._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.1908203373._hygCtx._hyg.20`
-    unsafe fn closed_12() -> *mut lean_object {
+    unsafe fn closed_11() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(2);
-            let x_2: *mut lean_object = closed_13();
+            let x_2: *mut lean_object = closed_12();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(4, 2, 0);
@@ -601,10 +586,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceRev.declare_41._closed_3._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.1908203373._hygCtx._hyg.20`
-    unsafe fn closed_11() -> *mut lean_object {
+    unsafe fn closed_10() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_12();
+            let x_2: *mut lean_object = closed_11();
             let x_3: *mut lean_object = lean_box(3);
             let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
             lean_inc_n(x_2, 1);
@@ -616,7 +601,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceRev._regBuiltin.Fin.reduceRev.declare_1._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.1908203373._hygCtx._hyg.22`
-    unsafe fn closed_15() -> *mut lean_object {
+    unsafe fn closed_14() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reduceRev___boxed as *mut core::ffi::c_void, 9, 0);
@@ -632,7 +617,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceLast.declare_46._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2283357283._hygCtx._hyg.20`
-    unsafe fn closed_17() -> *mut lean_object {
+    unsafe fn closed_16() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("reduceLast".as_ptr() as *const core::ffi::c_char, 10);
@@ -641,10 +626,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceLast.declare_46._closed_1._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2283357283._hygCtx._hyg.20`
-    unsafe fn closed_16() -> *mut lean_object {
+    unsafe fn closed_15() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_17();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_16();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -653,7 +638,7 @@ pub mod init {
     }
 
     /// `Fin.reduceLast._redArg._closed_0`
-    unsafe fn closed_21() -> *mut lean_object {
+    unsafe fn closed_20() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("last".as_ptr() as *const core::ffi::c_char, 4);
@@ -662,10 +647,10 @@ pub mod init {
     }
 
     /// `Fin.reduceLast._redArg._closed_1`
-    unsafe fn closed_20() -> *mut lean_object {
+    unsafe fn closed_19() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_21();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -674,10 +659,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceLast.declare_46._closed_2._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2283357283._hygCtx._hyg.20`
-    unsafe fn closed_19() -> *mut lean_object {
+    unsafe fn closed_18() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(1);
-            let x_2: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_19();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(4, 2, 0);
@@ -690,10 +675,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceLast.declare_46._closed_3._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2283357283._hygCtx._hyg.20`
-    unsafe fn closed_18() -> *mut lean_object {
+    unsafe fn closed_17() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_19();
+            let x_2: *mut lean_object = closed_18();
             let x_3: *mut lean_object = lean_box(2);
             let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
             lean_inc_n(x_2, 1);
@@ -704,7 +689,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceLast._regBuiltin.Fin.reduceLast.declare_1._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2283357283._hygCtx._hyg.22`
-    unsafe fn closed_22() -> *mut lean_object {
+    unsafe fn closed_21() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c =
@@ -721,7 +706,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceAdd.declare_51._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2030378594._hygCtx._hyg.27`
-    unsafe fn closed_24() -> *mut lean_object {
+    unsafe fn closed_23() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("reduceAdd".as_ptr() as *const core::ffi::c_char, 9);
@@ -730,10 +715,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceAdd.declare_51._closed_1._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2030378594._hygCtx._hyg.27`
-    unsafe fn closed_23() -> *mut lean_object {
+    unsafe fn closed_22() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_24();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_23();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -742,9 +727,9 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceOp._redArg._closed_8`
-    unsafe fn closed_27() -> *mut lean_object {
+    unsafe fn closed_26() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
             x_2
@@ -752,10 +737,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceAdd.declare_51._closed_3._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2030378594._hygCtx._hyg.27`
-    unsafe fn closed_26() -> *mut lean_object {
+    unsafe fn closed_25() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(1);
-            let x_2: *mut lean_object = closed_27();
+            let x_2: *mut lean_object = closed_26();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(4, 2, 0);
@@ -768,7 +753,7 @@ pub mod init {
     }
 
     /// `Fin.reduceAdd._redArg._closed_1`
-    unsafe fn closed_30() -> *mut lean_object {
+    unsafe fn closed_29() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("hAdd".as_ptr() as *const core::ffi::c_char, 4);
@@ -777,7 +762,7 @@ pub mod init {
     }
 
     /// `Fin.reduceAdd._redArg._closed_0`
-    unsafe fn closed_31() -> *mut lean_object {
+    unsafe fn closed_30() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("HAdd".as_ptr() as *const core::ffi::c_char, 4);
@@ -786,10 +771,10 @@ pub mod init {
     }
 
     /// `Fin.reduceAdd._redArg._closed_2`
-    unsafe fn closed_29() -> *mut lean_object {
+    unsafe fn closed_28() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_30();
-            let x_2: *mut lean_object = closed_31();
+            let x_1: *mut lean_object = closed_29();
+            let x_2: *mut lean_object = closed_30();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -798,10 +783,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceAdd.declare_51._closed_2._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2030378594._hygCtx._hyg.27`
-    unsafe fn closed_28() -> *mut lean_object {
+    unsafe fn closed_27() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(6);
-            let x_2: *mut lean_object = closed_29();
+            let x_2: *mut lean_object = closed_28();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(4, 2, 0);
@@ -814,11 +799,11 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceAdd.declare_51._closed_4._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2030378594._hygCtx._hyg.27`
-    unsafe fn closed_25() -> *mut lean_object {
+    unsafe fn closed_24() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_26();
-            let x_3: *mut lean_object = closed_28();
+            let x_2: *mut lean_object = closed_25();
+            let x_3: *mut lean_object = closed_27();
             let x_4: *mut lean_object = lean_box(10);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -838,7 +823,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceAdd._regBuiltin.Fin.reduceAdd.declare_1._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2030378594._hygCtx._hyg.29`
-    unsafe fn closed_32() -> *mut lean_object {
+    unsafe fn closed_31() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reduceAdd___boxed as *mut core::ffi::c_void, 9, 0);
@@ -854,7 +839,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceMul.declare_56._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.3294261355._hygCtx._hyg.27`
-    unsafe fn closed_34() -> *mut lean_object {
+    unsafe fn closed_33() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("reduceMul".as_ptr() as *const core::ffi::c_char, 9);
@@ -863,10 +848,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceMul.declare_56._closed_1._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.3294261355._hygCtx._hyg.27`
-    unsafe fn closed_33() -> *mut lean_object {
+    unsafe fn closed_32() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_34();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_33();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -875,7 +860,7 @@ pub mod init {
     }
 
     /// `Fin.reduceMul._redArg._closed_1`
-    unsafe fn closed_38() -> *mut lean_object {
+    unsafe fn closed_37() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("hMul".as_ptr() as *const core::ffi::c_char, 4);
@@ -884,7 +869,7 @@ pub mod init {
     }
 
     /// `Fin.reduceMul._redArg._closed_0`
-    unsafe fn closed_39() -> *mut lean_object {
+    unsafe fn closed_38() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("HMul".as_ptr() as *const core::ffi::c_char, 4);
@@ -893,10 +878,10 @@ pub mod init {
     }
 
     /// `Fin.reduceMul._redArg._closed_2`
-    unsafe fn closed_37() -> *mut lean_object {
+    unsafe fn closed_36() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_38();
-            let x_2: *mut lean_object = closed_39();
+            let x_1: *mut lean_object = closed_37();
+            let x_2: *mut lean_object = closed_38();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -905,10 +890,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceMul.declare_56._closed_2._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.3294261355._hygCtx._hyg.27`
-    unsafe fn closed_36() -> *mut lean_object {
+    unsafe fn closed_35() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(6);
-            let x_2: *mut lean_object = closed_37();
+            let x_2: *mut lean_object = closed_36();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(4, 2, 0);
@@ -921,11 +906,11 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceMul.declare_56._closed_3._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.3294261355._hygCtx._hyg.27`
-    unsafe fn closed_35() -> *mut lean_object {
+    unsafe fn closed_34() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_26();
-            let x_3: *mut lean_object = closed_36();
+            let x_2: *mut lean_object = closed_25();
+            let x_3: *mut lean_object = closed_35();
             let x_4: *mut lean_object = lean_box(10);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -945,7 +930,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceMul._regBuiltin.Fin.reduceMul.declare_1._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.3294261355._hygCtx._hyg.29`
-    unsafe fn closed_40() -> *mut lean_object {
+    unsafe fn closed_39() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reduceMul___boxed as *mut core::ffi::c_void, 9, 0);
@@ -961,7 +946,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceSub.declare_61._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.3249477966._hygCtx._hyg.27`
-    unsafe fn closed_42() -> *mut lean_object {
+    unsafe fn closed_41() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("reduceSub".as_ptr() as *const core::ffi::c_char, 9);
@@ -970,10 +955,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceSub.declare_61._closed_1._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.3249477966._hygCtx._hyg.27`
-    unsafe fn closed_41() -> *mut lean_object {
+    unsafe fn closed_40() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_42();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_41();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -982,7 +967,7 @@ pub mod init {
     }
 
     /// `Fin.reduceSub._redArg._closed_1`
-    unsafe fn closed_46() -> *mut lean_object {
+    unsafe fn closed_45() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("hSub".as_ptr() as *const core::ffi::c_char, 4);
@@ -991,7 +976,7 @@ pub mod init {
     }
 
     /// `Fin.reduceSub._redArg._closed_0`
-    unsafe fn closed_47() -> *mut lean_object {
+    unsafe fn closed_46() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("HSub".as_ptr() as *const core::ffi::c_char, 4);
@@ -1000,10 +985,10 @@ pub mod init {
     }
 
     /// `Fin.reduceSub._redArg._closed_2`
-    unsafe fn closed_45() -> *mut lean_object {
+    unsafe fn closed_44() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_46();
-            let x_2: *mut lean_object = closed_47();
+            let x_1: *mut lean_object = closed_45();
+            let x_2: *mut lean_object = closed_46();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -1012,10 +997,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceSub.declare_61._closed_2._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.3249477966._hygCtx._hyg.27`
-    unsafe fn closed_44() -> *mut lean_object {
+    unsafe fn closed_43() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(6);
-            let x_2: *mut lean_object = closed_45();
+            let x_2: *mut lean_object = closed_44();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(4, 2, 0);
@@ -1028,11 +1013,11 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceSub.declare_61._closed_3._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.3249477966._hygCtx._hyg.27`
-    unsafe fn closed_43() -> *mut lean_object {
+    unsafe fn closed_42() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_26();
-            let x_3: *mut lean_object = closed_44();
+            let x_2: *mut lean_object = closed_25();
+            let x_3: *mut lean_object = closed_43();
             let x_4: *mut lean_object = lean_box(10);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -1052,7 +1037,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceSub._regBuiltin.Fin.reduceSub.declare_1._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.3249477966._hygCtx._hyg.29`
-    unsafe fn closed_48() -> *mut lean_object {
+    unsafe fn closed_47() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reduceSub___boxed as *mut core::ffi::c_void, 9, 0);
@@ -1068,7 +1053,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceDiv.declare_66._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.3177220161._hygCtx._hyg.27`
-    unsafe fn closed_50() -> *mut lean_object {
+    unsafe fn closed_49() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("reduceDiv".as_ptr() as *const core::ffi::c_char, 9);
@@ -1077,10 +1062,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceDiv.declare_66._closed_1._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.3177220161._hygCtx._hyg.27`
-    unsafe fn closed_49() -> *mut lean_object {
+    unsafe fn closed_48() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_50();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_49();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -1089,7 +1074,7 @@ pub mod init {
     }
 
     /// `Fin.reduceDiv._redArg._closed_1`
-    unsafe fn closed_54() -> *mut lean_object {
+    unsafe fn closed_53() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("hDiv".as_ptr() as *const core::ffi::c_char, 4);
@@ -1098,7 +1083,7 @@ pub mod init {
     }
 
     /// `Fin.reduceDiv._redArg._closed_0`
-    unsafe fn closed_55() -> *mut lean_object {
+    unsafe fn closed_54() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("HDiv".as_ptr() as *const core::ffi::c_char, 4);
@@ -1107,10 +1092,10 @@ pub mod init {
     }
 
     /// `Fin.reduceDiv._redArg._closed_2`
-    unsafe fn closed_53() -> *mut lean_object {
+    unsafe fn closed_52() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_54();
-            let x_2: *mut lean_object = closed_55();
+            let x_1: *mut lean_object = closed_53();
+            let x_2: *mut lean_object = closed_54();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -1119,10 +1104,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceDiv.declare_66._closed_2._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.3177220161._hygCtx._hyg.27`
-    unsafe fn closed_52() -> *mut lean_object {
+    unsafe fn closed_51() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(6);
-            let x_2: *mut lean_object = closed_53();
+            let x_2: *mut lean_object = closed_52();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(4, 2, 0);
@@ -1135,11 +1120,11 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceDiv.declare_66._closed_3._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.3177220161._hygCtx._hyg.27`
-    unsafe fn closed_51() -> *mut lean_object {
+    unsafe fn closed_50() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_26();
-            let x_3: *mut lean_object = closed_52();
+            let x_2: *mut lean_object = closed_25();
+            let x_3: *mut lean_object = closed_51();
             let x_4: *mut lean_object = lean_box(10);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -1159,7 +1144,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceDiv._regBuiltin.Fin.reduceDiv.declare_1._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.3177220161._hygCtx._hyg.29`
-    unsafe fn closed_56() -> *mut lean_object {
+    unsafe fn closed_55() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reduceDiv___boxed as *mut core::ffi::c_void, 9, 0);
@@ -1175,7 +1160,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceMod.declare_71._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.1376000905._hygCtx._hyg.27`
-    unsafe fn closed_58() -> *mut lean_object {
+    unsafe fn closed_57() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("reduceMod".as_ptr() as *const core::ffi::c_char, 9);
@@ -1184,10 +1169,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceMod.declare_71._closed_1._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.1376000905._hygCtx._hyg.27`
-    unsafe fn closed_57() -> *mut lean_object {
+    unsafe fn closed_56() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_58();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_57();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -1196,7 +1181,7 @@ pub mod init {
     }
 
     /// `Fin.reduceMod._redArg._closed_1`
-    unsafe fn closed_62() -> *mut lean_object {
+    unsafe fn closed_61() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("hMod".as_ptr() as *const core::ffi::c_char, 4);
@@ -1205,7 +1190,7 @@ pub mod init {
     }
 
     /// `Fin.reduceMod._redArg._closed_0`
-    unsafe fn closed_63() -> *mut lean_object {
+    unsafe fn closed_62() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("HMod".as_ptr() as *const core::ffi::c_char, 4);
@@ -1214,10 +1199,10 @@ pub mod init {
     }
 
     /// `Fin.reduceMod._redArg._closed_2`
-    unsafe fn closed_61() -> *mut lean_object {
+    unsafe fn closed_60() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_62();
-            let x_2: *mut lean_object = closed_63();
+            let x_1: *mut lean_object = closed_61();
+            let x_2: *mut lean_object = closed_62();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -1226,10 +1211,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceMod.declare_71._closed_2._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.1376000905._hygCtx._hyg.27`
-    unsafe fn closed_60() -> *mut lean_object {
+    unsafe fn closed_59() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(6);
-            let x_2: *mut lean_object = closed_61();
+            let x_2: *mut lean_object = closed_60();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(4, 2, 0);
@@ -1242,11 +1227,11 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceMod.declare_71._closed_3._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.1376000905._hygCtx._hyg.27`
-    unsafe fn closed_59() -> *mut lean_object {
+    unsafe fn closed_58() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_26();
-            let x_3: *mut lean_object = closed_60();
+            let x_2: *mut lean_object = closed_25();
+            let x_3: *mut lean_object = closed_59();
             let x_4: *mut lean_object = lean_box(10);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -1266,7 +1251,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceMod._regBuiltin.Fin.reduceMod.declare_1._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.1376000905._hygCtx._hyg.29`
-    unsafe fn closed_64() -> *mut lean_object {
+    unsafe fn closed_63() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reduceMod___boxed as *mut core::ffi::c_void, 9, 0);
@@ -1282,7 +1267,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reducePow.declare_76._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.111440985._hygCtx._hyg.27`
-    unsafe fn closed_66() -> *mut lean_object {
+    unsafe fn closed_65() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("reducePow".as_ptr() as *const core::ffi::c_char, 9);
@@ -1291,10 +1276,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reducePow.declare_76._closed_1._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.111440985._hygCtx._hyg.27`
-    unsafe fn closed_65() -> *mut lean_object {
+    unsafe fn closed_64() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_66();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_65();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -1303,7 +1288,7 @@ pub mod init {
     }
 
     /// `Fin.reducePow._redArg._closed_1`
-    unsafe fn closed_70() -> *mut lean_object {
+    unsafe fn closed_69() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("hPow".as_ptr() as *const core::ffi::c_char, 4);
@@ -1312,7 +1297,7 @@ pub mod init {
     }
 
     /// `Fin.reducePow._redArg._closed_0`
-    unsafe fn closed_71() -> *mut lean_object {
+    unsafe fn closed_70() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("HPow".as_ptr() as *const core::ffi::c_char, 4);
@@ -1321,10 +1306,10 @@ pub mod init {
     }
 
     /// `Fin.reducePow._redArg._closed_2`
-    unsafe fn closed_69() -> *mut lean_object {
+    unsafe fn closed_68() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_70();
-            let x_2: *mut lean_object = closed_71();
+            let x_1: *mut lean_object = closed_69();
+            let x_2: *mut lean_object = closed_70();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -1333,10 +1318,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reducePow.declare_76._closed_2._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.111440985._hygCtx._hyg.27`
-    unsafe fn closed_68() -> *mut lean_object {
+    unsafe fn closed_67() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(6);
-            let x_2: *mut lean_object = closed_69();
+            let x_2: *mut lean_object = closed_68();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(4, 2, 0);
@@ -1349,11 +1334,11 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reducePow.declare_76._closed_3._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.111440985._hygCtx._hyg.27`
-    unsafe fn closed_67() -> *mut lean_object {
+    unsafe fn closed_66() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_26();
-            let x_3: *mut lean_object = closed_68();
+            let x_2: *mut lean_object = closed_25();
+            let x_3: *mut lean_object = closed_67();
             let x_4: *mut lean_object = lean_box(9);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -1372,7 +1357,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reducePow._regBuiltin.Fin.reducePow.declare_1._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.111440985._hygCtx._hyg.29`
-    unsafe fn closed_72() -> *mut lean_object {
+    unsafe fn closed_71() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reducePow___boxed as *mut core::ffi::c_void, 9, 0);
@@ -1388,7 +1373,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceAnd.declare_81._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.466245808._hygCtx._hyg.27`
-    unsafe fn closed_74() -> *mut lean_object {
+    unsafe fn closed_73() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("reduceAnd".as_ptr() as *const core::ffi::c_char, 9);
@@ -1397,10 +1382,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceAnd.declare_81._closed_1._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.466245808._hygCtx._hyg.27`
-    unsafe fn closed_73() -> *mut lean_object {
+    unsafe fn closed_72() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_74();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_73();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -1409,7 +1394,7 @@ pub mod init {
     }
 
     /// `Fin.reduceAnd._redArg._closed_1`
-    unsafe fn closed_78() -> *mut lean_object {
+    unsafe fn closed_77() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("hAnd".as_ptr() as *const core::ffi::c_char, 4);
@@ -1418,7 +1403,7 @@ pub mod init {
     }
 
     /// `Fin.reduceAnd._redArg._closed_0`
-    unsafe fn closed_79() -> *mut lean_object {
+    unsafe fn closed_78() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("HAnd".as_ptr() as *const core::ffi::c_char, 4);
@@ -1427,10 +1412,10 @@ pub mod init {
     }
 
     /// `Fin.reduceAnd._redArg._closed_2`
-    unsafe fn closed_77() -> *mut lean_object {
+    unsafe fn closed_76() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_78();
-            let x_2: *mut lean_object = closed_79();
+            let x_1: *mut lean_object = closed_77();
+            let x_2: *mut lean_object = closed_78();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -1439,10 +1424,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceAnd.declare_81._closed_2._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.466245808._hygCtx._hyg.27`
-    unsafe fn closed_76() -> *mut lean_object {
+    unsafe fn closed_75() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(6);
-            let x_2: *mut lean_object = closed_77();
+            let x_2: *mut lean_object = closed_76();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(4, 2, 0);
@@ -1455,11 +1440,11 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceAnd.declare_81._closed_3._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.466245808._hygCtx._hyg.27`
-    unsafe fn closed_75() -> *mut lean_object {
+    unsafe fn closed_74() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_26();
-            let x_3: *mut lean_object = closed_76();
+            let x_2: *mut lean_object = closed_25();
+            let x_3: *mut lean_object = closed_75();
             let x_4: *mut lean_object = lean_box(10);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -1479,7 +1464,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceAnd._regBuiltin.Fin.reduceAnd.declare_1._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.466245808._hygCtx._hyg.29`
-    unsafe fn closed_80() -> *mut lean_object {
+    unsafe fn closed_79() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reduceAnd___boxed as *mut core::ffi::c_void, 9, 0);
@@ -1495,7 +1480,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceOr.declare_86._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.1854448451._hygCtx._hyg.27`
-    unsafe fn closed_82() -> *mut lean_object {
+    unsafe fn closed_81() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("reduceOr".as_ptr() as *const core::ffi::c_char, 8);
@@ -1504,10 +1489,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceOr.declare_86._closed_1._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.1854448451._hygCtx._hyg.27`
-    unsafe fn closed_81() -> *mut lean_object {
+    unsafe fn closed_80() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_82();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_81();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -1516,7 +1501,7 @@ pub mod init {
     }
 
     /// `Fin.reduceOr._redArg._closed_1`
-    unsafe fn closed_86() -> *mut lean_object {
+    unsafe fn closed_85() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("hOr".as_ptr() as *const core::ffi::c_char, 3);
@@ -1525,7 +1510,7 @@ pub mod init {
     }
 
     /// `Fin.reduceOr._redArg._closed_0`
-    unsafe fn closed_87() -> *mut lean_object {
+    unsafe fn closed_86() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("HOr".as_ptr() as *const core::ffi::c_char, 3);
@@ -1534,10 +1519,10 @@ pub mod init {
     }
 
     /// `Fin.reduceOr._redArg._closed_2`
-    unsafe fn closed_85() -> *mut lean_object {
+    unsafe fn closed_84() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_86();
-            let x_2: *mut lean_object = closed_87();
+            let x_1: *mut lean_object = closed_85();
+            let x_2: *mut lean_object = closed_86();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -1546,10 +1531,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceOr.declare_86._closed_2._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.1854448451._hygCtx._hyg.27`
-    unsafe fn closed_84() -> *mut lean_object {
+    unsafe fn closed_83() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(6);
-            let x_2: *mut lean_object = closed_85();
+            let x_2: *mut lean_object = closed_84();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(4, 2, 0);
@@ -1562,11 +1547,11 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceOr.declare_86._closed_3._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.1854448451._hygCtx._hyg.27`
-    unsafe fn closed_83() -> *mut lean_object {
+    unsafe fn closed_82() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_26();
-            let x_3: *mut lean_object = closed_84();
+            let x_2: *mut lean_object = closed_25();
+            let x_3: *mut lean_object = closed_83();
             let x_4: *mut lean_object = lean_box(10);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -1586,7 +1571,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceOr._regBuiltin.Fin.reduceOr.declare_1._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.1854448451._hygCtx._hyg.29`
-    unsafe fn closed_88() -> *mut lean_object {
+    unsafe fn closed_87() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reduceOr___boxed as *mut core::ffi::c_void, 9, 0);
@@ -1602,7 +1587,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceXor.declare_91._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2860328996._hygCtx._hyg.27`
-    unsafe fn closed_90() -> *mut lean_object {
+    unsafe fn closed_89() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("reduceXor".as_ptr() as *const core::ffi::c_char, 9);
@@ -1611,10 +1596,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceXor.declare_91._closed_1._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2860328996._hygCtx._hyg.27`
-    unsafe fn closed_89() -> *mut lean_object {
+    unsafe fn closed_88() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_90();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_89();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -1623,7 +1608,7 @@ pub mod init {
     }
 
     /// `Fin.reduceXor._redArg._closed_1`
-    unsafe fn closed_94() -> *mut lean_object {
+    unsafe fn closed_93() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("hXor".as_ptr() as *const core::ffi::c_char, 4);
@@ -1632,7 +1617,7 @@ pub mod init {
     }
 
     /// `Fin.reduceXor._redArg._closed_0`
-    unsafe fn closed_95() -> *mut lean_object {
+    unsafe fn closed_94() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("HXor".as_ptr() as *const core::ffi::c_char, 4);
@@ -1641,10 +1626,10 @@ pub mod init {
     }
 
     /// `Fin.reduceXor._redArg._closed_2`
-    unsafe fn closed_93() -> *mut lean_object {
+    unsafe fn closed_92() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_94();
-            let x_2: *mut lean_object = closed_95();
+            let x_1: *mut lean_object = closed_93();
+            let x_2: *mut lean_object = closed_94();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -1653,10 +1638,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceXor.declare_91._closed_2._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2860328996._hygCtx._hyg.27`
-    unsafe fn closed_92() -> *mut lean_object {
+    unsafe fn closed_91() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(6);
-            let x_2: *mut lean_object = closed_93();
+            let x_2: *mut lean_object = closed_92();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(4, 2, 0);
@@ -1669,11 +1654,11 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceXor.declare_91._closed_3._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2860328996._hygCtx._hyg.27`
-    unsafe fn closed_91() -> *mut lean_object {
+    unsafe fn closed_90() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_26();
-            let x_3: *mut lean_object = closed_92();
+            let x_2: *mut lean_object = closed_25();
+            let x_3: *mut lean_object = closed_91();
             let x_4: *mut lean_object = lean_box(10);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -1693,7 +1678,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceXor._regBuiltin.Fin.reduceXor.declare_1._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2860328996._hygCtx._hyg.29`
-    unsafe fn closed_96() -> *mut lean_object {
+    unsafe fn closed_95() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reduceXor___boxed as *mut core::ffi::c_void, 9, 0);
@@ -1709,7 +1694,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceShiftLeft.declare_96._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.129210052._hygCtx._hyg.27`
-    unsafe fn closed_98() -> *mut lean_object {
+    unsafe fn closed_97() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "reduceShiftLeft".as_ptr() as *const core::ffi::c_char,
@@ -1720,10 +1705,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceShiftLeft.declare_96._closed_1._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.129210052._hygCtx._hyg.27`
-    unsafe fn closed_97() -> *mut lean_object {
+    unsafe fn closed_96() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_98();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_97();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -1732,7 +1717,7 @@ pub mod init {
     }
 
     /// `Fin.reduceShiftLeft._redArg._closed_1`
-    unsafe fn closed_102() -> *mut lean_object {
+    unsafe fn closed_101() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("hShiftLeft".as_ptr() as *const core::ffi::c_char, 10);
@@ -1741,7 +1726,7 @@ pub mod init {
     }
 
     /// `Fin.reduceShiftLeft._redArg._closed_0`
-    unsafe fn closed_103() -> *mut lean_object {
+    unsafe fn closed_102() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("HShiftLeft".as_ptr() as *const core::ffi::c_char, 10);
@@ -1750,10 +1735,10 @@ pub mod init {
     }
 
     /// `Fin.reduceShiftLeft._redArg._closed_2`
-    unsafe fn closed_101() -> *mut lean_object {
+    unsafe fn closed_100() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_102();
-            let x_2: *mut lean_object = closed_103();
+            let x_1: *mut lean_object = closed_101();
+            let x_2: *mut lean_object = closed_102();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -1762,10 +1747,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceShiftLeft.declare_96._closed_2._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.129210052._hygCtx._hyg.27`
-    unsafe fn closed_100() -> *mut lean_object {
+    unsafe fn closed_99() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(6);
-            let x_2: *mut lean_object = closed_101();
+            let x_2: *mut lean_object = closed_100();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(4, 2, 0);
@@ -1778,11 +1763,11 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceShiftLeft.declare_96._closed_3._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.129210052._hygCtx._hyg.27`
-    unsafe fn closed_99() -> *mut lean_object {
+    unsafe fn closed_98() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_26();
+            let x_1: *mut lean_object = closed_25();
             let x_2: *mut lean_object = lean_box(0);
-            let x_3: *mut lean_object = closed_100();
+            let x_3: *mut lean_object = closed_99();
             let x_4: *mut lean_object = lean_box(8);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -1800,7 +1785,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceShiftLeft._regBuiltin.Fin.reduceShiftLeft.declare_1._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.129210052._hygCtx._hyg.29`
-    unsafe fn closed_104() -> *mut lean_object {
+    unsafe fn closed_103() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -1820,7 +1805,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceShiftRight.declare_101._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.4137178727._hygCtx._hyg.27`
-    unsafe fn closed_106() -> *mut lean_object {
+    unsafe fn closed_105() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "reduceShiftRight".as_ptr() as *const core::ffi::c_char,
@@ -1831,10 +1816,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceShiftRight.declare_101._closed_1._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.4137178727._hygCtx._hyg.27`
-    unsafe fn closed_105() -> *mut lean_object {
+    unsafe fn closed_104() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_106();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_105();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -1843,7 +1828,7 @@ pub mod init {
     }
 
     /// `Fin.reduceShiftRight._redArg._closed_1`
-    unsafe fn closed_110() -> *mut lean_object {
+    unsafe fn closed_109() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("hShiftRight".as_ptr() as *const core::ffi::c_char, 11);
@@ -1852,7 +1837,7 @@ pub mod init {
     }
 
     /// `Fin.reduceShiftRight._redArg._closed_0`
-    unsafe fn closed_111() -> *mut lean_object {
+    unsafe fn closed_110() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("HShiftRight".as_ptr() as *const core::ffi::c_char, 11);
@@ -1861,10 +1846,10 @@ pub mod init {
     }
 
     /// `Fin.reduceShiftRight._redArg._closed_2`
-    unsafe fn closed_109() -> *mut lean_object {
+    unsafe fn closed_108() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_110();
-            let x_2: *mut lean_object = closed_111();
+            let x_1: *mut lean_object = closed_109();
+            let x_2: *mut lean_object = closed_110();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -1873,10 +1858,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceShiftRight.declare_101._closed_2._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.4137178727._hygCtx._hyg.27`
-    unsafe fn closed_108() -> *mut lean_object {
+    unsafe fn closed_107() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(6);
-            let x_2: *mut lean_object = closed_109();
+            let x_2: *mut lean_object = closed_108();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(4, 2, 0);
@@ -1889,11 +1874,11 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceShiftRight.declare_101._closed_3._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.4137178727._hygCtx._hyg.27`
-    unsafe fn closed_107() -> *mut lean_object {
+    unsafe fn closed_106() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_26();
+            let x_1: *mut lean_object = closed_25();
             let x_2: *mut lean_object = lean_box(0);
-            let x_3: *mut lean_object = closed_108();
+            let x_3: *mut lean_object = closed_107();
             let x_4: *mut lean_object = lean_box(8);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -1911,7 +1896,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceShiftRight._regBuiltin.Fin.reduceShiftRight.declare_1._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.4137178727._hygCtx._hyg.29`
-    unsafe fn closed_112() -> *mut lean_object {
+    unsafe fn closed_111() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -1931,7 +1916,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceLT.declare_106._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.183701247._hygCtx._hyg.28`
-    unsafe fn closed_114() -> *mut lean_object {
+    unsafe fn closed_113() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("reduceLT".as_ptr() as *const core::ffi::c_char, 8);
@@ -1940,10 +1925,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceLT.declare_106._closed_1._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.183701247._hygCtx._hyg.28`
-    unsafe fn closed_113() -> *mut lean_object {
+    unsafe fn closed_112() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_114();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_113();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -1952,7 +1937,7 @@ pub mod init {
     }
 
     /// `Fin.reduceLT._redArg._closed_1`
-    unsafe fn closed_118() -> *mut lean_object {
+    unsafe fn closed_117() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("lt".as_ptr() as *const core::ffi::c_char, 2);
@@ -1961,7 +1946,7 @@ pub mod init {
     }
 
     /// `Fin.reduceLT._redArg._closed_0`
-    unsafe fn closed_119() -> *mut lean_object {
+    unsafe fn closed_118() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("LT".as_ptr() as *const core::ffi::c_char, 2);
@@ -1970,10 +1955,10 @@ pub mod init {
     }
 
     /// `Fin.reduceLT._redArg._closed_2`
-    unsafe fn closed_117() -> *mut lean_object {
+    unsafe fn closed_116() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_118();
-            let x_2: *mut lean_object = closed_119();
+            let x_1: *mut lean_object = closed_117();
+            let x_2: *mut lean_object = closed_118();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -1982,10 +1967,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceLT.declare_106._closed_2._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.183701247._hygCtx._hyg.28`
-    unsafe fn closed_116() -> *mut lean_object {
+    unsafe fn closed_115() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(4);
-            let x_2: *mut lean_object = closed_117();
+            let x_2: *mut lean_object = closed_116();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(4, 2, 0);
@@ -1998,11 +1983,11 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceLT.declare_106._closed_3._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.183701247._hygCtx._hyg.28`
-    unsafe fn closed_115() -> *mut lean_object {
+    unsafe fn closed_114() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_26();
-            let x_3: *mut lean_object = closed_116();
+            let x_2: *mut lean_object = closed_25();
+            let x_3: *mut lean_object = closed_115();
             let x_4: *mut lean_object = lean_box(6);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -2018,7 +2003,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceLT._regBuiltin.Fin.reduceLT.declare_1._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.183701247._hygCtx._hyg.30`
-    unsafe fn closed_120() -> *mut lean_object {
+    unsafe fn closed_119() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reduceLT___boxed as *mut core::ffi::c_void, 9, 0);
@@ -2034,7 +2019,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceLE.declare_111._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.4077095358._hygCtx._hyg.28`
-    unsafe fn closed_122() -> *mut lean_object {
+    unsafe fn closed_121() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("reduceLE".as_ptr() as *const core::ffi::c_char, 8);
@@ -2043,10 +2028,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceLE.declare_111._closed_1._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.4077095358._hygCtx._hyg.28`
-    unsafe fn closed_121() -> *mut lean_object {
+    unsafe fn closed_120() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_122();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_121();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -2055,7 +2040,7 @@ pub mod init {
     }
 
     /// `Fin.reduceLE._redArg._closed_1`
-    unsafe fn closed_126() -> *mut lean_object {
+    unsafe fn closed_125() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("le".as_ptr() as *const core::ffi::c_char, 2);
@@ -2064,7 +2049,7 @@ pub mod init {
     }
 
     /// `Fin.reduceLE._redArg._closed_0`
-    unsafe fn closed_127() -> *mut lean_object {
+    unsafe fn closed_126() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("LE".as_ptr() as *const core::ffi::c_char, 2);
@@ -2073,10 +2058,10 @@ pub mod init {
     }
 
     /// `Fin.reduceLE._redArg._closed_2`
-    unsafe fn closed_125() -> *mut lean_object {
+    unsafe fn closed_124() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_126();
-            let x_2: *mut lean_object = closed_127();
+            let x_1: *mut lean_object = closed_125();
+            let x_2: *mut lean_object = closed_126();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -2085,10 +2070,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceLE.declare_111._closed_2._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.4077095358._hygCtx._hyg.28`
-    unsafe fn closed_124() -> *mut lean_object {
+    unsafe fn closed_123() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(4);
-            let x_2: *mut lean_object = closed_125();
+            let x_2: *mut lean_object = closed_124();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(4, 2, 0);
@@ -2101,11 +2086,11 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceLE.declare_111._closed_3._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.4077095358._hygCtx._hyg.28`
-    unsafe fn closed_123() -> *mut lean_object {
+    unsafe fn closed_122() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_26();
-            let x_3: *mut lean_object = closed_124();
+            let x_2: *mut lean_object = closed_25();
+            let x_3: *mut lean_object = closed_123();
             let x_4: *mut lean_object = lean_box(6);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -2121,7 +2106,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceLE._regBuiltin.Fin.reduceLE.declare_1._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.4077095358._hygCtx._hyg.30`
-    unsafe fn closed_128() -> *mut lean_object {
+    unsafe fn closed_127() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reduceLE___boxed as *mut core::ffi::c_void, 9, 0);
@@ -2137,7 +2122,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceGT.declare_116._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.3563392524._hygCtx._hyg.28`
-    unsafe fn closed_130() -> *mut lean_object {
+    unsafe fn closed_129() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("reduceGT".as_ptr() as *const core::ffi::c_char, 8);
@@ -2146,10 +2131,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceGT.declare_116._closed_1._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.3563392524._hygCtx._hyg.28`
-    unsafe fn closed_129() -> *mut lean_object {
+    unsafe fn closed_128() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_130();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_129();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -2158,7 +2143,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceGT._regBuiltin.Fin.reduceGT.declare_1._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.3563392524._hygCtx._hyg.30`
-    unsafe fn closed_131() -> *mut lean_object {
+    unsafe fn closed_130() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reduceGT___boxed as *mut core::ffi::c_void, 9, 0);
@@ -2174,7 +2159,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceGE.declare_121._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.915650657._hygCtx._hyg.28`
-    unsafe fn closed_133() -> *mut lean_object {
+    unsafe fn closed_132() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("reduceGE".as_ptr() as *const core::ffi::c_char, 8);
@@ -2183,10 +2168,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceGE.declare_121._closed_1._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.915650657._hygCtx._hyg.28`
-    unsafe fn closed_132() -> *mut lean_object {
+    unsafe fn closed_131() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_133();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_132();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -2195,7 +2180,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceGE._regBuiltin.Fin.reduceGE.declare_1._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.915650657._hygCtx._hyg.30`
-    unsafe fn closed_134() -> *mut lean_object {
+    unsafe fn closed_133() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reduceGE___boxed as *mut core::ffi::c_void, 9, 0);
@@ -2211,7 +2196,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceEq.declare_126._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.3625872295._hygCtx._hyg.28`
-    unsafe fn closed_136() -> *mut lean_object {
+    unsafe fn closed_135() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("reduceEq".as_ptr() as *const core::ffi::c_char, 8);
@@ -2220,10 +2205,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceEq.declare_126._closed_1._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.3625872295._hygCtx._hyg.28`
-    unsafe fn closed_135() -> *mut lean_object {
+    unsafe fn closed_134() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_136();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_135();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -2232,7 +2217,7 @@ pub mod init {
     }
 
     /// `Fin.reduceEq._redArg._closed_0`
-    unsafe fn closed_140() -> *mut lean_object {
+    unsafe fn closed_139() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Eq".as_ptr() as *const core::ffi::c_char, 2);
@@ -2241,9 +2226,9 @@ pub mod init {
     }
 
     /// `Fin.reduceEq._redArg._closed_1`
-    unsafe fn closed_139() -> *mut lean_object {
+    unsafe fn closed_138() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_140();
+            let x_1: *mut lean_object = closed_139();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
             x_2
@@ -2251,10 +2236,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceEq.declare_126._closed_2._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.3625872295._hygCtx._hyg.28`
-    unsafe fn closed_138() -> *mut lean_object {
+    unsafe fn closed_137() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(3);
-            let x_2: *mut lean_object = closed_139();
+            let x_2: *mut lean_object = closed_138();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(4, 2, 0);
@@ -2267,11 +2252,11 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceEq.declare_126._closed_3._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.3625872295._hygCtx._hyg.28`
-    unsafe fn closed_137() -> *mut lean_object {
+    unsafe fn closed_136() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_26();
-            let x_3: *mut lean_object = closed_138();
+            let x_2: *mut lean_object = closed_25();
+            let x_3: *mut lean_object = closed_137();
             let x_4: *mut lean_object = lean_box(5);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -2286,7 +2271,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceEq._regBuiltin.Fin.reduceEq.declare_1._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.3625872295._hygCtx._hyg.30`
-    unsafe fn closed_141() -> *mut lean_object {
+    unsafe fn closed_140() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reduceEq___boxed as *mut core::ffi::c_void, 9, 0);
@@ -2302,7 +2287,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceNe.declare_131._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.989699173._hygCtx._hyg.28`
-    unsafe fn closed_143() -> *mut lean_object {
+    unsafe fn closed_142() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("reduceNe".as_ptr() as *const core::ffi::c_char, 8);
@@ -2311,10 +2296,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceNe.declare_131._closed_1._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.989699173._hygCtx._hyg.28`
-    unsafe fn closed_142() -> *mut lean_object {
+    unsafe fn closed_141() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_143();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_142();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -2323,7 +2308,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceNe.declare_131._closed_2._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.989699173._hygCtx._hyg.28`
-    unsafe fn closed_147() -> *mut lean_object {
+    unsafe fn closed_146() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Not".as_ptr() as *const core::ffi::c_char, 3);
@@ -2332,9 +2317,9 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceNe.declare_131._closed_3._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.989699173._hygCtx._hyg.28`
-    unsafe fn closed_146() -> *mut lean_object {
+    unsafe fn closed_145() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_147();
+            let x_1: *mut lean_object = closed_146();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
             x_2
@@ -2342,10 +2327,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceNe.declare_131._closed_4._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.989699173._hygCtx._hyg.28`
-    unsafe fn closed_145() -> *mut lean_object {
+    unsafe fn closed_144() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(1);
-            let x_2: *mut lean_object = closed_146();
+            let x_2: *mut lean_object = closed_145();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(4, 2, 0);
@@ -2358,12 +2343,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceNe.declare_131._closed_5._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.989699173._hygCtx._hyg.28`
-    unsafe fn closed_144() -> *mut lean_object {
+    unsafe fn closed_143() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_26();
-            let x_3: *mut lean_object = closed_138();
-            let x_4: *mut lean_object = closed_145();
+            let x_2: *mut lean_object = closed_25();
+            let x_3: *mut lean_object = closed_137();
+            let x_4: *mut lean_object = closed_144();
             let x_5: *mut lean_object = lean_box(6);
             let x_6: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_5);
             lean_inc_n(x_4, 1);
@@ -2380,7 +2365,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceNe._regBuiltin.Fin.reduceNe.declare_1._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.989699173._hygCtx._hyg.30`
-    unsafe fn closed_148() -> *mut lean_object {
+    unsafe fn closed_147() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reduceNe___boxed as *mut core::ffi::c_void, 9, 0);
@@ -2396,7 +2381,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceBEq.declare_136._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.1529655650._hygCtx._hyg.28`
-    unsafe fn closed_150() -> *mut lean_object {
+    unsafe fn closed_149() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("reduceBEq".as_ptr() as *const core::ffi::c_char, 9);
@@ -2405,10 +2390,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceBEq.declare_136._closed_1._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.1529655650._hygCtx._hyg.28`
-    unsafe fn closed_149() -> *mut lean_object {
+    unsafe fn closed_148() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_150();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_149();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -2417,7 +2402,7 @@ pub mod init {
     }
 
     /// `Fin.reduceBEq._redArg._closed_1`
-    unsafe fn closed_154() -> *mut lean_object {
+    unsafe fn closed_153() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("beq".as_ptr() as *const core::ffi::c_char, 3);
@@ -2426,7 +2411,7 @@ pub mod init {
     }
 
     /// `Fin.reduceBEq._redArg._closed_0`
-    unsafe fn closed_155() -> *mut lean_object {
+    unsafe fn closed_154() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("BEq".as_ptr() as *const core::ffi::c_char, 3);
@@ -2435,10 +2420,10 @@ pub mod init {
     }
 
     /// `Fin.reduceBEq._redArg._closed_2`
-    unsafe fn closed_153() -> *mut lean_object {
+    unsafe fn closed_152() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_154();
-            let x_2: *mut lean_object = closed_155();
+            let x_1: *mut lean_object = closed_153();
+            let x_2: *mut lean_object = closed_154();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -2447,10 +2432,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceBEq.declare_136._closed_2._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.1529655650._hygCtx._hyg.28`
-    unsafe fn closed_152() -> *mut lean_object {
+    unsafe fn closed_151() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(4);
-            let x_2: *mut lean_object = closed_153();
+            let x_2: *mut lean_object = closed_152();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(4, 2, 0);
@@ -2463,11 +2448,11 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceBEq.declare_136._closed_3._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.1529655650._hygCtx._hyg.28`
-    unsafe fn closed_151() -> *mut lean_object {
+    unsafe fn closed_150() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_26();
-            let x_3: *mut lean_object = closed_152();
+            let x_2: *mut lean_object = closed_25();
+            let x_3: *mut lean_object = closed_151();
             let x_4: *mut lean_object = lean_box(6);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -2483,7 +2468,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceBEq._regBuiltin.Fin.reduceBEq.declare_1._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.1529655650._hygCtx._hyg.30`
-    unsafe fn closed_156() -> *mut lean_object {
+    unsafe fn closed_155() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reduceBEq___boxed as *mut core::ffi::c_void, 9, 0);
@@ -2499,7 +2484,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceBNe.declare_141._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.1962683155._hygCtx._hyg.28`
-    unsafe fn closed_158() -> *mut lean_object {
+    unsafe fn closed_157() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("reduceBNe".as_ptr() as *const core::ffi::c_char, 9);
@@ -2508,10 +2493,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceBNe.declare_141._closed_1._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.1962683155._hygCtx._hyg.28`
-    unsafe fn closed_157() -> *mut lean_object {
+    unsafe fn closed_156() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_158();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_157();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -2520,7 +2505,7 @@ pub mod init {
     }
 
     /// `Fin.reduceBNe._redArg._closed_0`
-    unsafe fn closed_162() -> *mut lean_object {
+    unsafe fn closed_161() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("bne".as_ptr() as *const core::ffi::c_char, 3);
@@ -2529,9 +2514,9 @@ pub mod init {
     }
 
     /// `Fin.reduceBNe._redArg._closed_1`
-    unsafe fn closed_161() -> *mut lean_object {
+    unsafe fn closed_160() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_162();
+            let x_1: *mut lean_object = closed_161();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
             x_2
@@ -2539,10 +2524,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceBNe.declare_141._closed_2._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.1962683155._hygCtx._hyg.28`
-    unsafe fn closed_160() -> *mut lean_object {
+    unsafe fn closed_159() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(4);
-            let x_2: *mut lean_object = closed_161();
+            let x_2: *mut lean_object = closed_160();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(4, 2, 0);
@@ -2555,11 +2540,11 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceBNe.declare_141._closed_3._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.1962683155._hygCtx._hyg.28`
-    unsafe fn closed_159() -> *mut lean_object {
+    unsafe fn closed_158() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_26();
-            let x_3: *mut lean_object = closed_160();
+            let x_2: *mut lean_object = closed_25();
+            let x_3: *mut lean_object = closed_159();
             let x_4: *mut lean_object = lean_box(6);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -2575,7 +2560,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceBNe._regBuiltin.Fin.reduceBNe.declare_1._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.1962683155._hygCtx._hyg.30`
-    unsafe fn closed_163() -> *mut lean_object {
+    unsafe fn closed_162() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reduceBNe___boxed as *mut core::ffi::c_void, 9, 0);
@@ -2591,7 +2576,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.isValue.declare_146._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2142250532._hygCtx._hyg.24`
-    unsafe fn closed_165() -> *mut lean_object {
+    unsafe fn closed_164() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("isValue".as_ptr() as *const core::ffi::c_char, 7);
@@ -2600,10 +2585,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.isValue.declare_146._closed_1._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2142250532._hygCtx._hyg.24`
-    unsafe fn closed_164() -> *mut lean_object {
+    unsafe fn closed_163() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_165();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_164();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -2612,7 +2597,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceOp._redArg._closed_2`
-    unsafe fn closed_169() -> *mut lean_object {
+    unsafe fn closed_168() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("ofNat".as_ptr() as *const core::ffi::c_char, 5);
@@ -2621,7 +2606,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceOp._redArg._closed_1`
-    unsafe fn closed_170() -> *mut lean_object {
+    unsafe fn closed_169() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("OfNat".as_ptr() as *const core::ffi::c_char, 5);
@@ -2630,10 +2615,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceOp._redArg._closed_3`
-    unsafe fn closed_168() -> *mut lean_object {
+    unsafe fn closed_167() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_169();
-            let x_2: *mut lean_object = closed_170();
+            let x_1: *mut lean_object = closed_168();
+            let x_2: *mut lean_object = closed_169();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -2642,10 +2627,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.isValue.declare_146._closed_2._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2142250532._hygCtx._hyg.24`
-    unsafe fn closed_167() -> *mut lean_object {
+    unsafe fn closed_166() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(3);
-            let x_2: *mut lean_object = closed_168();
+            let x_2: *mut lean_object = closed_167();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(4, 2, 0);
@@ -2658,11 +2643,11 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.isValue.declare_146._closed_3._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2142250532._hygCtx._hyg.24`
-    unsafe fn closed_166() -> *mut lean_object {
+    unsafe fn closed_165() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_26();
-            let x_3: *mut lean_object = closed_167();
+            let x_2: *mut lean_object = closed_25();
+            let x_3: *mut lean_object = closed_166();
             let x_4: *mut lean_object = lean_box(5);
             let x_5: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_4);
             lean_inc_n(x_3, 1);
@@ -2677,7 +2662,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.isValue._regBuiltin.Fin.isValue.declare_1._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2142250532._hygCtx._hyg.26`
-    unsafe fn closed_171() -> *mut lean_object {
+    unsafe fn closed_170() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_isValue___boxed as *mut core::ffi::c_void, 9, 0);
@@ -2693,7 +2678,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceFinMk.declare_151._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.949825538._hygCtx._hyg.21`
-    unsafe fn closed_173() -> *mut lean_object {
+    unsafe fn closed_172() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("reduceFinMk".as_ptr() as *const core::ffi::c_char, 11);
@@ -2702,10 +2687,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceFinMk.declare_151._closed_1._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.949825538._hygCtx._hyg.21`
-    unsafe fn closed_172() -> *mut lean_object {
+    unsafe fn closed_171() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_173();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_172();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -2714,7 +2699,7 @@ pub mod init {
     }
 
     /// `Fin.reduceFinMk._redArg._closed_0`
-    unsafe fn closed_177() -> *mut lean_object {
+    unsafe fn closed_176() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("mk".as_ptr() as *const core::ffi::c_char, 2);
@@ -2723,10 +2708,10 @@ pub mod init {
     }
 
     /// `Fin.reduceFinMk._redArg._closed_1`
-    unsafe fn closed_176() -> *mut lean_object {
+    unsafe fn closed_175() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_177();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_176();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -2735,10 +2720,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceFinMk.declare_151._closed_2._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.949825538._hygCtx._hyg.21`
-    unsafe fn closed_175() -> *mut lean_object {
+    unsafe fn closed_174() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(3);
-            let x_2: *mut lean_object = closed_176();
+            let x_2: *mut lean_object = closed_175();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(4, 2, 0);
@@ -2751,10 +2736,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceFinMk.declare_151._closed_3._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.949825538._hygCtx._hyg.21`
-    unsafe fn closed_174() -> *mut lean_object {
+    unsafe fn closed_173() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_175();
+            let x_2: *mut lean_object = closed_174();
             let x_3: *mut lean_object = lean_box(4);
             let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
             lean_inc_n(x_2, 1);
@@ -2767,7 +2752,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceFinMk._regBuiltin.Fin.reduceFinMk.declare_1._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.949825538._hygCtx._hyg.23`
-    unsafe fn closed_178() -> *mut lean_object {
+    unsafe fn closed_177() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c =
@@ -2784,7 +2769,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceOfNat.declare_156._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2648448030._hygCtx._hyg.21`
-    unsafe fn closed_180() -> *mut lean_object {
+    unsafe fn closed_179() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("reduceOfNat".as_ptr() as *const core::ffi::c_char, 11);
@@ -2793,10 +2778,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceOfNat.declare_156._closed_1._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2648448030._hygCtx._hyg.21`
-    unsafe fn closed_179() -> *mut lean_object {
+    unsafe fn closed_178() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_180();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_179();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -2805,10 +2790,10 @@ pub mod init {
     }
 
     /// `Fin.reduceOfNat._redArg._closed_0`
-    unsafe fn closed_183() -> *mut lean_object {
+    unsafe fn closed_182() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_169();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_168();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -2817,10 +2802,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceOfNat.declare_156._closed_2._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2648448030._hygCtx._hyg.21`
-    unsafe fn closed_182() -> *mut lean_object {
+    unsafe fn closed_181() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(3);
-            let x_2: *mut lean_object = closed_183();
+            let x_2: *mut lean_object = closed_182();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(4, 2, 0);
@@ -2833,10 +2818,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceOfNat.declare_156._closed_3._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2648448030._hygCtx._hyg.21`
-    unsafe fn closed_181() -> *mut lean_object {
+    unsafe fn closed_180() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_182();
+            let x_2: *mut lean_object = closed_181();
             let x_3: *mut lean_object = lean_box(4);
             let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
             lean_inc_n(x_2, 1);
@@ -2849,7 +2834,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceOfNat._regBuiltin.Fin.reduceOfNat.declare_1._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2648448030._hygCtx._hyg.23`
-    unsafe fn closed_184() -> *mut lean_object {
+    unsafe fn closed_183() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c =
@@ -2866,7 +2851,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceCastSucc.declare_161._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.51717081._hygCtx._hyg.20`
-    unsafe fn closed_186() -> *mut lean_object {
+    unsafe fn closed_185() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "reduceCastSucc".as_ptr() as *const core::ffi::c_char,
@@ -2877,10 +2862,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceCastSucc.declare_161._closed_1._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.51717081._hygCtx._hyg.20`
-    unsafe fn closed_185() -> *mut lean_object {
+    unsafe fn closed_184() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_186();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_185();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -2889,7 +2874,7 @@ pub mod init {
     }
 
     /// `Fin.reduceCastSucc._redArg._closed_0`
-    unsafe fn closed_190() -> *mut lean_object {
+    unsafe fn closed_189() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("castSucc".as_ptr() as *const core::ffi::c_char, 8);
@@ -2898,10 +2883,10 @@ pub mod init {
     }
 
     /// `Fin.reduceCastSucc._redArg._closed_1`
-    unsafe fn closed_189() -> *mut lean_object {
+    unsafe fn closed_188() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_190();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_189();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -2910,10 +2895,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceCastSucc.declare_161._closed_2._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.51717081._hygCtx._hyg.20`
-    unsafe fn closed_188() -> *mut lean_object {
+    unsafe fn closed_187() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(2);
-            let x_2: *mut lean_object = closed_189();
+            let x_2: *mut lean_object = closed_188();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(4, 2, 0);
@@ -2926,10 +2911,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceCastSucc.declare_161._closed_3._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.51717081._hygCtx._hyg.20`
-    unsafe fn closed_187() -> *mut lean_object {
+    unsafe fn closed_186() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_188();
+            let x_2: *mut lean_object = closed_187();
             let x_3: *mut lean_object = lean_box(3);
             let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
             lean_inc_n(x_2, 1);
@@ -2941,7 +2926,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceCastSucc._regBuiltin.Fin.reduceCastSucc.declare_1._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.51717081._hygCtx._hyg.22`
-    unsafe fn closed_191() -> *mut lean_object {
+    unsafe fn closed_190() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -2961,7 +2946,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceCastAdd.declare_166._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2707181694._hygCtx._hyg.21`
-    unsafe fn closed_193() -> *mut lean_object {
+    unsafe fn closed_192() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("reduceCastAdd".as_ptr() as *const core::ffi::c_char, 13);
@@ -2970,10 +2955,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceCastAdd.declare_166._closed_1._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2707181694._hygCtx._hyg.21`
-    unsafe fn closed_192() -> *mut lean_object {
+    unsafe fn closed_191() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_193();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_192();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -2982,7 +2967,7 @@ pub mod init {
     }
 
     /// `Fin.reduceCastAdd._redArg._closed_0`
-    unsafe fn closed_197() -> *mut lean_object {
+    unsafe fn closed_196() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("castAdd".as_ptr() as *const core::ffi::c_char, 7);
@@ -2991,10 +2976,10 @@ pub mod init {
     }
 
     /// `Fin.reduceCastAdd._redArg._closed_1`
-    unsafe fn closed_196() -> *mut lean_object {
+    unsafe fn closed_195() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_197();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_196();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -3003,10 +2988,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceCastAdd.declare_166._closed_2._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2707181694._hygCtx._hyg.21`
-    unsafe fn closed_195() -> *mut lean_object {
+    unsafe fn closed_194() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(3);
-            let x_2: *mut lean_object = closed_196();
+            let x_2: *mut lean_object = closed_195();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(4, 2, 0);
@@ -3019,10 +3004,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceCastAdd.declare_166._closed_3._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2707181694._hygCtx._hyg.21`
-    unsafe fn closed_194() -> *mut lean_object {
+    unsafe fn closed_193() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_195();
+            let x_2: *mut lean_object = closed_194();
             let x_3: *mut lean_object = lean_box(4);
             let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
             lean_inc_n(x_2, 1);
@@ -3035,7 +3020,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceCastAdd._regBuiltin.Fin.reduceCastAdd.declare_1._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2707181694._hygCtx._hyg.23`
-    unsafe fn closed_198() -> *mut lean_object {
+    unsafe fn closed_197() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c =
@@ -3052,7 +3037,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceAddNat.declare_171._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.3460124049._hygCtx._hyg.21`
-    unsafe fn closed_200() -> *mut lean_object {
+    unsafe fn closed_199() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("reduceAddNat".as_ptr() as *const core::ffi::c_char, 12);
@@ -3061,10 +3046,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceAddNat.declare_171._closed_1._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.3460124049._hygCtx._hyg.21`
-    unsafe fn closed_199() -> *mut lean_object {
+    unsafe fn closed_198() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_200();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_199();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -3073,7 +3058,7 @@ pub mod init {
     }
 
     /// `Fin.reduceAddNat._redArg._closed_0`
-    unsafe fn closed_204() -> *mut lean_object {
+    unsafe fn closed_203() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("addNat".as_ptr() as *const core::ffi::c_char, 6);
@@ -3082,10 +3067,10 @@ pub mod init {
     }
 
     /// `Fin.reduceAddNat._redArg._closed_1`
-    unsafe fn closed_203() -> *mut lean_object {
+    unsafe fn closed_202() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_204();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_203();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -3094,10 +3079,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceAddNat.declare_171._closed_2._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.3460124049._hygCtx._hyg.21`
-    unsafe fn closed_202() -> *mut lean_object {
+    unsafe fn closed_201() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(3);
-            let x_2: *mut lean_object = closed_203();
+            let x_2: *mut lean_object = closed_202();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(4, 2, 0);
@@ -3110,10 +3095,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceAddNat.declare_171._closed_3._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.3460124049._hygCtx._hyg.21`
-    unsafe fn closed_201() -> *mut lean_object {
+    unsafe fn closed_200() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_202();
+            let x_2: *mut lean_object = closed_201();
             let x_3: *mut lean_object = lean_box(4);
             let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
             lean_inc_n(x_2, 1);
@@ -3126,7 +3111,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceAddNat._regBuiltin.Fin.reduceAddNat.declare_1._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.3460124049._hygCtx._hyg.23`
-    unsafe fn closed_205() -> *mut lean_object {
+    unsafe fn closed_204() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c =
@@ -3143,7 +3128,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceNatAdd.declare_176._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.1282248690._hygCtx._hyg.21`
-    unsafe fn closed_207() -> *mut lean_object {
+    unsafe fn closed_206() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("reduceNatAdd".as_ptr() as *const core::ffi::c_char, 12);
@@ -3152,10 +3137,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceNatAdd.declare_176._closed_1._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.1282248690._hygCtx._hyg.21`
-    unsafe fn closed_206() -> *mut lean_object {
+    unsafe fn closed_205() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_207();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_206();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -3164,7 +3149,7 @@ pub mod init {
     }
 
     /// `Fin.reduceNatAdd._redArg._closed_0`
-    unsafe fn closed_211() -> *mut lean_object {
+    unsafe fn closed_210() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("natAdd".as_ptr() as *const core::ffi::c_char, 6);
@@ -3173,10 +3158,10 @@ pub mod init {
     }
 
     /// `Fin.reduceNatAdd._redArg._closed_1`
-    unsafe fn closed_210() -> *mut lean_object {
+    unsafe fn closed_209() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_211();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_210();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -3185,10 +3170,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceNatAdd.declare_176._closed_2._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.1282248690._hygCtx._hyg.21`
-    unsafe fn closed_209() -> *mut lean_object {
+    unsafe fn closed_208() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(3);
-            let x_2: *mut lean_object = closed_210();
+            let x_2: *mut lean_object = closed_209();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(4, 2, 0);
@@ -3201,10 +3186,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceNatAdd.declare_176._closed_3._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.1282248690._hygCtx._hyg.21`
-    unsafe fn closed_208() -> *mut lean_object {
+    unsafe fn closed_207() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_209();
+            let x_2: *mut lean_object = closed_208();
             let x_3: *mut lean_object = lean_box(4);
             let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
             lean_inc_n(x_2, 1);
@@ -3217,7 +3202,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceNatAdd._regBuiltin.Fin.reduceNatAdd.declare_1._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.1282248690._hygCtx._hyg.23`
-    unsafe fn closed_212() -> *mut lean_object {
+    unsafe fn closed_211() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c =
@@ -3234,7 +3219,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceCastLT.declare_181._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.3019290488._hygCtx._hyg.21`
-    unsafe fn closed_214() -> *mut lean_object {
+    unsafe fn closed_213() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("reduceCastLT".as_ptr() as *const core::ffi::c_char, 12);
@@ -3243,10 +3228,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceCastLT.declare_181._closed_1._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.3019290488._hygCtx._hyg.21`
-    unsafe fn closed_213() -> *mut lean_object {
+    unsafe fn closed_212() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_214();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_213();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -3255,7 +3240,7 @@ pub mod init {
     }
 
     /// `Fin.reduceCastLT._redArg._closed_0`
-    unsafe fn closed_218() -> *mut lean_object {
+    unsafe fn closed_217() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("castLT".as_ptr() as *const core::ffi::c_char, 6);
@@ -3264,10 +3249,10 @@ pub mod init {
     }
 
     /// `Fin.reduceCastLT._redArg._closed_1`
-    unsafe fn closed_217() -> *mut lean_object {
+    unsafe fn closed_216() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_218();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_217();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -3276,10 +3261,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceCastLT.declare_181._closed_2._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.3019290488._hygCtx._hyg.21`
-    unsafe fn closed_216() -> *mut lean_object {
+    unsafe fn closed_215() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(4);
-            let x_2: *mut lean_object = closed_217();
+            let x_2: *mut lean_object = closed_216();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(4, 2, 0);
@@ -3292,10 +3277,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceCastLT.declare_181._closed_3._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.3019290488._hygCtx._hyg.21`
-    unsafe fn closed_215() -> *mut lean_object {
+    unsafe fn closed_214() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_216();
+            let x_2: *mut lean_object = closed_215();
             let x_3: *mut lean_object = lean_box(5);
             let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
             lean_inc_n(x_2, 1);
@@ -3309,7 +3294,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceCastLT._regBuiltin.Fin.reduceCastLT.declare_1._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.3019290488._hygCtx._hyg.23`
-    unsafe fn closed_219() -> *mut lean_object {
+    unsafe fn closed_218() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c =
@@ -3326,7 +3311,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceCastLE.declare_186._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.4222132389._hygCtx._hyg.21`
-    unsafe fn closed_221() -> *mut lean_object {
+    unsafe fn closed_220() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("reduceCastLE".as_ptr() as *const core::ffi::c_char, 12);
@@ -3335,10 +3320,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceCastLE.declare_186._closed_1._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.4222132389._hygCtx._hyg.21`
-    unsafe fn closed_220() -> *mut lean_object {
+    unsafe fn closed_219() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_221();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_220();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -3347,7 +3332,7 @@ pub mod init {
     }
 
     /// `Fin.reduceCastLE._redArg._closed_0`
-    unsafe fn closed_225() -> *mut lean_object {
+    unsafe fn closed_224() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("castLE".as_ptr() as *const core::ffi::c_char, 6);
@@ -3356,10 +3341,10 @@ pub mod init {
     }
 
     /// `Fin.reduceCastLE._redArg._closed_1`
-    unsafe fn closed_224() -> *mut lean_object {
+    unsafe fn closed_223() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_225();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_224();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -3368,10 +3353,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceCastLE.declare_186._closed_2._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.4222132389._hygCtx._hyg.21`
-    unsafe fn closed_223() -> *mut lean_object {
+    unsafe fn closed_222() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(4);
-            let x_2: *mut lean_object = closed_224();
+            let x_2: *mut lean_object = closed_223();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(4, 2, 0);
@@ -3384,10 +3369,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceCastLE.declare_186._closed_3._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.4222132389._hygCtx._hyg.21`
-    unsafe fn closed_222() -> *mut lean_object {
+    unsafe fn closed_221() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_223();
+            let x_2: *mut lean_object = closed_222();
             let x_3: *mut lean_object = lean_box(5);
             let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
             lean_inc_n(x_2, 1);
@@ -3401,7 +3386,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceCastLE._regBuiltin.Fin.reduceCastLE.declare_1._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.4222132389._hygCtx._hyg.23`
-    unsafe fn closed_226() -> *mut lean_object {
+    unsafe fn closed_225() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c =
@@ -3418,7 +3403,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceSubNat.declare_191._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2103365366._hygCtx._hyg.22`
-    unsafe fn closed_228() -> *mut lean_object {
+    unsafe fn closed_227() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("reduceSubNat".as_ptr() as *const core::ffi::c_char, 12);
@@ -3427,10 +3412,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceSubNat.declare_191._closed_1._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2103365366._hygCtx._hyg.22`
-    unsafe fn closed_227() -> *mut lean_object {
+    unsafe fn closed_226() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_228();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_227();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -3439,7 +3424,7 @@ pub mod init {
     }
 
     /// `Fin.reduceSubNat._redArg._closed_0`
-    unsafe fn closed_232() -> *mut lean_object {
+    unsafe fn closed_231() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("subNat".as_ptr() as *const core::ffi::c_char, 6);
@@ -3448,10 +3433,10 @@ pub mod init {
     }
 
     /// `Fin.reduceSubNat._redArg._closed_1`
-    unsafe fn closed_231() -> *mut lean_object {
+    unsafe fn closed_230() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_232();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_231();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -3460,10 +3445,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceSubNat.declare_191._closed_2._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2103365366._hygCtx._hyg.22`
-    unsafe fn closed_230() -> *mut lean_object {
+    unsafe fn closed_229() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(4);
-            let x_2: *mut lean_object = closed_231();
+            let x_2: *mut lean_object = closed_230();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(4, 2, 0);
@@ -3476,10 +3461,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceSubNat.declare_191._closed_3._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2103365366._hygCtx._hyg.22`
-    unsafe fn closed_229() -> *mut lean_object {
+    unsafe fn closed_228() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_230();
+            let x_2: *mut lean_object = closed_229();
             let x_3: *mut lean_object = lean_box(5);
             let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
             lean_inc_n(x_2, 1);
@@ -3493,7 +3478,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reduceSubNat._regBuiltin.Fin.reduceSubNat.declare_1._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.2103365366._hygCtx._hyg.24`
-    unsafe fn closed_233() -> *mut lean_object {
+    unsafe fn closed_232() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c =
@@ -3510,7 +3495,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reducePred.declare_196._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.4084980396._hygCtx._hyg.21`
-    unsafe fn closed_235() -> *mut lean_object {
+    unsafe fn closed_234() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("reducePred".as_ptr() as *const core::ffi::c_char, 10);
@@ -3519,10 +3504,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reducePred.declare_196._closed_1._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.4084980396._hygCtx._hyg.21`
-    unsafe fn closed_234() -> *mut lean_object {
+    unsafe fn closed_233() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_235();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_234();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -3531,7 +3516,7 @@ pub mod init {
     }
 
     /// `Fin.reducePred._redArg._closed_0`
-    unsafe fn closed_239() -> *mut lean_object {
+    unsafe fn closed_238() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("pred".as_ptr() as *const core::ffi::c_char, 4);
@@ -3540,10 +3525,10 @@ pub mod init {
     }
 
     /// `Fin.reducePred._redArg._closed_1`
-    unsafe fn closed_238() -> *mut lean_object {
+    unsafe fn closed_237() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_239();
-            let x_2: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_238();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -3552,10 +3537,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reducePred.declare_196._closed_2._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.4084980396._hygCtx._hyg.21`
-    unsafe fn closed_237() -> *mut lean_object {
+    unsafe fn closed_236() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(3);
-            let x_2: *mut lean_object = closed_238();
+            let x_2: *mut lean_object = closed_237();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
                 let o = lean_alloc_ctor(4, 2, 0);
@@ -3568,10 +3553,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reducePred.declare_196._closed_3._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.4084980396._hygCtx._hyg.21`
-    unsafe fn closed_236() -> *mut lean_object {
+    unsafe fn closed_235() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_237();
+            let x_2: *mut lean_object = closed_236();
             let x_3: *mut lean_object = lean_box(4);
             let x_4: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_3);
             lean_inc_n(x_2, 1);
@@ -3584,7 +3569,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.reducePred._regBuiltin.Fin.reducePred.declare_1._closed_0._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.4084980396._hygCtx._hyg.23`
-    unsafe fn closed_240() -> *mut lean_object {
+    unsafe fn closed_239() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c =
@@ -3600,22 +3585,12 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue`
-    pub unsafe fn init_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_instReprValue()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0._regBuiltin.Fin.reduceSucc.declare_36._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.791383148._hygCtx._hyg.20`
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reduceSucc_declare__36_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_791383148____hygCtx___hyg_20_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_1();
-            let x_3: *mut lean_object = closed_4();
+            let x_2: *mut lean_object = closed_0();
+            let x_3: *mut lean_object = closed_3();
             let x_4: *mut lean_object = {
                 let c =
                     lean_alloc_closure(l_Fin_reduceSucc___boxed as *mut core::ffi::c_void, 9, 0);
@@ -3632,9 +3607,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceSucc___regBuiltin_Fin_reduceSucc_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_791383148____hygCtx___hyg_22_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_0();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_8();
+            let x_4: *mut lean_object = closed_7();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSimprocBuiltinAttr(x_2, x_3, x_4);
@@ -3646,9 +3621,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceSucc___regBuiltin_Fin_reduceSucc_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_791383148____hygCtx___hyg_24_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_0();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_8();
+            let x_4: *mut lean_object = closed_7();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x_2, x_3, x_4);
@@ -3660,8 +3635,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reduceRev_declare__41_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_1908203373____hygCtx___hyg_20_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_9();
-            let x_3: *mut lean_object = closed_11();
+            let x_2: *mut lean_object = closed_8();
+            let x_3: *mut lean_object = closed_10();
             let x_4: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reduceRev___boxed as *mut core::ffi::c_void, 9, 0);
                 c
@@ -3677,9 +3652,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceRev___regBuiltin_Fin_reduceRev_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_1908203373____hygCtx___hyg_22_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_9();
+            let x_2: *mut lean_object = closed_8();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_15();
+            let x_4: *mut lean_object = closed_14();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSimprocBuiltinAttr(x_2, x_3, x_4);
@@ -3691,9 +3666,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceRev___regBuiltin_Fin_reduceRev_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_1908203373____hygCtx___hyg_24_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_9();
+            let x_2: *mut lean_object = closed_8();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_15();
+            let x_4: *mut lean_object = closed_14();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x_2, x_3, x_4);
@@ -3705,8 +3680,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reduceLast_declare__46_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_2283357283____hygCtx___hyg_20_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_16();
-            let x_3: *mut lean_object = closed_18();
+            let x_2: *mut lean_object = closed_15();
+            let x_3: *mut lean_object = closed_17();
             let x_4: *mut lean_object = {
                 let c =
                     lean_alloc_closure(l_Fin_reduceLast___boxed as *mut core::ffi::c_void, 9, 0);
@@ -3723,9 +3698,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceLast___regBuiltin_Fin_reduceLast_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_2283357283____hygCtx___hyg_22_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_16();
+            let x_2: *mut lean_object = closed_15();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_22();
+            let x_4: *mut lean_object = closed_21();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSimprocBuiltinAttr(x_2, x_3, x_4);
@@ -3737,9 +3712,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceLast___regBuiltin_Fin_reduceLast_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_2283357283____hygCtx___hyg_24_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_16();
+            let x_2: *mut lean_object = closed_15();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_22();
+            let x_4: *mut lean_object = closed_21();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x_2, x_3, x_4);
@@ -3751,8 +3726,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reduceAdd_declare__51_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_2030378594____hygCtx___hyg_27_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_23();
-            let x_3: *mut lean_object = closed_25();
+            let x_2: *mut lean_object = closed_22();
+            let x_3: *mut lean_object = closed_24();
             let x_4: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reduceAdd___boxed as *mut core::ffi::c_void, 9, 0);
                 c
@@ -3768,9 +3743,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceAdd___regBuiltin_Fin_reduceAdd_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_2030378594____hygCtx___hyg_29_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_23();
+            let x_2: *mut lean_object = closed_22();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_32();
+            let x_4: *mut lean_object = closed_31();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSimprocBuiltinAttr(x_2, x_3, x_4);
@@ -3782,9 +3757,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceAdd___regBuiltin_Fin_reduceAdd_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_2030378594____hygCtx___hyg_31_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_23();
+            let x_2: *mut lean_object = closed_22();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_32();
+            let x_4: *mut lean_object = closed_31();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x_2, x_3, x_4);
@@ -3796,8 +3771,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reduceMul_declare__56_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_3294261355____hygCtx___hyg_27_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_33();
-            let x_3: *mut lean_object = closed_35();
+            let x_2: *mut lean_object = closed_32();
+            let x_3: *mut lean_object = closed_34();
             let x_4: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reduceMul___boxed as *mut core::ffi::c_void, 9, 0);
                 c
@@ -3813,9 +3788,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceMul___regBuiltin_Fin_reduceMul_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_3294261355____hygCtx___hyg_29_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_33();
+            let x_2: *mut lean_object = closed_32();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_40();
+            let x_4: *mut lean_object = closed_39();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSimprocBuiltinAttr(x_2, x_3, x_4);
@@ -3827,9 +3802,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceMul___regBuiltin_Fin_reduceMul_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_3294261355____hygCtx___hyg_31_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_33();
+            let x_2: *mut lean_object = closed_32();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_40();
+            let x_4: *mut lean_object = closed_39();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x_2, x_3, x_4);
@@ -3841,8 +3816,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reduceSub_declare__61_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_3249477966____hygCtx___hyg_27_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_41();
-            let x_3: *mut lean_object = closed_43();
+            let x_2: *mut lean_object = closed_40();
+            let x_3: *mut lean_object = closed_42();
             let x_4: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reduceSub___boxed as *mut core::ffi::c_void, 9, 0);
                 c
@@ -3858,9 +3833,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceSub___regBuiltin_Fin_reduceSub_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_3249477966____hygCtx___hyg_29_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_41();
+            let x_2: *mut lean_object = closed_40();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_48();
+            let x_4: *mut lean_object = closed_47();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSimprocBuiltinAttr(x_2, x_3, x_4);
@@ -3872,9 +3847,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceSub___regBuiltin_Fin_reduceSub_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_3249477966____hygCtx___hyg_31_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_41();
+            let x_2: *mut lean_object = closed_40();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_48();
+            let x_4: *mut lean_object = closed_47();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x_2, x_3, x_4);
@@ -3886,8 +3861,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reduceDiv_declare__66_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_3177220161____hygCtx___hyg_27_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_49();
-            let x_3: *mut lean_object = closed_51();
+            let x_2: *mut lean_object = closed_48();
+            let x_3: *mut lean_object = closed_50();
             let x_4: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reduceDiv___boxed as *mut core::ffi::c_void, 9, 0);
                 c
@@ -3903,9 +3878,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceDiv___regBuiltin_Fin_reduceDiv_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_3177220161____hygCtx___hyg_29_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_49();
+            let x_2: *mut lean_object = closed_48();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_56();
+            let x_4: *mut lean_object = closed_55();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSimprocBuiltinAttr(x_2, x_3, x_4);
@@ -3917,9 +3892,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceDiv___regBuiltin_Fin_reduceDiv_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_3177220161____hygCtx___hyg_31_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_49();
+            let x_2: *mut lean_object = closed_48();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_56();
+            let x_4: *mut lean_object = closed_55();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x_2, x_3, x_4);
@@ -3931,8 +3906,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reduceMod_declare__71_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_1376000905____hygCtx___hyg_27_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_57();
-            let x_3: *mut lean_object = closed_59();
+            let x_2: *mut lean_object = closed_56();
+            let x_3: *mut lean_object = closed_58();
             let x_4: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reduceMod___boxed as *mut core::ffi::c_void, 9, 0);
                 c
@@ -3948,9 +3923,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceMod___regBuiltin_Fin_reduceMod_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_1376000905____hygCtx___hyg_29_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_57();
+            let x_2: *mut lean_object = closed_56();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_64();
+            let x_4: *mut lean_object = closed_63();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSimprocBuiltinAttr(x_2, x_3, x_4);
@@ -3962,9 +3937,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceMod___regBuiltin_Fin_reduceMod_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_1376000905____hygCtx___hyg_31_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_57();
+            let x_2: *mut lean_object = closed_56();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_64();
+            let x_4: *mut lean_object = closed_63();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x_2, x_3, x_4);
@@ -3976,8 +3951,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reducePow_declare__76_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_111440985____hygCtx___hyg_27_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_65();
-            let x_3: *mut lean_object = closed_67();
+            let x_2: *mut lean_object = closed_64();
+            let x_3: *mut lean_object = closed_66();
             let x_4: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reducePow___boxed as *mut core::ffi::c_void, 9, 0);
                 c
@@ -3993,9 +3968,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reducePow___regBuiltin_Fin_reducePow_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_111440985____hygCtx___hyg_29_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_65();
+            let x_2: *mut lean_object = closed_64();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_72();
+            let x_4: *mut lean_object = closed_71();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSimprocBuiltinAttr(x_2, x_3, x_4);
@@ -4007,9 +3982,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reducePow___regBuiltin_Fin_reducePow_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_111440985____hygCtx___hyg_31_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_65();
+            let x_2: *mut lean_object = closed_64();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_72();
+            let x_4: *mut lean_object = closed_71();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x_2, x_3, x_4);
@@ -4021,8 +3996,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reduceAnd_declare__81_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_466245808____hygCtx___hyg_27_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_73();
-            let x_3: *mut lean_object = closed_75();
+            let x_2: *mut lean_object = closed_72();
+            let x_3: *mut lean_object = closed_74();
             let x_4: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reduceAnd___boxed as *mut core::ffi::c_void, 9, 0);
                 c
@@ -4038,9 +4013,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceAnd___regBuiltin_Fin_reduceAnd_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_466245808____hygCtx___hyg_29_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_73();
+            let x_2: *mut lean_object = closed_72();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_80();
+            let x_4: *mut lean_object = closed_79();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSimprocBuiltinAttr(x_2, x_3, x_4);
@@ -4052,9 +4027,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceAnd___regBuiltin_Fin_reduceAnd_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_466245808____hygCtx___hyg_31_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_73();
+            let x_2: *mut lean_object = closed_72();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_80();
+            let x_4: *mut lean_object = closed_79();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x_2, x_3, x_4);
@@ -4066,8 +4041,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reduceOr_declare__86_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_1854448451____hygCtx___hyg_27_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_81();
-            let x_3: *mut lean_object = closed_83();
+            let x_2: *mut lean_object = closed_80();
+            let x_3: *mut lean_object = closed_82();
             let x_4: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reduceOr___boxed as *mut core::ffi::c_void, 9, 0);
                 c
@@ -4083,9 +4058,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceOr___regBuiltin_Fin_reduceOr_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_1854448451____hygCtx___hyg_29_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_81();
+            let x_2: *mut lean_object = closed_80();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_88();
+            let x_4: *mut lean_object = closed_87();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSimprocBuiltinAttr(x_2, x_3, x_4);
@@ -4097,9 +4072,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceOr___regBuiltin_Fin_reduceOr_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_1854448451____hygCtx___hyg_31_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_81();
+            let x_2: *mut lean_object = closed_80();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_88();
+            let x_4: *mut lean_object = closed_87();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x_2, x_3, x_4);
@@ -4111,8 +4086,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reduceXor_declare__91_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_2860328996____hygCtx___hyg_27_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_89();
-            let x_3: *mut lean_object = closed_91();
+            let x_2: *mut lean_object = closed_88();
+            let x_3: *mut lean_object = closed_90();
             let x_4: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reduceXor___boxed as *mut core::ffi::c_void, 9, 0);
                 c
@@ -4128,9 +4103,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceXor___regBuiltin_Fin_reduceXor_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_2860328996____hygCtx___hyg_29_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_89();
+            let x_2: *mut lean_object = closed_88();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_96();
+            let x_4: *mut lean_object = closed_95();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSimprocBuiltinAttr(x_2, x_3, x_4);
@@ -4142,9 +4117,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceXor___regBuiltin_Fin_reduceXor_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_2860328996____hygCtx___hyg_31_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_89();
+            let x_2: *mut lean_object = closed_88();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_96();
+            let x_4: *mut lean_object = closed_95();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x_2, x_3, x_4);
@@ -4156,8 +4131,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reduceShiftLeft_declare__96_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_129210052____hygCtx___hyg_27_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_97();
-            let x_3: *mut lean_object = closed_99();
+            let x_2: *mut lean_object = closed_96();
+            let x_3: *mut lean_object = closed_98();
             let x_4: *mut lean_object = {
                 let c = lean_alloc_closure(
                     l_Fin_reduceShiftLeft___boxed as *mut core::ffi::c_void,
@@ -4177,9 +4152,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceShiftLeft___regBuiltin_Fin_reduceShiftLeft_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_129210052____hygCtx___hyg_29_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_97();
+            let x_2: *mut lean_object = closed_96();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_104();
+            let x_4: *mut lean_object = closed_103();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSimprocBuiltinAttr(x_2, x_3, x_4);
@@ -4191,9 +4166,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceShiftLeft___regBuiltin_Fin_reduceShiftLeft_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_129210052____hygCtx___hyg_31_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_97();
+            let x_2: *mut lean_object = closed_96();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_104();
+            let x_4: *mut lean_object = closed_103();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x_2, x_3, x_4);
@@ -4205,8 +4180,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reduceShiftRight_declare__101_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_4137178727____hygCtx___hyg_27_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_105();
-            let x_3: *mut lean_object = closed_107();
+            let x_2: *mut lean_object = closed_104();
+            let x_3: *mut lean_object = closed_106();
             let x_4: *mut lean_object = {
                 let c = lean_alloc_closure(
                     l_Fin_reduceShiftRight___boxed as *mut core::ffi::c_void,
@@ -4226,9 +4201,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceShiftRight___regBuiltin_Fin_reduceShiftRight_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_4137178727____hygCtx___hyg_29_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_105();
+            let x_2: *mut lean_object = closed_104();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_112();
+            let x_4: *mut lean_object = closed_111();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSimprocBuiltinAttr(x_2, x_3, x_4);
@@ -4240,9 +4215,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceShiftRight___regBuiltin_Fin_reduceShiftRight_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_4137178727____hygCtx___hyg_31_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_105();
+            let x_2: *mut lean_object = closed_104();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_112();
+            let x_4: *mut lean_object = closed_111();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x_2, x_3, x_4);
@@ -4254,8 +4229,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reduceLT_declare__106_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_183701247____hygCtx___hyg_28_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_113();
-            let x_3: *mut lean_object = closed_115();
+            let x_2: *mut lean_object = closed_112();
+            let x_3: *mut lean_object = closed_114();
             let x_4: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reduceLT___boxed as *mut core::ffi::c_void, 9, 0);
                 c
@@ -4271,9 +4246,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceLT___regBuiltin_Fin_reduceLT_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_183701247____hygCtx___hyg_30_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_113();
+            let x_2: *mut lean_object = closed_112();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_120();
+            let x_4: *mut lean_object = closed_119();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSimprocBuiltinAttr(x_2, x_3, x_4);
@@ -4285,9 +4260,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceLT___regBuiltin_Fin_reduceLT_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_183701247____hygCtx___hyg_32_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_113();
+            let x_2: *mut lean_object = closed_112();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_120();
+            let x_4: *mut lean_object = closed_119();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x_2, x_3, x_4);
@@ -4299,8 +4274,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reduceLE_declare__111_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_4077095358____hygCtx___hyg_28_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_121();
-            let x_3: *mut lean_object = closed_123();
+            let x_2: *mut lean_object = closed_120();
+            let x_3: *mut lean_object = closed_122();
             let x_4: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reduceLE___boxed as *mut core::ffi::c_void, 9, 0);
                 c
@@ -4316,9 +4291,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceLE___regBuiltin_Fin_reduceLE_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_4077095358____hygCtx___hyg_30_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_121();
+            let x_2: *mut lean_object = closed_120();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_128();
+            let x_4: *mut lean_object = closed_127();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSimprocBuiltinAttr(x_2, x_3, x_4);
@@ -4330,9 +4305,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceLE___regBuiltin_Fin_reduceLE_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_4077095358____hygCtx___hyg_32_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_121();
+            let x_2: *mut lean_object = closed_120();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_128();
+            let x_4: *mut lean_object = closed_127();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x_2, x_3, x_4);
@@ -4344,8 +4319,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reduceGT_declare__116_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_3563392524____hygCtx___hyg_28_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_129();
-            let x_3: *mut lean_object = closed_115();
+            let x_2: *mut lean_object = closed_128();
+            let x_3: *mut lean_object = closed_114();
             let x_4: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reduceGT___boxed as *mut core::ffi::c_void, 9, 0);
                 c
@@ -4361,9 +4336,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceGT___regBuiltin_Fin_reduceGT_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_3563392524____hygCtx___hyg_30_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_129();
+            let x_2: *mut lean_object = closed_128();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_131();
+            let x_4: *mut lean_object = closed_130();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSimprocBuiltinAttr(x_2, x_3, x_4);
@@ -4375,9 +4350,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceGT___regBuiltin_Fin_reduceGT_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_3563392524____hygCtx___hyg_32_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_129();
+            let x_2: *mut lean_object = closed_128();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_131();
+            let x_4: *mut lean_object = closed_130();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x_2, x_3, x_4);
@@ -4389,8 +4364,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reduceGE_declare__121_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_915650657____hygCtx___hyg_28_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_132();
-            let x_3: *mut lean_object = closed_123();
+            let x_2: *mut lean_object = closed_131();
+            let x_3: *mut lean_object = closed_122();
             let x_4: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reduceGE___boxed as *mut core::ffi::c_void, 9, 0);
                 c
@@ -4406,9 +4381,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceGE___regBuiltin_Fin_reduceGE_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_915650657____hygCtx___hyg_30_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_132();
+            let x_2: *mut lean_object = closed_131();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_134();
+            let x_4: *mut lean_object = closed_133();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSimprocBuiltinAttr(x_2, x_3, x_4);
@@ -4420,9 +4395,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceGE___regBuiltin_Fin_reduceGE_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_915650657____hygCtx___hyg_32_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_132();
+            let x_2: *mut lean_object = closed_131();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_134();
+            let x_4: *mut lean_object = closed_133();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x_2, x_3, x_4);
@@ -4434,8 +4409,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reduceEq_declare__126_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_3625872295____hygCtx___hyg_28_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_135();
-            let x_3: *mut lean_object = closed_137();
+            let x_2: *mut lean_object = closed_134();
+            let x_3: *mut lean_object = closed_136();
             let x_4: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reduceEq___boxed as *mut core::ffi::c_void, 9, 0);
                 c
@@ -4451,9 +4426,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceEq___regBuiltin_Fin_reduceEq_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_3625872295____hygCtx___hyg_30_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_135();
+            let x_2: *mut lean_object = closed_134();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_141();
+            let x_4: *mut lean_object = closed_140();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSimprocBuiltinAttr(x_2, x_3, x_4);
@@ -4465,9 +4440,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceEq___regBuiltin_Fin_reduceEq_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_3625872295____hygCtx___hyg_32_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_135();
+            let x_2: *mut lean_object = closed_134();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_141();
+            let x_4: *mut lean_object = closed_140();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x_2, x_3, x_4);
@@ -4479,8 +4454,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reduceNe_declare__131_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_989699173____hygCtx___hyg_28_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_142();
-            let x_3: *mut lean_object = closed_144();
+            let x_2: *mut lean_object = closed_141();
+            let x_3: *mut lean_object = closed_143();
             let x_4: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reduceNe___boxed as *mut core::ffi::c_void, 9, 0);
                 c
@@ -4496,9 +4471,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceNe___regBuiltin_Fin_reduceNe_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_989699173____hygCtx___hyg_30_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_142();
+            let x_2: *mut lean_object = closed_141();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_148();
+            let x_4: *mut lean_object = closed_147();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSimprocBuiltinAttr(x_2, x_3, x_4);
@@ -4510,9 +4485,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceNe___regBuiltin_Fin_reduceNe_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_989699173____hygCtx___hyg_32_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_142();
+            let x_2: *mut lean_object = closed_141();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_148();
+            let x_4: *mut lean_object = closed_147();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x_2, x_3, x_4);
@@ -4524,8 +4499,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reduceBEq_declare__136_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_1529655650____hygCtx___hyg_28_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_149();
-            let x_3: *mut lean_object = closed_151();
+            let x_2: *mut lean_object = closed_148();
+            let x_3: *mut lean_object = closed_150();
             let x_4: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reduceBEq___boxed as *mut core::ffi::c_void, 9, 0);
                 c
@@ -4541,9 +4516,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceBEq___regBuiltin_Fin_reduceBEq_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_1529655650____hygCtx___hyg_30_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_149();
+            let x_2: *mut lean_object = closed_148();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_156();
+            let x_4: *mut lean_object = closed_155();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSimprocBuiltinAttr(x_2, x_3, x_4);
@@ -4555,9 +4530,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceBEq___regBuiltin_Fin_reduceBEq_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_1529655650____hygCtx___hyg_32_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_149();
+            let x_2: *mut lean_object = closed_148();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_156();
+            let x_4: *mut lean_object = closed_155();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x_2, x_3, x_4);
@@ -4569,8 +4544,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reduceBNe_declare__141_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_1962683155____hygCtx___hyg_28_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_157();
-            let x_3: *mut lean_object = closed_159();
+            let x_2: *mut lean_object = closed_156();
+            let x_3: *mut lean_object = closed_158();
             let x_4: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_reduceBNe___boxed as *mut core::ffi::c_void, 9, 0);
                 c
@@ -4586,9 +4561,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceBNe___regBuiltin_Fin_reduceBNe_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_1962683155____hygCtx___hyg_30_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_157();
+            let x_2: *mut lean_object = closed_156();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_163();
+            let x_4: *mut lean_object = closed_162();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSimprocBuiltinAttr(x_2, x_3, x_4);
@@ -4600,9 +4575,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceBNe___regBuiltin_Fin_reduceBNe_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_1962683155____hygCtx___hyg_32_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_157();
+            let x_2: *mut lean_object = closed_156();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_163();
+            let x_4: *mut lean_object = closed_162();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x_2, x_3, x_4);
@@ -4614,8 +4589,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_isValue_declare__146_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_2142250532____hygCtx___hyg_24_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_164();
-            let x_3: *mut lean_object = closed_166();
+            let x_2: *mut lean_object = closed_163();
+            let x_3: *mut lean_object = closed_165();
             let x_4: *mut lean_object = {
                 let c = lean_alloc_closure(l_Fin_isValue___boxed as *mut core::ffi::c_void, 9, 0);
                 c
@@ -4631,9 +4606,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_isValue___regBuiltin_Fin_isValue_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_2142250532____hygCtx___hyg_26_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_164();
+            let x_2: *mut lean_object = closed_163();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_171();
+            let x_4: *mut lean_object = closed_170();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSimprocBuiltinAttr(x_2, x_3, x_4);
@@ -4645,9 +4620,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_isValue___regBuiltin_Fin_isValue_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_2142250532____hygCtx___hyg_28_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_164();
+            let x_2: *mut lean_object = closed_163();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_171();
+            let x_4: *mut lean_object = closed_170();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x_2, x_3, x_4);
@@ -4659,8 +4634,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reduceFinMk_declare__151_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_949825538____hygCtx___hyg_21_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_172();
-            let x_3: *mut lean_object = closed_174();
+            let x_2: *mut lean_object = closed_171();
+            let x_3: *mut lean_object = closed_173();
             let x_4: *mut lean_object = {
                 let c =
                     lean_alloc_closure(l_Fin_reduceFinMk___boxed as *mut core::ffi::c_void, 9, 0);
@@ -4677,9 +4652,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceFinMk___regBuiltin_Fin_reduceFinMk_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_949825538____hygCtx___hyg_23_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_172();
+            let x_2: *mut lean_object = closed_171();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_178();
+            let x_4: *mut lean_object = closed_177();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSimprocBuiltinAttr(x_2, x_3, x_4);
@@ -4691,9 +4666,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceFinMk___regBuiltin_Fin_reduceFinMk_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_949825538____hygCtx___hyg_25_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_172();
+            let x_2: *mut lean_object = closed_171();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_178();
+            let x_4: *mut lean_object = closed_177();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x_2, x_3, x_4);
@@ -4705,8 +4680,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reduceOfNat_declare__156_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_2648448030____hygCtx___hyg_21_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_179();
-            let x_3: *mut lean_object = closed_181();
+            let x_2: *mut lean_object = closed_178();
+            let x_3: *mut lean_object = closed_180();
             let x_4: *mut lean_object = {
                 let c =
                     lean_alloc_closure(l_Fin_reduceOfNat___boxed as *mut core::ffi::c_void, 9, 0);
@@ -4723,9 +4698,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceOfNat___regBuiltin_Fin_reduceOfNat_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_2648448030____hygCtx___hyg_23_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_179();
+            let x_2: *mut lean_object = closed_178();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_184();
+            let x_4: *mut lean_object = closed_183();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSimprocBuiltinAttr(x_2, x_3, x_4);
@@ -4737,9 +4712,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceOfNat___regBuiltin_Fin_reduceOfNat_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_2648448030____hygCtx___hyg_25_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_179();
+            let x_2: *mut lean_object = closed_178();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_184();
+            let x_4: *mut lean_object = closed_183();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x_2, x_3, x_4);
@@ -4751,8 +4726,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reduceCastSucc_declare__161_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_51717081____hygCtx___hyg_20_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_185();
-            let x_3: *mut lean_object = closed_187();
+            let x_2: *mut lean_object = closed_184();
+            let x_3: *mut lean_object = closed_186();
             let x_4: *mut lean_object = {
                 let c = lean_alloc_closure(
                     l_Fin_reduceCastSucc___boxed as *mut core::ffi::c_void,
@@ -4772,9 +4747,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceCastSucc___regBuiltin_Fin_reduceCastSucc_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_51717081____hygCtx___hyg_22_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_185();
+            let x_2: *mut lean_object = closed_184();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_191();
+            let x_4: *mut lean_object = closed_190();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSimprocBuiltinAttr(x_2, x_3, x_4);
@@ -4786,9 +4761,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceCastSucc___regBuiltin_Fin_reduceCastSucc_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_51717081____hygCtx___hyg_24_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_185();
+            let x_2: *mut lean_object = closed_184();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_191();
+            let x_4: *mut lean_object = closed_190();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x_2, x_3, x_4);
@@ -4800,8 +4775,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reduceCastAdd_declare__166_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_2707181694____hygCtx___hyg_21_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_192();
-            let x_3: *mut lean_object = closed_194();
+            let x_2: *mut lean_object = closed_191();
+            let x_3: *mut lean_object = closed_193();
             let x_4: *mut lean_object = {
                 let c =
                     lean_alloc_closure(l_Fin_reduceCastAdd___boxed as *mut core::ffi::c_void, 9, 0);
@@ -4818,9 +4793,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceCastAdd___regBuiltin_Fin_reduceCastAdd_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_2707181694____hygCtx___hyg_23_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_192();
+            let x_2: *mut lean_object = closed_191();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_198();
+            let x_4: *mut lean_object = closed_197();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSimprocBuiltinAttr(x_2, x_3, x_4);
@@ -4832,9 +4807,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceCastAdd___regBuiltin_Fin_reduceCastAdd_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_2707181694____hygCtx___hyg_25_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_192();
+            let x_2: *mut lean_object = closed_191();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_198();
+            let x_4: *mut lean_object = closed_197();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x_2, x_3, x_4);
@@ -4846,8 +4821,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reduceAddNat_declare__171_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_3460124049____hygCtx___hyg_21_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_199();
-            let x_3: *mut lean_object = closed_201();
+            let x_2: *mut lean_object = closed_198();
+            let x_3: *mut lean_object = closed_200();
             let x_4: *mut lean_object = {
                 let c =
                     lean_alloc_closure(l_Fin_reduceAddNat___boxed as *mut core::ffi::c_void, 9, 0);
@@ -4864,9 +4839,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceAddNat___regBuiltin_Fin_reduceAddNat_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_3460124049____hygCtx___hyg_23_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_199();
+            let x_2: *mut lean_object = closed_198();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_205();
+            let x_4: *mut lean_object = closed_204();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSimprocBuiltinAttr(x_2, x_3, x_4);
@@ -4878,9 +4853,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceAddNat___regBuiltin_Fin_reduceAddNat_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_3460124049____hygCtx___hyg_25_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_199();
+            let x_2: *mut lean_object = closed_198();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_205();
+            let x_4: *mut lean_object = closed_204();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x_2, x_3, x_4);
@@ -4892,8 +4867,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reduceNatAdd_declare__176_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_1282248690____hygCtx___hyg_21_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_206();
-            let x_3: *mut lean_object = closed_208();
+            let x_2: *mut lean_object = closed_205();
+            let x_3: *mut lean_object = closed_207();
             let x_4: *mut lean_object = {
                 let c =
                     lean_alloc_closure(l_Fin_reduceNatAdd___boxed as *mut core::ffi::c_void, 9, 0);
@@ -4910,9 +4885,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceNatAdd___regBuiltin_Fin_reduceNatAdd_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_1282248690____hygCtx___hyg_23_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_206();
+            let x_2: *mut lean_object = closed_205();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_212();
+            let x_4: *mut lean_object = closed_211();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSimprocBuiltinAttr(x_2, x_3, x_4);
@@ -4924,9 +4899,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceNatAdd___regBuiltin_Fin_reduceNatAdd_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_1282248690____hygCtx___hyg_25_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_206();
+            let x_2: *mut lean_object = closed_205();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_212();
+            let x_4: *mut lean_object = closed_211();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x_2, x_3, x_4);
@@ -4938,8 +4913,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reduceCastLT_declare__181_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_3019290488____hygCtx___hyg_21_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_213();
-            let x_3: *mut lean_object = closed_215();
+            let x_2: *mut lean_object = closed_212();
+            let x_3: *mut lean_object = closed_214();
             let x_4: *mut lean_object = {
                 let c =
                     lean_alloc_closure(l_Fin_reduceCastLT___boxed as *mut core::ffi::c_void, 9, 0);
@@ -4956,9 +4931,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceCastLT___regBuiltin_Fin_reduceCastLT_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_3019290488____hygCtx___hyg_23_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_213();
+            let x_2: *mut lean_object = closed_212();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_219();
+            let x_4: *mut lean_object = closed_218();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSimprocBuiltinAttr(x_2, x_3, x_4);
@@ -4970,9 +4945,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceCastLT___regBuiltin_Fin_reduceCastLT_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_3019290488____hygCtx___hyg_25_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_213();
+            let x_2: *mut lean_object = closed_212();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_219();
+            let x_4: *mut lean_object = closed_218();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x_2, x_3, x_4);
@@ -4984,8 +4959,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reduceCastLE_declare__186_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_4222132389____hygCtx___hyg_21_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_220();
-            let x_3: *mut lean_object = closed_222();
+            let x_2: *mut lean_object = closed_219();
+            let x_3: *mut lean_object = closed_221();
             let x_4: *mut lean_object = {
                 let c =
                     lean_alloc_closure(l_Fin_reduceCastLE___boxed as *mut core::ffi::c_void, 9, 0);
@@ -5002,9 +4977,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceCastLE___regBuiltin_Fin_reduceCastLE_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_4222132389____hygCtx___hyg_23_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_220();
+            let x_2: *mut lean_object = closed_219();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_226();
+            let x_4: *mut lean_object = closed_225();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSimprocBuiltinAttr(x_2, x_3, x_4);
@@ -5016,9 +4991,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceCastLE___regBuiltin_Fin_reduceCastLE_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_4222132389____hygCtx___hyg_25_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_220();
+            let x_2: *mut lean_object = closed_219();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_226();
+            let x_4: *mut lean_object = closed_225();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x_2, x_3, x_4);
@@ -5030,8 +5005,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reduceSubNat_declare__191_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_2103365366____hygCtx___hyg_22_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_227();
-            let x_3: *mut lean_object = closed_229();
+            let x_2: *mut lean_object = closed_226();
+            let x_3: *mut lean_object = closed_228();
             let x_4: *mut lean_object = {
                 let c =
                     lean_alloc_closure(l_Fin_reduceSubNat___boxed as *mut core::ffi::c_void, 9, 0);
@@ -5048,9 +5023,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceSubNat___regBuiltin_Fin_reduceSubNat_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_2103365366____hygCtx___hyg_24_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_227();
+            let x_2: *mut lean_object = closed_226();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_233();
+            let x_4: *mut lean_object = closed_232();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSimprocBuiltinAttr(x_2, x_3, x_4);
@@ -5062,9 +5037,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceSubNat___regBuiltin_Fin_reduceSubNat_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_2103365366____hygCtx___hyg_26_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_227();
+            let x_2: *mut lean_object = closed_226();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_233();
+            let x_4: *mut lean_object = closed_232();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x_2, x_3, x_4);
@@ -5076,8 +5051,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reducePred_declare__196_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_4084980396____hygCtx___hyg_21_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_234();
-            let x_3: *mut lean_object = closed_236();
+            let x_2: *mut lean_object = closed_233();
+            let x_3: *mut lean_object = closed_235();
             let x_4: *mut lean_object = {
                 let c =
                     lean_alloc_closure(l_Fin_reducePred___boxed as *mut core::ffi::c_void, 9, 0);
@@ -5094,9 +5069,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reducePred___regBuiltin_Fin_reducePred_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_4084980396____hygCtx___hyg_23_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_234();
+            let x_2: *mut lean_object = closed_233();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_240();
+            let x_4: *mut lean_object = closed_239();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSimprocBuiltinAttr(x_2, x_3, x_4);
@@ -5108,9 +5083,9 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reducePred___regBuiltin_Fin_reducePred_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_4084980396____hygCtx___hyg_25_()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_234();
+            let x_2: *mut lean_object = closed_233();
             let x_3: u8 = 1u8;
-            let x_4: *mut lean_object = closed_240();
+            let x_4: *mut lean_object = closed_239();
             lean_inc_n(x_4, 1);
             lean_inc_n(x_2, 1);
             let x_5: *mut lean_object = l_Lean_Meta_Simp_addSEvalprocBuiltinAttr(x_2, x_3, x_4);

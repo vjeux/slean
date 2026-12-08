@@ -278,116 +278,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Tactic.introMatch._closed_3`
-    unsafe fn closed_18() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("intro".as_ptr() as *const core::ffi::c_char, 5);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Tactic.introMatch._closed_4`
-    unsafe fn closed_17() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: *mut lean_object = closed_18();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_nonReservedSymbol(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Tactic.introMatch._closed_5`
-    unsafe fn closed_16() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Parser_Tactic_matchAlts;
-            let x_2: *mut lean_object = closed_17();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Tactic.introMatch._closed_0`
-    unsafe fn closed_20() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("introMatch".as_ptr() as *const core::ffi::c_char, 10);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Tactic.introMatch._closed_1`
-    unsafe fn closed_19() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_20();
-            let x_2: *mut lean_object = closed_9();
-            let x_3: *mut lean_object = closed_10();
-            let x_4: *mut lean_object = closed_11();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Tactic.introMatch._closed_6`
-    unsafe fn closed_15() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_16();
-            let x_2: *mut lean_object = lean_box(1024);
-            let x_3: *mut lean_object = closed_19();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Parser.Tactic.introMatch._closed_2`
-    unsafe fn closed_21() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = closed_19();
-            let x_4: *mut lean_object = closed_20();
-            lean_inc_n(x_3, 1);
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.Parser.Tactic.introMatch._closed_7`
-    unsafe fn closed_14() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_15();
-            let x_2: *mut lean_object = closed_21();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Parser.Tactic.introMatch._closed_8`
-    unsafe fn closed_13() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_14();
-            let x_2: *mut lean_object = closed_19();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
-            x_3
-        }
-    }
-
     /// `Lean.Parser.Tactic.matchRhs._closed_0`
-    unsafe fn closed_23() -> *mut lean_object {
+    unsafe fn closed_14() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_Parser_Tactic_tacticSeq;
             let x_2: *mut lean_object = l_Lean_Parser_Term_syntheticHole;
@@ -399,9 +291,9 @@ pub mod init {
     }
 
     /// `Lean.Parser.Tactic.matchRhs._closed_1`
-    unsafe fn closed_22() -> *mut lean_object {
+    unsafe fn closed_13() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_23();
+            let x_1: *mut lean_object = closed_14();
             let x_2: *mut lean_object = l_Lean_Parser_Term_hole;
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -410,8 +302,18 @@ pub mod init {
         }
     }
 
+    /// `Lean.Parser.Tactic.matchAlts._closed_0`
+    unsafe fn closed_15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Parser_Tactic_matchRhs;
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Parser_Term_matchAlts(x_1);
+            x_2
+        }
+    }
+
     /// `Lean.Parser.Tactic.match._closed_10`
-    unsafe fn closed_33() -> *mut lean_object {
+    unsafe fn closed_25() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes(" with ".as_ptr() as *const core::ffi::c_char, 6);
@@ -420,9 +322,9 @@ pub mod init {
     }
 
     /// `Lean.Parser.Tactic.match._closed_11`
-    unsafe fn closed_32() -> *mut lean_object {
+    unsafe fn closed_24() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_33();
+            let x_1: *mut lean_object = closed_25();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
             x_2
@@ -430,10 +332,10 @@ pub mod init {
     }
 
     /// `Lean.Parser.Tactic.match._closed_12`
-    unsafe fn closed_31() -> *mut lean_object {
+    unsafe fn closed_23() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_Parser_Tactic_matchAlts;
-            let x_2: *mut lean_object = closed_32();
+            let x_2: *mut lean_object = closed_24();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
@@ -442,7 +344,7 @@ pub mod init {
     }
 
     /// `Lean.Parser.Tactic.match._closed_7`
-    unsafe fn closed_36() -> *mut lean_object {
+    unsafe fn closed_28() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes(", ".as_ptr() as *const core::ffi::c_char, 2);
@@ -451,9 +353,9 @@ pub mod init {
     }
 
     /// `Lean.Parser.Tactic.match._closed_8`
-    unsafe fn closed_35() -> *mut lean_object {
+    unsafe fn closed_27() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_36();
+            let x_1: *mut lean_object = closed_28();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
             x_2
@@ -461,11 +363,11 @@ pub mod init {
     }
 
     /// `Lean.Parser.Tactic.match._closed_9`
-    unsafe fn closed_34() -> *mut lean_object {
+    unsafe fn closed_26() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 0u8;
-            let x_2: *mut lean_object = closed_35();
-            let x_3: *mut lean_object = closed_36();
+            let x_2: *mut lean_object = closed_27();
+            let x_3: *mut lean_object = closed_28();
             let x_4: *mut lean_object = l_Lean_Parser_Term_matchDiscr;
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -476,10 +378,10 @@ pub mod init {
     }
 
     /// `Lean.Parser.Tactic.match._closed_13`
-    unsafe fn closed_30() -> *mut lean_object {
+    unsafe fn closed_22() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_31();
-            let x_2: *mut lean_object = closed_34();
+            let x_1: *mut lean_object = closed_23();
+            let x_2: *mut lean_object = closed_26();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
@@ -488,7 +390,7 @@ pub mod init {
     }
 
     /// `Lean.Parser.Tactic.match._closed_6`
-    unsafe fn closed_37() -> *mut lean_object {
+    unsafe fn closed_29() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_Parser_Term_motive;
             lean_inc_n(x_1, 1);
@@ -498,10 +400,10 @@ pub mod init {
     }
 
     /// `Lean.Parser.Tactic.match._closed_14`
-    unsafe fn closed_29() -> *mut lean_object {
+    unsafe fn closed_21() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_30();
-            let x_2: *mut lean_object = closed_37();
+            let x_1: *mut lean_object = closed_22();
+            let x_2: *mut lean_object = closed_29();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
@@ -510,7 +412,7 @@ pub mod init {
     }
 
     /// `Lean.Parser.Tactic.match._closed_5`
-    unsafe fn closed_38() -> *mut lean_object {
+    unsafe fn closed_30() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_Parser_Term_generalizingParam;
             lean_inc_n(x_1, 1);
@@ -520,10 +422,10 @@ pub mod init {
     }
 
     /// `Lean.Parser.Tactic.match._closed_15`
-    unsafe fn closed_28() -> *mut lean_object {
+    unsafe fn closed_20() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_29();
-            let x_2: *mut lean_object = closed_38();
+            let x_1: *mut lean_object = closed_21();
+            let x_2: *mut lean_object = closed_30();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
@@ -532,7 +434,7 @@ pub mod init {
     }
 
     /// `Lean.Parser.Tactic.match._closed_3`
-    unsafe fn closed_40() -> *mut lean_object {
+    unsafe fn closed_32() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("match ".as_ptr() as *const core::ffi::c_char, 6);
@@ -541,9 +443,9 @@ pub mod init {
     }
 
     /// `Lean.Parser.Tactic.match._closed_4`
-    unsafe fn closed_39() -> *mut lean_object {
+    unsafe fn closed_31() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_40();
+            let x_1: *mut lean_object = closed_32();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Parser_symbol(x_1);
             x_2
@@ -551,10 +453,10 @@ pub mod init {
     }
 
     /// `Lean.Parser.Tactic.match._closed_16`
-    unsafe fn closed_27() -> *mut lean_object {
+    unsafe fn closed_19() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_28();
-            let x_2: *mut lean_object = closed_39();
+            let x_1: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_31();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
@@ -563,7 +465,7 @@ pub mod init {
     }
 
     /// `Lean.Parser.Tactic.match._closed_0`
-    unsafe fn closed_42() -> *mut lean_object {
+    unsafe fn closed_34() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("match".as_ptr() as *const core::ffi::c_char, 5);
@@ -572,9 +474,9 @@ pub mod init {
     }
 
     /// `Lean.Parser.Tactic.match._closed_1`
-    unsafe fn closed_41() -> *mut lean_object {
+    unsafe fn closed_33() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_42();
+            let x_1: *mut lean_object = closed_34();
             let x_2: *mut lean_object = closed_9();
             let x_3: *mut lean_object = closed_10();
             let x_4: *mut lean_object = closed_11();
@@ -588,11 +490,11 @@ pub mod init {
     }
 
     /// `Lean.Parser.Tactic.match._closed_17`
-    unsafe fn closed_26() -> *mut lean_object {
+    unsafe fn closed_18() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_27();
+            let x_1: *mut lean_object = closed_19();
             let x_2: *mut lean_object = l_Lean_Parser_leadPrec;
-            let x_3: *mut lean_object = closed_41();
+            let x_3: *mut lean_object = closed_33();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -602,12 +504,12 @@ pub mod init {
     }
 
     /// `Lean.Parser.Tactic.match._closed_2`
-    unsafe fn closed_43() -> *mut lean_object {
+    unsafe fn closed_35() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 0u8;
             let x_2: u8 = 1u8;
-            let x_3: *mut lean_object = closed_41();
-            let x_4: *mut lean_object = closed_42();
+            let x_3: *mut lean_object = closed_33();
+            let x_4: *mut lean_object = closed_34();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
@@ -616,10 +518,10 @@ pub mod init {
     }
 
     /// `Lean.Parser.Tactic.match._closed_18`
-    unsafe fn closed_25() -> *mut lean_object {
+    unsafe fn closed_17() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_26();
-            let x_2: *mut lean_object = closed_43();
+            let x_1: *mut lean_object = closed_18();
+            let x_2: *mut lean_object = closed_35();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
@@ -628,10 +530,10 @@ pub mod init {
     }
 
     /// `Lean.Parser.Tactic.match._closed_19`
-    unsafe fn closed_24() -> *mut lean_object {
+    unsafe fn closed_16() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_25();
-            let x_2: *mut lean_object = closed_41();
+            let x_1: *mut lean_object = closed_17();
+            let x_2: *mut lean_object = closed_33();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
@@ -639,13 +541,111 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Tactic.matchAlts._closed_0`
+    /// `Lean.Parser.Tactic.introMatch._closed_3`
+    unsafe fn closed_41() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("intro".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Tactic.introMatch._closed_4`
+    unsafe fn closed_40() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: *mut lean_object = closed_41();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_nonReservedSymbol(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Tactic.introMatch._closed_5`
+    unsafe fn closed_39() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Parser_Tactic_matchAlts;
+            let x_2: *mut lean_object = closed_40();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_andthen(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Tactic.introMatch._closed_0`
+    unsafe fn closed_43() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("introMatch".as_ptr() as *const core::ffi::c_char, 10);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Tactic.introMatch._closed_1`
+    unsafe fn closed_42() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_43();
+            let x_2: *mut lean_object = closed_9();
+            let x_3: *mut lean_object = closed_10();
+            let x_4: *mut lean_object = closed_11();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Name_mkStr4(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Tactic.introMatch._closed_6`
+    unsafe fn closed_38() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_39();
+            let x_2: *mut lean_object = lean_box(1024);
+            let x_3: *mut lean_object = closed_42();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = l_Lean_Parser_leadingNode(x_3, x_2, x_1);
+            x_4
+        }
+    }
+
+    /// `Lean.Parser.Tactic.introMatch._closed_2`
     unsafe fn closed_44() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = l_Lean_Parser_Tactic_matchRhs;
+            let x_1: u8 = 0u8;
+            let x_2: u8 = 1u8;
+            let x_3: *mut lean_object = closed_42();
+            let x_4: *mut lean_object = closed_43();
+            lean_inc_n(x_3, 1);
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = l_Lean_Parser_mkAntiquot(x_4, x_3, x_2, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.Parser.Tactic.introMatch._closed_7`
+    unsafe fn closed_37() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_38();
+            let x_2: *mut lean_object = closed_44();
             lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Parser_Term_matchAlts(x_1);
-            x_2
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withAntiquot(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Parser.Tactic.introMatch._closed_8`
+    unsafe fn closed_36() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_37();
+            let x_2: *mut lean_object = closed_42();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Parser_withCache(x_2, x_1);
+            x_3
         }
     }
 
@@ -1116,7 +1116,7 @@ pub mod init {
     unsafe fn closed_75() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_55();
-            let x_2: *mut lean_object = closed_42();
+            let x_2: *mut lean_object = closed_34();
             let x_3: *mut lean_object = closed_9();
             let x_4: *mut lean_object = closed_10();
             let x_5: *mut lean_object = closed_11();
@@ -1134,7 +1134,7 @@ pub mod init {
     unsafe fn closed_76() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_57();
-            let x_2: *mut lean_object = closed_42();
+            let x_2: *mut lean_object = closed_34();
             let x_3: *mut lean_object = closed_9();
             let x_4: *mut lean_object = closed_10();
             let x_5: *mut lean_object = closed_11();
@@ -1271,7 +1271,7 @@ pub mod init {
     unsafe fn closed_84() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_55();
-            let x_2: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_43();
             let x_3: *mut lean_object = closed_9();
             let x_4: *mut lean_object = closed_10();
             let x_5: *mut lean_object = closed_11();
@@ -1289,7 +1289,7 @@ pub mod init {
     unsafe fn closed_85() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_57();
-            let x_2: *mut lean_object = closed_20();
+            let x_2: *mut lean_object = closed_43();
             let x_3: *mut lean_object = closed_9();
             let x_4: *mut lean_object = closed_10();
             let x_5: *mut lean_object = closed_11();
@@ -1303,15 +1303,6 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Tactic.nestedTactic`
-    pub unsafe fn init_l_Lean_Parser_Tactic_nestedTactic() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Parser_Tactic_tacticSeqBracketed;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `Lean.Parser.Tactic.unknown`
     pub unsafe fn init_l_Lean_Parser_Tactic_unknown() -> *mut lean_object {
         unsafe {
@@ -1321,10 +1312,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Parser.Tactic.introMatch`
-    pub unsafe fn init_l_Lean_Parser_Tactic_introMatch() -> *mut lean_object {
+    /// `Lean.Parser.Tactic.nestedTactic`
+    pub unsafe fn init_l_Lean_Parser_Tactic_nestedTactic() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_13();
+            let x_1: *mut lean_object = l_Lean_Parser_Tactic_tacticSeqBracketed;
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -1333,16 +1324,7 @@ pub mod init {
     /// `Lean.Parser.Tactic.matchRhs`
     pub unsafe fn init_l_Lean_Parser_Tactic_matchRhs() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_22();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Parser.Tactic.match`
-    pub unsafe fn init_l_Lean_Parser_Tactic_match() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_24();
+            let x_1: *mut lean_object = closed_13();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -1351,7 +1333,25 @@ pub mod init {
     /// `Lean.Parser.Tactic.matchAlts`
     pub unsafe fn init_l_Lean_Parser_Tactic_matchAlts() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_44();
+            let x_1: *mut lean_object = closed_15();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Tactic.match`
+    pub unsafe fn init_l_Lean_Parser_Tactic_match() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_16();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Parser.Tactic.introMatch`
+    pub unsafe fn init_l_Lean_Parser_Tactic_introMatch() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_36();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -1466,7 +1466,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_45();
-            let x_3: *mut lean_object = closed_41();
+            let x_3: *mut lean_object = closed_33();
             let x_4: *mut lean_object = l_Lean_Parser_Tactic_match;
             let x_5: *mut lean_object = lean_box(1000);
             lean_inc_n(x_4, 1);
@@ -1481,7 +1481,7 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Parser_Tactic_0__Lean_Parser_Tactic_match___regBuiltin_Lean_Parser_Tactic_match_docString__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_41();
+            let x_2: *mut lean_object = closed_33();
             let x_3: *mut lean_object = closed_67();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
@@ -1494,7 +1494,7 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Parser_Tactic_0__Lean_Parser_Tactic_match___regBuiltin_Lean_Parser_Tactic_match_declRange__5()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_41();
+            let x_2: *mut lean_object = closed_33();
             let x_3: *mut lean_object = closed_68();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
@@ -1508,7 +1508,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_41();
+            let x_3: *mut lean_object = closed_33();
             let x_4: *mut lean_object = closed_75();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -1531,7 +1531,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_41();
+            let x_3: *mut lean_object = closed_33();
             let x_4: *mut lean_object = closed_76();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -1554,7 +1554,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = closed_45();
-            let x_3: *mut lean_object = closed_19();
+            let x_3: *mut lean_object = closed_42();
             let x_4: *mut lean_object = l_Lean_Parser_Tactic_introMatch;
             let x_5: *mut lean_object = lean_box(1000);
             lean_inc_n(x_4, 1);
@@ -1569,7 +1569,7 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Parser_Tactic_0__Lean_Parser_Tactic_introMatch___regBuiltin_Lean_Parser_Tactic_introMatch_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_19();
+            let x_2: *mut lean_object = closed_42();
             let x_3: *mut lean_object = closed_77();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
@@ -1583,7 +1583,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_formatterAttribute;
-            let x_3: *mut lean_object = closed_19();
+            let x_3: *mut lean_object = closed_42();
             let x_4: *mut lean_object = closed_84();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -1606,7 +1606,7 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_parenthesizerAttribute;
-            let x_3: *mut lean_object = closed_19();
+            let x_3: *mut lean_object = closed_42();
             let x_4: *mut lean_object = closed_85();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(

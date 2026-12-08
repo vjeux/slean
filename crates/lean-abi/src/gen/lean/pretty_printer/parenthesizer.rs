@@ -155,40 +155,7 @@ pub mod init {
             a3: *mut lean_object,
             a4: *mut lean_object,
         ) -> *mut lean_object;
-        fn l_Lean_PrettyPrinter_Parenthesizer_instCoeForallForallParenthesizerAliasValue___lam__0(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_PrettyPrinter_Parenthesizer_instCoeForallParenthesizerAliasValue___lam__0(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_PrettyPrinter_Parenthesizer_instCoeParenthesizerAliasValue___lam__0(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_Lean_PrettyPrinter_Parenthesizer_instMonadQuotationParenthesizerM___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_PrettyPrinter_Parenthesizer_instMonadTraverserParenthesizerM___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_PrettyPrinter_Parenthesizer_instMonadTraverserParenthesizerM___lam__1___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_PrettyPrinter_Parenthesizer_instMonadTraverserParenthesizerM___lam__2___boxed(
             a0: *mut lean_object,
             a1: *mut lean_object,
             a2: *mut lean_object,
@@ -478,104 +445,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.PrettyPrinter.Parenthesizer.instCoeForallParenthesizerAliasValue._closed_0`
-    unsafe fn closed_11() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_PrettyPrinter_Parenthesizer_instCoeForallParenthesizerAliasValue___lam__0
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Parenthesizer.instMonadTraverserParenthesizerM._closed_2`
-    unsafe fn closed_13() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_Lean_PrettyPrinter_Parenthesizer_instMonadTraverserParenthesizerM___lam__2___boxed as *mut core::ffi::c_void, 7, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Parenthesizer.instMonadTraverserParenthesizerM._closed_1`
-    unsafe fn closed_14() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_Lean_PrettyPrinter_Parenthesizer_instMonadTraverserParenthesizerM___lam__1___boxed as *mut core::ffi::c_void, 6, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Parenthesizer.instMonadTraverserParenthesizerM._closed_0`
-    unsafe fn closed_15() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_Lean_PrettyPrinter_Parenthesizer_instMonadTraverserParenthesizerM___lam__0___boxed as *mut core::ffi::c_void, 5, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Parenthesizer.instMonadTraverserParenthesizerM._closed_3`
-    unsafe fn closed_12() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_13();
-            let x_2: *mut lean_object = closed_14();
-            let x_3: *mut lean_object = closed_15();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 3, 0);
-                lean_ctor_set(o, 0, x_3);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_1);
-                o
-            };
-            x_4
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Parenthesizer.instCoeForallForallParenthesizerAliasValue._closed_0`
-    unsafe fn closed_16() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_Lean_PrettyPrinter_Parenthesizer_instCoeForallForallParenthesizerAliasValue___lam__0 as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Parenthesizer.instCoeParenthesizerAliasValue._closed_0`
-    unsafe fn closed_17() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_PrettyPrinter_Parenthesizer_instCoeParenthesizerAliasValue___lam__0
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.initFn._closed_12._@.Lean.PrettyPrinter.Parenthesizer.3524817857._hygCtx._hyg.2`
-    unsafe fn closed_19() -> *mut lean_object {
+    unsafe fn closed_12() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "parenthesizerAttribute".as_ptr() as *const core::ffi::c_char,
@@ -586,7 +457,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.initFn._closed_8._@.Lean.PrettyPrinter.Parenthesizer.3524817857._hygCtx._hyg.2`
-    unsafe fn closed_20() -> *mut lean_object {
+    unsafe fn closed_13() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("PrettyPrinter".as_ptr() as *const core::ffi::c_char, 13);
@@ -595,7 +466,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.initFn._closed_7._@.Lean.PrettyPrinter.Parenthesizer.3524817857._hygCtx._hyg.2`
-    unsafe fn closed_21() -> *mut lean_object {
+    unsafe fn closed_14() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
@@ -604,11 +475,11 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.initFn._closed_13._@.Lean.PrettyPrinter.Parenthesizer.3524817857._hygCtx._hyg.2`
-    unsafe fn closed_18() -> *mut lean_object {
+    unsafe fn closed_11() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_19();
-            let x_2: *mut lean_object = closed_20();
-            let x_3: *mut lean_object = closed_21();
+            let x_1: *mut lean_object = closed_12();
+            let x_2: *mut lean_object = closed_13();
+            let x_3: *mut lean_object = closed_14();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -618,7 +489,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.parenthesizerAttribute._regBuiltin.Lean.PrettyPrinter.parenthesizerAttribute.docString_1._closed_0`
-    unsafe fn closed_22() -> *mut lean_object {
+    unsafe fn closed_15() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes("Registers a parenthesizer for a parser.\n\n`@[parenthesizer k]` registers a declaration of type `Lean.PrettyPrinter.Parenthesizer` to be used\nfor parenthesizing syntax of kind `k`.".as_ptr() as *const core::ffi::c_char, 178);
             x_1
@@ -626,7 +497,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.parenthesizerAttribute._regBuiltin.Lean.PrettyPrinter.parenthesizerAttribute.declRange_3._closed_4`
-    unsafe fn closed_25() -> *mut lean_object {
+    unsafe fn closed_18() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(48);
             let x_2: *mut lean_object = lean_box(129);
@@ -641,7 +512,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.parenthesizerAttribute._regBuiltin.Lean.PrettyPrinter.parenthesizerAttribute.declRange_3._closed_3`
-    unsafe fn closed_26() -> *mut lean_object {
+    unsafe fn closed_19() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(26);
             let x_2: *mut lean_object = lean_box(129);
@@ -656,12 +527,12 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.parenthesizerAttribute._regBuiltin.Lean.PrettyPrinter.parenthesizerAttribute.declRange_3._closed_5`
-    unsafe fn closed_24() -> *mut lean_object {
+    unsafe fn closed_17() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(48);
-            let x_2: *mut lean_object = closed_25();
+            let x_2: *mut lean_object = closed_18();
             let x_3: *mut lean_object = lean_box(26);
-            let x_4: *mut lean_object = closed_26();
+            let x_4: *mut lean_object = closed_19();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -677,7 +548,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.parenthesizerAttribute._regBuiltin.Lean.PrettyPrinter.parenthesizerAttribute.declRange_3._closed_1`
-    unsafe fn closed_28() -> *mut lean_object {
+    unsafe fn closed_21() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(3);
             let x_2: *mut lean_object = lean_box(148);
@@ -692,7 +563,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.parenthesizerAttribute._regBuiltin.Lean.PrettyPrinter.parenthesizerAttribute.declRange_3._closed_0`
-    unsafe fn closed_29() -> *mut lean_object {
+    unsafe fn closed_22() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(122);
@@ -707,12 +578,12 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.parenthesizerAttribute._regBuiltin.Lean.PrettyPrinter.parenthesizerAttribute.declRange_3._closed_2`
-    unsafe fn closed_27() -> *mut lean_object {
+    unsafe fn closed_20() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(3);
-            let x_2: *mut lean_object = closed_28();
+            let x_2: *mut lean_object = closed_21();
             let x_3: *mut lean_object = lean_box(0);
-            let x_4: *mut lean_object = closed_29();
+            let x_4: *mut lean_object = closed_22();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -728,10 +599,10 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.parenthesizerAttribute._regBuiltin.Lean.PrettyPrinter.parenthesizerAttribute.declRange_3._closed_6`
-    unsafe fn closed_23() -> *mut lean_object {
+    unsafe fn closed_16() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_24();
-            let x_2: *mut lean_object = closed_27();
+            let x_1: *mut lean_object = closed_17();
+            let x_2: *mut lean_object = closed_20();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -745,7 +616,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.initFn._closed_9._@.Lean.PrettyPrinter.Parenthesizer.50797107._hygCtx._hyg.2`
-    unsafe fn closed_31() -> *mut lean_object {
+    unsafe fn closed_24() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "categoryParenthesizerAttribute".as_ptr() as *const core::ffi::c_char,
@@ -756,11 +627,11 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.initFn._closed_10._@.Lean.PrettyPrinter.Parenthesizer.50797107._hygCtx._hyg.2`
-    unsafe fn closed_30() -> *mut lean_object {
+    unsafe fn closed_23() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_31();
-            let x_2: *mut lean_object = closed_20();
-            let x_3: *mut lean_object = closed_21();
+            let x_1: *mut lean_object = closed_24();
+            let x_2: *mut lean_object = closed_13();
+            let x_3: *mut lean_object = closed_14();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -770,7 +641,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.categoryParenthesizerAttribute._regBuiltin.Lean.PrettyPrinter.categoryParenthesizerAttribute.docString_1._closed_0`
-    unsafe fn closed_32() -> *mut lean_object {
+    unsafe fn closed_25() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes("Registers a parenthesizer for a syntax category.\n\n`@[category_parenthesizer cat]` registers a declaration of type\n`Lean.PrettyPrinter.CategoryParenthesizer` for the syntax category `cat`, which is used when\nparenthesizing occurrences of `cat:prec` (`categoryParser cat prec`). Implementations should call\n`maybeParenthesize` with the precedence and `cat`. If no category parenthesizer is registered, the\ncategory will never be parenthesized, but still traversed for parenthesizing nested categories.".as_ptr() as *const core::ffi::c_char, 499);
             x_1
@@ -778,7 +649,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.categoryParenthesizerAttribute._regBuiltin.Lean.PrettyPrinter.categoryParenthesizerAttribute.declRange_3._closed_4`
-    unsafe fn closed_35() -> *mut lean_object {
+    unsafe fn closed_28() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(56);
             let x_2: *mut lean_object = lean_box(162);
@@ -793,7 +664,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.categoryParenthesizerAttribute._regBuiltin.Lean.PrettyPrinter.categoryParenthesizerAttribute.declRange_3._closed_3`
-    unsafe fn closed_36() -> *mut lean_object {
+    unsafe fn closed_29() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(26);
             let x_2: *mut lean_object = lean_box(162);
@@ -808,12 +679,12 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.categoryParenthesizerAttribute._regBuiltin.Lean.PrettyPrinter.categoryParenthesizerAttribute.declRange_3._closed_5`
-    unsafe fn closed_34() -> *mut lean_object {
+    unsafe fn closed_27() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(56);
-            let x_2: *mut lean_object = closed_35();
+            let x_2: *mut lean_object = closed_28();
             let x_3: *mut lean_object = lean_box(26);
-            let x_4: *mut lean_object = closed_36();
+            let x_4: *mut lean_object = closed_29();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -829,7 +700,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.categoryParenthesizerAttribute._regBuiltin.Lean.PrettyPrinter.categoryParenthesizerAttribute.declRange_3._closed_1`
-    unsafe fn closed_38() -> *mut lean_object {
+    unsafe fn closed_31() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(3);
             let x_2: *mut lean_object = lean_box(179);
@@ -844,7 +715,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.categoryParenthesizerAttribute._regBuiltin.Lean.PrettyPrinter.categoryParenthesizerAttribute.declRange_3._closed_0`
-    unsafe fn closed_39() -> *mut lean_object {
+    unsafe fn closed_32() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(152);
@@ -859,12 +730,12 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.categoryParenthesizerAttribute._regBuiltin.Lean.PrettyPrinter.categoryParenthesizerAttribute.declRange_3._closed_2`
-    unsafe fn closed_37() -> *mut lean_object {
+    unsafe fn closed_30() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(3);
-            let x_2: *mut lean_object = closed_38();
+            let x_2: *mut lean_object = closed_31();
             let x_3: *mut lean_object = lean_box(0);
-            let x_4: *mut lean_object = closed_39();
+            let x_4: *mut lean_object = closed_32();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -880,10 +751,10 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.categoryParenthesizerAttribute._regBuiltin.Lean.PrettyPrinter.categoryParenthesizerAttribute.declRange_3._closed_6`
-    unsafe fn closed_33() -> *mut lean_object {
+    unsafe fn closed_26() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_34();
-            let x_2: *mut lean_object = closed_37();
+            let x_1: *mut lean_object = closed_27();
+            let x_2: *mut lean_object = closed_30();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -897,7 +768,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.combinatorParenthesizerAttribute._regBuiltin.Lean.PrettyPrinter.combinatorParenthesizerAttribute.docString_1._closed_0`
-    unsafe fn closed_41() -> *mut lean_object {
+    unsafe fn closed_34() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "combinatorParenthesizerAttribute".as_ptr() as *const core::ffi::c_char,
@@ -908,11 +779,11 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.combinatorParenthesizerAttribute._regBuiltin.Lean.PrettyPrinter.combinatorParenthesizerAttribute.docString_1._closed_1`
-    unsafe fn closed_40() -> *mut lean_object {
+    unsafe fn closed_33() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_41();
-            let x_2: *mut lean_object = closed_20();
-            let x_3: *mut lean_object = closed_21();
+            let x_1: *mut lean_object = closed_34();
+            let x_2: *mut lean_object = closed_13();
+            let x_3: *mut lean_object = closed_14();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -922,7 +793,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.combinatorParenthesizerAttribute._regBuiltin.Lean.PrettyPrinter.combinatorParenthesizerAttribute.docString_1._closed_2`
-    unsafe fn closed_42() -> *mut lean_object {
+    unsafe fn closed_35() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes("Registers a parenthesizer for a parser combinator.\n\n`@[combinator_parenthesizer c, expose]` registers a declaration of type `Lean.PrettyPrinter.Parenthesizer`\nfor the `Parser` declaration `c`. Note that, unlike with `@[parenthesizer]`, this is not a node kind\nsince combinators usually do not introduce their own node kinds. The tagged declaration may\noptionally accept parameters corresponding to (a prefix of) those of `c`, where `Parser` is\nreplaced with `Parenthesizer` in the parameter types.".as_ptr() as *const core::ffi::c_char, 497);
             x_1
@@ -930,7 +801,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.combinatorParenthesizerAttribute._regBuiltin.Lean.PrettyPrinter.combinatorParenthesizerAttribute.declRange_3._closed_4`
-    unsafe fn closed_45() -> *mut lean_object {
+    unsafe fn closed_38() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(58);
             let x_2: *mut lean_object = lean_box(191);
@@ -945,7 +816,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.combinatorParenthesizerAttribute._regBuiltin.Lean.PrettyPrinter.combinatorParenthesizerAttribute.declRange_3._closed_3`
-    unsafe fn closed_46() -> *mut lean_object {
+    unsafe fn closed_39() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(26);
             let x_2: *mut lean_object = lean_box(191);
@@ -960,12 +831,12 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.combinatorParenthesizerAttribute._regBuiltin.Lean.PrettyPrinter.combinatorParenthesizerAttribute.declRange_3._closed_5`
-    unsafe fn closed_44() -> *mut lean_object {
+    unsafe fn closed_37() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(58);
-            let x_2: *mut lean_object = closed_45();
+            let x_2: *mut lean_object = closed_38();
             let x_3: *mut lean_object = lean_box(26);
-            let x_4: *mut lean_object = closed_46();
+            let x_4: *mut lean_object = closed_39();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -981,7 +852,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.combinatorParenthesizerAttribute._regBuiltin.Lean.PrettyPrinter.combinatorParenthesizerAttribute.declRange_3._closed_1`
-    unsafe fn closed_48() -> *mut lean_object {
+    unsafe fn closed_41() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(58);
             let x_2: *mut lean_object = lean_box(195);
@@ -996,7 +867,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.combinatorParenthesizerAttribute._regBuiltin.Lean.PrettyPrinter.combinatorParenthesizerAttribute.declRange_3._closed_0`
-    unsafe fn closed_49() -> *mut lean_object {
+    unsafe fn closed_42() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(181);
@@ -1011,12 +882,12 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.combinatorParenthesizerAttribute._regBuiltin.Lean.PrettyPrinter.combinatorParenthesizerAttribute.declRange_3._closed_2`
-    unsafe fn closed_47() -> *mut lean_object {
+    unsafe fn closed_40() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(58);
-            let x_2: *mut lean_object = closed_48();
+            let x_2: *mut lean_object = closed_41();
             let x_3: *mut lean_object = lean_box(0);
-            let x_4: *mut lean_object = closed_49();
+            let x_4: *mut lean_object = closed_42();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -1032,10 +903,10 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.combinatorParenthesizerAttribute._regBuiltin.Lean.PrettyPrinter.combinatorParenthesizerAttribute.declRange_3._closed_6`
-    unsafe fn closed_43() -> *mut lean_object {
+    unsafe fn closed_36() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_44();
-            let x_2: *mut lean_object = closed_47();
+            let x_1: *mut lean_object = closed_37();
+            let x_2: *mut lean_object = closed_40();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -1049,7 +920,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.Parenthesizer.term.parenthesizer.wrapParens._closed_3`
-    unsafe fn closed_51() -> *mut lean_object {
+    unsafe fn closed_44() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("term".as_ptr() as *const core::ffi::c_char, 4);
@@ -1058,9 +929,9 @@ pub mod init {
     }
 
     /// `Lean.PrettyPrinter.Parenthesizer.term.parenthesizer._closed_0`
-    unsafe fn closed_50() -> *mut lean_object {
+    unsafe fn closed_43() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_51();
+            let x_1: *mut lean_object = closed_44();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
             x_2
@@ -1068,7 +939,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.initFn._closed_4._@.Lean.PrettyPrinter.Parenthesizer.3524817857._hygCtx._hyg.2`
-    unsafe fn closed_53() -> *mut lean_object {
+    unsafe fn closed_46() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("parenthesizer".as_ptr() as *const core::ffi::c_char, 13);
@@ -1077,7 +948,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.initFn._closed_9._@.Lean.PrettyPrinter.Parenthesizer.3524817857._hygCtx._hyg.2`
-    unsafe fn closed_54() -> *mut lean_object {
+    unsafe fn closed_47() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Parenthesizer".as_ptr() as *const core::ffi::c_char, 13);
@@ -1086,13 +957,13 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.Parenthesizer.term.parenthesizer._regBuiltin.Lean.PrettyPrinter.Parenthesizer.term.parenthesizer_1._closed_0`
-    unsafe fn closed_52() -> *mut lean_object {
+    unsafe fn closed_45() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_53();
-            let x_2: *mut lean_object = closed_51();
-            let x_3: *mut lean_object = closed_54();
-            let x_4: *mut lean_object = closed_20();
-            let x_5: *mut lean_object = closed_21();
+            let x_1: *mut lean_object = closed_46();
+            let x_2: *mut lean_object = closed_44();
+            let x_3: *mut lean_object = closed_47();
+            let x_4: *mut lean_object = closed_13();
+            let x_5: *mut lean_object = closed_14();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -1104,7 +975,7 @@ pub mod init {
     }
 
     /// `Lean.PrettyPrinter.Parenthesizer.tactic.parenthesizer._closed_1`
-    unsafe fn closed_56() -> *mut lean_object {
+    unsafe fn closed_49() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("tactic".as_ptr() as *const core::ffi::c_char, 6);
@@ -1113,9 +984,9 @@ pub mod init {
     }
 
     /// `Lean.PrettyPrinter.Parenthesizer.tactic.parenthesizer._closed_2`
-    unsafe fn closed_55() -> *mut lean_object {
+    unsafe fn closed_48() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_56();
+            let x_1: *mut lean_object = closed_49();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
             x_2
@@ -1123,13 +994,13 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.Parenthesizer.tactic.parenthesizer._regBuiltin.Lean.PrettyPrinter.Parenthesizer.tactic.parenthesizer_1._closed_0`
-    unsafe fn closed_57() -> *mut lean_object {
+    unsafe fn closed_50() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_53();
-            let x_2: *mut lean_object = closed_56();
-            let x_3: *mut lean_object = closed_54();
-            let x_4: *mut lean_object = closed_20();
-            let x_5: *mut lean_object = closed_21();
+            let x_1: *mut lean_object = closed_46();
+            let x_2: *mut lean_object = closed_49();
+            let x_3: *mut lean_object = closed_47();
+            let x_4: *mut lean_object = closed_13();
+            let x_5: *mut lean_object = closed_14();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -1141,7 +1012,7 @@ pub mod init {
     }
 
     /// `Lean.PrettyPrinter.Parenthesizer.level.parenthesizer._closed_1`
-    unsafe fn closed_59() -> *mut lean_object {
+    unsafe fn closed_52() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("level".as_ptr() as *const core::ffi::c_char, 5);
@@ -1150,9 +1021,9 @@ pub mod init {
     }
 
     /// `Lean.PrettyPrinter.Parenthesizer.level.parenthesizer._closed_2`
-    unsafe fn closed_58() -> *mut lean_object {
+    unsafe fn closed_51() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_59();
+            let x_1: *mut lean_object = closed_52();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
             x_2
@@ -1160,13 +1031,13 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.Parenthesizer.level.parenthesizer._regBuiltin.Lean.PrettyPrinter.Parenthesizer.level.parenthesizer_1._closed_0`
-    unsafe fn closed_60() -> *mut lean_object {
+    unsafe fn closed_53() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_53();
-            let x_2: *mut lean_object = closed_59();
-            let x_3: *mut lean_object = closed_54();
-            let x_4: *mut lean_object = closed_20();
-            let x_5: *mut lean_object = closed_21();
+            let x_1: *mut lean_object = closed_46();
+            let x_2: *mut lean_object = closed_52();
+            let x_3: *mut lean_object = closed_47();
+            let x_4: *mut lean_object = closed_13();
+            let x_5: *mut lean_object = closed_14();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -1178,7 +1049,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.Parenthesizer.rawStx.parenthesizer._regBuiltin.Lean.PrettyPrinter.Parenthesizer.rawStx.parenthesizer_1._closed_0`
-    unsafe fn closed_61() -> *mut lean_object {
+    unsafe fn closed_54() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l___private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_Parenthesizer_rawStx_parenthesizer___regBuiltin_Lean_PrettyPrinter_Parenthesizer_rawStx_parenthesizer__1___lam__0___boxed as *mut core::ffi::c_void, 6, 0);
@@ -1189,7 +1060,7 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.Parenthesizer.rawStx.parenthesizer._regBuiltin.Lean.PrettyPrinter.Parenthesizer.rawStx.parenthesizer_1._closed_1`
-    unsafe fn closed_63() -> *mut lean_object {
+    unsafe fn closed_56() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("rawStx".as_ptr() as *const core::ffi::c_char, 6);
@@ -1198,9 +1069,9 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.Parenthesizer.rawStx.parenthesizer._regBuiltin.Lean.PrettyPrinter.Parenthesizer.rawStx.parenthesizer_1._closed_2`
-    unsafe fn closed_62() -> *mut lean_object {
+    unsafe fn closed_55() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_63();
+            let x_1: *mut lean_object = closed_56();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
             x_2
@@ -1208,13 +1079,13 @@ pub mod init {
     }
 
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.Parenthesizer.rawStx.parenthesizer._regBuiltin.Lean.PrettyPrinter.Parenthesizer.rawStx.parenthesizer_1._closed_3`
-    unsafe fn closed_64() -> *mut lean_object {
+    unsafe fn closed_57() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_53();
-            let x_2: *mut lean_object = closed_63();
-            let x_3: *mut lean_object = closed_54();
-            let x_4: *mut lean_object = closed_20();
-            let x_5: *mut lean_object = closed_21();
+            let x_1: *mut lean_object = closed_46();
+            let x_2: *mut lean_object = closed_56();
+            let x_3: *mut lean_object = closed_47();
+            let x_4: *mut lean_object = closed_13();
+            let x_5: *mut lean_object = closed_14();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -1348,52 +1219,12 @@ pub mod init {
         }
     }
 
-    /// `Lean.PrettyPrinter.Parenthesizer.instCoeForallParenthesizerAliasValue`
-    pub unsafe fn init_l_Lean_PrettyPrinter_Parenthesizer_instCoeForallParenthesizerAliasValue()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_11();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Parenthesizer.instMonadTraverserParenthesizerM`
-    pub unsafe fn init_l_Lean_PrettyPrinter_Parenthesizer_instMonadTraverserParenthesizerM()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_12();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Parenthesizer.instCoeForallForallParenthesizerAliasValue`
-    pub unsafe fn init_l_Lean_PrettyPrinter_Parenthesizer_instCoeForallForallParenthesizerAliasValue()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_16();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.PrettyPrinter.Parenthesizer.instCoeParenthesizerAliasValue`
-    pub unsafe fn init_l_Lean_PrettyPrinter_Parenthesizer_instCoeParenthesizerAliasValue()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_17();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.parenthesizerAttribute._regBuiltin.Lean.PrettyPrinter.parenthesizerAttribute.docString_1`
     pub unsafe fn reg_l___private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_parenthesizerAttribute___regBuiltin_Lean_PrettyPrinter_parenthesizerAttribute_docString__1()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_18();
-            let x_3: *mut lean_object = closed_22();
+            let x_2: *mut lean_object = closed_11();
+            let x_3: *mut lean_object = closed_15();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
@@ -1405,8 +1236,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_parenthesizerAttribute___regBuiltin_Lean_PrettyPrinter_parenthesizerAttribute_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_18();
-            let x_3: *mut lean_object = closed_23();
+            let x_2: *mut lean_object = closed_11();
+            let x_3: *mut lean_object = closed_16();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);
@@ -1418,8 +1249,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_categoryParenthesizerAttribute___regBuiltin_Lean_PrettyPrinter_categoryParenthesizerAttribute_docString__1()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_30();
-            let x_3: *mut lean_object = closed_32();
+            let x_2: *mut lean_object = closed_23();
+            let x_3: *mut lean_object = closed_25();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
@@ -1431,8 +1262,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_categoryParenthesizerAttribute___regBuiltin_Lean_PrettyPrinter_categoryParenthesizerAttribute_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_30();
-            let x_3: *mut lean_object = closed_33();
+            let x_2: *mut lean_object = closed_23();
+            let x_3: *mut lean_object = closed_26();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);
@@ -1444,8 +1275,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_combinatorParenthesizerAttribute___regBuiltin_Lean_PrettyPrinter_combinatorParenthesizerAttribute_docString__1()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_40();
-            let x_3: *mut lean_object = closed_42();
+            let x_2: *mut lean_object = closed_33();
+            let x_3: *mut lean_object = closed_35();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDocString(x_2, x_3);
@@ -1457,8 +1288,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_combinatorParenthesizerAttribute___regBuiltin_Lean_PrettyPrinter_combinatorParenthesizerAttribute_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_40();
-            let x_3: *mut lean_object = closed_43();
+            let x_2: *mut lean_object = closed_33();
+            let x_3: *mut lean_object = closed_36();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);
@@ -1471,8 +1302,8 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_categoryParenthesizerAttribute;
-            let x_3: *mut lean_object = closed_50();
-            let x_4: *mut lean_object = closed_52();
+            let x_3: *mut lean_object = closed_43();
+            let x_4: *mut lean_object = closed_45();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
                     l_Lean_PrettyPrinter_Parenthesizer_term_parenthesizer___boxed
@@ -1495,8 +1326,8 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_categoryParenthesizerAttribute;
-            let x_3: *mut lean_object = closed_55();
-            let x_4: *mut lean_object = closed_57();
+            let x_3: *mut lean_object = closed_48();
+            let x_4: *mut lean_object = closed_50();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
                     l_Lean_PrettyPrinter_Parenthesizer_tactic_parenthesizer___boxed
@@ -1519,8 +1350,8 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_PrettyPrinter_categoryParenthesizerAttribute;
-            let x_3: *mut lean_object = closed_58();
-            let x_4: *mut lean_object = closed_60();
+            let x_3: *mut lean_object = closed_51();
+            let x_4: *mut lean_object = closed_53();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
                     l_Lean_PrettyPrinter_Parenthesizer_level_parenthesizer___boxed
@@ -1542,10 +1373,10 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_Parenthesizer_rawStx_parenthesizer___regBuiltin_Lean_PrettyPrinter_Parenthesizer_rawStx_parenthesizer__1()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_61();
+            let x_2: *mut lean_object = closed_54();
             let x_3: *mut lean_object = l_Lean_PrettyPrinter_categoryParenthesizerAttribute;
-            let x_4: *mut lean_object = closed_62();
-            let x_5: *mut lean_object = closed_64();
+            let x_4: *mut lean_object = closed_55();
+            let x_5: *mut lean_object = closed_57();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_5, 1);
             lean_inc_n(x_4, 1);

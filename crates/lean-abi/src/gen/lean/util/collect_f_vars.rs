@@ -134,19 +134,19 @@ pub mod init {
         }
     }
 
-    /// `Lean.CollectFVars.instInhabitedState`
-    pub unsafe fn init_l_Lean_CollectFVars_instInhabitedState() -> *mut lean_object {
+    /// `Lean.CollectFVars.instInhabitedState.default`
+    pub unsafe fn init_l_Lean_CollectFVars_instInhabitedState_default() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = l_Lean_CollectFVars_instInhabitedState_default;
+            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `Lean.CollectFVars.instInhabitedState.default`
-    pub unsafe fn init_l_Lean_CollectFVars_instInhabitedState_default() -> *mut lean_object {
+    /// `Lean.CollectFVars.instInhabitedState`
+    pub unsafe fn init_l_Lean_CollectFVars_instInhabitedState() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_0();
+            let x_1: *mut lean_object = l_Lean_CollectFVars_instInhabitedState_default;
             lean_inc_n(x_1, 1);
             x_1
         }

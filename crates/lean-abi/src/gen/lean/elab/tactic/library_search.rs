@@ -64,17 +64,6 @@ pub mod init {
             a0: *mut lean_object,
             a1: *mut lean_object,
         ) -> *mut lean_object;
-        fn l___private_Lean_Elab_Tactic_LibrarySearch_0__Lean_Elab_LibrarySearch_elabLibrarySearchConfig_evalConfigItem___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-            a7: *mut lean_object,
-            a8: *mut lean_object,
-        ) -> *mut lean_object;
         fn l___private_Lean_Elab_Tactic_LibrarySearch_0__Lean_Elab_LibrarySearch_instEvalExprLibrarySearchConfig_evalExpr___boxed(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -85,19 +74,8 @@ pub mod init {
         ) -> *mut lean_object;
     }
 
-    /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.elabLibrarySearchConfig.evalConfigItem._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l___private_Lean_Elab_Tactic_LibrarySearch_0__Lean_Elab_LibrarySearch_elabLibrarySearchConfig_evalConfigItem___lam__0___boxed as *mut core::ffi::c_void, 9, 0);
-                c
-            };
-            x_1
-        }
-    }
-
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.instEvalExprLibrarySearchConfig.evalExpr._closed_4`
-    unsafe fn closed_5() -> *mut lean_object {
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "LibrarySearchConfig".as_ptr() as *const core::ffi::c_char,
@@ -108,7 +86,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.instEvalExprLibrarySearchConfig.evalExpr._closed_3`
-    unsafe fn closed_6() -> *mut lean_object {
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Tactic".as_ptr() as *const core::ffi::c_char, 6);
@@ -117,7 +95,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.instEvalExprLibrarySearchConfig.evalExpr._closed_2`
-    unsafe fn closed_7() -> *mut lean_object {
+    unsafe fn closed_6() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Parser".as_ptr() as *const core::ffi::c_char, 6);
@@ -126,7 +104,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.instEvalExprLibrarySearchConfig.evalExpr._closed_1`
-    unsafe fn closed_8() -> *mut lean_object {
+    unsafe fn closed_7() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
@@ -135,12 +113,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.instEvalExprLibrarySearchConfig.evalExpr._closed_5`
-    unsafe fn closed_4() -> *mut lean_object {
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_5();
-            let x_2: *mut lean_object = closed_6();
-            let x_3: *mut lean_object = closed_7();
-            let x_4: *mut lean_object = closed_8();
+            let x_1: *mut lean_object = closed_4();
+            let x_2: *mut lean_object = closed_5();
+            let x_3: *mut lean_object = closed_6();
+            let x_4: *mut lean_object = closed_7();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -151,10 +129,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.instEvalExprLibrarySearchConfig._closed_1`
-    unsafe fn closed_3() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_4();
+            let x_2: *mut lean_object = closed_3();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
             x_3
@@ -162,9 +140,9 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.instEvalExprLibrarySearchConfig._closed_2`
-    unsafe fn closed_2() -> *mut lean_object {
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_2();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let o = lean_alloc_ctor(1, 1, 0);
@@ -176,7 +154,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.instEvalExprLibrarySearchConfig._closed_0`
-    unsafe fn closed_9() -> *mut lean_object {
+    unsafe fn closed_8() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(l___private_Lean_Elab_Tactic_LibrarySearch_0__Lean_Elab_LibrarySearch_instEvalExprLibrarySearchConfig_evalExpr___boxed as *mut core::ffi::c_void, 6, 0);
@@ -187,10 +165,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.instEvalExprLibrarySearchConfig._closed_3`
-    unsafe fn closed_1() -> *mut lean_object {
+    unsafe fn closed_0() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_2();
-            let x_2: *mut lean_object = closed_9();
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_8();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -204,7 +182,7 @@ pub mod init {
     }
 
     /// `Lean.Elab.LibrarySearch.evalExact._closed_0`
-    unsafe fn closed_11() -> *mut lean_object {
+    unsafe fn closed_10() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("exact?".as_ptr() as *const core::ffi::c_char, 6);
@@ -213,12 +191,12 @@ pub mod init {
     }
 
     /// `Lean.Elab.LibrarySearch.evalExact._closed_1`
-    unsafe fn closed_10() -> *mut lean_object {
+    unsafe fn closed_9() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_11();
-            let x_2: *mut lean_object = closed_6();
-            let x_3: *mut lean_object = closed_7();
-            let x_4: *mut lean_object = closed_8();
+            let x_1: *mut lean_object = closed_10();
+            let x_2: *mut lean_object = closed_5();
+            let x_3: *mut lean_object = closed_6();
+            let x_4: *mut lean_object = closed_7();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -229,7 +207,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.evalExact._regBuiltin.Lean.Elab.LibrarySearch.evalExact_1._closed_1`
-    unsafe fn closed_13() -> *mut lean_object {
+    unsafe fn closed_12() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("evalExact".as_ptr() as *const core::ffi::c_char, 9);
@@ -238,7 +216,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.evalExact._regBuiltin.Lean.Elab.LibrarySearch.evalExact_1._closed_0`
-    unsafe fn closed_14() -> *mut lean_object {
+    unsafe fn closed_13() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("LibrarySearch".as_ptr() as *const core::ffi::c_char, 13);
@@ -247,7 +225,7 @@ pub mod init {
     }
 
     /// `Lean.logAt._at_.Lean.log._at_.Lean.logError._at_.Lean.Elab.LibrarySearch.exact?.spec_9.spec_9.spec_11._redArg._lam_0._closed_0`
-    unsafe fn closed_15() -> *mut lean_object {
+    unsafe fn closed_14() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Elab".as_ptr() as *const core::ffi::c_char, 4);
@@ -256,12 +234,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.evalExact._regBuiltin.Lean.Elab.LibrarySearch.evalExact_1._closed_2`
-    unsafe fn closed_12() -> *mut lean_object {
+    unsafe fn closed_11() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_13();
-            let x_2: *mut lean_object = closed_14();
-            let x_3: *mut lean_object = closed_15();
-            let x_4: *mut lean_object = closed_8();
+            let x_1: *mut lean_object = closed_12();
+            let x_2: *mut lean_object = closed_13();
+            let x_3: *mut lean_object = closed_14();
+            let x_4: *mut lean_object = closed_7();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -272,7 +250,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.evalExact._regBuiltin.Lean.Elab.LibrarySearch.evalExact.declRange_3._closed_4`
-    unsafe fn closed_18() -> *mut lean_object {
+    unsafe fn closed_17() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(13);
             let x_2: *mut lean_object = lean_box(51);
@@ -287,7 +265,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.evalExact._regBuiltin.Lean.Elab.LibrarySearch.evalExact.declRange_3._closed_3`
-    unsafe fn closed_19() -> *mut lean_object {
+    unsafe fn closed_18() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(4);
             let x_2: *mut lean_object = lean_box(51);
@@ -302,12 +280,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.evalExact._regBuiltin.Lean.Elab.LibrarySearch.evalExact.declRange_3._closed_5`
-    unsafe fn closed_17() -> *mut lean_object {
+    unsafe fn closed_16() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(13);
-            let x_2: *mut lean_object = closed_18();
+            let x_2: *mut lean_object = closed_17();
             let x_3: *mut lean_object = lean_box(4);
-            let x_4: *mut lean_object = closed_19();
+            let x_4: *mut lean_object = closed_18();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -323,7 +301,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.evalExact._regBuiltin.Lean.Elab.LibrarySearch.evalExact.declRange_3._closed_1`
-    unsafe fn closed_21() -> *mut lean_object {
+    unsafe fn closed_20() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(33);
             let x_2: *mut lean_object = lean_box(54);
@@ -338,7 +316,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.evalExact._regBuiltin.Lean.Elab.LibrarySearch.evalExact.declRange_3._closed_0`
-    unsafe fn closed_22() -> *mut lean_object {
+    unsafe fn closed_21() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(51);
@@ -353,12 +331,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.evalExact._regBuiltin.Lean.Elab.LibrarySearch.evalExact.declRange_3._closed_2`
-    unsafe fn closed_20() -> *mut lean_object {
+    unsafe fn closed_19() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(33);
-            let x_2: *mut lean_object = closed_21();
+            let x_2: *mut lean_object = closed_20();
             let x_3: *mut lean_object = lean_box(0);
-            let x_4: *mut lean_object = closed_22();
+            let x_4: *mut lean_object = closed_21();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -374,10 +352,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.evalExact._regBuiltin.Lean.Elab.LibrarySearch.evalExact.declRange_3._closed_6`
-    unsafe fn closed_16() -> *mut lean_object {
+    unsafe fn closed_15() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_17();
-            let x_2: *mut lean_object = closed_20();
+            let x_1: *mut lean_object = closed_16();
+            let x_2: *mut lean_object = closed_19();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -391,7 +369,7 @@ pub mod init {
     }
 
     /// `Lean.Elab.LibrarySearch.exact?._lam_2._closed_5`
-    unsafe fn closed_24() -> *mut lean_object {
+    unsafe fn closed_23() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("apply?".as_ptr() as *const core::ffi::c_char, 6);
@@ -400,12 +378,12 @@ pub mod init {
     }
 
     /// `Lean.Elab.LibrarySearch.evalApply._closed_0`
-    unsafe fn closed_23() -> *mut lean_object {
+    unsafe fn closed_22() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_24();
-            let x_2: *mut lean_object = closed_6();
-            let x_3: *mut lean_object = closed_7();
-            let x_4: *mut lean_object = closed_8();
+            let x_1: *mut lean_object = closed_23();
+            let x_2: *mut lean_object = closed_5();
+            let x_3: *mut lean_object = closed_6();
+            let x_4: *mut lean_object = closed_7();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -416,7 +394,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.evalApply._regBuiltin.Lean.Elab.LibrarySearch.evalApply_1._closed_0`
-    unsafe fn closed_26() -> *mut lean_object {
+    unsafe fn closed_25() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("evalApply".as_ptr() as *const core::ffi::c_char, 9);
@@ -425,12 +403,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.evalApply._regBuiltin.Lean.Elab.LibrarySearch.evalApply_1._closed_1`
-    unsafe fn closed_25() -> *mut lean_object {
+    unsafe fn closed_24() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_26();
-            let x_2: *mut lean_object = closed_14();
-            let x_3: *mut lean_object = closed_15();
-            let x_4: *mut lean_object = closed_8();
+            let x_1: *mut lean_object = closed_25();
+            let x_2: *mut lean_object = closed_13();
+            let x_3: *mut lean_object = closed_14();
+            let x_4: *mut lean_object = closed_7();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -441,7 +419,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.evalApply._regBuiltin.Lean.Elab.LibrarySearch.evalApply.declRange_3._closed_4`
-    unsafe fn closed_29() -> *mut lean_object {
+    unsafe fn closed_28() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(13);
             let x_2: *mut lean_object = lean_box(58);
@@ -456,7 +434,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.evalApply._regBuiltin.Lean.Elab.LibrarySearch.evalApply.declRange_3._closed_3`
-    unsafe fn closed_30() -> *mut lean_object {
+    unsafe fn closed_29() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(4);
             let x_2: *mut lean_object = lean_box(58);
@@ -471,12 +449,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.evalApply._regBuiltin.Lean.Elab.LibrarySearch.evalApply.declRange_3._closed_5`
-    unsafe fn closed_28() -> *mut lean_object {
+    unsafe fn closed_27() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(13);
-            let x_2: *mut lean_object = closed_29();
+            let x_2: *mut lean_object = closed_28();
             let x_3: *mut lean_object = lean_box(4);
-            let x_4: *mut lean_object = closed_30();
+            let x_4: *mut lean_object = closed_29();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -492,7 +470,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.evalApply._regBuiltin.Lean.Elab.LibrarySearch.evalApply.declRange_3._closed_1`
-    unsafe fn closed_32() -> *mut lean_object {
+    unsafe fn closed_31() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(34);
             let x_2: *mut lean_object = lean_box(61);
@@ -507,7 +485,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.evalApply._regBuiltin.Lean.Elab.LibrarySearch.evalApply.declRange_3._closed_0`
-    unsafe fn closed_33() -> *mut lean_object {
+    unsafe fn closed_32() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(58);
@@ -522,12 +500,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.evalApply._regBuiltin.Lean.Elab.LibrarySearch.evalApply.declRange_3._closed_2`
-    unsafe fn closed_31() -> *mut lean_object {
+    unsafe fn closed_30() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(34);
-            let x_2: *mut lean_object = closed_32();
+            let x_2: *mut lean_object = closed_31();
             let x_3: *mut lean_object = lean_box(0);
-            let x_4: *mut lean_object = closed_33();
+            let x_4: *mut lean_object = closed_32();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -543,10 +521,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.evalApply._regBuiltin.Lean.Elab.LibrarySearch.evalApply.declRange_3._closed_6`
-    unsafe fn closed_27() -> *mut lean_object {
+    unsafe fn closed_26() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_28();
-            let x_2: *mut lean_object = closed_31();
+            let x_1: *mut lean_object = closed_27();
+            let x_2: *mut lean_object = closed_30();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -560,7 +538,7 @@ pub mod init {
     }
 
     /// `Lean.Elab.LibrarySearch.elabExact?Term._closed_0`
-    unsafe fn closed_35() -> *mut lean_object {
+    unsafe fn closed_34() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Syntax".as_ptr() as *const core::ffi::c_char, 6);
@@ -569,12 +547,12 @@ pub mod init {
     }
 
     /// `Lean.Elab.LibrarySearch.elabExact?Term._closed_1`
-    unsafe fn closed_34() -> *mut lean_object {
+    unsafe fn closed_33() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_11();
-            let x_2: *mut lean_object = closed_35();
-            let x_3: *mut lean_object = closed_7();
-            let x_4: *mut lean_object = closed_8();
+            let x_1: *mut lean_object = closed_10();
+            let x_2: *mut lean_object = closed_34();
+            let x_3: *mut lean_object = closed_6();
+            let x_4: *mut lean_object = closed_7();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -585,7 +563,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.elabExact?Term._regBuiltin.Lean.Elab.LibrarySearch.elabExact?Term_1._closed_0`
-    unsafe fn closed_37() -> *mut lean_object {
+    unsafe fn closed_36() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "elabExact?Term".as_ptr() as *const core::ffi::c_char,
@@ -596,12 +574,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.elabExact?Term._regBuiltin.Lean.Elab.LibrarySearch.elabExact?Term_1._closed_1`
-    unsafe fn closed_36() -> *mut lean_object {
+    unsafe fn closed_35() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_37();
-            let x_2: *mut lean_object = closed_14();
-            let x_3: *mut lean_object = closed_15();
-            let x_4: *mut lean_object = closed_8();
+            let x_1: *mut lean_object = closed_36();
+            let x_2: *mut lean_object = closed_13();
+            let x_3: *mut lean_object = closed_14();
+            let x_4: *mut lean_object = closed_7();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -612,7 +590,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.elabExact?Term._regBuiltin.Lean.Elab.LibrarySearch.elabExact?Term.declRange_3._closed_4`
-    unsafe fn closed_40() -> *mut lean_object {
+    unsafe fn closed_39() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(18);
             let x_2: *mut lean_object = lean_box(64);
@@ -627,7 +605,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.elabExact?Term._regBuiltin.Lean.Elab.LibrarySearch.elabExact?Term.declRange_3._closed_3`
-    unsafe fn closed_41() -> *mut lean_object {
+    unsafe fn closed_40() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(4);
             let x_2: *mut lean_object = lean_box(64);
@@ -642,12 +620,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.elabExact?Term._regBuiltin.Lean.Elab.LibrarySearch.elabExact?Term.declRange_3._closed_5`
-    unsafe fn closed_39() -> *mut lean_object {
+    unsafe fn closed_38() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(18);
-            let x_2: *mut lean_object = closed_40();
+            let x_2: *mut lean_object = closed_39();
             let x_3: *mut lean_object = lean_box(4);
-            let x_4: *mut lean_object = closed_41();
+            let x_4: *mut lean_object = closed_40();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -663,7 +641,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.elabExact?Term._regBuiltin.Lean.Elab.LibrarySearch.elabExact?Term.declRange_3._closed_1`
-    unsafe fn closed_43() -> *mut lean_object {
+    unsafe fn closed_42() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(29);
             let x_2: *mut lean_object = lean_box(76);
@@ -678,7 +656,7 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.elabExact?Term._regBuiltin.Lean.Elab.LibrarySearch.elabExact?Term.declRange_3._closed_0`
-    unsafe fn closed_44() -> *mut lean_object {
+    unsafe fn closed_43() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(64);
@@ -693,12 +671,12 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.elabExact?Term._regBuiltin.Lean.Elab.LibrarySearch.elabExact?Term.declRange_3._closed_2`
-    unsafe fn closed_42() -> *mut lean_object {
+    unsafe fn closed_41() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(29);
-            let x_2: *mut lean_object = closed_43();
+            let x_2: *mut lean_object = closed_42();
             let x_3: *mut lean_object = lean_box(0);
-            let x_4: *mut lean_object = closed_44();
+            let x_4: *mut lean_object = closed_43();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_4, 1);
             let x_5: *mut lean_object = {
@@ -714,10 +692,10 @@ pub mod init {
     }
 
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.elabExact?Term._regBuiltin.Lean.Elab.LibrarySearch.elabExact?Term.declRange_3._closed_6`
-    unsafe fn closed_38() -> *mut lean_object {
+    unsafe fn closed_37() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_39();
-            let x_2: *mut lean_object = closed_42();
+            let x_1: *mut lean_object = closed_38();
+            let x_2: *mut lean_object = closed_41();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -730,21 +708,11 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.elabLibrarySearchConfig.evalConfigItem`
-    pub unsafe fn init_l___private_Lean_Elab_Tactic_LibrarySearch_0__Lean_Elab_LibrarySearch_elabLibrarySearchConfig_evalConfigItem()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.instEvalExprLibrarySearchConfig`
     pub unsafe fn init_l___private_Lean_Elab_Tactic_LibrarySearch_0__Lean_Elab_LibrarySearch_instEvalExprLibrarySearchConfig()
     -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1();
+            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -755,8 +723,8 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Tactic_tacticElabAttribute;
-            let x_3: *mut lean_object = closed_10();
-            let x_4: *mut lean_object = closed_12();
+            let x_3: *mut lean_object = closed_9();
+            let x_4: *mut lean_object = closed_11();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
                     l_Lean_Elab_LibrarySearch_evalExact___boxed as *mut core::ffi::c_void,
@@ -777,8 +745,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Elab_Tactic_LibrarySearch_0__Lean_Elab_LibrarySearch_evalExact___regBuiltin_Lean_Elab_LibrarySearch_evalExact_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_12();
-            let x_3: *mut lean_object = closed_16();
+            let x_2: *mut lean_object = closed_11();
+            let x_3: *mut lean_object = closed_15();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);
@@ -791,8 +759,8 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Tactic_tacticElabAttribute;
-            let x_3: *mut lean_object = closed_23();
-            let x_4: *mut lean_object = closed_25();
+            let x_3: *mut lean_object = closed_22();
+            let x_4: *mut lean_object = closed_24();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
                     l_Lean_Elab_LibrarySearch_evalApply___boxed as *mut core::ffi::c_void,
@@ -813,8 +781,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Elab_Tactic_LibrarySearch_0__Lean_Elab_LibrarySearch_evalApply___regBuiltin_Lean_Elab_LibrarySearch_evalApply_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_25();
-            let x_3: *mut lean_object = closed_27();
+            let x_2: *mut lean_object = closed_24();
+            let x_3: *mut lean_object = closed_26();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);
@@ -827,8 +795,8 @@ pub mod init {
     -> *mut lean_object {
         unsafe {
             let x_2: *mut lean_object = l_Lean_Elab_Term_termElabAttribute;
-            let x_3: *mut lean_object = closed_34();
-            let x_4: *mut lean_object = closed_36();
+            let x_3: *mut lean_object = closed_33();
+            let x_4: *mut lean_object = closed_35();
             let x_5: *mut lean_object = {
                 let c = lean_alloc_closure(
                     l_Lean_Elab_LibrarySearch_elabExact_x3fTerm___boxed as *mut core::ffi::c_void,
@@ -849,8 +817,8 @@ pub mod init {
     pub unsafe fn reg_l___private_Lean_Elab_Tactic_LibrarySearch_0__Lean_Elab_LibrarySearch_elabExact_x3fTerm___regBuiltin_Lean_Elab_LibrarySearch_elabExact_x3fTerm_declRange__3()
     -> *mut lean_object {
         unsafe {
-            let x_2: *mut lean_object = closed_36();
-            let x_3: *mut lean_object = closed_38();
+            let x_2: *mut lean_object = closed_35();
+            let x_3: *mut lean_object = closed_37();
             lean_inc_n(x_3, 1);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = l_Lean_addBuiltinDeclarationRanges(x_2, x_3);

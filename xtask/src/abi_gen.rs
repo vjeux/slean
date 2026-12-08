@@ -818,16 +818,17 @@ fn module_init_code(
     search: &[PathBuf],
     module: &str,
 ) -> Result<Option<lean_abi_gen::builtins::Registrations>, String> {
+    use lean_abi_gen::calls::Step;
     use slean_ir::name::Name;
-    let order = lean_abi_gen::calls::init_order(search, module)?;
-    let init_globals: std::collections::BTreeSet<String> = order
-        .iter()
-        .filter(|e| e.init_fn.is_some())
-        .map(|e| e.decl.to_string())
-        .collect();
-    let regs: Vec<Name> = order.into_iter().map(|e| e.decl).collect();
+    // The eagerly evaluated constants and the init entries, in Lean's order.
+    let (mut constants, mut regs): (Vec<Name>, Vec<Name>) = (Vec::new(), Vec::new());
+    for step in lean_abi_gen::calls::init_schedule(search, module)? {
+        match step {
+            Step::Constant { name, .. } => constants.push(name),
+            Step::Init(e) => regs.push(e.decl),
+        }
+    }
     let ir = lean_abi_gen::calls::module_ir(search, module)?;
-    let constants = lean_abi_gen::builtins::eager_constant_candidates(&ir, &init_globals);
     if constants.is_empty() && !regs.iter().any(lean_abi_gen::builtins::is_registration) {
         return Ok(None);
     }

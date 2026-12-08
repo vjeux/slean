@@ -83,10 +83,6 @@ pub mod init {
 
     unsafe extern "C" {
         static l_Lean_Meta_NormCast_instInhabitedNormCastExtension_default: *mut lean_object;
-        fn l_Lean_Meta_NormCast_instReprLabel_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
         static l_Lean_Meta_instInhabitedSimpEntry_default: *mut lean_object;
         fn l_Lean_instInhabitedScopedEnvExtension_default___redArg(
             a0: *mut lean_object,
@@ -120,17 +116,18 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.NormCast.instReprLabel._closed_0`
-    unsafe fn closed_2() -> *mut lean_object {
+    /// `Lean.Meta.NormCast.instInhabitedLabel.default`
+    pub unsafe fn init_l_Lean_Meta_NormCast_instInhabitedLabel_default() -> u8 {
         unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_NormCast_instReprLabel_repr___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.NormCast.instInhabitedLabel`
+    pub unsafe fn init_l_Lean_Meta_NormCast_instInhabitedLabel() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
             x_1
         }
     }
@@ -141,31 +138,6 @@ pub mod init {
         unsafe {
             let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.NormCast.instInhabitedLabel.default`
-    pub unsafe fn init_l_Lean_Meta_NormCast_instInhabitedLabel_default() -> u8 {
-        unsafe {
-            let x_1: u8 = 0u8;
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.NormCast.instReprLabel`
-    pub unsafe fn init_l_Lean_Meta_NormCast_instReprLabel() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_2();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.NormCast.instInhabitedLabel`
-    pub unsafe fn init_l_Lean_Meta_NormCast_instInhabitedLabel() -> u8 {
-        unsafe {
-            let x_1: u8 = 0u8;
             x_1
         }
     }

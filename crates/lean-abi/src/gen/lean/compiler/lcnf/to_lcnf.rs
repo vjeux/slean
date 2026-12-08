@@ -315,39 +315,10 @@ pub mod init {
     unsafe extern "C" {
         static l_Lean_Compiler_LCNF_ToLCNF_instInhabitedElement_default: *mut lean_object;
         fn l_Lean_Compiler_LCNF_instInhabitedFunDecl_default__1___redArg() -> *mut lean_object;
-        fn l___private_Lean_Compiler_LCNF_ToLCNF_0__Lean_Compiler_LCNF_ToLCNF_instBEqCacheKey_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l___private_Lean_Compiler_LCNF_ToLCNF_0__Lean_Compiler_LCNF_ToLCNF_instHashableCacheKey_hash___boxed(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-    }
-
-    /// `_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.instHashableCacheKey._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l___private_Lean_Compiler_LCNF_ToLCNF_0__Lean_Compiler_LCNF_ToLCNF_instHashableCacheKey_hash___boxed as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.instBEqCacheKey._closed_0`
-    unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l___private_Lean_Compiler_LCNF_ToLCNF_0__Lean_Compiler_LCNF_ToLCNF_instBEqCacheKey_beq___boxed as *mut core::ffi::c_void, 2, 0);
-                c
-            };
-            x_1
-        }
     }
 
     /// `Lean.Compiler.LCNF.ToLCNF.instInhabitedElement.default._closed_0`
-    unsafe fn closed_3() -> *mut lean_object {
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 l_Lean_Compiler_LCNF_instInhabitedFunDecl_default__1___redArg();
@@ -356,9 +327,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.ToLCNF.instInhabitedElement.default._closed_1`
-    unsafe fn closed_2() -> *mut lean_object {
+    unsafe fn closed_0() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_1();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let o = lean_alloc_ctor(0, 1, 0);
@@ -369,19 +340,9 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.instInhabitedElement`
-    pub unsafe fn init_l___private_Lean_Compiler_LCNF_ToLCNF_0__Lean_Compiler_LCNF_ToLCNF_instInhabitedElement()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_ToLCNF_instInhabitedElement_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.instHashableCacheKey`
-    pub unsafe fn init_l___private_Lean_Compiler_LCNF_ToLCNF_0__Lean_Compiler_LCNF_ToLCNF_instHashableCacheKey()
-    -> *mut lean_object {
+    /// `Lean.Compiler.LCNF.ToLCNF.instInhabitedElement.default`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_ToLCNF_instInhabitedElement_default() -> *mut lean_object
+    {
         unsafe {
             let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
@@ -389,21 +350,11 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.instBEqCacheKey`
-    pub unsafe fn init_l___private_Lean_Compiler_LCNF_ToLCNF_0__Lean_Compiler_LCNF_ToLCNF_instBEqCacheKey()
+    /// `_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.instInhabitedElement`
+    pub unsafe fn init_l___private_Lean_Compiler_LCNF_ToLCNF_0__Lean_Compiler_LCNF_ToLCNF_instInhabitedElement()
     -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.ToLCNF.instInhabitedElement.default`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_ToLCNF_instInhabitedElement_default() -> *mut lean_object
-    {
-        unsafe {
-            let x_1: *mut lean_object = closed_2();
+            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_ToLCNF_instInhabitedElement_default;
             lean_inc_n(x_1, 1);
             x_1
         }

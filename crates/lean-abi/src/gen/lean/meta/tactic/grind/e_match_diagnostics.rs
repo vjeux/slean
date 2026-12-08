@@ -122,7 +122,7 @@ pub mod init {
     }
 
     /// `Lean.Meta.Grind.instInhabitedNodeInfo.default._closed_0`
-    unsafe fn closed_1() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(16);
@@ -132,9 +132,9 @@ pub mod init {
     }
 
     /// `Lean.Meta.Grind.instInhabitedNodeInfo.default._closed_1`
-    unsafe fn closed_0() -> *mut lean_object {
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1();
+            let x_1: *mut lean_object = closed_2();
             let x_2: *mut lean_object = lean_box(0);
             lean_inc_n(x_1, 1);
             let x_3: *mut lean_object = {
@@ -148,10 +148,10 @@ pub mod init {
     }
 
     /// `Lean.Meta.Grind.instInhabitedNodeInfo.default._closed_2`
-    unsafe fn closed_2() -> *mut lean_object {
+    unsafe fn closed_0() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_instInhabitedLocalContext_default;
-            let x_2: *mut lean_object = closed_0();
+            let x_2: *mut lean_object = closed_1();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -164,42 +164,12 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Meta.Tactic.Grind.EMatchDiagnostics.0.Lean.Meta.Grind.instInhabitedInstGraph`
-    pub unsafe fn init_l___private_Lean_Meta_Tactic_Grind_EMatchDiagnostics_0__Lean_Meta_Grind_instInhabitedInstGraph()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Meta_Grind_instInhabitedInstGraph_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.instInhabitedInstGraph.default`
-    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedInstGraph_default() -> *mut lean_object {
+    /// `Lean.Meta.Grind.instInhabitedNodeInfo.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedNodeInfo_default() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
-        }
-    }
-
-    /// `List.forIn'.loop._at_._private.Lean.Meta.Tactic.Grind.EMatchDiagnostics.0.Lean.Meta.Grind.mkBranchingMessages.spec_9._redArg._boxed_const_1`
-    pub unsafe fn init_l_List_forIn_x27_loop___at___00__private_Lean_Meta_Tactic_Grind_EMatchDiagnostics_0__Lean_Meta_Grind_mkBranchingMessages_spec__9___redArg___boxed__const__1()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: usize = 0usize;
-            let x_2: *mut lean_object = lean_box_usize(x_1);
-            x_2
-        }
-    }
-
-    /// `panic._at_.Std.DHashMap.Internal.AssocList.get!._at_.Std.DHashMap.Internal.Raw₀.Const.get!._at_._private.Lean.Meta.Tactic.Grind.EMatchDiagnostics.0.Lean.Meta.Grind.mkBranchingMessages.spec_0.spec_0.spec_4._boxed_const_1`
-    pub unsafe fn init_l_panic___at___00Std_DHashMap_Internal_AssocList_get_x21___at___00Std_DHashMap_Internal_Raw_u2080_Const_get_x21___at___00__private_Lean_Meta_Tactic_Grind_EMatchDiagnostics_0__Lean_Meta_Grind_mkBranchingMessages_spec__0_spec__0_spec__4___boxed__const__1()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: f64 = l_instInhabitedFloat;
-            let x_2: *mut lean_object = lean_box_float(x_1);
-            x_2
         }
     }
 
@@ -213,12 +183,32 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Grind.instInhabitedNodeInfo.default`
-    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedNodeInfo_default() -> *mut lean_object {
+    /// `Lean.Meta.Grind.instInhabitedInstGraph.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedInstGraph_default() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_2();
+            let x_1: *mut lean_object = closed_1();
             lean_inc_n(x_1, 1);
             x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.Tactic.Grind.EMatchDiagnostics.0.Lean.Meta.Grind.instInhabitedInstGraph`
+    pub unsafe fn init_l___private_Lean_Meta_Tactic_Grind_EMatchDiagnostics_0__Lean_Meta_Grind_instInhabitedInstGraph()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Grind_instInhabitedInstGraph_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `panic._at_.Std.DHashMap.Internal.AssocList.get!._at_.Std.DHashMap.Internal.Raw₀.Const.get!._at_._private.Lean.Meta.Tactic.Grind.EMatchDiagnostics.0.Lean.Meta.Grind.mkBranchingMessages.spec_0.spec_0.spec_4._boxed_const_1`
+    pub unsafe fn init_l_panic___at___00Std_DHashMap_Internal_AssocList_get_x21___at___00Std_DHashMap_Internal_Raw_u2080_Const_get_x21___at___00__private_Lean_Meta_Tactic_Grind_EMatchDiagnostics_0__Lean_Meta_Grind_mkBranchingMessages_spec__0_spec__0_spec__4___boxed__const__1()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: f64 = l_instInhabitedFloat;
+            let x_2: *mut lean_object = lean_box_float(x_1);
+            x_2
         }
     }
 }

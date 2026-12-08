@@ -425,16 +425,6 @@ pub mod init {
         }
     }
 
-    /// `Lean.Elab.Tactic.BVDecide.evalBvTraceTactic._lam_1._boxed_const_1`
-    pub unsafe fn init_l_Lean_Elab_Tactic_BVDecide_evalBvTraceTactic___lam__1___boxed__const__1()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: usize = 0usize;
-            let x_2: *mut lean_object = lean_box_usize(x_1);
-            x_2
-        }
-    }
-
     /// `_private.Lean.Elab.Tactic.BVDecide.0.Lean.Elab.Tactic.BVDecide.evalBvDecide._regBuiltin.Lean.Elab.Tactic.BVDecide.evalBvDecide_1`
     pub unsafe fn reg_l___private_Lean_Elab_Tactic_BVDecide_0__Lean_Elab_Tactic_BVDecide_evalBvDecide___regBuiltin_Lean_Elab_Tactic_BVDecide_evalBvDecide__1()
     -> *mut lean_object {

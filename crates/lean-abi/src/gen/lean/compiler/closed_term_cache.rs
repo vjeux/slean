@@ -107,19 +107,19 @@ pub mod init {
         }
     }
 
-    /// `Lean.instInhabitedClosedTermCache`
-    pub unsafe fn init_l_Lean_instInhabitedClosedTermCache() -> *mut lean_object {
+    /// `Lean.instInhabitedClosedTermCache.default`
+    pub unsafe fn init_l_Lean_instInhabitedClosedTermCache_default() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = l_Lean_instInhabitedClosedTermCache_default;
+            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `Lean.instInhabitedClosedTermCache.default`
-    pub unsafe fn init_l_Lean_instInhabitedClosedTermCache_default() -> *mut lean_object {
+    /// `Lean.instInhabitedClosedTermCache`
+    pub unsafe fn init_l_Lean_instInhabitedClosedTermCache() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_0();
+            let x_1: *mut lean_object = l_Lean_instInhabitedClosedTermCache_default;
             lean_inc_n(x_1, 1);
             x_1
         }

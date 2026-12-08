@@ -7,7 +7,6 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
-        fn l_Lean_Meta_DiscrTree_Key_format(a0: *mut lean_object) -> *mut lean_object;
         fn l_Lean_Meta_DiscrTree_instToExprKey___lam__0(a0: *mut lean_object) -> *mut lean_object;
         fn l_Lean_Name_mkStr4(
             a0: *mut lean_object,
@@ -113,29 +112,6 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.DiscrTree.instToFormatKey._closed_0`
-    unsafe fn closed_8() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_DiscrTree_Key_format as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.DiscrTree.instLTKey`
-    pub unsafe fn init_l_Lean_Meta_DiscrTree_instLTKey() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            x_1
-        }
-    }
-
     /// `Lean.Meta.DiscrTree.instToExprKey`
     pub unsafe fn init_l_Lean_Meta_DiscrTree_instToExprKey() -> *mut lean_object {
         unsafe {
@@ -145,11 +121,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.DiscrTree.instToFormatKey`
-    pub unsafe fn init_l_Lean_Meta_DiscrTree_instToFormatKey() -> *mut lean_object {
+    /// `Lean.Meta.DiscrTree.instLTKey`
+    pub unsafe fn init_l_Lean_Meta_DiscrTree_instLTKey() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_8();
-            lean_inc_n(x_1, 1);
+            let x_1: *mut lean_object = lean_box(0);
             x_1
         }
     }

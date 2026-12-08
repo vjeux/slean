@@ -53,15 +53,6 @@ pub mod init {
             a5: *mut lean_object,
             a6: *mut lean_object,
         ) -> *mut lean_object;
-        fn l_Lean_Compiler_LCNF_CSE_instMonadFVarSubstStateMPure___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-            a3: *mut lean_object,
-            a4: *mut lean_object,
-            a5: *mut lean_object,
-            a6: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_Lean_Compiler_LCNF_instMonadCompilerM___lam__0___boxed(
             a0: *mut lean_object,
             a1: *mut lean_object,
@@ -194,24 +185,8 @@ pub mod init {
         ) -> *mut lean_object;
     }
 
-    /// `Lean.Compiler.LCNF.CSE.instMonadFVarSubstStateMPure._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Compiler_LCNF_CSE_instMonadFVarSubstStateMPure___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    7,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
     /// `Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse._closed_0`
-    unsafe fn closed_2() -> *mut lean_object {
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_instMonadEIO___redArg();
             x_1
@@ -219,9 +194,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse._closed_1`
-    unsafe fn closed_1() -> *mut lean_object {
+    unsafe fn closed_0() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_2();
+            let x_1: *mut lean_object = closed_1();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_StateRefT_x27_instMonad___redArg(x_1);
             x_2
@@ -229,7 +204,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse._closed_2`
-    unsafe fn closed_3() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -244,7 +219,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse._closed_3`
-    unsafe fn closed_4() -> *mut lean_object {
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -259,7 +234,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse._closed_4`
-    unsafe fn closed_5() -> *mut lean_object {
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -275,7 +250,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse._closed_5`
-    unsafe fn closed_6() -> *mut lean_object {
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -291,7 +266,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse._closed_6`
-    unsafe fn closed_7() -> *mut lean_object {
+    unsafe fn closed_6() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -307,7 +282,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse._closed_7`
-    unsafe fn closed_10() -> *mut lean_object {
+    unsafe fn closed_9() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -322,7 +297,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse._closed_8`
-    unsafe fn closed_12() -> *mut lean_object {
+    unsafe fn closed_11() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -340,7 +315,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse._closed_9`
-    unsafe fn closed_14() -> *mut lean_object {
+    unsafe fn closed_13() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -355,7 +330,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse._closed_10`
-    unsafe fn closed_16() -> *mut lean_object {
+    unsafe fn closed_15() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -370,7 +345,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse._closed_11`
-    unsafe fn closed_18() -> *mut lean_object {
+    unsafe fn closed_17() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -385,7 +360,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse._closed_12`
-    unsafe fn closed_19() -> *mut lean_object {
+    unsafe fn closed_18() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -400,10 +375,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse._closed_13`
-    unsafe fn closed_17() -> *mut lean_object {
+    unsafe fn closed_16() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_18();
-            let x_2: *mut lean_object = closed_19();
+            let x_1: *mut lean_object = closed_17();
+            let x_2: *mut lean_object = closed_18();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -421,10 +396,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse._closed_14`
-    unsafe fn closed_15() -> *mut lean_object {
+    unsafe fn closed_14() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_16();
-            let x_2: *mut lean_object = closed_17();
+            let x_1: *mut lean_object = closed_15();
+            let x_2: *mut lean_object = closed_16();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -442,10 +417,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse._closed_15`
-    unsafe fn closed_13() -> *mut lean_object {
+    unsafe fn closed_12() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_14();
-            let x_2: *mut lean_object = closed_15();
+            let x_1: *mut lean_object = closed_13();
+            let x_2: *mut lean_object = closed_14();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -463,10 +438,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse._closed_16`
-    unsafe fn closed_11() -> *mut lean_object {
+    unsafe fn closed_10() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_12();
-            let x_2: *mut lean_object = closed_13();
+            let x_1: *mut lean_object = closed_11();
+            let x_2: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -484,10 +459,10 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse._closed_17`
-    unsafe fn closed_9() -> *mut lean_object {
+    unsafe fn closed_8() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_10();
-            let x_2: *mut lean_object = closed_11();
+            let x_1: *mut lean_object = closed_9();
+            let x_2: *mut lean_object = closed_10();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -505,9 +480,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse._closed_18`
-    unsafe fn closed_8() -> *mut lean_object {
+    unsafe fn closed_7() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_9();
+            let x_1: *mut lean_object = closed_8();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = {
                 let c =
@@ -522,26 +497,17 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.CSE.instMonadFVarSubstStateMPure`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_CSE_instMonadFVarSubstStateMPure() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse`
     pub unsafe fn init_l_Lean_Compiler_LCNF_CSE_instMonadFVarSubstMPureFalse() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1();
+            let x_1: *mut lean_object = closed_0();
             let x_2: *mut lean_object = lean_ctor_get(x_1, 0);
             let x_3: *mut lean_object = lean_ctor_get(x_2, 0);
             let x_4: *mut lean_object = lean_ctor_get(x_2, 2);
             let x_5: *mut lean_object = lean_ctor_get(x_2, 3);
             let x_6: *mut lean_object = lean_ctor_get(x_2, 4);
-            let x_7: *mut lean_object = closed_3();
-            let x_8: *mut lean_object = closed_4();
+            let x_7: *mut lean_object = closed_2();
+            let x_8: *mut lean_object = closed_3();
             lean_inc_n(x_3, 2);
             let x_9: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -622,9 +588,9 @@ pub mod init {
                 let x_23: *mut lean_object = lean_ctor_get(x_18, 3);
                 let x_24: *mut lean_object = lean_ctor_get(x_18, 4);
                 let jp_2 = |x_25: *mut lean_object, x_26: u8| -> *mut lean_object {
-                    let x_27: *mut lean_object = closed_5();
-                    let x_28: *mut lean_object = closed_6();
-                    let x_29: *mut lean_object = closed_7();
+                    let x_27: *mut lean_object = closed_4();
+                    let x_28: *mut lean_object = closed_5();
+                    let x_29: *mut lean_object = closed_6();
                     lean_inc_n(x_21, 1);
                     let x_30: *mut lean_object = {
                         let c = lean_alloc_closure(
@@ -686,7 +652,7 @@ pub mod init {
                     let jp_3 = |x_36: *mut lean_object| -> *mut lean_object {
                         lean_inc_n(x_29, 1);
                         let jp_4 = |x_37: *mut lean_object| -> *mut lean_object {
-                            let x_38: *mut lean_object = closed_8();
+                            let x_38: *mut lean_object = closed_7();
                             lean_inc_n(x_27, 1);
                             lean_inc_n(x_38, 1);
                             let x_39: *mut lean_object = {

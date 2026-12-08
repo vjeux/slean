@@ -94,48 +94,16 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
-        fn l_Array_mkEmpty(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
         fn l_Lean_Expr_const___override(
             a0: *mut lean_object,
             a1: *mut lean_object,
         ) -> *mut lean_object;
-        fn l_Lean_Html_append(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_Html_instCoeString___lam__0(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_Html_instFromJson___lam__0(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_Html_instQuoteMkStr1_q(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_Html_instToJson_to(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_Html_ofArray___boxed(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_Html_ofList___boxed(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_Html_ofOption___boxed(a0: *mut lean_object) -> *mut lean_object;
         fn l_Lean_Name_mkStr2(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_instBEqHtml_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_instHashableHtml_hash___boxed(a0: *mut lean_object) -> *mut lean_object;
-        static l_Lean_instImpl_00___x40_Lean_Data_Html_Basic_2686543190____hygCtx___hyg_140_:
-            *mut lean_object;
-        static l_Lean_instInhabitedHtml_default: *mut lean_object;
-        fn l_Lean_instReprHtml_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_Lean_instToExprHtml_toExpr(a0: *mut lean_object) -> *mut lean_object;
     }
 
-    /// `Lean.Html.instAppend._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_Lean_Html_append as *mut core::ffi::c_void, 2, 0);
-                c
-            };
-            x_1
-        }
-    }
-
     /// `Lean.instImpl._closed_1._@.Lean.Data.Html.Basic.2686543190._hygCtx._hyg.140`
-    unsafe fn closed_4() -> *mut lean_object {
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Html".as_ptr() as *const core::ffi::c_char, 4);
@@ -144,7 +112,7 @@ pub mod init {
     }
 
     /// `Lean.instImpl._closed_0._@.Lean.Data.Html.Basic.2686543190._hygCtx._hyg.140`
-    unsafe fn closed_5() -> *mut lean_object {
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
@@ -153,10 +121,10 @@ pub mod init {
     }
 
     /// `Lean.instImpl._closed_2._@.Lean.Data.Html.Basic.2686543190._hygCtx._hyg.140`
-    unsafe fn closed_3() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_4();
-            let x_2: *mut lean_object = closed_5();
+            let x_1: *mut lean_object = closed_3();
+            let x_2: *mut lean_object = closed_4();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
@@ -165,10 +133,10 @@ pub mod init {
     }
 
     /// `Lean.instToExprHtml.toExpr._closed_24`
-    unsafe fn closed_2() -> *mut lean_object {
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_3();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
             x_3
@@ -176,7 +144,7 @@ pub mod init {
     }
 
     /// `Lean.instToExprHtml._closed_0`
-    unsafe fn closed_6() -> *mut lean_object {
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -191,10 +159,10 @@ pub mod init {
     }
 
     /// `Lean.instToExprHtml._closed_1`
-    unsafe fn closed_1() -> *mut lean_object {
+    unsafe fn closed_0() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_2();
-            let x_2: *mut lean_object = closed_6();
+            let x_1: *mut lean_object = closed_1();
+            let x_2: *mut lean_object = closed_5();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -207,343 +175,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Html.instCoeList._closed_0`
-    unsafe fn closed_7() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c =
-                    lean_alloc_closure(l_Lean_Html_ofList___boxed as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instReprHtml._closed_0`
-    unsafe fn closed_8() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instReprHtml_repr___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Html.instFromJson._closed_0`
-    unsafe fn closed_9() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Html_instFromJson___lam__0 as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedHtml.default._closed_0`
-    unsafe fn closed_11() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("".as_ptr() as *const core::ffi::c_char, 0);
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedHtml.default._closed_1`
-    unsafe fn closed_10() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_11();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(1, 1, 0);
-                lean_ctor_set(o, 0, x_1);
-                o
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.instHashableHtml._closed_0`
-    unsafe fn closed_12() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instHashableHtml_hash___boxed as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Html.instCoeArray._closed_0`
-    unsafe fn closed_13() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c =
-                    lean_alloc_closure(l_Lean_Html_ofArray___boxed as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Html.instQuoteMkStr1._closed_0`
-    unsafe fn closed_14() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Html_instQuoteMkStr1_q as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Html.instCoeString._closed_0`
-    unsafe fn closed_15() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Html_instCoeString___lam__0 as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Html.instToJson._closed_0`
-    unsafe fn closed_16() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c =
-                    lean_alloc_closure(l_Lean_Html_instToJson_to as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Html.empty._closed_0`
-    unsafe fn closed_18() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Html.empty._closed_1`
-    unsafe fn closed_17() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_18();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(3, 1, 0);
-                lean_ctor_set(o, 0, x_1);
-                o
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.instBEqHtml._closed_0`
-    unsafe fn closed_19() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instBEqHtml_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Html.instCoeOption._closed_0`
-    unsafe fn closed_20() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Html_ofOption___boxed as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instTypeNameHtml`
-    pub unsafe fn init_l_Lean_instTypeNameHtml() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                l_Lean_instImpl_00___x40_Lean_Data_Html_Basic_2686543190____hygCtx___hyg_140_;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.instAppend`
-    pub unsafe fn init_l_Lean_Html_instAppend() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `Lean.instToExprHtml`
     pub unsafe fn init_l_Lean_instToExprHtml() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.instCoeList`
-    pub unsafe fn init_l_Lean_Html_instCoeList() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_7();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instReprHtml`
-    pub unsafe fn init_l_Lean_instReprHtml() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_8();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.instFromJson`
-    pub unsafe fn init_l_Lean_Html_instFromJson() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_9();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedHtml.default`
-    pub unsafe fn init_l_Lean_instInhabitedHtml_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_10();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instHashableHtml`
-    pub unsafe fn init_l_Lean_instHashableHtml() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_12();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.instCoeArray`
-    pub unsafe fn init_l_Lean_Html_instCoeArray() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_13();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.instQuoteMkStr1`
-    pub unsafe fn init_l_Lean_Html_instQuoteMkStr1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_14();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.instCoeString`
-    pub unsafe fn init_l_Lean_Html_instCoeString() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_15();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.instToJson`
-    pub unsafe fn init_l_Lean_Html_instToJson() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_16();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.empty`
-    pub unsafe fn init_l_Lean_Html_empty() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_17();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instBEqHtml`
-    pub unsafe fn init_l_Lean_instBEqHtml() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_19();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedHtml`
-    pub unsafe fn init_l_Lean_instInhabitedHtml() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_instInhabitedHtml_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Html.instCoeOption`
-    pub unsafe fn init_l_Lean_Html_instCoeOption() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_20();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instImpl._@.Lean.Data.Html.Basic.2686543190._hygCtx._hyg.140`
-    pub unsafe fn init_l_Lean_instImpl_00___x40_Lean_Data_Html_Basic_2686543190____hygCtx___hyg_140_()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_3();
+            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
         }

@@ -12,24 +12,19 @@ pub mod init {
             a1: *mut lean_object,
         ) -> *mut lean_object;
         fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_Name_mkStr3(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-            a2: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_Lean_mkConst(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
     }
 
-    /// `Lean.Compiler.LCNF.ImpureType.float32._closed_0`
+    /// `Lean.Compiler.«_aux_Lean_Compiler_LCNF_Types___macroRules_Lean_Compiler_term◾_1»._closed_0`
     unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Float32".as_ptr() as *const core::ffi::c_char, 7);
+                lean_mk_string_from_bytes("lcErased".as_ptr() as *const core::ffi::c_char, 8);
             x_1
         }
     }
 
-    /// `Lean.Compiler.LCNF.ImpureType.float32._closed_1`
+    /// `Lean.Compiler.«_aux_Lean_Compiler_LCNF_Types___macroRules_Lean_Compiler_term◾_1»._closed_2`
     unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_2();
@@ -39,27 +34,27 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.ImpureType.float32._closed_2`
+    /// `Lean.Compiler.LCNF.erasedExpr._closed_0`
     unsafe fn closed_0() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_1();
             lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
+            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
             x_3
         }
     }
 
-    /// `Lean.Compiler.LCNF.ImpureType.uint16._closed_0`
+    /// `Lean.Compiler.LCNF.anyExpr._closed_0`
     unsafe fn closed_5() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("UInt16".as_ptr() as *const core::ffi::c_char, 6);
+                lean_mk_string_from_bytes("lcAny".as_ptr() as *const core::ffi::c_char, 5);
             x_1
         }
     }
 
-    /// `Lean.Compiler.LCNF.ImpureType.uint16._closed_1`
+    /// `Lean.Compiler.LCNF.anyExpr._closed_1`
     unsafe fn closed_4() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_5();
@@ -69,27 +64,27 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.ImpureType.uint16._closed_2`
+    /// `Lean.Compiler.LCNF.anyExpr._closed_2`
     unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_4();
             lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
+            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
             x_3
         }
     }
 
-    /// `Lean.Compiler.«_aux_Lean_Compiler_LCNF_Types___macroRules_Lean_Compiler_term◾_1»._closed_0`
+    /// `Lean.Compiler.LCNF.ImpureType.float._closed_0`
     unsafe fn closed_8() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("lcErased".as_ptr() as *const core::ffi::c_char, 8);
+                lean_mk_string_from_bytes("Float".as_ptr() as *const core::ffi::c_char, 5);
             x_1
         }
     }
 
-    /// `Lean.Compiler.«_aux_Lean_Compiler_LCNF_Types___macroRules_Lean_Compiler_term◾_1»._closed_2`
+    /// `Lean.Compiler.LCNF.ImpureType.float._closed_1`
     unsafe fn closed_7() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_8();
@@ -99,184 +94,41 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.erasedExpr._closed_0`
+    /// `Lean.Compiler.LCNF.ImpureType.float._closed_2`
     unsafe fn closed_6() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_7();
             lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
+            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
             x_3
         }
     }
 
-    /// `Lean.Compiler.«term◾»._closed_4`
+    /// `Lean.Compiler.LCNF.ImpureType.float32._closed_0`
     unsafe fn closed_11() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("◾".as_ptr() as *const core::ffi::c_char, 3);
+                lean_mk_string_from_bytes("Float32".as_ptr() as *const core::ffi::c_char, 7);
             x_1
         }
     }
 
-    /// `Lean.Compiler.«term◾»._closed_5`
+    /// `Lean.Compiler.LCNF.ImpureType.float32._closed_1`
     unsafe fn closed_10() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_11();
             lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(5, 1, 0);
-                lean_ctor_set(o, 0, x_1);
-                o
-            };
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
             x_2
         }
     }
 
-    /// `Lean.Compiler.«term◾»._closed_2`
-    unsafe fn closed_13() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("term◾".as_ptr() as *const core::ffi::c_char, 7);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.«term◾»._closed_1`
-    unsafe fn closed_14() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Compiler".as_ptr() as *const core::ffi::c_char, 8);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.«term◾»._closed_0`
-    unsafe fn closed_15() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.«term◾»._closed_3`
-    unsafe fn closed_12() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_13();
-            let x_2: *mut lean_object = closed_14();
-            let x_3: *mut lean_object = closed_15();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = l_Lean_Name_mkStr3(x_3, x_2, x_1);
-            x_4
-        }
-    }
-
-    /// `Lean.Compiler.«term◾»._closed_6`
+    /// `Lean.Compiler.LCNF.ImpureType.float32._closed_2`
     unsafe fn closed_9() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_10();
-            let x_2: *mut lean_object = lean_box(1024);
-            let x_3: *mut lean_object = closed_12();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = {
-                let o = lean_alloc_ctor(3, 3, 0);
-                lean_ctor_set(o, 0, x_3);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_1);
-                o
-            };
-            x_4
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.ImpureType.uint32._closed_0`
-    unsafe fn closed_18() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("UInt32".as_ptr() as *const core::ffi::c_char, 6);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.ImpureType.uint32._closed_1`
-    unsafe fn closed_17() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_18();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.ImpureType.uint32._closed_2`
-    unsafe fn closed_16() -> *mut lean_object {
-        unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_17();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Expr.isVoid._closed_0`
-    unsafe fn closed_21() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("lcVoid".as_ptr() as *const core::ffi::c_char, 6);
-            x_1
-        }
-    }
-
-    /// `Lean.Expr.isVoid._closed_1`
-    unsafe fn closed_20() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_21();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.ImpureType.void._closed_0`
-    unsafe fn closed_19() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_20();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.ImpureType.usize._closed_0`
-    unsafe fn closed_24() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("USize".as_ptr() as *const core::ffi::c_char, 5);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.ImpureType.usize._closed_1`
-    unsafe fn closed_23() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_24();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.ImpureType.usize._closed_2`
-    unsafe fn closed_22() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_23();
+            let x_2: *mut lean_object = closed_10();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
             x_3
@@ -284,7 +136,7 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.ImpureType.uint8._closed_0`
-    unsafe fn closed_27() -> *mut lean_object {
+    unsafe fn closed_14() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("UInt8".as_ptr() as *const core::ffi::c_char, 5);
@@ -293,9 +145,9 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.ImpureType.uint8._closed_1`
-    unsafe fn closed_26() -> *mut lean_object {
+    unsafe fn closed_13() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_27();
+            let x_1: *mut lean_object = closed_14();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
             x_2
@@ -303,26 +155,157 @@ pub mod init {
     }
 
     /// `Lean.Compiler.LCNF.ImpureType.uint8._closed_2`
-    unsafe fn closed_25() -> *mut lean_object {
+    unsafe fn closed_12() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_26();
+            let x_2: *mut lean_object = closed_13();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
             x_3
         }
     }
 
-    /// `Lean.Compiler.LCNF.ImpureType.float._closed_0`
-    unsafe fn closed_30() -> *mut lean_object {
+    /// `Lean.Compiler.LCNF.ImpureType.uint16._closed_0`
+    unsafe fn closed_17() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Float".as_ptr() as *const core::ffi::c_char, 5);
+                lean_mk_string_from_bytes("UInt16".as_ptr() as *const core::ffi::c_char, 6);
             x_1
         }
     }
 
-    /// `Lean.Compiler.LCNF.ImpureType.float._closed_1`
+    /// `Lean.Compiler.LCNF.ImpureType.uint16._closed_1`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_17();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.ImpureType.uint16._closed_2`
+    unsafe fn closed_15() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_16();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.ImpureType.uint32._closed_0`
+    unsafe fn closed_20() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("UInt32".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.ImpureType.uint32._closed_1`
+    unsafe fn closed_19() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_20();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.ImpureType.uint32._closed_2`
+    unsafe fn closed_18() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_19();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.ImpureType.uint64._closed_0`
+    unsafe fn closed_23() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("UInt64".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.ImpureType.uint64._closed_1`
+    unsafe fn closed_22() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_23();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.ImpureType.uint64._closed_2`
+    unsafe fn closed_21() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_22();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.ImpureType.usize._closed_0`
+    unsafe fn closed_26() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("USize".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.ImpureType.usize._closed_1`
+    unsafe fn closed_25() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_26();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.ImpureType.usize._closed_2`
+    unsafe fn closed_24() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_25();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.ImpureType.erased._closed_0`
+    unsafe fn closed_27() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_1();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.ImpureType.object._closed_0`
+    unsafe fn closed_30() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("obj".as_ptr() as *const core::ffi::c_char, 3);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.ImpureType.object._closed_1`
     unsafe fn closed_29() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_30();
@@ -332,7 +315,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.ImpureType.float._closed_2`
+    /// `Lean.Compiler.LCNF.ImpureType.object._closed_2`
     unsafe fn closed_28() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
@@ -343,16 +326,16 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.ImpureType.object._closed_0`
+    /// `Lean.Compiler.LCNF.ImpureType.tobject._closed_0`
     unsafe fn closed_33() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("obj".as_ptr() as *const core::ffi::c_char, 3);
+                lean_mk_string_from_bytes("tobj".as_ptr() as *const core::ffi::c_char, 4);
             x_1
         }
     }
 
-    /// `Lean.Compiler.LCNF.ImpureType.object._closed_1`
+    /// `Lean.Compiler.LCNF.ImpureType.tobject._closed_1`
     unsafe fn closed_32() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_33();
@@ -362,7 +345,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.ImpureType.object._closed_2`
+    /// `Lean.Compiler.LCNF.ImpureType.tobject._closed_2`
     unsafe fn closed_31() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
@@ -403,109 +386,38 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.ImpureType.erased._closed_0`
+    /// `Lean.Expr.isVoid._closed_0`
+    unsafe fn closed_39() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("lcVoid".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `Lean.Expr.isVoid._closed_1`
+    unsafe fn closed_38() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_39();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.ImpureType.void._closed_0`
     unsafe fn closed_37() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_7();
+            let x_2: *mut lean_object = closed_38();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
             x_3
         }
     }
 
-    /// `Lean.Compiler.LCNF.ImpureType.uint64._closed_0`
-    unsafe fn closed_40() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("UInt64".as_ptr() as *const core::ffi::c_char, 6);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.ImpureType.uint64._closed_1`
-    unsafe fn closed_39() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_40();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.ImpureType.uint64._closed_2`
-    unsafe fn closed_38() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_39();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.anyExpr._closed_0`
-    unsafe fn closed_43() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("lcAny".as_ptr() as *const core::ffi::c_char, 5);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.anyExpr._closed_1`
-    unsafe fn closed_42() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_43();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.anyExpr._closed_2`
-    unsafe fn closed_41() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_42();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.ImpureType.tobject._closed_0`
-    unsafe fn closed_46() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("tobj".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.ImpureType.tobject._closed_1`
-    unsafe fn closed_45() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_46();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.ImpureType.tobject._closed_2`
-    unsafe fn closed_44() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_45();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.ImpureType.float32`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_ImpureType_float32() -> *mut lean_object {
+    /// `Lean.Compiler.LCNF.erasedExpr`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_erasedExpr() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
@@ -513,64 +425,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.ImpureType.uint16`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_ImpureType_uint16() -> *mut lean_object {
+    /// `Lean.Compiler.LCNF.anyExpr`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_anyExpr() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_3();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.erasedExpr`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_erasedExpr() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_6();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.«term◾»`
-    pub unsafe fn init_l_Lean_Compiler_term_u25fe() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_9();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.ImpureType.uint32`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_ImpureType_uint32() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_16();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.ImpureType.void`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_ImpureType_void() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_19();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.ImpureType.usize`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_ImpureType_usize() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_22();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.ImpureType.uint8`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_ImpureType_uint8() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_25();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -579,7 +437,70 @@ pub mod init {
     /// `Lean.Compiler.LCNF.ImpureType.float`
     pub unsafe fn init_l_Lean_Compiler_LCNF_ImpureType_float() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_28();
+            let x_1: *mut lean_object = closed_6();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.ImpureType.float32`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_ImpureType_float32() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.ImpureType.uint8`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_ImpureType_uint8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.ImpureType.uint16`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_ImpureType_uint16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_15();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.ImpureType.uint32`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_ImpureType_uint32() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_18();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.ImpureType.uint64`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_ImpureType_uint64() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_21();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.ImpureType.usize`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_ImpureType_usize() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_24();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.ImpureType.erased`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_ImpureType_erased() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_27();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -587,6 +508,15 @@ pub mod init {
 
     /// `Lean.Compiler.LCNF.ImpureType.object`
     pub unsafe fn init_l_Lean_Compiler_LCNF_ImpureType_object() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_28();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Compiler.LCNF.ImpureType.tobject`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_ImpureType_tobject() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_31();
             lean_inc_n(x_1, 1);
@@ -603,37 +533,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.ImpureType.erased`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_ImpureType_erased() -> *mut lean_object {
+    /// `Lean.Compiler.LCNF.ImpureType.void`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_ImpureType_void() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_37();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.ImpureType.uint64`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_ImpureType_uint64() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_38();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.anyExpr`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_anyExpr() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_41();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Compiler.LCNF.ImpureType.tobject`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_ImpureType_tobject() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_44();
             lean_inc_n(x_1, 1);
             x_1
         }

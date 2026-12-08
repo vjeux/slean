@@ -332,7 +332,6 @@ pub mod init {
             a1: *mut lean_object,
             a2: *mut lean_object,
         ) -> *mut lean_object;
-        static l_Lean_KeyedDeclsAttribute_instInhabitedOLeanEntry_default: *mut lean_object;
         fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
         fn l_Lean_Name_mkStr4(
             a0: *mut lean_object,
@@ -705,43 +704,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.KeyedDeclsAttribute.instInhabitedOLeanEntry.default._closed_0`
-    unsafe fn closed_29() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_1);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.KeyedDeclsAttribute.instInhabitedOLeanEntry`
-    pub unsafe fn init_l_Lean_KeyedDeclsAttribute_instInhabitedOLeanEntry() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_KeyedDeclsAttribute_instInhabitedOLeanEntry_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `Lean.KeyedDeclsAttribute.init._auto_1`
     pub unsafe fn init_l_Lean_KeyedDeclsAttribute_init___auto__1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.KeyedDeclsAttribute.instInhabitedOLeanEntry.default`
-    pub unsafe fn init_l_Lean_KeyedDeclsAttribute_instInhabitedOLeanEntry_default()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_29();
             lean_inc_n(x_1, 1);
             x_1
         }

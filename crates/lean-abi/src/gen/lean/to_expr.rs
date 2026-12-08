@@ -88,16 +88,16 @@ pub mod init {
         fn l_Lean_mkStrLit(a0: *mut lean_object) -> *mut lean_object;
     }
 
-    /// `Lean.instToExprBool._lam_0._closed_0`
+    /// `Lean.instToExprNat._closed_1`
     unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Bool".as_ptr() as *const core::ffi::c_char, 4);
+                lean_mk_string_from_bytes("Nat".as_ptr() as *const core::ffi::c_char, 3);
             x_1
         }
     }
 
-    /// `Lean.instToExprBool._closed_1`
+    /// `Lean.instToExprNat._closed_2`
     unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_3();
@@ -107,7 +107,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.instToExprBool._closed_2`
+    /// `Lean.instToExprNat._closed_3`
     unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
@@ -118,22 +118,18 @@ pub mod init {
         }
     }
 
-    /// `Lean.instToExprBool._closed_0`
+    /// `Lean.instToExprNat._closed_0`
     unsafe fn closed_4() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instToExprBool___lam__0___boxed as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
+                let c = lean_alloc_closure(l_Lean_mkNatLit as *mut core::ffi::c_void, 1, 0);
                 c
             };
             x_1
         }
     }
 
-    /// `Lean.instToExprBool._closed_3`
+    /// `Lean.instToExprNat._closed_4`
     unsafe fn closed_0() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_1();
@@ -150,16 +146,16 @@ pub mod init {
         }
     }
 
-    /// `Lean.instToExprUInt8._lam_0._closed_0`
+    /// `Lean.instToExprInt.mkNat._closed_6`
     unsafe fn closed_8() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("UInt8".as_ptr() as *const core::ffi::c_char, 5);
+                lean_mk_string_from_bytes("Int".as_ptr() as *const core::ffi::c_char, 3);
             x_1
         }
     }
 
-    /// `Lean.instToExprUInt8._lam_0._closed_1`
+    /// `Lean.instToExprInt.mkNat._closed_7`
     unsafe fn closed_7() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_8();
@@ -169,23 +165,23 @@ pub mod init {
         }
     }
 
-    /// `Lean.instToExprUInt8._lam_0._closed_2`
+    /// `Lean.instToExprInt.mkNat._closed_8`
     unsafe fn closed_6() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_7();
             lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
+            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
             x_3
         }
     }
 
-    /// `Lean.instToExprUInt8._closed_0`
+    /// `Lean.instToExprInt._closed_0`
     unsafe fn closed_9() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
-                    l_Lean_instToExprUInt8___lam__0___boxed as *mut core::ffi::c_void,
+                    l_Lean_instToExprInt___lam__0___boxed as *mut core::ffi::c_void,
                     1,
                     0,
                 );
@@ -195,7 +191,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.instToExprUInt8._closed_1`
+    /// `Lean.instToExprInt._closed_1`
     unsafe fn closed_5() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_6();
@@ -212,16 +208,16 @@ pub mod init {
         }
     }
 
-    /// `Lean.instToExprString._closed_1`
+    /// `Lean.instToExprRat.mkNat._closed_0`
     unsafe fn closed_13() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("String".as_ptr() as *const core::ffi::c_char, 6);
+                lean_mk_string_from_bytes("Rat".as_ptr() as *const core::ffi::c_char, 3);
             x_1
         }
     }
 
-    /// `Lean.instToExprString._closed_2`
+    /// `Lean.instToExprRat.mkNat._closed_1`
     unsafe fn closed_12() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_13();
@@ -231,29 +227,33 @@ pub mod init {
         }
     }
 
-    /// `Lean.instToExprString._closed_3`
+    /// `Lean.instToExprRat.mkNat._closed_2`
     unsafe fn closed_11() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = closed_12();
             lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
+            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
             x_3
         }
     }
 
-    /// `Lean.instToExprString._closed_0`
+    /// `Lean.instToExprRat._closed_0`
     unsafe fn closed_14() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_Lean_mkStrLit as *mut core::ffi::c_void, 1, 0);
+                let c = lean_alloc_closure(
+                    l_Lean_instToExprRat___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
                 c
             };
             x_1
         }
     }
 
-    /// `Lean.instToExprString._closed_4`
+    /// `Lean.instToExprRat._closed_1`
     unsafe fn closed_10() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_11();
@@ -270,16 +270,16 @@ pub mod init {
         }
     }
 
-    /// `Lean.instToExprInt8.mkNat._closed_0`
+    /// `Lean.instToExprUInt8._lam_0._closed_0`
     unsafe fn closed_18() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Int8".as_ptr() as *const core::ffi::c_char, 4);
+                lean_mk_string_from_bytes("UInt8".as_ptr() as *const core::ffi::c_char, 5);
             x_1
         }
     }
 
-    /// `Lean.instToExprInt8.mkNat._closed_1`
+    /// `Lean.instToExprUInt8._lam_0._closed_1`
     unsafe fn closed_17() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_18();
@@ -289,7 +289,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.instToExprInt8._closed_1`
+    /// `Lean.instToExprUInt8._lam_0._closed_2`
     unsafe fn closed_16() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
@@ -300,12 +300,12 @@ pub mod init {
         }
     }
 
-    /// `Lean.instToExprInt8._closed_0`
+    /// `Lean.instToExprUInt8._closed_0`
     unsafe fn closed_19() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
-                    l_Lean_instToExprInt8___lam__0___boxed as *mut core::ffi::c_void,
+                    l_Lean_instToExprUInt8___lam__0___boxed as *mut core::ffi::c_void,
                     1,
                     0,
                 );
@@ -315,7 +315,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.instToExprInt8._closed_2`
+    /// `Lean.instToExprUInt8._closed_1`
     unsafe fn closed_15() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_16();
@@ -332,16 +332,16 @@ pub mod init {
         }
     }
 
-    /// `Lean.instToExprUInt64._lam_0._closed_0`
+    /// `Lean.instToExprUInt16._lam_0._closed_0`
     unsafe fn closed_23() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("UInt64".as_ptr() as *const core::ffi::c_char, 6);
+                lean_mk_string_from_bytes("UInt16".as_ptr() as *const core::ffi::c_char, 6);
             x_1
         }
     }
 
-    /// `Lean.instToExprUInt64._lam_0._closed_1`
+    /// `Lean.instToExprUInt16._lam_0._closed_1`
     unsafe fn closed_22() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_23();
@@ -351,7 +351,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.instToExprUInt64._lam_0._closed_2`
+    /// `Lean.instToExprUInt16._lam_0._closed_2`
     unsafe fn closed_21() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
@@ -362,12 +362,12 @@ pub mod init {
         }
     }
 
-    /// `Lean.instToExprUInt64._closed_0`
+    /// `Lean.instToExprUInt16._closed_0`
     unsafe fn closed_24() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
-                    l_Lean_instToExprUInt64___lam__0___boxed as *mut core::ffi::c_void,
+                    l_Lean_instToExprUInt16___lam__0___boxed as *mut core::ffi::c_void,
                     1,
                     0,
                 );
@@ -377,7 +377,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.instToExprUInt64._closed_1`
+    /// `Lean.instToExprUInt16._closed_1`
     unsafe fn closed_20() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_21();
@@ -394,16 +394,16 @@ pub mod init {
         }
     }
 
-    /// `Lean.instToExprChar._lam_0._closed_0`
+    /// `Lean.instToExprUInt32._lam_0._closed_0`
     unsafe fn closed_28() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Char".as_ptr() as *const core::ffi::c_char, 4);
+                lean_mk_string_from_bytes("UInt32".as_ptr() as *const core::ffi::c_char, 6);
             x_1
         }
     }
 
-    /// `Lean.instToExprChar._closed_1`
+    /// `Lean.instToExprUInt32._lam_0._closed_1`
     unsafe fn closed_27() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_28();
@@ -413,7 +413,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.instToExprChar._closed_2`
+    /// `Lean.instToExprUInt32._lam_0._closed_2`
     unsafe fn closed_26() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
@@ -424,12 +424,12 @@ pub mod init {
         }
     }
 
-    /// `Lean.instToExprChar._closed_0`
+    /// `Lean.instToExprUInt32._closed_0`
     unsafe fn closed_29() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
-                    l_Lean_instToExprChar___lam__0___boxed as *mut core::ffi::c_void,
+                    l_Lean_instToExprUInt32___lam__0___boxed as *mut core::ffi::c_void,
                     1,
                     0,
                 );
@@ -439,7 +439,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.instToExprChar._closed_3`
+    /// `Lean.instToExprUInt32._closed_1`
     unsafe fn closed_25() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_26();
@@ -456,37 +456,26 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.ToExpr.0.Lean.Name.toExprAux.mkStr._closed_1`
+    /// `Lean.instToExprUInt64._lam_0._closed_0`
     unsafe fn closed_33() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Name".as_ptr() as *const core::ffi::c_char, 4);
+                lean_mk_string_from_bytes("UInt64".as_ptr() as *const core::ffi::c_char, 6);
             x_1
         }
     }
 
-    /// `_private.Lean.ToExpr.0.Lean.Name.toExprAux.mkStr._closed_0`
-    unsafe fn closed_34() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `_private.Lean.ToExpr.0.Lean.Name.toExprAux.mkStr._closed_2`
+    /// `Lean.instToExprUInt64._lam_0._closed_1`
     unsafe fn closed_32() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_33();
-            let x_2: *mut lean_object = closed_34();
             lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
         }
     }
 
-    /// `Lean.instToExprName._closed_1`
+    /// `Lean.instToExprUInt64._lam_0._closed_2`
     unsafe fn closed_31() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
@@ -497,8 +486,770 @@ pub mod init {
         }
     }
 
-    /// `Lean.instToExprName._closed_0`
+    /// `Lean.instToExprUInt64._closed_0`
+    unsafe fn closed_34() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instToExprUInt64___lam__0___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprUInt64._closed_1`
+    unsafe fn closed_30() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_31();
+            let x_2: *mut lean_object = closed_34();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprUSize._lam_0._closed_0`
+    unsafe fn closed_38() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("USize".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprUSize._lam_0._closed_1`
+    unsafe fn closed_37() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_38();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.instToExprUSize._lam_0._closed_2`
+    unsafe fn closed_36() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_37();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprUSize._closed_0`
+    unsafe fn closed_39() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instToExprUSize___lam__0___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprUSize._closed_1`
     unsafe fn closed_35() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_36();
+            let x_2: *mut lean_object = closed_39();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprInt8.mkNat._closed_0`
+    unsafe fn closed_43() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Int8".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprInt8.mkNat._closed_1`
+    unsafe fn closed_42() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_43();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.instToExprInt8._closed_1`
+    unsafe fn closed_41() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_42();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprInt8._closed_0`
+    unsafe fn closed_44() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instToExprInt8___lam__0___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprInt8._closed_2`
+    unsafe fn closed_40() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_41();
+            let x_2: *mut lean_object = closed_44();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprInt16.mkNat._closed_0`
+    unsafe fn closed_48() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Int16".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprInt16.mkNat._closed_1`
+    unsafe fn closed_47() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_48();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.instToExprInt16._closed_1`
+    unsafe fn closed_46() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_47();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprInt16._closed_0`
+    unsafe fn closed_49() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instToExprInt16___lam__0___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprInt16._closed_2`
+    unsafe fn closed_45() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_46();
+            let x_2: *mut lean_object = closed_49();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprInt32.mkNat._closed_0`
+    unsafe fn closed_53() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Int32".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprInt32.mkNat._closed_1`
+    unsafe fn closed_52() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_53();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.instToExprInt32._closed_1`
+    unsafe fn closed_51() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_52();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprInt32._closed_0`
+    unsafe fn closed_54() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instToExprInt32___lam__0___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprInt32._closed_2`
+    unsafe fn closed_50() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_51();
+            let x_2: *mut lean_object = closed_54();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprInt64.mkNat._closed_0`
+    unsafe fn closed_58() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Int64".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprInt64.mkNat._closed_1`
+    unsafe fn closed_57() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_58();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.instToExprInt64._closed_1`
+    unsafe fn closed_56() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_57();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprInt64._closed_0`
+    unsafe fn closed_59() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instToExprInt64___lam__0___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprInt64._closed_2`
+    unsafe fn closed_55() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_56();
+            let x_2: *mut lean_object = closed_59();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprISize.mkNat._closed_0`
+    unsafe fn closed_63() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("ISize".as_ptr() as *const core::ffi::c_char, 5);
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprISize.mkNat._closed_1`
+    unsafe fn closed_62() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_63();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.instToExprISize._closed_1`
+    unsafe fn closed_61() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_62();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprISize._closed_0`
+    unsafe fn closed_64() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instToExprISize___lam__0___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprISize._closed_2`
+    unsafe fn closed_60() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_61();
+            let x_2: *mut lean_object = closed_64();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprBool._lam_0._closed_0`
+    unsafe fn closed_68() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Bool".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprBool._closed_1`
+    unsafe fn closed_67() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_68();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.instToExprBool._closed_2`
+    unsafe fn closed_66() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_67();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprBool._closed_0`
+    unsafe fn closed_69() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instToExprBool___lam__0___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprBool._closed_3`
+    unsafe fn closed_65() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_66();
+            let x_2: *mut lean_object = closed_69();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprChar._lam_0._closed_0`
+    unsafe fn closed_73() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Char".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprChar._closed_1`
+    unsafe fn closed_72() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_73();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.instToExprChar._closed_2`
+    unsafe fn closed_71() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_72();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprChar._closed_0`
+    unsafe fn closed_74() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instToExprChar___lam__0___boxed as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprChar._closed_3`
+    unsafe fn closed_70() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_71();
+            let x_2: *mut lean_object = closed_74();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprString._closed_1`
+    unsafe fn closed_78() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("String".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprString._closed_2`
+    unsafe fn closed_77() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_78();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.instToExprString._closed_3`
+    unsafe fn closed_76() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_77();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprString._closed_0`
+    unsafe fn closed_79() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(l_Lean_mkStrLit as *mut core::ffi::c_void, 1, 0);
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprString._closed_4`
+    unsafe fn closed_75() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_76();
+            let x_2: *mut lean_object = closed_79();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprUnit._lam_0._closed_0`
+    unsafe fn closed_83() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Unit".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprUnit._closed_1`
+    unsafe fn closed_82() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_83();
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.instToExprUnit._closed_2`
+    unsafe fn closed_81() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_82();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprUnit._closed_0`
+    unsafe fn closed_84() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instToExprUnit___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprUnit._closed_3`
+    unsafe fn closed_80() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_81();
+            let x_2: *mut lean_object = closed_84();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprFilePath._lam_0._closed_1`
+    unsafe fn closed_88() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("FilePath".as_ptr() as *const core::ffi::c_char, 8);
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprFilePath._lam_0._closed_0`
+    unsafe fn closed_89() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("System".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprFilePath._closed_1`
+    unsafe fn closed_87() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_88();
+            let x_2: *mut lean_object = closed_89();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprFilePath._closed_2`
+    unsafe fn closed_86() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_87();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprFilePath._closed_0`
+    unsafe fn closed_90() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instToExprFilePath___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprFilePath._closed_3`
+    unsafe fn closed_85() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_86();
+            let x_2: *mut lean_object = closed_90();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `_private.Lean.ToExpr.0.Lean.Name.toExprAux.mkStr._closed_1`
+    unsafe fn closed_94() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Name".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.ToExpr.0.Lean.Name.toExprAux.mkStr._closed_0`
+    unsafe fn closed_95() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Lean".as_ptr() as *const core::ffi::c_char, 4);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.ToExpr.0.Lean.Name.toExprAux.mkStr._closed_2`
+    unsafe fn closed_93() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_94();
+            let x_2: *mut lean_object = closed_95();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprName._closed_1`
+    unsafe fn closed_92() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_93();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprName._closed_0`
+    unsafe fn closed_96() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
@@ -513,10 +1264,138 @@ pub mod init {
     }
 
     /// `Lean.instToExprName._closed_2`
-    unsafe fn closed_30() -> *mut lean_object {
+    unsafe fn closed_91() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_31();
-            let x_2: *mut lean_object = closed_35();
+            let x_1: *mut lean_object = closed_92();
+            let x_2: *mut lean_object = closed_96();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprLiteral._lam_0._closed_0`
+    unsafe fn closed_100() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("Literal".as_ptr() as *const core::ffi::c_char, 7);
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprLiteral._closed_1`
+    unsafe fn closed_99() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_100();
+            let x_2: *mut lean_object = closed_95();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprLiteral._closed_2`
+    unsafe fn closed_98() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_99();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprLiteral._closed_0`
+    unsafe fn closed_101() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instToExprLiteral___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprLiteral._closed_3`
+    unsafe fn closed_97() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_98();
+            let x_2: *mut lean_object = closed_101();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprFVarId._lam_0._closed_0`
+    unsafe fn closed_105() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object =
+                lean_mk_string_from_bytes("FVarId".as_ptr() as *const core::ffi::c_char, 6);
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprFVarId._closed_1`
+    unsafe fn closed_104() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_105();
+            let x_2: *mut lean_object = closed_95();
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprFVarId._closed_2`
+    unsafe fn closed_103() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_104();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.instToExprFVarId._closed_0`
+    unsafe fn closed_106() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = {
+                let c = lean_alloc_closure(
+                    l_Lean_instToExprFVarId___lam__0 as *mut core::ffi::c_void,
+                    1,
+                    0,
+                );
+                c
+            };
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprFVarId._closed_3`
+    unsafe fn closed_102() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_103();
+            let x_2: *mut lean_object = closed_106();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = {
@@ -530,7 +1409,7 @@ pub mod init {
     }
 
     /// `Lean.instToExprPreresolved._lam_0._closed_1`
-    unsafe fn closed_39() -> *mut lean_object {
+    unsafe fn closed_110() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Preresolved".as_ptr() as *const core::ffi::c_char, 11);
@@ -539,7 +1418,7 @@ pub mod init {
     }
 
     /// `Lean.instToExprPreresolved._lam_0._closed_0`
-    unsafe fn closed_40() -> *mut lean_object {
+    unsafe fn closed_111() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 lean_mk_string_from_bytes("Syntax".as_ptr() as *const core::ffi::c_char, 6);
@@ -548,11 +1427,11 @@ pub mod init {
     }
 
     /// `Lean.instToExprPreresolved._closed_1`
-    unsafe fn closed_38() -> *mut lean_object {
+    unsafe fn closed_109() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_39();
-            let x_2: *mut lean_object = closed_40();
-            let x_3: *mut lean_object = closed_34();
+            let x_1: *mut lean_object = closed_110();
+            let x_2: *mut lean_object = closed_111();
+            let x_3: *mut lean_object = closed_95();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 1);
@@ -562,10 +1441,10 @@ pub mod init {
     }
 
     /// `Lean.instToExprPreresolved._closed_2`
-    unsafe fn closed_37() -> *mut lean_object {
+    unsafe fn closed_108() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_38();
+            let x_2: *mut lean_object = closed_109();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
             x_3
@@ -573,7 +1452,7 @@ pub mod init {
     }
 
     /// `Lean.instToExprPreresolved._closed_0`
-    unsafe fn closed_41() -> *mut lean_object {
+    unsafe fn closed_112() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_instToExprString;
             lean_inc_n(x_1, 1);
@@ -591,888 +1470,9 @@ pub mod init {
     }
 
     /// `Lean.instToExprPreresolved._closed_3`
-    unsafe fn closed_36() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_37();
-            let x_2: *mut lean_object = closed_41();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprInt64.mkNat._closed_0`
-    unsafe fn closed_45() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Int64".as_ptr() as *const core::ffi::c_char, 5);
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprInt64.mkNat._closed_1`
-    unsafe fn closed_44() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_45();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.instToExprInt64._closed_1`
-    unsafe fn closed_43() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_44();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprInt64._closed_0`
-    unsafe fn closed_46() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instToExprInt64___lam__0___boxed as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprInt64._closed_2`
-    unsafe fn closed_42() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_43();
-            let x_2: *mut lean_object = closed_46();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprNat._closed_1`
-    unsafe fn closed_50() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Nat".as_ptr() as *const core::ffi::c_char, 3);
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprNat._closed_2`
-    unsafe fn closed_49() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_50();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.instToExprNat._closed_3`
-    unsafe fn closed_48() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_49();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprNat._closed_0`
-    unsafe fn closed_51() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(l_Lean_mkNatLit as *mut core::ffi::c_void, 1, 0);
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprNat._closed_4`
-    unsafe fn closed_47() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_48();
-            let x_2: *mut lean_object = closed_51();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprLiteral._lam_0._closed_0`
-    unsafe fn closed_55() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Literal".as_ptr() as *const core::ffi::c_char, 7);
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprLiteral._closed_1`
-    unsafe fn closed_54() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_55();
-            let x_2: *mut lean_object = closed_34();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprLiteral._closed_2`
-    unsafe fn closed_53() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_54();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprLiteral._closed_0`
-    unsafe fn closed_56() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instToExprLiteral___lam__0 as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprLiteral._closed_3`
-    unsafe fn closed_52() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_53();
-            let x_2: *mut lean_object = closed_56();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprInt.mkNat._closed_6`
-    unsafe fn closed_60() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Int".as_ptr() as *const core::ffi::c_char, 3);
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprInt.mkNat._closed_7`
-    unsafe fn closed_59() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_60();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.instToExprInt.mkNat._closed_8`
-    unsafe fn closed_58() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_59();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprInt._closed_0`
-    unsafe fn closed_61() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instToExprInt___lam__0___boxed as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprInt._closed_1`
-    unsafe fn closed_57() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_58();
-            let x_2: *mut lean_object = closed_61();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprInt32.mkNat._closed_0`
-    unsafe fn closed_65() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Int32".as_ptr() as *const core::ffi::c_char, 5);
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprInt32.mkNat._closed_1`
-    unsafe fn closed_64() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_65();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.instToExprInt32._closed_1`
-    unsafe fn closed_63() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_64();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprInt32._closed_0`
-    unsafe fn closed_66() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instToExprInt32___lam__0___boxed as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprInt32._closed_2`
-    unsafe fn closed_62() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_63();
-            let x_2: *mut lean_object = closed_66();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprInt16.mkNat._closed_0`
-    unsafe fn closed_70() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Int16".as_ptr() as *const core::ffi::c_char, 5);
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprInt16.mkNat._closed_1`
-    unsafe fn closed_69() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_70();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.instToExprInt16._closed_1`
-    unsafe fn closed_68() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_69();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprInt16._closed_0`
-    unsafe fn closed_71() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instToExprInt16___lam__0___boxed as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprInt16._closed_2`
-    unsafe fn closed_67() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_68();
-            let x_2: *mut lean_object = closed_71();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprUInt16._lam_0._closed_0`
-    unsafe fn closed_75() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("UInt16".as_ptr() as *const core::ffi::c_char, 6);
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprUInt16._lam_0._closed_1`
-    unsafe fn closed_74() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_75();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.instToExprUInt16._lam_0._closed_2`
-    unsafe fn closed_73() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_74();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprUInt16._closed_0`
-    unsafe fn closed_76() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instToExprUInt16___lam__0___boxed as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprUInt16._closed_1`
-    unsafe fn closed_72() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_73();
-            let x_2: *mut lean_object = closed_76();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprRat.mkNat._closed_0`
-    unsafe fn closed_80() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Rat".as_ptr() as *const core::ffi::c_char, 3);
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprRat.mkNat._closed_1`
-    unsafe fn closed_79() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_80();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.instToExprRat.mkNat._closed_2`
-    unsafe fn closed_78() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_79();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprRat._closed_0`
-    unsafe fn closed_81() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instToExprRat___lam__0 as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprRat._closed_1`
-    unsafe fn closed_77() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_78();
-            let x_2: *mut lean_object = closed_81();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprISize.mkNat._closed_0`
-    unsafe fn closed_85() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("ISize".as_ptr() as *const core::ffi::c_char, 5);
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprISize.mkNat._closed_1`
-    unsafe fn closed_84() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_85();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.instToExprISize._closed_1`
-    unsafe fn closed_83() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_84();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprISize._closed_0`
-    unsafe fn closed_86() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instToExprISize___lam__0___boxed as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprISize._closed_2`
-    unsafe fn closed_82() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_83();
-            let x_2: *mut lean_object = closed_86();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprUnit._lam_0._closed_0`
-    unsafe fn closed_90() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Unit".as_ptr() as *const core::ffi::c_char, 4);
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprUnit._closed_1`
-    unsafe fn closed_89() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_90();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.instToExprUnit._closed_2`
-    unsafe fn closed_88() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_89();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprUnit._closed_0`
-    unsafe fn closed_91() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instToExprUnit___lam__0 as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprUnit._closed_3`
-    unsafe fn closed_87() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_88();
-            let x_2: *mut lean_object = closed_91();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprUInt32._lam_0._closed_0`
-    unsafe fn closed_95() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("UInt32".as_ptr() as *const core::ffi::c_char, 6);
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprUInt32._lam_0._closed_1`
-    unsafe fn closed_94() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_95();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.instToExprUInt32._lam_0._closed_2`
-    unsafe fn closed_93() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_94();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprUInt32._closed_0`
-    unsafe fn closed_96() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instToExprUInt32___lam__0___boxed as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprUInt32._closed_1`
-    unsafe fn closed_92() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_93();
-            let x_2: *mut lean_object = closed_96();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprFVarId._lam_0._closed_0`
-    unsafe fn closed_100() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("FVarId".as_ptr() as *const core::ffi::c_char, 6);
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprFVarId._closed_1`
-    unsafe fn closed_99() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_100();
-            let x_2: *mut lean_object = closed_34();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprFVarId._closed_2`
-    unsafe fn closed_98() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_99();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprFVarId._closed_0`
-    unsafe fn closed_101() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instToExprFVarId___lam__0 as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprFVarId._closed_3`
-    unsafe fn closed_97() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_98();
-            let x_2: *mut lean_object = closed_101();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprFilePath._lam_0._closed_1`
-    unsafe fn closed_105() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("FilePath".as_ptr() as *const core::ffi::c_char, 8);
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprFilePath._lam_0._closed_0`
-    unsafe fn closed_106() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("System".as_ptr() as *const core::ffi::c_char, 6);
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprFilePath._closed_1`
-    unsafe fn closed_104() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_105();
-            let x_2: *mut lean_object = closed_106();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Name_mkStr2(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprFilePath._closed_2`
-    unsafe fn closed_103() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_104();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprFilePath._closed_0`
     unsafe fn closed_107() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instToExprFilePath___lam__0 as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprFilePath._closed_3`
-    unsafe fn closed_102() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_103();
-            let x_2: *mut lean_object = closed_107();
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
-                o
-            };
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprUSize._lam_0._closed_0`
-    unsafe fn closed_111() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("USize".as_ptr() as *const core::ffi::c_char, 5);
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprUSize._lam_0._closed_1`
-    unsafe fn closed_110() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_111();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.instToExprUSize._lam_0._closed_2`
-    unsafe fn closed_109() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_110();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_mkConst(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.instToExprUSize._closed_0`
-    unsafe fn closed_112() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instToExprUSize___lam__0___boxed as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprUSize._closed_1`
-    unsafe fn closed_108() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_109();
+            let x_1: *mut lean_object = closed_108();
             let x_2: *mut lean_object = closed_112();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 1);
@@ -1486,100 +1486,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.instToExprBool`
-    pub unsafe fn init_l_Lean_instToExprBool() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprUInt8`
-    pub unsafe fn init_l_Lean_instToExprUInt8() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_5();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprString`
-    pub unsafe fn init_l_Lean_instToExprString() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_10();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprInt8`
-    pub unsafe fn init_l_Lean_instToExprInt8() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_15();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprUInt64`
-    pub unsafe fn init_l_Lean_instToExprUInt64() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_20();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprChar`
-    pub unsafe fn init_l_Lean_instToExprChar() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_25();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprName`
-    pub unsafe fn init_l_Lean_instToExprName() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_30();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprPreresolved`
-    pub unsafe fn init_l_Lean_instToExprPreresolved() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_36();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprInt64`
-    pub unsafe fn init_l_Lean_instToExprInt64() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_42();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `Lean.instToExprNat`
     pub unsafe fn init_l_Lean_instToExprNat() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_47();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprLiteral`
-    pub unsafe fn init_l_Lean_instToExprLiteral() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_52();
+            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -1588,34 +1498,7 @@ pub mod init {
     /// `Lean.instToExprInt`
     pub unsafe fn init_l_Lean_instToExprInt() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_57();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprInt32`
-    pub unsafe fn init_l_Lean_instToExprInt32() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_62();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprInt16`
-    pub unsafe fn init_l_Lean_instToExprInt16() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_67();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprUInt16`
-    pub unsafe fn init_l_Lean_instToExprUInt16() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_72();
+            let x_1: *mut lean_object = closed_5();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -1624,25 +1507,25 @@ pub mod init {
     /// `Lean.instToExprRat`
     pub unsafe fn init_l_Lean_instToExprRat() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_77();
+            let x_1: *mut lean_object = closed_10();
             lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `Lean.instToExprISize`
-    pub unsafe fn init_l_Lean_instToExprISize() -> *mut lean_object {
+    /// `Lean.instToExprUInt8`
+    pub unsafe fn init_l_Lean_instToExprUInt8() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_82();
+            let x_1: *mut lean_object = closed_15();
             lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `Lean.instToExprUnit`
-    pub unsafe fn init_l_Lean_instToExprUnit() -> *mut lean_object {
+    /// `Lean.instToExprUInt16`
+    pub unsafe fn init_l_Lean_instToExprUInt16() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_87();
+            let x_1: *mut lean_object = closed_20();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -1651,25 +1534,16 @@ pub mod init {
     /// `Lean.instToExprUInt32`
     pub unsafe fn init_l_Lean_instToExprUInt32() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_92();
+            let x_1: *mut lean_object = closed_25();
             lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `Lean.instToExprFVarId`
-    pub unsafe fn init_l_Lean_instToExprFVarId() -> *mut lean_object {
+    /// `Lean.instToExprUInt64`
+    pub unsafe fn init_l_Lean_instToExprUInt64() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_97();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instToExprFilePath`
-    pub unsafe fn init_l_Lean_instToExprFilePath() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_102();
+            let x_1: *mut lean_object = closed_30();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -1678,7 +1552,133 @@ pub mod init {
     /// `Lean.instToExprUSize`
     pub unsafe fn init_l_Lean_instToExprUSize() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_108();
+            let x_1: *mut lean_object = closed_35();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprInt8`
+    pub unsafe fn init_l_Lean_instToExprInt8() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_40();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprInt16`
+    pub unsafe fn init_l_Lean_instToExprInt16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_45();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprInt32`
+    pub unsafe fn init_l_Lean_instToExprInt32() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_50();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprInt64`
+    pub unsafe fn init_l_Lean_instToExprInt64() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_55();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprISize`
+    pub unsafe fn init_l_Lean_instToExprISize() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_60();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprBool`
+    pub unsafe fn init_l_Lean_instToExprBool() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_65();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprChar`
+    pub unsafe fn init_l_Lean_instToExprChar() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_70();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprString`
+    pub unsafe fn init_l_Lean_instToExprString() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_75();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprUnit`
+    pub unsafe fn init_l_Lean_instToExprUnit() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_80();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprFilePath`
+    pub unsafe fn init_l_Lean_instToExprFilePath() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_85();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprName`
+    pub unsafe fn init_l_Lean_instToExprName() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_91();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprLiteral`
+    pub unsafe fn init_l_Lean_instToExprLiteral() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_97();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprFVarId`
+    pub unsafe fn init_l_Lean_instToExprFVarId() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_102();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instToExprPreresolved`
+    pub unsafe fn init_l_Lean_instToExprPreresolved() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_107();
             lean_inc_n(x_1, 1);
             x_1
         }

@@ -65,10 +65,6 @@ pub mod init {
         ) -> *mut lean_object;
         fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
         static l_Lean_instInhabitedTransformStep_default: *mut lean_object;
-        fn l_Lean_instReprTransformStep_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
     }
 
     /// `Lean.instInhabitedTransformStep.default._closed_0`
@@ -117,21 +113,6 @@ pub mod init {
         }
     }
 
-    /// `Lean.instReprTransformStep._closed_0`
-    unsafe fn closed_4() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instReprTransformStep_repr___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
     /// `Lean.instInhabitedTransformStep.default`
     pub unsafe fn init_l_Lean_instInhabitedTransformStep_default() -> *mut lean_object {
         unsafe {
@@ -145,15 +126,6 @@ pub mod init {
     pub unsafe fn init_l_Lean_instInhabitedTransformStep() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_instInhabitedTransformStep_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instReprTransformStep`
-    pub unsafe fn init_l_Lean_instReprTransformStep() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_4();
             lean_inc_n(x_1, 1);
             x_1
         }

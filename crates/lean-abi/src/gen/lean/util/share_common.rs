@@ -98,12 +98,12 @@ pub mod init {
         fn l_ShareCommon_StateFactory_mkImpl(a0: *mut lean_object) -> *mut lean_object;
     }
 
-    /// `Lean.ShareCommon.persistentObjectFactory._closed_5`
+    /// `Lean.ShareCommon.objectFactory._closed_5`
     unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
-                    l_Lean_ShareCommon_persistentObjectFactory___elam__5 as *mut core::ffi::c_void,
+                    l_Lean_ShareCommon_objectFactory___elam__5 as *mut core::ffi::c_void,
                     5,
                     0,
                 );
@@ -113,13 +113,12 @@ pub mod init {
         }
     }
 
-    /// `Lean.ShareCommon.persistentObjectFactory._closed_4`
+    /// `Lean.ShareCommon.objectFactory._closed_4`
     unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
-                    l_Lean_ShareCommon_persistentObjectFactory___elam__4___boxed
-                        as *mut core::ffi::c_void,
+                    l_Lean_ShareCommon_objectFactory___elam__4___boxed as *mut core::ffi::c_void,
                     5,
                     0,
                 );
@@ -129,13 +128,12 @@ pub mod init {
         }
     }
 
-    /// `Lean.ShareCommon.persistentObjectFactory._closed_3`
+    /// `Lean.ShareCommon.objectFactory._closed_3`
     unsafe fn closed_4() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
-                    l_Lean_ShareCommon_persistentObjectFactory___elam__3___boxed
-                        as *mut core::ffi::c_void,
+                    l_Lean_ShareCommon_objectFactory___elam__3___boxed as *mut core::ffi::c_void,
                     4,
                     0,
                 );
@@ -145,12 +143,12 @@ pub mod init {
         }
     }
 
-    /// `Lean.ShareCommon.persistentObjectFactory._closed_2`
+    /// `Lean.ShareCommon.objectFactory._closed_2`
     unsafe fn closed_5() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
-                    l_Lean_ShareCommon_persistentObjectFactory___elam__2 as *mut core::ffi::c_void,
+                    l_Lean_ShareCommon_objectFactory___elam__2 as *mut core::ffi::c_void,
                     7,
                     0,
                 );
@@ -160,13 +158,12 @@ pub mod init {
         }
     }
 
-    /// `Lean.ShareCommon.persistentObjectFactory._closed_1`
+    /// `Lean.ShareCommon.objectFactory._closed_1`
     unsafe fn closed_6() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
-                    l_Lean_ShareCommon_persistentObjectFactory___elam__1___boxed
-                        as *mut core::ffi::c_void,
+                    l_Lean_ShareCommon_objectFactory___elam__1___boxed as *mut core::ffi::c_void,
                     6,
                     0,
                 );
@@ -176,13 +173,12 @@ pub mod init {
         }
     }
 
-    /// `Lean.ShareCommon.persistentObjectFactory._closed_0`
+    /// `Lean.ShareCommon.objectFactory._closed_0`
     unsafe fn closed_7() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
-                    l_Lean_ShareCommon_persistentObjectFactory___elam__0___boxed
-                        as *mut core::ffi::c_void,
+                    l_Lean_ShareCommon_objectFactory___elam__0___boxed as *mut core::ffi::c_void,
                     5,
                     0,
                 );
@@ -192,7 +188,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.ShareCommon.persistentObjectFactory._closed_6`
+    /// `Lean.ShareCommon.objectFactory._closed_6`
     unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_2();
@@ -221,7 +217,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.ShareCommon.persistentObjectFactory._closed_7`
+    /// `Lean.ShareCommon.objectFactory._closed_7`
     unsafe fn closed_0() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_1();
@@ -231,12 +227,12 @@ pub mod init {
         }
     }
 
-    /// `Lean.ShareCommon.objectFactory._closed_5`
+    /// `Lean.ShareCommon.persistentObjectFactory._closed_5`
     unsafe fn closed_10() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
-                    l_Lean_ShareCommon_objectFactory___elam__5 as *mut core::ffi::c_void,
+                    l_Lean_ShareCommon_persistentObjectFactory___elam__5 as *mut core::ffi::c_void,
                     5,
                     0,
                 );
@@ -246,12 +242,13 @@ pub mod init {
         }
     }
 
-    /// `Lean.ShareCommon.objectFactory._closed_4`
+    /// `Lean.ShareCommon.persistentObjectFactory._closed_4`
     unsafe fn closed_11() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
-                    l_Lean_ShareCommon_objectFactory___elam__4___boxed as *mut core::ffi::c_void,
+                    l_Lean_ShareCommon_persistentObjectFactory___elam__4___boxed
+                        as *mut core::ffi::c_void,
                     5,
                     0,
                 );
@@ -261,12 +258,13 @@ pub mod init {
         }
     }
 
-    /// `Lean.ShareCommon.objectFactory._closed_3`
+    /// `Lean.ShareCommon.persistentObjectFactory._closed_3`
     unsafe fn closed_12() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
-                    l_Lean_ShareCommon_objectFactory___elam__3___boxed as *mut core::ffi::c_void,
+                    l_Lean_ShareCommon_persistentObjectFactory___elam__3___boxed
+                        as *mut core::ffi::c_void,
                     4,
                     0,
                 );
@@ -276,12 +274,12 @@ pub mod init {
         }
     }
 
-    /// `Lean.ShareCommon.objectFactory._closed_2`
+    /// `Lean.ShareCommon.persistentObjectFactory._closed_2`
     unsafe fn closed_13() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
-                    l_Lean_ShareCommon_objectFactory___elam__2 as *mut core::ffi::c_void,
+                    l_Lean_ShareCommon_persistentObjectFactory___elam__2 as *mut core::ffi::c_void,
                     7,
                     0,
                 );
@@ -291,12 +289,13 @@ pub mod init {
         }
     }
 
-    /// `Lean.ShareCommon.objectFactory._closed_1`
+    /// `Lean.ShareCommon.persistentObjectFactory._closed_1`
     unsafe fn closed_14() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
-                    l_Lean_ShareCommon_objectFactory___elam__1___boxed as *mut core::ffi::c_void,
+                    l_Lean_ShareCommon_persistentObjectFactory___elam__1___boxed
+                        as *mut core::ffi::c_void,
                     6,
                     0,
                 );
@@ -306,12 +305,13 @@ pub mod init {
         }
     }
 
-    /// `Lean.ShareCommon.objectFactory._closed_0`
+    /// `Lean.ShareCommon.persistentObjectFactory._closed_0`
     unsafe fn closed_15() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
-                    l_Lean_ShareCommon_objectFactory___elam__0___boxed as *mut core::ffi::c_void,
+                    l_Lean_ShareCommon_persistentObjectFactory___elam__0___boxed
+                        as *mut core::ffi::c_void,
                     5,
                     0,
                 );
@@ -321,7 +321,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.ShareCommon.objectFactory._closed_6`
+    /// `Lean.ShareCommon.persistentObjectFactory._closed_6`
     unsafe fn closed_9() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_10();
@@ -350,7 +350,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.ShareCommon.objectFactory._closed_7`
+    /// `Lean.ShareCommon.persistentObjectFactory._closed_7`
     unsafe fn closed_8() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_9();
@@ -360,8 +360,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.ShareCommon.persistentObjectFactory`
-    pub unsafe fn init_l_Lean_ShareCommon_persistentObjectFactory() -> *mut lean_object {
+    /// `Lean.ShareCommon.objectFactory`
+    pub unsafe fn init_l_Lean_ShareCommon_objectFactory() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
@@ -369,8 +369,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.ShareCommon.objectFactory`
-    pub unsafe fn init_l_Lean_ShareCommon_objectFactory() -> *mut lean_object {
+    /// `Lean.ShareCommon.persistentObjectFactory`
+    pub unsafe fn init_l_Lean_ShareCommon_persistentObjectFactory() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_8();
             lean_inc_n(x_1, 1);

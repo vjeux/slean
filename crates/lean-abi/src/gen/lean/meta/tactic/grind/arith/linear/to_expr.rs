@@ -18,11 +18,11 @@ pub mod init {
         fn l_Lean_mkConst(a0: *mut lean_object, a1: *mut lean_object) -> *mut lean_object;
     }
 
-    /// `Lean.Meta.Grind.Arith.Linear.ofLinExpr._closed_0`
+    /// `Lean.Meta.Grind.Arith.Linear.ofPoly._closed_3`
     unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Expr".as_ptr() as *const core::ffi::c_char, 4);
+                lean_mk_string_from_bytes("Poly".as_ptr() as *const core::ffi::c_char, 4);
             x_1
         }
     }
@@ -54,7 +54,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Grind.Arith.Linear.instToExprExpr._closed_1`
+    /// `Lean.Meta.Grind.Arith.Linear.instToExprPoly._closed_1`
     unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_3();
@@ -70,7 +70,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Grind.Arith.Linear.instToExprExpr._closed_2`
+    /// `Lean.Meta.Grind.Arith.Linear.instToExprPoly._closed_2`
     unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
@@ -81,12 +81,12 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Grind.Arith.Linear.instToExprExpr._closed_0`
+    /// `Lean.Meta.Grind.Arith.Linear.instToExprPoly._closed_0`
     unsafe fn closed_7() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
-                    l_Lean_Meta_Grind_Arith_Linear_ofLinExpr as *mut core::ffi::c_void,
+                    l_Lean_Meta_Grind_Arith_Linear_ofPoly as *mut core::ffi::c_void,
                     1,
                     0,
                 );
@@ -96,7 +96,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Grind.Arith.Linear.instToExprExpr._closed_3`
+    /// `Lean.Meta.Grind.Arith.Linear.instToExprPoly._closed_3`
     unsafe fn closed_0() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_1();
@@ -113,16 +113,16 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Grind.Arith.Linear.ofPoly._closed_3`
+    /// `Lean.Meta.Grind.Arith.Linear.ofLinExpr._closed_0`
     unsafe fn closed_11() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
-                lean_mk_string_from_bytes("Poly".as_ptr() as *const core::ffi::c_char, 4);
+                lean_mk_string_from_bytes("Expr".as_ptr() as *const core::ffi::c_char, 4);
             x_1
         }
     }
 
-    /// `Lean.Meta.Grind.Arith.Linear.instToExprPoly._closed_1`
+    /// `Lean.Meta.Grind.Arith.Linear.instToExprExpr._closed_1`
     unsafe fn closed_10() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_11();
@@ -138,7 +138,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Grind.Arith.Linear.instToExprPoly._closed_2`
+    /// `Lean.Meta.Grind.Arith.Linear.instToExprExpr._closed_2`
     unsafe fn closed_9() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
@@ -149,12 +149,12 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Grind.Arith.Linear.instToExprPoly._closed_0`
+    /// `Lean.Meta.Grind.Arith.Linear.instToExprExpr._closed_0`
     unsafe fn closed_12() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = {
                 let c = lean_alloc_closure(
-                    l_Lean_Meta_Grind_Arith_Linear_ofPoly as *mut core::ffi::c_void,
+                    l_Lean_Meta_Grind_Arith_Linear_ofLinExpr as *mut core::ffi::c_void,
                     1,
                     0,
                 );
@@ -164,7 +164,7 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Grind.Arith.Linear.instToExprPoly._closed_3`
+    /// `Lean.Meta.Grind.Arith.Linear.instToExprExpr._closed_3`
     unsafe fn closed_8() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_9();
@@ -181,8 +181,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Grind.Arith.Linear.instToExprExpr`
-    pub unsafe fn init_l_Lean_Meta_Grind_Arith_Linear_instToExprExpr() -> *mut lean_object {
+    /// `Lean.Meta.Grind.Arith.Linear.instToExprPoly`
+    pub unsafe fn init_l_Lean_Meta_Grind_Arith_Linear_instToExprPoly() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
@@ -190,8 +190,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Grind.Arith.Linear.instToExprPoly`
-    pub unsafe fn init_l_Lean_Meta_Grind_Arith_Linear_instToExprPoly() -> *mut lean_object {
+    /// `Lean.Meta.Grind.Arith.Linear.instToExprExpr`
+    pub unsafe fn init_l_Lean_Meta_Grind_Arith_Linear_instToExprExpr() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_8();
             lean_inc_n(x_1, 1);

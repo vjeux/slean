@@ -716,16 +716,6 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.DocString.Markdown.0.Lean.Doc.inlineMarkdown._at_.Lean.Doc.partMarkdown._at_._private.Lean.Elab.Tactic.Doc.0.Lean.Elab.Tactic.Doc.docCommentMarkdown.spec_1.spec_2._boxed_const_1`
-    pub unsafe fn init_l___private_Lean_DocString_Markdown_0__Lean_Doc_inlineMarkdown___at___00Lean_Doc_partMarkdown___at___00__private_Lean_Elab_Tactic_Doc_0__Lean_Elab_Tactic_Doc_docCommentMarkdown_spec__1_spec__2___boxed__const__1()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: usize = 0usize;
-            let x_2: *mut lean_object = lean_box_usize(x_1);
-            x_2
-        }
-    }
-
     /// `_private.Lean.Elab.Tactic.Doc.0.Lean.Elab.Tactic.Doc.elabTacticExtension._regBuiltin.Lean.Elab.Tactic.Doc.elabTacticExtension_1`
     pub unsafe fn reg_l___private_Lean_Elab_Tactic_Doc_0__Lean_Elab_Tactic_Doc_elabTacticExtension___regBuiltin_Lean_Elab_Tactic_Doc_elabTacticExtension__1()
     -> *mut lean_object {

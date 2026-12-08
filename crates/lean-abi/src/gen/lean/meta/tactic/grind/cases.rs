@@ -36,7 +36,6 @@ pub mod init {
     use slean_rt::lean::*;
 
     unsafe extern "C" {
-        static l_Lean_Meta_Grind_instInhabitedCasesEntry_default: *mut lean_object;
         fn l_Lean_NameSet_ofList(a0: *mut lean_object) -> *mut lean_object;
         fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
     }
@@ -265,44 +264,11 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Grind.instInhabitedCasesEntry.default._closed_0`
-    unsafe fn closed_19() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: *mut lean_object = lean_box(0);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 1, 1);
-                lean_ctor_set(o, 0, x_2);
-                o
-            };
-            lean_ctor_set_uint8(x_3, 1 * 8 + 0, x_1);
-            x_3
-        }
-    }
-
     /// `_private.Lean.Meta.Tactic.Grind.Cases.0.Lean.Meta.Grind.builtinEagerCases`
     pub unsafe fn init_l___private_Lean_Meta_Tactic_Grind_Cases_0__Lean_Meta_Grind_builtinEagerCases()
     -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.instInhabitedCasesEntry`
-    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedCasesEntry() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Meta_Grind_instInhabitedCasesEntry_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.instInhabitedCasesEntry.default`
-    pub unsafe fn init_l_Lean_Meta_Grind_instInhabitedCasesEntry_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_19();
             lean_inc_n(x_1, 1);
             x_1
         }

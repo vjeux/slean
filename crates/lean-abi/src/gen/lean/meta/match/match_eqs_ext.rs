@@ -99,10 +99,6 @@ pub mod init {
         static l_Lean_Meta_Match_instInhabitedMatchEqnsExtState_default: *mut lean_object;
         static l_Lean_Meta_Match_instInhabitedMatchEqns_default: *mut lean_object;
         static l_Lean_Meta_Match_instInhabitedMatcherInfo_default: *mut lean_object;
-        fn l_Lean_Meta_Match_instReprMatchEqns_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_Lean_PersistentHashMap_empty___at___00Lean_Meta_Match_instInhabitedMatchEqnsExtState_default_spec__0___redArg()
         -> *mut lean_object;
         fn l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg() -> *mut lean_object;
@@ -183,25 +179,19 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Match.instReprMatchEqns._closed_0`
-    unsafe fn closed_6() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Match_instReprMatchEqns_repr___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
     /// `Lean.Meta.Match.instInhabitedMatchEqns.default`
     pub unsafe fn init_l_Lean_Meta_Match_instInhabitedMatchEqns_default() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.Match.instInhabitedMatchEqns`
+    pub unsafe fn init_l_Lean_Meta_Match_instInhabitedMatchEqns() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_Match_instInhabitedMatchEqns_default;
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -217,28 +207,10 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Match.instInhabitedMatchEqns`
-    pub unsafe fn init_l_Lean_Meta_Match_instInhabitedMatchEqns() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Meta_Match_instInhabitedMatchEqns_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `Lean.Meta.Match.instInhabitedMatchEqnsExtState`
     pub unsafe fn init_l_Lean_Meta_Match_instInhabitedMatchEqnsExtState() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_Meta_Match_instInhabitedMatchEqnsExtState_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Match.instReprMatchEqns`
-    pub unsafe fn init_l_Lean_Meta_Match_instReprMatchEqns() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_6();
             lean_inc_n(x_1, 1);
             x_1
         }

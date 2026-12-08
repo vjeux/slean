@@ -651,48 +651,14 @@ pub mod init {
             a0: *mut lean_object,
             a1: *mut lean_object,
         ) -> *mut lean_object;
-        fn l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqHypSource_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqHyp___lam__0___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Meta_Tactic_BVDecide_Normalize_instHashableHypSource_hash___boxed(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Meta_Tactic_BVDecide_Normalize_instHashableHyp___lam__0___boxed(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
         static l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedHypSource_default:
             *mut lean_object;
         static l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedHyp_default: *mut lean_object;
-        static l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedTarget_default: *mut lean_object;
-        fn l_Lean_Meta_Tactic_BVDecide_Normalize_instToMessageDataHypSource_go(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Meta_Tactic_BVDecide_Normalize_instToMessageDataHyp___lam__0(
-            a0: *mut lean_object,
-        ) -> *mut lean_object;
         fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
     }
 
-    /// `Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedTarget.default._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 1, 0);
-                lean_ctor_set(o, 0, x_1);
-                o
-            };
-            x_2
-        }
-    }
-
     /// `Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedHyp.default._closed_0`
-    unsafe fn closed_4() -> *mut lean_object {
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "_inhabitedExprDummy".as_ptr() as *const core::ffi::c_char,
@@ -703,9 +669,9 @@ pub mod init {
     }
 
     /// `Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedHyp.default._closed_1`
-    unsafe fn closed_3() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_4();
+            let x_1: *mut lean_object = closed_3();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
             x_2
@@ -713,10 +679,10 @@ pub mod init {
     }
 
     /// `Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedHyp.default._closed_2`
-    unsafe fn closed_2() -> *mut lean_object {
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_3();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
             x_3
@@ -724,11 +690,11 @@ pub mod init {
     }
 
     /// `Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedHyp.default._closed_3`
-    unsafe fn closed_1() -> *mut lean_object {
+    unsafe fn closed_0() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedHypSource_default;
-            let x_2: *mut lean_object = closed_2();
+            let x_2: *mut lean_object = closed_1();
             let x_3: *mut lean_object = lean_box(0);
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 2);
@@ -744,200 +710,11 @@ pub mod init {
         }
     }
 
-    /// `Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHyp._closed_0`
-    unsafe fn closed_5() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Tactic_BVDecide_Normalize_instToMessageDataHyp___lam__0
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHypSource._closed_0`
-    unsafe fn closed_6() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Tactic_BVDecide_Normalize_instToMessageDataHypSource_go
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.BVDecide.Normalize.instBEqHypSource._closed_0`
-    unsafe fn closed_7() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqHypSource_beq___boxed
-                        as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.BVDecide.Normalize.instHashableHypSource._closed_0`
-    unsafe fn closed_8() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Tactic_BVDecide_Normalize_instHashableHypSource_hash___boxed
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedHypSource.default._closed_0`
-    unsafe fn closed_9() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 1, 0);
-                lean_ctor_set(o, 0, x_1);
-                o
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.Tactic.BVDecide.Normalize.instHashableHyp._closed_0`
-    unsafe fn closed_10() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Tactic_BVDecide_Normalize_instHashableHyp___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.BVDecide.Normalize.instBEqHyp._closed_0`
-    unsafe fn closed_11() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqHyp___lam__0___boxed
-                        as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedTarget.default`
-    pub unsafe fn init_l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedTarget_default()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
     /// `Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedHyp.default`
     pub unsafe fn init_l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedHyp_default()
     -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_1();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHyp`
-    pub unsafe fn init_l_Lean_Meta_Tactic_BVDecide_Normalize_instToMessageDataHyp()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_5();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHypSource`
-    pub unsafe fn init_l_Lean_Meta_Tactic_BVDecide_Normalize_instToMessageDataHypSource()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_6();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.BVDecide.Normalize.instBEqHypSource`
-    pub unsafe fn init_l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqHypSource() -> *mut lean_object
-    {
-        unsafe {
-            let x_1: *mut lean_object = closed_7();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedHypSource`
-    pub unsafe fn init_l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedHypSource()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedHypSource_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.BVDecide.Normalize.instHashableHypSource`
-    pub unsafe fn init_l_Lean_Meta_Tactic_BVDecide_Normalize_instHashableHypSource()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_8();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedHypSource.default`
-    pub unsafe fn init_l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedHypSource_default()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_9();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.BVDecide.Normalize.instHashableHyp`
-    pub unsafe fn init_l_Lean_Meta_Tactic_BVDecide_Normalize_instHashableHyp() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_10();
+            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -949,26 +726,6 @@ pub mod init {
         unsafe {
             let x_1: *mut lean_object =
                 l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedHyp_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.BVDecide.Normalize.instBEqHyp`
-    pub unsafe fn init_l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqHyp() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_11();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedTarget`
-    pub unsafe fn init_l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedTarget()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object =
-                l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedTarget_default;
             lean_inc_n(x_1, 1);
             x_1
         }

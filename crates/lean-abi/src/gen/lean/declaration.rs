@@ -1060,78 +1060,6 @@ pub mod init {
             a1: *mut lean_object,
         ) -> *mut lean_object;
         fn l_Lean_Name_mkStr1(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_ReducibilityHints_compare___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_instBEqAxiomVal_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_instBEqConstantInfo_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_instBEqConstantVal_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_instBEqConstructorVal_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_instBEqConstructor_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_instBEqDeclaration_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_instBEqDefinitionSafety_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_instBEqDefinitionVal_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_instBEqInductiveType_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_instBEqInductiveVal_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_instBEqOpaqueVal_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_instBEqQuotKind_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_instBEqQuotVal_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_instBEqRecursorRule_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_instBEqRecursorVal_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_instBEqReducibilityHints_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_instBEqTheoremVal_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
         static l_Lean_instInhabitedAxiomVal_default: *mut lean_object;
         static l_Lean_instInhabitedConstantInfo_default: *mut lean_object;
         static l_Lean_instInhabitedConstantVal_default: *mut lean_object;
@@ -1146,29 +1074,10 @@ pub mod init {
         static l_Lean_instInhabitedRecursorRule_default: *mut lean_object;
         static l_Lean_instInhabitedRecursorVal_default: *mut lean_object;
         static l_Lean_instInhabitedTheoremVal_default: *mut lean_object;
-        fn l_Lean_instReprDefinitionSafety_repr___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-    }
-
-    /// `Lean.instBEqConstructor._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instBEqConstructor_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
     }
 
     /// `Lean.instInhabitedConstantVal.default._closed_0`
-    unsafe fn closed_4() -> *mut lean_object {
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "_inhabitedExprDummy".as_ptr() as *const core::ffi::c_char,
@@ -1179,9 +1088,9 @@ pub mod init {
     }
 
     /// `Lean.instInhabitedConstantVal.default._closed_1`
-    unsafe fn closed_3() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_4();
+            let x_1: *mut lean_object = closed_3();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
             x_2
@@ -1189,10 +1098,10 @@ pub mod init {
     }
 
     /// `Lean.instInhabitedConstantVal.default._closed_2`
-    unsafe fn closed_2() -> *mut lean_object {
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_3();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
             x_3
@@ -1200,9 +1109,9 @@ pub mod init {
     }
 
     /// `Lean.instInhabitedConstantVal.default._closed_3`
-    unsafe fn closed_1() -> *mut lean_object {
+    unsafe fn closed_0() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_2();
+            let x_1: *mut lean_object = closed_1();
             let x_2: *mut lean_object = lean_box(0);
             let x_3: *mut lean_object = lean_box(0);
             lean_inc_n(x_1, 1);
@@ -1217,83 +1126,24 @@ pub mod init {
         }
     }
 
-    /// `Lean.instBEqConstantVal._closed_0`
-    unsafe fn closed_5() -> *mut lean_object {
+    /// `Lean.instInhabitedAxiomVal.default._closed_0`
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instBEqConstantVal_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
+            let x_1: u8 = 0u8;
+            let x_2: *mut lean_object = l_Lean_instInhabitedConstantVal_default;
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 1);
+                lean_ctor_set(o, 0, x_2);
+                o
             };
-            x_1
-        }
-    }
-
-    /// `Lean.instBEqInductiveVal._closed_0`
-    unsafe fn closed_6() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instBEqInductiveVal_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instBEqReducibilityHints._closed_0`
-    unsafe fn closed_7() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instBEqReducibilityHints_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instBEqDefinitionSafety._closed_0`
-    unsafe fn closed_8() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instBEqDefinitionSafety_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instBEqAxiomVal._closed_0`
-    unsafe fn closed_9() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instBEqAxiomVal_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
+            lean_ctor_set_uint8(x_3, 1 * 8 + 0, x_1);
+            x_3
         }
     }
 
     /// `Lean.instInhabitedDefinitionVal.default._closed_1`
-    unsafe fn closed_11() -> *mut lean_object {
+    unsafe fn closed_6() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(0);
@@ -1308,10 +1158,10 @@ pub mod init {
     }
 
     /// `Lean.instInhabitedDefinitionVal.default._closed_0`
-    unsafe fn closed_12() -> *mut lean_object {
+    unsafe fn closed_7() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_3();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
             x_3
@@ -1319,12 +1169,12 @@ pub mod init {
     }
 
     /// `Lean.instInhabitedDefinitionVal.default._closed_2`
-    unsafe fn closed_10() -> *mut lean_object {
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_11();
+            let x_1: *mut lean_object = closed_6();
             let x_2: u8 = 0u8;
             let x_3: *mut lean_object = lean_box(0);
-            let x_4: *mut lean_object = closed_12();
+            let x_4: *mut lean_object = closed_7();
             let x_5: *mut lean_object = l_Lean_instInhabitedConstantVal_default;
             lean_inc_n(x_1, 1);
             lean_inc_n(x_4, 1);
@@ -1342,27 +1192,32 @@ pub mod init {
         }
     }
 
-    /// `Lean.instBEqInductiveType._closed_0`
-    unsafe fn closed_13() -> *mut lean_object {
+    /// `Lean.instInhabitedTheoremVal.default._closed_0`
+    unsafe fn closed_8() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instBEqInductiveType_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
+            let x_1: *mut lean_object = closed_6();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = l_Lean_instInhabitedConstantVal_default;
+            lean_inc_n(x_1, 1);
+            lean_inc_n(x_2, 1);
+            lean_inc_n(x_3, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
             };
-            x_1
+            x_4
         }
     }
 
     /// `Lean.instInhabitedOpaqueVal.default._closed_0`
-    unsafe fn closed_14() -> *mut lean_object {
+    unsafe fn closed_9() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_11();
+            let x_1: *mut lean_object = closed_6();
             let x_2: u8 = 0u8;
-            let x_3: *mut lean_object = closed_12();
+            let x_3: *mut lean_object = closed_7();
             let x_4: *mut lean_object = l_Lean_instInhabitedConstantVal_default;
             lean_inc_n(x_1, 1);
             lean_inc_n(x_3, 1);
@@ -1379,268 +1234,38 @@ pub mod init {
         }
     }
 
-    /// `Lean.instInhabitedConstantInfo.default._closed_0`
-    unsafe fn closed_15() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_instInhabitedAxiomVal_default;
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 1, 0);
-                lean_ctor_set(o, 0, x_1);
-                o
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.instBEqRecursorRule._closed_0`
-    unsafe fn closed_16() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instBEqRecursorRule_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instBEqTheoremVal._closed_0`
-    unsafe fn closed_17() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instBEqTheoremVal_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedQuotVal.default._closed_0`
-    unsafe fn closed_18() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: *mut lean_object = l_Lean_instInhabitedConstantVal_default;
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 1, 1);
-                lean_ctor_set(o, 0, x_2);
-                o
-            };
-            lean_ctor_set_uint8(x_3, 1 * 8 + 0, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.instBEqDefinitionVal._closed_0`
-    unsafe fn closed_19() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instBEqDefinitionVal_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedRecursorVal.default._closed_0`
-    unsafe fn closed_20() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: *mut lean_object = lean_box(0);
-            let x_3: *mut lean_object = lean_box(0);
-            let x_4: *mut lean_object = l_Lean_instInhabitedConstantVal_default;
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 7, 2);
-                lean_ctor_set(o, 0, x_4);
-                lean_ctor_set(o, 1, x_3);
-                lean_ctor_set(o, 2, x_2);
-                lean_ctor_set(o, 3, x_2);
-                lean_ctor_set(o, 4, x_2);
-                lean_ctor_set(o, 5, x_2);
-                lean_ctor_set(o, 6, x_3);
-                o
-            };
-            lean_ctor_set_uint8(x_5, 7 * 8 + 0, x_1);
-            lean_ctor_set_uint8(x_5, 7 * 8 + 1, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.instInhabitedDeclaration.default._closed_0`
-    unsafe fn closed_21() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_instInhabitedAxiomVal_default;
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 1, 0);
-                lean_ctor_set(o, 0, x_1);
-                o
-            };
-            x_2
-        }
-    }
-
-    /// `Lean.instBEqDeclaration._closed_0`
-    unsafe fn closed_22() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instBEqDeclaration_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instBEqRecursorVal._closed_0`
-    unsafe fn closed_23() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instBEqRecursorVal_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedConstructorVal.default._closed_0`
-    unsafe fn closed_24() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: *mut lean_object = lean_box(0);
-            let x_3: *mut lean_object = lean_box(0);
-            let x_4: *mut lean_object = l_Lean_instInhabitedConstantVal_default;
-            lean_inc_n(x_4, 1);
-            let x_5: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 5, 1);
-                lean_ctor_set(o, 0, x_4);
-                lean_ctor_set(o, 1, x_3);
-                lean_ctor_set(o, 2, x_2);
-                lean_ctor_set(o, 3, x_2);
-                lean_ctor_set(o, 4, x_2);
-                o
-            };
-            lean_ctor_set_uint8(x_5, 5 * 8 + 0, x_1);
-            x_5
-        }
-    }
-
-    /// `Lean.instBEqQuotKind._closed_0`
-    unsafe fn closed_25() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instBEqQuotKind_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedTheoremVal.default._closed_0`
-    unsafe fn closed_26() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_11();
-            let x_2: *mut lean_object = closed_12();
-            let x_3: *mut lean_object = l_Lean_instInhabitedConstantVal_default;
-            lean_inc_n(x_1, 1);
-            lean_inc_n(x_2, 1);
-            lean_inc_n(x_3, 1);
-            let x_4: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 3, 0);
-                lean_ctor_set(o, 0, x_3);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_1);
-                o
-            };
-            x_4
-        }
-    }
-
-    /// `Lean.instBEqConstructorVal._closed_0`
-    unsafe fn closed_27() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instBEqConstructorVal_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instReprDefinitionSafety._closed_0`
-    unsafe fn closed_28() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instReprDefinitionSafety_repr___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.ReducibilityHints.instOrd._closed_0`
-    unsafe fn closed_29() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_ReducibilityHints_compare___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
     /// `Lean.instInhabitedConstructor.default._closed_0`
-    unsafe fn closed_31() -> *mut lean_object {
+    unsafe fn closed_11() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_3();
+            let x_2: *mut lean_object = closed_2();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
             x_3
         }
     }
 
+    /// `Lean.instInhabitedConstructor.default._closed_1`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_11();
+            let x_2: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 1);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_1);
+                o
+            };
+            x_3
+        }
+    }
+
     /// `Lean.instInhabitedInductiveType.default._closed_0`
-    unsafe fn closed_30() -> *mut lean_object {
+    unsafe fn closed_12() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_31();
+            let x_2: *mut lean_object = closed_11();
             let x_3: *mut lean_object = lean_box(0);
             lean_inc_n(x_2, 1);
             let x_4: *mut lean_object = {
@@ -1654,56 +1279,22 @@ pub mod init {
         }
     }
 
-    /// `Lean.instBEqQuotVal._closed_0`
-    unsafe fn closed_32() -> *mut lean_object {
+    /// `Lean.instInhabitedDeclaration.default._closed_0`
+    unsafe fn closed_13() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instBEqQuotVal_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instBEqConstantInfo._closed_0`
-    unsafe fn closed_33() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instBEqConstantInfo_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedRecursorRule.default._closed_0`
-    unsafe fn closed_34() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_31();
-            let x_2: *mut lean_object = lean_box(0);
-            let x_3: *mut lean_object = lean_box(0);
+            let x_1: *mut lean_object = l_Lean_instInhabitedAxiomVal_default;
             lean_inc_n(x_1, 1);
-            let x_4: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 3, 0);
-                lean_ctor_set(o, 0, x_3);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
                 o
             };
-            x_4
+            x_2
         }
     }
 
     /// `Lean.instInhabitedInductiveVal.default._closed_0`
-    unsafe fn closed_35() -> *mut lean_object {
+    unsafe fn closed_14() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 0u8;
             let x_2: *mut lean_object = lean_box(0);
@@ -1727,39 +1318,73 @@ pub mod init {
         }
     }
 
-    /// `Lean.instBEqOpaqueVal._closed_0`
-    unsafe fn closed_36() -> *mut lean_object {
+    /// `Lean.instInhabitedConstructorVal.default._closed_0`
+    unsafe fn closed_15() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_instBEqOpaqueVal_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedConstructor.default._closed_1`
-    unsafe fn closed_37() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_31();
+            let x_1: u8 = 0u8;
             let x_2: *mut lean_object = lean_box(0);
-            lean_inc_n(x_1, 1);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_1);
+            let x_3: *mut lean_object = lean_box(0);
+            let x_4: *mut lean_object = l_Lean_instInhabitedConstantVal_default;
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 5, 1);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_3);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_2);
+                lean_ctor_set(o, 4, x_2);
                 o
             };
-            x_3
+            lean_ctor_set_uint8(x_5, 5 * 8 + 0, x_1);
+            x_5
         }
     }
 
-    /// `Lean.instInhabitedAxiomVal.default._closed_0`
-    unsafe fn closed_38() -> *mut lean_object {
+    /// `Lean.instInhabitedRecursorRule.default._closed_0`
+    unsafe fn closed_16() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_11();
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object = lean_box(0);
+            lean_inc_n(x_1, 1);
+            let x_4: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 3, 0);
+                lean_ctor_set(o, 0, x_3);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_1);
+                o
+            };
+            x_4
+        }
+    }
+
+    /// `Lean.instInhabitedRecursorVal.default._closed_0`
+    unsafe fn closed_17() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: *mut lean_object = lean_box(0);
+            let x_3: *mut lean_object = lean_box(0);
+            let x_4: *mut lean_object = l_Lean_instInhabitedConstantVal_default;
+            lean_inc_n(x_4, 1);
+            let x_5: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 7, 2);
+                lean_ctor_set(o, 0, x_4);
+                lean_ctor_set(o, 1, x_3);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_2);
+                lean_ctor_set(o, 4, x_2);
+                lean_ctor_set(o, 5, x_2);
+                lean_ctor_set(o, 6, x_3);
+                o
+            };
+            lean_ctor_set_uint8(x_5, 7 * 8 + 0, x_1);
+            lean_ctor_set_uint8(x_5, 7 * 8 + 1, x_1);
+            x_5
+        }
+    }
+
+    /// `Lean.instInhabitedQuotVal.default._closed_0`
+    unsafe fn closed_18() -> *mut lean_object {
         unsafe {
             let x_1: u8 = 0u8;
             let x_2: *mut lean_object = l_Lean_instInhabitedConstantVal_default;
@@ -1774,252 +1399,24 @@ pub mod init {
         }
     }
 
+    /// `Lean.instInhabitedConstantInfo.default._closed_0`
+    unsafe fn closed_19() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_instInhabitedAxiomVal_default;
+            lean_inc_n(x_1, 1);
+            let x_2: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(o, 0, x_1);
+                o
+            };
+            x_2
+        }
+    }
+
     /// `Lean.instInhabitedReducibilityHints.default`
     pub unsafe fn init_l_Lean_instInhabitedReducibilityHints_default() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            x_1
-        }
-    }
-
-    /// `Lean.instBEqConstructor`
-    pub unsafe fn init_l_Lean_instBEqConstructor() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedRecursorRule`
-    pub unsafe fn init_l_Lean_instInhabitedRecursorRule() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_instInhabitedRecursorRule_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedConstantVal.default`
-    pub unsafe fn init_l_Lean_instInhabitedConstantVal_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_1();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instBEqConstantVal`
-    pub unsafe fn init_l_Lean_instBEqConstantVal() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_5();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instBEqInductiveVal`
-    pub unsafe fn init_l_Lean_instBEqInductiveVal() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_6();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedTheoremVal`
-    pub unsafe fn init_l_Lean_instInhabitedTheoremVal() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_instInhabitedTheoremVal_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instBEqReducibilityHints`
-    pub unsafe fn init_l_Lean_instBEqReducibilityHints() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_7();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedDeclaration`
-    pub unsafe fn init_l_Lean_instInhabitedDeclaration() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_instInhabitedDeclaration_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedQuotVal`
-    pub unsafe fn init_l_Lean_instInhabitedQuotVal() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_instInhabitedQuotVal_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instBEqDefinitionSafety`
-    pub unsafe fn init_l_Lean_instBEqDefinitionSafety() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_8();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instBEqAxiomVal`
-    pub unsafe fn init_l_Lean_instBEqAxiomVal() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_9();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedDefinitionVal.default`
-    pub unsafe fn init_l_Lean_instInhabitedDefinitionVal_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_10();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instBEqInductiveType`
-    pub unsafe fn init_l_Lean_instBEqInductiveType() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_13();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedOpaqueVal.default`
-    pub unsafe fn init_l_Lean_instInhabitedOpaqueVal_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_14();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedConstantInfo.default`
-    pub unsafe fn init_l_Lean_instInhabitedConstantInfo_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_15();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instBEqRecursorRule`
-    pub unsafe fn init_l_Lean_instBEqRecursorRule() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_16();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instBEqTheoremVal`
-    pub unsafe fn init_l_Lean_instBEqTheoremVal() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_17();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedConstructor`
-    pub unsafe fn init_l_Lean_instInhabitedConstructor() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_instInhabitedConstructor_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedQuotVal.default`
-    pub unsafe fn init_l_Lean_instInhabitedQuotVal_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_18();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedRecursorVal`
-    pub unsafe fn init_l_Lean_instInhabitedRecursorVal() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_instInhabitedRecursorVal_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instBEqDefinitionVal`
-    pub unsafe fn init_l_Lean_instBEqDefinitionVal() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_19();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedDefinitionSafety`
-    pub unsafe fn init_l_Lean_instInhabitedDefinitionSafety() -> u8 {
-        unsafe {
-            let x_1: u8 = 0u8;
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedRecursorVal.default`
-    pub unsafe fn init_l_Lean_instInhabitedRecursorVal_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_20();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedDeclaration.default`
-    pub unsafe fn init_l_Lean_instInhabitedDeclaration_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_21();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instBEqDeclaration`
-    pub unsafe fn init_l_Lean_instBEqDeclaration() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_22();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instBEqRecursorVal`
-    pub unsafe fn init_l_Lean_instBEqRecursorVal() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_23();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedConstructorVal`
-    pub unsafe fn init_l_Lean_instInhabitedConstructorVal() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_instInhabitedConstructorVal_default;
-            lean_inc_n(x_1, 1);
             x_1
         }
     }
@@ -2032,169 +1429,28 @@ pub mod init {
         }
     }
 
-    /// `Lean.instInhabitedConstructorVal.default`
-    pub unsafe fn init_l_Lean_instInhabitedConstructorVal_default() -> *mut lean_object {
+    /// `Lean.instInhabitedConstantVal.default`
+    pub unsafe fn init_l_Lean_instInhabitedConstantVal_default() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_24();
+            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `Lean.instInhabitedConstantInfo`
-    pub unsafe fn init_l_Lean_instInhabitedConstantInfo() -> *mut lean_object {
+    /// `Lean.instInhabitedConstantVal`
+    pub unsafe fn init_l_Lean_instInhabitedConstantVal() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = l_Lean_instInhabitedConstantInfo_default;
+            let x_1: *mut lean_object = l_Lean_instInhabitedConstantVal_default;
             lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `Lean.instBEqQuotKind`
-    pub unsafe fn init_l_Lean_instBEqQuotKind() -> *mut lean_object {
+    /// `Lean.instInhabitedAxiomVal.default`
+    pub unsafe fn init_l_Lean_instInhabitedAxiomVal_default() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_25();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedTheoremVal.default`
-    pub unsafe fn init_l_Lean_instInhabitedTheoremVal_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_26();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instBEqConstructorVal`
-    pub unsafe fn init_l_Lean_instBEqConstructorVal() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_27();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instReprDefinitionSafety`
-    pub unsafe fn init_l_Lean_instReprDefinitionSafety() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_28();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedQuotKind.default`
-    pub unsafe fn init_l_Lean_instInhabitedQuotKind_default() -> u8 {
-        unsafe {
-            let x_1: u8 = 0u8;
-            x_1
-        }
-    }
-
-    /// `Lean.ReducibilityHints.instOrd`
-    pub unsafe fn init_l_Lean_ReducibilityHints_instOrd() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_29();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedInductiveType.default`
-    pub unsafe fn init_l_Lean_instInhabitedInductiveType_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_30();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instBEqQuotVal`
-    pub unsafe fn init_l_Lean_instBEqQuotVal() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_32();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedOpaqueVal`
-    pub unsafe fn init_l_Lean_instInhabitedOpaqueVal() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_instInhabitedOpaqueVal_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedDefinitionVal`
-    pub unsafe fn init_l_Lean_instInhabitedDefinitionVal() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_instInhabitedDefinitionVal_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedInductiveVal`
-    pub unsafe fn init_l_Lean_instInhabitedInductiveVal() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_instInhabitedInductiveVal_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instBEqConstantInfo`
-    pub unsafe fn init_l_Lean_instBEqConstantInfo() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_33();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedRecursorRule.default`
-    pub unsafe fn init_l_Lean_instInhabitedRecursorRule_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_34();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedInductiveVal.default`
-    pub unsafe fn init_l_Lean_instInhabitedInductiveVal_default() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_35();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedDefinitionSafety.default`
-    pub unsafe fn init_l_Lean_instInhabitedDefinitionSafety_default() -> u8 {
-        unsafe {
-            let x_1: u8 = 0u8;
-            x_1
-        }
-    }
-
-    /// `Lean.instInhabitedQuotKind`
-    pub unsafe fn init_l_Lean_instInhabitedQuotKind() -> u8 {
-        unsafe {
-            let x_1: u8 = 0u8;
-            x_1
-        }
-    }
-
-    /// `Lean.instBEqOpaqueVal`
-    pub unsafe fn init_l_Lean_instBEqOpaqueVal() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_36();
+            let x_1: *mut lean_object = closed_4();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -2209,19 +1465,98 @@ pub mod init {
         }
     }
 
-    /// `Lean.instInhabitedConstructor.default`
-    pub unsafe fn init_l_Lean_instInhabitedConstructor_default() -> *mut lean_object {
+    /// `Lean.instInhabitedDefinitionSafety.default`
+    pub unsafe fn init_l_Lean_instInhabitedDefinitionSafety_default() -> u8 {
         unsafe {
-            let x_1: *mut lean_object = closed_37();
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedDefinitionSafety`
+    pub unsafe fn init_l_Lean_instInhabitedDefinitionSafety() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedDefinitionVal.default`
+    pub unsafe fn init_l_Lean_instInhabitedDefinitionVal_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_5();
             lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `Lean.instInhabitedAxiomVal.default`
-    pub unsafe fn init_l_Lean_instInhabitedAxiomVal_default() -> *mut lean_object {
+    /// `Lean.instInhabitedDefinitionVal`
+    pub unsafe fn init_l_Lean_instInhabitedDefinitionVal() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_38();
+            let x_1: *mut lean_object = l_Lean_instInhabitedDefinitionVal_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedTheoremVal.default`
+    pub unsafe fn init_l_Lean_instInhabitedTheoremVal_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_8();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedTheoremVal`
+    pub unsafe fn init_l_Lean_instInhabitedTheoremVal() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_instInhabitedTheoremVal_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedOpaqueVal.default`
+    pub unsafe fn init_l_Lean_instInhabitedOpaqueVal_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedOpaqueVal`
+    pub unsafe fn init_l_Lean_instInhabitedOpaqueVal() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_instInhabitedOpaqueVal_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedConstructor.default`
+    pub unsafe fn init_l_Lean_instInhabitedConstructor_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_10();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedConstructor`
+    pub unsafe fn init_l_Lean_instInhabitedConstructor() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_instInhabitedConstructor_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedInductiveType.default`
+    pub unsafe fn init_l_Lean_instInhabitedInductiveType_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -2236,10 +1571,143 @@ pub mod init {
         }
     }
 
-    /// `Lean.instInhabitedConstantVal`
-    pub unsafe fn init_l_Lean_instInhabitedConstantVal() -> *mut lean_object {
+    /// `Lean.instInhabitedDeclaration.default`
+    pub unsafe fn init_l_Lean_instInhabitedDeclaration_default() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = l_Lean_instInhabitedConstantVal_default;
+            let x_1: *mut lean_object = closed_13();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedDeclaration`
+    pub unsafe fn init_l_Lean_instInhabitedDeclaration() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_instInhabitedDeclaration_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedInductiveVal.default`
+    pub unsafe fn init_l_Lean_instInhabitedInductiveVal_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_14();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedInductiveVal`
+    pub unsafe fn init_l_Lean_instInhabitedInductiveVal() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_instInhabitedInductiveVal_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedConstructorVal.default`
+    pub unsafe fn init_l_Lean_instInhabitedConstructorVal_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_15();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedConstructorVal`
+    pub unsafe fn init_l_Lean_instInhabitedConstructorVal() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_instInhabitedConstructorVal_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedRecursorRule.default`
+    pub unsafe fn init_l_Lean_instInhabitedRecursorRule_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_16();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedRecursorRule`
+    pub unsafe fn init_l_Lean_instInhabitedRecursorRule() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_instInhabitedRecursorRule_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedRecursorVal.default`
+    pub unsafe fn init_l_Lean_instInhabitedRecursorVal_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_17();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedRecursorVal`
+    pub unsafe fn init_l_Lean_instInhabitedRecursorVal() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_instInhabitedRecursorVal_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedQuotKind.default`
+    pub unsafe fn init_l_Lean_instInhabitedQuotKind_default() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedQuotKind`
+    pub unsafe fn init_l_Lean_instInhabitedQuotKind() -> u8 {
+        unsafe {
+            let x_1: u8 = 0u8;
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedQuotVal.default`
+    pub unsafe fn init_l_Lean_instInhabitedQuotVal_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_18();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedQuotVal`
+    pub unsafe fn init_l_Lean_instInhabitedQuotVal() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_instInhabitedQuotVal_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedConstantInfo.default`
+    pub unsafe fn init_l_Lean_instInhabitedConstantInfo_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_19();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.instInhabitedConstantInfo`
+    pub unsafe fn init_l_Lean_instInhabitedConstantInfo() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_instInhabitedConstantInfo_default;
             lean_inc_n(x_1, 1);
             x_1
         }

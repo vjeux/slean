@@ -291,60 +291,8 @@ pub mod init {
         static l_Lean_instInhabitedLocalDecl_default: *mut lean_object;
     }
 
-    /// `Lean.Meta.instInhabitedSimpHaveResult.default._closed_0`
-    unsafe fn closed_3() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_mk_string_from_bytes(
-                "_inhabitedExprDummy".as_ptr() as *const core::ffi::c_char,
-                19,
-            );
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.instInhabitedSimpHaveResult.default._closed_1`
-    unsafe fn closed_2() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_3();
-            lean_inc_n(x_1, 1);
-            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
-            x_2
-        }
-    }
-
-    /// `Lean.Meta.instInhabitedSimpHaveResult.default._closed_2`
-    unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_2();
-            lean_inc_n(x_2, 1);
-            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
-            x_3
-        }
-    }
-
-    /// `Lean.Meta.instInhabitedSimpHaveResult.default._closed_3`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: u8 = 0u8;
-            let x_2: *mut lean_object = closed_1();
-            lean_inc_n(x_2, 5);
-            let x_3: *mut lean_object = {
-                let o = lean_alloc_ctor(0, 5, 1);
-                lean_ctor_set(o, 0, x_2);
-                lean_ctor_set(o, 1, x_2);
-                lean_ctor_set(o, 2, x_2);
-                lean_ctor_set(o, 3, x_2);
-                lean_ctor_set(o, 4, x_2);
-                o
-            };
-            lean_ctor_set_uint8(x_3, 5 * 8 + 0, x_1);
-            x_3
-        }
-    }
-
     /// `Lean.Meta.instInhabitedHaveInfo.default._closed_0`
-    unsafe fn closed_6() -> *mut lean_object {
+    unsafe fn closed_2() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = lean_box(16);
@@ -354,9 +302,9 @@ pub mod init {
     }
 
     /// `Lean.Meta.instInhabitedHaveInfo.default._closed_1`
-    unsafe fn closed_5() -> *mut lean_object {
+    unsafe fn closed_1() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_6();
+            let x_1: *mut lean_object = closed_2();
             let x_2: *mut lean_object = lean_box(0);
             lean_inc_n(x_1, 1);
             let x_3: *mut lean_object = {
@@ -370,11 +318,11 @@ pub mod init {
     }
 
     /// `Lean.Meta.instInhabitedHaveInfo.default._closed_2`
-    unsafe fn closed_4() -> *mut lean_object {
+    unsafe fn closed_0() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = l_Lean_instInhabitedLocalDecl_default;
-            let x_3: *mut lean_object = closed_5();
+            let x_3: *mut lean_object = closed_1();
             lean_inc_n(x_2, 1);
             lean_inc_n(x_3, 2);
             let x_4: *mut lean_object = {
@@ -390,7 +338,7 @@ pub mod init {
     }
 
     /// `Lean.Meta.instInhabitedHaveTelescopeInfo.default._closed_1`
-    unsafe fn closed_10() -> *mut lean_object {
+    unsafe fn closed_6() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_mk_string_from_bytes(
                 "_have_telescope_info_dummy_".as_ptr() as *const core::ffi::c_char,
@@ -401,9 +349,9 @@ pub mod init {
     }
 
     /// `Lean.Meta.instInhabitedHaveTelescopeInfo.default._closed_2`
-    unsafe fn closed_9() -> *mut lean_object {
+    unsafe fn closed_5() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_10();
+            let x_1: *mut lean_object = closed_6();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
             x_2
@@ -411,9 +359,9 @@ pub mod init {
     }
 
     /// `Lean.Meta.instInhabitedHaveTelescopeInfo.default._closed_4`
-    unsafe fn closed_8() -> *mut lean_object {
+    unsafe fn closed_4() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_9();
+            let x_1: *mut lean_object = closed_5();
             lean_inc_n(x_1, 1);
             let x_2: *mut lean_object = l_Lean_Level_param___override(x_1);
             x_2
@@ -421,10 +369,10 @@ pub mod init {
     }
 
     /// `Lean.Meta.instInhabitedHaveTelescopeInfo.default._closed_3`
-    unsafe fn closed_11() -> *mut lean_object {
+    unsafe fn closed_7() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
-            let x_2: *mut lean_object = closed_9();
+            let x_2: *mut lean_object = closed_5();
             lean_inc_n(x_2, 1);
             let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
             x_3
@@ -432,7 +380,7 @@ pub mod init {
     }
 
     /// `Lean.Meta.instInhabitedHaveTelescopeInfo.default._closed_0`
-    unsafe fn closed_12() -> *mut lean_object {
+    unsafe fn closed_8() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = lean_box(0);
             let x_2: *mut lean_object = l_Array_mkEmpty(lean_box(0), x_1);
@@ -441,12 +389,12 @@ pub mod init {
     }
 
     /// `Lean.Meta.instInhabitedHaveTelescopeInfo.default._closed_5`
-    unsafe fn closed_7() -> *mut lean_object {
+    unsafe fn closed_3() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_8();
-            let x_2: *mut lean_object = closed_11();
-            let x_3: *mut lean_object = closed_5();
-            let x_4: *mut lean_object = closed_12();
+            let x_1: *mut lean_object = closed_4();
+            let x_2: *mut lean_object = closed_7();
+            let x_3: *mut lean_object = closed_1();
+            let x_4: *mut lean_object = closed_8();
             lean_inc_n(x_1, 1);
             lean_inc_n(x_2, 2);
             lean_inc_n(x_3, 2);
@@ -465,38 +413,62 @@ pub mod init {
         }
     }
 
-    /// `_private.Lean.Meta.HaveTelescope.0.Lean.Meta.instInhabitedSimpHaveResult`
-    pub unsafe fn init_l___private_Lean_Meta_HaveTelescope_0__Lean_Meta_instInhabitedSimpHaveResult()
-    -> *mut lean_object {
+    /// `Lean.Meta.instInhabitedSimpHaveResult.default._closed_0`
+    unsafe fn closed_12() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = l_Lean_Meta_instInhabitedSimpHaveResult_default;
-            lean_inc_n(x_1, 1);
+            let x_1: *mut lean_object = lean_mk_string_from_bytes(
+                "_inhabitedExprDummy".as_ptr() as *const core::ffi::c_char,
+                19,
+            );
             x_1
         }
     }
 
-    /// `Lean.Meta.instInhabitedSimpHaveResult.default`
-    pub unsafe fn init_l_Lean_Meta_instInhabitedSimpHaveResult_default() -> *mut lean_object {
+    /// `Lean.Meta.instInhabitedSimpHaveResult.default._closed_1`
+    unsafe fn closed_11() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_0();
+            let x_1: *mut lean_object = closed_12();
             lean_inc_n(x_1, 1);
-            x_1
+            let x_2: *mut lean_object = l_Lean_Name_mkStr1(x_1);
+            x_2
+        }
+    }
+
+    /// `Lean.Meta.instInhabitedSimpHaveResult.default._closed_2`
+    unsafe fn closed_10() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = lean_box(0);
+            let x_2: *mut lean_object = closed_11();
+            lean_inc_n(x_2, 1);
+            let x_3: *mut lean_object = l_Lean_Expr_const___override(x_2, x_1);
+            x_3
+        }
+    }
+
+    /// `Lean.Meta.instInhabitedSimpHaveResult.default._closed_3`
+    unsafe fn closed_9() -> *mut lean_object {
+        unsafe {
+            let x_1: u8 = 0u8;
+            let x_2: *mut lean_object = closed_10();
+            lean_inc_n(x_2, 5);
+            let x_3: *mut lean_object = {
+                let o = lean_alloc_ctor(0, 5, 1);
+                lean_ctor_set(o, 0, x_2);
+                lean_ctor_set(o, 1, x_2);
+                lean_ctor_set(o, 2, x_2);
+                lean_ctor_set(o, 3, x_2);
+                lean_ctor_set(o, 4, x_2);
+                o
+            };
+            lean_ctor_set_uint8(x_3, 5 * 8 + 0, x_1);
+            x_3
         }
     }
 
     /// `Lean.Meta.instInhabitedHaveInfo.default`
     pub unsafe fn init_l_Lean_Meta_instInhabitedHaveInfo_default() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_4();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.instInhabitedHaveTelescopeInfo`
-    pub unsafe fn init_l_Lean_Meta_instInhabitedHaveTelescopeInfo() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = l_Lean_Meta_instInhabitedHaveTelescopeInfo_default;
+            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
         }
@@ -514,7 +486,35 @@ pub mod init {
     /// `Lean.Meta.instInhabitedHaveTelescopeInfo.default`
     pub unsafe fn init_l_Lean_Meta_instInhabitedHaveTelescopeInfo_default() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_7();
+            let x_1: *mut lean_object = closed_3();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.instInhabitedHaveTelescopeInfo`
+    pub unsafe fn init_l_Lean_Meta_instInhabitedHaveTelescopeInfo() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_instInhabitedHaveTelescopeInfo_default;
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `Lean.Meta.instInhabitedSimpHaveResult.default`
+    pub unsafe fn init_l_Lean_Meta_instInhabitedSimpHaveResult_default() -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_9();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
+    /// `_private.Lean.Meta.HaveTelescope.0.Lean.Meta.instInhabitedSimpHaveResult`
+    pub unsafe fn init_l___private_Lean_Meta_HaveTelescope_0__Lean_Meta_instInhabitedSimpHaveResult()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = l_Lean_Meta_instInhabitedSimpHaveResult_default;
             lean_inc_n(x_1, 1);
             x_1
         }

@@ -42,88 +42,10 @@ pub mod init {
 
     unsafe extern "C" {
         static l_Lean_JsonRpc_instInhabitedRequestID_default: *mut lean_object;
-        fn l_Lean_Lsp_instBEqCancelParams_beq___boxed(
-            a0: *mut lean_object,
-            a1: *mut lean_object,
-        ) -> *mut lean_object;
-        fn l_Lean_Lsp_instFromJsonCancelParams_fromJson(a0: *mut lean_object) -> *mut lean_object;
-        fn l_Lean_Lsp_instToJsonCancelParams_toJson(a0: *mut lean_object) -> *mut lean_object;
     }
 
-    /// `Lean.Lsp.instToJsonCancelParams._closed_0`
-    unsafe fn closed_0() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Lsp_instToJsonCancelParams_toJson as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Lsp.instBEqCancelParams._closed_0`
-    unsafe fn closed_1() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Lsp_instBEqCancelParams_beq___boxed as *mut core::ffi::c_void,
-                    2,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Lsp.instFromJsonCancelParams._closed_0`
-    unsafe fn closed_2() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = {
-                let c = lean_alloc_closure(
-                    l_Lean_Lsp_instFromJsonCancelParams_fromJson as *mut core::ffi::c_void,
-                    1,
-                    0,
-                );
-                c
-            };
-            x_1
-        }
-    }
-
-    /// `Lean.Lsp.instToJsonCancelParams`
-    pub unsafe fn init_l_Lean_Lsp_instToJsonCancelParams() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Lsp.instBEqCancelParams`
-    pub unsafe fn init_l_Lean_Lsp_instBEqCancelParams() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_1();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Lsp.instFromJsonCancelParams`
-    pub unsafe fn init_l_Lean_Lsp_instFromJsonCancelParams() -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_2();
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Lsp.instInhabitedCancelParams`
-    pub unsafe fn init_l_Lean_Lsp_instInhabitedCancelParams() -> *mut lean_object {
+    /// `Lean.Lsp.instInhabitedCancelParams.default`
+    pub unsafe fn init_l_Lean_Lsp_instInhabitedCancelParams_default() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_JsonRpc_instInhabitedRequestID_default;
             lean_inc_n(x_1, 1);
@@ -131,8 +53,8 @@ pub mod init {
         }
     }
 
-    /// `Lean.Lsp.instInhabitedCancelParams.default`
-    pub unsafe fn init_l_Lean_Lsp_instInhabitedCancelParams_default() -> *mut lean_object {
+    /// `Lean.Lsp.instInhabitedCancelParams`
+    pub unsafe fn init_l_Lean_Lsp_instInhabitedCancelParams() -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object = l_Lean_JsonRpc_instInhabitedRequestID_default;
             lean_inc_n(x_1, 1);

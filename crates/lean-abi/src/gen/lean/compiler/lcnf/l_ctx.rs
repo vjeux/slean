@@ -254,19 +254,19 @@ pub mod init {
         }
     }
 
-    /// `Lean.Compiler.LCNF.instInhabitedLCtx`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedLCtx() -> *mut lean_object {
+    /// `Lean.Compiler.LCNF.instInhabitedLCtx.default`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedLCtx_default() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_instInhabitedLCtx_default;
+            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
         }
     }
 
-    /// `Lean.Compiler.LCNF.instInhabitedLCtx.default`
-    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedLCtx_default() -> *mut lean_object {
+    /// `Lean.Compiler.LCNF.instInhabitedLCtx`
+    pub unsafe fn init_l_Lean_Compiler_LCNF_instInhabitedLCtx() -> *mut lean_object {
         unsafe {
-            let x_1: *mut lean_object = closed_0();
+            let x_1: *mut lean_object = l_Lean_Compiler_LCNF_instInhabitedLCtx_default;
             lean_inc_n(x_1, 1);
             x_1
         }

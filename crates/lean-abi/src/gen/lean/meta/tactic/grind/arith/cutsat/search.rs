@@ -113,22 +113,22 @@ pub mod init {
         }
     }
 
+    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedFindIntValResult.default`
+    pub unsafe fn init_l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedFindIntValResult_default()
+    -> *mut lean_object {
+        unsafe {
+            let x_1: *mut lean_object = closed_0();
+            lean_inc_n(x_1, 1);
+            x_1
+        }
+    }
+
     /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedFindIntValResult`
     pub unsafe fn init_l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedFindIntValResult()
     -> *mut lean_object {
         unsafe {
             let x_1: *mut lean_object =
                 l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedFindIntValResult_default;
-            lean_inc_n(x_1, 1);
-            x_1
-        }
-    }
-
-    /// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedFindIntValResult.default`
-    pub unsafe fn init_l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedFindIntValResult_default()
-    -> *mut lean_object {
-        unsafe {
-            let x_1: *mut lean_object = closed_0();
             lean_inc_n(x_1, 1);
             x_1
         }
