@@ -85,7 +85,7 @@ fn main() {
     let maps = unsafe { build_maps(&data, &[], None) }.unwrap();
     let built = t.elapsed();
     let t = Instant::now();
-    let objs = unsafe { maps.to_lean() };
+    let objs = unsafe { maps.to_lean(false) };
     let lean = t.elapsed();
     let n = maps.constants_to_list().len();
     std::hint::black_box(objs.private);

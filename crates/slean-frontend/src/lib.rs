@@ -39,6 +39,7 @@ pub fn lean_main_with(args: &[OsString]) -> Option<i32> {
 fn run(argc: c_int, argv: *mut *mut c_char) -> Option<i32> {
     std::hint::black_box(interpreter_entry_points());
     std::hint::black_box(compacted_region_entry_points());
+    std::hint::black_box(slean_olean_abi::lean::entry_points());
     std::hint::black_box(import_image_entry_points());
     std::hint::black_box(meta_entry_points());
     std::hint::black_box(kernel_entry_points());

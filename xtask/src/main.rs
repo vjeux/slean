@@ -11,6 +11,7 @@ mod lean_patches;
 mod lean_scan;
 mod oracle;
 mod perf;
+mod port_skeleton;
 mod porting;
 mod rt;
 mod stdlib;
@@ -39,6 +40,7 @@ fn usage() -> String {
         porting::USAGE,
         downstream::USAGE,
         kbench::USAGE,
+        port_skeleton::USAGE,
         ir::USAGE,
         elab_prof::USAGE,
         rt::USAGE,
@@ -72,6 +74,7 @@ fn main() {
         Some("perf") => perf::run(args),
         Some("porting") => porting::run(args),
         Some("downstream-api") => downstream::run(args),
+        Some("port-skeleton") => port_skeleton::run(args),
         Some("elab-prof") => elab_prof::run(args),
         Some("kbench") => kbench::run(args),
         Some("ir-tests") => ir::run(args),

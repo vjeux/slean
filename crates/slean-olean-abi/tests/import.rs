@@ -170,7 +170,7 @@ fn constant_maps_have_leans_layout() {
     // As Lean objects: `Raw` (size, buckets), buckets of `AssocList`s whose fold gives the same
     // order.
     unsafe {
-        let m = maps.to_lean();
+        let m = maps.to_lean(false);
         let raw = m.private;
         assert_eq!(lean_unbox(lean_ctor_get(raw, 0)), expected.len());
         let buckets = lean_ctor_get(raw, 1);
@@ -209,7 +209,7 @@ fn public_map_of_an_importing_module() {
         let private: Vec<*mut lean_object> = parts.iter().map(|p| *p.last().unwrap()).collect();
         let public: Vec<*mut lean_object> = parts.iter().map(|p| p[0]).collect();
         let maps = build_maps(&private, &[], Some(&public)).unwrap();
-        let m = maps.to_lean();
+        let m = maps.to_lean(false);
         let (npriv, npub) = (
             lean_unbox(lean_ctor_get(m.private, 0)),
             lean_unbox(lean_ctor_get(m.public, 0)),

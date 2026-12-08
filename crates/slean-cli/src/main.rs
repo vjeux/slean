@@ -58,13 +58,26 @@ fn main() {
         }
         Some("--slean-ported") => {
             // One JSON line per module of Lean's implementation (not `Init`/`Std`): whether a
-            // Rust port replaces its compiled code (written by `cargo xtask slean`).
+            // Rust port replaces its compiled code (written by `cargo xtask slean`). A port that
+            // still forwards some entry points to the original is not `ported`; its line counts
+            // the real Rust entry points and the required ones.
+            let status: std::collections::HashMap<&str, (usize, usize)> =
+                slean_olean_abi::lean::port_status()
+                    .into_iter()
+                    .map(|(m, real, required)| (m, (real, required)))
+                    .collect();
             for line in include_str!(concat!(env!("OUT_DIR"), "/ported.txt")).lines() {
                 if let Some((module, ported)) = line.split_once('\t') {
-                    println!(
-                        "{{\"module\": \"{module}\", \"ported\": {}}}",
-                        ported == "1"
-                    );
+                    match status.get(module) {
+                        Some(&(real, required)) => println!(
+                            "{{\"module\": \"{module}\", \"ported\": {}, \"real\": {real}, \"required\": {required}}}",
+                            ported == "1" && real == required
+                        ),
+                        None => println!(
+                            "{{\"module\": \"{module}\", \"ported\": {}}}",
+                            ported == "1"
+                        ),
+                    }
                 }
             }
             return;

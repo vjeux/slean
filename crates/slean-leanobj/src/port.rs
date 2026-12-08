@@ -84,6 +84,68 @@ pub unsafe fn original<F: Copy>(symbol: &str) -> F {
     unsafe { std::mem::transmute_copy::<*mut c_void, F>(&p) }
 }
 
+/// The address of the compiled Lean original `slean_lean_<symbol>` (a function or a global).
+/// Aborts when the binary lacks it.
+///
+/// # Safety
+/// Only resolves a symbol; using the address is the caller's business.
+pub unsafe fn original_addr(symbol: &str) -> usize {
+    let name = CString::new(format!("slean_lean_{symbol}")).unwrap();
+    // SAFETY: RTLD_DEFAULT searches the executable, which is linked with -rdynamic.
+    let p = unsafe { dlsym(std::ptr::null_mut(), name.as_ptr()) };
+    if p.is_null() {
+        eprintln!("slean: the original of {symbol} (slean_lean_{symbol}) is not linked");
+        std::process::abort();
+    }
+    p as usize
+}
+
+/// The value of an exported global of the original module (`slean_lean_<symbol>`), for ports
+/// that copy the original's globals after its initializers ran. Aborts when it is missing.
+///
+/// # Safety
+/// `T` must be the global's type.
+pub unsafe fn original_global_value<T: Copy>(symbol: &str) -> T {
+    unsafe { *(original_addr(symbol) as *const T) }
+}
+
+/// [`original`], resolved once per call site: `original!(F, "l_sym")` is the compiled Lean
+/// original of `l_sym` as a function pointer of type `F`.
+#[macro_export]
+macro_rules! original {
+    ($ty:ty, $sym:expr) => {{
+        static P: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+        // SAFETY: resolving only.
+        let p = *P.get_or_init(|| unsafe { $crate::port::original_addr($sym) });
+        // SAFETY: `$ty` is the symbol's `extern "C"` function pointer type.
+        unsafe { std::mem::transmute::<usize, $ty>(p) }
+    }};
+}
+
+/// Entry points of a port that still forward to the compiled original, one per line:
+/// `forward! { fn l_sym(a0: *mut lean_object, a1: u8) -> *mut lean_object; ... }`. Defines
+/// each as a `#[no_mangle]` C function calling the original (resolved once), and `FORWARDED`,
+/// their number, for the port's status (`real = required - FORWARDED`).
+#[macro_export]
+macro_rules! forward {
+    ($( fn $name:ident ( $($a:ident : $t:ty),* ) -> $r:ty ; )*) => {
+        $(
+            #[unsafe(no_mangle)]
+            pub unsafe extern "C" fn $name($($a: $t),*) -> $r {
+                type F = unsafe extern "C" fn($($t),*) -> $r;
+                // SAFETY: same signature as the original.
+                unsafe { $crate::original!(F, stringify!($name))($($a),*) }
+            }
+        )*
+        /// The entry points that still forward to the original.
+        pub const FORWARDED: usize = 0 $(+ { let _ = stringify!($name); 1 })*;
+        /// The forwarders, referenced from the binary so the linker keeps them.
+        pub fn forwarders() -> Vec<*const ()> {
+            vec![$($name as *const ()),*]
+        }
+    };
+}
+
 static CALLS: AtomicU64 = AtomicU64::new(0);
 
 /// Modules whose code never runs under a heartbeat budget (Lake outside `Lake.DSL`, the server's

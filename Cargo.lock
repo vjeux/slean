@@ -838,6 +838,7 @@ dependencies = [
  "slean-frontend",
  "slean-kernel",
  "slean-olean",
+ "slean-olean-abi",
  "slean-term",
 ]
 
@@ -983,6 +984,7 @@ version = "0.0.0"
 dependencies = [
  "libc",
  "rustc-hash",
+ "slean-leanobj",
  "slean-olean",
  "slean-rt",
  "slean-term",

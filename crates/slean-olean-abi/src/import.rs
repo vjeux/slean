@@ -277,10 +277,18 @@ impl Map {
     /// The map as a Lean object (`Raw`: size, buckets), with new references to keys and values.
     /// Entries are consed in insertion order onto their bucket's list, which gives each bucket
     /// its `AssocList` (newest first) in one sequential pass.
-    unsafe fn to_lean(&self) -> Obj {
+    unsafe fn to_lean(&self, persistent: bool) -> Obj {
         unsafe {
+            // Objects of a leaked environment are allocated persistent (reference count 0), as
+            // `Runtime.markPersistent` would make them, so it does not walk them again.
+            let mark = |o: Obj| {
+                if persistent {
+                    (*o).m_rc = 0;
+                }
+                o
+            };
             let n = self.heads.len();
-            let arr = lean_alloc_array(n, n);
+            let arr = mark(lean_alloc_array(n, n));
             let lists = lean_array_cptr(arr);
             for b in 0..n {
                 *lists.add(b) = lean_box(0);
@@ -288,7 +296,7 @@ impl Map {
             for i in 0..self.keys.len() {
                 let (k, v) = (self.keys[i], self.vals[i]);
                 let b = self.bucket(self.hashes[i]);
-                let c = lean_alloc_ctor(1, 3, 0);
+                let c = mark(lean_alloc_ctor(1, 3, 0));
                 lean_inc(k);
                 lean_inc(v);
                 lean_ctor_set(c, 0, k);
@@ -296,7 +304,7 @@ impl Map {
                 lean_ctor_set(c, 2, *lists.add(b));
                 *lists.add(b) = c;
             }
-            let raw = lean_alloc_ctor(0, 2, 0);
+            let raw = mark(lean_alloc_ctor(0, 2, 0));
             lean_ctor_set(raw, 0, lean_usize_to_nat(self.keys.len()));
             lean_ctor_set(raw, 1, arr);
             raw
@@ -435,12 +443,12 @@ impl Maps {
     ///
     /// # Safety
     /// Lean's runtime is initialized; the keys and values are live.
-    pub unsafe fn to_lean(&self) -> ConstMaps {
+    pub unsafe fn to_lean(&self, persistent: bool) -> ConstMaps {
         unsafe {
             ConstMaps {
-                const2mod: self.const2mod.to_lean(),
-                private: self.private.to_lean(),
-                public: self.public.to_lean(),
+                const2mod: self.const2mod.to_lean(persistent),
+                private: self.private.to_lean(persistent),
+                public: self.public.to_lean(persistent),
             }
         }
     }
@@ -543,6 +551,7 @@ pub unsafe extern "C" fn slean_import_const_maps(
     module_data: Obj,
     extra_const_names: Obj,
     public_data: Obj,
+    leak_env: u8,
 ) -> Obj {
     unsafe {
         if !port_enabled("Lean.Environment") {
@@ -560,7 +569,7 @@ pub unsafe extern "C" fn slean_import_const_maps(
         match build_maps(&data, &extra, public) {
             Err(_) => lean_box(0),
             Ok(maps) => {
-                let m = maps.to_lean();
+                let m = maps.to_lean(leak_env != 0);
                 let inner = lean_alloc_ctor(0, 2, 0);
                 lean_ctor_set(inner, 0, m.private);
                 lean_ctor_set(inner, 1, m.public);
