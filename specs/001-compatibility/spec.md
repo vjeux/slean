@@ -52,7 +52,7 @@ slean targets the latest release, not master, so the reference is stable and use
 
 Language changes that would allow faster designs (a canonical module order, step-counted limits, a mandatory module system, pure elaboration) are possible opt-in modes, never defaults, until FR8 holds. Reversing tie-breaks breaks 86% of the files of a 794-file project, so order is part of compatibility. Dec 7, 2026.
 
-### DEC-3 — Heartbeats: never more than Lean, exact where outcomes depend on it
+### DEC-3 — Heartbeats: never more than Lean, exact where outcomes depend on it (superseded by DEC-5 and DEC-6)
 
 Exact heartbeat parity everywhere forced porters to mirror Lean's compiled C, at 18–100 lines an hour. Charging no more than Lean on stable commands, and matching outcomes wherever a limit decides them, keeps every timeout behaving the same without that cost. Lean's own counts vary between runs, so checks use the reference's observed range (FR9). Dec 8, 2026.
 

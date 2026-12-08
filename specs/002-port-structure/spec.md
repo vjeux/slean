@@ -51,3 +51,19 @@ User code builds, reads and receives Lean's data at every layer (2,951 quotation
 ### DEC-3 — Port by profile share, optimize right after
 
 The port by itself is performance-neutral (measured on type classes: the same instruction count). The speed comes from the optimization pass on each subsystem, so ordering by profile share brings the gains earliest. Dec 8, 2026.
+
+### DEC-4 — Everything in Rust
+
+vjeux, Dec 8: "I asked to rebuild the whole project in rust." The whole implementation moves to Rust: the parser, elaborator, Meta, tactics, compiler, Lake, server, pretty printer and linters, not only Lean's C++ half. `Init`, `Std` and user code stay Lean, compiled and run by slean. Dec 8, 2026.
+
+### DEC-5 — Init and Std
+
+vjeux asked whether `Init` and `Std` should move to Rust too (Dec 8). Their declarations stay Lean: proofs are checked against their exact definitions, and Mathlib refers to them by name. The executable code of their hot functions MAY move to Rust by replacing compiled symbols, as Lean already does for `Nat` and `Array`. A profile of 40 Mathlib modules put that at 3% of cycles or less, so it is deferred. Dec 8, 2026.
+
+### DEC-6 — Internal code is free; Lean's ABI only at the boundary
+
+vjeux, Dec 8: "most of this is not exposed to the user code. So we shouldn't care about ABI and can just use whatever rust we want." Agreed for internal code: about 91% of Lean's implementation is internal to its subsystem and is written as idiomatic Rust. Lean's layouts and symbols are kept only where remaining compiled Lean code touches them (FR2, FR3), as found by IR scans. Dec 8, 2026.
+
+### DEC-7 — Pilots before scaling
+
+Agreed with vjeux on Dec 8 ("do this ordering tweak and start the work", then "do it" for SAFETY.md). Before porting at scale, five pilots on the hardest kinds of file are ported on the safe API (spec 003): `SynthInstance`, a monad-generic module, an extension-table module, a parser grammar module and a `grind` solver file. Their measured rates set the estimate. Porting resumes crate by crate as each crate compiles under spec 003 FR1. Dec 8, 2026.

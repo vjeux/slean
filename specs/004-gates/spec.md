@@ -50,10 +50,14 @@ Main broke for four minutes on a commit made over a staged index; a module swap 
 
 The TODO verifications became tests: the landing gate (`oracle <corpus> --landing-gate` runs plain and check mode and fails unless both pass with no check-mode mismatch), cache keys over the environment and a harness version per item kind, path-substituted byte comparison, and the busy check, which `xtask perf` now applies too. Asked by the coordinator on vjeux's spec rule. Dec 8, 2026.
 
-### DEC-3 — Heartbeats decide pass or fail again
+### DEC-3 — Heartbeats decide pass or fail again (superseded by DEC-5)
 
 The heartbeats corpus had been made informational when the port moved to outcome parity; olean/db then found it passing 189 of 189 files while all ports together drifted +16 to +24 heartbeats per declaration and Lean.Environment alone -19 to -25, all stable over runs. A stable command now must match exactly, with a negative-control test (one heartbeat more fails). Asked by the coordinator. Dec 8, 2026.
 
-### DEC-4 — Never more, not exactly
+### DEC-4 — Never more, not exactly (superseded by DEC-5)
 
 DEC-3 first required exact equality on stable commands; that is stricter than the agreed design (PORT-DESIGN.md section 5, spec 001 FR5 and its DEC-3): slean must not charge more than Lean, and may charge less. An outcome that depends on a limit (a test asserting a timeout) is caught by the outcome comparison. The gate now fails on any overcharge of a stable command and reports undercharges; the negative control keeps "+1 fails" and adds "-1 passes and is reported". Corrected by the coordinator the same day. Dec 8, 2026.
+
+### DEC-5 — Heartbeat enforcement deferred
+
+vjeux, Dec 8: heartbeat parity is deferred until after the port (spec 001 DEC-6). FR11's gate reports and never fails. DEC-3 and DEC-4 are superseded. Dec 8, 2026.

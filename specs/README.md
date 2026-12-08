@@ -57,6 +57,7 @@ The level column says what kind of evidence it is: unit, integration (Lean's tes
 
 ## Rules
 
+- **Decisions are recorded here.** Specs are the source of truth. A decision vjeux makes or agrees to, in any conversation, is recorded in the relevant spec, as a requirement change or a DEC entry quoting it with the date. It is committed before anyone is told to act on it, and a new spec is added when none fits. Notes, memory and chat are not authoritative: where they disagree with a spec, the spec wins and they get corrected.
 - **Stable ids.** A requirement keeps its number forever. A requirement that no longer applies stays listed as `- **FR<n> — Retired (date).** <why>`, so numbers are never reused and old citations still resolve.
 - **Tests cite what they protect.** A test that exists because of a requirement says so in its doc comment: `/// spec 003 FR4: constructors take their fields by value.`
 - **Every regression gets a requirement and a test.** A fix for a bug lands with a test cited from a spec's Verification plan, adding a requirement when none covers it. A bug that can come back unnoticed isn't fixed.

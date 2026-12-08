@@ -53,3 +53,12 @@ On Dec 8 the ported crates held 1,699 `unsafe` blocks and the generated code 48,
 ### DEC-2 — No generated translations of compiled code
 
 The module initializers (32,370 `unsafe` blocks) and the parser data (71k lines) had been generated from IR with manual reference counting. Both are deleted: slean's interpreter runs scheduled constants at startup, and grammars are regenerated as safe calls to ported combinators from their definitions in the .olean files. Dec 8, 2026.
+
+### DEC-3 — Approved; transition rules
+
+vjeux approved SAFETY.md on Dec 8 ("do it"). Transition rules:
+- The porting crates' `unsafe` budgets are frozen at that day's counts and only go down; a crate that reaches 0 moves to the forbid list.
+- The first attempt's legacy ports count as tier 1 until they are rewritten or deleted, by Dec 11.
+- `slean-hooks`, the recorder injected into the reference Lean for measurements, is tier 1 and is not linked into slean.
+
+Dec 8, 2026.
