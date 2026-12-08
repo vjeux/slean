@@ -1,8 +1,8 @@
 diff --git a/src/Lean/Environment.lean b/src/Lean/Environment.lean
-index 1128c6b..67fbe21 100644
+index 1128c6b..cdccdbd 100644
 --- a/src/Lean/Environment.lean
 +++ b/src/Lean/Environment.lean
-@@ -2734,6 +2734,38 @@ where
+@@ -2734,6 +2734,39 @@ where
        p := body
      p.isProp
  
@@ -10,11 +10,12 @@ index 1128c6b..67fbe21 100644
 +slean (lean-patches/0002): builds `finalizeImport`'s constant maps (`const2ModIdx`, the private and
 +the public constant map) from the imported modules' data in Rust. `none` makes `finalizeImport`
 +build them itself: the default implementation, and Rust's answer when a constant is imported twice
-+incompatibly, which Lean's code then reports.
++incompatibly, which Lean's code then reports. `leakEnv` is `finalizeImport`'s: the maps may then be
++allocated persistent.
 +-/
 +@[extern "slean_import_const_maps"]
 +opaque importConstMaps (moduleData : @& Array ModuleData) (extraConstNames : @& Array (Array Name))
-+    (publicData : @& Array ModuleData) :
++    (publicData : @& Array ModuleData) (leakEnv : Bool) :
 +    Option (Std.HashMap Name ModuleIdx × Std.HashMap Name ConstantInfo × Std.HashMap Name ConstantInfo)
 +
 +private unsafe def checkImportConstMapsUnsafe
@@ -41,7 +42,7 @@ index 1128c6b..67fbe21 100644
  /--
  Constructs environment from `importModulesCore` results.
  
-@@ -2761,37 +2793,50 @@ def finalizeImport (s : ImportState) (imports : Array Import) (opts : Options) (
+@@ -2761,37 +2794,50 @@ def finalizeImport (s : ImportState) (imports : Array Import) (opts : Options) (
      if !mod.isExported then numPublicConsts else
        let some data := mod.publicModule? | numPublicConsts
        numPublicConsts + data.constants.size
@@ -111,7 +112,7 @@ index 1128c6b..67fbe21 100644
 +      (modules.filter (·.isExported)).filterMap (·.publicModule?)
 +    else #[]
 +  let (const2ModIdx, privateConstantMap, publicConstantMap) ←
-+    match importConstMaps moduleData (irData.map (·.extraConstNames)) publicData with
++    match importConstMaps moduleData (irData.map (·.extraConstNames)) publicData leakEnv with
 +    | none => buildConstMaps
 +    | some maps => do
 +      if (← IO.getEnv "SLEAN_IMPORT_CHECK") == some "1" then
@@ -121,7 +122,7 @@ index 1128c6b..67fbe21 100644
    let exts ← mkInitialExtensionStates
    let privateConstants : ConstMap := SMap.fromHashMap privateConstantMap false
 diff --git a/src/runtime/object.cpp b/src/runtime/object.cpp
-index 9bff77d..87a79dd 100644
+index 9bff77d..5db20ad 100644
 --- a/src/runtime/object.cpp
 +++ b/src/runtime/object.cpp
 @@ -3082,4 +3082,10 @@ extern "C" LEAN_EXPORT obj_res slean_hook_command_output(b_obj_arg consts, b_obj
@@ -130,13 +131,13 @@ index 9bff77d..87a79dd 100644
  
 +// slean's lean-patches/0002 (`Lean.importConstMaps` in `Lean/Environment.lean`): `none`, so that
 +// `finalizeImport` builds the constant maps itself. slean's own link replaces this definition.
-+extern "C" LEAN_EXPORT obj_res slean_import_const_maps(b_obj_arg, b_obj_arg, b_obj_arg) {
++extern "C" LEAN_EXPORT obj_res slean_import_const_maps(b_obj_arg, b_obj_arg, b_obj_arg, uint8) {
 +    return lean_box(0);
 +}
 +
  }
 diff --git a/stage0/src/runtime/object.cpp b/stage0/src/runtime/object.cpp
-index 2dbcb52..b91387b 100644
+index 2dbcb52..7306309 100644
 --- a/stage0/src/runtime/object.cpp
 +++ b/stage0/src/runtime/object.cpp
 @@ -3025,5 +3025,7 @@ extern "C" LEAN_EXPORT obj_res l_Lean_Elab_Command_sleanHookLintEnd___boxed(obj_
@@ -144,6 +145,6 @@ index 2dbcb52..b91387b 100644
  extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanHooksWantOutputs___boxed(obj_arg) { return lean_box(0); }
  extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanHookCommandOutput___boxed(obj_arg consts, obj_arg msgs, obj_arg s) { lean_dec(consts); lean_dec(msgs); return s; }
 +// lean-patches/0002: `Lean.importConstMaps`, `none` (Lean builds the maps itself).
-+extern "C" LEAN_EXPORT obj_res l_Lean_importConstMaps___boxed(obj_arg md, obj_arg extra, obj_arg pub) { lean_dec(md); lean_dec(extra); lean_dec(pub); return lean_box(0); }
++extern "C" LEAN_EXPORT obj_res l_Lean_importConstMaps___boxed(obj_arg md, obj_arg extra, obj_arg pub, obj_arg) { lean_dec(md); lean_dec(extra); lean_dec(pub); return lean_box(0); }
  
  }

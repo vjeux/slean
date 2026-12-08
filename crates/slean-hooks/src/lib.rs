@@ -309,11 +309,146 @@ pub unsafe extern "C" fn rec_const_exists(n: Obj, r: u8) -> u8 {
 /// excluded from its reads.)
 static EXT_VERSIONS: Mutex<Option<HashMap<usize, Fp>>> = Mutex::new(None);
 
+/// Versioning by content, for persistent extensions (`sleanHookExtEntries`): after each command,
+/// a fingerprint of each one's entries for this module, by extension name, and of the inputs of
+/// the commands that wrote the extension without changing its entries (a write of the state
+/// that is not an entry). Extensions whose entries cannot be fingerprinted (closures, size) are
+/// versioned by their writers.
+#[derive(Default)]
+struct Content {
+    /// Extension name → fingerprint of its entries after the last command.
+    entries: HashMap<String, Fp>,
+    /// Extension name → fingerprint of the inputs of commands that wrote it without adding
+    /// entries.
+    side: HashMap<String, Fp>,
+    /// Extension index → name, from the reads and writes seen.
+    names: HashMap<usize, String>,
+    /// The extensions the last command wrote, with its input fingerprint.
+    written: Vec<(usize, Fp)>,
+}
+
+static CONTENT: Mutex<Option<Content>> = Mutex::new(None);
+
+/// The current command's extension writes, by kind (see `rec_command_end`).
+#[derive(Default)]
+struct WriteKinds {
+    /// Writes that activated a namespace's scoped entries: (extension index, token of the
+    /// namespace).
+    activated: Vec<(usize, Fp)>,
+    /// Extensions written otherwise.
+    other: std::collections::HashSet<usize>,
+}
+
+thread_local! {
+    static WRITE_KINDS: RefCell<WriteKinds> = RefCell::new(WriteKinds::default());
+    /// Set by `sleanHookScopedActivate` for the extension write that follows.
+    static ACTIVATING: std::cell::Cell<Option<Fp>> = const { std::cell::Cell::new(None) };
+}
+
+/// `ScopedEnvExtension.activateScoped`: the next extension write activates namespace `ns`.
+///
+/// # Safety
+/// Called by Lean with a borrowed `Name` and an owned `Environment`, which it returns.
+pub unsafe extern "C" fn rec_scoped_activate(ns: Obj, env: Obj) -> Obj {
+    // SAFETY: a borrowed `Name`.
+    let ns = unsafe { name_string(ns) };
+    ACTIVATING.with(|a| a.set(Some(record::fp_bytes(format!("activate {ns}").as_bytes()))));
+    env
+}
+
 fn ext_version(i: usize) -> Fp {
+    {
+        let c = CONTENT.lock().unwrap();
+        if let Some(c) = c.as_ref()
+            && let Some(name) = c.names.get(&i)
+            && let Some(fp) = c.entries.get(name)
+        {
+            let mut h = blake3::Hasher::new();
+            h.update(b"content");
+            h.update(&fp.to_le_bytes());
+            h.update(&c.side.get(name).copied().unwrap_or(0).to_le_bytes());
+            return u128::from_le_bytes(h.finalize().as_bytes()[..16].try_into().unwrap());
+        }
+    }
     let mut v = EXT_VERSIONS.lock().unwrap();
     *v.get_or_insert_with(HashMap::new)
         .entry(i)
         .or_insert_with(|| record::fp_bytes(format!("ext {i}").as_bytes()))
+}
+
+fn learn_ext_name(i: usize, name: Obj) {
+    let mut c = CONTENT.lock().unwrap();
+    let c = c.get_or_insert_with(Content::default);
+    c.names.entry(i).or_insert_with(|| {
+        // SAFETY: a borrowed `Name`.
+        unsafe { name_string(name) }
+    });
+}
+
+/// After a command: every persistent extension's entries for this module, as an
+/// `Array (Name × Array EnvExtensionEntry)`.
+///
+/// # Safety
+/// Called by Lean with a borrowed array and an owned `Command.State`, which it returns.
+pub unsafe extern "C" fn rec_ext_entries(entries: Obj, s: Obj) -> Obj {
+    let mut fps: Vec<(String, Option<Fp>)> = Vec::new();
+    // SAFETY: an `Array (Name × Array EnvExtensionEntry)`.
+    unsafe {
+        let n = *((entries as *const u8).add(8) as *const usize);
+        let data = (entries as *const u8).add(24) as *const Obj;
+        for i in 0..n {
+            let pair = *data.add(i);
+            let name = name_string(field(pair, 0));
+            let mut h = blake3::Hasher::new();
+            let mut budget = 1 << 22;
+            let fp = hash_value(&mut h, field(pair, 1), &mut budget)
+                .map(|()| u128::from_le_bytes(h.finalize().as_bytes()[..16].try_into().unwrap()));
+            fps.push((name, fp));
+        }
+    }
+    let mut c = CONTENT.lock().unwrap();
+    let c = c.get_or_insert_with(Content::default);
+    let written = std::mem::take(&mut c.written);
+    let trace = std::env::var("SLEAN_HOOKS_TRACE_CONTENT").ok();
+    for (name, fp) in fps {
+        if trace.as_deref() == Some(name.as_str()) {
+            eprintln!(
+                "slean-hooks: content of {name}: {}",
+                fp.map_or("not fingerprinted".to_string(), hex)
+            );
+        }
+        match fp {
+            Some(fp) => {
+                let old = c.entries.insert(name.clone(), fp);
+                // A write that left the entries alone changed the state some other way: readers
+                // depend on that writer. (SLEAN_HOOKS_NO_SIDE=1 drops this, to measure it.)
+                if old == Some(fp) && std::env::var_os("SLEAN_HOOKS_NO_SIDE").is_none() {
+                    for &(i, input) in &written {
+                        if c.names.get(&i) == Some(&name) {
+                            if std::env::var_os("SLEAN_HOOKS_TRACE_SIDE").is_some() {
+                                eprintln!(
+                                    "slean-hooks: {name} written without new entries by command {}",
+                                    hex(input)
+                                );
+                            }
+                            let side = c.side.get(&name).copied().unwrap_or(0);
+                            let mut h = blake3::Hasher::new();
+                            h.update(&side.to_le_bytes());
+                            h.update(&input.to_le_bytes());
+                            let new = u128::from_le_bytes(
+                                h.finalize().as_bytes()[..16].try_into().unwrap(),
+                            );
+                            c.side.insert(name.clone(), new);
+                        }
+                    }
+                }
+            }
+            None => {
+                c.entries.remove(&name);
+            }
+        }
+    }
+    s
 }
 
 fn ext_index(idx: Obj) -> usize {
@@ -334,6 +469,7 @@ pub unsafe extern "C" fn rec_ext_read(idx: Obj, name: Obj, s: Obj) -> Obj {
         return s;
     }
     let i = ext_index(idx);
+    learn_ext_name(i, name);
     let covered = KEYED.with(|k| {
         let mut k = k.borrow_mut();
         for entry in k.iter_mut().rev() {
@@ -797,7 +933,27 @@ impl ExprHasher {
 pub unsafe extern "C" fn rec_ext_write(idx: Obj, name: Obj, exts: Obj) -> Obj {
     if STRUCTURAL.with(|d| d.get()) == 0 && record::current_frame().is_some() {
         let i = ext_index(idx);
+        learn_ext_name(i, name);
+        if let Some(trace) = std::env::var_os("SLEAN_HOOKS_TRACE_WRITE")
+            && unsafe { name_string(name) } == trace.to_string_lossy()
+        {
+            // Who writes this extension: the native stack names the Lean functions.
+            eprintln!(
+                "slean-hooks: write of {}\n{}",
+                trace.to_string_lossy(),
+                std::backtrace::Backtrace::force_capture()
+            );
+        }
         let read = Read::Ext { ext: i as Fp };
+        WRITE_KINDS.with(|w| {
+            let mut w = w.borrow_mut();
+            match ACTIVATING.with(|a| a.take()) {
+                Some(token) => w.activated.push((i, token)),
+                None => {
+                    w.other.insert(i);
+                }
+            }
+        });
         note(read, || KeyInfo {
             what: "ext",
             // SAFETY: a borrowed `Name`.
@@ -866,6 +1022,7 @@ thread_local! {
 /// Called by Lean with a borrowed `Nat` and an owned `Syntax`, which it returns.
 pub unsafe extern "C" fn rec_command_begin(_pos: Obj, stx: Obj) -> Obj {
     flush_pending();
+    WRITE_KINDS.with(|w| *w.borrow_mut() = WriteKinds::default());
     let mut h = blake3::Hasher::new();
     unsafe { hash_syntax(&mut h, stx) };
     let fp = u128::from_le_bytes(h.finalize().as_bytes()[..16].try_into().unwrap());
@@ -918,6 +1075,22 @@ pub unsafe extern "C" fn rec_command_end(pos: Obj, s: Obj) -> Obj {
             written.push(i);
         }
     }
+    // What each written extension's state now depends on: the namespaces it activated (a
+    // function of the namespace and of its entries), and this command's inputs for its other
+    // writes.
+    let kinds = WRITE_KINDS.with(|w| std::mem::take(&mut *w.borrow_mut()));
+    let mut tokens = Vec::new();
+    for &i in &written {
+        tokens.extend(kinds.activated.iter().filter(|(j, _)| *j == i).copied());
+        if kinds.other.contains(&i) {
+            tokens.push((i, input));
+        }
+    }
+    CONTENT
+        .lock()
+        .unwrap()
+        .get_or_insert_with(Content::default)
+        .written = tokens;
     let pos = if is_scalar(pos) { unbox(pos) } else { 0 };
     let keys = KEYS.with(|k| std::mem::take(&mut *k.borrow_mut()));
     if let Some(line) = log_line(pos, syntax, input, &rec, &written, &keys) {
@@ -1104,6 +1277,8 @@ pub struct Hooks {
     lint_end: unsafe extern "C" fn(Obj) -> Obj,
     keyed_end_expr: unsafe extern "C" fn(Obj, Obj, u8, Obj) -> Obj,
     command_output: unsafe extern "C" fn(Obj, Obj, Obj) -> Obj,
+    ext_entries: ObjHook,
+    scoped_activate: ObjHook,
 }
 
 /// The recorders of this crate, in the layout `slean_hooks_register` expects.
@@ -1125,6 +1300,8 @@ pub static HOOKS: Hooks = Hooks {
     lint_end: rec_lint_end,
     keyed_end_expr: rec_keyed_end_expr,
     command_output: rec_command_output,
+    ext_entries: rec_ext_entries,
+    scoped_activate: rec_scoped_activate,
 };
 
 unsafe extern "C" {

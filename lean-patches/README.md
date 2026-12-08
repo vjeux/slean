@@ -48,10 +48,25 @@ target/release/slean-hooks-report reads.jsonl
 
 For the olean/db track: `finalizeImport` (`Lean/Environment.lean`) first asks
 `Lean.importConstMaps` (`@[extern "slean_import_const_maps"]`) for its three constant maps
-(`const2ModIdx`, private and public constants), built in Rust from the imported modules' data;
-`none` (the C default in `runtime/object.cpp`, and Rust's answer when a constant is imported twice
-incompatibly) runs Lean's own code, unchanged. With `SLEAN_IMPORT_CHECK=1`, both run and any
-difference panics: names in `toList` order, values by pointer, sizes.
+(`const2ModIdx`, private and public constants), built in Rust from the imported modules' data,
+with `finalizeImport`'s `leakEnv` (leaked maps may be allocated persistent); `none` (the C default
+in `runtime/object.cpp`, and Rust's answer when a constant is imported twice incompatibly) runs
+Lean's own code, unchanged. With `SLEAN_IMPORT_CHECK=1`, both run and any difference panics:
+names in `toList` order, values by pointer, sizes.
+
+## 0003-slean-hooks-extension-entries.patch
+
+After each command, when a recorder wants outputs, `doElab` passes every persistent extension's
+entries for the module (`exportEntriesFn`, all levels) to `sleanHookExtEntries`, so the recorder
+versions those extensions by content: a proof edit that adds the same entries as before leaves
+later readers valid.
+
+## 0004-slean-hooks-scope-bookkeeping.patch
+
+`ScopedEnvExtension.setDelimitsLocal` (run by `end_local_scope`, which closes the scope of a
+declaration with a dotted name) is bookkeeping, like a scope's push and pop. When activating a
+namespace adds scoped entries (`open`), `sleanHookScopedActivate` tells the recorder that the
+write is a function of the namespace and the extension's entries.
 
 ## 0050-meta-instantiate-level-params.patch
 
@@ -68,7 +83,15 @@ files and number from 0050 on.
 ## Stacking
 
 Each patch is made on top of the ones before it (`lean-build` applies them in name order and
-detects the applied prefix by reverting from the last one). To make patch N+1 in a tree with
-patches 1..N applied: snapshot the tree with `git stash create` (a commit that leaves `HEAD` and
-the working tree alone, so the githash stays the tag's), edit, and `git diff --text <snapshot>`.
-`--text` is needed because `.gitattributes` marks `stage0/**` binary.
+detects the applied prefix by reverting from the last one). `--text` is needed when making them
+because `.gitattributes` marks `stage0/**` binary.
+
+- A new patch N+1, in a tree with patches 1..N applied: snapshot the tree with `git stash create`
+  (a commit that leaves `HEAD` and the working tree alone, so the githash stays the tag's), edit,
+  and `git diff --text <snapshot>`.
+- Changing patch K < N: in a scratch worktree of the tag (`git worktree add --detach`), apply
+  and commit the patches one by one on a branch, commit the change with `--fixup` of patch K's
+  commit and `git rebase -i --autosquash` (each later patch touching `stage0/` conflicts as a
+  binary file: take that patch's own version of the file and redo the change in it), then
+  regenerate every patch with `git diff --text` between consecutive commits. The build tree gets
+  the change with `git apply` of the old tip to new tip diff.

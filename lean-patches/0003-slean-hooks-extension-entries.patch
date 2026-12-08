@@ -1,0 +1,65 @@
+diff --git a/src/Lean/Language/Lean.lean b/src/Lean/Language/Lean.lean
+index 7e0fea7..ce71ca6 100644
+--- a/src/Lean/Language/Lean.lean
++++ b/src/Lean/Language/Lean.lean
+@@ -384,6 +384,13 @@ produce the same: the local constants so far and the command's messages. The ide
+ @[extern "slean_hook_command_output"]
+ opaque sleanHookCommandOutput (consts : @& List (Name × ConstantInfo)) (msgs : @& List String)
+     (s : Command.State) : Command.State
++/--
++slean hook: after a command, every persistent extension's entries for this module (all levels),
++by extension name, so that extensions are versioned by what they contain. The identity on `s`.
++-/
++@[extern "slean_hook_ext_entries"]
++opaque sleanHookExtEntries (entries : @& Array (Name × Array EnvExtensionEntry))
++    (s : Command.State) : Command.State
+ 
+ /--
+ Entry point of the Lean language processor.
+@@ -800,7 +807,11 @@ where
+     let cmdState := sleanHookCommandEnd beginPos.byteIdx cmdState
+     let cmdState ← if sleanHooksWantOutputs () then do
+         let msgs ← cmdState.messages.toList.mapM (·.toString)
+-        pure (sleanHookCommandOutput cmdState.env.constants.map₂.toList msgs cmdState)
++        let cmdState := sleanHookCommandOutput cmdState.env.constants.map₂.toList msgs cmdState
++        let env := cmdState.env
++        let entries := (← persistentEnvExtensionsRef.get).map fun ext =>
++          (ext.name, (ext.exportEntriesFn env (ext.getState (asyncMode := .local) env)).private)
++        pure (sleanHookExtEntries entries cmdState)
+       else pure cmdState
+     let mut messages := cmdState.messages
+     if !output.isEmpty then
+diff --git a/src/runtime/object.cpp b/src/runtime/object.cpp
+index 5db20ad..257212a 100644
+--- a/src/runtime/object.cpp
++++ b/src/runtime/object.cpp
+@@ -3023,6 +3023,7 @@ struct slean_hooks {
+     obj_res (*lint_end)(obj_arg);
+     obj_res (*keyed_end_expr)(b_obj_arg, b_obj_arg, uint8, obj_arg);
+     obj_res (*command_output)(b_obj_arg, b_obj_arg, obj_arg);
++    obj_res (*ext_entries)(b_obj_arg, obj_arg);
+ };
+ static slean_hooks g_slean_hooks;
+ extern "C" LEAN_EXPORT bool slean_hooks_register(slean_hooks const * h) {
+@@ -3081,6 +3082,9 @@ extern "C" LEAN_EXPORT uint8 slean_hooks_want_outputs(obj_arg) {
+ extern "C" LEAN_EXPORT obj_res slean_hook_command_output(b_obj_arg consts, b_obj_arg msgs, obj_arg s) {
+     return g_slean_hooks.command_output ? g_slean_hooks.command_output(consts, msgs, s) : s;
+ }
++extern "C" LEAN_EXPORT obj_res slean_hook_ext_entries(b_obj_arg entries, obj_arg s) {
++    return g_slean_hooks.ext_entries ? g_slean_hooks.ext_entries(entries, s) : s;
++}
+ 
+ // slean's lean-patches/0002 (`Lean.importConstMaps` in `Lean/Environment.lean`): `none`, so that
+ // `finalizeImport` builds the constant maps itself. slean's own link replaces this definition.
+diff --git a/stage0/src/runtime/object.cpp b/stage0/src/runtime/object.cpp
+index 7306309..af8059f 100644
+--- a/stage0/src/runtime/object.cpp
++++ b/stage0/src/runtime/object.cpp
+@@ -3025,6 +3025,7 @@ extern "C" LEAN_EXPORT obj_res l_Lean_Elab_Command_sleanHookLintEnd___boxed(obj_
+ extern "C" LEAN_EXPORT obj_res l_Lean_Environment_sleanHookKeyedEndExpr___boxed(obj_arg, obj_arg, obj_arg ext, obj_arg key, obj_arg, obj_arg r) { lean_dec(ext); lean_dec(key); return r; }
+ extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanHooksWantOutputs___boxed(obj_arg) { return lean_box(0); }
+ extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanHookCommandOutput___boxed(obj_arg consts, obj_arg msgs, obj_arg s) { lean_dec(consts); lean_dec(msgs); return s; }
++extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanHookExtEntries___boxed(obj_arg entries, obj_arg s) { lean_dec(entries); return s; }
+ // lean-patches/0002: `Lean.importConstMaps`, `none` (Lean builds the maps itself).
+ extern "C" LEAN_EXPORT obj_res l_Lean_importConstMaps___boxed(obj_arg md, obj_arg extra, obj_arg pub, obj_arg) { lean_dec(md); lean_dec(extra); lean_dec(pub); return lean_box(0); }
+ 
