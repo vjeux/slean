@@ -63,10 +63,10 @@ index 1335a89..c3dc134 100644
    catch e =>
      let env ← mkEmptyEnvironment
 diff --git a/src/Lean/Environment.lean b/src/Lean/Environment.lean
-index d7d45f2..c0c994d 100644
+index aa408bd..fe480d8 100644
 --- a/src/Lean/Environment.lean
 +++ b/src/Lean/Environment.lean
-@@ -2932,6 +2932,33 @@ def finalizeImport (s : ImportState) (imports : Array Import) (opts : Options) (
+@@ -2832,6 +2832,33 @@ def finalizeImport (s : ImportState) (imports : Array Import) (opts : Options) (
      realizeMapRef := (← IO.mkRef {})
    } }
  
@@ -101,10 +101,10 @@ index d7d45f2..c0c994d 100644
  Creates environment object from given imports.
  
 diff --git a/src/runtime/object.cpp b/src/runtime/object.cpp
-index ad22488..fe37a32 100644
+index 32e46ee..3b3b46e 100644
 --- a/src/runtime/object.cpp
 +++ b/src/runtime/object.cpp
-@@ -3104,4 +3104,14 @@ extern "C" LEAN_EXPORT obj_res slean_import_const_maps(b_obj_arg, b_obj_arg, b_o
+@@ -3007,5 +3007,15 @@ extern "C" LEAN_EXPORT obj_res slean_import_const_maps(b_obj_arg, b_obj_arg, b_o
      return lean_box(0);
  }
  
@@ -118,17 +118,19 @@ index ad22488..fe37a32 100644
 +    return lean_io_result_mk_ok(lean_box(0));
 +}
 +
+ 
  }
 diff --git a/stage0/src/runtime/object.cpp b/stage0/src/runtime/object.cpp
-index 6876ba3..a19b09a 100644
+index da400df..11cd3d8 100644
 --- a/stage0/src/runtime/object.cpp
 +++ b/stage0/src/runtime/object.cpp
-@@ -3032,5 +3032,8 @@ extern "C" LEAN_EXPORT obj_res l_Lean_Environment_sleanHookStructuralEndOn___box
- extern "C" LEAN_EXPORT obj_res l_Lean_Environment_sleanHookStructuralBeginOn___boxed(obj_arg, obj_arg, obj_arg x) { return x; }
- // lean-patches/0002: `Lean.importConstMaps`, `none` (Lean builds the maps itself).
+@@ -3007,6 +3007,9 @@ extern "C" LEAN_EXPORT double lean_float_once_cold(double* loc, lean_once_cell_t
+ // slean's lean-patches/0002: boxed entry point of `Lean.importConstMaps`, for the stage0
+ // interpreter running stage1 code: `none` (Lean builds the maps itself).
  extern "C" LEAN_EXPORT obj_res l_Lean_importConstMaps___boxed(obj_arg md, obj_arg extra, obj_arg pub, obj_arg) { lean_dec(md); lean_dec(extra); lean_dec(pub); return lean_box(0); }
 +// lean-patches/0040: `Lean.importImageLoad` (`none`) and `Lean.importImageSave` (`false`).
 +extern "C" LEAN_EXPORT obj_res l_Lean_importImageLoad___boxed(obj_arg imports, obj_arg opts, obj_arg, obj_arg, obj_arg names, obj_arg regions) { lean_dec(imports); lean_dec(opts); lean_dec(names); lean_dec(regions); return lean_io_result_mk_ok(lean_box(0)); }
 +extern "C" LEAN_EXPORT obj_res l_Lean_importImageSave___boxed(obj_arg imports, obj_arg opts, obj_arg, obj_arg, obj_arg names, obj_arg regions, obj_arg env) { lean_dec(imports); lean_dec(opts); lean_dec(names); lean_dec(regions); lean_dec(env); return lean_io_result_mk_ok(lean_box(0)); }
+ 
  
  }

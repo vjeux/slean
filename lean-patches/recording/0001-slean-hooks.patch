@@ -193,7 +193,7 @@ index c20ac0c..3dfd3f2 100644
    | some modIdx => (ext.getModuleEntries env modIdx).binSearchContains (declName, default) (fun a b => Name.quickLt a.1 b.1)
    | none        => (ext.getState (asyncMode := asyncMode) (asyncDecl := declName) env).contains declName
 diff --git a/src/Lean/Environment.lean b/src/Lean/Environment.lean
-index 1dc15fc..9ec24aa 100644
+index fe480d8..e1a8b68 100644
 --- a/src/Lean/Environment.lean
 +++ b/src/Lean/Environment.lean
 @@ -942,6 +942,56 @@ private def findTaskCore (env : Environment) (n : Name) (skipRealize := false) :
@@ -553,11 +553,11 @@ index 5824d0e..8b11a1c 100644
  
  /-- Caches a structure's resolution order. -/
 diff --git a/src/runtime/object.cpp b/src/runtime/object.cpp
-index fb7a5cc..b6ff6ed 100644
+index 3b3b46e..abf8bfd 100644
 --- a/src/runtime/object.cpp
 +++ b/src/runtime/object.cpp
-@@ -3001,5 +3001,86 @@ extern "C" LEAN_EXPORT double lean_float_once_cold(double* loc, lean_once_cell_t
-     return *loc;
+@@ -3017,5 +3017,86 @@ extern "C" LEAN_EXPORT obj_res slean_import_image_save(b_obj_arg, b_obj_arg, uin
+     return lean_io_result_mk_ok(lean_box(0));
  }
  
 +// slean read hooks (slean's `lean-patches/`, declared in `Lean/Environment.lean` and
@@ -644,12 +644,12 @@ index fb7a5cc..b6ff6ed 100644
  
  }
 diff --git a/stage0/src/runtime/object.cpp b/stage0/src/runtime/object.cpp
-index abeb7e0..2dbcb52 100644
+index 11cd3d8..d7dee07 100644
 --- a/stage0/src/runtime/object.cpp
 +++ b/stage0/src/runtime/object.cpp
-@@ -3004,5 +3004,26 @@ extern "C" LEAN_EXPORT double lean_float_once_cold(double* loc, lean_once_cell_t
-     return *loc;
- }
+@@ -3011,5 +3011,27 @@ extern "C" LEAN_EXPORT obj_res l_Lean_importConstMaps___boxed(obj_arg md, obj_ar
+ extern "C" LEAN_EXPORT obj_res l_Lean_importImageLoad___boxed(obj_arg imports, obj_arg opts, obj_arg, obj_arg, obj_arg names, obj_arg regions) { lean_dec(imports); lean_dec(opts); lean_dec(names); lean_dec(regions); return lean_io_result_mk_ok(lean_box(0)); }
+ extern "C" LEAN_EXPORT obj_res l_Lean_importImageSave___boxed(obj_arg imports, obj_arg opts, obj_arg, obj_arg, obj_arg names, obj_arg regions, obj_arg env) { lean_dec(imports); lean_dec(opts); lean_dec(names); lean_dec(regions); lean_dec(env); return lean_io_result_mk_ok(lean_box(0)); }
  
 +// slean's lean-patches: boxed versions of the read hooks declared in src/Lean (Environment.lean,
 +// Language/Lean.lean), for the stage0 interpreter, which runs stage1 code while building stage1,
@@ -672,5 +672,6 @@ index abeb7e0..2dbcb52 100644
 +extern "C" LEAN_EXPORT obj_res l_Lean_Environment_sleanHookKeyedEndExpr___boxed(obj_arg, obj_arg, obj_arg ext, obj_arg key, obj_arg, obj_arg r) { lean_dec(ext); lean_dec(key); return r; }
 +extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanHooksWantOutputs___boxed(obj_arg) { return lean_box(0); }
 +extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanHookCommandOutput___boxed(obj_arg consts, obj_arg msgs, obj_arg s) { lean_dec(consts); lean_dec(msgs); return s; }
++
  
  }

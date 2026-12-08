@@ -205,6 +205,52 @@ fn alloc_sites(dir: &Path, jobs: usize) -> Result<BTreeMap<String, Allocs>, Stri
     Ok(per_file.into_iter().flatten().collect())
 }
 
+/// A module's allocation sites, summed: heap constructors, reuses, closures, boxed scalars.
+type SiteTotals = (u32, u32, u32, u32);
+
+/// The allocation sites of each module (by `.ir` path under `dir`), summed over all its
+/// functions, the compiler's specializations and lifted lambdas included (whose names a patch can
+/// renumber).
+fn module_alloc_sites(dir: &Path, _jobs: usize) -> Result<BTreeMap<String, SiteTotals>, String> {
+    let mut files = Vec::new();
+    crate::util::walk(dir, &mut files);
+    files.retain(|f| f.extension().is_some_and(|e| e == "ir"));
+    let mut out = BTreeMap::new();
+    let results: std::sync::Mutex<Vec<(String, SiteTotals)>> = Default::default();
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    std::thread::scope(|s| {
+        for _ in 0..16 {
+            std::thread::Builder::new()
+                .stack_size(64 << 20)
+                .spawn_scoped(s, || {
+                    loop {
+                        let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        let Some(f) = files.get(i) else { break };
+                        let Ok(m) = slean_ir::load::read_ir_file(f) else {
+                            continue;
+                        };
+                        let mut t = (0, 0, 0, 0);
+                        for d in &m.decls {
+                            if let Decl::Fdecl { body, .. } = d {
+                                let mut a = Allocs::default();
+                                allocs(body, &mut a);
+                                t.0 += a.ctor;
+                                t.1 += a.reuse;
+                                t.2 += a.closure;
+                                t.3 += a.boxed;
+                            }
+                        }
+                        let rel = f.strip_prefix(dir).unwrap_or(f).display().to_string();
+                        results.lock().unwrap().push((rel, t));
+                    }
+                })
+                .expect("spawn");
+        }
+    });
+    out.extend(results.into_inner().unwrap());
+    Ok(out)
+}
+
 pub const PORT_SIGS_USAGE: &str = "  port-sigs --lib <lib/lean> <Module>...
       For porting a module: its declarations that other modules can call (not private, not the
       compiler's closed terms, lambdas or specializations), with their compiled signatures
@@ -216,10 +262,12 @@ pub const PORT_SIGS_USAGE: &str = "  port-sigs --lib <lib/lean> <Module>...
 pub fn port_sigs(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut lib = None;
     let mut modules = Vec::new();
+    let mut all = false;
     let mut args = args;
     while let Some(a) = args.next() {
         match a.as_str() {
             "--lib" => lib = Some(PathBuf::from(args.next().ok_or("--lib needs a value")?)),
+            "--all" => all = true,
             m if !m.starts_with('-') => modules.push(m.to_string()),
             _ => return Err(format!("unknown argument {a}\n{PORT_SIGS_USAGE}")),
         }
@@ -232,7 +280,21 @@ pub fn port_sigs(args: impl Iterator<Item = String>) -> Result<(), String> {
         println!("{m}:");
         for d in &ir.decls {
             let name = d.name().to_string();
-            if !module_internal(&name) {
+            if all {
+                // Every declaration, with its allocation sites (for heartbeat bisection).
+                let mut a = Allocs::default();
+                if let Decl::Fdecl { body, .. } = d {
+                    allocs(body, &mut a);
+                }
+                println!(
+                    "  {name} {} [ctor {} reuse {} closure {} boxed {}]",
+                    signature(d),
+                    a.ctor,
+                    a.reuse,
+                    a.closure,
+                    a.boxed
+                );
+            } else if !module_internal(&name) {
                 println!("  {name} {}", signature(d));
             }
         }
@@ -411,6 +473,19 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
         }
         println!("{n} functions whose allocation sites differ");
+        // Per module, every function included (specializations and lambdas a patch renumbers).
+        let bm = module_alloc_sites(&base, jobs)?;
+        let pm = module_alloc_sites(&patched, jobs)?;
+        let mut m = 0;
+        for (name, t) in &bm {
+            if let Some(pt) = pm.get(name)
+                && pt != t
+            {
+                m += 1;
+                println!("{name}: (ctor, reuse, closure, boxed) base {t:?}, patched {pt:?}");
+            }
+        }
+        println!("{m} modules whose allocation sites differ in total");
         return Ok(());
     }
     let b = signatures(&base, jobs)?;

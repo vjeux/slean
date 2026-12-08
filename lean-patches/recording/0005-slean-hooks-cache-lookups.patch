@@ -66,7 +66,7 @@ index 8089a83..3c121f8 100644
  public def setDeclPublic (env : Environment) (declName : Name) : Environment :=
    if isDeclPublic env declName then
 diff --git a/src/Lean/Environment.lean b/src/Lean/Environment.lean
-index 9ef6f26..531db69 100644
+index 0aaae17..b8579ce 100644
 --- a/src/Lean/Environment.lean
 +++ b/src/Lean/Environment.lean
 @@ -982,6 +982,13 @@ query); free variables and metavariables in `key` are identified by their order
@@ -207,10 +207,10 @@ index fc8a5bf..a512d31 100644
            return name
    mkNewAuxLemma
 diff --git a/src/runtime/object.cpp b/src/runtime/object.cpp
-index 62b36a6..0ca6f19 100644
+index 1c0cd14..00692a8 100644
 --- a/src/runtime/object.cpp
 +++ b/src/runtime/object.cpp
-@@ -3025,6 +3025,7 @@ struct slean_hooks {
+@@ -3041,6 +3041,7 @@ struct slean_hooks {
      obj_res (*command_output)(b_obj_arg, b_obj_arg, obj_arg);
      obj_res (*ext_entries)(b_obj_arg, obj_arg);
      obj_res (*scoped_activate)(b_obj_arg, obj_arg);
@@ -218,7 +218,7 @@ index 62b36a6..0ca6f19 100644
  };
  static slean_hooks g_slean_hooks;
  extern "C" LEAN_EXPORT bool slean_hooks_register(slean_hooks const * h) {
-@@ -3065,6 +3066,10 @@ extern "C" LEAN_EXPORT obj_res slean_hook_keyed_end(b_obj_arg ext, b_obj_arg key
+@@ -3081,6 +3082,10 @@ extern "C" LEAN_EXPORT obj_res slean_hook_keyed_end(b_obj_arg ext, b_obj_arg key
  extern "C" LEAN_EXPORT obj_res slean_hook_structural_begin(obj_arg env) {
      return g_slean_hooks.structural_begin ? g_slean_hooks.structural_begin(env) : env;
  }
@@ -229,7 +229,7 @@ index 62b36a6..0ca6f19 100644
  extern "C" LEAN_EXPORT obj_res slean_hook_structural_end(obj_arg env) {
      return g_slean_hooks.structural_end ? g_slean_hooks.structural_end(env) : env;
  }
-@@ -3090,6 +3095,9 @@ extern "C" LEAN_EXPORT obj_res slean_hook_ext_entries(b_obj_arg entries, obj_arg
+@@ -3106,5 +3111,8 @@ extern "C" LEAN_EXPORT obj_res slean_hook_ext_entries(b_obj_arg entries, obj_arg
  extern "C" LEAN_EXPORT obj_res slean_hook_scoped_activate(b_obj_arg ns, obj_arg env) {
      return g_slean_hooks.scoped_activate ? g_slean_hooks.scoped_activate(ns, env) : env;
  }
@@ -237,19 +237,18 @@ index 62b36a6..0ca6f19 100644
 +    return g_slean_hooks.keyed_end_value ? g_slean_hooks.keyed_end_value(ext, key, kind, r) : r;
 +}
  
- // slean's lean-patches/0002 (`Lean.importConstMaps` in `Lean/Environment.lean`): `none`, so that
- // `finalizeImport` builds the constant maps itself. slean's own link replaces this definition.
+ }
 diff --git a/stage0/src/runtime/object.cpp b/stage0/src/runtime/object.cpp
-index 86d7ad1..6876ba3 100644
+index 87be769..351285f 100644
 --- a/stage0/src/runtime/object.cpp
 +++ b/stage0/src/runtime/object.cpp
-@@ -3027,6 +3027,9 @@ extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanHooksWantOutputs___boxe
+@@ -3034,6 +3034,9 @@ extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanHooksWantOutputs___boxe
  extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanHookCommandOutput___boxed(obj_arg consts, obj_arg msgs, obj_arg s) { lean_dec(consts); lean_dec(msgs); return s; }
  extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanHookExtEntries___boxed(obj_arg entries, obj_arg s) { lean_dec(entries); return s; }
  extern "C" LEAN_EXPORT obj_res l_Lean_Environment_sleanHookScopedActivate___boxed(obj_arg ns, obj_arg env) { lean_dec(ns); return env; }
 +extern "C" LEAN_EXPORT obj_res l_Lean_Environment_sleanHookKeyedEndValue___boxed(obj_arg, obj_arg, obj_arg, obj_arg ext, obj_arg key, obj_arg, obj_arg r) { lean_dec(ext); lean_dec(key); return r; }
 +extern "C" LEAN_EXPORT obj_res l_Lean_Environment_sleanHookStructuralEndOn___boxed(obj_arg, obj_arg, obj_arg r) { return r; }
 +extern "C" LEAN_EXPORT obj_res l_Lean_Environment_sleanHookStructuralBeginOn___boxed(obj_arg, obj_arg, obj_arg x) { return x; }
- // lean-patches/0002: `Lean.importConstMaps`, `none` (Lean builds the maps itself).
- extern "C" LEAN_EXPORT obj_res l_Lean_importConstMaps___boxed(obj_arg md, obj_arg extra, obj_arg pub, obj_arg) { lean_dec(md); lean_dec(extra); lean_dec(pub); return lean_box(0); }
  
+ 
+ }

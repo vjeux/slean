@@ -1,8 +1,8 @@
 diff --git a/src/Lean/Environment.lean b/src/Lean/Environment.lean
-index 9ec24aa..e25fd7b 100644
+index 1dc15fc..aa408bd 100644
 --- a/src/Lean/Environment.lean
 +++ b/src/Lean/Environment.lean
-@@ -2731,6 +2731,39 @@ where
+@@ -2664,6 +2664,39 @@ where
        p := body
      p.isProp
  
@@ -42,7 +42,7 @@ index 9ec24aa..e25fd7b 100644
  /--
  Constructs environment from `importModulesCore` results.
  
-@@ -2758,37 +2791,50 @@ def finalizeImport (s : ImportState) (imports : Array Import) (opts : Options) (
+@@ -2691,37 +2724,50 @@ def finalizeImport (s : ImportState) (imports : Array Import) (opts : Options) (
      if !mod.isExported then numPublicConsts else
        let some data := mod.publicModule? | numPublicConsts
        numPublicConsts + data.constants.size
@@ -122,11 +122,11 @@ index 9ec24aa..e25fd7b 100644
    let exts ← mkInitialExtensionStates
    let privateConstants : ConstMap := SMap.fromHashMap privateConstantMap false
 diff --git a/src/runtime/object.cpp b/src/runtime/object.cpp
-index b6ff6ed..a48ee61 100644
+index fb7a5cc..32e46ee 100644
 --- a/src/runtime/object.cpp
 +++ b/src/runtime/object.cpp
-@@ -3083,4 +3083,10 @@ extern "C" LEAN_EXPORT obj_res slean_hook_command_output(b_obj_arg consts, b_obj
-     return g_slean_hooks.command_output ? g_slean_hooks.command_output(consts, msgs, s) : s;
+@@ -3001,5 +3001,11 @@ extern "C" LEAN_EXPORT double lean_float_once_cold(double* loc, lean_once_cell_t
+     return *loc;
  }
  
 +// slean's lean-patches/0002 (`Lean.importConstMaps` in `Lean/Environment.lean`): `none`, so that
@@ -135,16 +135,19 @@ index b6ff6ed..a48ee61 100644
 +    return lean_box(0);
 +}
 +
+ 
  }
 diff --git a/stage0/src/runtime/object.cpp b/stage0/src/runtime/object.cpp
-index 2dbcb52..7306309 100644
+index abeb7e0..da400df 100644
 --- a/stage0/src/runtime/object.cpp
 +++ b/stage0/src/runtime/object.cpp
-@@ -3025,5 +3025,7 @@ extern "C" LEAN_EXPORT obj_res l_Lean_Elab_Command_sleanHookLintEnd___boxed(obj_
- extern "C" LEAN_EXPORT obj_res l_Lean_Environment_sleanHookKeyedEndExpr___boxed(obj_arg, obj_arg, obj_arg ext, obj_arg key, obj_arg, obj_arg r) { lean_dec(ext); lean_dec(key); return r; }
- extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanHooksWantOutputs___boxed(obj_arg) { return lean_box(0); }
- extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanHookCommandOutput___boxed(obj_arg consts, obj_arg msgs, obj_arg s) { lean_dec(consts); lean_dec(msgs); return s; }
-+// lean-patches/0002: `Lean.importConstMaps`, `none` (Lean builds the maps itself).
+@@ -3004,5 +3004,9 @@ extern "C" LEAN_EXPORT double lean_float_once_cold(double* loc, lean_once_cell_t
+     return *loc;
+ }
+ 
++// slean's lean-patches/0002: boxed entry point of `Lean.importConstMaps`, for the stage0
++// interpreter running stage1 code: `none` (Lean builds the maps itself).
 +extern "C" LEAN_EXPORT obj_res l_Lean_importConstMaps___boxed(obj_arg md, obj_arg extra, obj_arg pub, obj_arg) { lean_dec(md); lean_dec(extra); lean_dec(pub); return lean_box(0); }
++
  
  }
