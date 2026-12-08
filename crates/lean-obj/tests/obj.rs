@@ -42,7 +42,7 @@ fn out_of_range_scalars_panic() {
     let _ = o.ctor().unwrap().u64(8);
 }
 
-/// spec 026: constructors take exactly their arguments' references; make_mut copies a shared
+/// spec 003 FR4: constructors take exactly their arguments' references; make_mut copies a shared
 /// object and leaves the other holder's value unchanged.
 #[test]
 fn make_mut_copies_shared_objects() {
