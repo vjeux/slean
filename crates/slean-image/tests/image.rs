@@ -288,6 +288,49 @@ fn import_cache_hits_only_identical_keys() {
         std::env::set_var("SLEAN_IMAGES", "0");
         let off = io_value(slean_import_image_load(imports, opts, 0, 3, names, regions));
         assert!(lean_is_scalar(off));
+
+        // A region file replaced by the same bytes with its modification time restored (what an
+        // archive extractor does) no longer matches: its change time moved.
+        std::env::set_var("SLEAN_IMAGES", "always");
+        let copy = dir.join("Prelude.olean");
+        let src = lib_lean().join("Init").join("Prelude.olean");
+        std::fs::copy(&src, &copy).unwrap();
+        let cname = mk_string(copy.to_str().unwrap());
+        let cdeps = mk_array(vec![]);
+        let pair = io_value(lean_compacted_region_read(cname, cdeps, lean_box(0)));
+        let cregion = lean_ctor_get(pair, 1);
+        lean_inc(cregion);
+        let cregions = mk_array(vec![cregion]);
+        let cenv = sample_graph(cregion);
+        let saved = io_value(slean_import_image_save(
+            imports, opts, 7, 3, names, cregions, cenv,
+        ));
+        assert_eq!(saved, lean_box(1));
+        let hit = io_value(slean_import_image_load(
+            imports, opts, 7, 3, names, cregions,
+        ));
+        assert_eq!(lean_obj_tag(hit), 1);
+        // rewritten in place: same inode, size and (restored) modification time
+        use std::os::unix::fs::MetadataExt;
+        let before = std::fs::metadata(&copy).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::write(&copy, std::fs::read(&src).unwrap()).unwrap();
+        let f = std::fs::File::options().append(true).open(&copy).unwrap();
+        f.set_modified(before.modified().unwrap()).unwrap();
+        let after = std::fs::metadata(&copy).unwrap();
+        assert_eq!(
+            (after.ino(), after.len(), after.modified().unwrap()),
+            (before.ino(), before.len(), before.modified().unwrap())
+        );
+        assert_ne!(
+            (after.ctime(), after.ctime_nsec()),
+            (before.ctime(), before.ctime_nsec())
+        );
+        let miss = io_value(slean_import_image_load(
+            imports, opts, 7, 3, names, cregions,
+        ));
+        assert!(lean_is_scalar(miss), "a replaced region file must miss");
+
         std::env::remove_var("SLEAN_IMAGES");
         std::env::remove_var("SLEAN_IMAGE_DIR");
         std::fs::remove_dir_all(&dir).unwrap();

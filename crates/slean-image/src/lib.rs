@@ -10,7 +10,7 @@
 //! The import cache ([`slean_import_image_load`], [`slean_import_image_save`]) keys an image on
 //! everything `finalizeImport`'s result depends on: the import list, options, trust level, the
 //! caller's flags (import level, `leakEnv`, `loadExts`, ...), the module closure in order, every
-//! region file's identity (path, size, mtime, device, inode) and base address, and the identity
+//! region file's identity (path, size, mtime, ctime, device, inode) and base address, and the identity
 //! of the running binary and its loaded libraries. Images live in `$SLEAN_IMAGE_DIR`, else
 //! `$XDG_CACHE_HOME/slean/images`, else `~/.cache/slean/images`; `SLEAN_IMAGES=0` disables them,
 //! `SLEAN_IMAGE_STATS` prints what each saved image holds and costs, and `SLEAN_IMAGE_LOG=<file>`
@@ -129,7 +129,10 @@ impl Digest {
         }
     }
 
-    /// A file's identity: its path and `(size, mtime_ns, dev, ino)`, or its absence.
+    /// A file's identity: its path and `(size, mtime, ctime, dev, ino)`, or its absence. The
+    /// change time cannot be set from user space and moves on every write, rename into place or
+    /// inode reuse, so a file with other contents never has the identity an image recorded,
+    /// even when a tool restores its size and modification time.
     pub fn file(&mut self, path: &[u8]) {
         self.bytes(path);
         let mut st: libc::stat = unsafe { std::mem::zeroed() };
@@ -146,6 +149,8 @@ impl Digest {
         self.u64(st.st_size as u64);
         self.u64(st.st_mtime as u64);
         self.u64(st.st_mtime_nsec as u64);
+        self.u64(st.st_ctime as u64);
+        self.u64(st.st_ctime_nsec as u64);
         self.u64(st.st_dev);
         self.u64(st.st_ino);
     }
