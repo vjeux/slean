@@ -11,3 +11,4 @@ name = "slean"
 path = "src/main.rs"
 
 [dependencies]
+slean-frontend = { path = "../slean-frontend" }

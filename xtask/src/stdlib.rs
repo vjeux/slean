@@ -187,12 +187,20 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         started.elapsed().as_secs_f64()
     );
 
-    // One archive per package, rebuilt when any member changed.
+    // One archive per package, rebuilt when any member changed. Objects defining `main` (the
+    // `leanexport` driver in `LeanExport.c`) are left out: the archives are linked whole.
     let lib_dir = out.join("lib");
     std::fs::create_dir_all(&lib_dir).map_err(|e| e.to_string())?;
     let mut archives = Vec::new();
     for pkg in PACKAGES {
-        let members: Vec<&Unit> = units.iter().filter(|u| u.package == *pkg).collect();
+        let mut members: Vec<&Unit> = Vec::new();
+        for u in units.iter().filter(|u| u.package == *pkg) {
+            if crate::symbols::defines(&u.o, "main")? {
+                eprintln!("stdlib: leaving out {} (defines main)", u.o.display());
+            } else {
+                members.push(u);
+            }
+        }
         if members.is_empty() {
             return Err(format!(
                 "no C files for package {pkg} in {}",
@@ -243,7 +251,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         link.push(l.display().to_string());
     }
     link.push("-Wl,--end-group".into());
-    link.extend(system_ldflags(&lean_build)?);
+    link.extend(system_ldflags(&lean_build, &cc)?);
     link.push("-rdynamic".into());
     let link_file = out.join("link-args.txt");
     std::fs::write(&link_file, link.join("\n") + "\n").map_err(|e| e.to_string())?;
@@ -255,9 +263,24 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     Ok(())
 }
 
+/// The directory holding `file` in `cc`'s library search path (`cc -print-file-name=file`).
+fn cc_lib_dir(cc: &str, file: &str) -> Option<PathBuf> {
+    let out = Command::new(cc)
+        .arg(format!("-print-file-name={file}"))
+        .output()
+        .ok()?;
+    let path = PathBuf::from(String::from_utf8_lossy(&out.stdout).trim());
+    // An unresolved name is echoed back as is.
+    if path.is_absolute() {
+        path.parent().map(Path::to_path_buf)
+    } else {
+        None
+    }
+}
+
 /// The system part of `leanc --print-ldflags` (C++ standard library, GMP, libuv, OpenSSL,
 /// pthread, ...), without Lean's own libraries.
-fn system_ldflags(lean_build: &Path) -> Result<Vec<String>, String> {
+fn system_ldflags(lean_build: &Path, cc: &str) -> Result<Vec<String>, String> {
     let leanc = lean_build.join("bin/leanc");
     let out = Command::new(&leanc)
         .arg("--print-ldflags")
@@ -289,6 +312,15 @@ fn system_ldflags(lean_build: &Path) -> Result<Vec<String>, String> {
             _ if !seen_lib && !f.starts_with("-l") && !f.starts_with("-Wl,") => {}
             "-Wl,--start-group" | "-Wl,--end-group" => seen_lib = true,
             _ if lean_libs.contains(&f) => seen_lib = true,
+            // The C++ standard library of the compiler that built Lean's C++ parts: clang may use
+            // a newer GCC installation than the `cc` that links Rust binaries.
+            "-lstdc++" => {
+                seen_lib = true;
+                if let Some(dir) = cc_lib_dir(cc, "libstdc++.so") {
+                    flags.push(format!("-L{}", dir.display()));
+                }
+                flags.push(f.to_string());
+            }
             _ => {
                 seen_lib = true;
                 flags.push(f.to_string());

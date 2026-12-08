@@ -1,3 +1,45 @@
 //! Lean's own frontend, standard library and Lake (Lean code, compiled by Lean's
 //! compiler) running on slean's runtime, kernel, IR engine and database, with the
 //! functions Lean implements in C++ reimplemented in Rust.
+//!
+//! Today the frontend is Lean v4.36.0's generated C (compiled by `cargo xtask stdlib`) linked
+//! with Lean's own C++ runtime, kernel and library; `EXTERNS.md` lists every C/C++ function
+//! it relies on and which track replaces it.
+
+use std::ffi::{CString, OsString, c_char, c_int};
+
+/// Whether this build links Lean's frontend (`SLEAN_LINK_ARGS` at build time).
+pub const LINKED: bool = cfg!(slean_linked);
+
+#[cfg(slean_linked)]
+unsafe extern "C" {
+    /// Lean's command-line driver (`src/util/shell.cpp`): initialization, option parsing through
+    /// `Lean.Shell`, then `lean_shell_main` on a thread with Lean's stack size.
+    fn lean_main(argc: c_int, argv: *mut *mut c_char) -> c_int;
+}
+
+/// Runs Lean's command line on `args` (including the program name) and returns its exit code,
+/// exactly like Lean v4.36.0's `lean` executable. `None` when the frontend is not linked.
+pub fn lean_main_with(args: &[OsString]) -> Option<i32> {
+    use std::os::unix::ffi::OsStrExt;
+    let cargs: Vec<CString> = args
+        .iter()
+        .map(|a| CString::new(a.as_bytes()).expect("command-line argument contains a NUL byte"))
+        .collect();
+    let mut argv: Vec<*mut c_char> = cargs.iter().map(|a| a.as_ptr().cast_mut()).collect();
+    argv.push(std::ptr::null_mut());
+    let argc = c_int::try_from(cargs.len()).expect("too many arguments");
+    run(argc, argv.as_mut_ptr())
+}
+
+#[cfg(slean_linked)]
+fn run(argc: c_int, argv: *mut *mut c_char) -> Option<i32> {
+    // SAFETY: `argv` holds `argc` valid NUL-terminated strings followed by a null pointer and
+    // outlives the call, as `main`'s arguments would.
+    Some(unsafe { lean_main(argc, argv) })
+}
+
+#[cfg(not(slean_linked))]
+fn run(_argc: c_int, _argv: *mut *mut c_char) -> Option<i32> {
+    None
+}

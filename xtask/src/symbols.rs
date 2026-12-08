@@ -21,6 +21,15 @@ fn bytemuck_bytes(v: &mut [u64]) -> &mut [u8] {
     unsafe { std::slice::from_raw_parts_mut(v.as_mut_ptr().cast::<u8>(), v.len() * 8) }
 }
 
+/// Whether the object file at `path` defines the global symbol `name`.
+pub fn defines(path: &Path, name: &str) -> Result<bool, String> {
+    let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let file = object::File::parse(&*data).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(file
+        .symbols()
+        .any(|s| s.is_global() && s.is_definition() && s.name() == Ok(name)))
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Library {
     pub members: Vec<Member>,

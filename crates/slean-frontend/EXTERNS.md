@@ -102,16 +102,16 @@ Lean's C ABI: object layout, reference counting, allocation, boxing, constructor
 | `String.utf8ByteSize` <sub>Init/Prelude.lean:3788</sub> | `lean_string_utf8_byte_size` | 1550 | inline | The number of bytes used by the string's UTF-8 encoding. |
 | `String.decEq` <sub>Init/Prelude.lean:3718</sub> | `lean_string_dec_eq` | 1558 | inline | Decides whether two strings are equal. |
 | `String.decidableLT` <sub>Init/Data/String/Compare.lean:19</sub> | `lean_string_dec_lt` | 1559 | inline | `instance decidableLT (s₁ s₂ : @& String) : Decidable (s₁ < s₂)` |
-| `Thunk.mk` <sub>Init/Core.lean:128</sub> | `lean_mk_thunk` | 1568 | inline |  |
+| `Thunk.mk` <sub>Init/Core.lean:128</sub> | `lean_mk_thunk` | 1568 | inline | (attached to an existing declaration by `attribute [...]`) |
 | `Thunk.pure` <sub>Init/Core.lean:135</sub> | `lean_thunk_pure` | 1577 | inline | Stores an already-computed value in a thunk. |
 | `Thunk.get` <sub>Init/Core.lean:145</sub> | `lean_thunk_get_own` | 1594 | inline | Gets the thunk's value. |
 | `Task.spawn` <sub>Init/Core.lean:684</sub> | `lean_task_spawn` | 1608 | inline | `spawn fn : Task α` constructs and immediately launches a new task for evaluating the function `fn () : α` asynchronously. |
 | `Task.bind` <sub>Init/Core.lean:715</sub> | `lean_task_bind` | 1613 | inline | `bind x f` does a monad "bind" operation on the task `x` with function `f`: that is, it constructs (and immediately launches) a new task which will wait for the value of `x` to be available and then calls `f` on the result, resulting in ... |
 | `Task.map` <sub>Init/Core.lean:699</sub> | `lean_task_map` | 1616 | inline | `map f x` maps function `f` over the task `x`: that is, it constructs (and immediately launches) a new task which will wait for the value of `x` to be available and then calls `f` on the result. |
-| `Task.get` <sub>Init/Core.lean:645</sub> | `lean_task_get_own` | 1619 | inline |  |
-| `USize.toBitVec` <sub>Init/Prelude.lean:2938</sub> | `lean_usize_to_nat` | 1690 | inline |  |
+| `Task.get` <sub>Init/Core.lean:645</sub> | `lean_task_get_own` | 1619 | inline | (attached to an existing declaration by `attribute [...]`) |
+| `USize.toBitVec` <sub>Init/Prelude.lean:2938</sub> | `lean_usize_to_nat` | 1690 | inline | (attached to an existing declaration by `attribute [...]`) |
 | `USize.toNat` <sub>Init/Data/UInt/BasicAux.lean:359</sub> | `lean_usize_to_nat` | 1690 | inline | Converts a word-sized unsigned integer to an arbitrary-precision natural number. |
-| `UInt64.toBitVec` <sub>Init/Prelude.lean:2867</sub> | `lean_uint64_to_nat` | 1699 | inline |  |
+| `UInt64.toBitVec` <sub>Init/Prelude.lean:2867</sub> | `lean_uint64_to_nat` | 1699 | inline | (attached to an existing declaration by `attribute [...]`) |
 | `UInt64.toNat` <sub>Init/Data/UInt/BasicAux.lean:282</sub> | `lean_uint64_to_nat` | 1699 | inline | Converts a 64-bit unsigned integer to an arbitrary-precision natural number. |
 | `Nat.add` <sub>Init/Prelude.lean:1895</sub> | `lean_nat_add` | 1713 | inline | Addition of natural numbers, typically used via the `+` operator. |
 | `Nat.sub` <sub>Init/Prelude.lean:2255</sub> | `lean_nat_sub` | 1720 | inline | Subtraction of natural numbers, truncated at `0`. |
@@ -129,9 +129,9 @@ Lean's C ABI: object layout, reference counting, allocation, boxing, constructor
 | `Nat.lor` <sub>Init/Data/Nat/Bitwise/Basic.lean:57</sub> | `lean_nat_lor` | 1843 | inline | Bitwise or. |
 | `Nat.xor` <sub>Init/Data/Nat/Bitwise/Basic.lean:65</sub> | `lean_nat_lxor` | 1851 | inline | Bitwise exclusive or. |
 | `Nat.shiftRight` <sub>Init/Data/Nat/Bitwise/Basic.lean:94</sub> | `lean_nat_shiftr` | 1868 | inline | Shifts the binary representation of a value right by the specified number of bits. |
-| `Int.ofNat` <sub>Init/Data/Int/Basic.lean:60</sub> | `lean_nat_to_int` | 1934 | inline |  |
+| `Int.ofNat` <sub>Init/Data/Int/Basic.lean:60</sub> | `lean_nat_to_int` | 1934 | inline | (attached to an existing declaration by `attribute [...]`) |
 | `Int.neg` <sub>Init/Data/Int/Basic.lean:119</sub> | `lean_int_neg` | 1946 | inline | Negation of integers, usually accessed via the `-` prefix operator. |
-| `Int.negSucc` <sub>Init/Data/Int/Basic.lean:61</sub> | `lean_int_neg_succ_of_nat` | 1954 | inline |  |
+| `Int.negSucc` <sub>Init/Data/Int/Basic.lean:61</sub> | `lean_int_neg_succ_of_nat` | 1954 | inline | (attached to an existing declaration by `attribute [...]`) |
 | `Int.add` <sub>Init/Data/Int/Basic.lean:162</sub> | `lean_int_add` | 1961 | inline | Addition of integers, usually accessed via the `+` operator. |
 | `Int.sub` <sub>Init/Data/Int/Basic.lean:208</sub> | `lean_int_sub` | 1969 | inline | Subtraction of integers, usually accessed via the `-` operator. |
 | `Int.mul` <sub>Init/Data/Int/Basic.lean:185</sub> | `lean_int_mul` | 1977 | inline | Multiplication of integers, usually accessed via the `*` operator. |
@@ -157,8 +157,8 @@ Lean's C ABI: object layout, reference counting, allocation, boxing, constructor
 | `Bool.toISize` <sub>Init/Data/SInt/Basic.lean:1984</sub> | `lean_bool_to_isize` | 2203 | inline | Converts `true` to `1` and `false` to `0`. |
 | `UInt8.ofNat` <sub>Init/Prelude.lean:2608</sub> | `lean_uint8_of_nat` | 2209 | inline | Converts a natural number to an 8-bit unsigned integer, wrapping on overflow. |
 | `UInt8.ofNatLT` <sub>Init/Prelude.lean:2592</sub> | `lean_uint8_of_nat` | 2209 | inline | Converts a natural number to an 8-bit unsigned integer. |
-| `UInt8.ofBitVec` <sub>Init/Prelude.lean:2583</sub> | `lean_uint8_of_nat_mk` | 2211 | inline |  |
-| `UInt8.toBitVec` <sub>Init/Prelude.lean:2584</sub> | `lean_uint8_to_nat` | 2212 | inline |  |
+| `UInt8.ofBitVec` <sub>Init/Prelude.lean:2583</sub> | `lean_uint8_of_nat_mk` | 2211 | inline | (attached to an existing declaration by `attribute [...]`) |
+| `UInt8.toBitVec` <sub>Init/Prelude.lean:2584</sub> | `lean_uint8_to_nat` | 2212 | inline | (attached to an existing declaration by `attribute [...]`) |
 | `UInt8.toNat` <sub>Init/Data/UInt/BasicAux.lean:63</sub> | `lean_uint8_to_nat` | 2212 | inline | Converts an 8-bit unsigned integer to an arbitrary-precision natural number. |
 | `UInt8.add` <sub>Init/Data/UInt/Basic.lean:32</sub> | `lean_uint8_add` | 2213 | inline | Adds two 8-bit unsigned integers, wrapping around on overflow. |
 | `UInt8.sub` <sub>Init/Data/UInt/Basic.lean:40</sub> | `lean_uint8_sub` | 2214 | inline | Subtracts one 8-bit unsigned integer from another, wrapping around on underflow. |
@@ -183,8 +183,8 @@ Lean's C ABI: object layout, reference counting, allocation, boxing, constructor
 | `UInt8.toUSize` <sub>Init/Data/UInt/Basic.lean:890</sub> | `lean_uint8_to_usize` | 2242 | inline | Converts 8-bit unsigned integers to word-sized unsigned integers. |
 | `UInt16.ofNat` <sub>Init/Data/UInt/BasicAux.lean:82</sub> | `lean_uint16_of_nat` | 2247 | inline | Converts a natural number to a 16-bit unsigned integer, wrapping on overflow. |
 | `UInt16.ofNatLT` <sub>Init/Prelude.lean:2710</sub> | `lean_uint16_of_nat` | 2247 | inline | Converts a natural number to a 16-bit unsigned integer. |
-| `UInt16.ofBitVec` <sub>Init/Prelude.lean:2701</sub> | `lean_uint16_of_nat_mk` | 2249 | inline |  |
-| `UInt16.toBitVec` <sub>Init/Prelude.lean:2702</sub> | `lean_uint16_to_nat` | 2250 | inline |  |
+| `UInt16.ofBitVec` <sub>Init/Prelude.lean:2701</sub> | `lean_uint16_of_nat_mk` | 2249 | inline | (attached to an existing declaration by `attribute [...]`) |
+| `UInt16.toBitVec` <sub>Init/Prelude.lean:2702</sub> | `lean_uint16_to_nat` | 2250 | inline | (attached to an existing declaration by `attribute [...]`) |
 | `UInt16.toNat` <sub>Init/Data/UInt/BasicAux.lean:115</sub> | `lean_uint16_to_nat` | 2250 | inline | Converts a 16-bit unsigned integer to an arbitrary-precision natural number. |
 | `UInt16.add` <sub>Init/Data/UInt/Basic.lean:214</sub> | `lean_uint16_add` | 2251 | inline | Adds two 16-bit unsigned integers, wrapping around on overflow. |
 | `UInt16.sub` <sub>Init/Data/UInt/Basic.lean:222</sub> | `lean_uint16_sub` | 2252 | inline | Subtracts one 16-bit unsigned integer from another, wrapping around on underflow. |
@@ -209,8 +209,8 @@ Lean's C ABI: object layout, reference counting, allocation, boxing, constructor
 | `Char.ofNatAux` <sub>Init/Prelude.lean:3009</sub> | `lean_uint32_of_nat` | 2284 | inline | Pack a `Nat` encoding a valid codepoint into a `Char`. |
 | `UInt32.ofNat` <sub>Init/Data/UInt/BasicAux.lean:147</sub> | `lean_uint32_of_nat` | 2284 | inline | Converts a natural number to a 32-bit unsigned integer, wrapping on overflow. |
 | `UInt32.ofNatLT` <sub>Init/Prelude.lean:2768</sub> | `lean_uint32_of_nat` | 2284 | inline | Converts a natural number to a 32-bit unsigned integer. |
-| `UInt32.ofBitVec` <sub>Init/Prelude.lean:2759</sub> | `lean_uint32_of_nat_mk` | 2286 | inline |  |
-| `UInt32.toBitVec` <sub>Init/Prelude.lean:2760</sub> | `lean_uint32_to_nat` | 2287 | inline |  |
+| `UInt32.ofBitVec` <sub>Init/Prelude.lean:2759</sub> | `lean_uint32_of_nat_mk` | 2286 | inline | (attached to an existing declaration by `attribute [...]`) |
+| `UInt32.toBitVec` <sub>Init/Prelude.lean:2760</sub> | `lean_uint32_to_nat` | 2287 | inline | (attached to an existing declaration by `attribute [...]`) |
 | `UInt32.toNat` <sub>Init/Prelude.lean:2777</sub> | `lean_uint32_to_nat` | 2287 | inline | Converts a 32-bit unsigned integer to an arbitrary-precision natural number. |
 | `UInt32.add` <sub>Init/Data/UInt/BasicAux.lean:222</sub> | `lean_uint32_add` | 2288 | inline | Adds two 32-bit unsigned integers, wrapping around on overflow. |
 | `UInt32.sub` <sub>Init/Data/UInt/BasicAux.lean:231</sub> | `lean_uint32_sub` | 2289 | inline | Subtracts one 32-bit unsigned integer from another, wrapping around on underflow. |
@@ -234,7 +234,7 @@ Lean's C ABI: object layout, reference counting, allocation, boxing, constructor
 | `UInt32.toUSize` <sub>Init/Data/UInt/Basic.lean:920</sub> | `lean_uint32_to_usize` | 2316 | inline | Converts 32-bit unsigned integers to word-sized unsigned integers. |
 | `UInt64.ofNat` <sub>Init/Data/UInt/BasicAux.lean:251</sub> | `lean_uint64_of_nat` | 2322 | inline | Converts a natural number to a 64-bit unsigned integer, wrapping on overflow. |
 | `UInt64.ofNatLT` <sub>Init/Prelude.lean:2875</sub> | `lean_uint64_of_nat` | 2322 | inline | Converts a natural number to a 64-bit unsigned integer. |
-| `UInt64.ofBitVec` <sub>Init/Prelude.lean:2866</sub> | `lean_uint64_of_nat_mk` | 2324 | inline |  |
+| `UInt64.ofBitVec` <sub>Init/Prelude.lean:2866</sub> | `lean_uint64_of_nat_mk` | 2324 | inline | (attached to an existing declaration by `attribute [...]`) |
 | `UInt64.add` <sub>Init/Data/UInt/Basic.lean:579</sub> | `lean_uint64_add` | 2325 | inline | Adds two 64-bit unsigned integers, wrapping around on overflow. |
 | `UInt64.sub` <sub>Init/Data/UInt/Basic.lean:587</sub> | `lean_uint64_sub` | 2326 | inline | Subtracts one 64-bit unsigned integer from another, wrapping around on underflow. |
 | `UInt64.mul` <sub>Init/Data/UInt/Basic.lean:595</sub> | `lean_uint64_mul` | 2327 | inline | Multiplies two 64-bit unsigned integers, wrapping around on overflow. |
@@ -258,7 +258,7 @@ Lean's C ABI: object layout, reference counting, allocation, boxing, constructor
 | `USize.ofNat` <sub>Init/Data/UInt/BasicAux.lean:338</sub> | `lean_usize_of_nat` | 2368 | inline | Converts an arbitrary-precision natural number to an unsigned word-sized integer, wrapping around on overflow. |
 | `USize.ofNat32` <sub>Init/Data/UInt/Basic.lean:882</sub> | `lean_usize_of_nat` | 2368 | inline | Converts a natural number to a `USize`. |
 | `USize.ofNatLT` <sub>Init/Prelude.lean:2946</sub> | `lean_usize_of_nat` | 2368 | inline | Converts a natural number to a `USize`. |
-| `USize.ofBitVec` <sub>Init/Prelude.lean:2937</sub> | `lean_usize_of_nat_mk` | 2370 | inline |  |
+| `USize.ofBitVec` <sub>Init/Prelude.lean:2937</sub> | `lean_usize_of_nat_mk` | 2370 | inline | (attached to an existing declaration by `attribute [...]`) |
 | `USize.add` <sub>Init/Data/UInt/BasicAux.lean:367</sub> | `lean_usize_add` | 2371 | inline | Adds two word-sized unsigned integers, wrapping around on overflow. |
 | `USize.sub` <sub>Init/Data/UInt/BasicAux.lean:375</sub> | `lean_usize_sub` | 2372 | inline | Subtracts one word-sized-bit unsigned integer from another, wrapping around on underflow. |
 | `USize.mul` <sub>Init/Data/UInt/Basic.lean:790</sub> | `lean_usize_mul` | 2373 | inline | Multiplies two word-sized unsigned integers, wrapping around on overflow. |
@@ -684,10 +684,10 @@ The object model's out-of-line half: allocation and freeing (`lean_del`, `lean_d
 | `Lean.Internal.setExitOnPanic` <sub>Lean/Shell.lean:86</sub> | `lean_internal_set_exit_on_panic` | 122 | yes | Sets whether Lean aborts when a panic occurs. |
 | `panicCore` <sub>Init/Prelude.lean:3856</sub> | `lean_panic_fn_borrowed` | 204 | yes | Auxiliary definition for `panic`. |
 | `sorryAx` <sub>Init/Prelude.lean:793</sub> | `lean_sorry` | 209 | yes | Auxiliary axiom used to implement the `sorry` term and tactic. |
-| `Array.mk` <sub>Init/Prelude.lean:3369</sub> | `lean_array_mk` | 504 | yes |  |
-| `Array.toList` <sub>Init/Prelude.lean:3368</sub> | `lean_array_to_list` | 508 | yes |  |
+| `Array.mk` <sub>Init/Prelude.lean:3369</sub> | `lean_array_mk` | 504 | yes | (attached to an existing declaration by `attribute [...]`) |
+| `Array.toList` <sub>Init/Prelude.lean:3368</sub> | `lean_array_to_list` | 508 | yes | (attached to an existing declaration by `attribute [...]`) |
 | `System.Platform.Internal.getHardwareConcurrency` <sub>Init/System/Platform.lean:70</sub> | `lean_internal_get_hardware_concurrency` | 1116 | yes | The platform's native concurrency limit (number of hardware threads), or `0` if indeterminate. |
-| `Task.pure` <sub>Init/Core.lean:644</sub> | `lean_task_pure` | 1194 | yes |  |
+| `Task.pure` <sub>Init/Core.lean:644</sub> | `lean_task_pure` | 1194 | yes | (attached to an existing declaration by `attribute [...]`) |
 | `IO.Promise.new` <sub>Init/System/Promise.lean:40</sub> | `lean_io_promise_new` | 1332 | yes | Creates a new `Promise`. |
 | `IO.Promise.resolve` <sub>Init/System/Promise.lean:48</sub> | `lean_io_promise_resolve` | 1337 | yes | Resolves a `Promise`. |
 | `IO.Promise.result?` <sub>Init/System/Promise.lean:54</sub> | `lean_io_promise_result_opt` | 1342 | yes | Like `Promise.result`, but resolves to `none` if the promise is dropped without ever being resolved. |
@@ -704,9 +704,9 @@ The object model's out-of-line half: allocation and freeing (`lean_del`, `lean_d
 | `Float.isInf` <sub>Init/Data/Float/Float.lean:278</sub> | `lean_float_isinf` | 1943 | yes | Checks whether a floating-point number is a positive or negative infinite number, but not a finite number or `NaN`. |
 | `Float.frExp` <sub>Init/Data/Float/Float.lean:288</sub> | `lean_float_frexp` | 1944 | yes | Splits the given float `x` into a significand/exponent pair `(s, i)` such that `x = s * 2^i` where `s ∈ (-1;-0.5] ∪ [0.5; 1)`. |
 | `Float.ofBits` <sub>Init/Data/Float/Float.lean:134</sub> | `lean_float_of_bits` | 1952 | yes | Bit-for-bit conversion from `UInt64`. |
-| `Float.ofModel` <sub>Init/Data/Float/Float.lean:44</sub> | `lean_float_of_bits` | 1952 | yes |  |
+| `Float.ofModel` <sub>Init/Data/Float/Float.lean:44</sub> | `lean_float_of_bits` | 1952 | yes | (attached to an existing declaration by `attribute [...]`) |
 | `Float.toBits` <sub>Init/Data/Float/Float.lean:147</sub> | `lean_float_to_bits` | 1965 | yes | Bit-for-bit conversion to `UInt64`. |
-| `Float.toModel` <sub>Init/Data/Float/Float.lean:43</sub> | `lean_float_to_bits` | 1965 | yes |  |
+| `Float.toModel` <sub>Init/Data/Float/Float.lean:43</sub> | `lean_float_to_bits` | 1965 | yes | (attached to an existing declaration by `attribute [...]`) |
 | `Float32.toString` <sub>Init/Data/Float/Float32.lean:191</sub> | `lean_float32_to_string` | 1974 | yes | Converts a floating-point number to a string. |
 | `Float32.scaleB` <sub>Init/Data/Float/Float32.lean:608</sub> | `lean_float32_scaleb` | 1983 | yes | Efficiently computes `x * 2^i`. |
 | `Float32.isNaN` <sub>Init/Data/Float/Float32.lean:257</sub> | `lean_float32_isnan` | 1993 | yes | Checks whether a floating point number is a `NaN` ("not a number") value. |
@@ -714,12 +714,12 @@ The object model's out-of-line half: allocation and freeing (`lean_del`, `lean_d
 | `Float32.isInf` <sub>Init/Data/Float/Float32.lean:273</sub> | `lean_float32_isinf` | 1995 | yes | Checks whether a floating-point number is a positive or negative infinite number, but not a finite number or `NaN`. |
 | `Float32.frExp` <sub>Init/Data/Float/Float32.lean:282</sub> | `lean_float32_frexp` | 1996 | yes | Splits the given float `x` into a significand/exponent pair `(s, i)` such that `x = s * 2^i` where `s ∈ (-1;-0.5] ∪ [0.5; 1)`. |
 | `Float32.ofBits` <sub>Init/Data/Float/Float32.lean:132</sub> | `lean_float32_of_bits` | 2004 | yes | Bit-for-bit conversion from `UInt32`. |
-| `Float32.ofModel` <sub>Init/Data/Float/Float32.lean:44</sub> | `lean_float32_of_bits` | 2004 | yes |  |
+| `Float32.ofModel` <sub>Init/Data/Float/Float32.lean:44</sub> | `lean_float32_of_bits` | 2004 | yes | (attached to an existing declaration by `attribute [...]`) |
 | `Float32.toBits` <sub>Init/Data/Float/Float32.lean:145</sub> | `lean_float32_to_bits` | 2017 | yes | Bit-for-bit conversion to `UInt32`. |
-| `Float32.toModel` <sub>Init/Data/Float/Float32.lean:43</sub> | `lean_float32_to_bits` | 2017 | yes |  |
-| `String.ofByteArray` <sub>Init/Prelude.lean:3698</sub> | `lean_string_from_utf8_unchecked` | 2098 | yes |  |
+| `Float32.toModel` <sub>Init/Data/Float/Float32.lean:43</sub> | `lean_float32_to_bits` | 2017 | yes | (attached to an existing declaration by `attribute [...]`) |
+| `String.ofByteArray` <sub>Init/Prelude.lean:3698</sub> | `lean_string_from_utf8_unchecked` | 2098 | yes | (attached to an existing declaration by `attribute [...]`) |
 | `ByteArray.validateUTF8` <sub>Init/Data/String/Basic.lean:88</sub> | `lean_string_validate_utf8` | 2104 | yes | `def ByteArray.validateUTF8 (b : @& ByteArray) : Bool` |
-| `String.toByteArray` <sub>Init/Prelude.lean:3697</sub> | `lean_string_to_utf8` | 2109 | yes |  |
+| `String.toByteArray` <sub>Init/Prelude.lean:3697</sub> | `lean_string_to_utf8` | 2109 | yes | (attached to an existing declaration by `attribute [...]`) |
 | `String.Internal.append` <sub>Init/Data/String/Bootstrap.lean:77</sub> | `lean_string_append` | 2167 | yes | `opaque append : String → (@& String) → String` |
 | `String.append` <sub>Init/Data/String/Defs.lean:96</sub> | `lean_string_append` | 2167 | yes | Appends two strings. |
 | `String.compare` <sub>Init/Data/String/Compare.lean:54</sub> | `lean_string_compare` | 2212 | yes | Lexicographic comparison of strings |
@@ -750,13 +750,13 @@ The object model's out-of-line half: allocation and freeing (`lean_del`, `lean_d
 | `String.Slice.Pattern.Internal.memcmpStr` <sub>Init/Data/String/Pattern/Basic.lean:299</sub> | `lean_string_memcmp` | 2542 | yes | `def memcmpStr (lhs rhs : @& String) (lstart : @& String.Pos.Raw) (rstart : @& String.Pos.Raw) (len : @& String.Pos.Raw) (h1 : len.offsetBy lstart ≤ lhs.rawEn...` |
 | `String.Slice.hash` <sub>Init/Data/String/Slice.lean:87</sub> | `lean_slice_hash` | 2568 | yes | `def hash (s : @& Slice) : UInt64` |
 | `String.Slice.(anonymous instance)` <sub>Init/Data/String/Slice.lean:97</sub> | `lean_slice_dec_lt` | 2574 | yes | `instance (x y : @& Slice) : Decidable (x < y)` |
-| `ByteArray.mk` <sub>Init/Prelude.lean:3583</sub> | `lean_byte_array_mk` | 2630 | yes |  |
-| `ByteArray.data` <sub>Init/Prelude.lean:3584</sub> | `lean_byte_array_data` | 2643 | yes |  |
+| `ByteArray.mk` <sub>Init/Prelude.lean:3583</sub> | `lean_byte_array_mk` | 2630 | yes | (attached to an existing declaration by `attribute [...]`) |
+| `ByteArray.data` <sub>Init/Prelude.lean:3584</sub> | `lean_byte_array_data` | 2643 | yes | (attached to an existing declaration by `attribute [...]`) |
 | `ByteArray.push` <sub>Init/Prelude.lean:3607</sub> | `lean_byte_array_push` | 2656 | yes | Adds an element to the end of an array. |
 | `ByteArray.copySlice` <sub>Init/Data/ByteArray/Basic.lean:159</sub> | `lean_byte_array_copy_slice` | 2665 | yes | Copies the slice at `[srcOff, srcOff + len)` in {name}`src` to `[destOff, destOff + len)` in {name}`dest`, growing {name}`dest` if necessary. |
 | `ByteArray.hash` <sub>Init/Data/ByteArray/Basic.lean:142</sub> | `lean_byte_array_hash` | 2685 | yes | Computes a hash for a {name}`ByteArray`. |
-| `FloatArray.mk` <sub>Init/Data/FloatArray/Basic.lean:20</sub> | `lean_float_array_mk` | 2689 | yes |  |
-| `FloatArray.data` <sub>Init/Data/FloatArray/Basic.lean:21</sub> | `lean_float_array_data` | 2702 | yes |  |
+| `FloatArray.mk` <sub>Init/Data/FloatArray/Basic.lean:20</sub> | `lean_float_array_mk` | 2689 | yes | (attached to an existing declaration by `attribute [...]`) |
+| `FloatArray.data` <sub>Init/Data/FloatArray/Basic.lean:21</sub> | `lean_float_array_data` | 2702 | yes | (attached to an existing declaration by `attribute [...]`) |
 | `FloatArray.push` <sub>Init/Data/FloatArray/Basic.lean:42</sub> | `lean_float_array_push` | 2715 | yes | `def push : FloatArray → Float → FloatArray` |
 | `Array.replicate` <sub>Init/Data/Array/Basic.lean:249</sub> | `lean_mk_array` | 2727 | yes | Creates an array that contains `n` repetitions of `v`. |
 | `Array.push` <sub>Init/Prelude.lean:3486</sub> | `lean_array_push` | 2784 | yes | Adds an element to the end of an array. |
