@@ -60,15 +60,46 @@ impl Side {
     }
 }
 
+/// An entry of the visited table of term pairs ([`Vk::first_visit_terms`]).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) struct SeenTerm {
+    stamp: u32,
+    a: Side,
+    b: Side,
+    depth: u32,
+}
+
+impl SeenTerm {
+    pub(super) const EMPTY: SeenTerm = SeenTerm {
+        stamp: 0,
+        a: Side {
+            e: ExprId(0),
+            env: EnvId(0),
+            sub: Sub(0),
+            base: 0,
+        },
+        b: Side {
+            e: ExprId(0),
+            env: EnvId(0),
+            sub: Sub(0),
+            base: 0,
+        },
+        depth: 0,
+    };
+}
+
+/// Entries of each visited table of [`Vk::same`] (direct-mapped, stamped per comparison).
+pub(super) const SEEN_SLOTS: usize = 1 << 10;
+
+/// Entries of the table of failed top-level comparisons (direct-mapped).
+pub(super) const SAME_FAIL_SLOTS: usize = 1 << 14;
+
 /// Steps of [`Vk::same`] before it gives up.
-const SAME_FUEL: u32 = 1 << 16;
+const SAME_FUEL: u32 = 1 << 12;
 
 /// Steps of a comparison before [`Vk::same`] records the pairs it visits (a DAG shared
 /// below a small comparison costs at most this many repeated steps).
 const SEEN_AFTER: u32 = 64;
-
-/// The capacity of a visited set kept between comparisons (a larger one is dropped).
-const SEEN_KEEP: usize = 256;
 
 /// Steps for comparing the arguments of two applications of the same abbreviation or
 /// opaque constant before unfolding them.
@@ -107,7 +138,15 @@ impl Vk<'_> {
         // A structural comparison first, for values other than closures (two closures go
         // to `def_eq_binding`, which compares their bodies under one local anyway).
         let closure = |g: Tag| matches!(g, Tag::Lam | Tag::Pi | Tag::PiTyped);
-        let same = !(closure(self.tag(t)) && closure(self.tag(s))) && self.same_top(t, s);
+        let (nt, ns) = (self.node(t), self.node(s));
+        let worth = match (nt.tag, ns.tag) {
+            (a, b) if closure(a) && closure(b) => false,
+            // Applications: only of the same head and arity.
+            (Tag::App, Tag::App) => nt.a == ns.a && nt.c == ns.c,
+            (Tag::App, _) | (_, Tag::App) => false,
+            _ => true,
+        };
+        let same = worth && self.same_top(t, s);
         stat!(self.same_calls);
         if same {
             stat!(self.same_hits);
@@ -132,36 +171,32 @@ impl Vk<'_> {
         })
     }
 
-    /// Closures of the same term and substitution whose environments agree wherever the
-    /// term reads them are the same function.
-    fn same_closure(&self, t: V, s: V) -> bool {
-        self.same_top(t, s)
-    }
-
-    /// [`Vk::same`] from the top: a fresh budget and a fresh set of visited pairs.
+    /// [`Vk::same`] from the top: a fresh budget and a fresh set of visited pairs (a new
+    /// stamp: entries of earlier comparisons no longer count). A pair that failed stays
+    /// failed (values do not change), so failures are remembered, lossily.
     fn same_top(&self, t: V, s: V) -> bool {
-        // Clearing a set costs its capacity, and one large comparison grows it: clear
-        // only what was used, and drop a grown set.
-        {
-            let mut seen = self.same_seen.borrow_mut();
-            if !seen.is_empty() {
-                if seen.capacity() > SEEN_KEEP {
-                    *seen = Default::default();
-                } else {
-                    seen.clear();
-                }
+        let fslot = (mix2(u64::from(t.0), u64::from(s.0)) as usize) & (SAME_FAIL_SLOTS - 1);
+        if self.same_fail[fslot].get() == (t.0, s.0) {
+            return false;
+        }
+        let stamp = self.same_stamp.get().wrapping_add(1);
+        if stamp == 0 {
+            // The stamp wrapped: forget every entry.
+            for c in self.same_seen.iter() {
+                c.set((0, 0, 0));
             }
-            let mut seen = self.same_seen_terms.borrow_mut();
-            if !seen.is_empty() {
-                if seen.capacity() > SEEN_KEEP {
-                    *seen = Default::default();
-                } else {
-                    seen.clear();
-                }
+            for c in self.same_seen_terms.iter() {
+                c.set(SeenTerm::EMPTY);
             }
+            self.same_stamp.set(1);
+        } else {
+            self.same_stamp.set(stamp);
         }
         let mut fuel = SAME_FUEL;
         let r = self.same(t, s, &mut fuel);
+        if !r {
+            self.same_fail[fslot].set((t.0, s.0));
+        }
         #[cfg(feature = "nbe-stats")]
         {
             let steps = u64::from(SAME_FUEL - fuel);
@@ -176,10 +211,36 @@ impl Vk<'_> {
 
     /// Records a pair of compound values as visited; false if it was visited before (in a
     /// DAG, a pair met again was compared successfully, or the comparison would have
-    /// stopped).
+    /// stopped). The table is direct-mapped and keeps full keys: it can forget a visit
+    /// (the pair is compared again) but never claims one that did not happen.
     #[inline]
     fn first_visit(&self, a: V, b: V) -> bool {
-        self.same_seen.borrow_mut().insert((a.0, b.0))
+        let stamp = self.same_stamp.get();
+        let slot = (mix2(u64::from(a.0), u64::from(b.0)) as usize) & (SEEN_SLOTS - 1);
+        let c = &self.same_seen[slot];
+        if c.get() == (stamp, a.0, b.0) {
+            return false;
+        }
+        c.set((stamp, a.0, b.0));
+        true
+    }
+
+    /// [`Vk::first_visit`] for pairs of terms in environments, at a binder depth.
+    #[inline]
+    fn first_visit_terms(&self, a: Side, b: Side, depth: u32) -> bool {
+        let stamp = self.same_stamp.get();
+        let h = mix2(
+            u64::from(a.e.0) | (u64::from(b.e.0) << 32),
+            u64::from(a.env.0) ^ (u64::from(b.env.0) << 32) ^ u64::from(depth) << 20,
+        );
+        let slot = (h as usize) & (SEEN_SLOTS - 1);
+        let key = SeenTerm { stamp, a, b, depth };
+        let c = &self.same_seen_terms[slot];
+        if c.get() == key {
+            return false;
+        }
+        c.set(key);
+        true
     }
 
     /// Bounded structural equality of values: equal up to the parts of closure
@@ -282,9 +343,7 @@ impl Vk<'_> {
             let k = n1.loose_bvar_range().saturating_sub(depth);
             return k == 0 || self.same_env(a.env, b.env, k, fuel);
         }
-        if SAME_FUEL - *fuel > SEEN_AFTER
-            && !self.same_seen_terms.borrow_mut().insert((a, b, depth))
-        {
+        if SAME_FUEL - *fuel > SEEN_AFTER && !self.first_visit_terms(a, b, depth) {
             return true;
         }
         match (n1.view(), n2.view()) {
@@ -411,10 +470,7 @@ impl Vk<'_> {
                     )
             }
             ExprView::App(..) => {
-                nv.tag == Tag::App && {
-                    let args = self.spine_of(v).to_vec();
-                    self.same_spine_term(V(nv.a), &args, t, fuel)
-                }
+                nv.tag == Tag::App && self.same_spine_term(V(nv.a), self.spine_of(v), t, fuel)
             }
             ExprView::Const(c, ls) => {
                 nv.tag == Tag::Const
@@ -481,9 +537,9 @@ impl Vk<'_> {
     /// Both sides are lambdas, or both are `Pi`s: domains, then bodies under a shared
     /// free variable.
     fn def_eq_binding(&mut self, mut t: V, mut s: V) -> R<bool> {
-        if self.same_closure(t, s) {
-            return Ok(true);
-        }
+        // No structural comparison of the closures first: comparing their bodies under
+        // one local reaches equal values quickly (they are hash-consed), and a structural
+        // comparison of different closures is the expensive kind (mathlib-kernel-grh).
         let lam = self.tag(t) == Tag::Lam;
         let mut opened: smallvec::SmallVec<[V; 8]> = smallvec::SmallVec::new();
         let r = loop {
