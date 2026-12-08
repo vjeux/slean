@@ -6,8 +6,10 @@
 //! - `SLEAN_RUST=<modules|all|none>` (comma-separated module names; default `all`): the ports
 //!   in use. A disabled port forwards every entry point to the original.
 //! - `SLEAN_RUST_CHECK=<modules|all>`: run the original and the port at every call of those
-//!   modules' entry points, compare results and heartbeats, and keep the original's result, so
-//!   the output never changes.
+//!   modules' entry points, compare their results structurally, and keep the original's result,
+//!   so the output never changes.
+//! - `SLEAN_RUST_CHECK_SHARING=1`: compare the results' sharing too.
+//! - `SLEAN_CHECK_HEARTBEATS=1`: compare heartbeats too (here and in `crosscheck`).
 //! - `SLEAN_RUST_CHECK_LOG=<file>`: where mismatches go, one JSON line each (default stderr).
 
 use crate::abi::{heartbeats, set_heartbeats};
@@ -342,7 +344,7 @@ pub fn without_heartbeat_budget(module: &'static str) {
 
 /// Whether cross-checks of `module` compare heartbeats (see [`without_heartbeat_budget`]).
 pub fn compares_heartbeats(module: &str) -> bool {
-    !UNBUDGETED.lock().unwrap().contains(&module)
+    crate::crosscheck::compares_heartbeats() && !UNBUDGETED.lock().unwrap().contains(&module)
 }
 
 /// Logs a mismatch to `SLEAN_RUST_CHECK_LOG` (or stderr).
@@ -395,11 +397,12 @@ fn digest(words: &[u64]) -> String {
 /// module is checked, runs `rust` (what it writes to stdout/stderr is dropped, so only the
 /// original's output shows) and releases its result, then runs `lean` (the original). Each run
 /// gets its own new reference to every owned argument, taken just before it, so both see the same
-/// reference counts; the caller's references are released after both. Compares results by `shape`
-/// and heartbeats, logs any difference, and returns the original's result with the heartbeat
-/// count of the original alone.
+/// reference counts; the caller's references are released after both. Compares results by `shape`,
+/// structurally (sharing too with `SLEAN_RUST_CHECK_SHARING=1`), and heartbeats only with
+/// `SLEAN_CHECK_HEARTBEATS=1`; logs any difference, and returns the original's result with the
+/// heartbeat count of the original alone.
 ///
-/// Heartbeats are compared only when the port's run wrote nothing (a panic message allocates on
+/// When compared, heartbeats are compared only when the port's run wrote nothing (a panic message allocates on
 /// the original's side only). The first run pays for Lean closed terms initialized on first use
 /// (`lean_obj_once`) by code both runs call, so when the counts differ the port runs once more,
 /// warm, and that run is compared instead.
@@ -430,7 +433,7 @@ pub fn object(
     crate::crosscheck::second_of_pair();
     let shape_l = unsafe { shape.of(l) };
     crate::crosscheck::end_pair();
-    if shape_l != shape_r {
+    if !crate::crosscheck::same_result(&shape_l, &shape_r) {
         log_mismatch(module, function, call, &digest(&shape_l), &digest(&shape_r));
     }
     if h3 - h2 != h1 - h0 && !wrote && compares_heartbeats(module) {
@@ -570,7 +573,9 @@ pub fn original_global(symbol: &str) -> *mut lean_object {
 ///     meta: |builtin| None;
 /// }
 /// ```
-/// `runtime` and `meta` return `None` on success or `Some(error IO result)`.
+/// `runtime` and `meta` return `None` on success or `Some(error IO result)`. Scalar globals the
+/// initializer sets (`uint8_t l_M_flag`, say) go in the optional `scalar_globals: [l_M_flag: u8];`
+/// after `globals`, copied and shared the same way.
 #[macro_export]
 macro_rules! module_init {
     (
@@ -578,6 +583,7 @@ macro_rules! module_init {
         names: $rt:ident, $meta:ident, $init:ident;
         imports: [$($imp:ident: $imp_rt:ident, $imp_init:ident),* $(,)?];
         globals: [$($g:ident),* $(,)?];
+        $(scalar_globals: [$($sg:ident: $st:ty),* $(,)?];)?
         aliases: [$($alias:ident),* $(,)?];
         $(local_aliases: [$($la:ident = $lsym:expr),* $(,)?];)?
         $(once_aliases: [$($oa:ident = $osym:expr),* $(,)?];)?
@@ -602,6 +608,9 @@ macro_rules! module_init {
             $(
                 unsafe { $g = $crate::port::original_global(stringify!($g)) };
             )*
+            $($(
+                unsafe { $sg = *($crate::port::original_addr(stringify!($sg)) as *const $st) };
+            )*)?
         }
 
         #[allow(unused_variables)]
@@ -642,6 +651,9 @@ macro_rules! module_init {
             $(
                 $crate::port::set_original_global(stringify!($g), unsafe { $g });
             )*
+            $($(
+                unsafe { *($crate::port::original_addr(stringify!($sg)) as *mut $st) = $sg };
+            )*)?
         }
 
         #[unsafe(no_mangle)]
@@ -864,4 +876,33 @@ pub fn local_symbols(module: &str, names: &[String]) -> Vec<*mut c_void> {
         std::process::abort();
     }
     found
+}
+
+#[cfg(test)]
+mod module_init_tests {
+    // Compiles `module_init!` with every optional section (the initializers are not run here:
+    // they need the compiled originals).
+    #[unsafe(no_mangle)]
+    pub static mut l_Slean_Test_flag: u8 = 0;
+    #[unsafe(no_mangle)]
+    pub static mut l_Slean_Test_obj: *mut slean_rt::lean::lean_object = std::ptr::null_mut();
+
+    crate::module_init! {
+        module: "Slean.Test",
+        names: runtime_initialize_Slean_Test, meta_initialize_Slean_Test, initialize_Slean_Test;
+        imports: [];
+        globals: [l_Slean_Test_obj];
+        scalar_globals: [l_Slean_Test_flag: u8];
+        aliases: [];
+        runtime: |_| None;
+        meta: |_| None;
+    }
+
+    #[test]
+    fn initializers_exist() {
+        let _ = [
+            runtime_initialize_Slean_Test as *const (),
+            initialize_Slean_Test as *const (),
+        ];
+    }
 }

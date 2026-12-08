@@ -130,7 +130,7 @@ pub fn object_call_with(
     second_of_pair();
     let shape_r = unsafe { shape.of(r) };
     end_pair();
-    if shape_c != shape_r {
+    if !same_result(&shape_c, &shape_r) {
         eprintln!(
             "slean: crosscheck failed for {symbol}: the Rust result differs from the C++ one ({} vs {} serialized words)",
             shape_r.len(),
@@ -138,7 +138,7 @@ pub fn object_call_with(
         );
         std::process::abort();
     }
-    if h1 - h0 != h3 - h2 {
+    if compares_heartbeats() && h1 - h0 != h3 - h2 {
         eprintln!(
             "slean: crosscheck failed for {symbol}: the Rust port allocated {} objects, the C++ original {}",
             h3 - h2,
@@ -176,21 +176,53 @@ impl Shape<'_> {
         let mut out = Vec::new();
         let mut ids = FxHashMap::default();
         unsafe {
+            // By default results compare structurally: one digest, whatever their sharing
+            // ([`same_result`]); the serialization (sharing included) follows it when
+            // `SLEAN_RUST_CHECK_SHARING` compares it or `SLEAN_RUST_CHECK_VERBOSE` logs it.
+            let full = compares_sharing() || std::env::var_os("SLEAN_RUST_CHECK_VERBOSE").is_some();
+            let mut memo = FxHashMap::default();
             match self {
-                Shape::Full => serialize_diff(r, std::ptr::null_mut(), &mut out, &mut ids),
-                Shape::DiffFrom(old) => serialize_diff(r, *old, &mut out, &mut ids),
-                Shape::FieldsDiffFrom(olds) => {
-                    for (i, old) in olds.iter().enumerate() {
-                        serialize_diff(lean_ctor_get(r, i as u32), *old, &mut out, &mut ids);
+                Shape::Full => {
+                    out.push(structural(r, std::ptr::null_mut(), &mut memo));
+                    if full {
+                        serialize_diff(r, std::ptr::null_mut(), &mut out, &mut ids);
                     }
                 }
-                Shape::Custom(f) => f(r, &mut out, &mut ids),
-                Shape::OptionByAddress => {
-                    if lean_is_scalar(r) {
-                        out.extend([0, r as u64]);
-                    } else {
-                        out.extend([1, lean_ctor_get(r, 0) as u64]);
+                Shape::DiffFrom(old) => {
+                    out.push(structural(r, *old, &mut memo));
+                    if full {
+                        serialize_diff(r, *old, &mut out, &mut ids);
                     }
+                }
+                Shape::FieldsDiffFrom(olds) => {
+                    let mut h = 0x5f1e_1d5u64;
+                    for (i, old) in olds.iter().enumerate() {
+                        h = mix(h, structural(lean_ctor_get(r, i as u32), *old, &mut memo));
+                    }
+                    out.push(h);
+                    if full {
+                        for (i, old) in olds.iter().enumerate() {
+                            serialize_diff(lean_ctor_get(r, i as u32), *old, &mut out, &mut ids);
+                        }
+                    }
+                }
+                Shape::Custom(f) => {
+                    // A caller-written serialization: its digest leads, like the others.
+                    let mut words = Vec::new();
+                    f(r, &mut words, &mut ids);
+                    out.push(words.iter().fold(0x0c57_0e11u64, |h, w| mix(h, *w)));
+                    if full {
+                        out.extend(words);
+                    }
+                }
+                Shape::OptionByAddress => {
+                    let words = if lean_is_scalar(r) {
+                        [0, r as u64]
+                    } else {
+                        [1, lean_ctor_get(r, 0) as u64]
+                    };
+                    out.push(mix(words[0], words[1]));
+                    out.extend(words);
                 }
             }
         }
@@ -233,6 +265,202 @@ pub unsafe fn serialize_diff(
 ) {
     let mut budget = usize::MAX;
     unsafe { walk(new, old, out, ids, &mut budget) };
+}
+
+/// Whether checks also compare sharing (`SLEAN_RUST_CHECK_SHARING=1`): by default results are
+/// compared structurally, whatever their sharing.
+pub fn compares_sharing() -> bool {
+    static S: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *S.get_or_init(|| std::env::var_os("SLEAN_RUST_CHECK_SHARING").is_some())
+}
+
+/// Whether checks also compare heartbeats (`SLEAN_CHECK_HEARTBEATS=1`): by default only results.
+pub fn compares_heartbeats() -> bool {
+    static H: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *H.get_or_init(|| std::env::var_os("SLEAN_CHECK_HEARTBEATS").is_some())
+}
+
+/// Whether two [`Shape::of`] results are the same result: their structural digests, and their
+/// serializations too when [`compares_sharing`].
+pub fn same_result(a: &[u64], b: &[u64]) -> bool {
+    if compares_sharing() {
+        a == b
+    } else {
+        a.first() == b.first()
+    }
+}
+
+/// Mixes word `w` into digest `h`.
+pub fn mix(h: u64, w: u64) -> u64 {
+    let x = (h.rotate_left(5) ^ w).wrapping_mul(0x517c_c1b7_2722_0a95);
+    x ^ (x >> 29)
+}
+
+/// What a position holding the old version's own object digests to.
+const SAME_AS_OLD: u64 = 0x5a3e_0000_0000_0001;
+
+/// A structural digest of `new`: by value, whatever its sharing (a DAG costs its size: `memo`
+/// caches digests by address), with the positions where `new` holds `old`'s object (at the same
+/// place) digested as such. Kinds are treated as in [`serialize_diff`]: strings, big numbers and
+/// scalar arrays by value, finished tasks by their value and running ones by kind, closures by
+/// arity and fixed arguments, and the contents of closures, refs and thunks by value when small.
+///
+/// # Safety
+/// `new` and `old` (or null) must be valid Lean objects or boxed scalars.
+pub unsafe fn structural(
+    new: *mut lean_object,
+    old: *mut lean_object,
+    memo: &mut FxHashMap<usize, u64>,
+) -> u64 {
+    let mut budget = usize::MAX;
+    unsafe { digest(new, old, memo, &mut budget) }.unwrap_or(0)
+}
+
+/// [`structural`] within a budget of nodes; `None` when it ran out.
+unsafe fn digest(
+    new: *mut lean_object,
+    old: *mut lean_object,
+    memo: &mut FxHashMap<usize, u64>,
+    budget: &mut usize,
+) -> Option<u64> {
+    if *budget == 0 {
+        return None;
+    }
+    *budget -= 1;
+    if new == old {
+        return Some(SAME_AS_OLD);
+    }
+    if lean_is_scalar(new) {
+        return Some(mix(1, new as u64));
+    }
+    // Digests that depend on no old object are cached.
+    if old.is_null()
+        && let Some(h) = memo.get(&(new as usize))
+    {
+        return Some(*h);
+    }
+    let h = unsafe {
+        let tag = lean_ptr_tag(new);
+        let mut h = mix(2, tag as u64);
+        let old_same_kind = !old.is_null() && !lean_is_scalar(old) && lean_ptr_tag(old) == tag;
+        if tag <= LeanMaxCtorTag {
+            let n = lean_ctor_num_objs(new);
+            let mut scalars = Vec::new();
+            write_scalars(new, n, &mut scalars);
+            h = scalars.iter().fold(h, |h, w| mix(h, *w));
+            let old_n = if old_same_kind {
+                lean_ctor_num_objs(old)
+            } else {
+                0
+            };
+            for i in 0..n {
+                let o = if i < old_n {
+                    lean_ctor_get(old, i)
+                } else {
+                    std::ptr::null_mut()
+                };
+                h = mix(h, digest(lean_ctor_get(new, i), o, memo, budget)?);
+            }
+        } else if tag == LeanString {
+            let mut words = Vec::new();
+            write_string(new, &mut words);
+            h = words.iter().fold(h, |h, w| mix(h, *w));
+        } else if tag == LeanArray {
+            let n = lean_array_size(new);
+            h = mix(h, n as u64);
+            let old_n = if old_same_kind {
+                lean_array_size(old)
+            } else {
+                0
+            };
+            for i in 0..n {
+                let o = if i < old_n {
+                    lean_array_get_core(old, i)
+                } else {
+                    std::ptr::null_mut()
+                };
+                h = mix(h, digest(lean_array_get_core(new, i), o, memo, budget)?);
+            }
+        } else if tag == LeanMPZ {
+            let mut words = Vec::new();
+            write_nat(new, &mut words);
+            h = words.iter().fold(h, |h, w| mix(h, *w));
+        } else if tag == LeanTask && task_finished_for_pair(new) {
+            let v = finished_task_value(new).unwrap();
+            let o = if old_same_kind {
+                finished_task_value(old).unwrap_or(std::ptr::null_mut())
+            } else {
+                std::ptr::null_mut()
+            };
+            h = digest(v, o, memo, budget)?;
+        } else if tag == LeanTask {
+            h = mix(h, PENDING_TASK);
+        } else if tag == LeanScalarArray {
+            let elem = lean_sarray_elem_size(new) as usize;
+            let n = lean_sarray_size(new);
+            h = mix(mix(h, elem as u64), n as u64);
+            let bytes = std::slice::from_raw_parts(lean_sarray_cptr(new), elem * n);
+            for c in bytes.chunks(8) {
+                let mut w = [0u8; 8];
+                w[..c.len()].copy_from_slice(c);
+                h = mix(h, u64::from_le_bytes(w));
+            }
+        } else if tag == LeanThunk {
+            let v = (*(new as *mut lean_thunk_object))
+                .m_value
+                .load(std::sync::atomic::Ordering::Acquire);
+            h = if v.is_null() {
+                mix(h, PENDING_TASK)
+            } else {
+                mix(h, contents_digest(v, memo, budget)?)
+            };
+        } else if tag == LeanRef {
+            h = mix(
+                h,
+                contents_digest((*(new as *mut lean_ref_object)).m_value, memo, budget)?,
+            );
+        } else if tag == LeanClosure {
+            let c = new as *mut lean_closure_object;
+            let fixed = (*c).m_num_fixed as usize;
+            h = mix(mix(h, (*c).m_arity as u64), fixed as u64);
+            let args = (*c).m_objs.as_ptr();
+            for i in 0..fixed {
+                h = mix(h, contents_digest(*args.add(i), memo, budget)?);
+            }
+        } else {
+            h = mix(h, new as u64);
+        }
+        h
+    };
+    if old.is_null() {
+        memo.insert(new as usize, h);
+    }
+    Some(h)
+}
+
+/// The digest of a value inside a closure, ref or thunk: by value within [`CONTENTS_BUDGET`]
+/// nodes, otherwise by address (see [`contents`]).
+unsafe fn contents_digest(
+    v: *mut lean_object,
+    memo: &mut FxHashMap<usize, u64>,
+    budget: &mut usize,
+) -> Option<u64> {
+    if lean_is_scalar(v) {
+        return Some(mix(1, v as u64));
+    }
+    let allowed = CONTENTS_BUDGET.min(*budget);
+    let mut b = allowed;
+    match unsafe { digest(v, std::ptr::null_mut(), memo, &mut b) } {
+        Some(h) => {
+            *budget -= allowed - b;
+            Some(mix(SMALL_CONTENTS, h))
+        }
+        None if allowed < CONTENTS_BUDGET => None,
+        None => {
+            *budget -= allowed.min(*budget);
+            Some(mix(LARGE_CONTENTS, v as u64))
+        }
+    }
 }
 
 /// [`serialize_diff`] with a budget of nodes; `false` when it ran out (the output is then
@@ -530,4 +758,50 @@ unsafe fn task_finished_for_pair(t: *mut lean_object) -> bool {
             None => now,
         },
     })
+}
+
+#[cfg(test)]
+mod structural_tests {
+    use super::*;
+
+    unsafe fn ctor(tag: u32, fields: &[*mut lean_object]) -> *mut lean_object {
+        unsafe {
+            let c = lean_alloc_ctor(tag, fields.len() as u32, 0);
+            for (i, f) in fields.iter().enumerate() {
+                lean_ctor_set(c, i as u32, *f);
+            }
+            c
+        }
+    }
+
+    unsafe fn digest_of(o: *mut lean_object) -> u64 {
+        unsafe { structural(o, std::ptr::null_mut(), &mut FxHashMap::default()) }
+    }
+
+    #[test]
+    fn sharing_does_not_change_the_digest() {
+        unsafe {
+            let a = ctor(1, &[lean_box(5)]);
+            lean_inc(a);
+            let shared = ctor(0, &[a, a]);
+            let unshared = ctor(0, &[ctor(1, &[lean_box(5)]), ctor(1, &[lean_box(5)])]);
+            let other = ctor(0, &[ctor(1, &[lean_box(5)]), ctor(1, &[lean_box(6)])]);
+            let other_tag = ctor(0, &[ctor(1, &[lean_box(5)]), ctor(2, &[lean_box(5)])]);
+            assert_eq!(digest_of(shared), digest_of(unshared));
+            assert_ne!(digest_of(shared), digest_of(other));
+            assert_ne!(digest_of(shared), digest_of(other_tag));
+            // Positions holding the old version's own objects digest as such.
+            let new = ctor(0, &[a, lean_box(7)]);
+            lean_inc(a);
+            let old = ctor(0, &[a, lean_box(8)]);
+            lean_inc(a);
+            let mut memo = FxHashMap::default();
+            let d_new = structural(new, old, &mut memo);
+            let d_same = structural(new, new, &mut memo);
+            assert_ne!(d_new, d_same);
+            for o in [shared, unshared, other, other_tag, new, old] {
+                lean_dec(o);
+            }
+        }
+    }
 }

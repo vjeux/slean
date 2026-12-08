@@ -27,14 +27,32 @@ use crate::name::{Name, mangled_boxed_name};
 #[derive(Clone, Debug)]
 pub struct InterpError(pub String);
 
-/// Raises an interpreter error.
+thread_local! {
+    /// How many [`catch`]es enclose the current code on this thread.
+    static CATCH_DEPTH: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// Raises an interpreter error. With no [`catch`] around (interpreted code that native code
+/// called through a closure, say), unwinding would reach Lean's C frames and abort without a
+/// word (`resume_unwind` skips the panic hook), so the error is reported and the process aborts.
 pub fn throw(msg: impl Into<String>) -> ! {
-    std::panic::resume_unwind(Box::new(InterpError(msg.into())))
+    let msg = msg.into();
+    if CATCH_DEPTH.with(|d| d.get()) == 0 {
+        eprintln!(
+            "slean: interpreter error outside any handler: {msg}\nbacktrace:\n{}",
+            std::backtrace::Backtrace::force_capture()
+        );
+        std::process::abort();
+    }
+    std::panic::resume_unwind(Box::new(InterpError(msg)))
 }
 
 /// Runs `f`, turning interpreter errors into `Err`; other panics continue unwinding.
 pub fn catch<R>(f: impl FnOnce() -> R) -> Result<R, String> {
-    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
+    CATCH_DEPTH.with(|d| d.set(d.get() + 1));
+    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
+    CATCH_DEPTH.with(|d| d.set(d.get() - 1));
+    match r {
         Ok(r) => Ok(r),
         Err(e) => match e.downcast::<InterpError>() {
             Ok(ie) => Err(ie.0),

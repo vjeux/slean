@@ -541,6 +541,8 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     let mut originals = Vec::new();
     // Lake's ported modules' originals: only slean's `lake` links Lake.
     let mut lake_originals = Vec::new();
+    // Every partly defined module, reported together.
+    let mut partly: Vec<String> = Vec::new();
     for u in units
         .iter()
         .filter(|u| SLEAN_PACKAGES.contains(&u.package) || u.package == "Lake")
@@ -568,29 +570,51 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
                 || s == format!("runtime_initialize_{init}")
                 || s == format!("meta_initialize_{init}")
         };
-        // The native code of the module's public declarations, which the interpreter calls by
-        // name (`l_<mangled name>` and `l_<mangled name>___boxed`): falling back to interpreting
-        // their IR would allocate differently. Private names mangle to `l___private_...`, and
-        // the compiler's auxiliary declarations (`._redArg`, `._lam_N`, `._spec_N`, ...) to a
-        // `___` component.
+        // The native code of the module's public declarations and of their `_redArg` forms, which
+        // other modules' C and IR call by name (`l_<mangled name>`, `l_<mangled name>___redArg`, and
+        // their `___boxed` wrappers, which the interpreter tries first): falling back to the
+        // original would run its own copies of the closed terms, and interpreting the IR would
+        // allocate differently. Private names mangle to `l___private_...`, and the compiler's other
+        // auxiliary declarations (`._lam_N`, `._spec_N`, `._closed_N`, ...) to a `___` component.
         let is_public_decl = |s: &str| {
             let base = s.strip_suffix("___boxed").unwrap_or(s);
+            let base = base.strip_suffix("___redArg").unwrap_or(base);
             base.starts_with("l_") && !base.starts_with("l___private") && !base.contains("___")
         };
-        let missing: Vec<&str> = defs
+        // The boxed wrapper of any function the port replaces: the original's wrapper would call
+        // the renamed original.
+        let boxed_of_replaced = |s: &str| {
+            s.strip_suffix("___boxed")
+                .is_some_and(|b| replaced.contains(b))
+        };
+        let is_new_rule = |s: &str| {
+            let base = s.strip_suffix("___boxed").unwrap_or(s);
+            base.ends_with("___redArg") || boxed_of_replaced(s)
+        };
+        let (missing, missing_new): (Vec<&str>, Vec<&str>) = defs
             .iter()
             .filter(|s| {
-                (referenced.contains(*s) || is_init(s) || is_public_decl(s))
+                (referenced.contains(*s) || is_init(s) || is_public_decl(s) || boxed_of_replaced(s))
                     && !replaced.contains(*s)
             })
             .map(|s| s.as_str())
-            .collect();
+            .partition(|s| referenced.contains(*s) || is_init(s) || !is_new_rule(s));
+        // The `_redArg` forms and the boxed wrappers of replaced functions are warned about until
+        // every port defines them (then they join the error below).
+        if !missing_new.is_empty() {
+            eprintln!(
+                "stdlib: warning: module {} lacks `_redArg` forms or boxed wrappers of functions it replaces (required soon, PORTING.md): {}",
+                u.module,
+                missing_new.join(" ")
+            );
+        }
         if !missing.is_empty() {
-            return Err(format!(
+            partly.push(format!(
                 "module {} is only partly defined in Rust; missing: {}",
                 u.module,
                 missing.join(" ")
             ));
+            continue;
         }
         let orig = lib_dir.join("orig").join(format!("{}.o", u.module));
         let map = lib_dir.join("orig").join(format!("{}.syms", u.module));
@@ -618,6 +642,9 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         } else {
             originals.push(orig);
         }
+    }
+    if !partly.is_empty() {
+        return Err(partly.join("\n"));
     }
     if !ported.is_empty() {
         eprintln!(

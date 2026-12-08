@@ -4,15 +4,20 @@
 #![allow(clippy::missing_safety_doc, non_upper_case_globals)]
 
 pub mod aux_recursor;
+pub mod deprecated_module;
+pub mod elab_error_utils;
 pub mod elab_rec_app_syntax;
+mod format;
 pub mod head_index;
 pub mod hygiene;
 pub mod internal_exception_id;
 pub mod load_dynlib;
 mod map_decl_ext;
 pub mod modifiers;
+mod options;
 pub mod original_const_kind;
 pub mod private_name;
+pub mod proj_fns;
 pub mod runtime;
 pub mod to_level;
 
@@ -29,5 +34,8 @@ pub fn entry_points() -> Vec<*const ()> {
     v.extend(original_const_kind::entry_points());
     v.extend(elab_rec_app_syntax::entry_points());
     v.extend(aux_recursor::entry_points());
+    v.extend(deprecated_module::entry_points());
+    v.extend(proj_fns::entry_points());
+    v.extend(elab_error_utils::entry_points());
     v
 }
