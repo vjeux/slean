@@ -449,7 +449,7 @@ impl<K: CppKey, V> CppMap<K, V> {
 mod tests {
     use super::*;
 
-    /// The bucket counts libstdc++ goes through as a default-constructed table grows.
+    /// spec 013 FR6: the bucket counts libstdc++ goes through as a default-constructed table grows.
     #[test]
     fn rehash_points() {
         let mut p = PrimeRehashPolicy::default();
@@ -475,8 +475,8 @@ mod tests {
         );
     }
 
-    /// The policy against libstdc++'s own `_Prime_rehash_policy` (from `libstdc++.so.6`, when the
-    /// machine has it).
+    /// spec 013 FR6: the policy against libstdc++'s own `_Prime_rehash_policy` (from
+    /// `libstdc++.so.6`, when the machine has it).
     #[test]
     fn matches_libstdcxx() {
         #[repr(C)]
@@ -561,7 +561,7 @@ mod tests {
         }
     }
 
-    /// Keys sharing a code: newest first, reversed by each rehash.
+    /// spec 013 FR6: keys sharing a code come newest first, reversed by each rehash.
     #[test]
     fn chain_order() {
         let mut m: CppMap<K, ()> = CppMap::default();

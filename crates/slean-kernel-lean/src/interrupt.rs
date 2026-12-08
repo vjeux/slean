@@ -219,3 +219,56 @@ impl Drop for Scopes {
         MAX_HEARTBEAT.with(|m| m.set(self.max_heartbeat));
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Defined by Lean's `Init`, which unit tests do not link; slean-rt's references to it are
+    /// never reached here.
+    #[unsafe(no_mangle)]
+    extern "C-unwind" fn lean_io_eprintln(_: *mut lean_object) -> *mut lean_object {
+        panic!("lean_io_eprintln is defined by Lean's Init, not linked into unit tests")
+    }
+
+    fn ticks() -> usize {
+        HEARTBEAT.with(|h| h.get())
+    }
+
+    /// spec 013 FR5: the tick counter restarts at zero whenever Lean's runtime resets its own
+    /// (the lean-patches/0060 hook, called where the task manager starts a task), so a check that
+    /// follows a synchronous task counts from zero, as the C++ kernel does.
+    #[test]
+    fn runtime_reset_restarts_the_tick_count() {
+        MAX_HEARTBEAT.with(|m| m.set(0));
+        reset_heartbeat();
+        for _ in 0..5 {
+            assert!(check_heartbeat().is_ok());
+        }
+        assert_eq!(ticks(), 5);
+        slean_kernel_reset_heartbeat();
+        assert_eq!(ticks(), 0);
+    }
+
+    /// spec 013 FR2: the deterministic timeout fires on the first tick past the limit, counted
+    /// from the last reset, and never without a limit.
+    #[test]
+    fn timeout_fires_on_the_first_tick_past_the_limit() {
+        reset_heartbeat();
+        MAX_HEARTBEAT.with(|m| m.set(3));
+        for _ in 0..3 {
+            assert!(check_heartbeat().is_ok());
+        }
+        let timed_out = match check_heartbeat() {
+            Err(e) => matches!(*e, KernelError::DeterministicTimeout),
+            Ok(()) => false,
+        };
+        assert!(timed_out);
+        MAX_HEARTBEAT.with(|m| m.set(0));
+        reset_heartbeat();
+        for _ in 0..10 {
+            assert!(check_heartbeat().is_ok());
+        }
+        reset_heartbeat();
+    }
+}
