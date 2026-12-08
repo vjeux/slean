@@ -1,0 +1,13 @@
+[package]
+name = "lean-obj"
+description = "The tier-1 core of SAFETY.md: Lean object handles with checked access, owned-only construction, make_mut, statics, typed values, monad handles with state guards, safe closures and the macros of the FFI glue. Every unsafe block carries a SAFETY comment; everything above this crate is safe Rust"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+slean-rt = { path = "../slean-rt" }
+
+[dev-dependencies]
+slean-rt = { path = "../slean-rt", features = ["abi"] }
