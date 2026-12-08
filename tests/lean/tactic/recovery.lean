@@ -5,6 +5,8 @@ Error recovery in tactic blocks (Lean/Elab/Tactic/Basic.lean, BuiltinTactic.lean
 the block go on; `all_goals` logs, admits and aborts at the end; `any_goals` keeps the goals it
 failed on; `first`/`<|>` turn recovery off (withoutRecover) for every alternative but the last.
 Each failure shows which goals were left, so the goal lists after recovery are checked too.
+
+spec 022 FR8: error recovery.
 -/
 open Lean Elab Tactic Meta
 

@@ -7,6 +7,8 @@ messages a failed attempt leaves behind:
 - `Tactic.tryCatch` does not restore anything;
 - neither catches a runtime exception (maximum recursion depth), `tryCatchRuntimeEx` does;
 - `observing?`, `first`, `<|>` and `try` restore like `try ... catch`, and traces always survive.
+
+spec 022 FR6, FR7: catch flavours and restore rules.
 -/
 open Lean Elab Tactic Meta
 

@@ -5,6 +5,8 @@ snapshot and moves the step's messages into it, so the order in which messages a
 follows the snapshot tree (nested blocks, `case` with several tags, `next`, `<;>`, macros that
 expand to tactic sequences). `trace.Elab.step` shows `evalTactic`'s trace nodes, macro
 expansions included; `#info_trees` shows the tactic info nodes (goals before and after).
+
+spec 022 FR9: messages, info trees and snapshots.
 -/
 open Lean Elab Tactic Meta
 

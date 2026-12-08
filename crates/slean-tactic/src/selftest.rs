@@ -4,6 +4,8 @@
 //! (`slean_lean_<symbol>`, renamed by `cargo xtask slean` and found at run time). Generic symbols
 //! need this: Lean code calling `Lean.Meta.repeat'` directly gets a specialized copy at its call
 //! site, never the generic code (the specializer copies any callee given a higher-order argument).
+//!
+//! spec 022 FR10: generic code through dictionaries (crates/slean-tactic/tests/lean/repeat.lean).
 
 use slean_rt::lean::lean_object;
 

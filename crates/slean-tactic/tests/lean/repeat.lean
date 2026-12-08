@@ -8,6 +8,8 @@ specialized at its call site, so only these reach the generic code, which takes 
 dictionaries. Both run from the same state on the same goals, in `MetaM`, in `TacticM` and in a
 `StateT Nat MetaM` with a user-defined backtracking instance, and must agree on the result, the
 exception, the goals' final types and assignments and the number of calls of `f`.
+
+spec 022 FR10: generic code through dictionaries.
 -/
 open Lean Meta Elab Tactic
 

@@ -6,6 +6,8 @@ replaceMainGoal, appendGoals, pushGoal, popMainGoal), focus and focusAndDone, sa
 restore, withMainContext, liftMetaTactic, closeMainGoal and its occurs-check error,
 elabTermEnsuringType's mismatch error, tagUntaggedGoals, withoutRecover, and Tactic.run from
 TermElabM.
+
+spec 022 FR7: saveState and restore through the TacticM API.
 -/
 open Lean Elab Tactic Meta
 
