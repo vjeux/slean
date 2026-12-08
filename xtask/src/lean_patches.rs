@@ -260,7 +260,9 @@ pub const PORT_SIGS_USAGE: &str =
       allocation sites.
       --required instead lists the C symbols a port of the module must define, as
       `cargo xtask slean` decides (its initializers, the native code of its public
-      declarations, and whatever other linked code references), each with the declaration's
+      declarations and of their `_redArg` forms, whatever other linked code references, and the
+      `___boxed` wrapper of each, which the interpreter calls first; a port that replaces any
+      other function defines its `___boxed` wrapper too), each with the declaration's
       signature: --obj is `cargo xtask slean`'s object directory (default target/slean/obj),
       and the C++ archives are read from the Lean build that holds --lib.
 ";
@@ -307,14 +309,27 @@ fn required_symbols(
             || s == format!("runtime_initialize_{init}")
             || s == format!("meta_initialize_{init}")
     };
+    // A public declaration and its `_redArg` form: other modules call `_redArg` functions directly,
+    // from C and from IR.
     let is_public_decl = |s: &str| {
         let base = s.strip_suffix("___boxed").unwrap_or(s);
+        let base = base.strip_suffix("___redArg").unwrap_or(base);
         base.starts_with("l_") && !base.starts_with("l___private") && !base.contains("___")
     };
-    Ok(defs
-        .into_iter()
-        .filter(|s| referenced.contains(s) || is_init(s) || is_public_decl(s))
-        .collect())
+    let mut required: BTreeSet<String> = defs
+        .iter()
+        .filter(|s| referenced.contains(*s) || is_init(s) || is_public_decl(s))
+        .cloned()
+        .collect();
+    // The `___boxed` wrapper of every required function: the interpreter calls a declaration's
+    // `___boxed` symbol first, and the original's wrapper would run the renamed original.
+    let boxed: Vec<String> = required
+        .iter()
+        .map(|s| format!("{s}___boxed"))
+        .filter(|b| defs.contains(b))
+        .collect();
+    required.extend(boxed);
+    Ok(required.into_iter().collect())
 }
 
 /// `cargo xtask port-sigs`: see [`PORT_SIGS_USAGE`].
