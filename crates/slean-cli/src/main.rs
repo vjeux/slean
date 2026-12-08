@@ -311,3 +311,41 @@ fn announce_checks() {
         append(log, format!("{{\"crosscheck\": \"{}\"}}\n", esc(&v)));
     }
 }
+
+/// Rust allocations go to the linked Lean runtime's allocator (mimalloc in Lean's runtime and in
+/// slean-rt), which is several times faster than glibc's for the small allocations of slean's
+/// Rust code (import maps, the IR interpreter's interning).
+#[cfg(slean_linked)]
+mod lean_alloc {
+    use std::alloc::{GlobalAlloc, Layout};
+    unsafe extern "C" {
+        fn mi_malloc(size: usize) -> *mut u8;
+        fn mi_malloc_aligned(size: usize, align: usize) -> *mut u8;
+        fn mi_zalloc_aligned(size: usize, align: usize) -> *mut u8;
+        fn mi_realloc_aligned(p: *mut u8, size: usize, align: usize) -> *mut u8;
+        fn mi_free(p: *mut u8);
+    }
+    pub struct LeanAlloc;
+    unsafe impl GlobalAlloc for LeanAlloc {
+        unsafe fn alloc(&self, l: Layout) -> *mut u8 {
+            unsafe {
+                if l.align() <= 8 {
+                    mi_malloc(l.size())
+                } else {
+                    mi_malloc_aligned(l.size(), l.align())
+                }
+            }
+        }
+        unsafe fn alloc_zeroed(&self, l: Layout) -> *mut u8 {
+            unsafe { mi_zalloc_aligned(l.size(), l.align()) }
+        }
+        unsafe fn realloc(&self, p: *mut u8, l: Layout, new_size: usize) -> *mut u8 {
+            unsafe { mi_realloc_aligned(p, new_size, l.align()) }
+        }
+        unsafe fn dealloc(&self, p: *mut u8, _l: Layout) {
+            unsafe { mi_free(p) }
+        }
+    }
+    #[global_allocator]
+    static GLOBAL: LeanAlloc = LeanAlloc;
+}
