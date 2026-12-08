@@ -52,8 +52,9 @@ pub fn entry_points() -> &'static [*const ()] {
 
 /// The monad handles and their runtime operations, for `use slean_meta::prelude::*`.
 pub mod prelude {
-    pub use crate::basic::{MetaM, MetaOps, MetaResult, meta_m};
-    pub use crate::term::{TermM, TermOps, TermResult};
-    pub use slean_core::core_m::{CoreM, CoreOps, CoreResult};
-    pub use slean_core::trace::TraceM;
+    pub use crate::basic_rt::{MetaM, MetaOps};
+    pub use crate::imports::MetaResult;
+    pub use crate::term_rt::{TermM, TermOps, TermResult};
+    pub use slean_core::rt::core_m::{CoreM, CoreOps, CoreResult};
+    pub use slean_core::rt::trace::TraceM;
 }
