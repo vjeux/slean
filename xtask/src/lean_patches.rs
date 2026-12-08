@@ -41,9 +41,15 @@ fn signature(d: &Decl) -> String {
     format!("{kind} ({}) : {:?}", params.join(", "), d.result_type())
 }
 
-/// Whether only the declaring module can refer to the declaration.
+/// Whether only the declaring module refers to the declaration: private declarations and the
+/// compiler's auxiliaries (closed terms, lifted lambdas, specializations), which other modules
+/// only reach by inlining the function that uses them, and `--callers` checks every call that
+/// compiled code really makes.
 fn module_internal(name: &str) -> bool {
-    name.starts_with("_private.") || name.contains("._closed_")
+    name.starts_with("_private.")
+        || name.contains("._closed_")
+        || name.contains("._lam_")
+        || name.contains("._at_.")
 }
 
 fn callees(body: &FnBody, out: &mut BTreeSet<String>) {

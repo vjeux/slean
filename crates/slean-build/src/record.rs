@@ -192,6 +192,17 @@ pub fn pop_frame() -> Option<Recording> {
         .map(Frame::into_recording)
 }
 
+/// Whether recording `read` now would do nothing (no frame, or the frame already read or wrote
+/// it), so that a hook can skip computing its fingerprint.
+pub fn is_recorded(read: &Read) -> bool {
+    CURRENT.with(|c| {
+        c.borrow().last().is_none_or(|f| {
+            let st = f.0.lock().unwrap();
+            st.seen.contains_key(read) || st.written.contains_key(read)
+        })
+    })
+}
+
 /// Records a read in the current frame; a no-op when no frame is current. Reads of state the
 /// frame wrote itself, and repeated reads of the same key, are not recorded.
 #[inline]

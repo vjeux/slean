@@ -169,21 +169,30 @@ fn compare(before: &str, after: &str) {
             None => new += 1,
             Some(old) if old.input == c.input => reused += 1,
             Some(old) => {
-                invalidated += 1;
-                let why = old
+                // The old recording is valid if every read it made sees the same fingerprint
+                // now, whatever the order (a cache warmed differently can reorder reads).
+                let now: HashMap<(&str, &str, &str), &str> = c
                     .reads
                     .iter()
-                    .zip(&c.reads)
-                    .find(|(x, y)| x != y)
-                    .map(|(x, y)| {
-                        if x[..4] == y[..4] {
-                            format!("{} {} {} changed", y[0], y[1], y[2])
-                        } else {
-                            format!("read order changed at {} {}", y[0], y[1])
-                        }
-                    })
-                    .unwrap_or_else(|| "number of reads changed".to_string());
-                *reasons.entry(why).or_default() += 1;
+                    .rev()
+                    .map(|r| ((r[0].as_str(), r[1].as_str(), r[2].as_str()), r[4].as_str()))
+                    .collect();
+                let stale = old.reads.iter().find(|r| {
+                    now.get(&(r[0].as_str(), r[1].as_str(), r[2].as_str())) != Some(&r[4].as_str())
+                });
+                match stale {
+                    None => reused += 1,
+                    Some(r) => {
+                        invalidated += 1;
+                        let why =
+                            if now.contains_key(&(r[0].as_str(), r[1].as_str(), r[2].as_str())) {
+                                format!("{} {} {} changed", r[0], r[1], r[2])
+                            } else {
+                                format!("{} {} {} no longer read", r[0], r[1], r[2])
+                            };
+                        *reasons.entry(why).or_default() += 1;
+                    }
+                }
             }
         }
     }

@@ -325,15 +325,41 @@ fn ext_index(idx: Obj) -> usize {
 }
 
 /// `EnvExtension.getState`: the extension with index `idx` (a `Nat`) and name `name` has state
-/// `s`.
+/// `s`. Inside a keyed read of the same extension, the keyed read covers it.
 ///
 /// # Safety
 /// Called by Lean with a borrowed `Nat`, a borrowed `Name` and an owned state, which it returns.
 pub unsafe extern "C" fn rec_ext_read(idx: Obj, name: Obj, s: Obj) -> Obj {
-    if !in_frame() {
+    if STRUCTURAL.with(|d| d.get()) > 0 || !in_frame() {
         return s;
     }
     let i = ext_index(idx);
+    let covered = KEYED.with(|k| {
+        let mut k = k.borrow_mut();
+        for entry in k.iter_mut().rev() {
+            // SAFETY: both are borrowed `Name`s, alive during the keyed read.
+            if entry.ext == name as usize
+                || unsafe { name_string(name) == name_string(entry.ext as Obj) }
+            {
+                entry.idx = Some(i);
+                return true;
+            }
+        }
+        false
+    });
+    if covered {
+        return s;
+    }
+    if let Some(trace) = std::env::var_os("SLEAN_HOOKS_TRACE_EXT")
+        && unsafe { name_string(name) } == trace.to_string_lossy()
+    {
+        // Who reads this extension whole: the native stack names the Lean functions.
+        eprintln!(
+            "slean-hooks: whole read of {}\n{}",
+            trace.to_string_lossy(),
+            std::backtrace::Backtrace::force_capture()
+        );
+    }
     let read = Read::Ext { ext: i as Fp };
     note(read, || KeyInfo {
         what: "ext",
@@ -345,13 +371,431 @@ pub unsafe extern "C" fn rec_ext_read(idx: Obj, name: Obj, s: Obj) -> Obj {
     s
 }
 
+/// A keyed read in progress: the `Name` object of the extension it reads (borrowed from the
+/// caller for the read's duration), and the extension's index once a whole-state read inside it
+/// showed it.
+struct Keyed {
+    ext: usize,
+    idx: Option<usize>,
+}
+
+thread_local! {
+    static KEYED: RefCell<Vec<Keyed>> = const { RefCell::new(Vec::new()) };
+    /// Nesting depth of structural bookkeeping (a scope's push and pop), during which extension
+    /// reads and writes are not recorded: they leave what the extensions contain unchanged.
+    static STRUCTURAL: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Start of structural bookkeeping (`ScopedEnvExtension.pushScope` and `popScope`).
+///
+/// # Safety
+/// Called by Lean with an owned `Environment`, which it returns.
+pub unsafe extern "C" fn rec_structural_begin(env: Obj) -> Obj {
+    STRUCTURAL.with(|d| d.set(d.get() + 1));
+    env
+}
+
+/// End of structural bookkeeping.
+///
+/// # Safety
+/// Called by Lean with an owned `Environment`, which it returns.
+pub unsafe extern "C" fn rec_structural_end(env: Obj) -> Obj {
+    STRUCTURAL.with(|d| d.set(d.get().saturating_sub(1)));
+    env
+}
+
+/// Reads made by linters, which run in their own frame: they only produce messages, so they
+/// are a separate query and not inputs of the command.
+static LINT_READS: AtomicU64 = AtomicU64::new(0);
+
+/// Keyed reads left open at the end of a command (an exception skipped their end hook).
+static UNBALANCED: AtomicU64 = AtomicU64::new(0);
+
+/// The linters of a command start: their reads go to a frame of their own.
+///
+/// # Safety
+/// Called by Lean with an owned `Command.State`, which it returns.
+pub unsafe extern "C" fn rec_lint_begin(s: Obj) -> Obj {
+    if record::current_frame().is_some() {
+        record::push_frame();
+        LINT_DEPTH.with(|d| d.set(d.get() + 1));
+    }
+    s
+}
+
+/// The linters of a command ended.
+///
+/// # Safety
+/// Called by Lean with an owned `Command.State`, which it returns.
+pub unsafe extern "C" fn rec_lint_end(s: Obj) -> Obj {
+    if LINT_DEPTH.with(|d| d.get()) > 0 {
+        LINT_DEPTH.with(|d| d.set(d.get() - 1));
+        if let Some(rec) = record::pop_frame() {
+            LINT_READS.fetch_add(rec.reads.len() as u64, Ordering::Relaxed);
+        }
+    }
+    s
+}
+
+thread_local! {
+    static LINT_DEPTH: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// The start of a keyed read of the extension named `ext`.
+///
+/// # Safety
+/// Called by Lean with a borrowed `Name` and an owned `Environment`, which it returns.
+pub unsafe extern "C" fn rec_keyed_begin(ext: Obj, env: Obj) -> Obj {
+    KEYED.with(|k| {
+        k.borrow_mut().push(Keyed {
+            ext: ext as usize,
+            idx: None,
+        })
+    });
+    env
+}
+
+/// Feeds a structural fingerprint of a plain-data Lean object graph to `h`: constructors with
+/// their scalars, arrays, scalar arrays and strings. `None` for anything else (closures, thunks,
+/// tasks, references, big numbers), or past `budget` objects.
+///
+/// # Safety
+/// `o` is a Lean object.
+unsafe fn hash_value(h: &mut blake3::Hasher, o: Obj, budget: &mut usize) -> Option<()> {
+    if is_scalar(o) {
+        h.update(b"s");
+        h.update(&(unbox(o) as u64).to_le_bytes());
+        return Some(());
+    }
+    if *budget == 0 {
+        return None;
+    }
+    *budget -= 1;
+    unsafe {
+        let t = tag(o);
+        match t {
+            0..=243 => {
+                let n = (*o).other as usize;
+                let size = (*o).cs_sz as usize;
+                h.update(&[b'c', t, n as u8]);
+                for i in 0..n {
+                    hash_value(h, field(o, i), budget)?;
+                }
+                let scalars = size.checked_sub(8 + 8 * n)?;
+                let p = (o as *const u8).add(8 + 8 * n);
+                h.update(std::slice::from_raw_parts(p, scalars));
+            }
+            246 => {
+                let n = *((o as *const u8).add(8) as *const usize);
+                h.update(b"A");
+                h.update(&(n as u64).to_le_bytes());
+                let data = (o as *const u8).add(24) as *const Obj;
+                for i in 0..n {
+                    hash_value(h, *data.add(i), budget)?;
+                }
+            }
+            248 => {
+                let n = *((o as *const u8).add(8) as *const usize);
+                let elem = ((*o).other & 0x7f) as usize;
+                h.update(b"S");
+                h.update(std::slice::from_raw_parts(
+                    (o as *const u8).add(24),
+                    n * elem,
+                ));
+            }
+            249 => {
+                let s = string(o);
+                h.update(b"t");
+                h.update(&(s.len() as u64).to_le_bytes());
+                h.update(s.as_bytes());
+            }
+            _ => return None,
+        }
+    }
+    Some(())
+}
+
+/// The fingerprint of a keyed read's result, by its `kind` (see `sleanHookKeyedEnd`).
+///
+/// # Safety
+/// `r` has the shape `kind` says.
+unsafe fn keyed_fp(kind: u8, r: Obj) -> Option<Fp> {
+    let mut h = blake3::Hasher::new();
+    unsafe {
+        match kind {
+            0 => {
+                // A `List (AttributeEntry γ)`: the declarations, in order (their values are
+                // closures, functions of the declarations).
+                let mut l = r;
+                while !is_scalar(l) {
+                    let entry = field(l, 0);
+                    h.update(name_string(field(field(entry, 0), 1)).as_bytes());
+                    h.update(b"\0");
+                    l = field(l, 1);
+                }
+            }
+            1 => {
+                let mut budget = 1 << 20;
+                hash_value(&mut h, r, &mut budget)?;
+            }
+            _ => {
+                h.update(&[unbox(r) as u8]);
+            }
+        }
+    }
+    Some(u128::from_le_bytes(
+        h.finalize().as_bytes()[..16].try_into().unwrap(),
+    ))
+}
+
+/// The end of the keyed read of the extension named `ext` at `key`, which found `r`.
+///
+/// # Safety
+/// Called by Lean with two borrowed `Name`s and an owned result of shape `kind`, which it
+/// returns.
+pub unsafe extern "C" fn rec_keyed_end(ext: Obj, key: Obj, kind: u8, r: Obj) -> Obj {
+    let Some(entry) = KEYED.with(|k| k.borrow_mut().pop()) else {
+        return r;
+    };
+    if !in_frame() {
+        return r;
+    }
+    // SAFETY: borrowed `Name`s.
+    let (ext_name, key_name) = unsafe { (name_string(ext), name_string(key)) };
+    let key_fp = record::fp_bytes(key_name.as_bytes());
+    unsafe { finish_keyed(&entry, ext_name, key_fp, key_name, kind, r) };
+    r
+}
+
+/// Like [`rec_keyed_end`], for a read keyed by an `Expr`.
+///
+/// # Safety
+/// Called by Lean with a borrowed `Name`, a borrowed `Expr` and an owned result of shape `kind`,
+/// which it returns.
+pub unsafe extern "C" fn rec_keyed_end_expr(ext: Obj, key: Obj, kind: u8, r: Obj) -> Obj {
+    let Some(entry) = KEYED.with(|k| k.borrow_mut().pop()) else {
+        return r;
+    };
+    if !in_frame() {
+        return r;
+    }
+    // SAFETY: a borrowed `Name` and a borrowed `Expr`.
+    let ext_name = unsafe { name_string(ext) };
+    let mut eh = ExprHasher {
+        h: blake3::Hasher::new(),
+        ids: HashMap::new(),
+        budget: 1 << 20,
+    };
+    let key_fp = match unsafe { eh.expr(key) } {
+        Some(()) => u128::from_le_bytes(eh.h.finalize().as_bytes()[..16].try_into().unwrap()),
+        None => {
+            // An unhashable key: fall back to the whole extension.
+            if let Some(i) = entry.idx {
+                record_whole_ext(i, &ext_name);
+            }
+            return r;
+        }
+    };
+    unsafe { finish_keyed(&entry, ext_name, key_fp, hex(key_fp), kind, r) };
+    r
+}
+
+fn record_whole_ext(i: usize, ext_name: &str) {
+    let read = Read::Ext { ext: i as Fp };
+    note(read, || KeyInfo {
+        what: "ext",
+        name: ext_name.to_string(),
+        kind: None,
+    });
+    record::record(read, ext_version(i));
+}
+
+/// Records the keyed read of `ext_name` at `key_fp` that found `r`, or the whole extension when
+/// `r` cannot be fingerprinted.
+///
+/// # Safety
+/// `r` has the shape `kind` says.
+unsafe fn finish_keyed(
+    entry: &Keyed,
+    ext_name: String,
+    key_fp: Fp,
+    key_label: String,
+    kind: u8,
+    r: Obj,
+) {
+    let keyed = Read::ExtKey {
+        ext: record::fp_bytes(ext_name.as_bytes()),
+        key: key_fp,
+    };
+    if record::is_recorded(&keyed) {
+        return;
+    }
+    match unsafe { keyed_fp(kind, r) } {
+        Some(fp) => {
+            note(keyed, || KeyInfo {
+                what: "keyed",
+                name: format!("{ext_name} {key_label}"),
+                kind: None,
+            });
+            record::record(keyed, fp);
+        }
+        None => {
+            // Not plain data: fall back to the whole extension, as without the keyed hook.
+            if let Some(i) = entry.idx {
+                record_whole_ext(i, &ext_name);
+            }
+        }
+    }
+}
+
+/// A fingerprint of an `Expr` that does not depend on the identities of its free variables and
+/// metavariables (numbered by first appearance), nor on its cached data (whose hash mixes those
+/// identities in).
+struct ExprHasher {
+    h: blake3::Hasher,
+    ids: HashMap<String, u64>,
+    budget: usize,
+}
+
+impl ExprHasher {
+    fn id(&mut self, name: String) {
+        let n = self.ids.len() as u64;
+        let i = *self.ids.entry(name).or_insert(n);
+        self.h.update(&i.to_le_bytes());
+    }
+
+    fn name(&mut self, n: Obj) {
+        // SAFETY: callers pass `Name` fields.
+        let s = unsafe { name_string(n) };
+        self.h.update(&(s.len() as u64).to_le_bytes());
+        self.h.update(s.as_bytes());
+    }
+
+    fn nat(&mut self, n: Obj) -> Option<()> {
+        if !is_scalar(n) {
+            return None;
+        }
+        self.h.update(&(unbox(n) as u64).to_le_bytes());
+        Some(())
+    }
+
+    /// # Safety
+    /// `l` is a `Level`.
+    unsafe fn level(&mut self, l: Obj) -> Option<()> {
+        if is_scalar(l) {
+            self.h.update(b"z");
+            return Some(());
+        }
+        unsafe {
+            match tag(l) {
+                0 => {
+                    self.h.update(b"z");
+                }
+                1 => {
+                    self.h.update(b"S");
+                    self.level(field(l, 0))?;
+                }
+                2 | 3 => {
+                    self.h.update(if tag(l) == 2 { b"M" } else { b"I" });
+                    self.level(field(l, 0))?;
+                    self.level(field(l, 1))?;
+                }
+                4 => {
+                    self.h.update(b"P");
+                    self.name(field(l, 0));
+                }
+                5 => {
+                    self.h.update(b"?");
+                    self.id(name_string(field(l, 0)));
+                }
+                _ => return None,
+            }
+        }
+        Some(())
+    }
+
+    /// # Safety
+    /// `e` is an `Expr`.
+    unsafe fn expr(&mut self, e: Obj) -> Option<()> {
+        if is_scalar(e) || self.budget == 0 {
+            return None;
+        }
+        self.budget -= 1;
+        unsafe {
+            match tag(e) {
+                0 => {
+                    self.h.update(b"b");
+                    self.nat(field(e, 0))?;
+                }
+                1 | 2 => {
+                    self.h.update(if tag(e) == 1 { b"f" } else { b"m" });
+                    self.id(name_string(field(e, 0)));
+                }
+                3 => {
+                    self.h.update(b"s");
+                    self.level(field(e, 0))?;
+                }
+                4 => {
+                    self.h.update(b"c");
+                    self.name(field(e, 0));
+                    let mut us = field(e, 1);
+                    while !is_scalar(us) {
+                        self.level(field(us, 0))?;
+                        us = field(us, 1);
+                    }
+                }
+                5 => {
+                    self.h.update(b"a");
+                    self.expr(field(e, 0))?;
+                    self.expr(field(e, 1))?;
+                }
+                6 | 7 => {
+                    self.h.update(if tag(e) == 6 { b"l" } else { b"p" });
+                    self.name(field(e, 0));
+                    self.expr(field(e, 1))?;
+                    self.expr(field(e, 2))?;
+                    // `binderInfo`, after the 8-byte `data`.
+                    self.h.update(&[(scalar_u64(e, 8) & 0xff) as u8]);
+                }
+                8 => {
+                    self.h.update(b"e");
+                    self.name(field(e, 0));
+                    self.expr(field(e, 1))?;
+                    self.expr(field(e, 2))?;
+                    self.expr(field(e, 3))?;
+                    self.h.update(&[(scalar_u64(e, 8) & 0xff) as u8]);
+                }
+                9 => {
+                    self.h.update(b"i");
+                    let mut budget = 1 << 16;
+                    hash_value(&mut self.h, field(e, 0), &mut budget)?;
+                }
+                10 => {
+                    self.h.update(b"d");
+                    let mut budget = 1 << 16;
+                    hash_value(&mut self.h, field(e, 0), &mut budget)?;
+                    self.expr(field(e, 1))?;
+                }
+                11 => {
+                    self.h.update(b"j");
+                    self.name(field(e, 0));
+                    self.nat(field(e, 1))?;
+                    self.expr(field(e, 2))?;
+                }
+                _ => return None,
+            }
+        }
+        Some(())
+    }
+}
+
 /// `EnvExtension.setState` / `modifyState` on the extension with index `idx`.
 ///
 /// # Safety
 /// Called by Lean with a borrowed `Nat`, a borrowed `Name` and an owned extension array, which
 /// it returns.
 pub unsafe extern "C" fn rec_ext_write(idx: Obj, name: Obj, exts: Obj) -> Obj {
-    if record::current_frame().is_some() {
+    if STRUCTURAL.with(|d| d.get()) == 0 && record::current_frame().is_some() {
         let i = ext_index(idx);
         let read = Read::Ext { ext: i as Fp };
         note(read, || KeyInfo {
@@ -438,6 +882,15 @@ pub unsafe extern "C" fn rec_command_end(pos: Obj, s: Obj) -> Obj {
     let Some(rec) = record::pop_frame() else {
         return s;
     };
+    // A keyed read that an exception interrupted never reached its end hook; it must not keep
+    // covering reads in later commands.
+    KEYED.with(|k| {
+        let mut k = k.borrow_mut();
+        if !k.is_empty() {
+            UNBALANCED.fetch_add(k.len() as u64, Ordering::Relaxed);
+            k.clear();
+        }
+    });
     let syntax = COMMANDS.with(|c| c.borrow_mut().pop()).unwrap_or(0);
     // The command's input fingerprint: its syntax and everything it read, in order.
     let mut h = blake3::Hasher::new();
@@ -525,10 +978,12 @@ fn log_line(
         })
         .collect();
     Some(format!(
-        "{{\"pos\":{pos},\"syntax\":\"{}\",\"input\":\"{}\",\"unframed\":{},\"reads\":[{}],\"writes\":[{}]}}",
+        "{{\"pos\":{pos},\"syntax\":\"{}\",\"input\":\"{}\",\"unframed\":{},\"lint\":{},\"unbalanced\":{},\"reads\":[{}],\"writes\":[{}]}}",
         hex(syntax),
         hex(input),
         UNFRAMED.load(Ordering::Relaxed),
+        LINT_READS.load(Ordering::Relaxed),
+        UNBALANCED.load(Ordering::Relaxed),
         reads.join(","),
         written.join(",")
     ))
@@ -564,6 +1019,13 @@ pub struct Hooks {
     ext_write: ExtHook,
     command_begin: ObjHook,
     command_end: ObjHook,
+    keyed_begin: ObjHook,
+    keyed_end: unsafe extern "C" fn(Obj, Obj, u8, Obj) -> Obj,
+    structural_begin: unsafe extern "C" fn(Obj) -> Obj,
+    structural_end: unsafe extern "C" fn(Obj) -> Obj,
+    lint_begin: unsafe extern "C" fn(Obj) -> Obj,
+    lint_end: unsafe extern "C" fn(Obj) -> Obj,
+    keyed_end_expr: unsafe extern "C" fn(Obj, Obj, u8, Obj) -> Obj,
 }
 
 /// The recorders of this crate, in the layout `slean_hooks_register` expects.
@@ -577,6 +1039,13 @@ pub static HOOKS: Hooks = Hooks {
     ext_write: rec_ext_write,
     command_begin: rec_command_begin,
     command_end: rec_command_end,
+    keyed_begin: rec_keyed_begin,
+    keyed_end: rec_keyed_end,
+    structural_begin: rec_structural_begin,
+    structural_end: rec_structural_end,
+    lint_begin: rec_lint_begin,
+    lint_end: rec_lint_end,
+    keyed_end_expr: rec_keyed_end_expr,
 };
 
 unsafe extern "C" {

@@ -90,7 +90,19 @@ Precision comes from keyed reads; **completeness comes from the choke points**. 
 - Every command reads about ten extensions whole: the macro and command-elaborator tables, `declRangeExt`, the linters' state, Mathlib's tactic-analysis framework.
 - A declaration whose name has a namespace prefix (`theorem Ne.lt_of_le`) is elaborated inside that namespace, and the scope's push and pop write all of the roughly 100 scoped extensions without changing what any of them contains.
 
-So with whole-extension reads, a one-line proof edit at command 62 invalidates all 212 later commands, exactly the 213 that Lean's server re-elaborates (`slean-hooks-report --compare`). Precision needs keyed hooks in the accessors those reads go through (`KeyedDeclsAttribute.getEntries` by syntax kind, `MapDeclarationExtension.find?` by declaration, the linters' lookups), fingerprinting the entries found, which a scope's push and pop leave unchanged. That is the next patch.
+So with whole-extension reads, a one-line proof edit at command 62 invalidates all 212 later commands, exactly the 213 that Lean's server re-elaborates (`slean-hooks-report --compare`). Precision needs keyed hooks in the accessors those reads go through, fingerprinting the entries found, which a scope's push and pop leave unchanged. Adding them round by round, each time to the accessors behind the most frequent first stale read (same edit, same file, Dec 8 2026):
+
+| hooks added | reused | invalidated |
+|---|---|---|
+| whole-extension reads only | 62 | 212 |
+| keyed reads: `KeyedDeclsAttribute.getEntries` (by syntax kind), `MapDeclarationExtension.find?`/`contains`, `TagDeclarationExtension.isTagged`, parametric attributes, `isReservedName` (by name) | 62 | 212 |
+| IR declarations, extra module uses, namespaces, reducibility status | 62 | 212 |
+| the write-once checks inside `insert`/`tag`/`setValue`, enum attributes, class and structure info | 67 | 207 |
+| linters in a frame of their own (they only produce messages); a scope's push and pop as bookkeeping, neither read nor write | 107 | 167 |
+| type class instances by query (`getInstances`, keyed by the query with free variables and metavariables numbered by appearance) | 112 | 162 |
+| namespace activation as bookkeeping unless the namespace has scoped entries; unification hints by query | 128 | 146 |
+
+Lean's server reuses 62. What remains is a long tail, led by Mathlib's own extensions (`to_dual`'s translation table, 72 commands, a Batteries `NameMapExtension` that Lean's patches cannot key) and caches whose content is an input by design (the auxiliary-lemma and matcher caches, which reuse names). For extensions no hook can key, the fallback must be versioned by content rather than by writer: a write that adds the same entries as before (a proof edit leaves `to_dual`'s name translations unchanged) must not invalidate readers. slean's frontend has the per-command entry deltas (section 5) to do exactly that; the prototype versions by writer inputs, a strict over-approximation.
 
 **Order is part of what is read.** The values stored at a trie node are kept in the order the environment presents them, which in Lean is the depth-first post-order of the importing file's own import list (`importModulesCore`), then local insertion order; slean-db reproduces that order per environment. The Merkle hash covers the order, so an `Index` read captures the order of the candidates the lookup saw: reversing the tie order among equal-priority instances or simp lemmas breaks 86% of the files of a 794-file project, and with order in the fingerprint a cache entry is never reused where the order differs. Correctness does not depend on which order rule Lean or slean uses; sharing does: two files reuse each other's results for a lookup when the candidates it saw come out in the same order, which holds whenever their modules keep the same relative order. slean reproduces Lean's import order exactly (ARCHITECTURE.md); a canonical order would only be a later opt-in.
 

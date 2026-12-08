@@ -1,8 +1,194 @@
+diff --git a/src/Lean/Attributes.lean b/src/Lean/Attributes.lean
+index f3d63bc..2696fdd 100644
+--- a/src/Lean/Attributes.lean
++++ b/src/Lean/Attributes.lean
+@@ -310,6 +310,8 @@ namespace ParametricAttribute
+ def getParamFromExt? [Inhabited α]
+     (ext : PersistentEnvExtension (Name × α) (Name × α) (List Name × NameMap α))
+     (preserveOrder : Bool) (env : Environment) (decl : Name) : Option α :=
++  let env := Environment.sleanHookKeyedBegin ext.toEnvExtension.name env
++  Environment.sleanHookKeyedEnd ext.toEnvExtension.name decl 1 <|
+   match env.getModuleIdxFor? decl with
+   | some modIdx =>
+     let entry? := if preserveOrder then
+@@ -328,7 +330,8 @@ def setParamFromExt
+   (ext : PersistentEnvExtension (Name × α) (Name × α) (List Name × NameMap α)) (attr : AttributeImpl) (env : Environment) (decl : Name) (param : α) : Except String Environment :=
+   if (env.getModuleIdxFor? decl).isSome then
+     Except.error (s!"Failed to add parametric attribute `[{attr.name}]` to `{decl}`: Declaration is in an imported module")
+-  else if ((ext.getState env).2.find? decl).isSome then
++  else if Environment.sleanHookKeyedEnd ext.toEnvExtension.name decl 2
++      ((ext.getState (Environment.sleanHookKeyedBegin ext.toEnvExtension.name env)).2.find? decl).isSome then
+     Except.error (s!"Failed to add parametric attribute `[{attr.name}]` to `{decl}`: Attribute has already been set")
+   else
+     Except.ok (ext.addEntry env (decl, param))
+@@ -391,6 +394,8 @@ def registerEnumAttributes (attrDescrs : List (Name × String × α))
+ namespace EnumAttributes
+ 
+ def getValue [Inhabited α] (attr : EnumAttributes α) (env : Environment) (decl : Name) : Option α :=
++  let env := Environment.sleanHookKeyedBegin attr.ext.toEnvExtension.name env
++  Environment.sleanHookKeyedEnd attr.ext.toEnvExtension.name decl 1 <|
+   match env.getModuleIdxFor? decl with
+   | some modIdx =>
+     match (attr.ext.getModuleEntries env modIdx).binSearch (decl, default) (fun a b => Name.quickLt a.1 b.1) with
+@@ -404,7 +409,9 @@ def setValue (attrs : EnumAttributes α) (env : Environment) (decl : Name) (val
+     throw s!"{pfx}: Declaration is in an imported module"
+   unless attrs.ext.toEnvExtension.asyncMayModify env decl do
+     throw s!"{pfx}: Declaration is not from this async context `{env.asyncPrefix?}`"
+-  if ((attrs.ext.getState (asyncDecl := decl) env).find? decl).isSome then
++  if Environment.sleanHookKeyedEnd attrs.ext.toEnvExtension.name decl 2
++      ((attrs.ext.getState (asyncDecl := decl)
++        (Environment.sleanHookKeyedBegin attrs.ext.toEnvExtension.name env)).find? decl).isSome then
+     throw s!"{pfx}: Attribute has already been set"
+   return attrs.ext.addEntry (asyncDecl := decl) env (decl, val)
+ 
+diff --git a/src/Lean/Class.lean b/src/Lean/Class.lean
+index cc6b465..369b656 100644
+--- a/src/Lean/Class.lean
++++ b/src/Lean/Class.lean
+@@ -76,10 +76,14 @@ builtin_initialize classExtension : SimplePersistentEnvExtension ClassEntry Clas
+ 
+ /-- Return `true` if `n` is the name of type class in the given environment. -/
+ def isClass (env : Environment) (n : Name) : Bool :=
++  let env := Environment.sleanHookKeyedBegin classExtension.toEnvExtension.name env
++  Environment.sleanHookKeyedEnd classExtension.toEnvExtension.name n 2 <|
+   (classExtension.getState env).outParamMap.contains n
+ 
+ /-- If `declName` is a class, return the position of its `outParams`. -/
+ def getOutParamPositions? (env : Environment) (declName : Name) : Option (Array Nat) :=
++  let env := Environment.sleanHookKeyedBegin classExtension.toEnvExtension.name env
++  Environment.sleanHookKeyedEnd classExtension.toEnvExtension.name declName 1 <|
+   (classExtension.getState env).outParamMap.find? declName
+ 
+ /-- Return `true` if the given `declName` is a type class with output parameters. -/
+@@ -90,6 +94,8 @@ def hasOutParams (env : Environment) (declName : Name) : Bool :=
+ 
+ /-- If `declName` is a class, return the positions of universe level parameters that only appear in output parameter types. -/
+ def getOutLevelParamPositions? (env : Environment) (declName : Name) : Option (Array Nat) :=
++  let env := Environment.sleanHookKeyedBegin classExtension.toEnvExtension.name env
++  Environment.sleanHookKeyedEnd classExtension.toEnvExtension.name declName 1 <|
+   (classExtension.getState env).outLevelParamMap.find? declName
+ 
+ /--
+diff --git a/src/Lean/Compiler/IR/CompilerM.lean b/src/Lean/Compiler/IR/CompilerM.lean
+index 228b06a..d476b37 100644
+--- a/src/Lean/Compiler/IR/CompilerM.lean
++++ b/src/Lean/Compiler/IR/CompilerM.lean
+@@ -140,10 +140,14 @@ private def exportIREntries (env : Environment) : Array (Name × Array EnvExtens
+     (modPkgExt.name, modPkg)]
+ 
+ def findEnvDecl (env : Environment) (declName : Name) : Option Decl :=
++  let env := Environment.sleanHookKeyedBegin declMapExt.toEnvExtension.name env
++  Environment.sleanHookKeyedEnd declMapExt.toEnvExtension.name declName 1 <|
+   Compiler.LCNF.findExtEntry? env declMapExt declName findAtSorted? (·.2.find?)
+ 
+ @[export lean_ir_find_env_decl]
+ private def findInterpDecl (env : Environment) (declName : Name) : Option Decl :=
++  let env := Environment.sleanHookKeyedBegin declMapExt.toEnvExtension.name env
++  Environment.sleanHookKeyedEnd declMapExt.toEnvExtension.name declName 1 <|
+   -- This function is never used in `leanir`, so no need for `findExtEntry?`
+   match env.getModuleIdxFor? declName with
+   | some modIdx =>
+@@ -157,6 +161,8 @@ private def findInterpDecl (env : Environment) (declName : Name) : Option Decl :
+ @[export lean_ir_find_env_decl_boxed]
+ private def findInterpDeclBoxed (env : Environment) (declName : Name) : Option Decl :=
+   let boxed := Compiler.LCNF.mkBoxedName declName
++  let env := Environment.sleanHookKeyedBegin declMapExt.toEnvExtension.name env
++  Environment.sleanHookKeyedEnd declMapExt.toEnvExtension.name boxed 1 <|
+   -- Important: get module index of base name, not boxed version. Usually the interpreter never
+   -- does negative lookups except in the case of `call_boxed` which must check whether a boxed
+   -- version exists. If `declName` exists as an imported declaration but `declName'` doesn't, the
+@@ -171,6 +177,8 @@ private def findInterpDeclBoxed (env : Environment) (declName : Name) : Option D
+ 
+ @[export lean_has_compile_error]
+ private def hasCompileError (env : Environment) (constName : Name) : Bool :=
++  let env := Environment.sleanHookKeyedBegin declMapExt.toEnvExtension.name env
++  Environment.sleanHookKeyedEnd declMapExt.toEnvExtension.name constName 2 <|
+   match env.getModuleIdxFor? constName with
+   | some _ => false  -- Compile errors in imports would have stopped the build before this point
+   -- TODO: do we need to store failures as a separate state? Not if we make sure to only ever
+diff --git a/src/Lean/Elab/Command.lean b/src/Lean/Elab/Command.lean
+index b9e0e17..bffb5bc 100644
+--- a/src/Lean/Elab/Command.lean
++++ b/src/Lean/Elab/Command.lean
+@@ -542,12 +542,21 @@ def wrapAsyncAsSnapshot {α : Type} (act : α → CommandElabM Unit) (cancelTk?
+ def logSnapshotTask (task : Language.SnapshotTask Language.SnapshotTree) : CommandElabM Unit :=
+   modify fun s => { s with snapshotTasks := s.snapshotTasks.push task }
+ 
++/-- slean hook: the linters of a command start (slean's `lean-patches/`). The identity on `s`. -/
++@[extern "slean_hook_lint_begin"]
++opaque sleanHookLintBegin (s : State) : State
++/-- slean hook: the linters of a command ended. The identity on `s`. -/
++@[extern "slean_hook_lint_end"]
++opaque sleanHookLintEnd (s : State) : State
++
+ open Language in
+ def runLintersAsync (stx : Syntax) : CommandElabM Unit := do
+   let lintersCodeQualityEntriesPromise ← IO.Promise.new (α := Array Linter.CodeQualityLogEntry)
+   if !Elab.async.get (← getOptions) then
+     withoutModifyingEnv do
++      modify sleanHookLintBegin
+       runLinters stx (codeQualityEntriesPromise? := lintersCodeQualityEntriesPromise)
++      modify sleanHookLintEnd
+       modify fun s => { s with codeQualityEntryTasks :=
+         s.codeQualityEntryTasks.push (lintersCodeQualityEntriesPromise.resultD #[]) }
+     return
+diff --git a/src/Lean/EnvExtension.lean b/src/Lean/EnvExtension.lean
+index c20ac0c..3dfd3f2 100644
+--- a/src/Lean/EnvExtension.lean
++++ b/src/Lean/EnvExtension.lean
+@@ -120,13 +120,17 @@ def tag (ext : TagDeclarationExtension) (env : Environment) (declName : Name) :
+     assert! env.getModuleIdxFor? declName |>.isNone -- See comment at `TagDeclarationExtension`
+     -- Only the state visible on this branch, as in `MapDeclarationExtension.insert`: a tag added on
+     -- the still-running branch of `declName` is missed, which only costs a superfluous log entry.
+-    if ext.getState (asyncMode := .local) env |>.contains declName then
++    if Environment.sleanHookKeyedEnd ext.toEnvExtension.name declName 2
++        (ext.getState (asyncMode := .local)
++          (Environment.sleanHookKeyedBegin ext.toEnvExtension.name env) |>.contains declName) then
+       env
+     else
+       ext.addEntry (asyncDecl := declName) (log := .decl declName) env declName
+ 
+ def isTagged (ext : TagDeclarationExtension) (env : Environment) (declName : Name)
+     (asyncMode := ext.toEnvExtension.asyncMode) : Bool :=
++  let env := Environment.sleanHookKeyedBegin ext.toEnvExtension.name env
++  Environment.sleanHookKeyedEnd ext.toEnvExtension.name declName 2 <|
+   match env.getModuleIdxFor? declName with
+   | some modIdx => (ext.getModuleEntries env modIdx).binSearchContains declName Name.quickLt
+   | none        => (ext.getState (asyncMode := asyncMode) (asyncDecl := declName) env).contains declName
+@@ -182,7 +186,9 @@ def insert (ext : MapDeclarationExtension α) (env : Environment) (declName : Na
+   -- write. This still catches every double write whose first write is visible here, in particular
+   -- all sequential ones; it misses only a first write made on that still-running branch.
+   else if !allowOverwrite &&
+-      (ext.toPersistentEnvExtension.getState (asyncMode := .local) env).contains declName then
++      Environment.sleanHookKeyedEnd ext.toEnvExtension.name declName 2
++        ((ext.toPersistentEnvExtension.getState (asyncMode := .local)
++          (Environment.sleanHookKeyedBegin ext.toEnvExtension.name env)).contains declName) then
+     panic! s!"cannot insert `{declName}` into `{ext.name}`, it is already present; \
+       declaration-keyed extension entries are write-once (pass `allowOverwrite := true` if this \
+       update is intended)"
+@@ -191,6 +197,8 @@ def insert (ext : MapDeclarationExtension α) (env : Environment) (declName : Na
+ 
+ def find? [Inhabited α] (ext : MapDeclarationExtension α) (env : Environment) (declName : Name)
+     (asyncMode := ext.toEnvExtension.asyncMode) (level := OLeanLevel.exported) : Option α :=
++  let env := Environment.sleanHookKeyedBegin ext.toEnvExtension.name env
++  Environment.sleanHookKeyedEnd ext.toEnvExtension.name declName 1 <|
+   match env.getModuleIdxFor? declName with
+   | some modIdx =>
+     match (ext.getModuleEntries (level := level) env modIdx).binSearch (declName, default) (fun a b => Name.quickLt a.1 b.1) with
+@@ -200,6 +208,8 @@ def find? [Inhabited α] (ext : MapDeclarationExtension α) (env : Environment)
+ 
+ def contains [Inhabited α] (ext : MapDeclarationExtension α) (env : Environment) (declName : Name)
+     (asyncMode := ext.toEnvExtension.asyncMode) : Bool :=
++  let env := Environment.sleanHookKeyedBegin ext.toEnvExtension.name env
++  Environment.sleanHookKeyedEnd ext.toEnvExtension.name declName 2 <|
+   match env.getModuleIdxFor? declName with
+   | some modIdx => (ext.getModuleEntries env modIdx).binSearchContains (declName, default) (fun a b => Name.quickLt a.1 b.1)
+   | none        => (ext.getState (asyncMode := asyncMode) (asyncDecl := declName) env).contains declName
 diff --git a/src/Lean/Environment.lean b/src/Lean/Environment.lean
-index 1dc15fc..44eaf2e 100644
+index 1dc15fc..1128c6b 100644
 --- a/src/Lean/Environment.lean
 +++ b/src/Lean/Environment.lean
-@@ -942,6 +942,24 @@ private def findTaskCore (env : Environment) (n : Name) (skipRealize := false) :
+@@ -942,6 +942,56 @@ private def findTaskCore (env : Environment) (n : Name) (skipRealize := false) :
      -- see `findAsyncCore?`
      .pure <| .ofConstantInfo <$> (env.base.get env |>.constants.map₂.find? n)
  
@@ -23,11 +209,43 @@ index 1dc15fc..44eaf2e 100644
 +/-- slean hook: `contains` looked up `n`. The identity on `r`. -/
 +@[extern "slean_hook_const_exists"]
 +opaque sleanHookConstExists (n : @& Name) (r : Bool) : Bool
++/--
++slean hook: a keyed read of the extension named `ext` starts, given the environment it reads; until
++the matching `sleanHookKeyedEnd`, reads of that extension's whole state are covered by the keyed
++read. The identity on `env`.
++-/
++@[extern "slean_hook_keyed_begin"]
++opaque sleanHookKeyedBegin (ext : @& Name) (env : Environment) : Environment
++/--
++slean hook: the keyed read of the extension named `ext` at `key` found `r`, whose shape `kind`
++describes (0: a list of `KeyedDeclsAttribute` entries; 1: plain data; 2: a `Bool`). The identity
++on `r`.
++-/
++@[extern "slean_hook_keyed_end"]
++opaque sleanHookKeyedEnd {α : Type} [Nonempty α] (ext : @& Name) (key : @& Name) (kind : UInt8)
++    (r : α) : α
++/--
++slean hook: like `sleanHookKeyedEnd`, for a read keyed by an expression (such as a type class
++query); free variables and metavariables in `key` are identified by their order of appearance.
++-/
++@[extern "slean_hook_keyed_end_expr"]
++opaque sleanHookKeyedEndExpr {α : Type} [Nonempty α] (ext : @& Name) (key : @& Expr) (kind : UInt8)
++    (r : α) : α
++/--
++slean hook: bookkeeping that leaves what extensions contain unchanged (a scope's push and pop)
++starts; until `sleanHookStructuralEnd`, extension reads and writes are not recorded. The identity
++on `env`.
++-/
++@[extern "slean_hook_structural_begin"]
++opaque sleanHookStructuralBegin (env : Environment) : Environment
++/-- slean hook: the bookkeeping started by `sleanHookStructuralBegin` ended. The identity on `env`. -/
++@[extern "slean_hook_structural_end"]
++opaque sleanHookStructuralEnd (env : Environment) : Environment
 +
  /--
  Looks up the given declaration name in the environment, avoiding forcing any in-progress elaboration
  tasks unless necessary. This can usually be done efficiently because `addConstAsync` ensures that
-@@ -956,10 +974,11 @@ negative lookups are as fast as positive ones.
+@@ -956,10 +1006,11 @@ negative lookups are as fast as positive ones.
  
  Use `findTask` instead if any blocking should be avoided.
  -/
@@ -41,7 +259,7 @@ index 1dc15fc..44eaf2e 100644
    findAsyncCore? (skipRealize := skipRealize) env n
  
  /-- Like `findAsync?` but returns a task instead of resorting to blocking. -/
-@@ -973,16 +992,18 @@ def findTask (env : Environment) (n : Name) (skipRealize := false) : Task (Optio
+@@ -973,16 +1024,18 @@ def findTask (env : Environment) (n : Name) (skipRealize := false) : Task (Optio
  Like `findAsync` but blocks on everything but the constant's body (if any), which is not accessible
  through the result.
  -/
@@ -64,7 +282,7 @@ index 1dc15fc..44eaf2e 100644
    env.findAsyncCore? n (skipRealize := skipRealize) |>.map (·.toConstantInfo)
  
  /-- Checks if, in the public scope (`Environment.isExporting`), the given name refers to a
-@@ -1304,7 +1325,10 @@ blocking on realizations, which should always be brought into scope by running `
+@@ -1304,7 +1357,10 @@ blocking on realizations, which should always be brought into scope by running `
  does its own, optimized existence check.
  -/
  def contains (env : Environment) (n : Name) (skipRealize := true) : Bool :=
@@ -76,7 +294,7 @@ index 1dc15fc..44eaf2e 100644
  
  /--
  Checks whether the given declaration is known on the current branch, in which case `findAsync?` will
-@@ -1585,9 +1609,23 @@ where
+@@ -1585,9 +1641,23 @@ where
  
  private def invalidExtMsg := "invalid environment extension has been accessed"
  
@@ -101,7 +319,7 @@ index 1dc15fc..44eaf2e 100644
    else
      -- do not return an empty array on panic, avoiding follow-up out-of-bounds accesses
      have : Inhabited (Array EnvExtensionState) := ⟨exts⟩
-@@ -1595,7 +1633,7 @@ private unsafe def setStateImpl {σ} (ext : EnvExtension σ) (exts : Array EnvEx
+@@ -1595,7 +1665,7 @@ private unsafe def setStateImpl {σ} (ext : EnvExtension σ) (exts : Array EnvEx
  
  private unsafe def modifyStateImpl {σ : Type} (ext : EnvExtension σ) (exts : Array EnvExtensionState) (f : σ → σ) : Array EnvExtensionState :=
    if ext.idx < exts.size then
@@ -110,7 +328,7 @@ index 1dc15fc..44eaf2e 100644
        let s : σ := unsafeCast s
        let s : σ := f s
        unsafeCast s
-@@ -1606,7 +1644,7 @@ private unsafe def modifyStateImpl {σ : Type} (ext : EnvExtension σ) (exts : A
+@@ -1606,7 +1676,7 @@ private unsafe def modifyStateImpl {σ : Type} (ext : EnvExtension σ) (exts : A
  
  private unsafe def getStateImpl {σ} [Inhabited σ] (ext : EnvExtension σ) (exts : Array EnvExtensionState) : σ :=
    if h : ext.idx < exts.size then
@@ -119,6 +337,37 @@ index 1dc15fc..44eaf2e 100644
    else
      panic! invalidExtMsg
  
+diff --git a/src/Lean/ExtraModUses.lean b/src/Lean/ExtraModUses.lean
+index 34069ca..4c194ff 100644
+--- a/src/Lean/ExtraModUses.lean
++++ b/src/Lean/ExtraModUses.lean
+@@ -86,7 +86,9 @@ public def copyExtraModUses (src dest : Environment) : Environment := Id.run do
+ 
+ def recordExtraModUseCore (mod : Name) (isMeta : Bool) (hint : Name := .anonymous) : m Unit := do
+   let entry := { module := mod, isExported := (← getEnv).isExporting, isMeta }
+-  if !(extraModUses.getState (asyncMode := .local) (← getEnv)).contains entry then
++  let env := Environment.sleanHookKeyedBegin extraModUses.toEnvExtension.name (← getEnv)
++  if !(Environment.sleanHookKeyedEnd extraModUses.toEnvExtension.name mod 2 <|
++      (extraModUses.getState (asyncMode := .local) env).contains entry) then
+     trace[extraModUses] "recording {if entry.isExported then "public" else "private"} \
+       {if isMeta then "meta" else "regular"} extra mod use {mod}\
+       {if hint.isAnonymous then m!"" else m!" of {hint}"}"
+diff --git a/src/Lean/KeyedDeclsAttribute.lean b/src/Lean/KeyedDeclsAttribute.lean
+index a9aa80b..da860ff 100644
+--- a/src/Lean/KeyedDeclsAttribute.lean
++++ b/src/Lean/KeyedDeclsAttribute.lean
+@@ -175,8 +175,11 @@ protected unsafe def init {γ} (df : Def γ) (attrDeclName : Name := by exact de
+ 
+ /-- Retrieve entries tagged with `[attr key]` or `[builtinAttr key]`. -/
+ def getEntries {γ} (attr : KeyedDeclsAttribute γ) (env : Environment) (key : Name) : List (AttributeEntry γ) :=
++  let extName := attr.ext.ext.toEnvExtension.name
++  let env := Environment.sleanHookKeyedBegin extName env
+   let s := attr.ext.getState env
+   let attrs := s.table.findD key []
++  Environment.sleanHookKeyedEnd extName key 0 <|
+   if s.erased.isEmpty then
+     attrs
+   else
 diff --git a/src/Lean/Language/Lean.lean b/src/Lean/Language/Lean.lean
 index 85743c0..f99db3c 100644
 --- a/src/Lean/Language/Lean.lean
@@ -157,11 +406,194 @@ index 85743c0..f99db3c 100644
      let mut messages := cmdState.messages
      if !output.isEmpty then
        messages := messages.add {
+diff --git a/src/Lean/Meta/SynthInstance.lean b/src/Lean/Meta/SynthInstance.lean
+index 43581c3..e9bf081 100644
+--- a/src/Lean/Meta/SynthInstance.lean
++++ b/src/Lean/Meta/SynthInstance.lean
+@@ -212,12 +212,20 @@ def getInstances (type : Expr) : MetaM (Array Instance) := do
+     match className? with
+     | none   => throwError "type class instance expected{indentExpr type}"
+     | some className =>
+-      let globalInstances ← getGlobalInstancesIndex
+-      let result ← globalInstances.getUnify type
++      -- slean's lean-patches: the instances found are a keyed read of `instanceExtension` by the
++      -- query `type`, covering the table's reads below.
++      let instExt := Meta.instanceExtension.ext.toEnvExtension.name
++      let instEnv := Environment.sleanHookKeyedBegin instExt (← getEnv)
++      let instState := Meta.instanceExtension.getState (genRecorded := true) instEnv
++      let result ← instState.discrTree.getUnify type
+       -- Using insertion sort because it is stable and the array `result` should be mostly sorted.
+       -- Most instances have default priority.
+       let result := result.insertionSort fun e₁ e₂ => e₁.priority < e₂.priority
+-      let erasedInstances ← getErasedInstances
++      let erasedInstances := instState.erased
++      let result := Environment.sleanHookKeyedEndExpr instExt type 1 <|
++        result.filter fun e => match e.val with
++          | .const constName _ => !erasedInstances.contains constName
++          | _ => true
+       let env ← getEnv
+       let mut result ← result.filterMapM fun e => match e.val with
+         | .const constName us =>
+diff --git a/src/Lean/Meta/UnificationHint.lean b/src/Lean/Meta/UnificationHint.lean
+index 918279c..d422eb8 100644
+--- a/src/Lean/Meta/UnificationHint.lean
++++ b/src/Lean/Meta/UnificationHint.lean
+@@ -111,8 +111,13 @@ def tryUnificationHints (t s : Expr) : MetaM Bool := do
+     return false
+   if t.isMVar then
+     return false
+-  let hints ← getRecordedHints
++  -- slean's lean-patches: the candidates are a keyed read of `unificationHintExtension` by `t`.
++  let hintExt := unificationHintExtension.ext.toEnvExtension.name
++  recordExtGenAccess unificationHintExtension.ext.toEnvExtension
++  let hints := unificationHintExtension.getState (genRecorded := true)
++    (Environment.sleanHookKeyedBegin hintExt (← getEnv))
+   let candidates ← withConfigWithKey config <| hints.discrTree.getMatch t
++  let candidates := Environment.sleanHookKeyedEndExpr hintExt t 1 candidates
+   for candidate in candidates do
+     if (← tryCandidate candidate) then
+       return true
+diff --git a/src/Lean/Namespace.lean b/src/Lean/Namespace.lean
+index 92b01e2..2c634cf 100644
+--- a/src/Lean/Namespace.lean
++++ b/src/Lean/Namespace.lean
+@@ -54,11 +54,15 @@ namespace Environment
+ /-- Register a new namespace in the environment. -/
+ public def registerNamespace (env : Environment) (n : Name) : Environment :=
+   -- Can only skip registering imported namespaces for public imports
+-  if namespacesExt.getState env |>.find? n |>.any (· == .public) then env else
++  let env' := Environment.sleanHookKeyedBegin namespacesExt.toEnvExtension.name env
++  if Environment.sleanHookKeyedEnd namespacesExt.toEnvExtension.name n 1
++      (namespacesExt.getState env' |>.find? n) |>.any (· == .public) then env else
+     namespacesExt.addEntry env n
+ 
+ /-- Return `true` if `n` is the name of a namespace in `env`. -/
+ public def isNamespace (env : Environment) (n : Name) : Bool :=
++  let env := Environment.sleanHookKeyedBegin namespacesExt.toEnvExtension.name env
++  Environment.sleanHookKeyedEnd namespacesExt.toEnvExtension.name n 2 <|
+   namespacesExt.getState env |>.contains n
+ 
+ /-- Returns an iterator over all namespaces in `env`. -/
+diff --git a/src/Lean/ReducibilityAttrs.lean b/src/Lean/ReducibilityAttrs.lean
+index f52ec6a..6567d2b 100644
+--- a/src/Lean/ReducibilityAttrs.lean
++++ b/src/Lean/ReducibilityAttrs.lean
+@@ -80,6 +80,12 @@ builtin_initialize reducibilityExtraExt : SimpleScopedEnvExtension (Name × Redu
+   }
+ 
+ def getReducibilityStatusCore (env : Environment) (declName : Name) : ReducibilityStatus :=
++  let extraName := reducibilityExtraExt.ext.toEnvExtension.name
++  let coreName := reducibilityCoreExt.toEnvExtension.name
++  let env := Environment.sleanHookKeyedBegin extraName env
++  let env := Environment.sleanHookKeyedBegin coreName env
++  Environment.sleanHookKeyedEnd extraName declName 1 <|
++  Environment.sleanHookKeyedEnd coreName declName 1 <|
+   let m := reducibilityExtraExt.getState env
+   if let some status := m.find? declName then
+     status
+diff --git a/src/Lean/ResolveName.lean b/src/Lean/ResolveName.lean
+index 8d19be3..cc40f47 100644
+--- a/src/Lean/ResolveName.lean
++++ b/src/Lean/ResolveName.lean
+@@ -50,6 +50,8 @@ Returns `true` if `name` is a reserved name.
+ -/
+ @[export lean_is_reserved_name]
+ def isReservedName (env : Environment) (name : Name) : Bool :=
++  let env := Environment.sleanHookKeyedBegin reservedNamePredicatesExt.name env
++  Environment.sleanHookKeyedEnd reservedNamePredicatesExt.name name 2 <|
+   reservedNamePredicatesExt.getState env |>.any (· env name)
+ 
+ /-!
+diff --git a/src/Lean/ScopedEnvExtension.lean b/src/Lean/ScopedEnvExtension.lean
+index 2bf58c3..7c2c06b 100644
+--- a/src/Lean/ScopedEnvExtension.lean
++++ b/src/Lean/ScopedEnvExtension.lean
+@@ -207,8 +207,9 @@ private def ScopedEnvExtension.modifyScopes (ext : ScopedEnvExtension α β σ)
+   ext.ext.modifyState (asyncMode := .local) (bumpGen := record) (log := .unlogged) env f
+ 
+ def ScopedEnvExtension.pushScope (ext : ScopedEnvExtension α β σ) (env : Environment) : Environment :=
++  Environment.sleanHookStructuralEnd <|
+   -- the new scope starts as a copy of the current state
+-  ext.modifyScopes env (changed := false) fun s =>
++  ext.modifyScopes (Environment.sleanHookStructuralBegin env) (changed := false) fun s =>
+     match s.stateStack with
+     | [] => s
+     | state :: stack => { s with stateStack :=
+@@ -216,7 +217,8 @@ def ScopedEnvExtension.pushScope (ext : ScopedEnvExtension α β σ) (env : Envi
+         state :: stack }
+ 
+ def ScopedEnvExtension.popScope (ext : ScopedEnvExtension α β σ) (env : Environment) :
+-    Environment := Id.run do
++    Environment := Environment.sleanHookStructuralEnd <| Id.run do
++  let env := Environment.sleanHookStructuralBegin env
+   let top :: state₂ :: stack := (ext.ext.getState (asyncMode := .local) env).stateStack | return env
+   ext.modifyScopes env (changed := top.scopeChanged) (changedDecls := top.scopeChangedDecls)
+     fun s => { s with stateStack := state₂ :: stack }
+@@ -285,7 +287,9 @@ def ScopedEnvExtension.getState [Inhabited σ] (ext : ScopedEnvExtension α β 
+   | _        => unreachable!
+ 
+ def ScopedEnvExtension.activateScoped (ext : ScopedEnvExtension α β σ) (env : Environment)
+-    (namespaceName : Name) : Environment := Id.run do
++    (namespaceName : Name) : Environment := Environment.sleanHookStructuralEnd <| Id.run do
++  -- slean's lean-patches: activating a namespace is bookkeeping unless it has scoped entries.
++  let env := Environment.sleanHookStructuralBegin env
+   let s := ext.ext.getState (asyncMode := .local) env
+   let top :: stack := s.stateStack | return env
+   if top.activeScopes.contains namespaceName then
+@@ -300,8 +304,13 @@ def ScopedEnvExtension.activateScoped (ext : ScopedEnvExtension α β σ) (env :
+   let decls := match bs?, ext.descr.entryDecl? with
+     | some bs, some decl => bs.foldl (init := #[]) fun ds b => ds.push (decl b)
+     | _, _ => #[]
+-  ext.modifyScopes env (changed := bs?.isSome) (changedDecls := decls) fun s =>
+-    { s with stateStack := top :: stack }
++  let write (env : Environment) :=
++    ext.modifyScopes env (changed := bs?.isSome) (changedDecls := decls) fun s =>
++      { s with stateStack := top :: stack }
++  if bs?.isSome then
++    Environment.sleanHookStructuralBegin (write (Environment.sleanHookStructuralEnd env))
++  else
++    write env
+ 
+ def ScopedEnvExtension.modifyState (ext : ScopedEnvExtension α β σ) (env : Environment) (f : σ → σ) : Environment :=
+   ext.ext.modifyState env fun s =>
+diff --git a/src/Lean/Structure.lean b/src/Lean/Structure.lean
+index 5824d0e..8b11a1c 100644
+--- a/src/Lean/Structure.lean
++++ b/src/Lean/Structure.lean
+@@ -112,7 +112,9 @@ def registerStructure (env : Environment) (e : StructureDescr) : Environment :=
+   have : Inhabited Environment := ⟨env⟩
+   -- Write-once, as for `MapDeclarationExtension.insert`, except for `setStructureParents` below
+   -- adding the parent info once the parent projections exist.
+-  if structureExt.getState env |>.snd.map.contains e.structName then
++  if Environment.sleanHookKeyedEnd structureExt.toEnvExtension.name e.structName 2
++      (structureExt.getState (Environment.sleanHookKeyedBegin structureExt.toEnvExtension.name env)
++        |>.snd.map.contains e.structName) then
+     panic! s!"structure `{e.structName}` is already registered"
+   else
+     structureExt.addEntry (log := .decl e.structName) env {
+@@ -132,6 +134,8 @@ def setStructureParents [Monad m] [MonadEnv m] [MonadError m] (structName : Name
+ 
+ /-- Gets the `StructureInfo` if `structName` has been declared as a structure to the elaborator. -/
+ def getStructureInfo? (env : Environment) (structName : Name) : Option StructureInfo :=
++  let env := Environment.sleanHookKeyedBegin structureExt.toEnvExtension.name env
++  Environment.sleanHookKeyedEnd structureExt.toEnvExtension.name structName 1 <|
+   match env.getModuleIdxFor? structName with
+   | some modIdx => structureExt.getModuleEntries env modIdx |>.binSearch { structName } StructureInfo.lt
+   | none        => structureExt.getState env |>.snd.map.find? structName
+@@ -431,6 +435,8 @@ builtin_initialize structureResolutionExt : EnvExtension StructureResolutionStat
+ 
+ /-- Gets the resolution order if it has already been cached. -/
+ private def getStructureResolutionOrder? (env : Environment) (structName : Name) : Option (Array Name) :=
++  let env := Environment.sleanHookKeyedBegin structureResolutionExt.name env
++  Environment.sleanHookKeyedEnd structureResolutionExt.name structName 1 <|
+   (structureResolutionExt.getState env).resolutions.find? structName
+ 
+ /-- Caches a structure's resolution order. -/
 diff --git a/src/runtime/object.cpp b/src/runtime/object.cpp
-index fb7a5cc..66a57be 100644
+index fb7a5cc..e8a7925 100644
 --- a/src/runtime/object.cpp
 +++ b/src/runtime/object.cpp
-@@ -3001,5 +3001,50 @@ extern "C" LEAN_EXPORT double lean_float_once_cold(double* loc, lean_once_cell_t
+@@ -3001,5 +3001,78 @@ extern "C" LEAN_EXPORT double lean_float_once_cold(double* loc, lean_once_cell_t
      return *loc;
  }
  
@@ -179,6 +611,13 @@ index fb7a5cc..66a57be 100644
 +    obj_res (*ext_write)(b_obj_arg, b_obj_arg, obj_arg);
 +    obj_res (*command_begin)(b_obj_arg, obj_arg);
 +    obj_res (*command_end)(b_obj_arg, obj_arg);
++    obj_res (*keyed_begin)(b_obj_arg, obj_arg);
++    obj_res (*keyed_end)(b_obj_arg, b_obj_arg, uint8, obj_arg);
++    obj_res (*structural_begin)(obj_arg);
++    obj_res (*structural_end)(obj_arg);
++    obj_res (*lint_begin)(obj_arg);
++    obj_res (*lint_end)(obj_arg);
++    obj_res (*keyed_end_expr)(b_obj_arg, b_obj_arg, uint8, obj_arg);
 +};
 +static slean_hooks g_slean_hooks;
 +extern "C" LEAN_EXPORT bool slean_hooks_register(slean_hooks const * h) {
@@ -210,13 +649,34 @@ index fb7a5cc..66a57be 100644
 +extern "C" LEAN_EXPORT obj_res slean_hook_command_end(b_obj_arg pos, obj_arg s) {
 +    return g_slean_hooks.command_end ? g_slean_hooks.command_end(pos, s) : s;
 +}
++extern "C" LEAN_EXPORT obj_res slean_hook_keyed_begin(b_obj_arg ext, obj_arg env) {
++    return g_slean_hooks.keyed_begin ? g_slean_hooks.keyed_begin(ext, env) : env;
++}
++extern "C" LEAN_EXPORT obj_res slean_hook_keyed_end(b_obj_arg ext, b_obj_arg key, uint8 kind, obj_arg r) {
++    return g_slean_hooks.keyed_end ? g_slean_hooks.keyed_end(ext, key, kind, r) : r;
++}
++extern "C" LEAN_EXPORT obj_res slean_hook_structural_begin(obj_arg env) {
++    return g_slean_hooks.structural_begin ? g_slean_hooks.structural_begin(env) : env;
++}
++extern "C" LEAN_EXPORT obj_res slean_hook_structural_end(obj_arg env) {
++    return g_slean_hooks.structural_end ? g_slean_hooks.structural_end(env) : env;
++}
++extern "C" LEAN_EXPORT obj_res slean_hook_lint_begin(obj_arg s) {
++    return g_slean_hooks.lint_begin ? g_slean_hooks.lint_begin(s) : s;
++}
++extern "C" LEAN_EXPORT obj_res slean_hook_lint_end(obj_arg s) {
++    return g_slean_hooks.lint_end ? g_slean_hooks.lint_end(s) : s;
++}
++extern "C" LEAN_EXPORT obj_res slean_hook_keyed_end_expr(b_obj_arg ext, b_obj_arg key, uint8 kind, obj_arg r) {
++    return g_slean_hooks.keyed_end_expr ? g_slean_hooks.keyed_end_expr(ext, key, kind, r) : r;
++}
  
  }
 diff --git a/stage0/src/runtime/object.cpp b/stage0/src/runtime/object.cpp
-index abeb7e0..137d19e 100644
+index abeb7e0..3ef2a8c 100644
 --- a/stage0/src/runtime/object.cpp
 +++ b/stage0/src/runtime/object.cpp
-@@ -3004,5 +3004,16 @@ extern "C" LEAN_EXPORT double lean_float_once_cold(double* loc, lean_once_cell_t
+@@ -3004,5 +3004,24 @@ extern "C" LEAN_EXPORT double lean_float_once_cold(double* loc, lean_once_cell_t
      return *loc;
  }
  
@@ -231,5 +691,13 @@ index abeb7e0..137d19e 100644
 +extern "C" LEAN_EXPORT obj_res l_Lean_EnvExtension_sleanHookExtWrite___boxed(obj_arg idx, obj_arg name, obj_arg exts) { lean_dec(idx); lean_dec(name); return exts; }
 +extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanHookCommandBegin___boxed(obj_arg pos, obj_arg stx) { lean_dec(pos); return stx; }
 +extern "C" LEAN_EXPORT obj_res l_Lean_Language_Lean_sleanHookCommandEnd___boxed(obj_arg pos, obj_arg s) { lean_dec(pos); return s; }
++extern "C" LEAN_EXPORT obj_res l_Lean_Environment_sleanHookKeyedBegin___boxed(obj_arg ext, obj_arg env) { lean_dec(ext); return env; }
++// The boxed form keeps the erased `α` and `Nonempty α` arguments.
++extern "C" LEAN_EXPORT obj_res l_Lean_Environment_sleanHookKeyedEnd___boxed(obj_arg, obj_arg, obj_arg ext, obj_arg key, obj_arg, obj_arg r) { lean_dec(ext); lean_dec(key); return r; }
++extern "C" LEAN_EXPORT obj_res l_Lean_Environment_sleanHookStructuralBegin___boxed(obj_arg env) { return env; }
++extern "C" LEAN_EXPORT obj_res l_Lean_Environment_sleanHookStructuralEnd___boxed(obj_arg env) { return env; }
++extern "C" LEAN_EXPORT obj_res l_Lean_Elab_Command_sleanHookLintBegin___boxed(obj_arg s) { return s; }
++extern "C" LEAN_EXPORT obj_res l_Lean_Elab_Command_sleanHookLintEnd___boxed(obj_arg s) { return s; }
++extern "C" LEAN_EXPORT obj_res l_Lean_Environment_sleanHookKeyedEndExpr___boxed(obj_arg, obj_arg, obj_arg ext, obj_arg key, obj_arg, obj_arg r) { lean_dec(ext); lean_dec(key); return r; }
  
  }
