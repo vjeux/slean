@@ -44,7 +44,7 @@ A tactic proof elaborated by slean behaves exactly as under Lean v4.36.0: the sa
 | FR5 | `oracle lean-tests`; `oracle heartbeats` | integration |
 | FR6 | `oracle slean-tests` (tests/lean/tactic/catch_flavours.lean: restoring and non-restoring catches, runtime exceptions passing `try … catch`, `tryCatchRuntimeEx`); TODO: an interrupt case | integration |
 | FR7 | `oracle slean-tests` (catch_flavours.lean: messages restored, traces kept; tactic_api.lean: saveState/restore) | integration |
-| FR8 | `oracle slean-tests` (tests/lean/tactic/recovery.lean: `·`, `case`, `{ }`, `all_goals`, `any_goals`, `first`/`<|>` without recovery) | integration |
+| FR8 | `oracle slean-tests` (tests/lean/tactic/recovery.lean: `·`, `case`, `{ }`, `all_goals`, `any_goals`, `first` and orelse without recovery) | integration |
 | FR9 | `oracle slean-tests` (tests/lean/tactic/messages_and_traces.lean: message order across snapshots, `Elab.step` traces, info trees); `oracle lean-tests` (server and interactive tests); TODO: `oracle edits` on tactic proofs | integration |
 | FR10 | `xtask tactic-selftest` (crates/slean-tactic/tests/lean/repeat.lean: `repeat'Core`, `repeat'`, `repeat1'` in `MetaM`, `TacticM` and `StateT Nat MetaM` with a user `MonadBacktrack`, side by side with the compiled originals) | integration |
 | FR11 | TODO: a gate that runs Lean's tests of each ported module under `SLEAN_RUST_CHECK` and `SLEAN_CHECK_HEARTBEATS` and fails on any call over Lean; `oracle heartbeats` | integration |
