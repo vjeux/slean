@@ -8,17 +8,12 @@ use crate::expr_match::safe::{app_of, is_const_of, spine};
 use crate::lit_values::{get_nat_value, lit_nat};
 use crate::name;
 use lean_calls::lean::expr::has_loose_b_vars;
-use lean_obj::Nat;
-use lean_obj::ffi::{borrow, from_raw, into_raw};
+use lean_obj::{Nat, Obj};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::sym::offset::{Offset, OffsetView};
 use lean_types::prelude::*;
-use slean_leanobj::compiled::O;
-use slean_rt::lean::*;
-
-const MODULE: &str = "Lean.Meta.Sym.Offset";
 
 name! {
     OF_NAT = "OfNat.ofNat",
@@ -184,107 +179,37 @@ pub fn is_nat_value(e: &Expr) -> Option<Nat> {
     if is_nat_expr(e) { eval_nat(e) } else { None }
 }
 
-slean_leanobj::entry!(MODULE, "Lean.Meta.Sym.Offset.inc",
-    fn l_Lean_Meta_Sym_Offset_inc(o: O, k: O) -> O, owned [o],
-    into_raw(inc(&from_raw(o), borrow(&k))));
-slean_leanobj::entry!(MODULE, "Lean.Meta.Sym.isOffset?",
-    fn l_Lean_Meta_Sym_isOffset_x3f(e: O) -> O, owned [e],
-    into_raw(LOption::from_option(is_offset_opt(&from_raw(e)))));
-slean_leanobj::entry!(MODULE, "Lean.Meta.Sym.isOffset?'",
-    fn l_Lean_Meta_Sym_isOffset_x3f_x27(d: O, p: O) -> O, owned [p],
-    into_raw(LOption::from_option(is_offset_opt2(borrow(&d), &from_raw(p)))));
-slean_leanobj::entry!(MODULE, "Lean.Meta.Sym.isOffset",
-    fn l_Lean_Meta_Sym_isOffset(e: O) -> u8, owned [e], u8::from(is_offset(&from_raw(e))));
-slean_leanobj::entry!(MODULE, "Lean.Meta.Sym.isQuasiOffset",
-    fn l_Lean_Meta_Sym_isQuasiOffset(e: O) -> u8, owned [e], u8::from(is_quasi_offset(&from_raw(e))));
-slean_leanobj::entry!(MODULE, "Lean.Meta.Sym.isOffset'",
-    fn l_Lean_Meta_Sym_isOffset_x27(d: O, p: O) -> u8, owned [p],
-    u8::from(is_offset2(borrow(&d), &from_raw(p))));
-slean_leanobj::entry!(MODULE, "Lean.Meta.Sym.toOffset",
-    fn l_Lean_Meta_Sym_toOffset(e: O) -> O, owned [e], into_raw(to_offset(&from_raw(e))));
-slean_leanobj::entry!(MODULE, "Lean.Meta.Sym.isNatValue?",
-    fn l_Lean_Meta_Sym_isNatValue_x3f(e: O) -> O, owned [e],
-    into_raw(LOption::from_option(is_nat_value(&from_raw(e)))));
+// ----- C entries' signatures (gen/exports.rs, from ports.txt): owned arguments by value, and the
+// results whose Lean type the generator leaves as `Obj`.
 
-macro_rules! boxed {
-    ($boxed:ident, $name:ident, ($($a:ident),*), dec: [$($d:ident),*], $wrap:expr) => {
-        #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn $boxed($($a: O),*) -> O {
-            unsafe {
-                let r = $name($($a),*);
-                $(lean_dec($d);)*
-                $wrap(r)
-            }
-        }
-    };
-}
-boxed!(l_Lean_Meta_Sym_Offset_inc___boxed, l_Lean_Meta_Sym_Offset_inc, (o, k), dec: [k], |r| r);
-boxed!(l_Lean_Meta_Sym_isOffset_x3f_x27___boxed, l_Lean_Meta_Sym_isOffset_x3f_x27, (d, p), dec: [d], |r| r);
-boxed!(l_Lean_Meta_Sym_isOffset___boxed, l_Lean_Meta_Sym_isOffset, (e), dec: [], |r: u8| lean_box(r as usize));
-boxed!(l_Lean_Meta_Sym_isQuasiOffset___boxed, l_Lean_Meta_Sym_isQuasiOffset, (e), dec: [], |r: u8| lean_box(r as usize));
-boxed!(l_Lean_Meta_Sym_isOffset_x27___boxed, l_Lean_Meta_Sym_isOffset_x27, (d, p), dec: [d], |r: u8| lean_box(r as usize));
-
-slean_leanobj::ctor_elims! {
-    fields: [1, 2];
-    ctor_idx: l_Lean_Meta_Sym_Offset_ctorIdx, l_Lean_Meta_Sym_Offset_ctorIdx___boxed;
-    ctor_elim: l_Lean_Meta_Sym_Offset_ctorElim___redArg, l_Lean_Meta_Sym_Offset_ctorElim, l_Lean_Meta_Sym_Offset_ctorElim___boxed;
-    elims: [
-        l_Lean_Meta_Sym_Offset_num_elim___redArg, l_Lean_Meta_Sym_Offset_num_elim;
-        l_Lean_Meta_Sym_Offset_add_elim___redArg, l_Lean_Meta_Sym_Offset_add_elim;
-    ];
+pub fn entry_inc(o: Offset, k: &Nat) -> Offset {
+    inc(&o, k)
 }
 
-/// `instInhabitedOffset` (`deriving Inhabited`: `.num default`); a one-field class, so the value.
-#[unsafe(no_mangle)]
-pub static mut l_Lean_Meta_Sym_instInhabitedOffset_default: O = std::ptr::null_mut();
-#[unsafe(no_mangle)]
-pub static mut l_Lean_Meta_Sym_instInhabitedOffset: O = std::ptr::null_mut();
-
-slean_leanobj::module_init! {
-    module: MODULE,
-    names: runtime_initialize_Lean_Meta_Sym_Offset, meta_initialize_Lean_Meta_Sym_Offset, initialize_Lean_Meta_Sym_Offset;
-    imports: [
-        Lean_Meta_Sym_LitValues: runtime_initialize_Lean_Meta_Sym_LitValues, initialize_Lean_Meta_Sym_LitValues,
-    ];
-    globals: [l_Lean_Meta_Sym_instInhabitedOffset_default, l_Lean_Meta_Sym_instInhabitedOffset];
-    aliases: [];
-    runtime: |_| {
-        unsafe {
-            let d = into_raw(Offset::num(Nat::small(0)));
-            lean_mark_persistent(d);
-            l_Lean_Meta_Sym_instInhabitedOffset_default = d;
-            l_Lean_Meta_Sym_instInhabitedOffset = d;
-        }
-        None
-    };
-    meta: |_| None;
+pub fn entry_is_offset_opt(e: Expr) -> Obj {
+    LOption::from_option(is_offset_opt(&e)).into_obj()
 }
 
-/// Every entry point, referenced from the binary so the linker keeps them.
-pub fn entry_points() -> Vec<*const ()> {
-    vec![
-        l_Lean_Meta_Sym_Offset_inc as *const (),
-        l_Lean_Meta_Sym_Offset_inc___boxed as *const (),
-        l_Lean_Meta_Sym_isOffset_x3f as *const (),
-        l_Lean_Meta_Sym_isOffset_x3f_x27 as *const (),
-        l_Lean_Meta_Sym_isOffset_x3f_x27___boxed as *const (),
-        l_Lean_Meta_Sym_isOffset as *const (),
-        l_Lean_Meta_Sym_isOffset___boxed as *const (),
-        l_Lean_Meta_Sym_isQuasiOffset as *const (),
-        l_Lean_Meta_Sym_isQuasiOffset___boxed as *const (),
-        l_Lean_Meta_Sym_isOffset_x27 as *const (),
-        l_Lean_Meta_Sym_isOffset_x27___boxed as *const (),
-        l_Lean_Meta_Sym_toOffset as *const (),
-        l_Lean_Meta_Sym_isNatValue_x3f as *const (),
-        l_Lean_Meta_Sym_Offset_ctorElim___redArg as *const (),
-        l_Lean_Meta_Sym_Offset_ctorElim as *const (),
-        l_Lean_Meta_Sym_Offset_ctorElim___boxed as *const (),
-        l_Lean_Meta_Sym_Offset_num_elim___redArg as *const (),
-        l_Lean_Meta_Sym_Offset_num_elim as *const (),
-        l_Lean_Meta_Sym_Offset_add_elim___redArg as *const (),
-        l_Lean_Meta_Sym_Offset_add_elim as *const (),
-        runtime_initialize_Lean_Meta_Sym_Offset as *const (),
-        meta_initialize_Lean_Meta_Sym_Offset as *const (),
-        initialize_Lean_Meta_Sym_Offset as *const (),
-    ]
+pub fn entry_is_offset_opt2(decl_name: &Name, p: Expr) -> Obj {
+    LOption::from_option(is_offset_opt2(decl_name, &p)).into_obj()
+}
+
+pub fn entry_is_offset(e: Expr) -> bool {
+    is_offset(&e)
+}
+
+pub fn entry_is_quasi_offset(p: Expr) -> bool {
+    is_quasi_offset(&p)
+}
+
+pub fn entry_is_offset2(decl_name: &Name, p: Expr) -> bool {
+    is_offset2(decl_name, &p)
+}
+
+pub fn entry_to_offset(e: Expr) -> Offset {
+    to_offset(&e)
+}
+
+pub fn entry_is_nat_value(e: Expr) -> LOption<Nat> {
+    LOption::from_option(is_nat_value(&e))
 }

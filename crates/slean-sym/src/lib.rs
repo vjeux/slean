@@ -6,6 +6,9 @@
 //! `SLEAN_RUST_CHECK` cross-checks it against the original.
 #![allow(clippy::missing_safety_doc, non_upper_case_globals)]
 
+#[path = "gen/exports.rs"]
+pub mod exports;
+
 pub mod alpha_share_common;
 pub mod arith;
 mod entry;
@@ -25,16 +28,11 @@ pub mod simp;
 
 /// The entry points of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
-    let mut v = arith::poly::entry_points();
+    let mut v = exports::entry_points();
     v.extend(arith::to_expr::entry_points());
-    v.extend(arith::var_rename::entry_points());
     v.extend(expr_ptr::entry_points());
-    v.extend(lit_values::entry_points());
-    v.extend(offset::entry_points());
-    v.extend(is_class::entry_points());
     v.extend(alpha_share_common::entry_points());
     v.extend(simp::discr_tree::entry_points());
-    v.extend(eta::entry_points());
     v.extend(max_fvar::entry_points());
     v.extend(infer_type::entry_points());
     v.extend(instantiate_mvars_s::entry_points());

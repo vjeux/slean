@@ -6,18 +6,13 @@
 
 use crate::expr_match::safe::{app_of, is_const_of, spine};
 use crate::name;
-use lean_obj::ffi::{borrow, into_raw};
-use lean_obj::{Int, LString, Nat};
+use lean_obj::{Int, LString, Nat, Obj};
 use lean_types::init::data::rat::basic::Rat;
 use lean_types::init::prelude::Fin;
 use lean_types::lean::expr::{Expr, ExprView, LiteralView};
 use lean_types::lean::meta::sym::lit_values::{BitVecValue, FinValue};
 use lean_types::prelude::*;
 use lean_types::{Boxed, Option as LOption};
-use slean_leanobj::compiled::O;
-use slean_rt::lean::lean_dec;
-
-const MODULE: &str = "Lean.Meta.Sym.LitValues";
 
 use lean_calls::init::data::rat::basic::{div as rat_div, of_int as rat_of_int};
 use lean_calls::init::prelude::{bit_vec_of_nat as bitvec_of_nat, char_of_nat};
@@ -200,101 +195,73 @@ pub fn get_bool_value(e: &Expr) -> Option<bool> {
     }
 }
 
-fn boxed<T: lean_types::BoxedScalar>(v: Option<T>) -> LOption<Boxed<T>> {
-    LOption::from_option(v.map(Boxed::new))
+fn boxed<T: lean_types::BoxedScalar>(v: Option<T>) -> Obj {
+    LOption::from_option(v.map(Boxed::new)).into_obj()
 }
 
-macro_rules! lit_entry {
-    ($($sym:ident, $lean:literal, $body:expr;)*) => {$(
-        slean_leanobj::entry!(MODULE, $lean, fn $sym(e: O) -> O, owned [e], {
-            let e: Expr = lean_obj::ffi::from_raw(e);
-            into_raw(($body)(&e))
-        });
-    )*};
+// ----- C entries' signatures (gen/exports.rs, from ports.txt): owned arguments by value, and the
+// results whose Lean type the generator leaves as `Obj`.
+
+pub fn entry_get_nat_value(e: Expr) -> Obj {
+    LOption::from_option(get_nat_value(&e)).into_obj()
 }
 
-lit_entry! {
-    l_Lean_Meta_Sym_getNatValue_x3f, "Lean.Meta.Sym.getNatValue?",
-        |e: &Expr| LOption::from_option(get_nat_value(e));
-    l_Lean_Meta_Sym_getIntValue_x3f, "Lean.Meta.Sym.getIntValue?",
-        |e: &Expr| LOption::from_option(get_int_value(e));
-    l_Lean_Meta_Sym_getRatValue_x3f, "Lean.Meta.Sym.getRatValue?",
-        |e: &Expr| LOption::from_option(get_rat_value(e));
-    l_Lean_Meta_Sym_getBitVecValue_x3f, "Lean.Meta.Sym.getBitVecValue?",
-        |e: &Expr| LOption::from_option(get_bitvec_value(e));
-    l_Lean_Meta_Sym_getUInt8Value_x3f, "Lean.Meta.Sym.getUInt8Value?",
-        |e: &Expr| boxed(get_nat_value(e).map(|n| nat_bits(&n, 8) as u8));
-    l_Lean_Meta_Sym_getUInt16Value_x3f, "Lean.Meta.Sym.getUInt16Value?",
-        |e: &Expr| boxed(get_nat_value(e).map(|n| nat_bits(&n, 16) as u16));
-    l_Lean_Meta_Sym_getUInt32Value_x3f, "Lean.Meta.Sym.getUInt32Value?",
-        |e: &Expr| boxed(get_nat_value(e).map(|n| nat_bits(&n, 32) as u32));
-    l_Lean_Meta_Sym_getUInt64Value_x3f, "Lean.Meta.Sym.getUInt64Value?",
-        |e: &Expr| boxed(get_nat_value(e).map(|n| nat_bits(&n, 64)));
-    l_Lean_Meta_Sym_getInt8Value_x3f, "Lean.Meta.Sym.getInt8Value?",
-        |e: &Expr| boxed(get_int_value(e).map(|i| int_bits(&i, 8) as u8));
-    l_Lean_Meta_Sym_getInt16Value_x3f, "Lean.Meta.Sym.getInt16Value?",
-        |e: &Expr| boxed(get_int_value(e).map(|i| int_bits(&i, 16) as u16));
-    l_Lean_Meta_Sym_getInt32Value_x3f, "Lean.Meta.Sym.getInt32Value?",
-        |e: &Expr| boxed(get_int_value(e).map(|i| int_bits(&i, 32) as u32));
-    l_Lean_Meta_Sym_getInt64Value_x3f, "Lean.Meta.Sym.getInt64Value?",
-        |e: &Expr| boxed(get_int_value(e).map(|i| int_bits(&i, 64)));
-    l_Lean_Meta_Sym_getFinValue_x3f, "Lean.Meta.Sym.getFinValue?",
-        |e: &Expr| LOption::from_option(get_fin_value(e));
-    l_Lean_Meta_Sym_getCharValue_x3f, "Lean.Meta.Sym.getCharValue?",
-        |e: &Expr| boxed(get_char_value(e));
-    l_Lean_Meta_Sym_getStringValue_x3f, "Lean.Meta.Sym.getStringValue?",
-        |e: &Expr| LOption::from_option(get_string_value(e));
+pub fn entry_get_int_value(e: Expr) -> Obj {
+    LOption::from_option(get_int_value(&e)).into_obj()
 }
 
-slean_leanobj::entry!(MODULE, "Lean.Meta.Sym.getBoolValue?",
-    fn l_Lean_Meta_Sym_getBoolValue_x3f(e: O) -> O, owned [],
-    into_raw(boxed(get_bool_value(borrow(&e)))));
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn l_Lean_Meta_Sym_getBoolValue_x3f___boxed(e: O) -> O {
-    // SAFETY: the boxed convention owns `e`; the unboxed form borrows it.
-    unsafe {
-        let r = l_Lean_Meta_Sym_getBoolValue_x3f(e);
-        lean_dec(e);
-        r
-    }
+pub fn entry_get_rat_value(e: Expr) -> Obj {
+    LOption::from_option(get_rat_value(&e)).into_obj()
 }
 
-slean_leanobj::module_init! {
-    module: MODULE,
-    names: runtime_initialize_Lean_Meta_Sym_LitValues, meta_initialize_Lean_Meta_Sym_LitValues, initialize_Lean_Meta_Sym_LitValues;
-    imports: [
-        Lean_Expr: runtime_initialize_Lean_Expr, initialize_Lean_Expr,
-        Init_Data_Rat: runtime_initialize_Init_Data_Rat, initialize_Init_Data_Rat,
-    ];
-    globals: [];
-    aliases: [];
-    runtime: |_| None;
-    meta: |_| None;
+pub fn entry_get_bitvec_value(e: Expr) -> Obj {
+    LOption::from_option(get_bitvec_value(&e)).into_obj()
 }
 
-/// Every entry point, referenced from the binary so the linker keeps them.
-pub fn entry_points() -> Vec<*const ()> {
-    vec![
-        l_Lean_Meta_Sym_getNatValue_x3f as *const (),
-        l_Lean_Meta_Sym_getIntValue_x3f as *const (),
-        l_Lean_Meta_Sym_getRatValue_x3f as *const (),
-        l_Lean_Meta_Sym_getBitVecValue_x3f as *const (),
-        l_Lean_Meta_Sym_getUInt8Value_x3f as *const (),
-        l_Lean_Meta_Sym_getUInt16Value_x3f as *const (),
-        l_Lean_Meta_Sym_getUInt32Value_x3f as *const (),
-        l_Lean_Meta_Sym_getUInt64Value_x3f as *const (),
-        l_Lean_Meta_Sym_getInt8Value_x3f as *const (),
-        l_Lean_Meta_Sym_getInt16Value_x3f as *const (),
-        l_Lean_Meta_Sym_getInt32Value_x3f as *const (),
-        l_Lean_Meta_Sym_getInt64Value_x3f as *const (),
-        l_Lean_Meta_Sym_getFinValue_x3f as *const (),
-        l_Lean_Meta_Sym_getCharValue_x3f as *const (),
-        l_Lean_Meta_Sym_getStringValue_x3f as *const (),
-        l_Lean_Meta_Sym_getBoolValue_x3f as *const (),
-        l_Lean_Meta_Sym_getBoolValue_x3f___boxed as *const (),
-        runtime_initialize_Lean_Meta_Sym_LitValues as *const (),
-        meta_initialize_Lean_Meta_Sym_LitValues as *const (),
-        initialize_Lean_Meta_Sym_LitValues as *const (),
-    ]
+pub fn entry_get_uint8_value(e: Expr) -> Obj {
+    boxed(get_nat_value(&e).map(|n| nat_bits(&n, 8) as u8))
+}
+
+pub fn entry_get_uint16_value(e: Expr) -> Obj {
+    boxed(get_nat_value(&e).map(|n| nat_bits(&n, 16) as u16))
+}
+
+pub fn entry_get_uint32_value(e: Expr) -> Obj {
+    boxed(get_nat_value(&e).map(|n| nat_bits(&n, 32) as u32))
+}
+
+pub fn entry_get_uint64_value(e: Expr) -> Obj {
+    boxed(get_nat_value(&e).map(|n| nat_bits(&n, 64)))
+}
+
+pub fn entry_get_int8_value(e: Expr) -> Obj {
+    boxed(get_int_value(&e).map(|i| int_bits(&i, 8) as u8))
+}
+
+pub fn entry_get_int16_value(e: Expr) -> Obj {
+    boxed(get_int_value(&e).map(|i| int_bits(&i, 16) as u16))
+}
+
+pub fn entry_get_int32_value(e: Expr) -> Obj {
+    boxed(get_int_value(&e).map(|i| int_bits(&i, 32) as u32))
+}
+
+pub fn entry_get_int64_value(e: Expr) -> Obj {
+    boxed(get_int_value(&e).map(|i| int_bits(&i, 64)))
+}
+
+pub fn entry_get_fin_value(e: Expr) -> Obj {
+    LOption::from_option(get_fin_value(&e)).into_obj()
+}
+
+pub fn entry_get_char_value(e: Expr) -> Obj {
+    boxed(get_char_value(&e))
+}
+
+pub fn entry_get_string_value(e: Expr) -> LOption<LString> {
+    LOption::from_option(get_string_value(&e))
+}
+
+pub fn entry_get_bool_value(e: &Expr) -> Obj {
+    boxed(get_bool_value(e))
 }

@@ -6,13 +6,8 @@
 //! below still take raw pointers until IR's `export!`.
 
 use lean_obj::Nat;
-use lean_obj::ffi::{borrow, into_raw};
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::prelude::*;
-use slean_leanobj::compiled::O;
-use slean_rt::lean::*;
-
-const MODULE: &str = "Lean.Meta.Sym.Eta";
 
 use lean_calls::lean::expr::{
     has_loose_b_var as has_loose_bvar, lower_loose_b_vars as lower_loose_bvars,
@@ -69,64 +64,4 @@ pub fn eta_reduce(e: &Expr) -> Expr {
 /// `isEtaReducible e`.
 pub fn is_eta_reducible(e: &Expr) -> bool {
     !eta_reduce(e).ptr_eq(e)
-}
-
-slean_leanobj::entry!(MODULE, "Lean.Meta.Sym.etaReduce",
-    fn l_Lean_Meta_Sym_etaReduce(e: O) -> O, owned [], into_raw(eta_reduce(borrow(&e))));
-slean_leanobj::entry!(MODULE, "Lean.Meta.Sym.isEtaReducible",
-    fn l_Lean_Meta_Sym_isEtaReducible(e: O) -> u8, owned [], u8::from(is_eta_reducible(borrow(&e))));
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn l_Lean_Meta_Sym_etaReduce___boxed(e: O) -> O {
-    unsafe {
-        let r = l_Lean_Meta_Sym_etaReduce(e);
-        lean_dec(e);
-        r
-    }
-}
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn l_Lean_Meta_Sym_isEtaReducible___boxed(e: O) -> O {
-    unsafe {
-        let r = l_Lean_Meta_Sym_isEtaReducible(e);
-        lean_dec(e);
-        lean_box(r as usize)
-    }
-}
-
-slean_leanobj::forward! {
-    fn l_Lean_Meta_Sym_etaReduceWithCache(e: O, c: O, cctx: O, cst: O) -> O;
-    fn l_Lean_Meta_Sym_etaReduceWithCache___boxed(e: O, c: O, cctx: O, cst: O) -> O;
-    fn l_Lean_Meta_Sym_etaReduceAll(e: O, cctx: O, cst: O) -> O;
-    fn l_Lean_Meta_Sym_etaReduceAll___boxed(e: O, cctx: O, cst: O) -> O;
-}
-
-slean_leanobj::module_init! {
-    module: MODULE,
-    names: runtime_initialize_Lean_Meta_Sym_Eta, meta_initialize_Lean_Meta_Sym_Eta, initialize_Lean_Meta_Sym_Eta;
-    imports: [
-        Lean_Meta_Sym_ExprPtr: runtime_initialize_Lean_Meta_Sym_ExprPtr, initialize_Lean_Meta_Sym_ExprPtr,
-        Lean_Meta_Basic: runtime_initialize_Lean_Meta_Basic, initialize_Lean_Meta_Basic,
-        Lean_Meta_Transform: runtime_initialize_Lean_Meta_Transform, initialize_Lean_Meta_Transform,
-    ];
-    globals: [];
-    aliases: [];
-    runtime: |_| None;
-    meta: |_| None;
-}
-
-/// Every entry point (the forwarders included), referenced from the binary so the linker keeps
-/// them.
-pub fn entry_points() -> Vec<*const ()> {
-    let mut v = vec![
-        l_Lean_Meta_Sym_etaReduce as *const (),
-        l_Lean_Meta_Sym_etaReduce___boxed as *const (),
-        l_Lean_Meta_Sym_isEtaReducible as *const (),
-        l_Lean_Meta_Sym_isEtaReducible___boxed as *const (),
-        runtime_initialize_Lean_Meta_Sym_Eta as *const (),
-        meta_initialize_Lean_Meta_Sym_Eta as *const (),
-        initialize_Lean_Meta_Sym_Eta as *const (),
-    ];
-    v.extend(forwarders());
-    v
 }

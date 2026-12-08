@@ -5,17 +5,13 @@
 //! On lean-types' handles (SAFETY.md), calling compiled Lean through lean-calls; the entry points
 //! below still take raw pointers until IR's `export!`.
 
-use crate::entry::{boxed_obj, boxed_u8};
-use lean_obj::ffi::{borrow, from_raw, into_raw};
 use lean_obj::{Int, Nat};
 use lean_types::Option as LOption;
 use lean_types::init::grind::ring::comm_solver::{Expr, Mon, MonView, Poly, PolyView, Power};
 use lean_types::lean::meta::sym::arith::poly::SPolResult;
 use lean_types::prelude::*;
-use slean_leanobj::compiled::O;
-use std::cmp::Ordering;
 
-const MODULE: &str = "Lean.Meta.Sym.Arith.Poly";
+use std::cmp::Ordering;
 
 use lean_calls::init::grind::ring::comm_solver::{
     combine, combine_c, degree as mon_degree, mul_const, mul_const_c, mul_mon, mul_mon_c,
@@ -328,140 +324,40 @@ pub fn poly_to_expr(p: &Poly) -> Expr {
     }
 }
 
-slean_leanobj::entry!(MODULE, "Lean.Grind.CommRing.Mon.sharesVar",
-    fn l_Lean_Grind_CommRing_Mon_sharesVar(a: O, c: O) -> u8, owned [], u8::from(mon_shares_var(borrow(&a), borrow(&c))));
-boxed_u8!(l_Lean_Grind_CommRing_Mon_sharesVar___boxed, l_Lean_Grind_CommRing_Mon_sharesVar, (a, c), dec: [a, c]);
-slean_leanobj::entry!(MODULE, "Lean.Grind.CommRing.Mon.lcm",
-    fn l_Lean_Grind_CommRing_Mon_lcm(a: O, c: O) -> O, owned [a, c],
-    into_raw(mon_lcm(&from_raw::<Mon>(a), &from_raw::<Mon>(c))));
-slean_leanobj::entry!(MODULE, "Lean.Grind.CommRing.Mon.divides",
-    fn l_Lean_Grind_CommRing_Mon_divides(a: O, c: O) -> u8, owned [], u8::from(mon_divides(borrow(&a), borrow(&c))));
-boxed_u8!(l_Lean_Grind_CommRing_Mon_divides___boxed, l_Lean_Grind_CommRing_Mon_divides, (a, c), dec: [a, c]);
-slean_leanobj::entry!(MODULE, "Lean.Grind.CommRing.Mon.div",
-    fn l_Lean_Grind_CommRing_Mon_div(a: O, c: O) -> O, owned [a, c],
-    into_raw(mon_div(&from_raw::<Mon>(a), &from_raw::<Mon>(c))));
-slean_leanobj::entry!(MODULE, "Lean.Grind.CommRing.Mon.coprime",
-    fn l_Lean_Grind_CommRing_Mon_coprime(a: O, c: O) -> u8, owned [], u8::from(mon_coprime(borrow(&a), borrow(&c))));
-boxed_u8!(l_Lean_Grind_CommRing_Mon_coprime___boxed, l_Lean_Grind_CommRing_Mon_coprime, (a, c), dec: [a, c]);
-slean_leanobj::entry!(MODULE, "Lean.Grind.CommRing.Poly.mulConst'",
-    fn l_Lean_Grind_CommRing_Poly_mulConst_x27(p: O, k: O, c: O) -> O, owned [p, c],
-    into_raw(poly_mul_const_c(from_raw(p), borrow(&k), &from_raw(c))));
-boxed_obj!(l_Lean_Grind_CommRing_Poly_mulConst_x27___boxed, l_Lean_Grind_CommRing_Poly_mulConst_x27, (p, k, c), dec: [k]);
-slean_leanobj::entry!(MODULE, "Lean.Grind.CommRing.Poly.mulMon'",
-    fn l_Lean_Grind_CommRing_Poly_mulMon_x27(p: O, k: O, m: O, c: O) -> O, owned [p, m, c],
-    into_raw(poly_mul_mon_c(from_raw(p), borrow(&k), from_raw(m), &from_raw(c))));
-boxed_obj!(l_Lean_Grind_CommRing_Poly_mulMon_x27___boxed, l_Lean_Grind_CommRing_Poly_mulMon_x27, (p, k, m, c), dec: [k]);
-slean_leanobj::entry!(MODULE, "Lean.Grind.CommRing.Poly.combine'",
-    fn l_Lean_Grind_CommRing_Poly_combine_x27(p: O, q: O, c: O) -> O, owned [p, q, c],
-    into_raw(poly_combine_c(from_raw(p), from_raw(q), &from_raw(c))));
-slean_leanobj::entry!(MODULE, "Lean.Grind.CommRing.Poly.spol",
-    fn l_Lean_Grind_CommRing_Poly_spol(p: O, q: O, c: O) -> O, owned [p, q, c],
-    into_raw(poly_spol(&from_raw::<Poly>(p), &from_raw::<Poly>(q), &from_raw(c))));
-slean_leanobj::entry!(MODULE, "Lean.Grind.CommRing.Poly.degree",
-    fn l_Lean_Grind_CommRing_Poly_degree(p: O) -> O, owned [], into_raw(poly_degree(borrow(&p))));
-boxed_obj!(l_Lean_Grind_CommRing_Poly_degree___boxed, l_Lean_Grind_CommRing_Poly_degree, (p), dec: [p]);
-slean_leanobj::entry!(MODULE, "Lean.Grind.CommRing.Poly.numTerms",
-    fn l_Lean_Grind_CommRing_Poly_numTerms(p: O) -> O, owned [], into_raw(poly_num_terms(borrow(&p))));
-boxed_obj!(l_Lean_Grind_CommRing_Poly_numTerms___boxed, l_Lean_Grind_CommRing_Poly_numTerms, (p), dec: [p]);
-slean_leanobj::entry!(MODULE, "Lean.Grind.CommRing.Poly.divides",
-    fn l_Lean_Grind_CommRing_Poly_divides(p: O, m: O) -> u8, owned [], u8::from(poly_divides(borrow(&p), borrow(&m))));
-boxed_u8!(l_Lean_Grind_CommRing_Poly_divides___boxed, l_Lean_Grind_CommRing_Poly_divides, (p, m), dec: [p, m]);
-slean_leanobj::entry!(MODULE, "Lean.Grind.CommRing.Poly.lc",
-    fn l_Lean_Grind_CommRing_Poly_lc(p: O) -> O, owned [], into_raw(poly_lc(borrow(&p))));
-boxed_obj!(l_Lean_Grind_CommRing_Poly_lc___boxed, l_Lean_Grind_CommRing_Poly_lc, (p), dec: [p]);
-slean_leanobj::entry!(MODULE, "Lean.Grind.CommRing.Poly.lm",
-    fn l_Lean_Grind_CommRing_Poly_lm(p: O) -> O, owned [], into_raw(poly_lm(borrow(&p))));
-boxed_obj!(l_Lean_Grind_CommRing_Poly_lm___boxed, l_Lean_Grind_CommRing_Poly_lm, (p), dec: [p]);
-slean_leanobj::entry!(MODULE, "Lean.Grind.CommRing.Poly.isZero",
-    fn l_Lean_Grind_CommRing_Poly_isZero(p: O) -> u8, owned [], u8::from(poly_is_zero(borrow(&p))));
-boxed_u8!(l_Lean_Grind_CommRing_Poly_isZero___boxed, l_Lean_Grind_CommRing_Poly_isZero, (p), dec: [p]);
-slean_leanobj::entry!(MODULE, "Lean.Grind.CommRing.Poly.getConst",
-    fn l_Lean_Grind_CommRing_Poly_getConst(p: O) -> O, owned [], into_raw(poly_get_const(borrow(&p))));
-boxed_obj!(l_Lean_Grind_CommRing_Poly_getConst___boxed, l_Lean_Grind_CommRing_Poly_getConst, (p), dec: [p]);
-slean_leanobj::entry!(MODULE, "Lean.Grind.CommRing.Poly.checkCoeffs",
-    fn l_Lean_Grind_CommRing_Poly_checkCoeffs(p: O) -> u8, owned [], u8::from(poly_check_coeffs(borrow(&p))));
-boxed_u8!(l_Lean_Grind_CommRing_Poly_checkCoeffs___boxed, l_Lean_Grind_CommRing_Poly_checkCoeffs, (p), dec: [p]);
-slean_leanobj::entry!(MODULE, "Lean.Grind.CommRing.Poly.checkNoUnitMon",
-    fn l_Lean_Grind_CommRing_Poly_checkNoUnitMon(p: O) -> u8, owned [], u8::from(poly_check_no_unit_mon(borrow(&p))));
-boxed_u8!(l_Lean_Grind_CommRing_Poly_checkNoUnitMon___boxed, l_Lean_Grind_CommRing_Poly_checkNoUnitMon, (p), dec: [p]);
-slean_leanobj::entry!(MODULE, "Lean.Grind.CommRing.Mon.size",
-    fn l_Lean_Grind_CommRing_Mon_size(m: O) -> O, owned [], into_raw(mon_size(borrow(&m))));
-boxed_obj!(l_Lean_Grind_CommRing_Mon_size___boxed, l_Lean_Grind_CommRing_Mon_size, (m), dec: [m]);
-slean_leanobj::entry!(MODULE, "Lean.Grind.CommRing.Poly.size",
-    fn l_Lean_Grind_CommRing_Poly_size(p: O) -> O, owned [], into_raw(poly_size(borrow(&p))));
-boxed_obj!(l_Lean_Grind_CommRing_Poly_size___boxed, l_Lean_Grind_CommRing_Poly_size, (p), dec: [p]);
-slean_leanobj::entry!(MODULE, "Lean.Grind.CommRing.Poly.length",
-    fn l_Lean_Grind_CommRing_Poly_length(p: O) -> O, owned [], into_raw(poly_length(borrow(&p))));
-boxed_obj!(l_Lean_Grind_CommRing_Poly_length___boxed, l_Lean_Grind_CommRing_Poly_length, (p), dec: [p]);
-slean_leanobj::entry!(MODULE, "Lean.Grind.CommRing.Power.toExpr",
-    fn l_Lean_Grind_CommRing_Power_toExpr(pw: O) -> O, owned [pw], into_raw(power_to_expr(&from_raw::<Power>(pw))));
-slean_leanobj::entry!(MODULE, "Lean.Grind.CommRing.Mon.toExpr",
-    fn l_Lean_Grind_CommRing_Mon_toExpr(m: O) -> O, owned [m], into_raw(mon_to_expr(&from_raw::<Mon>(m))));
-slean_leanobj::entry!(MODULE, "Lean.Grind.CommRing.Poly.toExpr",
-    fn l_Lean_Grind_CommRing_Poly_toExpr(p: O) -> O, owned [p], into_raw(poly_to_expr(&from_raw::<Poly>(p))));
+// ----- C entries' signatures (gen/exports.rs, from ports.txt): owned arguments by value.
 
-slean_leanobj::module_init! {
-    module: MODULE,
-    names: runtime_initialize_Lean_Meta_Sym_Arith_Poly, meta_initialize_Lean_Meta_Sym_Arith_Poly, initialize_Lean_Meta_Sym_Arith_Poly;
-    imports: [
-        Init_Grind_Ring_CommSolver: runtime_initialize_Init_Grind_Ring_CommSolver, initialize_Init_Grind_Ring_CommSolver,
-        Init_Data_Nat_Gcd: runtime_initialize_Init_Data_Nat_Gcd, initialize_Init_Data_Nat_Gcd,
-        Init_Data_Nat_Lemmas: runtime_initialize_Init_Data_Nat_Lemmas, initialize_Init_Data_Nat_Lemmas,
-        Init_Data_Nat_Internal_Linear: runtime_initialize_Init_Data_Nat_Internal_Linear, initialize_Init_Data_Nat_Internal_Linear,
-        Init_WFTactics: runtime_initialize_Init_WFTactics, initialize_Init_WFTactics,
-    ];
-    globals: [];
-    aliases: [];
-    runtime: |_| None;
-    meta: |_| None;
+pub fn entry_mon_lcm(m1: Mon, m2: Mon) -> Mon {
+    mon_lcm(&m1, &m2)
 }
 
-/// Every entry point, referenced from the binary so the linker keeps them.
-pub fn entry_points() -> Vec<*const ()> {
-    vec![
-        l_Lean_Grind_CommRing_Mon_sharesVar as *const (),
-        l_Lean_Grind_CommRing_Mon_sharesVar___boxed as *const (),
-        l_Lean_Grind_CommRing_Mon_lcm as *const (),
-        l_Lean_Grind_CommRing_Mon_divides as *const (),
-        l_Lean_Grind_CommRing_Mon_divides___boxed as *const (),
-        l_Lean_Grind_CommRing_Mon_div as *const (),
-        l_Lean_Grind_CommRing_Mon_coprime as *const (),
-        l_Lean_Grind_CommRing_Mon_coprime___boxed as *const (),
-        l_Lean_Grind_CommRing_Poly_mulConst_x27 as *const (),
-        l_Lean_Grind_CommRing_Poly_mulConst_x27___boxed as *const (),
-        l_Lean_Grind_CommRing_Poly_mulMon_x27 as *const (),
-        l_Lean_Grind_CommRing_Poly_mulMon_x27___boxed as *const (),
-        l_Lean_Grind_CommRing_Poly_combine_x27 as *const (),
-        l_Lean_Grind_CommRing_Poly_spol as *const (),
-        l_Lean_Grind_CommRing_Poly_degree as *const (),
-        l_Lean_Grind_CommRing_Poly_degree___boxed as *const (),
-        l_Lean_Grind_CommRing_Poly_numTerms as *const (),
-        l_Lean_Grind_CommRing_Poly_numTerms___boxed as *const (),
-        l_Lean_Grind_CommRing_Poly_divides as *const (),
-        l_Lean_Grind_CommRing_Poly_divides___boxed as *const (),
-        l_Lean_Grind_CommRing_Poly_lc as *const (),
-        l_Lean_Grind_CommRing_Poly_lc___boxed as *const (),
-        l_Lean_Grind_CommRing_Poly_lm as *const (),
-        l_Lean_Grind_CommRing_Poly_lm___boxed as *const (),
-        l_Lean_Grind_CommRing_Poly_isZero as *const (),
-        l_Lean_Grind_CommRing_Poly_isZero___boxed as *const (),
-        l_Lean_Grind_CommRing_Poly_getConst as *const (),
-        l_Lean_Grind_CommRing_Poly_getConst___boxed as *const (),
-        l_Lean_Grind_CommRing_Poly_checkCoeffs as *const (),
-        l_Lean_Grind_CommRing_Poly_checkCoeffs___boxed as *const (),
-        l_Lean_Grind_CommRing_Poly_checkNoUnitMon as *const (),
-        l_Lean_Grind_CommRing_Poly_checkNoUnitMon___boxed as *const (),
-        l_Lean_Grind_CommRing_Mon_size as *const (),
-        l_Lean_Grind_CommRing_Mon_size___boxed as *const (),
-        l_Lean_Grind_CommRing_Poly_size as *const (),
-        l_Lean_Grind_CommRing_Poly_size___boxed as *const (),
-        l_Lean_Grind_CommRing_Poly_length as *const (),
-        l_Lean_Grind_CommRing_Poly_length___boxed as *const (),
-        l_Lean_Grind_CommRing_Power_toExpr as *const (),
-        l_Lean_Grind_CommRing_Mon_toExpr as *const (),
-        l_Lean_Grind_CommRing_Poly_toExpr as *const (),
-        runtime_initialize_Lean_Meta_Sym_Arith_Poly as *const (),
-        meta_initialize_Lean_Meta_Sym_Arith_Poly as *const (),
-        initialize_Lean_Meta_Sym_Arith_Poly as *const (),
-    ]
+pub fn entry_mon_div(m1: Mon, m2: Mon) -> Mon {
+    mon_div(&m1, &m2)
+}
+
+pub fn entry_poly_mul_const_c(p: Poly, k: &Int, char: LOption<Nat>) -> Poly {
+    poly_mul_const_c(p, k, &char)
+}
+
+pub fn entry_poly_mul_mon_c(p: Poly, k: &Int, m: Mon, char: LOption<Nat>) -> Poly {
+    poly_mul_mon_c(p, k, m, &char)
+}
+
+pub fn entry_poly_combine_c(p1: Poly, p2: Poly, char: LOption<Nat>) -> Poly {
+    poly_combine_c(p1, p2, &char)
+}
+
+pub fn entry_poly_spol(p1: Poly, p2: Poly, char: LOption<Nat>) -> SPolResult {
+    poly_spol(&p1, &p2, &char)
+}
+
+pub fn entry_power_to_expr(pw: Power) -> Expr {
+    power_to_expr(&pw)
+}
+
+pub fn entry_mon_to_expr(m: Mon) -> Expr {
+    mon_to_expr(&m)
+}
+
+pub fn entry_poly_to_expr(p: Poly) -> Expr {
+    poly_to_expr(&p)
 }
