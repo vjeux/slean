@@ -669,8 +669,32 @@ impl Plan {
         let mut libs: Vec<(usize, usize)> = roots.iter().map(|(p, l, _)| (*p, *l)).collect();
         libs.sort_unstable();
         libs.dedup();
+        // Lake counts a `default` job for a library target, none for a module target.
+        let names: Vec<String> = if targets.is_empty() {
+            ws.root()
+                .config
+                .default_targets
+                .iter()
+                .map(|d| d.to_string())
+                .collect()
+        } else {
+            targets.to_vec()
+        };
+        let lib_targets = names
+            .iter()
+            .filter(|t| {
+                let base = t.rsplit('/').next().unwrap_or(t);
+                ws.packages.iter().any(|p| {
+                    p.config
+                        .lean_libs
+                        .iter()
+                        .any(|l| l.name.to_string() == base)
+                })
+            })
+            .count();
+        let _ = libs;
         let mut plan = Plan::from_roots(ws, toolchain, roots)?;
-        plan.lake_targets = libs.len();
+        plan.lake_targets = lib_targets;
         Ok(plan)
     }
 
@@ -784,6 +808,50 @@ impl Plan {
         let _ = std::io::stdout().lock().write_all(out.as_bytes());
     }
 
+    /// `fetchImportInfo`'s module-system warnings for module `i` (Lake logs them in the module's
+    /// job and its `irArts` job on every build): a file without a `module` header importing a
+    /// module designed for the module system, unless non-modules are allowed.
+    fn module_system_warnings(&self, i: usize) -> Vec<LogEntry> {
+        let inp = &self.inputs[i];
+        let m = &self.modules[i];
+        let p = &self.ws.packages[m.pkg];
+        let l = &p.config.lean_libs[m.lib];
+        if inp.header.is_module || l.lean.allow_non_modules || p.config.lean.allow_non_modules {
+            return Vec::new();
+        }
+        let file = m
+            .lean_file
+            .strip_prefix(&p.dir)
+            .unwrap_or(&m.lean_file)
+            .display()
+            .to_string();
+        let mut out = Vec::new();
+        for (imp, target) in &inp.imports {
+            let Some(j) = *target else { continue };
+            let mj = &self.modules[j];
+            let pj = &self.ws.packages[mj.pkg];
+            let lj = &pj.config.lean_libs[mj.lib];
+            if !(lj.lean.requires_module_system || pj.config.lean.requires_module_system) {
+                continue;
+            }
+            let message = if mj.pkg == m.pkg {
+                format!(
+                    "{file}: missing `module` header as required by the `requiresModuleSystem` option"
+                )
+            } else {
+                format!(
+                    "{file}: imports `{}` from package `{}`, which is designed for use with the module system; consider adding `module` to the start of this file",
+                    imp.module, pj.config.orig_name
+                )
+            };
+            out.push(LogEntry {
+                level: "warning".into(),
+                message,
+            });
+        }
+        out
+    }
+
     /// A module job as Lake's monitor reports it (`reportJob`): shown when it was built (with
     /// its time) or its log has entries at `info` or above (`trace` too when verbose), then the
     /// log. `k` counts modules finished; Lake's index also counts the packages' `extraDep` jobs
@@ -797,8 +865,13 @@ impl Plan {
         log: &[LogEntry],
         opts: &BuildOptions,
     ) {
-        let shown: Vec<&LogEntry> = log
+        let i = self.by_name.get(&Name::from_dotted(name)).copied();
+        let pre = i
+            .map(|i| self.module_system_warnings(i))
+            .unwrap_or_default();
+        let shown: Vec<&LogEntry> = pre
             .iter()
+            .chain(log.iter())
             .filter(|e| opts.verbose || e.level != "trace")
             .collect();
         if ms.is_none() && shown.is_empty() {
@@ -816,6 +889,17 @@ impl Plan {
         );
         for e in shown {
             out.push_str(&format!("{}: {}\n", e.level, e.message));
+        }
+        // The `irArts` job logs the same import warnings, so Lake shows it too.
+        if !pre.is_empty() {
+            out.push_str(&format!(
+                "⚠ [{}/{}] Ran {name}:irArts\n",
+                index + 1,
+                self.lake_job_count()
+            ));
+            for e in &pre {
+                out.push_str(&format!("{}: {}\n", e.level, e.message));
+            }
         }
         use std::io::Write;
         let _ = std::io::stdout().lock().write_all(out.as_bytes());

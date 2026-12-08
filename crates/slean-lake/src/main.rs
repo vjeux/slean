@@ -61,8 +61,8 @@ fn main() {
             .collect();
         let _ = writeln!(f, "{}", line.join(" "));
     }
-    // The commands the Rust Lake covers run natively with `SLEAN_LAKE_NATIVE=1` (slean-build's
-    // `lake::native`); the rest go to Lean's Lake below.
+    // The commands the Rust Lake covers run natively (slean-build's `lake::native`;
+    // `SLEAN_LAKE_NATIVE=0` turns that off); the rest go to Lean's Lake below.
     let utf8: Option<Vec<String>> = std::env::args_os()
         .skip(1)
         .map(|a| a.into_string().ok())

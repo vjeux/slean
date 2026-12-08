@@ -7,14 +7,38 @@ use super::cli_args::Invocation;
 use super::workspace::Workspace;
 use std::path::PathBuf;
 
+/// Whether every package of the manifest in `dir` has a `lakefile.toml` and no `lakefile.lean`
+/// (path packages at their `dir`, others under the manifest's `packagesDir`).
+fn all_packages_toml(dir: &std::path::Path) -> bool {
+    let Ok(text) = std::fs::read_to_string(dir.join("lake-manifest.json")) else {
+        return false;
+    };
+    let Ok(m) = serde_json::from_str::<serde_json::Value>(&text) else {
+        return false;
+    };
+    let packages_dir = m["packagesDir"].as_str().unwrap_or(".lake/packages");
+    let Some(pkgs) = m["packages"].as_array() else {
+        return true;
+    };
+    pkgs.iter().all(|p| {
+        let pdir = match (p["type"].as_str(), p["dir"].as_str(), p["name"].as_str()) {
+            (Some("path"), Some(d), _) => dir.join(d),
+            (_, _, Some(n)) => dir.join(packages_dir).join(n),
+            _ => return false,
+        };
+        pdir.join("lakefile.toml").is_file() && !pdir.join("lakefile.lean").exists()
+    })
+}
+
 /// Runs `lake <args>` natively when covered: `Some(exit code)`, or `None` to hand the invocation
 /// to Lean's Lake. Covered so far: `lake build [lib targets]` in a workspace whose packages are all
 /// configured by `lakefile.toml` (decoded with Lake's exact messages), with a manifest, and whose
 /// plan slean-build supports (no executables, custom targets or native code), reported with Lake's
 /// monitor output (`--lake-output`).
 pub fn try_lake(args: &[String]) -> Option<i32> {
-    // Opt-in (`SLEAN_LAKE_NATIVE=1`) until Lake's tests pass with it: 88 of 95 on Dec 8.
-    if std::env::var_os("SLEAN_LAKE_NATIVE").is_none_or(|v| v != "1") {
+    // On by default since Lake's tests pass with it (95 of 95, the same build outputs as Lean's
+    // Lake gives); `SLEAN_LAKE_NATIVE=0` turns it off.
+    if std::env::var_os("SLEAN_LAKE_NATIVE").is_some_and(|v| v == "0") {
         return None;
     }
     let inv = Invocation::parse(args).ok()?;
@@ -31,6 +55,9 @@ pub fn try_lake(args: &[String]) -> Option<i32> {
     if !dir.join("lakefile.toml").is_file()
         || dir.join("lakefile.lean").exists()
         || !dir.join("lake-manifest.json").is_file()
+        // Every package must be configured by `lakefile.toml`: checked from the manifest before
+        // loading, since loading a `lakefile.lean` would elaborate it (and write its `.olean`).
+        || !all_packages_toml(&dir)
     {
         return None;
     }
