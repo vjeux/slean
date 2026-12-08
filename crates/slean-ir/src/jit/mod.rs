@@ -38,6 +38,99 @@ mod ops;
 pub trait JitEnv: Env {
     /// The IR declaration of `f`.
     fn decl(&self, f: &Name) -> Option<Arc<Decl>>;
+
+    /// The address of native code compiled just in time earlier for the declaration `f` has
+    /// here (its C signature), if any.
+    fn jitted(&self, f: &Name) -> Option<usize> {
+        let code = self.code(intern(f))?;
+        code.jit.get().copied().flatten().map(|j| j.unboxed)
+    }
+}
+
+/// The most functions compiled in one batch ([`compile_hot`]).
+const HOT_BATCH_MAX: usize = 4096;
+
+/// Compiles `code`, which ran often in the interpreter (`SLEAN_JIT=1`), and, transitively, the
+/// functions it calls that would run in the interpreter (no native code, not compiled yet), with
+/// the boxed versions the interpreter calls, into one module; sets their
+/// [`Code::jit`](crate::code::Code::jit). The code is never compiled twice, even on failure.
+/// `SLEAN_JIT_VERBOSE=1` reports each batch.
+pub fn compile_hot(env: Arc<dyn JitEnv>, code: &crate::code::Code) {
+    let r = hot_batch(&env, code);
+    if std::env::var_os("SLEAN_JIT_VERBOSE").is_some_and(|v| v == "1") {
+        match &r {
+            Ok(n) => eprintln!("slean-ir jit: {} ({n} functions)", code.name),
+            Err(e) => eprintln!("slean-ir jit: {}: {e}", code.name),
+        }
+    }
+    let _ = code.jit.set(None);
+}
+
+fn hot_batch(env: &Arc<dyn JitEnv>, code: &crate::code::Code) -> Result<usize, String> {
+    let mut names: Vec<Name> = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    let mut work = vec![code.name.clone()];
+    while let Some(n) = work.pop() {
+        if names.len() >= HOT_BATCH_MAX || !seen.insert(n.clone()) {
+            continue;
+        }
+        let Some(d) = env.decl(&n) else {
+            continue;
+        };
+        let Decl::Fdecl { params, body, .. } = &*d else {
+            continue;
+        };
+        if params.is_empty() || env.jitted(&n).is_some() {
+            continue;
+        }
+        // Native code already (Lean's libraries, an ahead-of-time library): called directly.
+        let (stem, boxed) = env.native_names(&n);
+        if !abi::lookup_symbol(&boxed).is_null() || !abi::lookup_symbol(&stem).is_null() {
+            continue;
+        }
+        names.push(n.clone());
+        let b = n.str("_boxed");
+        if env.decl(&b).is_some() && seen.insert(b.clone()) {
+            names.push(b);
+        }
+        body.callees(&mut work);
+    }
+    if names.is_empty() {
+        return Ok(0);
+    }
+    let compiled = Jit::new(env.clone(), env.clone()).and_then(|mut jit| {
+        let compiled = jit.compile_unregistered(&names)?;
+        Ok((jit, compiled))
+    });
+    let (jit, compiled) = match compiled {
+        Ok(x) => x,
+        Err(e) => {
+            // Not again for any of them.
+            for n in &names {
+                if let Some(c) = env.code(intern(n)) {
+                    let _ = c.jit.set(None);
+                }
+            }
+            return Err(e);
+        }
+    };
+    let addr: HashMap<Name, usize> = compiled.into_iter().collect();
+    let mut n_compiled = 0;
+    for n in &names {
+        if n.last_str() == Some("_boxed") {
+            continue;
+        }
+        let (Some(&unboxed), Some(c)) = (addr.get(n), env.code(intern(n))) else {
+            continue;
+        };
+        let boxed = addr.get(&n.str("_boxed")).copied();
+        let _ = c.jit.set(Some(crate::code::JitCode { unboxed, boxed }));
+        n_compiled += 1;
+    }
+    // The compiled code lives as long as the process.
+    static LIVE: std::sync::Mutex<Vec<Jit>> = std::sync::Mutex::new(Vec::new());
+    LIVE.lock().unwrap().push(jit);
+    Ok(n_compiled)
 }
 
 /// Runtime entry points of compiled code that slean-ir implements.
@@ -194,6 +287,8 @@ enum Callee {
     Inline { cname: String, decl: Arc<Decl> },
     /// A function only the interpreter can run.
     Interp(Arc<Decl>),
+    /// A function compiled just in time earlier, at this address (its C signature).
+    Absolute { addr: usize, decl: Arc<Decl> },
     /// An `extern` without an implementation, in object code: a call fails with this message
     /// (`lean_internal_panic`), where the interpreter would raise it as an error.
     Missing(String),
@@ -406,6 +501,9 @@ impl Jit {
                 extern_c: false,
             });
         }
+        if let Some(addr) = self.env.jitted(f) {
+            return Ok(Callee::Absolute { addr, decl });
+        }
         Ok(Callee::Interp(decl))
     }
 
@@ -438,6 +536,25 @@ impl Jit {
     /// skipped) and registers their symbols for the interpreter. Declarations they call that have
     /// no native code run in the interpreter. Returns the names of the compiled functions.
     pub fn compile(&mut self, names: &[Name]) -> Result<Vec<Name>, String> {
+        Ok(self
+            .compile_inner(names, true)?
+            .into_iter()
+            .map(|(n, _)| n)
+            .collect())
+    }
+
+    /// Compiles `names` as [`Jit::compile`] does, without registering symbols (the interpreter
+    /// finds the code through [`Code::jit`](crate::code::Code::jit): another declaration may get
+    /// the same name later, as `#eval`'s `_eval` does). Returns each compiled function's address.
+    pub fn compile_unregistered(&mut self, names: &[Name]) -> Result<Vec<(Name, usize)>, String> {
+        self.compile_inner(names, false)
+    }
+
+    fn compile_inner(
+        &mut self,
+        names: &[Name],
+        register: bool,
+    ) -> Result<Vec<(Name, usize)>, String> {
         let mut todo = Vec::new();
         for n in names {
             let Some(d) = self.env.decl(n) else {
@@ -467,13 +584,17 @@ impl Jit {
             return Err("compile: not a just-in-time compiler".into());
         };
         module.finalize_definitions().map_err(|e| e.to_string())?;
+        let mut out = Vec::new();
         for d in &todo {
             let (id, sym) = &self.defined[&intern(d.name())];
             let p = module.get_finalized_function(*id);
-            abi::register_symbol(sym, p as usize);
+            if register {
+                abi::register_symbol(sym, p as usize);
+            }
+            out.push((d.name().clone(), p as usize));
         }
         self.register_unwind_info()?;
-        Ok(todo.iter().map(|d| d.name().clone()).collect())
+        Ok(out)
     }
 
     /// Defines the function `d`, declared with [`Jit::declare_defined`].
@@ -1140,6 +1261,25 @@ impl Translator<'_, '_> {
                 self.charge_heartbeats(after)?;
                 Ok(r)
             }
+            Callee::Absolute { addr, decl } => {
+                let mut args = Vec::new();
+                for (p, a) in decl.params().iter().zip(ys) {
+                    if matches!(p.ty, IrType::Void) {
+                        continue;
+                    }
+                    args.push(self.arg(a));
+                }
+                let args = if takes_array(decl.name(), args.len()) {
+                    vec![self.spill(&args)]
+                } else {
+                    args
+                };
+                let sig = self.jit.signature(&decl, false);
+                let sig = self.b.import_signature(sig);
+                let target = self.b.ins().iconst(types::I64, addr as i64);
+                let c = self.b.ins().call_indirect(sig, target, &args);
+                Ok(self.b.inst_results(c)[0])
+            }
             Callee::Boxed { func, decl } => {
                 let fr = self.jit.m().declare_func_in_func(func, self.b.func);
                 let mut args = Vec::new();
@@ -1349,7 +1489,9 @@ impl Translator<'_, '_> {
                         let fr = self.jit.m().declare_func_in_func(*func, self.b.func);
                         (self.b.ins().func_addr(types::I64, fr), decl.params().len())
                     }
-                    Callee::Interp(_) | Callee::Inline { .. } if !self.jit.is_aot() => {
+                    Callee::Interp(_) | Callee::Inline { .. } | Callee::Absolute { .. }
+                        if !self.jit.is_aot() =>
+                    {
                         // A closure over an interpreter stub.
                         let vals: Vec<ir::Value> = ys.iter().map(|a| self.arg(a)).collect();
                         let arr = self.spill(&vals);

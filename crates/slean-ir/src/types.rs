@@ -266,6 +266,24 @@ pub struct FnBody {
     pub term: Terminal,
 }
 
+impl FnBody {
+    /// Adds the functions this body calls or partially applies to `out`.
+    pub fn callees(&self, out: &mut Vec<Name>) {
+        for i in &self.instrs {
+            match i {
+                Instr::Vdecl(_, _, Expr::Fap(f, _) | Expr::Pap(f, _)) => out.push(f.clone()),
+                Instr::Jdecl(_, _, b) => b.callees(out),
+                _ => {}
+            }
+        }
+        if let Terminal::Case { alts, .. } = &self.term {
+            for a in alts {
+                a.body().callees(out);
+            }
+        }
+    }
+}
+
 /// `DeclInfo`.
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]
 pub struct DeclInfo {

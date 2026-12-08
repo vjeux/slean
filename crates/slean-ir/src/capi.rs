@@ -304,6 +304,20 @@ unsafe fn decl_code(d: Obj) -> Arc<Code> {
 pub struct LeanEnv {
     env: Obj,
     opts: Obj,
+    /// Holding a reference to each ([`LeanEnv::new_owned`]).
+    owned: bool,
+}
+
+impl Drop for LeanEnv {
+    fn drop(&mut self) {
+        if self.owned {
+            // SAFETY: the references `new_owned` took.
+            unsafe {
+                abi::lean_dec(self.env);
+                abi::lean_dec(self.opts);
+            }
+        }
+    }
 }
 
 // SAFETY: the objects are only read and reference-counted, which Lean does from any thread.
@@ -319,7 +333,44 @@ impl LeanEnv {
     /// # Safety
     /// `env` and `opts` are a valid Lean `Environment` and `Options` that outlive this value.
     pub unsafe fn new(env: Obj, opts: Obj) -> LeanEnv {
-        LeanEnv { env, opts }
+        LeanEnv {
+            env,
+            opts,
+            owned: false,
+        }
+    }
+
+    /// Like [`LeanEnv::new`], holding references: for code compiled just in time, which outlives
+    /// the call that compiled it (its calls into the interpreter run in this environment when
+    /// no interpreter of the thread can take them).
+    ///
+    /// # Safety
+    /// `env` and `opts` are a valid Lean `Environment` and `Options`.
+    pub unsafe fn new_owned(env: Obj, opts: Obj) -> LeanEnv {
+        // SAFETY: valid objects, per the contract.
+        unsafe {
+            abi::lean_inc(env);
+            abi::lean_inc(opts);
+        }
+        LeanEnv {
+            env,
+            opts,
+            owned: true,
+        }
+    }
+
+    /// The `Decl` object of `f` (borrowed from the environment) and what `find_ir_decl`
+    /// returned (owned, to release after use).
+    fn decl_obj(&self, f: FnId) -> Option<(Obj, Obj)> {
+        let opt = self.call_env(lean_fns().lean_ir_find_env_decl, f);
+        // SAFETY: an owned `Option Decl`.
+        unsafe {
+            if abi::lean_is_scalar(opt) {
+                None
+            } else {
+                Some((abi::lean_ctor_get(opt, 0), opt))
+            }
+        }
     }
 
     fn call_env(&self, f: unsafe extern "C-unwind" fn(Obj, Obj) -> Obj, n: FnId) -> Obj {
@@ -470,6 +521,41 @@ impl Env for LeanEnv {
         }
         (self.env, self.opts)
     }
+
+    fn jit_compile(&self, code: &Code) {
+        // SAFETY: the environment of the interpreter running `code`; the compiled code holds
+        // references to it.
+        let env = Arc::new(unsafe { LeanEnv::new_owned(self.env, self.opts) });
+        crate::jit::compile_hot(env, code);
+    }
+}
+
+impl crate::jit::JitEnv for LeanEnv {
+    fn decl(&self, f: &Name) -> Option<Arc<crate::types::Decl>> {
+        let (d, opt) = self.decl_obj(intern(f))?;
+        // SAFETY: a `Decl` object of the environment; `opt` holds it during decoding.
+        unsafe {
+            let r = decoded_decl(d);
+            abi::lean_dec(opt);
+            r
+        }
+    }
+}
+
+/// The IR declaration of a `Decl` object, decoded (cached for persistent, imported objects).
+unsafe fn decoded_decl(d: Obj) -> Option<Arc<crate::types::Decl>> {
+    static CACHE: OnceLock<RwLock<FxMap<usize, Arc<crate::types::Decl>>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(Default::default);
+    // SAFETY: a live `Decl` object.
+    let persistent = unsafe { abi::lean_is_persistent(d) };
+    if persistent && let Some(x) = cache.read().unwrap().get(&(d as usize)) {
+        return Some(x.clone());
+    }
+    let decl = Arc::new(Decoder::new().decl(LiveObj(d)).ok()?);
+    if persistent {
+        cache.write().unwrap().insert(d as usize, decl.clone());
+    }
+    Some(decl)
 }
 
 fn make_lean_env(env: Obj, opts: Obj) -> Arc<dyn Env> {

@@ -68,6 +68,8 @@ pub struct FileEnv {
     prefer_native: bool,
     codes: RwLock<HashMap<FnId, Option<Arc<Code>>>>,
     reg: OnceLock<usize>,
+    /// This environment, once shared ([`FileEnv::into_env`]): for compiling code just in time.
+    me: OnceLock<std::sync::Weak<FileEnv>>,
 }
 
 fn err<E: std::fmt::Display>(path: &Path) -> impl Fn(E) -> String + '_ {
@@ -129,6 +131,7 @@ impl FileEnv {
             prefer_native: true,
             codes: RwLock::new(HashMap::new()),
             reg: OnceLock::new(),
+            me: OnceLock::new(),
         }
     }
 
@@ -359,6 +362,7 @@ impl FileEnv {
         let env = Arc::new(self);
         let i = register_env(env.clone());
         let _ = env.reg.set(i);
+        let _ = env.me.set(Arc::downgrade(&env));
         env
     }
 
@@ -432,6 +436,12 @@ impl Env for FileEnv {
 
     fn export_name(&self, f: &Name) -> Option<String> {
         self.exports.get(f).cloned()
+    }
+
+    fn jit_compile(&self, code: &Code) {
+        if let Some(me) = self.me.get().and_then(|w| w.upgrade()) {
+            crate::jit::compile_hot(me, code);
+        }
     }
 
     fn has_init_attr(&self, f: &Name) -> bool {

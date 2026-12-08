@@ -1,8 +1,9 @@
 //! Lean's interpreter tests (a copy of part of `tests/compile`, see `tests/compile/README.md`)
 //! and slean-ir's own (`tests/jit`), run by slean-ir: calling native code where Lean's
 //! interpreter would (`interpreter.prefer_native`, the default), interpreting everything it can
-//! (`--no-native`), with each test's functions compiled by Cranelift (`--jit`), and with each
-//! test's module compiled ahead of time to a shared library (`--aot`).
+//! (`--no-native`), with each test's functions compiled by Cranelift (`--jit`), with each
+//! test's module compiled ahead of time to a shared library (`--aot`), and with every function
+//! compiled just in time at its first interpreted call (`--hot`).
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -20,10 +21,18 @@ fn pile(dir: &str, run_args: &[&str], min_tests: usize) {
         sysroot,
         run_args: run_args
             .iter()
-            .filter(|s| **s != "--aot")
+            .filter(|s| **s != "--aot" && **s != "--hot")
             .map(|s| s.to_string())
             .collect(),
         aot: run_args.contains(&"--aot"),
+        run_env: if run_args.contains(&"--hot") {
+            vec![
+                ("SLEAN_JIT".to_string(), "1".to_string()),
+                ("SLEAN_JIT_THRESHOLD".to_string(), "1".to_string()),
+            ]
+        } else {
+            Vec::new()
+        },
         tmp: std::env::temp_dir().join(format!(
             "slean-ir-pile-{}-{dir}{}",
             std::process::id(),
@@ -82,4 +91,14 @@ fn compile_pile_aot() {
 #[test]
 fn jit_pile_aot() {
     pile("jit", &["--aot"], 1);
+}
+
+#[test]
+fn compile_pile_hot() {
+    pile("compile", &["--hot"], 30);
+}
+
+#[test]
+fn jit_pile_hot() {
+    pile("jit", &["--hot"], 1);
 }

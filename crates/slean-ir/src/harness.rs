@@ -184,6 +184,9 @@ pub struct Tools {
     /// Compile each test's module ahead of time (`slean-ir aot --file`) and run it from the
     /// library (`slean-ir run --dynlib`).
     pub aot: bool,
+    /// Extra environment of `slean-ir run` (e.g. `SLEAN_JIT=1` to compile hot code just in
+    /// time).
+    pub run_env: Vec<(String, String)>,
     pub tmp: PathBuf,
     pub timeout: Duration,
 }
@@ -299,6 +302,7 @@ fn run_test_inner(dir: &Path, file: &str, tools: &Tools) -> Result<Outcome, Stri
             .arg(&olean)
             .args(&init.args);
         env(&mut run);
+        run.envs(tools.run_env.iter().map(|(k, v)| (k, v)));
         code = run_capture(run, &out, tools.timeout)?;
     }
     let produced = normalize(&std::fs::read_to_string(&out).map_err(|e| e.to_string())?);

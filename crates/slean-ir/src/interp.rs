@@ -107,6 +107,45 @@ pub trait Env: Send + Sync {
             ))
         })
     }
+
+    /// Compiles `code`, which ran often in the interpreter, and the interpreted code it calls,
+    /// to native code (setting their [`Code::jit`]), if this environment can (`SLEAN_JIT=1`).
+    fn jit_compile(&self, _code: &Code) {}
+}
+
+/// Whether hot interpreted code is compiled to native code (`SLEAN_JIT=1`): an optimization
+/// behind a switch; heartbeats then differ from Lean's interpreter.
+pub fn jit_enabled() -> bool {
+    static E: OnceLock<bool> = OnceLock::new();
+    *E.get_or_init(|| std::env::var_os("SLEAN_JIT").is_some_and(|v| v == "1"))
+}
+
+/// Interpreted calls of a function before it is compiled just in time (`SLEAN_JIT_THRESHOLD`,
+/// default 64).
+fn jit_threshold() -> u32 {
+    static T: OnceLock<u32> = OnceLock::new();
+    *T.get_or_init(|| {
+        std::env::var("SLEAN_JIT_THRESHOLD")
+            .ok()
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(64)
+            .max(1)
+    })
+}
+
+/// The native code of a function compiled just in time, as the interpreter calls it.
+fn jit_native(code: &Code) -> Option<Native> {
+    let j = (*code.jit.get()?)?;
+    Some(match j.boxed {
+        Some(b) => Native {
+            addr: b as *mut c_void,
+            boxed: true,
+        },
+        None => Native {
+            addr: j.unboxed as *mut c_void,
+            boxed: false,
+        },
+    })
 }
 
 /// A native symbol: its address, and whether it is the boxed version where the IR uses the
@@ -184,6 +223,13 @@ impl SlotTable {
             .iter()
             .flatten()
             .flat_map(|p| p.iter().flatten().map(|s| &**s))
+    }
+
+    fn iter_mut(&mut self) -> impl Iterator<Item = &mut Slot> {
+        self.pages
+            .iter_mut()
+            .flatten()
+            .flat_map(|p| p.iter_mut().flatten().map(|s| &mut **s))
     }
 }
 
@@ -456,7 +502,7 @@ impl Interp {
                 name_of(f)
             ));
         };
-        let native = self.resolve_native(&code);
+        let native = self.resolve_native(&code).or_else(|| jit_native(&code));
         let ptr = Arc::as_ptr(&code);
         self.st().slots.insert(
             f,
@@ -868,6 +914,24 @@ impl Interp {
 
     /// Runs `code` in a new frame at `new_bp` whose parameters were pushed.
     fn invoke(&self, code: &Code, new_bp: usize) -> u64 {
+        if jit_enabled()
+            && code.jit.get().is_none()
+            && code
+                .calls
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+                + 1
+                == jit_threshold()
+        {
+            self.env.jit_compile(code);
+            // Calls from now on, in this interpreter, go to the native code compiled.
+            for s in self.st().slots.iter_mut() {
+                if s.native.is_none()
+                    && let Some(n) = jit_native(&s.code)
+                {
+                    s.native = Some(n);
+                }
+            }
+        }
         let frame = code.body().map_or(0, |b| b.frame as usize);
         self.st()
             .stack

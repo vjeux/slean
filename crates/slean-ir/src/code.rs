@@ -256,8 +256,20 @@ pub struct Code {
     /// The address of the Lean `Decl` object this code was compiled from (kept alive by the code), or
     /// 0 for code from IR files.
     pub origin: usize,
+    /// Native code compiled for this declaration just in time (`SLEAN_JIT=1`), once it ran
+    /// often enough in the interpreter (`calls`).
+    pub jit: std::sync::OnceLock<Option<JitCode>>,
+    pub calls: std::sync::atomic::AtomicU32,
     body: std::sync::OnceLock<Body>,
     source: Option<BodySource>,
+}
+
+/// Native code compiled for a declaration just in time: the function (its C signature) and its
+/// boxed version (all arguments and the result boxed), which the interpreter calls, if it has one.
+#[derive(Clone, Copy, Debug)]
+pub struct JitCode {
+    pub unboxed: usize,
+    pub boxed: Option<usize>,
 }
 
 /// Compiles a body on demand.
@@ -310,6 +322,8 @@ impl Code {
             is_extern,
             body_is_unreachable,
             origin,
+            jit: std::sync::OnceLock::new(),
+            calls: std::sync::atomic::AtomicU32::new(0),
             body: std::sync::OnceLock::new(),
             source: Some(source),
         })
@@ -563,6 +577,8 @@ pub fn compile(d: &Decl) -> Result<Code, String> {
             is_extern: true,
             body_is_unreachable: false,
             origin: 0,
+            jit: std::sync::OnceLock::new(),
+            calls: std::sync::atomic::AtomicU32::new(0),
             body: std::sync::OnceLock::new(),
             source: None,
         }),
@@ -578,6 +594,8 @@ pub fn compile(d: &Decl) -> Result<Code, String> {
                 is_extern: false,
                 body_is_unreachable: unreachable,
                 origin: 0,
+                jit: std::sync::OnceLock::new(),
+                calls: std::sync::atomic::AtomicU32::new(0),
                 body: std::sync::OnceLock::from(compiled),
                 source: None,
             })
