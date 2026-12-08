@@ -10,6 +10,11 @@ use std::ffi::{CString, c_char, c_int};
 // slean's runtime and interpreter, which Lake's code runs on, come with the frontend crate.
 use slean_frontend as _;
 
+/// With slean-rt as the runtime, Rust allocations go to its heap (as `slean`'s).
+#[cfg(feature = "slean-runtime")]
+#[global_allocator]
+static GLOBAL: slean_rt::alloc::RustAlloc = slean_rt::alloc::RustAlloc;
+
 #[cfg(slean_lake_linked)]
 unsafe extern "C" {
     /// `main` of Lake's `LakeMain` module, renamed when `cargo xtask stdlib` compiles it.

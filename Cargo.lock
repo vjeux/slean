@@ -840,6 +840,7 @@ dependencies = [
  "slean-kernel",
  "slean-olean",
  "slean-olean-abi",
+ "slean-rt",
  "slean-term",
 ]
 

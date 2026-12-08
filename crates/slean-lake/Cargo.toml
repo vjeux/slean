@@ -18,3 +18,7 @@ slean-frontend = { path = "../slean-frontend" }
 slean-leanobj = { path = "../slean-leanobj" }
 # API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
 slean-rt = { path = "../slean-rt" }
+
+[features]
+# slean-rt as the runtime (`cargo xtask slean --runtime slean`), as for `slean-cli`.
+slean-runtime = ["slean-rt/lean-lib"]

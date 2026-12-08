@@ -46,11 +46,14 @@ const CFLAGS: &[&str] = &[
 
 pub const USAGE: &str =
     "  stdlib [--lean-build DIR] [--include DIR] [--out DIR] [--cc CC] [--ar AR] [--jobs N]
+         [--runtime lean|slean]
       Compile Lean's generated C for Init/Std/Lean/LeanExport/Lake, found in the lib/temp of
       a Lean stage-1 build directory (--lean-build, default target/lean4/build/release/stage1),
       against lean/lean.h in --include (default crates/slean-rt/include). Writes
       lib/lib<Pkg>.a, link-args.txt (for SLEAN_LINK_ARGS) and lake-link-args.txt (for
-      SLEAN_LAKE_LINK_ARGS) to --out (default target/slean).
+      SLEAN_LAKE_LINK_ARGS) to --out (default target/slean). --runtime slean links slean-rt as
+      the runtime (the `slean-runtime` feature of slean-cli and slean-lake) and none of Lean's
+      C++ but CaDiCaL and its bindings; the default, lean, links Lean's C++ runtime and library.
   slean [stdlib flags] [--toolchain-base DIR]
       `stdlib`, then `cargo build --release -p slean-cli -p slean-lake` linked with its
       output, then a toolchain directory target/slean-toolchain (bin/lean = slean, bin/lake =
@@ -79,8 +82,17 @@ fn newest(dir: &Path) -> Option<SystemTime> {
 }
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let args = Args::parse(args, &["lean-build", "include", "out", "cc", "ar", "jobs"])?;
-    args.check(&["lean-build", "include", "out", "cc", "ar", "jobs"])?;
+    let flags = [
+        "lean-build",
+        "include",
+        "out",
+        "cc",
+        "ar",
+        "jobs",
+        "runtime",
+    ];
+    let args = Args::parse(args, &flags)?;
+    args.check(&flags)?;
     compile(&args, &BTreeSet::new()).map(|_| ())
 }
 
@@ -94,16 +106,23 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         "ar",
         "jobs",
         "toolchain-base",
+        "runtime",
     ];
     let args = Args::parse(args, &flags)?;
     args.check(&flags)?;
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
     // The C symbols slean's Rust crates define replace Lean's C++ definitions.
-    let rust_symbols = rust_defined_symbols(&cargo)?;
+    let features: &[&str] = if slean_runtime(&args)? {
+        &["--features", "slean-runtime"]
+    } else {
+        &[]
+    };
+    let rust_symbols = rust_defined_symbols(&cargo, !features.is_empty())?;
     let link_file = compile(&args, &rust_symbols)?;
     let status = Command::new(&cargo)
         .current_dir(util::repo_root())
         .args(["build", "--release", "-p", "slean-cli"])
+        .args(features)
         .env("SLEAN_LINK_ARGS", &link_file)
         .status()
         .map_err(|e| e.to_string())?;
@@ -118,6 +137,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     let status = Command::new(&cargo)
         .current_dir(&root)
         .args(["build", "--release", "-p", "slean-lake"])
+        .args(features)
         .env("SLEAN_LAKE_LINK_ARGS", &lake_link)
         .status()
         .map_err(|e| e.to_string())?;
@@ -214,6 +234,16 @@ fn lean_build_dir(args: &Args) -> Result<PathBuf, String> {
     }
 }
 
+/// `--runtime lean|slean`: the runtime `slean` and slean's `lake` link, Lean's C++ runtime and
+/// library (default) or slean-rt (the `slean-runtime` feature of `slean-cli` and `slean-lake`).
+fn slean_runtime(args: &Args) -> Result<bool, String> {
+    match args.value("runtime").unwrap_or("lean") {
+        "lean" => Ok(false),
+        "slean" => Ok(true),
+        r => Err(format!("--runtime {r}: expected lean or slean")),
+    }
+}
+
 /// The output directory: `--out`, default `target/slean`.
 fn out_dir(args: &Args) -> PathBuf {
     args.value("out")
@@ -227,7 +257,15 @@ fn out_dir(args: &Args) -> PathBuf {
 /// tables. The symbols are the same in both profiles, and the scan sees exactly what is compiled
 /// (macros and cfg included). Lake's ports live in `slean-lake`, which only `lake` links, and
 /// only `lake` links Lake's modules.
-fn rust_defined_symbols(cargo: &str) -> Result<BTreeSet<String>, String> {
+fn rust_defined_symbols(cargo: &str, slean_runtime: bool) -> Result<BTreeSet<String>, String> {
+    let features: &[&str] = if slean_runtime {
+        &[
+            "--features",
+            "slean-cli/slean-runtime,slean-lake/slean-runtime",
+        ]
+    } else {
+        &[]
+    };
     let root = util::repo_root();
     let out = Command::new(cargo)
         .current_dir(&root)
@@ -239,6 +277,7 @@ fn rust_defined_symbols(cargo: &str) -> Result<BTreeSet<String>, String> {
             "slean-lake",
             "--message-format=json-render-diagnostics",
         ])
+        .args(features)
         .env_remove("SLEAN_LINK_ARGS")
         .env_remove("SLEAN_LAKE_LINK_ARGS")
         .stderr(std::process::Stdio::inherit())
@@ -310,6 +349,7 @@ fn rename_replaced(
 fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> {
     let root = util::repo_root();
     let lean_build = lean_build_dir(args)?;
+    let slean_runtime = slean_runtime(args)?;
     let include = args
         .value("include")
         .map(PathBuf::from)
@@ -480,12 +520,18 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     for u in &units {
         referenced.extend(crate::symbols::object_undefined(&u.o)?);
     }
-    for l in [
-        lean_build.join("lib/temp/libleanshell.a"),
-        lean_build.join("lib/lean/libleancpp.a"),
-        lean_build.join("lib/lean/libleanrt.a"),
-        lean_build.join("lib/lean/libcadical.a"),
-    ] {
+    // With slean-rt as the runtime, Lean's C++ is not linked but for CaDiCaL's bindings.
+    let cpp_referencing: Vec<PathBuf> = if slean_runtime {
+        vec![lean_build.join("lib/lean/libcadical.a")]
+    } else {
+        vec![
+            lean_build.join("lib/temp/libleanshell.a"),
+            lean_build.join("lib/lean/libleancpp.a"),
+            lean_build.join("lib/lean/libleanrt.a"),
+            lean_build.join("lib/lean/libcadical.a"),
+        ]
+    };
+    for l in cpp_referencing {
         for m in crate::symbols::Library::read(&l)?.members {
             referenced.extend(m.undefined);
         }
@@ -661,23 +707,43 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
 
     // Link arguments for `slean`: the Lean libraries in full (the IR interpreter finds compiled
     // code with `dlsym`, so nothing may be dropped), then Lean's C++ libraries, then the system
-    // libraries Lean's own `leanc --print-ldflags` lists.
+    // libraries Lean's own `leanc --print-ldflags` lists. With slean-rt as the runtime
+    // (`--runtime slean`), Lean's C++ is not linked except CaDiCaL and its bindings
+    // (`src/runtime/cadical.cpp`, which needs only `lean.h`-level runtime functions).
     let lean_lib = lean_build.join("lib/lean");
     let shell = lean_build.join("lib/temp/libleanshell.a");
     let mut all_renamed = Vec::new();
     let mut cpp_libs = Vec::new();
-    for l in [
-        shell,
-        lean_lib.join("libleancpp.a"),
-        lean_lib.join("libleanrt.a"),
-        lean_lib.join("libcadical.a"),
-    ] {
-        if !l.exists() {
-            return Err(format!("{}: missing (incomplete Lean build?)", l.display()));
+    if slean_runtime {
+        let dir = out.join("cpp");
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let rt = lean_lib.join("libleanrt.a");
+        let status = Command::new(&ar)
+            .current_dir(&dir)
+            .arg("x")
+            .arg(&rt)
+            .arg("cadical.cpp.o")
+            .status()
+            .map_err(|e| format!("{ar}: {e}"))?;
+        if !status.success() {
+            return Err(format!("{ar} x {} cadical.cpp.o failed", rt.display()));
         }
-        let (l, renamed) = rename_replaced(&l, &out.join("cpp"), replaced)?;
-        all_renamed.extend(renamed);
-        cpp_libs.push(l.display().to_string());
+        cpp_libs.push(dir.join("cadical.cpp.o").display().to_string());
+        cpp_libs.push(lean_lib.join("libcadical.a").display().to_string());
+    } else {
+        for l in [
+            shell,
+            lean_lib.join("libleancpp.a"),
+            lean_lib.join("libleanrt.a"),
+            lean_lib.join("libcadical.a"),
+        ] {
+            if !l.exists() {
+                return Err(format!("{}: missing (incomplete Lean build?)", l.display()));
+            }
+            let (l, renamed) = rename_replaced(&l, &out.join("cpp"), replaced)?;
+            all_renamed.extend(renamed);
+            cpp_libs.push(l.display().to_string());
+        }
     }
     let mut link = vec!["-Wl,--whole-archive".to_string()];
     link.extend(archives.iter().map(|a| a.display().to_string()));

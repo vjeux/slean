@@ -369,10 +369,14 @@ fn announce_checks() {
     }
 }
 
-/// Rust allocations go to the linked Lean runtime's allocator (mimalloc in Lean's runtime and in
-/// slean-rt), which is several times faster than glibc's for the small allocations of slean's
-/// Rust code (import maps, the IR interpreter's interning).
-#[cfg(slean_linked)]
+/// Rust allocations go to the linked Lean runtime's allocator (mimalloc in Lean's runtime, the
+/// runtime's heap in slean-rt), which is several times faster than glibc's for the small
+/// allocations of slean's Rust code (import maps, the IR interpreter's interning).
+#[cfg(feature = "slean-runtime")]
+#[global_allocator]
+static GLOBAL: slean_rt::alloc::RustAlloc = slean_rt::alloc::RustAlloc;
+
+#[cfg(all(slean_linked, not(feature = "slean-runtime")))]
 mod lean_alloc {
     use std::alloc::{GlobalAlloc, Layout};
     unsafe extern "C" {

@@ -18,6 +18,14 @@ slean-build = { path = "../slean-build" }
 slean-olean = { path = "../slean-olean" }
 slean-olean-abi = { path = "../slean-olean-abi" }
 slean-term = { path = "../slean-term" }
+# Only with `slean-runtime`; the other crates use its API, bound to whichever runtime is linked.
+slean-rt = { path = "../slean-rt", optional = true }
+
+[features]
+# slean-rt as the runtime (`cargo xtask slean --runtime slean`): the runtime's C ABI, the `lean`
+# executable's startup and Rust's global allocator come from slean-rt, and none of Lean's C++ is
+# linked but CaDiCaL's bindings.
+slean-runtime = ["dep:slean-rt", "slean-rt/lean-lib"]
 
 [dev-dependencies]
 serde_json = "1"
