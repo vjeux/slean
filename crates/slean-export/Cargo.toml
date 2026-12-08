@@ -7,4 +7,5 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+memchr = "2"
 slean-term = { path = "../slean-term" }

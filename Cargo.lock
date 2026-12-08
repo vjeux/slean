@@ -821,6 +821,7 @@ dependencies = [
 name = "slean-export"
 version = "0.0.0"
 dependencies = [
+ "memchr",
  "slean-term",
 ]
 

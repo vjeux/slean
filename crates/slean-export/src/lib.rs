@@ -10,6 +10,7 @@
 
 #![warn(missing_docs)]
 
+mod fast;
 mod json;
 mod parse;
 
@@ -297,8 +298,13 @@ fn parse_chunk(
         };
         let line = &buf[pos..line_end];
         chunk.lines += 1;
-        if !line.iter().all(|c| c.is_ascii_whitespace()) {
-            match parse::parse_line(line, &mut chunk.ar) {
+        let rec = match fast::fast_line(line, &mut chunk.ar) {
+            Some(r) => Some(Ok(r)),
+            None if line.iter().all(|c| c.is_ascii_whitespace()) => None,
+            None => Some(parse::parse_line(line, &mut chunk.ar)),
+        };
+        if let Some(rec) = rec {
+            match rec {
                 Ok(Rec::Expr { id, e }) if placer.is_some() => {
                     place(placer.expect("checked"), id, e, &mut chunk);
                 }
@@ -316,10 +322,7 @@ fn parse_chunk(
 
 #[inline]
 fn memchr(c: u8, s: &[u8], from: usize) -> Option<usize> {
-    s.get(from..)?
-        .iter()
-        .position(|&x| x == c)
-        .map(|i| i + from)
+    memchr::memchr(c, s.get(from..)?).map(|i| i + from)
 }
 
 fn read_source(src: &dyn Source, size: u64, threads: usize) -> Result<Export, ExportError> {

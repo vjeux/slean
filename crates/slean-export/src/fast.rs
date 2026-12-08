@@ -1,0 +1,330 @@
+//! A fast path for the records lean4export writes most. Its output is canonical JSON
+//! (sorted keys, no whitespace), so a name, level or expression record is matched byte by
+//! byte against its one possible layout. A line with any other shape (a declaration,
+//! metadata, an escape in a string, an unusual number) returns `None` and goes to the
+//! general parser, which gives the same records for the lines this one accepts.
+
+use crate::parse::{Arenas, Comp, ERec, LRec, NumSpan, Rec, Span};
+use slean_term::BinderInfo;
+
+struct C<'a> {
+    s: &'a [u8],
+    i: usize,
+}
+
+impl C<'_> {
+    #[inline(always)]
+    fn lit(&mut self, l: &[u8]) -> Option<()> {
+        let end = self.i + l.len();
+        if self.s.get(self.i..end)? == l {
+            self.i = end;
+            Some(())
+        } else {
+            None
+        }
+    }
+
+    /// A JSON number that is a `u64`: digits with no leading zero.
+    #[inline(always)]
+    fn num(&mut self) -> Option<u64> {
+        let s = self.s;
+        let start = self.i;
+        let mut i = start;
+        let mut v: u64 = 0;
+        while let Some(&c) = s.get(i) {
+            let d = c.wrapping_sub(b'0');
+            if d > 9 {
+                break;
+            }
+            v = v.checked_mul(10)?.checked_add(u64::from(d))?;
+            i += 1;
+        }
+        if i == start || (s[start] == b'0' && i > start + 1) {
+            return None;
+        }
+        self.i = i;
+        Some(v)
+    }
+
+    /// The body of a string without escapes or control characters, up to its closing
+    /// quote (which is consumed).
+    #[inline(always)]
+    fn plain_str(&mut self) -> Option<&str> {
+        let s = self.s;
+        let start = self.i;
+        let rel = memchr::memchr2(b'"', b'\\', &s[start..])?;
+        let end = start + rel;
+        if s[end] != b'"' {
+            return None;
+        }
+        let body = &s[start..end];
+        if body.iter().any(|&c| c < 0x20) {
+            return None;
+        }
+        self.i = end + 1;
+        std::str::from_utf8(body).ok()
+    }
+
+    #[inline(always)]
+    fn done(&self) -> Option<()> {
+        (self.i == self.s.len()).then_some(())
+    }
+}
+
+fn binder_info(c: &mut C<'_>) -> Option<BinderInfo> {
+    let s = c.s.get(c.i..)?;
+    let (bi, n) = if s.starts_with(b"default\"") {
+        (BinderInfo::Default, 8)
+    } else if s.starts_with(b"implicit\"") {
+        (BinderInfo::Implicit, 9)
+    } else if s.starts_with(b"instImplicit\"") {
+        (BinderInfo::InstImplicit, 13)
+    } else if s.starts_with(b"strictImplicit\"") {
+        (BinderInfo::StrictImplicit, 15)
+    } else {
+        return None;
+    };
+    c.i += n;
+    Some(bi)
+}
+
+/// `"binderInfo":"…","body":B,"name":N,"type":T}` (after the opening brace).
+fn binder(c: &mut C<'_>) -> Option<(u64, u64, u64, BinderInfo)> {
+    c.lit(b"\"binderInfo\":\"")?;
+    let bi = binder_info(c)?;
+    c.lit(b",\"body\":")?;
+    let body = c.num()?;
+    c.lit(b",\"name\":")?;
+    let name = c.num()?;
+    c.lit(b",\"type\":")?;
+    let ty = c.num()?;
+    c.lit(b"}")?;
+    Some((name, ty, body, bi))
+}
+
+/// The record on `line`, if it has one of the common layouts.
+pub(crate) fn fast_line(line: &[u8], ar: &mut Arenas) -> Option<Rec> {
+    let mut c = C { s: line, i: 0 };
+    c.lit(b"{\"")?;
+    match *line.get(2)? {
+        b'a' => {
+            c.lit(b"app\":{\"arg\":")?;
+            let a = c.num()?;
+            c.lit(b",\"fn\":")?;
+            let f = c.num()?;
+            c.lit(b"},\"ie\":")?;
+            let id = c.num()?;
+            c.lit(b"}")?;
+            c.done()?;
+            Some(Rec::Expr {
+                id,
+                e: ERec::App(f, a),
+            })
+        }
+        b'b' => {
+            c.lit(b"bvar\":")?;
+            let i = c.num()?;
+            c.lit(b",\"ie\":")?;
+            let id = c.num()?;
+            c.lit(b"}")?;
+            c.done()?;
+            Some(Rec::Expr {
+                id,
+                e: ERec::BVar(i),
+            })
+        }
+        b'c' => {
+            c.lit(b"const\":{\"name\":")?;
+            let name = c.num()?;
+            c.lit(b",\"us\":[")?;
+            let start = ar.nums.len();
+            if c.lit(b"]").is_none() {
+                loop {
+                    let Some(l) = c.num() else {
+                        ar.nums.truncate(start);
+                        return None;
+                    };
+                    ar.nums.push(l);
+                    if c.lit(b",").is_some() {
+                        continue;
+                    }
+                    if c.lit(b"]").is_some() {
+                        break;
+                    }
+                    ar.nums.truncate(start);
+                    return None;
+                }
+            }
+            let us = NumSpan {
+                start: start as u32,
+                len: (ar.nums.len() - start) as u32,
+            };
+            let tail = c.lit(b"},\"ie\":").and_then(|()| {
+                let id = c.num()?;
+                c.lit(b"}")?;
+                c.done()?;
+                Some(id)
+            });
+            match tail {
+                Some(id) => Some(Rec::Expr {
+                    id,
+                    e: ERec::Const(name, us),
+                }),
+                None => {
+                    ar.nums.truncate(start);
+                    None
+                }
+            }
+        }
+        b'f' => {
+            c.lit(b"forallE\":{")?;
+            let (n, t, b, bi) = binder(&mut c)?;
+            c.lit(b",\"ie\":")?;
+            let id = c.num()?;
+            c.lit(b"}")?;
+            c.done()?;
+            Some(Rec::Expr {
+                id,
+                e: ERec::Pi(n, t, b, bi),
+            })
+        }
+        b'i' => match *line.get(3)? {
+            b'e' => {
+                c.lit(b"ie\":")?;
+                let id = c.num()?;
+                c.lit(b",\"")?;
+                let e = match *line.get(c.i)? {
+                    b'l' if line.get(c.i + 1) == Some(&b'a') => {
+                        c.lit(b"lam\":{")?;
+                        let (n, t, b, bi) = binder(&mut c)?;
+                        ERec::Lam(n, t, b, bi)
+                    }
+                    b'l' => {
+                        c.lit(b"letE\":{\"body\":")?;
+                        let b = c.num()?;
+                        c.lit(b",\"name\":")?;
+                        let n = c.num()?;
+                        c.lit(b",\"nondep\":")?;
+                        let nd = if c.lit(b"false").is_some() {
+                            false
+                        } else {
+                            c.lit(b"true")?;
+                            true
+                        };
+                        c.lit(b",\"type\":")?;
+                        let t = c.num()?;
+                        c.lit(b",\"value\":")?;
+                        let v = c.num()?;
+                        c.lit(b"}")?;
+                        ERec::Let(n, t, v, b, nd)
+                    }
+                    b's' if line.get(c.i + 1) == Some(&b'o') => {
+                        c.lit(b"sort\":")?;
+                        ERec::Sort(c.num()?)
+                    }
+                    b'p' => {
+                        c.lit(b"proj\":{\"idx\":")?;
+                        let i = c.num()?;
+                        c.lit(b",\"struct\":")?;
+                        let x = c.num()?;
+                        c.lit(b",\"typeName\":")?;
+                        let s = c.num()?;
+                        c.lit(b"}")?;
+                        ERec::Proj(s, i, x)
+                    }
+                    b'n' => {
+                        c.lit(b"natVal\":\"")?;
+                        let start = c.i;
+                        let v = c.num()?;
+                        if c.i - start > 19 {
+                            return None;
+                        }
+                        c.lit(b"\"")?;
+                        ERec::NatSmall(v)
+                    }
+                    b's' => {
+                        c.lit(b"strVal\":\"")?;
+                        let s = c.plain_str()?;
+                        let span = push_str(ar, s);
+                        ERec::Str(span)
+                    }
+                    _ => return None,
+                };
+                c.lit(b"}")?;
+                c.done()?;
+                Some(Rec::Expr { id, e })
+            }
+            b'l' => {
+                c.lit(b"il\":")?;
+                let id = c.num()?;
+                c.lit(b",\"")?;
+                let l = match *line.get(c.i)? {
+                    b's' => {
+                        c.lit(b"succ\":")?;
+                        LRec::Succ(c.num()?)
+                    }
+                    b'm' => {
+                        c.lit(b"max\":[")?;
+                        let a = c.num()?;
+                        c.lit(b",")?;
+                        let b = c.num()?;
+                        c.lit(b"]")?;
+                        LRec::Max(a, b)
+                    }
+                    b'i' => {
+                        c.lit(b"imax\":[")?;
+                        let a = c.num()?;
+                        c.lit(b",")?;
+                        let b = c.num()?;
+                        c.lit(b"]")?;
+                        LRec::IMax(a, b)
+                    }
+                    b'p' => {
+                        c.lit(b"param\":")?;
+                        LRec::Param(c.num()?)
+                    }
+                    _ => return None,
+                };
+                c.lit(b"}")?;
+                c.done()?;
+                Some(Rec::Level { id, l })
+            }
+            b'n' => {
+                c.lit(b"in\":")?;
+                let id = c.num()?;
+                c.lit(b",\"")?;
+                let (pre, comp) = match *line.get(c.i)? {
+                    b's' => {
+                        c.lit(b"str\":{\"pre\":")?;
+                        let pre = c.num()?;
+                        c.lit(b",\"str\":\"")?;
+                        let s = c.plain_str()?;
+                        (pre, Comp::Str(push_str(ar, s)))
+                    }
+                    b'n' => {
+                        c.lit(b"num\":{\"i\":")?;
+                        let i = c.num()?;
+                        c.lit(b",\"pre\":")?;
+                        let pre = c.num()?;
+                        (pre, Comp::Num(i))
+                    }
+                    _ => return None,
+                };
+                c.lit(b"}}")?;
+                c.done()?;
+                Some(Rec::Name { id, pre, comp })
+            }
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+fn push_str(ar: &mut Arenas, s: &str) -> Span {
+    let start = ar.text.len() as u32;
+    ar.text.push_str(s);
+    Span {
+        start,
+        len: s.len() as u32,
+    }
+}
